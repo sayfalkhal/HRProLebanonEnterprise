@@ -59,6 +59,8 @@ final class EmployeeRequest {
           branch: input.branch,
           organizationUnit: input.organizationUnit,
           personal: input.personal,
+          jobTitle: input.jobTitle,
+          jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
         );
         jsonReply(request.response, 201, {'employee': record});
         return true;
@@ -82,6 +84,8 @@ final class EmployeeRequest {
           branch: input.branch,
           organizationUnit: input.organizationUnit,
           personal: input.personal,
+          jobTitle: input.jobTitle,
+          jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -180,6 +184,8 @@ final class EmployeeRequest {
       String hireDate,
       String? branch,
       String? organizationUnit,
+      String? jobTitle,
+      String? jobTitleEffectiveFrom,
       Map<String, dynamic> personal,
     })
   >
@@ -208,6 +214,27 @@ final class EmployeeRequest {
     if (hireDate is! String ||
         !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(hireDate)) {
       throw const FormatException('Invalid hire date');
+    }
+    final jobTitle = optionalId('job_title_id');
+    final rawJobTitleDate = data['job_title_effective_from'];
+    String? jobTitleEffectiveFrom;
+    if (rawJobTitleDate != null && rawJobTitleDate != '') {
+      if (rawJobTitleDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawJobTitleDate)) {
+        throw const FormatException('Invalid job title effective date');
+      }
+      final parsedJobTitleDate = DateTime.tryParse(rawJobTitleDate);
+      if (parsedJobTitleDate == null ||
+          parsedJobTitleDate.toIso8601String().substring(0, 10) !=
+              rawJobTitleDate) {
+        throw const FormatException('Invalid job title effective date');
+      }
+      jobTitleEffectiveFrom = rawJobTitleDate;
+    }
+    if (jobTitle == null && jobTitleEffectiveFrom != null) {
+      throw const FormatException(
+        'A job title is required with an effective date',
+      );
     }
     final parsedDate = DateTime.tryParse(hireDate);
     if (parsedDate == null ||
@@ -453,6 +480,8 @@ final class EmployeeRequest {
       hireDate: hireDate,
       branch: optionalId('branch_id'),
       organizationUnit: optionalId('organization_unit_id'),
+      jobTitle: jobTitle,
+      jobTitleEffectiveFrom: jobTitleEffectiveFrom,
       personal: personal,
     );
   }
