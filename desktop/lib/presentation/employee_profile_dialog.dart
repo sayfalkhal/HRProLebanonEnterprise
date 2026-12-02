@@ -12,6 +12,17 @@ String _profileText(String locale, String ar, String en, String fr) =>
     ? fr
     : en;
 
+String _employmentClassificationLabel(String locale, String value) =>
+    switch (value) {
+      'full_time' => _profileText(locale, 'دوام كامل', 'Full-time', 'Temps plein'),
+      'part_time' => _profileText(locale, 'دوام جزئي', 'Part-time', 'Temps partiel'),
+      'fixed_term' =>
+        _profileText(locale, 'محدّد المدة', 'Fixed-term', 'À durée déterminée'),
+      'temporary' => _profileText(locale, 'مؤقت', 'Temporary', 'Temporaire'),
+      'contractor' => _profileText(locale, 'متعاقد', 'Contractor', 'Contractuel'),
+      _ => value,
+    };
+
 final class EmployeeProfileDialog extends ConsumerStatefulWidget {
   const EmployeeProfileDialog({
     required this.company,
@@ -577,6 +588,16 @@ final class _EmployeeProfileDialogState
             'Grade',
           ),
           '${widget.employee.gradeAssignment!.name(locale)} · ${widget.employee.gradeAssignment!.effectiveFrom}',
+        ),
+      if (widget.employee.employmentTypeAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'نوع التوظيف المُدار',
+            'Managed employment type',
+            'Type d’emploi géré',
+          ),
+          '${widget.employee.employmentTypeAssignment!.name(locale)} · ${_employmentClassificationLabel(locale, widget.employee.employmentTypeAssignment!.classification)} · ${widget.employee.employmentTypeAssignment!.effectiveFrom}',
         ),
       _ProfileFieldValue(
         _profileText(locale, 'الفرع', 'Branch', 'Succursale'),

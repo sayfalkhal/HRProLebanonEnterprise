@@ -32,6 +32,17 @@ String _t(BuildContext context, String ar, String en, String fr) =>
       _ => en,
     };
 
+String _employmentClassificationLabel(BuildContext context, String value) =>
+    switch (value) {
+      'full_time' => _t(context, 'دوام كامل', 'Full-time', 'Temps plein'),
+      'part_time' => _t(context, 'دوام جزئي', 'Part-time', 'Temps partiel'),
+      'fixed_term' =>
+        _t(context, 'محدّد المدة', 'Fixed-term', 'À durée déterminée'),
+      'temporary' => _t(context, 'مؤقت', 'Temporary', 'Temporaire'),
+      'contractor' => _t(context, 'متعاقد', 'Contractor', 'Contractuel'),
+      _ => value,
+    };
+
 class EmployeeDirectoryPage extends ConsumerStatefulWidget {
   const EmployeeDirectoryPage({required this.company, super.key});
   final Company company;
@@ -53,6 +64,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
     late final GradeDirectoryResult grades;
+    late final EmploymentTypeDirectoryResult employmentTypes;
     try {
       titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
     } catch (error) {
@@ -65,6 +77,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       if (mounted) _showGradeError(error);
       grades = (items: const [], canManage: false);
     }
+    try {
+      employmentTypes = await ref
+          .read(hostProvider)
+          .employmentTypes(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+      employmentTypes = (items: const [], canManage: false);
+    }
     if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
@@ -75,6 +95,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         canManageJobTitles: titles.canManage,
         grades: grades.items,
         canManageGrades: grades.canManage,
+        employmentTypes: employmentTypes.items,
+        canManageEmploymentTypes: employmentTypes.canManage,
       ),
     );
     if (fields == null || !mounted) return;
@@ -84,6 +106,9 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final gradeId = fields.remove('_grade_id') as String?;
     final gradeEffectiveFrom =
         fields.remove('_grade_effective_from') as String?;
+    final employmentTypeId = fields.remove('_employment_type_id') as String?;
+    final employmentTypeEffectiveFrom =
+        fields.remove('_employment_type_effective_from') as String?;
     setState(() => _busy = true);
     try {
       await ref.read(hostProvider).createEmployee(
@@ -95,6 +120,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             jobTitleEffectiveFrom: titleEffectiveFrom,
             gradeId: gradeId,
             gradeEffectiveFrom: gradeEffectiveFrom,
+            employmentTypeId: employmentTypeId,
+            employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
@@ -127,8 +154,10 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
     late final GradeDirectoryResult grades;
+    late final EmploymentTypeDirectoryResult employmentTypes;
     var assignments = <JobTitleAssignment>[];
     var gradeAssignments = <GradeAssignment>[];
+    var employmentTypeAssignments = <EmploymentTypeAssignment>[];
     try {
       titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
     } catch (error) {
@@ -140,6 +169,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     } catch (error) {
       if (mounted) _showGradeError(error);
       grades = (items: const [], canManage: false);
+    }
+    try {
+      employmentTypes = await ref
+          .read(hostProvider)
+          .employmentTypes(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+      employmentTypes = (items: const [], canManage: false);
     }
     try {
       assignments = await ref
@@ -155,6 +192,13 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     } catch (error) {
       if (mounted) _showGradeError(error);
     }
+    try {
+      employmentTypeAssignments = await ref
+          .read(hostProvider)
+          .employeeEmploymentTypes(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+    }
     if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
@@ -168,6 +212,9 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         grades: grades.items,
         canManageGrades: grades.canManage,
         gradeAssignments: gradeAssignments,
+        employmentTypes: employmentTypes.items,
+        canManageEmploymentTypes: employmentTypes.canManage,
+        employmentTypeAssignments: employmentTypeAssignments,
       ),
     );
     if (fields == null || !mounted) return;
@@ -177,6 +224,9 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final gradeId = fields.remove('_grade_id') as String?;
     final gradeEffectiveFrom =
         fields.remove('_grade_effective_from') as String?;
+    final employmentTypeId = fields.remove('_employment_type_id') as String?;
+    final employmentTypeEffectiveFrom =
+        fields.remove('_employment_type_effective_from') as String?;
     setState(() => _busy = true);
     try {
       await ref.read(hostProvider).updateEmployee(
@@ -189,6 +239,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             jobTitleEffectiveFrom: titleEffectiveFrom,
             gradeId: gradeId,
             gradeEffectiveFrom: gradeEffectiveFrom,
+            employmentTypeId: employmentTypeId,
+            employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
@@ -238,6 +290,19 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             'تعذّر تحميل دليل الدرجات.',
             'Could not load the grade catalogue.',
             'Impossible de charger le catalogue des grades.',
+          );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showEmploymentTypeError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل أنواع التوظيف.',
+            'Could not load the employment type catalogue.',
+            'Impossible de charger le catalogue des types d’emploi.',
           );
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -1838,6 +1903,9 @@ class _EmployeeForm extends StatefulWidget {
     this.grades = const [],
     this.canManageGrades = false,
     this.gradeAssignments = const [],
+    this.employmentTypes = const [],
+    this.canManageEmploymentTypes = false,
+    this.employmentTypeAssignments = const [],
   });
   final EmployeeRecord? employee;
   final List<BranchRecord> branches;
@@ -1848,6 +1916,9 @@ class _EmployeeForm extends StatefulWidget {
   final List<GradeRecord> grades;
   final bool canManageGrades;
   final List<GradeAssignment> gradeAssignments;
+  final List<EmploymentTypeRecord> employmentTypes;
+  final bool canManageEmploymentTypes;
+  final List<EmploymentTypeAssignment> employmentTypeAssignments;
   @override
   State<_EmployeeForm> createState() => _EmployeeFormState();
 }
@@ -2155,6 +2226,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
   String? _gradeId;
   late DateTime _gradeEffectiveFrom;
   bool _gradeDateEdited = false;
+  String? _managedEmploymentTypeId;
+  late DateTime _employmentTypeEffectiveFrom;
+  bool _employmentTypeDateEdited = false;
 
   @override
   void initState() {
@@ -2186,9 +2260,21 @@ class _EmployeeFormState extends State<_EmployeeForm> {
             employee.gradeAssignment?.effectiveFrom ?? '',
           ) ??
           _hireDate;
+      final assignedEmploymentTypeId =
+          employee.employmentTypeAssignment?.employmentTypeId;
+      _managedEmploymentTypeId = widget.employmentTypes.any(
+        (type) => type.id == assignedEmploymentTypeId && !type.archived,
+      )
+          ? assignedEmploymentTypeId
+          : null;
+      _employmentTypeEffectiveFrom = DateTime.tryParse(
+            employee.employmentTypeAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
     } else {
       _jobTitleEffectiveFrom = _hireDate;
       _gradeEffectiveFrom = _hireDate;
+      _employmentTypeEffectiveFrom = _hireDate;
     }
     if (personal != null) {
       _nameAr.text = personal['name_ar'] as String? ?? '';
@@ -2382,6 +2468,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           if (widget.employee == null && !_gradeDateEdited) {
             _gradeEffectiveFrom = picked;
           }
+          if (widget.employee == null && !_employmentTypeDateEdited) {
+            _employmentTypeEffectiveFrom = picked;
+          }
         }
       });
     }
@@ -2417,6 +2506,23 @@ class _EmployeeFormState extends State<_EmployeeForm> {
       setState(() {
         _gradeEffectiveFrom = picked;
         _gradeDateEdited = true;
+      });
+    }
+  }
+
+  String _employmentTypeDate(DateTime value) => _date(value);
+
+  Future<void> _pickEmploymentTypeEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _employmentTypeEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _employmentTypeEffectiveFrom = picked;
+        _employmentTypeDateEdited = true;
       });
     }
   }
@@ -2910,6 +3016,123 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                   onChanged: (value) =>
                       setState(() => _employmentType = value ?? ''),
                 ),
+                if (_employmentType.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 4, bottom: 8),
+                    child: Text(
+                      _t(
+                        context,
+                        'قيمة نوع التوظيف القديمة محفوظة بشكل منفصل عن النوع المُدار.',
+                        'The legacy employment type remains stored separately from the managed type.',
+                        'L’ancien type d’emploi reste enregistré séparément du type géré.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (widget.canManageEmploymentTypes) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-employment-type'),
+                    initialValue: _managedEmploymentTypeId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'نوع التوظيف المُدار',
+                        'Managed employment type',
+                        'Type d’emploi géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final type in widget.employmentTypes.where(
+                        (type) => !type.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: type.id,
+                          child: Text(
+                            '${type.name(locale)} · ${_employmentClassificationLabel(context, type.classification)} · ${type.code}',
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current =
+                            widget.employee?.employmentTypeAssignment;
+                        _employmentTypeEffectiveFrom =
+                            next == current?.employmentTypeId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _employmentTypeDateEdited = false;
+                      }
+                      _managedEmploymentTypeId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey(
+                      'employee-employment-type-effective-date',
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان نوع التوظيف المُدار',
+                        'Managed employment type effective date',
+                        'Date d’effet du type d’emploi géré',
+                      ),
+                    ),
+                    subtitle: Text(
+                      _employmentTypeDate(_employmentTypeEffectiveFrom),
+                    ),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickEmploymentTypeEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.employmentTypeAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل أنواع التوظيف',
+                            'Employment type history',
+                            'Historique des types d’emploi',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment
+                            in widget.employmentTypeAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${_employmentClassificationLabel(context, assignment.classification)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
                 TextFormField(
                   key: const ValueKey('employee-work-location'),
                   controller: _workLocation,
@@ -4044,6 +4267,17 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(context, <String, Object?>{
+              if (_managedEmploymentTypeId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.employmentTypeAssignment
+                              ?.employmentTypeId !=
+                          _managedEmploymentTypeId ||
+                      widget.employee!.employmentTypeAssignment?.effectiveFrom !=
+                          _employmentTypeDate(_employmentTypeEffectiveFrom))) ...{
+                '_employment_type_id': _managedEmploymentTypeId,
+                '_employment_type_effective_from':
+                    _employmentTypeDate(_employmentTypeEffectiveFrom),
+              },
               if (_gradeId != null &&
                   (widget.employee == null ||
                       widget.employee!.gradeAssignment?.gradeId != _gradeId ||
