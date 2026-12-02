@@ -87,3 +87,8 @@ GRANT SELECT, INSERT ON hr.employee_disciplinary_history TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE(version,payload_ciphertext,updated_at)
   ON hr.employee_profile_photo TO hrpro_api;
 GRANT SELECT, INSERT, DELETE ON hr.employee_private_index TO hrpro_api;
+GRANT SELECT ON hr.job_title TO hrpro_api;
+GRANT INSERT(company_id,code,name_ar,name_en,name_fr) ON hr.job_title TO hrpro_api;
+GRANT UPDATE(code,name_ar,name_en,name_fr,version,archived_at)
+  ON hr.job_title TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_job_title_assignment TO hrpro_api;

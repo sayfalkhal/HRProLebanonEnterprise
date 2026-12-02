@@ -42,9 +42,25 @@ final class Employees {
     final rows = await tx.execute(
       Sql.named('''
         SELECT e.id::text,e.company_id::text,e.employee_no,e.status,e.hire_date::text,
-          e.branch_id::text,e.organization_unit_id::text,e.version
+          e.branch_id::text,e.organization_unit_id::text,e.version,
+          title_assignment.id::text AS job_title_assignment_id,
+          title_assignment.job_title_id::text AS job_title_id,
+          title_assignment.title_code AS job_title_code,
+          title_assignment.name_ar AS job_title_name_ar,
+          title_assignment.name_en AS job_title_name_en,
+          title_assignment.name_fr AS job_title_name_fr,
+          title_assignment.effective_from::text AS job_title_effective_from,
+          title_assignment.employee_version AS job_title_employee_version
           ${canReadSensitive ? ',p.payload_ciphertext' : ''}
         FROM hr.employee e
+        LEFT JOIN LATERAL (
+          SELECT a.id,a.job_title_id,a.title_code,a.name_ar,a.name_en,a.name_fr,
+            a.effective_from,a.employee_version
+          FROM hr.employee_job_title_assignment a
+          WHERE a.company_id=e.company_id AND a.employee_id=e.id
+            AND a.effective_from<=CURRENT_DATE
+          ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
+        ) title_assignment ON TRUE
         ${canReadSensitive ? 'LEFT JOIN hr.employee_private p ON p.company_id=e.company_id AND p.employee_id=e.id' : ''}
         WHERE e.company_id=CAST(@company AS uuid) AND e.archived_at IS NULL
         ORDER BY e.employee_no LIMIT 500
@@ -54,6 +70,28 @@ final class Employees {
     final items = <Map<String, dynamic>>[];
     for (final row in rows) {
       final employee = row.toColumnMap();
+      final assignmentId = employee.remove('job_title_assignment_id');
+      final assignedTitleId = employee.remove('job_title_id');
+      final assignedTitleCode = employee.remove('job_title_code');
+      final assignedNameAr = employee.remove('job_title_name_ar');
+      final assignedNameEn = employee.remove('job_title_name_en');
+      final assignedNameFr = employee.remove('job_title_name_fr');
+      final assignedEffectiveFrom = employee.remove('job_title_effective_from');
+      final assignedEmployeeVersion = employee.remove(
+        'job_title_employee_version',
+      );
+      employee['job_title_assignment'] = assignmentId == null
+          ? null
+          : {
+              'id': assignmentId,
+              'job_title_id': assignedTitleId,
+              'code': assignedTitleCode,
+              'name_ar': assignedNameAr,
+              'name_en': assignedNameEn,
+              'name_fr': assignedNameFr,
+              'effective_from': assignedEffectiveFrom,
+              'employee_version': assignedEmployeeVersion,
+            };
       employee['personal'] = null;
       if (canReadSensitive) {
         final encrypted = employee.remove('payload_ciphertext');
@@ -114,6 +152,8 @@ final class Employees {
     required String? branch,
     required String? organizationUnit,
     required Map<String, dynamic> personal,
+    String? jobTitle,
+    String? jobTitleEffectiveFrom,
   }) {
     final personalDigest = cipher.fingerprint(jsonEncode(personal));
     final canonical = jsonEncode([
@@ -123,6 +163,8 @@ final class Employees {
       branch,
       organizationUnit,
       personalDigest,
+      jobTitle,
+      jobTitleEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -182,6 +224,22 @@ final class Employees {
           },
         );
         final record = rows.single.toColumnMap();
+        if (jobTitle != null) {
+          await _insertJobTitleAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employeeId,
+            title: jobTitle,
+            effectiveFrom: jobTitleEffectiveFrom ?? hireDate,
+            employeeVersion: 1,
+          );
+        }
+        record['job_title_assignment'] = await _currentJobTitleAssignment(
+          tx,
+          company,
+          employeeId,
+        );
         await tx.execute(
           Sql.named('''
             INSERT INTO hr.employee_private(company_id,employee_id,payload_ciphertext)
@@ -204,6 +262,7 @@ final class Employees {
           'hire_date',
           'branch_id',
           'organization_unit_id',
+          if (jobTitle != null) 'job_title_assignment',
           ...personal.keys,
         ]);
         await _audit(tx, actor, company, employeeId, 'employee.created', [
@@ -211,6 +270,7 @@ final class Employees {
           'hire_date',
           'branch_id',
           'organization_unit_id',
+          if (jobTitle != null) 'job_title_assignment',
           ...personal.keys,
         ]);
         return record;
@@ -229,6 +289,8 @@ final class Employees {
     required String? branch,
     required String? organizationUnit,
     required Map<String, dynamic> personal,
+    String? jobTitle,
+    String? jobTitleEffectiveFrom,
   }) {
     final canonical = jsonEncode([
       'employee.update',
@@ -239,6 +301,8 @@ final class Employees {
       branch,
       organizationUnit,
       cipher.fingerprint(jsonEncode(personal)),
+      jobTitle,
+      jobTitleEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -291,10 +355,47 @@ final class Employees {
         if (previous['organization_unit_id'] != organizationUnit) {
           changed.add('organization_unit_id');
         }
+        var assignTitle = false;
+        if (jobTitle != null) {
+          final titleDate = jobTitleEffectiveFrom;
+          final currentTitle = await tx.execute(
+            Sql.named('''
+              SELECT job_title_id::text FROM hr.employee_job_title_assignment
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND effective_from<=COALESCE(CAST(@effective AS date),CURRENT_DATE)
+              ORDER BY effective_from DESC,created_at DESC LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'effective': titleDate,
+            },
+          );
+          assignTitle = currentTitle.isEmpty ||
+              currentTitle.single[0] != jobTitle;
+          if (assignTitle && titleDate == null) {
+            throw const FormatException(
+              'An effective date is required when changing the job title',
+            );
+          }
+          if (assignTitle) changed.add('job_title_assignment');
+        } else if (jobTitleEffectiveFrom != null) {
+          throw const FormatException(
+            'A job title is required with an effective date',
+          );
+        }
         for (final key in personal.keys) {
           if (oldPersonal[key] != personal[key]) changed.add(key);
         }
-        if (changed.isEmpty) return previous;
+        if (changed.isEmpty) {
+          previous['job_title_assignment'] = await _currentJobTitleAssignment(
+            tx,
+            company,
+            employee,
+          );
+          return previous;
+        }
         final encrypted = await cipher.encrypt(
           personal,
           company: company,
@@ -347,6 +448,22 @@ final class Employees {
           await _setEmailFingerprint(tx, company, employee, newEmail);
         }
         final record = updatedRows.single.toColumnMap();
+        if (assignTitle) {
+          await _insertJobTitleAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employee,
+            title: jobTitle!,
+            effectiveFrom: jobTitleEffectiveFrom!,
+            employeeVersion: record['version'] as int,
+          );
+        }
+        record['job_title_assignment'] = await _currentJobTitleAssignment(
+          tx,
+          company,
+          employee,
+        );
         await _history(
           tx,
           actor,
@@ -575,6 +692,70 @@ final class Employees {
     );
     return rows.map((row) => row.toColumnMap()).toList();
   });
+
+  Future<Map<String, dynamic>?> _currentJobTitleAssignment(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,job_title_id::text,title_code AS code,name_ar,name_en,name_fr,
+          effective_from::text,employee_version
+        FROM hr.employee_job_title_assignment
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND effective_from<=CURRENT_DATE
+        ORDER BY effective_from DESC,created_at DESC LIMIT 1
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return rows.isEmpty ? null : rows.single.toColumnMap();
+  }
+
+  Future<void> _insertJobTitleAssignment(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String employee,
+    required String title,
+    required String effectiveFrom,
+    required int employeeVersion,
+  }) async {
+    final titleRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,code,name_ar,name_en,name_fr FROM hr.job_title
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@title AS uuid)
+          AND archived_at IS NULL
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'title': title},
+    );
+    if (titleRows.isEmpty) throw const OperationConflict();
+    final titleRecord = titleRows.single.toColumnMap();
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_job_title_assignment(
+          company_id,employee_id,job_title_id,title_code,name_ar,name_en,name_fr,
+          effective_from,employee_version,created_by)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@title AS uuid),
+          @code,@name_ar,@name_en,@name_fr,CAST(@effective AS date),@version,
+          CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'title': title,
+        'code': titleRecord['code'],
+        'name_ar': titleRecord['name_ar'],
+        'name_en': titleRecord['name_en'],
+        'name_fr': titleRecord['name_fr'],
+        'effective': effectiveFrom,
+        'version': employeeVersion,
+        'actor': actor,
+      },
+    );
+  }
 
   Future<void> _actor(Session tx, String actor) async {
     await tx.execute(

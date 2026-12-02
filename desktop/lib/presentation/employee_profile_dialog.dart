@@ -558,6 +558,16 @@ final class _EmployeeProfileDialogState
           _string(person['probation_end_date']),
         ),
       ],
+      if (widget.employee.jobTitleAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'المسمّى المُدار',
+            'Managed job title',
+            'Poste géré',
+          ),
+          '${widget.employee.jobTitleAssignment!.name(locale)} · ${widget.employee.jobTitleAssignment!.effectiveFrom}',
+        ),
       _ProfileFieldValue(
         _profileText(locale, 'الفرع', 'Branch', 'Succursale'),
         _placementName(widget.branches, widget.employee.branchId, locale),

@@ -117,11 +117,13 @@ class EmployeeRecord {
     this.branchId,
     this.organizationUnitId,
     this.personal,
+    this.jobTitleAssignment,
   });
   final String id, employeeNo, status, hireDate;
   final int version;
   final String? branchId, organizationUnitId;
   final Map<String, dynamic>? personal;
+  final JobTitleAssignment? jobTitleAssignment;
 
   factory EmployeeRecord.fromJson(Map<String, dynamic> row) => EmployeeRecord(
     id: row['id'] as String,
@@ -132,7 +134,81 @@ class EmployeeRecord {
     branchId: row['branch_id'] as String?,
     organizationUnitId: row['organization_unit_id'] as String?,
     personal: row['personal'] as Map<String, dynamic>?,
+    jobTitleAssignment: row['job_title_assignment'] == null
+        ? null
+        : JobTitleAssignment.fromJson(
+            Map<String, dynamic>.from(row['job_title_assignment'] as Map),
+          ),
   );
+}
+
+class JobTitleRecord {
+  const JobTitleRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory JobTitleRecord.fromJson(Map<String, dynamic> row) =>
+      JobTitleRecord(
+        id: row['id'] as String,
+        companyId: row['company_id'] as String,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        version: row['version'] as int,
+        archived: row['archived'] as bool? ?? false,
+      );
+}
+
+typedef JobTitleDirectoryResult = ({
+  List<JobTitleRecord> items,
+  bool canManage,
+});
+
+class JobTitleAssignment {
+  const JobTitleAssignment({
+    required this.jobTitleId,
+    required this.effectiveFrom,
+    this.createdAt,
+    required this.employeeVersion,
+    required this.names,
+  });
+
+  final String jobTitleId, effectiveFrom;
+  final String? createdAt;
+  final int employeeVersion;
+  final Map<String, String> names;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? jobTitleId;
+
+  factory JobTitleAssignment.fromJson(Map<String, dynamic> row) =>
+      JobTitleAssignment(
+        jobTitleId: row['job_title_id'] as String,
+        effectiveFrom: row['effective_from'] as String,
+        createdAt: row['created_at'] as String?,
+        employeeVersion: row['employee_version'] as int,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+      );
 }
 
 typedef EmployeeDirectoryResult = ({
@@ -932,35 +1008,89 @@ class HostClient {
     return CompanyDashboard.fromJson(body);
   }
 
-  Future<void> createEmployee(
+  Future<EmployeeRecord> createEmployee(
     String token,
     String company,
     String operation,
-    Map<String, Object?> fields,
-  ) async {
-    await _request(
+    Map<String, Object?> fields, {
+    String? jobTitleId,
+    String? jobTitleEffectiveFrom,
+  }) async {
+    final bodyFields = <String, Object?>{
+      ...fields,
+      if (jobTitleId != null) 'job_title_id': jobTitleId,
+      if (jobTitleEffectiveFrom != null)
+        'job_title_effective_from': jobTitleEffectiveFrom,
+    };
+    final body = await _request(
       'POST',
       '/v1/companies/$company/employees',
       token: token,
-      body: fields,
+      body: bodyFields,
       headers: {'x-operation-id': operation},
+    );
+    return EmployeeRecord.fromJson(
+      Map<String, dynamic>.from(body['employee'] as Map),
     );
   }
 
-  Future<void> updateEmployee(
+  Future<EmployeeRecord> updateEmployee(
     String token,
     String company,
     EmployeeRecord employee,
     String operation,
-    Map<String, Object?> fields,
-  ) async {
-    await _request(
+    Map<String, Object?> fields, {
+    String? jobTitleId,
+    String? jobTitleEffectiveFrom,
+  }) async {
+    final bodyFields = <String, Object?>{
+      ...fields,
+      if (jobTitleId != null) 'job_title_id': jobTitleId,
+      if (jobTitleEffectiveFrom != null)
+        'job_title_effective_from': jobTitleEffectiveFrom,
+    };
+    final body = await _request(
       'PUT',
       '/v1/companies/$company/employees/${employee.id}',
       token: token,
-      body: fields,
+      body: bodyFields,
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
+    return EmployeeRecord.fromJson(
+      Map<String, dynamic>.from(body['employee'] as Map),
+    );
+  }
+
+  Future<JobTitleDirectoryResult> jobTitles(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/job-titles',
+      token: token,
+    );
+    return (
+      items: (body['job_titles'] as List)
+          .map((row) => JobTitleRecord.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<List<JobTitleAssignment>> employeeJobTitleAssignments(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/job-titles',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => JobTitleAssignment.fromJson(row as Map<String, dynamic>))
+        .toList();
   }
 
   Future<void> transferEmployee(
