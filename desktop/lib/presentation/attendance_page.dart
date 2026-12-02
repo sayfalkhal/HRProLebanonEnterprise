@@ -264,6 +264,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _correctionsTotal = 0;
           _unmappedTotalPages = 0;
           _correctionsTotalPages = 0;
+          _unmappedPage = 1;
+          _correctionsPage = 1;
           _deviceMappings.clear();
           _deviceLogs.clear();
           _loadingMappingsFor = null;
@@ -295,6 +297,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _nightWindows = [];
       _unmapped = [];
       _corrections = [];
+      _unmappedPage = 1;
+      _correctionsPage = 1;
+      _unmappedTotal = 0;
+      _correctionsTotal = 0;
+      _unmappedTotalPages = 0;
+      _correctionsTotalPages = 0;
       _deviceMappings.clear();
       _deviceLogs.clear();
       _loadingMappingsFor = null;
@@ -4070,6 +4078,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                 ? null
                                 : value;
                             _unmapped = [];
+                            _unmappedPage = 1;
+                            _unmappedTotal = 0;
+                            _unmappedTotalPages = 0;
                           });
                           _loadUnmapped();
                         },
@@ -4155,6 +4166,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                 ? null
                                 : value;
                             _corrections = [];
+                            _correctionsPage = 1;
+                            _correctionsTotal = 0;
+                            _correctionsTotalPages = 0;
                           });
                           _loadCorrections();
                         },
