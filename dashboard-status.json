@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:45:44Z",
+  "updatedAt": "2026-12-02T23:54:14Z",
   "currentPhase": 2,
-  "currentSubphase": "F07",
+  "currentSubphase": "L01/L04/L07 audits",
   "currentBatch": "B008",
-  "summary": "batch/B008@9085bc7: PR #60 archive conflict UI merged; F06/F07 code-ready with tests NOT RUN; PR #58 awaits W3 tests; F03 transfer awaits owner decision #57",
-  "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
+  "summary": "batch/B008@bda095a: PR #58/#61 archive guards and API tests merged; F02 code-ready; F03 cross-branch transfer awaits owner decision #57. Phase 2 L01/L04/L07 audits started. Tests NOT RUN.",
+  "next": "Review L01/L04/L07 audit findings and assign the smallest safe implementation slices; resume F03 transfer only after owner decision #57.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review PR #58 after W3 tests; maintain batch/B008 integration; Issue #57 pending owner",
-      "updatedAt": "2026-12-02T23:45:44Z"
+      "task": "Review Phase 2 audit findings; track owner decision #57; no tests or setup",
+      "updatedAt": "2026-12-02T23:54:14Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "waiting",
-      "task": "PR #58 archive guard delivered; waiting for W3 backend test PR; no checks run",
-      "updatedAt": "2026-12-02T23:45:44Z"
+      "status": "active",
+      "task": "Read-only L01 contracts backend audit, Issue #64; no edits/checks",
+      "updatedAt": "2026-12-02T23:54:14Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "PR #60 localized archive conflict messages and widget tests merged at batch/B008@9085bc7; awaiting next task",
-      "updatedAt": "2026-12-02T23:45:44Z"
+      "status": "active",
+      "task": "Read-only L04 employee documents desktop audit, Issue #62; no edits/checks",
+      "updatedAt": "2026-12-02T23:54:14Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write backend archive/reactivation regression coverage for PR #58; NOT RUN",
-      "updatedAt": "2026-12-02T23:45:44Z"
+      "task": "Read-only L07 import/bulk coverage inventory, Issue #63; no edits/checks",
+      "updatedAt": "2026-12-02T23:54:14Z"
     }
   ],
   "items": [
@@ -85,7 +85,7 @@
       "id": "F02",
       "name": "الشركات والفروع",
       "baseline": "A",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F03",
@@ -379,7 +379,7 @@
       "id": "L01",
       "name": "العقود",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "L02",
@@ -397,7 +397,7 @@
       "id": "L04",
       "name": "المستندات",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "L05",
@@ -415,7 +415,7 @@
       "id": "L07",
       "name": "استيراد البيانات والتعديل الجماعي",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "L08",
@@ -742,7 +742,7 @@
     {
       "id": "P2-F02-F03-AUDIT",
       "status": "in_progress",
-      "name": "Static audits complete; W1 archive guard and W2 branch-scoped organization.read UI fixes underway; F03 transfer decision pending Issue #57",
+      "name": "F02 archive safeguards code-ready with tests NOT RUN; branch-scoped organization.read UI code-ready; F03 cross-branch transfer awaits owner decision #57",
       "worker": "M/W1/W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     },
@@ -769,8 +769,8 @@
     },
     {
       "id": "P2-W1-F02-ARCHIVE-GUARD",
-      "status": "in_progress",
-      "name": "PR #58 archive/reactivation guards await W3 backend regression coverage; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #58 archive/reactivation guards merged into batch/B008@bda095a; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/58"
     },
@@ -797,14 +797,14 @@
     },
     {
       "id": "P2-W3-F02-ARCHIVE-TESTS",
-      "status": "in_progress",
-      "name": "Write API integration regressions for PR #58 archive and reactivation guards; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #61 archive/reactivation API regression coverage merged into batch/B008@bda095a; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     }
   ],
   "blockers": [
-    "F03 cross-branch organization-unit transfer policy awaits owner decision in Issue #57; only this transfer behavior and its dependent coverage are blocked."
+    "F03 cross-branch organization-unit transfer policy awaits owner decision in Issue #57; only this transfer behavior and dependent coverage are blocked."
   ],
   "events": [
     {
@@ -1174,6 +1174,10 @@
     {
       "at": "2026-12-02T23:45:44Z",
       "message": "دُمج PR #60 عند 9085bc7 في batch/B008 بعد المراجعة الساكنة؛ رسائل 409 وwidget tests مكتوبة NOT RUN. ينتظر PR #58 اختبارات API من W3. لم يتغير development أو main؛ قرار النقل #57 ما زال مفتوحاً."
+    },
+    {
+      "at": "2026-12-02T23:54:14Z",
+      "message": "دُمج PR #58 و#61 في batch/B008 عند bda095a بعد مراجعة ساكنة؛ حواجز الأرشفة وتغطية API مكتملة كتابياً والاختبارات NOT RUN. أصبحت F02 code-ready دون اعتماد وظيفي. قرار نقل الوحدات #57 ما زال منتظراً. بدأ W1/W2/W3 تدقيقات L01/L04/L07 للقراءة فقط."
     }
   ]
 }
