@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:34:07Z",
+  "updatedAt": "2026-12-02T21:37:38Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
   "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 جاري توسيع authorization إلى directory وemployee operations",
-  "next": "إكمال branch-scoped APIs لسجلات الموظف المفردة؛ إبقاء الجداول متعددة الموظفين و payroll/export على صلاحية الشركة حتى إثبات كامل النطاق",
+  "next": "إكمال migration 093 وواجهات single-employee؛ ربط Flutter بالـsource branch بعد عقد W1، ثم تكملة F07 attendance/payroll/report scopes حسب الخطة",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review slice-2 integration into batch/B008; manage slice-3 contracts and tests NOT RUN",
-      "updatedAt": "2026-12-02T21:34:07Z"
+      "task": "Coordinate slice-3 contracts and review; cloud SDK/test environment remains deferred by project test gate",
+      "updatedAt": "2026-12-02T21:37:38Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement slice-3 branch RLS and receipt scopes for single-employee child records; skip multi-employee/bulk/payroll/export",
-      "updatedAt": "2026-12-02T21:34:07Z"
+      "task": "Branch task/B008-W1-F07-s3: migration 093 and child-record branch RLS/receipt scope",
+      "updatedAt": "2026-12-02T21:37:38Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only inventory of child screens and HostClient source-branch scope requirements; await W1 contract",
-      "updatedAt": "2026-12-02T21:34:07Z"
+      "task": "Fix selected-row capability gates in employee contracts, leaves and documents; wait for W1 source-branch request contract",
+      "updatedAt": "2026-12-02T21:37:38Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write slice-2 employee scope/RLS API tests and PR #44 widget coverage; NOT RUN",
-      "updatedAt": "2026-12-02T21:34:07Z"
+      "task": "Write API/RLS and widget tests for slice 2/3; NOT RUN",
+      "updatedAt": "2026-12-02T21:37:38Z"
     }
   ],
   "items": [
@@ -612,6 +612,13 @@
       "name": "Branch RLS/API/receipt scopes for single-employee child records; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W2-F07-CHILD-UI",
+      "status": "in_progress",
+      "name": "Selected-row permissions in employee contracts/leaves/documents; source branch wiring waits for W1 contract",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
@@ -855,6 +862,10 @@
     {
       "at": "2026-12-02T21:34:07Z",
       "message": "دُمج PR #45 عند 3cddb84 وPR #44 عند 514d306 في batch/B008 بعد مراجعة ساكنة. بدأ W1 شريحة سجلات الموظف المفردة؛ W2 يجرد واجهات الشريحة؛ W3 يكتب اختبارات API/widget دون تشغيلها."
+    },
+    {
+      "at": "2026-12-02T21:37:38Z",
+      "message": "W1 بدأ migration 093 لسجلات الموظف المفردة. جرد W2 حدد ثلاث شاشات تستخدم company flags؛ بدأ إصلاح صلاحيات الصف المحدد، وW3 يضيف تغطية widget/API؛ كل الاختبارات NOT RUN."
     }
   ]
 }
