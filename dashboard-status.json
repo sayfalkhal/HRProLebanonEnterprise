@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:28:30Z",
+  "updatedAt": "2026-12-02T20:32:00Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "إصلاح F16 unit-only و409 وحفظ وحدة مجهولة الصلاحيات",
-      "updatedAt": "2026-12-02T20:28:30Z"
+      "status": "idle",
+      "task": "سلّم إصلاحات F16 في PR #31؛ W3 يكتب الاختبارات",
+      "updatedAt": "2026-12-02T20:32:00Z"
     },
     {
       "id": "W3",
@@ -525,7 +525,7 @@
     {
       "id": "B006-F16-UI-FIX",
       "status": "in_progress",
-      "name": "إصلاح F16 unit-only وrefresh بعد 409؛ PR #31",
+      "name": "إصلاحان UI مدمجان في PR #31؛ W3 يكتب التغطية",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
     }
@@ -685,6 +685,10 @@
     {
       "at": "2026-12-02T20:28:30Z",
       "message": "W1 أكد أن API النقل يعزل ويرفض الوجهات غير الصالحة ويكتب history/audit؛ الفجوات المتبقية في الاختبارات. W2/W3 يعالجان عيبين في UI واختباراتهما؛ NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:32:00Z",
+      "message": "W2 دفع إصلاح unit-only و409 وتجنب حذف وحدة غير مرئية عند branch-only access في PR #31. الاختبارات التابعة قيد الكتابة وNOT RUN."
     }
   ]
 }
