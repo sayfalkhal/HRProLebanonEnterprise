@@ -58,11 +58,11 @@ $$;
 REVOKE ALL ON FUNCTION hr.can_access_branch(uuid,uuid,text) FROM PUBLIC;
 
 CREATE POLICY branch_role_read ON hr.user_branch_role FOR SELECT USING (
-  hr.can_access_branch(company_id,branch_id,'branch.read')
-  OR hr.can_access(company_id, 'company.manage')
+  hr.can_access(company_id,'company.manage')
+  AND hr.can_access_branch(company_id,branch_id,'company.manage')
 );
 CREATE POLICY branch_role_insert ON hr.user_branch_role FOR INSERT WITH CHECK (
-  hr.can_access(company_id, 'company.manage')
+  hr.can_access_branch(company_id,branch_id,'company.manage')
   AND created_by=hr.actor_id()
   AND EXISTS (
     SELECT 1 FROM hr.branch b
@@ -74,7 +74,7 @@ CREATE POLICY branch_role_insert ON hr.user_branch_role FOR INSERT WITH CHECK (
   )
 );
 CREATE POLICY branch_role_delete ON hr.user_branch_role FOR DELETE USING (
-  hr.can_access(company_id, 'company.manage')
+  hr.can_access_branch(company_id,branch_id,'company.manage')
   AND EXISTS (
     SELECT 1 FROM hr.branch b
     JOIN hr.membership m ON m.company_id=b.company_id
@@ -84,11 +84,11 @@ CREATE POLICY branch_role_delete ON hr.user_branch_role FOR DELETE USING (
   )
 );
 CREATE POLICY branch_role_version_read ON hr.user_branch_role_version FOR SELECT USING (
-  hr.can_access_branch(company_id,branch_id,'branch.read')
-  OR hr.can_access(company_id, 'company.manage')
+  hr.can_access(company_id,'company.manage')
+  AND hr.can_access_branch(company_id,branch_id,'company.manage')
 );
 CREATE POLICY branch_role_version_insert ON hr.user_branch_role_version FOR INSERT WITH CHECK (
-  hr.can_access(company_id, 'company.manage')
+  hr.can_access_branch(company_id,branch_id,'company.manage')
   AND EXISTS (
     SELECT 1 FROM hr.branch b
     JOIN hr.membership m ON m.company_id=b.company_id
@@ -98,14 +98,14 @@ CREATE POLICY branch_role_version_insert ON hr.user_branch_role_version FOR INSE
   )
 );
 CREATE POLICY branch_role_version_update ON hr.user_branch_role_version FOR UPDATE
-  USING (hr.can_access(company_id, 'company.manage') AND EXISTS (
+  USING (hr.can_access_branch(company_id,branch_id,'company.manage') AND EXISTS (
     SELECT 1 FROM hr.branch b
     JOIN hr.membership m ON m.company_id=b.company_id
     WHERE b.company_id=user_branch_role_version.company_id
       AND b.id=user_branch_role_version.branch_id AND b.archived_at IS NULL
       AND m.user_id=user_branch_role_version.user_id
   ))
-  WITH CHECK (hr.can_access(company_id, 'company.manage') AND EXISTS (
+  WITH CHECK (hr.can_access_branch(company_id,branch_id,'company.manage') AND EXISTS (
     SELECT 1 FROM hr.branch b
     JOIN hr.membership m ON m.company_id=b.company_id
     WHERE b.company_id=user_branch_role_version.company_id
