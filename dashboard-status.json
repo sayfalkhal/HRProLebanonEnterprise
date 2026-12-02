@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:52:30Z",
+  "updatedAt": "2026-12-02T19:55:00Z",
   "currentPhase": 2,
   "currentSubphase": "F05",
   "currentBatch": "B004",
@@ -53,25 +53,25 @@
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "تنفيذ B004 لفئات الموظفين F05",
-      "updatedAt": "2026-12-02T19:52:30Z"
+      "status": "idle",
+      "task": "سلّم F05 Backend في PR #19؛ بانتظار مراجعة المدير",
+      "updatedAt": "2026-12-02T19:55:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "تنفيذ B004 لفئات الموظفين F05",
-      "updatedAt": "2026-12-02T19:52:30Z"
+      "status": "idle",
+      "task": "سلّم F05 UI في PR #20؛ بانتظار مراجعة المدير",
+      "updatedAt": "2026-12-02T19:55:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "تنفيذ B004 لفئات الموظفين F05",
-      "updatedAt": "2026-12-02T19:52:30Z"
+      "task": "كتابة اختبارات F05 وإضافة منح runtime؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:55:00Z"
     }
   ],
   "items": [
@@ -492,18 +492,18 @@
       "status": "in_progress",
       "name": "API كتالوج أنواع الموظفين والتاريخ",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/18"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/19"
     },
     {
       "id": "B004-W2-F05",
-      "status": "ready",
+      "status": "in_progress",
       "name": "واجهة اختيار نوع الموظف بعد عقد API",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/18"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/20"
     },
     {
       "id": "B004-W3-F05",
-      "status": "ready",
+      "status": "in_progress",
       "name": "اختبارات تصنيف الموظفين؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/18"
@@ -602,6 +602,10 @@
     {
       "at": "2026-12-02T19:52:30Z",
       "message": "PR #17 دمج كتالوج الدرجات إلى development عند cd7b51a، وأصبح F04 code_ready مع الاختبارات مكتوبة NOT RUN. بدأ B004/Issue #18 لتنفيذ F05."
+    },
+    {
+      "at": "2026-12-02T19:55:00Z",
+      "message": "W1 سلّم API F05 في PR #19 عند 074a279 وW2 سلّم الواجهة في PR #20 عند fc694ba. W3 يكتب الاختبارات ويضيف grants؛ NOT RUN."
     }
   ]
 }
