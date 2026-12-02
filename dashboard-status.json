@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:38:23Z",
+  "updatedAt": "2026-12-02T21:40:56Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Approved receipt-level scope_permissions: reauthorize employee.read_sensitive on every replay; same-transaction row lock",
-      "updatedAt": "2026-12-02T21:38:23Z"
+      "task": "Approved and recorded slice-3 helper/receipt contract; review migration 093 and W2 row gates",
+      "updatedAt": "2026-12-02T21:40:56Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Slice 3 migration 093: single-employee RLS/receipts with normalized scope_permissions and same-transaction branch lock",
-      "updatedAt": "2026-12-02T21:38:23Z"
+      "task": "Implement migration 093 using employee_has_access and lock_authorized_employee; child routes derive branch from employee ID",
+      "updatedAt": "2026-12-02T21:40:56Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix selected-row capability gates in employee contracts, leaves and documents; wait for W1 source-branch request contract",
-      "updatedAt": "2026-12-02T21:38:23Z"
+      "task": "Apply selected-row capability gating; child routes use server-resolved employee branch, no source_branch_id required",
+      "updatedAt": "2026-12-02T21:40:56Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "API/RLS receipt scope coverage plus selected-row permission widget tests; NOT RUN",
-      "updatedAt": "2026-12-02T21:38:23Z"
+      "updatedAt": "2026-12-02T21:40:56Z"
     }
   ],
   "items": [
@@ -870,6 +870,10 @@
     {
       "at": "2026-12-02T21:38:23Z",
       "message": "أقر المدير إضافة scope_permissions إلى إيصالات شريحة 3 لإعادة التحقق من employee.read_sensitive قبل replay، مع قفل الموظف وقراءة النطاق في المعاملة نفسها؛ سُجل القرار على Issue #35. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T21:40:56Z",
+      "message": "سُجل عقد W1 النهائي على #35: الدالتان employee_has_access وlock_authorized_employee، وقفل/استخراج الفرع من معرّف الموظف قبل replay. واجهات الطفل لا تحتاج source_branch_id من Flutter؛ W2 يتابع صلاحيات الصف المحدد."
     }
   ]
 }
