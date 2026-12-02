@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:06:20Z",
+  "updatedAt": "2026-12-02T21:10:40Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F04/F05/F16/F15 code-ready واختباراتها NOT RUN؛ B008/F07 يمدد صلاحيات الفروع عبر Backend/RLS وواجهات المستخدم",
-  "next": "تنفيذ 092 بملكية scope لكل إيصال وتطبيق الإنفاذ على بيانات الموظفين ثم بقية المسارات",
+  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 قيد التنفيذ عبر صلاحيات الفروع وRLS والمسارات المرتبطة",
+  "next": "إكمال slice 2 للـdirectory وoperation receipts؛ ثم توسيع UI والاختبارات على بقية المسارات",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة slice 2 لصلاحيات الفروع؛ تحديد عقود UI مع العمال",
-      "updatedAt": "2026-12-02T21:06:20Z"
+      "task": "مراجعة B008 slice 2؛ توثيق واستعادة development عند 53f273b",
+      "updatedAt": "2026-12-02T21:10:40Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "B008 slice 2: نطاق الفروع لكل إيصال idempotency ثم directory/RLS",
-      "updatedAt": "2026-12-02T21:06:20Z"
+      "task": "تنفيذ 092: multi-branch operation receipt وdirectory employee/branch enforcement",
+      "updatedAt": "2026-12-02T21:10:40Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "جرد واجهات F07 مكتمل؛ انتظار عقود W1 لمسارات الموظفين والحضور والرواتب",
-      "updatedAt": "2026-12-02T21:06:20Z"
+      "task": "جرد UI F07 اكتمل؛ ينتظر عقود W1 لتنفيذ directory/attendance/payroll screens",
+      "updatedAt": "2026-12-02T21:10:40Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "B008: اختبارات إدارة الفروع والعزل وruntime grants، NOT RUN",
-      "updatedAt": "2026-12-02T21:06:20Z"
+      "task": "B008: runtime grants واختبارات branch grants/API/UI، NOT RUN",
+      "updatedAt": "2026-12-02T21:10:40Z"
     }
   ],
   "items": [
@@ -539,7 +539,7 @@
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "API/RLS الأساسي وواجهة الإدارة مدمجان في B008؛ W1 يوسع الصلاحيات عبر مسارات 092–095 وW3 يكتب التغطية، NOT RUN",
+      "name": "الأساس #39 وواجهة #40 واختبارات F15 في B008؛ W1 ينفذ 092، W3 يكتب اختبارات الفروع، NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -595,13 +595,17 @@
     {
       "id": "B008-W1-F07-IDEMPOTENCY",
       "status": "in_progress",
-      "name": "قرار #35: scope_branch_ids متعدد الفروع لإيصالات idempotency مع إعادة تفويض كل فرع قبل replay، NOT RUN",
+      "name": "المهاجر 092: scope_branch_ids متعددة، إعادة تفويض كل فروع الإيصال قبل replay، المصدر والوجهة للنقل",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:10:40Z",
+      "message": "أُكملت مزامنة F15 من development إلى batch/B008 في PR #42. خيار حذف فرع المصدر حذف development؛ أعاد M إنشاء development عند الدمج الصحيح 53f273b، والتحقق يؤكد بقاء main عند 55b8bc7. W1 بدأ تنفيذ scope_branch_ids في 092، W2 أكمل جرد UI، وW3 يكتب grants/tests في B008؛ الاختبارات NOT RUN."
+    },
     {
       "at": "2026-12-02T21:06:20Z",
       "message": "وافق المدير على تصميم idempotency متعدد الفروع: إيصال NULL للمسارات company-only، وقائمة scopes محفوظة ومفوضة مجدداً عند replay؛ source+target مطلوبان للنقل والعمليات الجماعية تتطلب حصر جميع الفروع أو صلاحية الشركة. W1 بدأ migration 092، W2 أكمل جرد UI، وW3 يعدل فرع الاختبارات ليشمل رأس B008 الأخير. الاختبارات NOT RUN."
