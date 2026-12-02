@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:15:08Z",
+  "updatedAt": "2026-12-02T23:22:46Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "PR #53 branch-only Attendance entry merged to batch/B008@7db5a2d; PR #54 sensitive receipt fix at eb4a4d4; W3 tests pending; W1/W2 started F02/F03 audits",
+  "summary": "PR #56 open with F07 company-only and sensitive-receipt tests; static review active; F02/F03 audits resumed; tests NOT RUN",
   "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
   "testGate": "locked",
   "phases": [
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 F07 tests and F02/F03 audit reports; integration remains batch/B008 only",
-      "updatedAt": "2026-12-02T23:15:08Z"
+      "task": "Static review of PR #56 and F02/F03 audit handoff; batch/B008 only; tests NOT RUN",
+      "updatedAt": "2026-12-02T23:22:46Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only backend/API/RLS/schema audit for F02 company/branch and F03 organization integrity under Issue #55",
-      "updatedAt": "2026-12-02T23:15:08Z"
+      "updatedAt": "2026-12-02T23:22:46Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only desktop/API inventory for F02 company/branch and F03 organization flows under Issue #55",
-      "updatedAt": "2026-12-02T23:15:08Z"
+      "updatedAt": "2026-12-02T23:22:46Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Sync to batch@7db5a2d; write F07 company-only/replay tests and dashboard-403 Attendance widget coverage; NOT RUN",
-      "updatedAt": "2026-12-02T23:15:08Z"
+      "task": "Static review of PR #56 company-only/replay/widget test coverage; no checks or test setup; NOT RUN",
+      "updatedAt": "2026-12-02T23:22:46Z"
     }
   ],
   "items": [
@@ -679,9 +679,9 @@
     {
       "id": "B008-F07-COMPANY-SCOPE-AUDIT",
       "status": "in_progress",
-      "name": "Company-only downstream tests pending W3; backend and desktop inventories complete",
+      "name": "PR #56 contains company-only downstream and sensitive-receipt replay tests; static review pending; tests NOT RUN",
       "worker": "M/W1/W2/W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
     },
     {
       "id": "B008-W1-F07-DOWNSTREAM-AUDIT",
@@ -700,9 +700,9 @@
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
       "status": "in_progress",
-      "name": "Write company-only route tests and revoked-sensitive create/update replay; sync to batch@7db5a2d; NOT RUN",
+      "name": "PR #56 open with company-only boundary and revoked-sensitive create/update replay coverage; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-DISCOVERABILITY",
@@ -714,9 +714,9 @@
     {
       "id": "B008-W3-F07-ATTENDANCE-ENTRY-TEST",
       "status": "in_progress",
-      "name": "Write widget coverage for branch-only Attendance entry when dashboard summary is denied; no-readable/error stays hidden; NOT RUN",
+      "name": "Dashboard 403 branch-only Attendance widget coverage is in PR #56; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
     },
     {
       "id": "B008-W1-F06-AUDIT",
@@ -759,6 +759,13 @@
       "name": "Read-only desktop/API inventory for F02/F03 company, branch and organization flows",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "B008-W3-F07-PR56-REVIEW",
+      "status": "in_progress",
+      "name": "Static review of PR #56; no tests/build/analyze/format or test setup",
+      "worker": "M/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
     }
   ],
   "blockers": [],
@@ -1106,6 +1113,10 @@
     {
       "at": "2026-12-02T22:43:37Z",
       "message": "دُمج PR #49 بعد المراجعة الساكنة في batch/B008 عند ded5b37؛ لم تُشغّل الاختبارات. طُلب من W1 مزامنة فرعه، ويستكمل W3 تغطية الكتابة والفرع المؤرشف في PR #50."
+    },
+    {
+      "at": "2026-12-02T23:22:46Z",
+      "message": "المالك ألغى شرط ruleset وأكد Luna 6 High. PR #56 مفتوح لمراجعة ساكنة لتغطية F07؛ W1/W2 استأنفا تدقيق F02/F03 على #55. الاختبارات وتجهيزها ما زالت ممنوعة؛ الحالات NOT RUN."
     }
   ]
 }
