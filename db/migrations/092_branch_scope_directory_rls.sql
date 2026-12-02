@@ -123,7 +123,7 @@ ALTER POLICY employee_edit ON hr.employee
       WHERE actor_user.id=hr.actor_id() AND actor_user.disabled_at IS NULL)
     AND ((branch_id IS NULL AND hr.can_access(company_id,'employee.manage'))
     OR (branch_id IS NOT NULL
-      AND hr.can_access_branch(company_id,branch_id,'employee.manage')));
+      AND hr.can_access_branch(company_id,branch_id,'employee.manage'))));
 
 ALTER POLICY employee_private_read ON hr.employee_private USING (
   EXISTS (SELECT 1 FROM hr.employee e
