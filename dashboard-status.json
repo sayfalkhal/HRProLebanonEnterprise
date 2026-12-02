@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:47:57Z",
+  "updatedAt": "2026-12-02T19:50:00Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B003",
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "idle",
-      "task": "سلّم Backend الدرجات في PR #15؛ بانتظار مراجعة المدير",
-      "updatedAt": "2026-12-02T19:45:00Z"
+      "task": "سلّم B003؛ الاختبارات مكتوبة وNOT RUN",
+      "updatedAt": "2026-12-02T19:50:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "idle",
-      "task": "سلّم واجهة الدرجات في PR #14؛ بانتظار المراجعة",
-      "updatedAt": "2026-12-02T19:42:00Z"
+      "task": "سلّم B003؛ الاختبارات مكتوبة وNOT RUN",
+      "updatedAt": "2026-12-02T19:50:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "كتابة اختبارات الدرجات ومنح runtime؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:36:30Z"
+      "status": "idle",
+      "task": "سلّم B003؛ الاختبارات مكتوبة وNOT RUN",
+      "updatedAt": "2026-12-02T19:50:00Z"
     }
   ],
   "items": [
@@ -97,7 +97,7 @@
       "id": "F04",
       "name": "المسميات والدرجات",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F05",
@@ -496,24 +496,24 @@
     },
     {
       "id": "B003-W1-F04-GRADES",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "Backend الدرجات مدمج في batch/B003؛ مراجعة الدفعة مستمرة",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/15"
     },
     {
       "id": "B003-W2-F04-GRADES",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "واجهة الدرجات مدمجة في batch/B003؛ مراجعة الدفعة مستمرة",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/14"
     },
     {
       "id": "B003-W3-F04-GRADES",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "اختبارات الدرجات؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/13"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/16"
     }
   ],
   "blockers": [],
@@ -601,6 +601,10 @@
     {
       "at": "2026-12-02T19:47:57Z",
       "message": "راجع المدير PR #14 ودمجه إلى batch/B003 عند 2a05f57. الاختبارات المكتوبة غير مشغّلة؛ لا اعتماد وظيفي."
+    },
+    {
+      "at": "2026-12-02T19:50:00Z",
+      "message": "دُمج PR #16 وPR الدفعة #17 إلى development عند cd7b51a. أُغلق Issue #13. F04 code_ready مع اختبارات مكتوبة NOT RUN؛ الاعتماد الوظيفي لم يبدأ."
     }
   ]
 }
