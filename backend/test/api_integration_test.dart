@@ -14033,6 +14033,368 @@ void main() {
           },
         );
       });
+
+      group('branch-scoped role assignments', () {
+        test('replaces, revokes, and scopes branch roles', () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final targetHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final targetRow = await owner.execute(
+            Sql.named('INSERT INTO hr.app_user(username,password_hash) VALUES(@name,@hash) RETURNING id::text'),
+            parameters: {'name': 'branch_target_$suffix', 'hash': targetHash},
+          );
+          final target = targetRow.single.first as String;
+          final branchACode = 'BA${suffix.substring(0, 8).toUpperCase()}';
+          final branchBCode = 'BB${suffix.substring(0, 8).toUpperCase()}';
+          final branchRows = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع ألف','Branch Alpha','Succursale Alpha'),
+                (CAST(@company AS uuid),@other_code,'فرع باء','Branch Beta','Succursale Beta')
+              RETURNING id::text,code
+            '''),
+            parameters: {
+              'company': company,
+              'code': branchACode,
+              'other_code': branchBCode,
+            },
+          );
+          final branchA = branchRows
+              .singleWhere((row) => row[1] == branchACode)
+              .first as String;
+          final branchB = branchRows
+              .singleWhere((row) => row[1] == branchBCode)
+              .first as String;
+          final archivedRows = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr,archived_at)
+              VALUES(CAST(@company AS uuid),@code,'فرع مؤرشف','Archived branch','Succursale archivée',now())
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': company,
+              'code': 'BX${suffix.substring(0, 8).toUpperCase()}',
+            },
+          );
+          final archivedBranch = archivedRows.single.first as String;
+          await owner.execute(
+            Sql.named('INSERT INTO hr.membership(company_id,user_id) VALUES(CAST(@company AS uuid),CAST(@member AS uuid))'),
+            parameters: {'company': company, 'member': target},
+          );
+          final hadCompanyManage = (await owner.execute(
+            Sql.named("SELECT EXISTS(SELECT 1 FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage')"),
+            parameters: {'company': company},
+          )).single.first as bool;
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),'test_reader','company.manage') ON CONFLICT DO NOTHING
+            '''),
+            parameters: {'company': company},
+          );
+
+          final root = '/v1/companies/$company';
+          final assignmentsPath = '$root/branches/$branchA/role-assignments';
+          final memberPath = '$root/branches/$branchA/members/$target/roles';
+          Future<dynamic> putRoles(
+            List<String> roles, {
+            int version = 1,
+            String? operation,
+          }) => call(
+            'PUT',
+            memberPath,
+            token: token,
+            body: {'roles': roles},
+            headers: {
+              'if-match': '$version',
+              'x-operation-id': operation ?? '49300000-0000-4000-a000-000000000001',
+            },
+          );
+
+          try {
+            final list = await call('GET', assignmentsPath, token: token);
+            expect(list.status, 200);
+            expect(list.body['can_manage'], isTrue);
+            expect(list.body['branch_id'], branchA);
+            final blank = (list.body['assignments'] as List)
+                .cast<Map<String, dynamic>>()
+                .singleWhere((row) => row['user_id'] == target);
+            expect(blank['roles'], isEmpty);
+            expect(blank['version'], 1);
+            expect(blank['disabled'], isFalse);
+            final defaultDenied = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named("SELECT hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage')"),
+                parameters: {'company': company, 'branch': branchA},
+              );
+            });
+            expect(defaultDenied.single[0], isFalse);
+            expect(
+              (list.body['roles'] as List).any(
+                (row) => row['role_code'] == 'test_approver',
+              ),
+              isTrue,
+            );
+
+            const operation = '49300000-0000-4000-a000-000000000001';
+            final assigned = await putRoles(['test_approver'], operation: operation);
+            expect(assigned.status, 200);
+            expect(assigned.body['roles'], ['test_approver']);
+            expect(assigned.body['version'], 2);
+            expect(assigned.body['branch_id'], branchA);
+            expect(assigned.body['user_id'], target);
+            final replay = await putRoles(['test_approver'], operation: operation);
+            expect(replay.status, 200);
+            expect(replay.body, assigned.body);
+            expect(
+              (await putRoles([], operation: operation)).status,
+              409,
+            );
+            expect(
+              (await putRoles(
+                [],
+                version: 1,
+                operation: '49300000-0000-4000-a000-000000000002',
+              )).status,
+              409,
+            );
+            final noOp = await putRoles(
+              ['test_approver'],
+              version: 2,
+              operation: '49300000-0000-4000-a000-000000000003',
+            );
+            expect(noOp.status, 200);
+            expect(noOp.body['version'], 2);
+            expect(
+              (await putRoles(
+                ['not_a_company_role'],
+                version: 2,
+                operation: '49300000-0000-4000-a000-000000000004',
+              )).status,
+              400,
+            );
+            expect(
+              (await call(
+                'PUT',
+                memberPath,
+                token: token,
+                body: {'roles': ['test_approver', 'test_approver']},
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49300000-0000-4000-a000-000000000005',
+                },
+              )).status,
+              400,
+            );
+
+            final branchBList = await call(
+              'GET',
+              '$root/branches/$branchB/role-assignments',
+              token: token,
+            );
+            expect(branchBList.status, 200);
+            final otherScope = (branchBList.body['assignments'] as List)
+                .cast<Map<String, dynamic>>()
+                .singleWhere((row) => row['user_id'] == target);
+            expect(otherScope['roles'], isEmpty);
+            expect(otherScope['version'], 1);
+
+            await owner.execute(
+              Sql.named('UPDATE hr.app_user SET disabled_at=now() WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': target},
+            );
+            expect(
+              (await putRoles(
+                [],
+                version: 2,
+                operation: '49300000-0000-4000-a000-000000000006',
+              )).status,
+              404,
+            );
+            await owner.execute(
+              Sql.named('UPDATE hr.app_user SET disabled_at=NULL WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': target},
+            );
+            expect(
+              (await call(
+                'GET',
+                '/v1/companies/$otherCompany/branches/$branchA/role-assignments',
+                token: token,
+              )).status,
+              403,
+            );
+            expect(
+              (await call(
+                'GET',
+                '$root/branches/$archivedBranch/role-assignments',
+                token: token,
+              )).status,
+              404,
+            );
+
+            final scoped = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT hr.can_access(CAST(@company AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@other_branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),NULL::uuid,'employee.manage'),
+                    hr.can_access_branch(CAST(@other_company AS uuid),CAST(@branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'company.manage')
+                '''),
+                parameters: {
+                  'company': company,
+                  'other_company': otherCompany,
+                  'branch': branchA,
+                  'other_branch': branchB,
+                },
+              );
+            });
+            expect(scoped.single[0], isFalse);
+            expect(scoped.single[1], isTrue);
+            expect(scoped.single[2], isFalse);
+            expect(scoped.single[3], isFalse);
+            expect(scoped.single[4], isFalse);
+            expect(scoped.single[5], isFalse);
+
+            await owner.execute(
+              Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage'"),
+              parameters: {'company': company},
+            );
+            try {
+              expect((await call('GET', assignmentsPath, token: token)).status, 403);
+              expect(
+                (await putRoles(
+                  [],
+                  version: 2,
+                  operation: '49300000-0000-4000-a000-000000000007',
+                )).status,
+                403,
+              );
+            } finally {
+              await owner.execute(
+                Sql.named("INSERT INTO hr.role_permission(company_id,role_code,permission) VALUES(CAST(@company AS uuid),'test_reader','company.manage') ON CONFLICT DO NOTHING"),
+                parameters: {'company': company},
+              );
+            }
+
+            final revoked = await putRoles(
+              [],
+              version: 2,
+              operation: '49300000-0000-4000-a000-000000000008',
+            );
+            expect(revoked.status, 200);
+            expect(revoked.body['roles'], isEmpty);
+            expect(revoked.body['version'], 3);
+            final persisted = await owner.execute(
+              Sql.named('''
+                SELECT (SELECT version FROM hr.user_branch_role_version
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)),
+                  (SELECT count(*)::int FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)),
+                  (SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@member AS uuid) AND action='branch.member.roles_changed'
+                    AND details->>'branch_id'=@branch)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'member': target,
+                'actor': id,
+              },
+            );
+            expect(persisted.single[0], 3);
+            expect(persisted.single[1], 0);
+            expect(persisted.single[2], 2);
+            final audit = await owner.execute(
+              Sql.named('''
+                SELECT details->'previous_roles',details->'new_roles',details->>'version'
+                FROM hr.audit_event WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid) AND resource_id=CAST(@member AS uuid)
+                  AND action='branch.member.roles_changed' AND details->>'branch_id'=@branch
+                ORDER BY occurred_at DESC LIMIT 1
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'member': target,
+                'branch': branchA,
+              },
+            );
+            expect(audit.single[0], ['test_approver']);
+            expect(audit.single[1], isEmpty);
+            expect(audit.single[2], '3');
+          } finally {
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('DELETE FROM hr.user_branch_role WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.user_branch_role_version WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named("DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid) AND resource_id=CAST(@member AS uuid) AND action='branch.member.roles_changed' AND details->>'branch_id' IN (@a,@b,@archived)"),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'member': target,
+                  'a': branchA,
+                  'b': branchB,
+                  'archived': archivedBranch,
+                },
+              );
+              await tx.execute(
+                Sql.named("DELETE FROM hr.operation_receipt WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid) AND operation_id::text LIKE '49300000-%'"),
+                parameters: {'company': company, 'actor': id},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.membership WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@member AS uuid)'),
+                parameters: {'member': target},
+              );
+              for (final branch in [branchA, branchB, archivedBranch]) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                  parameters: {'company': company, 'branch': branch},
+                );
+              }
+              if (!hadCompanyManage) {
+                await tx.execute(
+                  Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage'"),
+                  parameters: {'company': company},
+                );
+              }
+            });
+          }
+        });
+      });
     },
   );
 }
