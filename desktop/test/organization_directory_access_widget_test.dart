@@ -69,14 +69,6 @@ void main() {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
 
-  Map<String, Object?> activeBranch() => {
-    'id': 'branch-active',
-    'code': 'ACTIVE',
-    'name_ar': 'فرع نشط',
-    'name_en': 'Active branch',
-    'name_fr': 'Succursale active',
-  };
-
   Map<String, Object?> branchUnit() => {
     'id': 'unit-id',
     'kind': 'department',
@@ -103,7 +95,6 @@ void main() {
         if (request.url.path ==
             '/v1/companies/company-id/organization-units') {
           return organizationDirectory(
-            branches: [activeBranch()],
             units: [branchUnit()],
           );
         }
@@ -156,7 +147,7 @@ void main() {
 
     expect(find.text('Organization'), findsNothing);
 
-    directory.complete(organizationDirectory(branches: [activeBranch()]));
+    directory.complete(organizationDirectory(units: [branchUnit()]));
     await tester.pumpAndSettle();
     expect(find.text('Organization'), findsOneWidget);
   });

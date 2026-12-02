@@ -32,14 +32,14 @@ final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
       final token = ref.watch(sessionProvider);
       if (token == null) throw const HostError(ApiFailure.unauthorized);
 
-      // The endpoint only returns branch rows the caller may read and rejects
-      // callers without company or active-branch organization access. Use this
-      // response as the capability check instead of guessing from dashboard
-      // aggregates or a broader branch listing.
+      // The endpoint rejects callers without company or active-branch
+      // organization access, and its unit rows are scoped by that permission.
+      // The branch list is filtered separately by branch RLS, so use the unit
+      // rows instead of guessing from dashboard aggregates or branch rows.
       final directory = await ref
           .watch(hostProvider)
           .organizationUnits(token, company.id);
-      return directory.branches.isNotEmpty;
+      return directory.items.isNotEmpty;
     });
 
 String _text(BuildContext context, String ar, String en, String fr) =>
