@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:46:00Z",
+  "updatedAt": "2026-12-02T20:49:00Z",
   "currentPhase": 2,
   "currentSubphase": "F15",
   "currentBatch": "B007",
-  "summary": "F04/F05/F16 code-ready؛ تنفيذ F15 جارٍ، وB008 يعيد استكمال صلاحيات الفروع المعتمدة ضمن F07",
-  "next": "إكمال F15 بعقد ذري؛ مراجعة عقد الصلاحيات قبل بدء B008",
+  "summary": "F04/F05/F16 code-ready؛ F15 قيد التنفيذ، وعقد صلاحيات الفروع لـF07 معتمد للمضي",
+  "next": "إتمام F15؛ بدء B008 بتسلسل وملكية ملفات Backend/RLS/UI/tests بعد توثيق W1",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة عقد F07؛ متابعة تنفيذ F15 وB008",
-      "updatedAt": "2026-12-02T20:46:00Z"
+      "task": "اعتماد عقد B008 ومراجعة ترتيب الملفات؛ متابعة F15",
+      "updatedAt": "2026-12-02T20:49:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تنفيذ Backend F15؛ صياغة عقد Backend/RLS لـB008",
-      "updatedAt": "2026-12-02T20:46:00Z"
+      "task": "تنفيذ Backend F15؛ توثيق تسلسل B008 بعد العقد المعتمد",
+      "updatedAt": "2026-12-02T20:49:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "تنفيذ واجهة F15 وفق Issue #34",
-      "updatedAt": "2026-12-02T20:46:00Z"
+      "task": "تنفيذ واجهة F15 وفق عقد Issue #34",
+      "updatedAt": "2026-12-02T20:49:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات API F15؛ جرد فجوات F07، الاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T20:46:00Z"
+      "task": "كتابة اختبارات API F15؛ F07 security inventory، NOT RUN",
+      "updatedAt": "2026-12-02T20:49:00Z"
     }
   ],
   "items": [
@@ -539,13 +539,17 @@
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "نطاق الفروع معتمد؛ W1 يصوغ عقد الخادم/RLS قبل تعديلات W1/W2/W3، الاختبارات NOT RUN",
+      "name": "عقد architecture معتمد مع clarifications؛ W1 يحدد ترتيب المسارات وملكية الملفات قبل التنفيذ، الاختبارات NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T20:49:00Z",
+      "message": "راجع M عقد W1 لصلاحيات الفروع في Issue #23 واعتمده مع توضيح GET للأعضاء دون أدوار، المنع عند null/foreign/archived branch، company.manage فقط لإدارة grants، وضوابط القوائم والتقارير والعمليات الجماعية. W1 يكتب ترتيب المسارات والملفات؛ لم يبدأ تنفيذ F07 بعد."
+    },
     {
       "at": "2026-12-02T20:46:00Z",
       "message": "نُشر جرد ثابت أولي في Issue #35: can_access الحالي على مستوى الشركة، وبعض قوائم الموظفين/الجداول غير مفلترة على الفرع؛ يلزم إنفاذ RLS والخادم. لا تغييرات F07 بعد؛ W3 بدأ كتابة اختبارات API F15 (NOT RUN)."
