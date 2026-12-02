@@ -50,7 +50,15 @@ final class Employees {
           title_assignment.name_en AS job_title_name_en,
           title_assignment.name_fr AS job_title_name_fr,
           title_assignment.effective_from::text AS job_title_effective_from,
-          title_assignment.employee_version AS job_title_employee_version
+          title_assignment.employee_version AS job_title_employee_version,
+          grade_assignment.id::text AS grade_assignment_id,
+          grade_assignment.grade_id::text AS grade_id,
+          grade_assignment.grade_code AS grade_code,
+          grade_assignment.name_ar AS grade_name_ar,
+          grade_assignment.name_en AS grade_name_en,
+          grade_assignment.name_fr AS grade_name_fr,
+          grade_assignment.effective_from::text AS grade_effective_from,
+          grade_assignment.employee_version AS grade_employee_version
           ${canReadSensitive ? ',p.payload_ciphertext' : ''}
         FROM hr.employee e
         LEFT JOIN LATERAL (
@@ -61,6 +69,14 @@ final class Employees {
             AND a.effective_from<=CURRENT_DATE
           ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
         ) title_assignment ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT a.id,a.grade_id,a.grade_code,a.name_ar,a.name_en,a.name_fr,
+            a.effective_from,a.employee_version
+          FROM hr.employee_grade_assignment a
+          WHERE a.company_id=e.company_id AND a.employee_id=e.id
+            AND a.effective_from<=CURRENT_DATE
+          ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
+        ) grade_assignment ON TRUE
         ${canReadSensitive ? 'LEFT JOIN hr.employee_private p ON p.company_id=e.company_id AND p.employee_id=e.id' : ''}
         WHERE e.company_id=CAST(@company AS uuid) AND e.archived_at IS NULL
         ORDER BY e.employee_no LIMIT 500
@@ -91,6 +107,28 @@ final class Employees {
               'name_fr': assignedNameFr,
               'effective_from': assignedEffectiveFrom,
               'employee_version': assignedEmployeeVersion,
+            };
+      final gradeAssignmentId = employee.remove('grade_assignment_id');
+      final assignedGradeId = employee.remove('grade_id');
+      final assignedGradeCode = employee.remove('grade_code');
+      final assignedGradeNameAr = employee.remove('grade_name_ar');
+      final assignedGradeNameEn = employee.remove('grade_name_en');
+      final assignedGradeNameFr = employee.remove('grade_name_fr');
+      final assignedGradeEffectiveFrom = employee.remove('grade_effective_from');
+      final assignedGradeEmployeeVersion = employee.remove(
+        'grade_employee_version',
+      );
+      employee['grade_assignment'] = gradeAssignmentId == null
+          ? null
+          : {
+              'id': gradeAssignmentId,
+              'grade_id': assignedGradeId,
+              'code': assignedGradeCode,
+              'name_ar': assignedGradeNameAr,
+              'name_en': assignedGradeNameEn,
+              'name_fr': assignedGradeNameFr,
+              'effective_from': assignedGradeEffectiveFrom,
+              'employee_version': assignedGradeEmployeeVersion,
             };
       employee['personal'] = null;
       if (canReadSensitive) {
@@ -154,6 +192,8 @@ final class Employees {
     required Map<String, dynamic> personal,
     String? jobTitle,
     String? jobTitleEffectiveFrom,
+    String? grade,
+    String? gradeEffectiveFrom,
   }) {
     final personalDigest = cipher.fingerprint(jsonEncode(personal));
     final canonical = jsonEncode([
@@ -165,6 +205,8 @@ final class Employees {
       personalDigest,
       jobTitle,
       jobTitleEffectiveFrom,
+      grade,
+      gradeEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -235,7 +277,23 @@ final class Employees {
             employeeVersion: 1,
           );
         }
+        if (grade != null) {
+          await _insertGradeAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employeeId,
+            grade: grade,
+            effectiveFrom: gradeEffectiveFrom ?? hireDate,
+            employeeVersion: 1,
+          );
+        }
         record['job_title_assignment'] = await _currentJobTitleAssignment(
+          tx,
+          company,
+          employeeId,
+        );
+        record['grade_assignment'] = await _currentGradeAssignment(
           tx,
           company,
           employeeId,
@@ -263,6 +321,7 @@ final class Employees {
           'branch_id',
           'organization_unit_id',
           if (jobTitle != null) 'job_title_assignment',
+          if (grade != null) 'grade_assignment',
           ...personal.keys,
         ]);
         await _audit(tx, actor, company, employeeId, 'employee.created', [
@@ -271,6 +330,7 @@ final class Employees {
           'branch_id',
           'organization_unit_id',
           if (jobTitle != null) 'job_title_assignment',
+          if (grade != null) 'grade_assignment',
           ...personal.keys,
         ]);
         return record;
@@ -291,6 +351,8 @@ final class Employees {
     required Map<String, dynamic> personal,
     String? jobTitle,
     String? jobTitleEffectiveFrom,
+    String? grade,
+    String? gradeEffectiveFrom,
   }) {
     final canonical = jsonEncode([
       'employee.update',
@@ -303,6 +365,8 @@ final class Employees {
       cipher.fingerprint(jsonEncode(personal)),
       jobTitle,
       jobTitleEffectiveFrom,
+      grade,
+      gradeEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -385,11 +449,45 @@ final class Employees {
             'A job title is required with an effective date',
           );
         }
+        var assignGrade = false;
+        if (grade != null) {
+          final gradeDate = gradeEffectiveFrom;
+          final currentGrade = await tx.execute(
+            Sql.named('''
+              SELECT grade_id::text FROM hr.employee_grade_assignment
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND effective_from<=COALESCE(CAST(@effective AS date),CURRENT_DATE)
+              ORDER BY effective_from DESC,created_at DESC LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'effective': gradeDate,
+            },
+          );
+          assignGrade = currentGrade.isEmpty || currentGrade.single[0] != grade;
+          if (assignGrade && gradeDate == null) {
+            throw const FormatException(
+              'An effective date is required when changing the grade',
+            );
+          }
+          if (assignGrade) changed.add('grade_assignment');
+        } else if (gradeEffectiveFrom != null) {
+          throw const FormatException(
+            'A grade is required with an effective date',
+          );
+        }
         for (final key in personal.keys) {
           if (oldPersonal[key] != personal[key]) changed.add(key);
         }
         if (changed.isEmpty) {
           previous['job_title_assignment'] = await _currentJobTitleAssignment(
+            tx,
+            company,
+            employee,
+          );
+          previous['grade_assignment'] = await _currentGradeAssignment(
             tx,
             company,
             employee,
@@ -459,7 +557,23 @@ final class Employees {
             employeeVersion: record['version'] as int,
           );
         }
+        if (assignGrade) {
+          await _insertGradeAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employee,
+            grade: grade!,
+            effectiveFrom: gradeEffectiveFrom!,
+            employeeVersion: record['version'] as int,
+          );
+        }
         record['job_title_assignment'] = await _currentJobTitleAssignment(
+          tx,
+          company,
+          employee,
+        );
+        record['grade_assignment'] = await _currentGradeAssignment(
           tx,
           company,
           employee,
@@ -750,6 +864,70 @@ final class Employees {
         'name_ar': titleRecord['name_ar'],
         'name_en': titleRecord['name_en'],
         'name_fr': titleRecord['name_fr'],
+        'effective': effectiveFrom,
+        'version': employeeVersion,
+        'actor': actor,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> _currentGradeAssignment(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,grade_id::text,grade_code AS code,name_ar,name_en,name_fr,
+          effective_from::text,employee_version
+        FROM hr.employee_grade_assignment
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND effective_from<=CURRENT_DATE
+        ORDER BY effective_from DESC,created_at DESC LIMIT 1
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return rows.isEmpty ? null : rows.single.toColumnMap();
+  }
+
+  Future<void> _insertGradeAssignment(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String employee,
+    required String grade,
+    required String effectiveFrom,
+    required int employeeVersion,
+  }) async {
+    final gradeRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,code,name_ar,name_en,name_fr FROM hr.employee_grade
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@grade AS uuid)
+          AND archived_at IS NULL
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'grade': grade},
+    );
+    if (gradeRows.isEmpty) throw const OperationConflict();
+    final gradeRecord = gradeRows.single.toColumnMap();
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_grade_assignment(
+          company_id,employee_id,grade_id,grade_code,name_ar,name_en,name_fr,
+          effective_from,employee_version,created_by)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@grade AS uuid),
+          @code,@name_ar,@name_en,@name_fr,CAST(@effective AS date),@version,
+          CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'grade': grade,
+        'code': gradeRecord['code'],
+        'name_ar': gradeRecord['name_ar'],
+        'name_en': gradeRecord['name_en'],
+        'name_fr': gradeRecord['name_fr'],
         'effective': effectiveFrom,
         'version': employeeVersion,
         'actor': actor,
