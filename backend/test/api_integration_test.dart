@@ -2431,6 +2431,8 @@ void main() {
             },
           );
           expect(promotion.status, 201);
+          expect(promotion.body['promotion'], isNot(contains('title_assignment')));
+          expect(promotion.body['promotion'], isNot(contains('compensation')));
           expect(
             promotion.body['promotion']['employee_version'],
             promotionVersion + 1,
@@ -13459,6 +13461,573 @@ void main() {
                     parameters: {'company': firstId},
                   );
                 }
+              });
+            }
+          },
+        );
+      });
+
+      group('atomic employee promotions', () {
+        test(
+          'composes managed title and optional salary with one version and rollback on failures',
+          () async {
+            final login = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            final token = login.body['token'] as String;
+            final companyPath = '/v1/companies/$firstId';
+            final employeesPath = '$companyPath/employees';
+            final otherCompany = (await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            )).single.first as String;
+            final primaryTitle = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.job_title(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'مدير عمليات','Synthetic Operations Manager',
+                  'Gestionnaire des opérations')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': firstId,
+                'code': 'PM${suffix.toUpperCase()}',
+              },
+            );
+            final primaryTitleId = primaryTitle.single.first as String;
+            final alternateTitle = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.job_title(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'مدير شؤون الموظفين','Synthetic People Director',
+                  'Directeur des ressources humaines')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': firstId,
+                'code': 'PD${suffix.toUpperCase()}',
+              },
+            );
+            final alternateTitleId = alternateTitle.single.first as String;
+            final archivedTitle = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.job_title(company_id,code,name_ar,name_en,name_fr,archived_at)
+                VALUES(CAST(@company AS uuid),@code,'عنوان مؤرشف','Archived Title',
+                  'Titre archivé',now())
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': firstId,
+                'code': 'PA${suffix.toUpperCase()}',
+              },
+            );
+            final archivedTitleId = archivedTitle.single.first as String;
+            final foreignTitle = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.job_title(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'عنوان شركة أخرى','Other Company Title',
+                  'Titre autre société')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': otherCompany,
+                'code': 'PX${suffix.toUpperCase()}',
+              },
+            );
+            final foreignTitleId = foreignTitle.single.first as String;
+            String? employeeId;
+
+            try {
+              final catalog = await call(
+                'GET',
+                '$companyPath/job-titles',
+                token: token,
+              );
+              expect(catalog.status, 200);
+              expect(
+                (catalog.body['job_titles'] as List).any(
+                  (row) => row['id'] == primaryTitleId,
+                ),
+                isTrue,
+              );
+              final created = await call(
+                'POST',
+                employeesPath,
+                token: token,
+                body: {
+                  'employee_no': 'PROMO${suffix.toUpperCase()}',
+                  'hire_date': '2020-01-01',
+                  'personal': {
+                    'name_ar': 'موظف ترقية اصطناعي',
+                    'name_en': 'Synthetic Promotion Employee',
+                    'job_title': 'Synthetic Assistant',
+                  },
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(created.status, 201);
+              final promotedEmployeeId =
+                  created.body['employee']['id'] as String;
+              employeeId = promotedEmployeeId;
+              employeeIds.add(promotedEmployeeId);
+              final promotionPath =
+                  '$employeesPath/$promotedEmployeeId/promotions';
+              final titleHistoryPath =
+                  '$employeesPath/$promotedEmployeeId/job-titles';
+              final compensationPath =
+                  '$employeesPath/$promotedEmployeeId/compensation';
+              const salary = {
+                'pay_basis': 'monthly',
+                'base_lbp': 125000000,
+                'base_usd': 400,
+                'transport_basis': 'monthly',
+                'transport_lbp': 0,
+                'transport_usd': 30,
+                'food_basis': 'monthly',
+                'food_lbp': 0,
+                'food_usd': 0,
+                'housing_basis': 'monthly',
+                'housing_lbp': 0,
+                'housing_usd': 0,
+                'responsibility_basis': 'monthly',
+                'responsibility_lbp': 0,
+                'responsibility_usd': 0,
+              };
+              const composedOperation =
+                  '49100000-0000-4000-a000-000000000002';
+              final composedBody = {
+                'effective_from': '2025-01-01',
+                'job_title_id': primaryTitleId,
+                'reason': 'Synthetic title and compensation change',
+                'salary': salary,
+              };
+              final composed = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: composedBody,
+                headers: {
+                  'x-operation-id': composedOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(composed.status, 201, reason: '${composed.body}');
+              final promotion = composed.body['promotion'];
+              expect(promotion['employee_version'], 2);
+              expect(promotion['title_assignment']['job_title_id'], primaryTitleId);
+              expect(promotion['title_assignment']['code'], 'PM${suffix.toUpperCase()}');
+              expect(
+                promotion['title_assignment']['name_en'],
+                'Synthetic Operations Manager',
+              );
+              expect(promotion['title_assignment']['effective_from'], '2025-01-01');
+              expect(promotion['title_assignment']['employee_version'], 2);
+              expect(promotion['compensation']['effective_from'], '2025-01-01');
+              expect(promotion['compensation']['revision'], 1);
+              expect(promotion['compensation']['employee_version'], 2);
+              expect(promotion['compensation']['salary'], salary);
+
+              final exactReplay = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: composedBody,
+                headers: {
+                  'x-operation-id': composedOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(exactReplay.status, 201);
+              expect(exactReplay.body, composed.body);
+              final conflictingReplay = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {...composedBody, 'reason': 'Conflicting replay input'},
+                headers: {
+                  'x-operation-id': composedOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(conflictingReplay.status, 409);
+              final stale = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': alternateTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000003',
+                  'if-match': '1',
+                },
+              );
+              expect(stale.status, 409);
+              final duplicateEffectiveDate = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-01-01',
+                  'job_title_id': alternateTitleId,
+                  'salary': salary,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000004',
+                  'if-match': '2',
+                },
+              );
+              expect(duplicateEffectiveDate.status, 409);
+              final noOp = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': primaryTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000005',
+                  'if-match': '2',
+                },
+              );
+              expect(noOp.status, 409);
+
+              final invalidSalary = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': alternateTitleId,
+                  'salary': {...salary, 'base_lbp': 12.345},
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000006',
+                  'if-match': '2',
+                },
+              );
+              expect(invalidSalary.status, 400);
+              final salaryOnly = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'salary': salary,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000013',
+                  'if-match': '2',
+                },
+              );
+              expect(salaryOnly.status, 400);
+              final mismatchedTitle = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': alternateTitleId,
+                  'new_title': 'A different title name',
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000014',
+                  'if-match': '2',
+                },
+              );
+              expect(mismatchedTitle.status, 400);
+              final futureDate = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2099-01-01',
+                  'job_title_id': alternateTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000007',
+                  'if-match': '2',
+                },
+              );
+              expect(futureDate.status, 400);
+              final archivedTitleDenied = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': archivedTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000008',
+                  'if-match': '2',
+                },
+              );
+              expect(archivedTitleDenied.status, 400);
+              final foreignTitleDenied = await call(
+                'POST',
+                promotionPath,
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': foreignTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000009',
+                  'if-match': '2',
+                },
+              );
+              expect(foreignTitleDenied.status, 400);
+              final companyIsolation = await call(
+                'POST',
+                '/v1/companies/$otherCompany/employees/$promotedEmployeeId/promotions',
+                token: token,
+                body: {
+                  'effective_from': '2025-02-01',
+                  'job_title_id': primaryTitleId,
+                },
+                headers: {
+                  'x-operation-id': '49100000-0000-4000-a000-000000000010',
+                  'if-match': '2',
+                },
+              );
+              expect(companyIsolation.status, 403);
+
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code='test_reader' AND permission='employee.manage'
+                '''),
+                parameters: {'company': firstId},
+              );
+              try {
+                final manageDenied = await call(
+                  'POST',
+                  promotionPath,
+                  token: token,
+                  body: {
+                    'effective_from': '2025-02-01',
+                    'job_title_id': alternateTitleId,
+                  },
+                  headers: {
+                    'x-operation-id': '49100000-0000-4000-a000-000000000011',
+                    'if-match': '2',
+                  },
+                );
+                expect(manageDenied.status, 403);
+              } finally {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),'test_reader','employee.manage')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': firstId},
+                );
+              }
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code='test_reader' AND permission='employee.read_sensitive'
+                '''),
+                parameters: {'company': firstId},
+              );
+              try {
+                final sensitiveDenied = await call(
+                  'POST',
+                  promotionPath,
+                  token: token,
+                  body: {
+                    'effective_from': '2025-02-01',
+                    'job_title_id': alternateTitleId,
+                  },
+                  headers: {
+                    'x-operation-id': '49100000-0000-4000-a000-000000000012',
+                    'if-match': '2',
+                  },
+                );
+                expect(sensitiveDenied.status, 403);
+              } finally {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': firstId},
+                );
+              }
+
+              final currentEmployee = await call(
+                'GET',
+                employeesPath,
+                token: token,
+              );
+              final employee =
+                  (currentEmployee.body['employees'] as List)
+                      .cast<Map<String, dynamic>>()
+                      .singleWhere((row) => row['id'] == promotedEmployeeId);
+              expect(employee['version'], 2);
+              expect(employee['personal']['job_title'], 'Synthetic Operations Manager');
+              final promotions = await call('GET', promotionPath, token: token);
+              expect(promotions.body['promotions'], hasLength(1));
+              expect(promotions.body['promotions'].single['new_title'], 'Synthetic Operations Manager');
+              final titleHistory = await call('GET', titleHistoryPath, token: token);
+              expect(titleHistory.status, 200);
+              expect(titleHistory.body['assignments'], hasLength(1));
+              expect(titleHistory.body['assignments'].single['job_title_id'], primaryTitleId);
+              expect(titleHistory.body['assignments'].single['effective_from'], '2025-01-01');
+              expect(titleHistory.body['assignments'].single['employee_version'], 2);
+              final compensation = await call('GET', compensationPath, token: token);
+              expect(compensation.status, 200);
+              expect(compensation.body['history'], hasLength(1));
+              expect(compensation.body['history'].single['salary'], salary);
+              expect(compensation.body['history'].single['revision'], 1);
+              final promotionHistoryRows = await owner.execute(
+                Sql.named('''
+                  SELECT action,version,changed_fields FROM hr.employee_history
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND action='employee_promoted'
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': promotedEmployeeId,
+                },
+              );
+              expect(promotionHistoryRows, hasLength(1));
+              expect(promotionHistoryRows.single[1], 2);
+              expect(
+                promotionHistoryRows.single[2],
+                containsAll([
+                  'job_title',
+                  'effective_from',
+                  'job_title_assignment',
+                  'compensation',
+                ]),
+              );
+              final promotionAuditRows = await owner.execute(
+                Sql.named('''
+                  SELECT action,details::text FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@employee AS uuid)
+                    AND action='employee.promoted'
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'actor': id,
+                  'employee': promotedEmployeeId,
+                },
+              );
+              expect(promotionAuditRows, hasLength(1));
+              expect(promotionAuditRows.single[0], 'employee.promoted');
+              expect(promotionAuditRows.single[1], contains('compensation'));
+              expect(promotionAuditRows.single[1], isNot(contains('125000000')));
+              final encryptedPromotion = await owner.execute(
+                Sql.named('''
+                  SELECT payload_ciphertext FROM hr.employee_promotion
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': promotedEmployeeId,
+                },
+              );
+              expect(encryptedPromotion, hasLength(1));
+              expect(
+                utf8.decode(encryptedPromotion.single[0] as List<int>, allowMalformed: true),
+                isNot(contains('Synthetic Operations Manager')),
+              );
+              final encryptedCompensation = await owner.execute(
+                Sql.named('''
+                  SELECT payload_ciphertext FROM hr.employee_compensation
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': promotedEmployeeId,
+                },
+              );
+              expect(encryptedCompensation, hasLength(1));
+              expect(
+                utf8.decode(encryptedCompensation.single[0] as List<int>, allowMalformed: true),
+                isNot(contains('125000000')),
+              );
+
+              final postFailureState = await owner.execute(
+                Sql.named('''
+                  SELECT e.version,p.payload_ciphertext,
+                    (SELECT count(*)::int FROM hr.employee_promotion p2
+                      WHERE p2.company_id=e.company_id AND p2.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.employee_job_title_assignment a
+                      WHERE a.company_id=e.company_id AND a.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.employee_compensation c
+                      WHERE c.company_id=e.company_id AND c.employee_id=e.id)
+                  FROM hr.employee e JOIN hr.employee_private p
+                    ON p.company_id=e.company_id AND p.employee_id=e.id
+                  WHERE e.company_id=CAST(@company AS uuid)
+                    AND e.id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': promotedEmployeeId,
+                },
+              );
+              expect(postFailureState.single[0], 2);
+              expect(postFailureState.single[2], 1);
+              expect(postFailureState.single[3], 1);
+              expect(postFailureState.single[4], 1);
+            } finally {
+              await owner.runTx((tx) async {
+                if (employeeId != null) {
+                  for (final table in [
+                    'employee_job_title_assignment',
+                    'employee_promotion',
+                    'employee_history',
+                    'employee_compensation',
+                    'employee_private',
+                  ]) {
+                    await tx.execute(
+                      Sql.named('''
+                        DELETE FROM hr.$table
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@employee AS uuid)
+                      '''),
+                      parameters: {'company': firstId, 'employee': employeeId},
+                    );
+                  }
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.employee WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': firstId, 'employee': employeeId},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.job_title WHERE id=CAST(@id AS uuid)'),
+                  parameters: {'id': primaryTitleId},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.job_title WHERE id=CAST(@id AS uuid)'),
+                  parameters: {'id': alternateTitleId},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.job_title WHERE id=CAST(@id AS uuid)'),
+                  parameters: {'id': archivedTitleId},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.job_title WHERE id=CAST(@id AS uuid)'),
+                  parameters: {'id': foreignTitleId},
+                );
               });
             }
           },
