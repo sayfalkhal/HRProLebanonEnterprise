@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-02T18:46:00Z",
   "currentPhase": 1,
   "currentSubphase": null,
   "currentBatch": "B000",
-  "summary": "تثبيت المشروع وتجهيز العمل الجماعي",
-  "next": "حماية main وإنشاء فرع التكامل وتوزيع المهام",
+  "summary": "بدء تنفيذ B000؛ إعداد النموذج والحماية بانتظار قرار المالك",
+  "next": "تأكيد Luna 6 High وصلاحية حماية main ثم استكمال B000",
   "testGate": "locked",
   "phases": [
     {
       "id": 1,
       "name": "تثبيت المشروع وتجهيز العمل",
-      "status": "in_progress"
+      "status": "blocked"
     },
     {
       "id": 2,
@@ -45,32 +45,32 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "waiting",
-      "task": "بانتظار بدء الجلسة",
-      "updatedAt": null
+      "status": "blocked",
+      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
+      "updatedAt": "2026-12-02T18:46:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "waiting",
-      "task": "بانتظار التكليف",
+      "status": "unknown",
+      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
       "updatedAt": null
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "بانتظار التكليف",
+      "status": "unknown",
+      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
       "updatedAt": null
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "waiting",
-      "task": "بانتظار التكليف",
+      "status": "unknown",
+      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
       "updatedAt": null
     }
   ],
@@ -472,15 +472,27 @@
       "status": "not_assessed"
     }
   ],
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "B000-STARTUP",
+      "status": "blocked",
+      "name": "استكمال متطلبات بدء التنفيذ والتحقق من الحوكمة",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/7"
+    }
+  ],
   "blockers": [
-    "حماية main غير مؤكدة",
-    "إطلاق جلسات العمال وفرع التكامل غير مؤكد"
+    "التحقق من Luna 6 High غير متاح من بيانات الجلسة؛ قرار المالك مطلوب",
+    "GitHub يعيد 403 لفحص حماية main؛ لا يوجد فرع development أو جلسات عمال مؤكدة"
   ],
   "events": [
     {
       "at": "2026-12-02",
       "message": "اعتماد خطة v1.1 وتجهيز لوحة المتابعة. لم تُشغّل اختبارات."
+    },
+    {
+      "at": "2026-12-02T18:46:00Z",
+      "message": "بدء B000. قراءة تعليمات main عند 55b8bc72233bd8cf317fb703bf184c99f60151de وفتح طلب قرار المالك #7. لم تُشغّل اختبارات أو build أو analyze."
     }
   ]
 }
