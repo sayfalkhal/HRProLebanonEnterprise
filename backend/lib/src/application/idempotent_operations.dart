@@ -31,6 +31,8 @@ final class IdempotentOperations {
     List<String>? scopeBranches,
     String? scopeEmployee,
     List<String>? scopePermissions,
+    Future<List<String>?> Function(Session transaction)? resolveScopeBranches,
+    bool requireActiveBranches = false,
     required Future<Map<String, dynamic>> Function(Session transaction) mutate,
   }) async {
     if (utf8.encode(canonicalInput).length > 65536) {
@@ -65,6 +67,11 @@ final class IdempotentOperations {
         (scopeBranches != null || normalizedPermissions == null)) {
       throw ArgumentError('Employee operation scope is invalid.');
     }
+    if (resolveScopeBranches != null &&
+        (scopeBranches != null || scopeEmployee != null ||
+            normalizedPermissions == null)) {
+      throw ArgumentError('Resolved operation scope is invalid.');
+    }
     return pool.runTx((transaction) async {
       await transaction.execute(
         Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
@@ -75,6 +82,23 @@ final class IdempotentOperations {
         parameters: {'operation': operation},
       );
       List<String>? resolvedScopes = normalizedScopes;
+      if (resolveScopeBranches != null) {
+        final resolved = await resolveScopeBranches(transaction);
+        resolvedScopes = resolved == null
+            ? null
+            : (resolved.map((branch) => branch.toLowerCase()).toSet().toList()
+              ..sort());
+        if (resolvedScopes != null &&
+            (resolvedScopes.isEmpty ||
+                resolvedScopes.length > 512 ||
+                resolvedScopes.any(
+                  (branch) => !RegExp(
+                    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+                  ).hasMatch(branch),
+                ))) {
+          throw ArgumentError('Resolved operation branch scope is invalid.');
+        }
+      }
       if (scopeEmployee != null) {
         final resolved = await transaction.execute(
           Sql.named('''
@@ -91,6 +115,17 @@ final class IdempotentOperations {
         if (resolved.isEmpty) throw const OperationDenied();
         final branch = resolved.single[0] as String?;
         resolvedScopes = branch == null ? null : [branch.toLowerCase()];
+      }
+      if (requireActiveBranches && resolvedScopes != null) {
+        final active = await transaction.execute(
+          Sql.named('''
+            SELECT COALESCE(bool_and(hr.attendance_branch_is_active(
+              CAST(@company AS uuid),scoped.branch_id)),false)
+            FROM unnest(CAST(@branches AS uuid[])) AS scoped(branch_id)
+          '''),
+          parameters: {'company': company, 'branches': resolvedScopes},
+        );
+        if (active.single[0] != true) throw const OperationConflict();
       }
       if (resolvedScopes == null) {
         final neededPermissions = normalizedPermissions ?? [permission];

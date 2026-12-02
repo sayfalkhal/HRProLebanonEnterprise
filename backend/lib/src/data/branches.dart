@@ -23,12 +23,18 @@ final class Branches {
     final allowed = await tx.execute(
       Sql.named("""
       SELECT hr.can_access(CAST(@company AS uuid),'branch.read')
-        OR hr.can_access(CAST(@company AS uuid),'branch.manage') AS can_view,
+        OR hr.can_access(CAST(@company AS uuid),'branch.manage')
+        OR (hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          AND (hr.can_access(CAST(@company AS uuid),'employee.read')
+            OR hr.can_access(CAST(@company AS uuid),'employee.manage'))) AS can_view,
       hr.can_access(CAST(@company AS uuid),'branch.manage') AS can_manage,
       EXISTS (SELECT 1 FROM hr.branch b
         WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
           AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.read')
-            OR hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.manage')))
+            OR hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.manage')
+            OR (hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.read_sensitive')
+              AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.read')
+                OR hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.manage'))))
         AS can_view_branch
     """),
       parameters: {'company': company},
@@ -38,9 +44,22 @@ final class Branches {
     }
     final rows = await tx.execute(
       Sql.named('''
-      SELECT $_fields FROM hr.branch WHERE company_id=CAST(@company AS uuid)
+      SELECT $_fields,
+        archived_at IS NULL
+          AND hr.can_access_branch(CAST(@company AS uuid),id,'employee.read_sensitive')
+          AND (hr.can_access_branch(CAST(@company AS uuid),id,'employee.read')
+            OR hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage'))
+          AS can_read_attendance,
+        archived_at IS NULL
+          AND hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage')
+          AND hr.can_access_branch(CAST(@company AS uuid),id,'employee.read_sensitive')
+          AS can_manage_attendance
+      FROM hr.branch WHERE company_id=CAST(@company AS uuid)
         AND (hr.can_access_branch(CAST(@company AS uuid),id,'branch.read')
-          OR hr.can_access_branch(CAST(@company AS uuid),id,'branch.manage'))
+          OR hr.can_access_branch(CAST(@company AS uuid),id,'branch.manage')
+          OR (hr.can_access_branch(CAST(@company AS uuid),id,'employee.read_sensitive')
+            AND (hr.can_access_branch(CAST(@company AS uuid),id,'employee.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage'))))
         ORDER BY archived_at IS NOT NULL,code
     '''),
       parameters: {'company': company},
