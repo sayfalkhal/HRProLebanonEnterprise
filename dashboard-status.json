@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:15:00Z",
+  "updatedAt": "2026-12-02T19:16:00Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -496,10 +496,10 @@
     },
     {
       "id": "B002-W3-F04-GRANTS",
-      "status": "code_ready",
+      "status": "in_progress",
       "name": "إضافة منح دور التشغيل لجداول المسميات والتاريخ",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/10"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
     {
       "id": "B002-W3-F04-TESTS",
@@ -546,6 +546,10 @@
     {
       "at": "2026-12-02T19:15:00Z",
       "message": "W1 سلّم تنفيذ Backend عند 4531f0b في PR #9 إلى batch/B002؛ مراجعة المدير معلقة. W3 سلّم منح قاعدة البيانات عند 40a0ab1 (بانتظار ضمه إلى دفعة المراجعة). لا تشغيل لاختبارات أو build أو analyze."
+    },
+    {
+      "at": "2026-12-02T19:16:00Z",
+      "message": "تصحيح حالة اللوحة: PR W3 لم يُفتح بعد؛ صلاحيات التشغيل على فرع العامل commit 40a0ab1 وبانتظار تجميع طلب المراجعة."
     }
   ]
 }
