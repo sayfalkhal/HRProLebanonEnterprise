@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:02:42Z",
+  "updatedAt": "2026-12-02T21:03:16Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "مراجعة تسليمات B008؛ F15 مدمج في development والاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T21:02:42Z"
+      "updatedAt": "2026-12-02T21:03:16Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "B008: إكمال شرائح Backend 092–095 لصلاحيات الفروع؛ slice 1 merged",
-      "updatedAt": "2026-12-02T21:02:42Z"
+      "updatedAt": "2026-12-02T21:03:16Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "جرد قراءة فقط لواجهات الموظفين والحضور والرواتب والتقارير المتأثرة بصلاحيات الفروع",
-      "updatedAt": "2026-12-02T21:02:42Z"
+      "updatedAt": "2026-12-02T21:03:16Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "B008: كتابة grants واختبارات عزل/توسع فروع؛ NOT RUN",
-      "updatedAt": "2026-12-02T21:02:42Z"
+      "updatedAt": "2026-12-02T21:03:16Z"
     }
   ],
   "items": [
@@ -573,8 +573,8 @@
     },
     {
       "id": "B008-W2-F07-ACCESS-UI",
-      "status": "code_ready",
-      "name": "واجهة تعيين أدوار الفرع مدمجة إلى B008؛ الاختبارات تنتظر W3، NOT RUN",
+      "status": "in_progress",
+      "name": "واجهة أدوار الفروع مدمجة في B008؛ اختبارات W3 ومراجعة التسليم ما زالت معلقة، NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/40"
     },
