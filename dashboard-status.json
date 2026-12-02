@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:12:41Z",
+  "updatedAt": "2026-12-02T23:15:08Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "PR #54 إصلاح إعادة تفويض البيانات الخاصة مدمج في batch/B008@eb4a4d4؛ W2 يعدل مدخل الحضور للتعامل مع رفض ملخص الشركة؛ W3 يكتب اختبارات replay والحدود company-only، NOT RUN",
-  "next": "استكمال PR #53 لإظهار مدخل Attendance بعد 403 لملخص الشركة مع فرع قابل للقراءة، ومزامنة W3 مع eb4a4d4 وإكمال اختبارات replay؛ المراحل لم تُعتمد وظيفياً",
+  "summary": "PR #53 branch-only Attendance entry merged to batch/B008@7db5a2d; PR #54 sensitive receipt fix at eb4a4d4; W3 tests pending; W1/W2 started F02/F03 audits",
+  "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review PR #53 summary-denied path and W3 tests after sync; integrate to batch/B008 only",
-      "updatedAt": "2026-12-02T23:12:41Z"
+      "task": "Review W3 F07 tests and F02/F03 audit reports; integration remains batch/B008 only",
+      "updatedAt": "2026-12-02T23:15:08Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "PR #54 employee sensitive receipt scope fix reviewed and merged into batch/B008 at eb4a4d4; available",
-      "updatedAt": "2026-12-02T23:12:41Z"
+      "status": "active",
+      "task": "Read-only backend/API/RLS/schema audit for F02 company/branch and F03 organization integrity under Issue #55",
+      "updatedAt": "2026-12-02T23:15:08Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Revise PR #53: branch-only Attendance entry must work when company dashboard summary returns 403; sync to eb4a4d4",
-      "updatedAt": "2026-12-02T23:12:41Z"
+      "task": "Read-only desktop/API inventory for F02 company/branch and F03 organization flows under Issue #55",
+      "updatedAt": "2026-12-02T23:15:08Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Sync to eb4a4d4 and write sensitive-revocation replay, company-only and dashboard-403 widget coverage; NOT RUN",
-      "updatedAt": "2026-12-02T23:12:41Z"
+      "task": "Sync to batch@7db5a2d; write F07 company-only/replay tests and dashboard-403 Attendance widget coverage; NOT RUN",
+      "updatedAt": "2026-12-02T23:15:08Z"
     }
   ],
   "items": [
@@ -700,21 +700,21 @@
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
       "status": "in_progress",
-      "name": "Write company-only route tests and revoked-sensitive employee create/update replay; sync to batch@eb4a4d4; NOT RUN",
+      "name": "Write company-only route tests and revoked-sensitive create/update replay; sync to batch@7db5a2d; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-DISCOVERABILITY",
       "status": "in_progress",
-      "name": "PR #53 update pending: expose Attendance to branch readers even when company summary is denied; fail closed otherwise",
+      "name": "PR #53 branch-only Attendance entry merged into batch/B008 at 7db5a2d; widget coverage pending in W3 PR",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/53"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-ENTRY-TEST",
       "status": "in_progress",
-      "name": "Write widget coverage for branch-only Attendance entry visibility and fail-closed loading/error cases; NOT RUN",
+      "name": "Write widget coverage for branch-only Attendance entry when dashboard summary is denied; no-readable/error stays hidden; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     },
@@ -738,10 +738,35 @@
       "name": "PR #54 adds employee.read_sensitive to create/update receipt scopes and is merged at eb4a4d4; W3 regression test pending",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/54"
+    },
+    {
+      "id": "P2-F02-F03-AUDIT",
+      "status": "in_progress",
+      "name": "Read-only backend and desktop audit for F02 company/branch integrity and F03 organization tree/transfer",
+      "worker": "M/W1/W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "P2-W1-F02-F03-BACKEND-AUDIT",
+      "status": "in_progress",
+      "name": "Backend/API/RLS/schema inventory for F02/F03 acceptance; no edits or checks",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "P2-W2-F02-F03-DESKTOP-AUDIT",
+      "status": "in_progress",
+      "name": "Read-only desktop/API inventory for F02/F03 company, branch and organization flows",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T23:15:08Z",
+      "message": "PR #53 מراجع ودُمج إلى batch/B008 عند 7db5a2d؛ يعرض مدخل Attendance لمستخدم الفرع حتى عندما يرفض ملخص الشركة، بلا مقاييس شركة. لم تُشغّل فحوص. بعد إنهاء تدقيق F06، كُلّف W1/W2 بجرد مستقل لمعايير F02/F03 في #55، وW3 يزامن اختبارات F07 مع رأس الدفعة الحالي."
+    },
     {
       "at": "2026-12-02T23:12:41Z",
       "message": "دُمج PR #54 إلى batch/B008 عند eb4a4d4: create/update employee receipts تعيد التحقق من employee.manage + employee.read_sensitive قبل replay. لم تُشغّل فحوص. مراجعة PR #53 كشفت أن /dashboard يرفض branch-only المستخدم قبل ظهور البطاقة؛ طلب M من W2 عرض مدخل minimal عند رفض الملخص فقط إذا كان فرع active يسمح بالحضور، وW3 يضيف widget لهذا المسار."
