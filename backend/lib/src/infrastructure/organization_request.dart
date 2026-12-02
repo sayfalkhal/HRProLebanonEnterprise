@@ -75,6 +75,8 @@ final class OrganizationRequest {
       jsonReply(res, 409, {'error': 'organization_conflict'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case 'P0411':
+          jsonReply(res, 409, {'error': 'organization_unit_has_active_employees'});
         case '23505' || 'P0409':
           jsonReply(res, 409, {'error': 'organization_conflict'});
         case '23514' || '22023':
