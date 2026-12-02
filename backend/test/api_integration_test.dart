@@ -14105,6 +14105,20 @@ void main() {
               headers: {'x-operation-id': '49520000-0000-4000-a000-000000000001'},
             );
             expect(generalImport.status, 403);
+            final deniedGeneralImportReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': '49520000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(deniedGeneralImportReceipt.single.first, 0);
             final branchReport = await call(
               'GET',
               '$attendancePath/reports?from=2035-01-01&to=2035-01-02&branch_id=$branchA&page=1&page_size=1',
@@ -14206,6 +14220,59 @@ void main() {
               },
             );
             expect(deniedNightWindowWrite.status, 403);
+            final deniedHolidayWrite = await call(
+              'POST',
+              '$attendancePath/holidays',
+              token: branchToken,
+              body: {
+                'holiday_on': '2035-01-03',
+                'name_en': 'Denied branch company holiday',
+                'work_required': false,
+              },
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(deniedHolidayWrite.status, 403,
+                reason: '${deniedHolidayWrite.body}');
+            final deniedCompanyConfigReceipts = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id IN (
+                    CAST(@period AS uuid),CAST(@night AS uuid),CAST(@holiday AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'period': '49550000-0000-4000-a000-000000000001',
+                'night': '49550000-0000-4000-a000-000000000002',
+                'holiday': '49550000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(deniedCompanyConfigReceipts.single.first, 0);
+            final managerGeneralImport = await call(
+              'POST',
+              '$attendancePath/import',
+              token: managerToken,
+              body: {
+                'source': 'csv',
+                'records': [
+                  {
+                    'employee_id': employeeA,
+                    'occurred_at': '2035-01-03T09:00:00+03:00',
+                    'direction': 'in',
+                    'source_key': 'company-import-regression-$suffix',
+                  },
+                ],
+              },
+              headers: {
+                'x-operation-id': '49700000-0000-4000-a000-000000000010',
+              },
+            );
+            expect(managerGeneralImport.status, 201,
+                reason: '${managerGeneralImport.body}');
             final archivedBranch = await call(
               'DELETE',
               '$companyPath/branches/$branchA',
@@ -15754,6 +15821,153 @@ void main() {
                 containsAll([branchA, branchB]),
               );
 
+              final companyAttendancePath = '$companyPath/attendance';
+              final payrollPeriodsPath = '$companyPath/payroll/periods';
+              final companyOnlyReadPaths = [
+                '$companyPath/dashboard',
+                '$companyPath/work-schedules/calendar?from=2035-01-01&to=2035-01-31&page=1&page_size=20',
+                payrollPeriodsPath,
+                '$companyPath/payroll/nssf-deduction-policies',
+                '$companyAttendancePath/periods',
+                '$companyAttendancePath/holidays',
+                '$companyAttendancePath/night-window',
+              ];
+              for (final path in companyOnlyReadPaths) {
+                final companyRead = await call('GET', path, token: managerToken);
+                expect(companyRead.status, 200,
+                    reason: '$path: ${companyRead.body}');
+                final branchRead = await call('GET', path, token: branchToken);
+                expect(branchRead.status, 403,
+                    reason: '$path: ${branchRead.body}');
+                expect(branchRead.body['error'], 'forbidden');
+              }
+              for (final path in [
+                '$companyPath/payroll/periods/$employeeA/runs',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/accounting-export',
+              ]) {
+                final denied = await call('GET', path, token: branchToken);
+                expect(denied.status, 403, reason: '$path: ${denied.body}');
+                expect(denied.body['error'], 'forbidden');
+              }
+              final branchPayrollPeriod = await call(
+                'POST',
+                payrollPeriodsPath,
+                token: branchToken,
+                body: {
+                  'name': 'Denied branch payroll period $suffix',
+                  'frequency': 'monthly',
+                  'starts_on': '2041-01-01',
+                  'ends_on': '2041-01-31',
+                },
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(branchPayrollPeriod.status, 403,
+                  reason: '${branchPayrollPeriod.body}');
+              final branchPayrollRun = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs',
+                token: branchToken,
+                body: const {},
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(branchPayrollRun.status, 403,
+                  reason: '${branchPayrollRun.body}');
+              final branchPayrollCalculation = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/calculate',
+                token: branchToken,
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(branchPayrollCalculation.status, 403,
+                  reason: '${branchPayrollCalculation.body}');
+              final branchPayrollAttendanceImport = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/attendance',
+                token: branchToken,
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(branchPayrollAttendanceImport.status, 403,
+                  reason: '${branchPayrollAttendanceImport.body}');
+              final branchAccountingExport = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/accounting-export',
+                token: branchToken,
+                body: const {},
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000005',
+                },
+              );
+              expect(branchAccountingExport.status, 403,
+                  reason: '${branchAccountingExport.body}');
+              final companyOnlyAttendanceWrites = <({
+                String path,
+                Map<String, dynamic> body,
+                String operation,
+              })>[
+                (
+                  path: '$companyAttendancePath/periods',
+                  body: {
+                    'starts_on': '2041-02-01',
+                    'ends_on': '2041-02-28',
+                  },
+                  operation: '49700000-0000-4000-a000-000000000006',
+                ),
+                (
+                  path: '$companyAttendancePath/periods/$employeeA/events',
+                  body: {'event': 'submitted'},
+                  operation: '49700000-0000-4000-a000-000000000007',
+                ),
+                (
+                  path: '$companyAttendancePath/holidays',
+                  body: {
+                    'holiday_on': '2041-03-01',
+                    'name_en': 'Denied branch company holiday',
+                    'work_required': false,
+                  },
+                  operation: '49700000-0000-4000-a000-000000000008',
+                ),
+                (
+                  path: '$companyAttendancePath/night-window',
+                  body: {
+                    'effective_from': '2041-03-01',
+                    'start_time': '22:00',
+                    'end_time': '06:00',
+                  },
+                  operation: '49700000-0000-4000-a000-000000000009',
+                ),
+              ];
+              for (final write in companyOnlyAttendanceWrites) {
+                final denied = await call(
+                  'POST',
+                  write.path,
+                  token: branchToken,
+                  body: write.body,
+                  headers: {'x-operation-id': write.operation},
+                );
+                expect(denied.status, 403,
+                    reason: '${write.path}: ${denied.body}');
+                expect(denied.body['error'], 'forbidden');
+              }
+              final deniedCompanyOnlyReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id::text LIKE '49700000-%'
+                '''),
+                parameters: {'company': company, 'actor': branchActor},
+              );
+              expect(deniedCompanyOnlyReceipts.single.first, 0);
+
               final schedulePathB = '$companyPath/employees/$employeeB/work-schedules';
               final schedulePathA = '$companyPath/employees/$employeeA/work-schedules';
               // Sensitive child routes need both branch management and
@@ -16889,6 +17103,190 @@ void main() {
                 },
               );
               expect(failedReceiptRows.single.first, 0);
+
+              final branchEmployeeNo =
+                  'BR${suffix.substring(0, 8).toUpperCase()}';
+              final branchEmployeeCreateBody = <String, dynamic>{
+                'employee_no': branchEmployeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branchB,
+                'personal': {
+                  'name_ar': 'موظف نطاق إنشاء',
+                  'name_en': 'Branch receipt create',
+                  'identity_number': 'receipt-create-$suffix',
+                },
+              };
+              const branchCreateOperation =
+                  '49800000-0000-4000-a000-000000000001';
+              final branchEmployeeCreate = await call(
+                'POST',
+                employeesPath,
+                token: branchToken,
+                body: branchEmployeeCreateBody,
+                headers: {'x-operation-id': branchCreateOperation},
+              );
+              expect(branchEmployeeCreate.status, 201,
+                  reason: '${branchEmployeeCreate.body}');
+              final branchReceiptEmployee =
+                  branchEmployeeCreate.body['employee']['id'] as String;
+              createdIds.add(branchReceiptEmployee);
+              employeeIds.add(branchReceiptEmployee);
+              final branchEmployeeUpdateBody = <String, dynamic>{
+                'employee_no': branchEmployeeNo,
+                'hire_date': '2030-01-01',
+                'source_branch_id': branchB,
+                'branch_id': branchB,
+                'organization_unit_id': null,
+                'personal': {
+                  'name_ar': 'موظف نطاق تحديث',
+                  'name_en': 'Branch receipt updated',
+                  'identity_number': 'receipt-updated-$suffix',
+                },
+              };
+              const branchUpdateOperation =
+                  '49800000-0000-4000-a000-000000000002';
+              final branchEmployeeUpdate = await call(
+                'PUT',
+                '$employeesPath/$branchReceiptEmployee',
+                token: branchToken,
+                body: branchEmployeeUpdateBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': branchUpdateOperation,
+                },
+              );
+              expect(branchEmployeeUpdate.status, 200,
+                  reason: '${branchEmployeeUpdate.body}');
+              expect(branchEmployeeUpdate.body['employee']['version'], 2);
+              final successfulBranchEmployeeState = await owner.execute(
+                Sql.named('''
+                  SELECT e.version,
+                    (SELECT count(*)::int FROM hr.employee_history h
+                      WHERE h.company_id=e.company_id AND h.employee_id=e.id),
+                    (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                      FROM hr.employee_private p
+                      WHERE p.company_id=e.company_id AND p.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.audit_event a
+                      WHERE a.company_id=e.company_id AND a.resource_id=e.id),
+                    (SELECT count(*)::int FROM hr.operation_receipt r
+                      WHERE r.company_id=e.company_id AND r.user_id=CAST(@actor AS uuid)
+                        AND r.operation_id IN
+                          (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid)))
+                  FROM hr.employee e
+                  WHERE e.company_id=CAST(@company AS uuid)
+                    AND e.id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': branchReceiptEmployee,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(successfulBranchEmployeeState.single[0], 2);
+              expect(successfulBranchEmployeeState.single[4], 2);
+              final scopedEmployeeReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id IN
+                      (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid))
+                  ORDER BY operation_id
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(scopedEmployeeReceipts, hasLength(2));
+              for (final receipt in scopedEmployeeReceipts) {
+                expect(receipt[0], '{$branchB}');
+                expect(receipt[1], isTrue);
+              }
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read_sensitive'
+                '''),
+                parameters: {'company': company, 'role': managerBRole},
+              );
+              try {
+                final createReplayWithoutSensitive = await call(
+                  'POST',
+                  employeesPath,
+                  token: branchToken,
+                  body: branchEmployeeCreateBody,
+                  headers: {'x-operation-id': branchCreateOperation},
+                );
+                expect(createReplayWithoutSensitive.status, 403,
+                    reason: '${createReplayWithoutSensitive.body}');
+                expect(createReplayWithoutSensitive.body['error'], 'forbidden');
+                final updateReplayWithoutSensitive = await call(
+                  'PUT',
+                  '$employeesPath/$branchReceiptEmployee',
+                  token: branchToken,
+                  body: branchEmployeeUpdateBody,
+                  headers: {
+                    'if-match': '1',
+                    'x-operation-id': branchUpdateOperation,
+                  },
+                );
+                expect(updateReplayWithoutSensitive.status, 403,
+                    reason: '${updateReplayWithoutSensitive.body}');
+                expect(updateReplayWithoutSensitive.body['error'], 'forbidden');
+              } finally {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': company, 'role': managerBRole},
+                );
+              }
+              final deniedReplayEmployeeState = await owner.execute(
+                Sql.named('''
+                  SELECT e.version,
+                    (SELECT count(*)::int FROM hr.employee_history h
+                      WHERE h.company_id=e.company_id AND h.employee_id=e.id),
+                    (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                      FROM hr.employee_private p
+                      WHERE p.company_id=e.company_id AND p.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.audit_event a
+                      WHERE a.company_id=e.company_id AND a.resource_id=e.id),
+                    (SELECT count(*)::int FROM hr.operation_receipt r
+                      WHERE r.company_id=e.company_id AND r.user_id=CAST(@actor AS uuid)
+                        AND r.operation_id IN
+                          (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid)))
+                  FROM hr.employee e
+                  WHERE e.company_id=CAST(@company AS uuid)
+                    AND e.id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': branchReceiptEmployee,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(deniedReplayEmployeeState.single.toList(),
+                  successfulBranchEmployeeState.single.toList());
+              final branchEmployeeNoCount = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+                '''),
+                parameters: {'company': company, 'employee_no': branchEmployeeNo},
+              );
+              expect(branchEmployeeNoCount.single.first, 1);
 
               await owner.execute(
                 Sql.named(
