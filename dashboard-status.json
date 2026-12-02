@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T22:34:03Z",
+  "updatedAt": "2026-12-02T22:42:24Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 slices 1–3 مدمجة واختباراتها NOT RUN مع استكمال تغطية سجلات الموظف؛ عقد attendance slice 4 معتمد والتنفيذ جارٍ لدى W1/W2 وكتابة التغطية لدى W3",
+  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 slices 1–3 مدمجة مع اختبارات NOT RUN؛ attendance slice 4 قيد التنفيذ، PR #49 للواجهة وPR #50 للاختبارات مفتوحان",
   "next": "مراجعة PRs تنفيذ attendance backend والواجهة والاختبارات المكتوبة؛ جميع الاختبارات NOT RUN",
   "testGate": "locked",
   "phases": [
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1/W2 implementation and W3 test PRs for approved attendance contract; all tests NOT RUN",
-      "updatedAt": "2026-12-02T22:12:44Z"
+      "task": "Review PR #49 source fixes; review PR #50 coverage; continue static review of W1 migration 094",
+      "updatedAt": "2026-12-02T22:42:24Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Implement migration 094 and branch-scoped attendance APIs/RLS/receipt/report behavior under approved Issue #23 contract",
-      "updatedAt": "2026-12-02T22:12:44Z"
+      "updatedAt": "2026-12-02T22:42:24Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix static review finding on PR #49; attendance UI code submitted; tests NOT RUN",
-      "updatedAt": "2026-12-02T22:34:03Z"
+      "task": "PR #49 has stale-response and queue metadata fixes; final static review pending; tests NOT RUN",
+      "updatedAt": "2026-12-02T22:42:24Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write slice-3 child-record and attendance API/RLS/widget coverage; do not run tests",
-      "updatedAt": "2026-12-02T22:12:44Z"
+      "task": "Extend PR #50 with child-route branch-write and archived-branch attendance coverage; tests NOT RUN",
+      "updatedAt": "2026-12-02T22:42:24Z"
     }
   ],
   "items": [
@@ -623,9 +623,9 @@
     {
       "id": "B008-W3-F07-CHILD-TESTS",
       "status": "in_progress",
-      "name": "Complete migration-093 child-record API/RLS authorization coverage; tests must remain NOT RUN",
+      "name": "PR #50 open with child-route branch read matrix; branch-write coverage requested; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50"
     },
     {
       "id": "B008-W1-F07-SCHEDULE-ROW",
@@ -665,16 +665,16 @@
     {
       "id": "B008-W2-F07-ATTENDANCE-UI",
       "status": "in_progress",
-      "name": "PR #49 open against batch/B008; static review found one source-level scope error, awaiting fix; no tests run",
+      "name": "PR #49 open against batch/B008; static review fixes pushed (ac2ef2a, c04bef4); final review pending; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/49"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-TESTS",
       "status": "in_progress",
-      "name": "Write attendance API/RLS/widget coverage under approved contract; tests remain NOT RUN",
+      "name": "PR #50 open with attendance API/RLS/widget tests; archive/write coverage being completed; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50"
     }
   ],
   "blockers": [],
@@ -990,6 +990,10 @@
     {
       "at": "2026-12-02T22:34:03Z",
       "message": "W2 فتح PR #49 للواجهة مقابل batch/B008؛ المراجعة الساكنة وجدت مرجعاً لمتغير غير معرّف في حارس الاستجابة القديمة، وأُعيدت المهمة لإصلاحه. لا اختبار أو تحليل أو بناء."
+    },
+    {
+      "at": "2026-12-02T22:42:24Z",
+      "message": "W2 أصلح حارسي الاستجابة القديمة وبيانات ترقيم الطوابير في PR #49؛ PR #50 مفتوح بتغطية API/RLS/widget مكتوبة، وطلب M استكمال حالات الكتابة للموظف والفرع المؤرشف. لم تُشغّل الاختبارات."
     }
   ]
 }
