@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T18:46:00Z",
+  "updatedAt": "2026-12-02T19:03:25Z",
   "currentPhase": 1,
   "currentSubphase": null,
   "currentBatch": "B000",
-  "summary": "بدء تنفيذ B000؛ إعداد النموذج والحماية بانتظار قرار المالك",
-  "next": "تأكيد Luna 6 High وصلاحية حماية main ثم استكمال B000",
+  "summary": "استئناف B000 بعد قرار المالك؛ مراجعة نطاق الدفعة جارية",
+  "next": "إكمال B000 ثم بدء دفعة المرحلة الثانية بعد تثبيت المهام والاعتماديات",
   "testGate": "locked",
   "phases": [
     {
       "id": 1,
       "name": "تثبيت المشروع وتجهيز العمل",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": 2,
@@ -45,33 +45,33 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "blocked",
-      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
-      "updatedAt": "2026-12-02T18:46:00Z"
+      "status": "active",
+      "task": "تثبيت B000 ومراجعة نطاق الدفعة",
+      "updatedAt": "2026-12-02T19:03:25Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "unknown",
-      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
-      "updatedAt": null
+      "status": "active",
+      "task": "مراجعة نطاق المرحلة الثانية للـBackend قراءة فقط",
+      "updatedAt": "2026-12-02T19:03:25Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "unknown",
-      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
-      "updatedAt": null
+      "status": "active",
+      "task": "مراجعة نطاق المرحلة الثانية للـDesktop قراءة فقط",
+      "updatedAt": "2026-12-02T19:03:25Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "unknown",
-      "task": "B000: التحقق من إعداد Luna 6 High وصلاحيات GitHub",
-      "updatedAt": null
+      "status": "active",
+      "task": "مراجعة الاختبارات المطلوبة للمرحلة الثانية قراءة فقط؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:03:25Z"
     }
   ],
   "items": [
@@ -475,16 +475,31 @@
   "tasks": [
     {
       "id": "B000-STARTUP",
-      "status": "blocked",
-      "name": "استكمال متطلبات بدء التنفيذ والتحقق من الحوكمة",
+      "status": "in_progress",
+      "name": "استكمال التأسيس ومراجعة مهام الدفعة التالية",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/7"
+    },
+    {
+      "id": "PHASE2-SCOPE-W1",
+      "status": "in_progress",
+      "name": "تحديد مهام Backend للمرحلة الثانية",
+      "worker": "W1"
+    },
+    {
+      "id": "PHASE2-SCOPE-W2",
+      "status": "in_progress",
+      "name": "تحديد مهام Flutter للمرحلة الثانية",
+      "worker": "W2"
+    },
+    {
+      "id": "PHASE2-SCOPE-W3",
+      "status": "in_progress",
+      "name": "مراجعة QA والأمن والاختبارات المطلوبة للمرحلة الثانية؛ NOT RUN",
+      "worker": "W3"
     }
   ],
-  "blockers": [
-    "التحقق من Luna 6 High غير متاح من بيانات الجلسة؛ قرار المالك مطلوب",
-    "GitHub يعيد 403 لفحص حماية main؛ لا يوجد فرع development أو جلسات عمال مؤكدة"
-  ],
+  "blockers": [],
   "events": [
     {
       "at": "2026-12-02",
@@ -493,6 +508,10 @@
     {
       "at": "2026-12-02T18:46:00Z",
       "message": "بدء B000. قراءة تعليمات main عند 55b8bc72233bd8cf317fb703bf184c99f60151de وفتح طلب قرار المالك #7. لم تُشغّل اختبارات أو build أو analyze."
+    },
+    {
+      "at": "2026-12-02T19:03:25Z",
+      "message": "قرار المالك: إعفاء متطلب Ruleset لـmain وتأكيد Luna 6 High. أنشئ فرع development من main عند 55b8bc7، وأطلقت جلسات العمال لمراجعة النطاق قراءة فقط. لا اختبارات أو build أو analyze."
     }
   ]
 }
