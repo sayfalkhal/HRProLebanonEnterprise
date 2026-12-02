@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:22:01Z",
+  "updatedAt": "2026-12-02T20:22:38Z",
   "currentPhase": 2,
-  "currentSubphase": "F07",
-  "currentBatch": "B005",
-  "summary": "F04/F05 code-ready؛ تنفيذ إدارة أدوار الشركة جارٍ، ونطاق الفرع ينتظر قرار المالك",
-  "next": "استكمال واجهة وإجراءات أدوار الشركة؛ انتظار قرار branch-scope في Issue #24",
+  "currentSubphase": "F16",
+  "currentBatch": "B006",
+  "summary": "F04/F05 code-ready؛ إدارة أدوار الشركة مدمجة، والعمل ينتقل إلى النقل الوظيفي",
+  "next": "مراجعة نقل الموظف وسجلّه والاختبارات المطلوبة؛ انتظار قرار F07 branch scope",
   "testGate": "locked",
   "phases": [
     {
@@ -169,7 +169,7 @@
       "id": "F16",
       "name": "نقل الموظفين",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F17",
@@ -496,28 +496,28 @@
     },
     {
       "id": "B005-W1-F07",
-      "status": "in_progress",
-      "name": "API أدوار الشركة مدمج في batch/B005؛ scope الفرع ينتظر قراراً",
+      "status": "code_ready",
+      "name": "إدارة أدوار الشركة مدمجة؛ اختبارات NOT RUN، نطاق الفرع معلق",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/25"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28"
     },
     {
       "id": "B005-W2-F07",
-      "status": "in_progress",
-      "name": "واجهة أدوار الشركة مدمجة في batch/B005؛ tests NOT RUN",
+      "status": "code_ready",
+      "name": "واجهة أدوار الشركة مدمجة؛ اختبارات NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/26"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28"
     },
     {
       "id": "B005-W3-F07",
       "status": "code_ready",
-      "name": "اختبارات أدوار الشركة مكتوبة NOT RUN ومنح التشغيل مدمجة؛ scope الفرع معلّق",
+      "name": "اختبارات أدوار الشركة مكتوبة NOT RUN؛ branch scope معلق",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28"
     }
   ],
   "blockers": [
-    "F07 branch-scoped authorization يحتاج قراراً معمارياً من المالك؛ Issue #24. يستمر مسار أدوار الشركة المستقل."
+    "F07 branch-scoped authorization بانتظار قرار المالك في Issue #24. مسار أدوار الشركة مكتمل في development."
   ],
   "events": [
     {
@@ -655,6 +655,10 @@
     {
       "at": "2026-12-02T20:22:01Z",
       "message": "راجع المدير PR #27 ودمجه إلى batch/B005 عند 1b15c64. اختبارات أدوار الشركة مكتوبة وغير مشغلة؛ branch scope ما زال معلقاً في #24."
+    },
+    {
+      "at": "2026-12-02T20:22:38Z",
+      "message": "دُمج PR #28 إلى development عند 1bed676. إدارة أدوار الشركة code-ready مع اختبارات NOT RUN؛ F07 لا يكتمل قبل قرار branch scope. انتقل العمل المستقل إلى مراجعة F16."
     }
   ]
 }
