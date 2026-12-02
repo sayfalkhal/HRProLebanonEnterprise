@@ -96,6 +96,12 @@ void main() {
               'name_fr': 'Succursale Nord',
               'version': 1,
               'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+              'can_manage_employees': true,
+              'can_read_sensitive': true,
+              'can_create_employee': true,
             },
           ],
           'organization_units': [
@@ -160,6 +166,8 @@ void main() {
         'organization_unit_id': null,
         'version': 1,
         'personal': saved!['personal'],
+        'can_manage': true,
+        'can_read_sensitive': true,
       };
       rows.add(record);
       return _json({'employee': record}, 201);
@@ -168,6 +176,11 @@ void main() {
     await open(tester, client);
     expect(find.text('No employees have been added yet.'), findsOneWidget);
     await tester.tap(find.text('Add employee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('employee-branch')));
+    await tester.pumpAndSettle();
+    expect(find.text('No branch'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('employee-name-ar')),
@@ -517,6 +530,173 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('branch-only create exposes only create-capable branches', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method != 'GET') {
+        fail('The branch create options test must not submit an employee.');
+      }
+      if (request.url.path.endsWith('/job-titles')) {
+        return _json({'job_titles': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      if (request.url.path.endsWith('/grades')) {
+        return _json({'grades': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      if (request.url.path.endsWith('/employment-types')) {
+        return _json({'employment_types': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      return _json({
+        'employees': <Map<String, dynamic>>[],
+        'branches': [
+          {
+            'id': 'branch-create-a',
+            'code': 'A01',
+            'name_ar': 'فرع ألف',
+            'name_en': 'Branch Alpha',
+            'name_fr': 'Succursale Alpha',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+          {
+            'id': 'branch-create-b',
+            'code': 'B02',
+            'name_ar': 'فرع باء',
+            'name_en': 'Branch Beta',
+            'name_fr': 'Succursale Beta',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': false,
+            'can_read_sensitive': false,
+            'can_create_employee': false,
+          },
+          {
+            'id': 'branch-create-old',
+            'code': 'OLD',
+            'name_ar': 'فرع مؤرشف',
+            'name_en': 'Archived Branch',
+            'name_fr': 'Succursale archivée',
+            'version': 1,
+            'archived': true,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+        ],
+        'organization_units': <Map<String, dynamic>>[],
+        'can_manage': false,
+        'can_read_sensitive': false,
+      }, 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('Add employee'), findsOneWidget);
+    await tester.tap(find.text('Add employee'));
+    await tester.pumpAndSettle();
+    final branchField = find.byKey(const ValueKey('employee-branch'));
+    expect(branchField, findsOneWidget);
+    await tester.tap(branchField);
+    await tester.pumpAndSettle();
+    expect(find.text('Branch Alpha · A01'), findsOneWidget);
+    expect(find.text('Branch Beta · B02'), findsNothing);
+    expect(find.text('Archived Branch · OLD'), findsNothing);
+    expect(find.text('No branch'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('row capabilities gate edit and sensitive actions per employee', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method != 'GET') {
+        fail('The capability test must not submit changes.');
+      }
+      return _json({
+        'employees': [
+          {
+            'id': 'employee-branch-reader',
+            'employee_no': 'EMP-000101',
+            'status': 'active',
+            'hire_date': '2020-01-01',
+            'branch_id': 'branch-reader',
+            'organization_unit_id': null,
+            'version': 1,
+            'personal': null,
+            'can_manage': false,
+            'can_read_sensitive': false,
+          },
+          {
+            'id': 'employee-branch-manager',
+            'employee_no': 'EMP-000102',
+            'status': 'active',
+            'hire_date': '2021-01-01',
+            'branch_id': 'branch-manager',
+            'organization_unit_id': null,
+            'version': 2,
+            'personal': {'name_en': 'Sensitive Branch Employee'},
+            'can_manage': true,
+            'can_read_sensitive': true,
+          },
+        ],
+        'branches': [
+          {
+            'id': 'branch-reader',
+            'code': 'READ',
+            'name_ar': 'فرع القراءة',
+            'name_en': 'Reader Branch',
+            'name_fr': 'Succursale lecteur',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': false,
+            'can_read_sensitive': false,
+            'can_create_employee': false,
+          },
+          {
+            'id': 'branch-manager',
+            'code': 'MGR',
+            'name_ar': 'فرع الإدارة',
+            'name_en': 'Manager Branch',
+            'name_fr': 'Succursale gestionnaire',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+        ],
+        'organization_units': <Map<String, dynamic>>[],
+        'can_manage': false,
+        'can_read_sensitive': false,
+      }, 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('EMP-000101'), findsOneWidget);
+    expect(find.text('Sensitive Branch Employee'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>).at(0));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit profile'), findsNothing);
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Transfer employee'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Transfer employee'), findsOneWidget);
+    expect(find.text('Compensation'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('manager assigns one schedule to the selected employee group', (
     tester,
   ) async {
@@ -530,6 +710,8 @@ void main() {
         'hire_date': '2020-01-01',
         'version': 2,
         'personal': {'name_en': 'Synthetic One'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
       {
         'id': employeeTwo,
@@ -538,6 +720,8 @@ void main() {
         'hire_date': '2021-01-01',
         'version': 4,
         'personal': {'name_en': 'Synthetic Two'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
     ];
     Map<String, dynamic>? submitted;
@@ -612,6 +796,8 @@ void main() {
         'hire_date': '2020-01-01',
         'version': 2,
         'personal': {'name_en': 'Synthetic One'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
       {
         'id': employeeTwo,
@@ -620,6 +806,8 @@ void main() {
         'hire_date': '2021-01-01',
         'version': 4,
         'personal': {'name_en': 'Synthetic Two'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
     ];
     Map<String, dynamic>? submitted;
@@ -688,6 +876,8 @@ void main() {
               'organization_unit_id': null,
               'version': 1,
               'personal': null,
+              'can_manage': true,
+              'can_read_sensitive': false,
             },
           ],
           'can_manage': true,
@@ -759,6 +949,8 @@ void main() {
               'email': 'synthetic@example.test',
               'identity_number': 'SYN-ID-001',
             },
+            'can_manage': false,
+            'can_read_sensitive': true,
           },
         ],
         'branches': [],
