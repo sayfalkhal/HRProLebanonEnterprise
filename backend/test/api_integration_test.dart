@@ -15159,6 +15159,7 @@ void main() {
                 for (final employeeId in createdIds) {
                   for (final table in [
                     'employee_private_index',
+                    'employee_work_schedule_change',
                     'employee_history',
                     'employee_private',
                   ]) {
