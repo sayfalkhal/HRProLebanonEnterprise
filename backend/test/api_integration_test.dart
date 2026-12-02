@@ -14619,6 +14619,25 @@ void main() {
                 name: 'Company Scope Only',
                 operation: '49400000-0000-4000-a000-000000000003',
               );
+              final managerSchedule = await call(
+                'POST',
+                '$companyPath/employees/$employeeA/work-schedules',
+                token: managerToken,
+                body: {
+                  'name': 'Synthetic branch scope schedule A',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'effective_from': '2032-01-01',
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000017',
+                },
+              );
+              expect(managerSchedule.status, 201, reason: '${managerSchedule.body}');
               final branchLogin = await call(
                 'POST',
                 '/v1/session',
@@ -14668,6 +14687,122 @@ void main() {
                 branchRows.map((row) => row['id']),
                 containsAll([branchA, branchB]),
               );
+
+              final schedulePathB = '$companyPath/employees/$employeeB/work-schedules';
+              final schedulePathA = '$companyPath/employees/$employeeA/work-schedules';
+              final visibleScheduleHistory = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(visibleScheduleHistory.status, 200);
+              expect(visibleScheduleHistory.body['changes'], isEmpty);
+              final hiddenScheduleHistory = await call(
+                'GET',
+                schedulePathA,
+                token: branchToken,
+              );
+              expect(hiddenScheduleHistory.status, 403);
+              expect(hiddenScheduleHistory.body['error'], 'forbidden');
+              final wrongCompanySchedule = await call(
+                'GET',
+                '/v1/companies/00000000-0000-4000-a000-000000000098/employees/$employeeB/work-schedules',
+                token: branchToken,
+              );
+              expect(wrongCompanySchedule.status, 403);
+              expect(wrongCompanySchedule.body['error'], 'forbidden');
+
+              final branchScheduleBody = {
+                'name': 'Synthetic branch scope schedule B',
+                'type': 'fixed',
+                'weekdays': [1, 2, 3, 4, 5],
+                'effective_from': '2032-01-01',
+                'start_time': '10:00',
+                'end_time': '18:00',
+                'ends_next_day': false,
+              };
+              final branchSchedule = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchSchedule.status, 201, reason: '${branchSchedule.body}');
+              expect(
+                branchSchedule.body['change']['name'],
+                'Synthetic branch scope schedule B',
+              );
+              final scheduleHistoryAfterWrite = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(scheduleHistoryAfterWrite.status, 200);
+              expect(
+                (scheduleHistoryAfterWrite.body['changes'] as List)
+                    .single['name'],
+                'Synthetic branch scope schedule B',
+              );
+
+              final branchGroupSchedule = await call(
+                'POST',
+                '$companyPath/work-schedules/assignments',
+                token: branchToken,
+                body: {
+                  'employee_ids': [employeeA, employeeB],
+                  'effective_from': '2033-01-01',
+                  'name': 'Synthetic branch denied group schedule',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                headers: {
+                  'x-operation-id': '49400000-0000-4000-a000-000000000019',
+                },
+              );
+              expect(branchGroupSchedule.status, 403);
+              expect(branchGroupSchedule.body['error'], 'forbidden');
+              final branchScheduleSwap = await call(
+                'POST',
+                '$companyPath/work-schedules/swaps',
+                token: branchToken,
+                body: {
+                  'employee_ids': [employeeA, employeeB],
+                  'effective_from': '2033-01-01',
+                },
+                headers: {
+                  'x-operation-id': '49400000-0000-4000-a000-000000000020',
+                },
+              );
+              expect(branchScheduleSwap.status, 403);
+              expect(branchScheduleSwap.body['error'], 'forbidden');
+
+              final scheduleRlsRows = await runtime.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                  parameters: {'actor': branchActor},
+                );
+                return tx.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int FROM hr.employee_work_schedule_change
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@a AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_work_schedule_change
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@b AS uuid))
+                  '''),
+                  parameters: {'company': company, 'a': employeeA, 'b': employeeB},
+                );
+              });
+              expect(scheduleRlsRows.single[0], 0);
+              expect(scheduleRlsRows.single[1], 1);
 
               final privateRows = await runtime.runTx((tx) async {
                 await tx.execute(
@@ -14990,7 +15125,8 @@ void main() {
                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
                     AND operation_id IN (
                       CAST(@denied_a AS uuid),CAST(@denied_b AS uuid),
-                      CAST(@mismatch AS uuid),CAST(@null_scope AS uuid))
+                      CAST(@mismatch AS uuid),CAST(@null_scope AS uuid),
+                      CAST(@group_schedule AS uuid),CAST(@schedule_swap AS uuid))
                 '''),
                 parameters: {
                   'company': company,
@@ -14999,9 +15135,25 @@ void main() {
                   'denied_b': '49400000-0000-4000-a000-000000000011',
                   'mismatch': '49400000-0000-4000-a000-000000000012',
                   'null_scope': '49400000-0000-4000-a000-000000000015',
+                  'group_schedule': '49400000-0000-4000-a000-000000000019',
+                  'schedule_swap': '49400000-0000-4000-a000-000000000020',
                 },
               );
               expect(failedReceiptRows.single.first, 0);
+
+              await owner.execute(
+                Sql.named(
+                  'UPDATE hr.app_user SET disabled_at=clock_timestamp() WHERE id=CAST(@actor AS uuid)',
+                ),
+                parameters: {'actor': branchActor},
+              );
+              final disabledScheduleRead = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(disabledScheduleRead.status, 401);
+              expect(disabledScheduleRead.body['error'], 'unauthorized');
             } finally {
               await owner.runTx((tx) async {
                 for (final employeeId in createdIds) {
