@@ -81,7 +81,7 @@ void main() {
     'parent_id': null,
     'parent_code': null,
     'branch_id': 'branch-active',
-    'branch_code': 'ACTIVE',
+    'branch_code': null,
     'archived': false,
   };
 
