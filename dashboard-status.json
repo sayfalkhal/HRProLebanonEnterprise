@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:38:36Z",
+  "updatedAt": "2026-12-02T23:41:14Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "batch/B008@1447c29: PR #56 company-only tests and PR #59 branch organization UI merged; F06/F07 code-ready with tests NOT RUN; PR #58 and archive/UI tests in progress; F03 transfer awaits Issue #57",
+  "summary": "batch/B008@1447c29: F06/F07 code-ready with tests NOT RUN; PR #58 archive guards await tests and UI messages; W2/W3 work resumed; F03 transfer awaits Issue #57",
   "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review PR #58, archive tests and UI error handling; batch/B008 only; owner decision #57 pending",
-      "updatedAt": "2026-12-02T23:38:36Z"
+      "task": "Review PR #58, archive regression tests and W2 409 UI messages; batch/B008 only; Issue #57 pending",
+      "updatedAt": "2026-12-02T23:41:14Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "waiting",
-      "task": "PR #58 archive guard delivered at 4960a0b; waiting for review/tests; no checks run",
-      "updatedAt": "2026-12-02T23:38:36Z"
+      "task": "PR #58 archive guard delivered; awaiting integration with W3 tests and W2 UI messages; no checks run",
+      "updatedAt": "2026-12-02T23:41:14Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Handle 409 archive messages in branch/organization UI with widget coverage; NOT RUN",
-      "updatedAt": "2026-12-02T23:38:36Z"
+      "task": "Complete translated 409 archive messages and widget coverage on task/P2-W2-F02-F03-archive-ui; NOT RUN",
+      "updatedAt": "2026-12-02T23:41:14Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write backend archive/reactivation regression coverage for PR #58; NOT RUN",
-      "updatedAt": "2026-12-02T23:38:36Z"
+      "task": "Write backend archive/reactivation regression coverage on task/P2-W3-F02-F03-archive-tests; NOT RUN",
+      "updatedAt": "2026-12-02T23:41:14Z"
     }
   ],
   "items": [
@@ -770,35 +770,35 @@
     {
       "id": "P2-W1-F02-ARCHIVE-GUARD",
       "status": "in_progress",
-      "name": "PR #58 migration 095 protects archive/reactivation paths; static review and regression coverage pending; NOT RUN",
+      "name": "PR #58 adds migration 095 archive/reactivation guards; awaiting W3 regression tests and W2 error handling; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/58"
     },
     {
       "id": "P2-W2-F03-ORG-READ-UI",
       "status": "code_ready",
-      "name": "PR #59 branch-scoped organization.read quick access and read-only widget coverage merged into batch/B008; NOT RUN",
+      "name": "PR #59 branch-scoped organization.read access and read-only widget coverage merged at batch/B008@1447c29; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/59"
     },
     {
       "id": "P2-F03-CROSS-BRANCH-TRANSFER",
       "status": "blocked",
-      "name": "Cross-branch organization-unit transfer behavior awaits owner decision; see Issue #57",
+      "name": "Cross-branch unit transfer policy awaits owner decision; only this behavior is blocked in Issue #57",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/57"
     },
     {
       "id": "P2-W2-F02-ARCHIVE-ERROR-UI",
       "status": "in_progress",
-      "name": "Map branch/unit active-employee archive conflicts to clear UI messages with widget coverage; NOT RUN",
+      "name": "Translate 409 branch/unit active-employee archive errors; widget coverage being written, NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     },
     {
       "id": "P2-W3-F02-ARCHIVE-TESTS",
       "status": "in_progress",
-      "name": "Write backend regression coverage for PR #58 archive and reactivation guards; NOT RUN",
+      "name": "Write backend regression coverage for archive/reactivation guards; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     }
@@ -1166,6 +1166,10 @@
     {
       "at": "2026-12-02T23:38:36Z",
       "message": "دُمج PR #56 عند 155dd07 وPR #59 عند 1447c29 في batch/B008 بعد المراجعة الساكنة. أصبحت F06 وF07 code_ready مع اختبارات NOT RUN؛ F02/F03 قيد العمل، وقرار النقل #57 ينتظر المالك. بدأ W2 رسائل تعارض الأرشفة وW3 اختبارات PR #58."
+    },
+    {
+      "at": "2026-12-02T23:41:14Z",
+      "message": "بعد إعادة تشغيل البيئة استؤنف W2 لتغطية رسائل 409 للأرشفة وW3 لكتابة اختبارات PR #58. PR #58 ما زال مفتوحاً؛ F03 نقل الوحدات بين الفروع وحده ينتظر قرار #57. لا اختبار أو تجهيز بيئة."
     }
   ]
 }
