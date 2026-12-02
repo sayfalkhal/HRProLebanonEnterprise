@@ -14,6 +14,18 @@ import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
 
+final _branchAttendanceAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final branches = await ref
+          .watch(hostProvider)
+          .listBranches(token, companyId);
+      return branches.items.any(
+        (branch) => !branch.archived && branch.canReadAttendance,
+      );
+    });
+
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -30,6 +42,7 @@ class CompanyDashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = Localizations.localeOf(context).languageCode;
     final dashboard = ref.watch(dashboardProvider(company.id));
+    final branchAttendanceAccess = _branchAttendanceAccessProvider(company.id);
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -37,7 +50,10 @@ class CompanyDashboardPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: _text(context, 'تحديث', 'Refresh', 'Actualiser'),
-            onPressed: () => ref.invalidate(dashboardProvider(company.id)),
+            onPressed: () {
+              ref.invalidate(dashboardProvider(company.id));
+              ref.invalidate(branchAttendanceAccess);
+            },
             icon: const Icon(Icons.refresh),
           ),
           const SizedBox(width: 8),
@@ -67,12 +83,27 @@ class CompanyDashboardPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: () =>
-                          ref.invalidate(dashboardProvider(company.id)),
+                      onPressed: () {
+                        ref.invalidate(dashboardProvider(company.id));
+                        ref.invalidate(branchAttendanceAccess);
+                      },
                       icon: const Icon(Icons.refresh),
                       label: Text(
                         _text(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
                       ),
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final branchCanReadAttendance = ref
+                            .watch(branchAttendanceAccess)
+                            .maybeWhen(
+                              data: (allowed) => allowed,
+                              orElse: () => false,
+                            );
+                        return branchCanReadAttendance
+                            ? _attendanceQuickAccessCard(context)
+                            : const SizedBox.shrink();
+                      },
                     ),
                   ],
                 ),
@@ -158,31 +189,26 @@ class CompanyDashboardPage extends ConsumerWidget {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
-                          if (summary.canReadEmployees)
-                            SizedBox(
-                              width: metricWidth,
-                              child: _QuickAccessCard(
-                                title: _text(
-                                  context,
-                                  'الحضور والانصراف',
-                                  'Attendance',
-                                  'Présences',
-                                ),
-                                detail: _text(
-                                  context,
-                                  'مراجعة الحركات واستيراد سجلات الحضور.',
-                                  'Review movements and import attendance logs.',
-                                  'Consulter les mouvements et importer les pointages.',
-                                ),
-                                icon: Icons.punch_clock_outlined,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        AttendancePage(company: company),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final branchCanReadAttendance = summary.canReadEmployees
+                                  ? false
+                                  : ref
+                                        .watch(branchAttendanceAccess)
+                                        .maybeWhen(
+                                          data: (allowed) => allowed,
+                                          orElse: () => false,
+                                        );
+                              if (!summary.canReadEmployees &&
+                                  !branchCanReadAttendance) {
+                                return const SizedBox.shrink();
+                              }
+                              return SizedBox(
+                                width: metricWidth,
+                                child: _attendanceQuickAccessCard(context),
+                              );
+                            },
+                          ),
                           if (company.canManage)
                             SizedBox(
                               width: metricWidth,
@@ -431,6 +457,28 @@ class CompanyDashboardPage extends ConsumerWidget {
     );
   }
 
+  Widget _attendanceQuickAccessCard(BuildContext context) => _QuickAccessCard(
+    key: const ValueKey('dashboard-attendance-entry'),
+    title: _text(
+      context,
+      'الحضور والانصراف',
+      'Attendance',
+      'Présences',
+    ),
+    detail: _text(
+      context,
+      'مراجعة الحركات واستيراد سجلات الحضور.',
+      'Review movements and import attendance logs.',
+      'Consulter les mouvements et importer les pointages.',
+    ),
+    icon: Icons.punch_clock_outlined,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendancePage(company: company),
+      ),
+    ),
+  );
+
   List<_Metric> _metrics(BuildContext context, CompanyDashboard summary) {
     final metrics = <_Metric>[];
     final counts = summary.employees;
@@ -587,6 +635,7 @@ class _MetricCard extends StatelessWidget {
 
 class _QuickAccessCard extends StatelessWidget {
   const _QuickAccessCard({
+    super.key,
     required this.title,
     required this.detail,
     required this.icon,
