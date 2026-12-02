@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:32:55Z",
+  "updatedAt": "2026-12-02T20:34:00Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -169,7 +169,7 @@
       "id": "F16",
       "name": "نقل الموظفين",
       "baseline": "A",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F17",
@@ -525,9 +525,9 @@
     {
       "id": "B006-F16-UI-FIX",
       "status": "code_ready",
-      "name": "F16 نقل الموظف UI وAPI tests مكتوبة NOT RUN؛ بانتظار دمج development",
+      "name": "F16 نقل employee UI والاختبارات مكتوبة NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/33"
     }
   ],
   "blockers": [
@@ -697,6 +697,10 @@
     {
       "at": "2026-12-02T20:32:55Z",
       "message": "راجع المدير PR #32 ودمجه إلى batch/B006 عند eb9653b. اختبارات F16 مكتوبة وغير مشغّلة؛ نقل الكود إلى development هو الخطوة التالية."
+    },
+    {
+      "at": "2026-12-02T20:34:00Z",
+      "message": "دُمج PR #33 إلى development عند ae7461b وأُغلق Issue #29/#30. F16 code_ready مع الاختبارات مكتوبة NOT RUN."
     }
   ]
 }
