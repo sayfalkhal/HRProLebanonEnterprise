@@ -1,0 +1,112 @@
+[CmdletBinding()]
+param(
+  [string]$PostgresBin = 'C:\Program Files\PostgreSQL\17\bin',
+  [ValidateRange(1024,65535)][int]$Port = 55472
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$local = Join-Path $root '.development\postgres'
+$dbDir = Join-Path $local 'cluster'
+$passwordFile = Join-Path $local 'owner-password'
+$fieldKeyFile = Join-Path $local 'field-key'
+New-Item -ItemType Directory -Force -Path $local | Out-Null
+if (!(Test-Path -LiteralPath $passwordFile)) {
+  [IO.File]::WriteAllText($passwordFile, [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))
+}
+if (!(Test-Path -LiteralPath $fieldKeyFile)) {
+  [IO.File]::WriteAllText($fieldKeyFile, [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))
+}
+if ([Convert]::FromBase64String([IO.File]::ReadAllText($fieldKeyFile).Trim()).Length -ne 32) {
+  throw 'Invalid development field-encryption key.'
+}
+$versionFile = Join-Path $dbDir 'PG_VERSION'
+if (!(Test-Path -LiteralPath $versionFile)) {
+  & (Join-Path $PostgresBin 'initdb.exe') -D $dbDir -U hr_dev_owner -A scram-sha-256 --pwfile $passwordFile --encoding=UTF8 --locale=C
+}
+$PSNativeCommandUseErrorActionPreference = $false
+& (Join-Path $PostgresBin 'pg_ctl.exe') status -D $dbDir 2>$null | Out-Null
+$running = $LASTEXITCODE -eq 0
+$PSNativeCommandUseErrorActionPreference = $true
+if (!$running) {
+  & (Join-Path $PostgresBin 'pg_ctl.exe') start -D $dbDir -w -t 20 -l (Join-Path $local 'postgres.log') -o "-h 127.0.0.1 -p $Port"
+}
+$env:PGPASSWORD = [IO.File]::ReadAllText($passwordFile)
+$baseArgs = @('-X','-w','-h','127.0.0.1','-p',"$Port",'-U','hr_dev_owner','-v','ON_ERROR_STOP=1')
+$psql = Join-Path $PostgresBin 'psql.exe'
+try {
+  $dbExists = & $psql @baseArgs -d postgres -tA -c "SELECT 1 FROM pg_database WHERE datname = 'hrpro_development'"
+  if ($dbExists -ne '1') { & $psql @baseArgs -d postgres -c 'CREATE DATABASE hrpro_development' }
+  & $psql @baseArgs -d hrpro_development -q -c 'CREATE TABLE IF NOT EXISTS public.hr_schema_migration (version text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()); REVOKE ALL ON public.hr_schema_migration FROM PUBLIC;'
+  $files = Get-ChildItem -LiteralPath (Join-Path $root 'db\migrations') -Filter '*.sql' -File | Sort-Object Name
+  foreach ($file in $files) {
+    if ($file.Name -cnotmatch '^\d{3}_[a-z_]+\.sql$') { throw "Invalid migration name: $($file.Name)" }
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    $recorded = & $psql @baseArgs -d hrpro_development -tA -c "SELECT sha256 FROM public.hr_schema_migration WHERE version = '$($file.Name)'"
+    if ($recorded -and $recorded -ne $hash) { throw "Changed applied migration: $($file.Name)" }
+    if (!$recorded) {
+      & $psql @baseArgs -d hrpro_development --single-transaction -f $file.FullName -c "INSERT INTO public.hr_schema_migration(version,sha256) VALUES ('$($file.Name)','$hash')"
+    }
+  }
+  $apiPasswordFile = Join-Path $local 'api-password'
+  if (!(Test-Path -LiteralPath $apiPasswordFile)) {
+    [IO.File]::WriteAllText($apiPasswordFile, [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))
+  }
+  $apiPassword = [IO.File]::ReadAllText($apiPasswordFile)
+  if ($apiPassword -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid development credential file format' }
+  $roleExists = & $psql @baseArgs -d hrpro_development -tA -c "SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api'"
+  if ($roleExists -ne '1') {
+    "CREATE ROLE hr_dev_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '$apiPassword';" |
+      & $psql @baseArgs -d hrpro_development -q
+  }
+  & $psql @baseArgs -d hrpro_development -q -c 'REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC; REVOKE CONNECT ON DATABASE hrpro_development FROM PUBLIC; GRANT CONNECT ON DATABASE hrpro_development TO hr_dev_api; GRANT USAGE ON SCHEMA hr TO hr_dev_api; GRANT SELECT ON hr.company, hr.membership, hr.permission_grant, hr.app_user, hr.user_company_role, hr.company_role, hr.role_permission TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.can_access(uuid,text) TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.write_company(text,uuid,integer,uuid,jsonb) TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(revoked_at) ON hr.session TO hr_dev_api; GRANT INSERT ON hr.audit_event TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(response) ON hr.operation_receipt TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(code,name_ar,name_en,name_fr,version,archived_at) ON hr.branch TO hr_dev_api; GRANT SELECT ON hr.company_creator TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(code,branch_id,parent_id,kind,name_ar,name_en,name_fr,version,archived_at) ON hr.organization_unit TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(employee_no,status,hire_date,branch_id,organization_unit_id,version,archived_at,updated_at) ON hr.employee TO hr_dev_api; GRANT SELECT, INSERT, UPDATE(payload_ciphertext,updated_at) ON hr.employee_private TO hr_dev_api; GRANT SELECT, INSERT ON hr.employee_history TO hr_dev_api; GRANT SELECT, INSERT, DELETE ON hr.employee_private_index TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_compensation TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_promotion TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_punch TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_correction TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_correction_decision TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_period, hr.attendance_period_event TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_punch_assignment TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_overtime_request, hr.attendance_overtime_decision TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(archived_at) ON hr.attendance_company_holiday TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_holiday_applicability_review TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(last_sync_at,archived_at,automatic_sync,sync_interval_minutes,settings_ciphertext,host,port,connection_timeout_ms,communication_settings_updated_at) ON hr.attendance_device TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_employee_mapping, hr.attendance_device_log, hr.attendance_device_employee_mapping TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_contract TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_contract_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_contract_revision TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_contract_approval_event TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(notice_days,updated_by,updated_at) ON hr.contract_expiry_settings TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(version,updated_by,payload_ciphertext,updated_at,archived_at) ON hr.employee_contract_template TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(archived_at,version) ON hr.employee_document TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_document_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version) ON hr.employee_leave TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_leave_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.company_leave_pay_policy TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_period TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status) ON hr.payroll_run TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_line, hr.payroll_run_issue, hr.payroll_run_transition TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.company_nssf_deduction_policy TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.company_payroll_income_tax_policy, hr.company_payroll_tax_fx_rate, hr.payroll_run_income_tax_snapshot TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_attendance TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_correction TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT UPDATE(status,decided_by,decision_operation,decided_at,corrective_run_id) ON hr.payroll_run_correction TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_run_payment TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.payroll_accounting_export TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_loan TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_loan_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_asset TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_asset_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_performance_review TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_performance_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_training_record TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_training_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_disciplinary_record TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_disciplinary_history TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(version,payload_ciphertext,updated_at) ON hr.employee_profile_photo TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -f (Join-Path $root 'db\seed\synthetic_companies.sql')
+  & $psql @baseArgs -d hrpro_development -c 'SELECT current_database(), inet_server_addr(), inet_server_port(), count(*) FROM public.hr_schema_migration;'
+} finally {
+  Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+}

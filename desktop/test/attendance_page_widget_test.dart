@@ -1,0 +1,556 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/attendance_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _AttendanceSession extends SessionController {
+  @override
+  String? build() => 'attendance-test-session';
+}
+
+void main() {
+  const company = Company('company-id', 'LB01', {
+    'ar': 'شركة اختبار',
+    'en': 'Test company',
+    'fr': 'Société test',
+  });
+
+  testWidgets('submits weekly-rest work hours for separate review', (
+    tester,
+  ) async {
+    Map<String, dynamic>? overtimeRequest;
+    Map<String, dynamic>? submittedOvertime;
+    final nightWindows = <Map<String, dynamic>>[];
+    var holidayReviewed = false;
+    Map<String, dynamic>? holidayReviewBody;
+    final client = MockClient((request) async {
+      expect(
+        request.headers['authorization'],
+        'Bearer attendance-test-session',
+      );
+      if (request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode({
+            'employees': [
+              {
+                'id': 'employee-id',
+                'employee_no': 'SYNTH-001',
+                'status': 'active',
+                'hire_date': '2026-01-01',
+                'version': 1,
+                'personal': {'name_ar': 'موظف اصطناعي'},
+              },
+            ],
+            'branches': [],
+            'organization_units': [],
+            'can_manage': true,
+            'can_read_sensitive': true,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/attendance/corrections') {
+        return http.Response(
+          jsonEncode({'corrections': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/overtime') {
+        if (request.method == 'GET') {
+          expect(
+            request.url.queryParameters.keys,
+            containsAll(['employee', 'from', 'to']),
+          );
+          return http.Response(
+            jsonEncode({
+              'requests': overtimeRequest == null ? [] : [overtimeRequest],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        submittedOvertime = jsonDecode(request.body) as Map<String, dynamic>;
+        overtimeRequest = {
+          'id': 'overtime-request-id',
+          'employee_id': 'employee-id',
+          'employee_no': 'SYNTH-001',
+          'work_date': '2026-11-29',
+          'potential_minutes': 10,
+          'requested_minutes': submittedOvertime!['requested_minutes'],
+          'reason': submittedOvertime!['reason'],
+          'requested_by': 'requester-id',
+          'created_at': '2026-12-01T12:00:00.000Z',
+          'status': 'pending',
+          'approved_minutes': null,
+          'decision_reason': null,
+          'decided_by': null,
+          'decided_at': null,
+          'can_decide': false,
+          'can_request': false,
+        };
+        return http.Response(
+          jsonEncode({
+            'request': {'id': 'overtime-request-id'},
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/reports') {
+        if (!request.url.queryParameters.containsKey('employee')) {
+          expect(
+            request.url.queryParameters.keys,
+            containsAll(['from', 'to', 'page', 'page_size']),
+          );
+          return http.Response(
+            jsonEncode({
+              'report': {
+                'from': '2026-11-01',
+                'to': '2026-11-30',
+                'timezone': 'Asia/Beirut',
+                'branch_id': null,
+                'page': 1,
+                'page_size': 25,
+                'total_employees': 1,
+                'total_pages': 1,
+                'employees': [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'SYNTH-001',
+                    'branch_id': null,
+                    'branch_code': null,
+                    'totals': {
+                      'worked_minutes': 120,
+                      'late_minutes': 0,
+                      'overtime_reviewable_minutes': 120,
+                      'unjustified_absence_days': 0,
+                    },
+                  },
+                ],
+                'page_totals': {'worked_minutes': 120},
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(
+          request.url.queryParameters.keys,
+          containsAll(['employee', 'from', 'to']),
+        );
+        return http.Response(
+          jsonEncode({
+            'report': {
+              'employee_id': 'employee-id',
+              'employee_no': 'SYNTH-001',
+              'from': '2026-11-01',
+              'to': '2026-11-30',
+              'timezone': 'Asia/Beirut',
+              'days': [
+                {
+                  'date': '2026-11-29',
+                  'status': 'day_off',
+                  'schedule_name': null,
+                  'start_time': null,
+                  'end_time': null,
+                  'ends_next_day': false,
+                  'event_count': 2,
+                  'worked_minutes': 120,
+                  'late_minutes': 5,
+                  'left_early_minutes': 0,
+                  'overtime_before_minutes': 0,
+                  'overtime_after_minutes': 0,
+                  'overtime_reviewable_minutes': 120,
+                  'day_off_work_minutes': 120,
+                  'company_holiday_work_minutes': 0,
+                  'missing_punches': 0,
+                  'duplicate_count': 0,
+                  'invalid_count': 0,
+                  'first_in_local': '09:05',
+                  'last_out_local': '17:05',
+                },
+              ],
+              'totals': {
+                'worked_minutes': 120,
+                'late_minutes': 5,
+                'left_early_minutes': 0,
+                'overtime_before_minutes': 0,
+                'overtime_after_minutes': 0,
+                'overtime_reviewable_minutes': 120,
+                'day_off_work_minutes': 120,
+                'company_holiday_work_minutes': 0,
+                'missing_punches': 0,
+                'duplicate_count': 0,
+                'invalid_count': 0,
+              },
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/unmapped') {
+        return http.Response(
+          jsonEncode({'events': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/periods') {
+        return http.Response(
+          jsonEncode({'periods': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/devices') {
+        return http.Response(
+          jsonEncode({
+            'devices': [
+              {
+                'id': 'device-id',
+                'name': 'Synthetic clock',
+                'manufacturer': 'zkteco',
+                'model': 'Synthetic model',
+                'serial_number': 'SYNTH-DEVICE',
+                'host': '192.168.20.40',
+                'port': 4370,
+                'branch_id': null,
+                'archived': false,
+                'automatic_sync': false,
+                'last_sync_at': null,
+                'connection_timeout_ms': 3000,
+                'connection_status': 'not_tested',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/attendance/devices/device-id/mappings') {
+        return http.Response(
+          jsonEncode({'mappings': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/attendance/devices/device-id/logs') {
+        return http.Response(
+          jsonEncode({
+            'logs': [
+              {
+                'id': 'device-log-id',
+                'device_id': 'device-id',
+                'operation': 'manual_import',
+                'outcome': 'success',
+                'records_seen': 4,
+                'records_imported': 4,
+                'records_duplicates': 2,
+                'records_unmapped': 2,
+                'error_code': '',
+                'format': 'csv',
+                'created_at': '2026-12-01T11:20:00.000Z',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/attendance/night-window') {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({'night_windows': nightWindows}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+        final window = {
+          'effective_from': requestBody['effective_from'],
+          'start_time': requestBody['start_time'],
+          'end_time': requestBody['end_time'],
+          'timezone': 'Asia/Beirut',
+          'created_at': '2026-12-01T12:00:00.000Z',
+        };
+        nightWindows.insert(0, window);
+        return http.Response(
+          jsonEncode({'night_window': window}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/attendance/holidays') {
+        return http.Response(
+          jsonEncode({
+            'holidays': [
+              {
+                'id': 'holiday-id',
+                'holiday_on': '2026-12-25',
+                'name_ar': 'عطلة اختبارية',
+                'name_en': 'Synthetic company holiday',
+                'name_fr': 'Jour férié synthétique',
+                'work_required': false,
+                'holiday_scope': 'company',
+              },
+              {
+                'id': 'public-holiday-id',
+                'holiday_on': '2026-12-26',
+                'name_en': 'Synthetic public holiday reference',
+                'holiday_scope': 'public_reference',
+                'source_reference': 'Synthetic official source citation',
+                'public_source_scope': 'prime_minister_memo',
+                'public_date_status': 'confirmed',
+                'work_required': false,
+                'applicability_status': holidayReviewed
+                    ? 'applicable'
+                    : 'review_required',
+                'applicability_review_reason': holidayReviewed
+                    ? 'Synthetic reviewer rationale'
+                    : null,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/attendance/holidays/public-holiday-id/applicability') {
+        holidayReviewBody = jsonDecode(request.body) as Map<String, dynamic>;
+        holidayReviewed = true;
+        return http.Response(
+          jsonEncode({
+            'review': {
+              'holiday_id': 'public-holiday-id',
+              'applicability_status': holidayReviewBody!['applicability'],
+              'work_required': holidayReviewBody!['work_required'],
+            },
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.url.path, '/v1/companies/company-id/attendance/punches');
+      expect(request.url.queryParameters.keys, containsAll(['from', 'to']));
+      return http.Response(
+        jsonEncode({
+          'events': [
+            {
+              'id': 'event-1',
+              'employee_id': 'employee-id',
+              'employee_no': 'SYNTH-001',
+              'employee_code': null,
+              'occurred_at': '2026-11-30T06:00:00.000Z',
+              'direction': 'in',
+              'source': 'csv',
+              'duplicate': true,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    tester.view.physicalSize = const Size(1120, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AttendanceSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AttendancePage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Attendance'), findsOneWidget);
+    expect(find.text('SYNTH-001 · In'), findsOneWidget);
+    expect(find.text('Synthetic clock'), findsOneWidget);
+    expect(find.textContaining('Not tested'), findsOneWidget);
+    expect(find.text('2026-12-25 · Synthetic company holiday'), findsOneWidget);
+    expect(
+      find.text('2026-12-26 · Synthetic public holiday reference'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Company review required'), findsOneWidget);
+    expect(find.text('Night-work window'), findsOneWidget);
+    expect(find.textContaining('No window is configured'), findsOneWidget);
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.text('1'), findsNWidgets(2));
+
+    final bundledCalendarButton = find.byKey(
+      const ValueKey('attendance-holiday-bundled-2026'),
+    );
+    await tester.ensureVisible(bundledCalendarButton);
+    await tester.tap(bundledCalendarButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Review holiday calendar'), findsOneWidget);
+    expect(
+      find.textContaining('official_public_holidays_2026.csv'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('References: 24'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    final holidayReviewButton = find.byKey(
+      const ValueKey('attendance-holiday-review-public-holiday-id'),
+    );
+    await tester.ensureVisible(holidayReviewButton);
+    await tester.tap(holidayReviewButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Review holiday applicability'), findsOneWidget);
+    expect(
+      find.textContaining('No legal premium is calculated'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-holiday-applicability')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Applicable to this company').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-review-reason')),
+      'Synthetic employer applicability review',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-holiday-review-submit')),
+    );
+    await tester.pumpAndSettle();
+    expect(holidayReviewBody, {
+      'applicability': 'applicable',
+      'work_required': false,
+      'reason': 'Synthetic employer applicability review',
+    });
+    expect(find.textContaining('Applicable to company'), findsOneWidget);
+
+    final deviceTile = find.byKey(
+      const ValueKey('attendance-device-device-id'),
+    );
+    await tester.ensureVisible(deviceTile);
+    await tester.tap(deviceTile);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('attendance-device-import-device-id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-device-settings-device-id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-device-test-device-id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-device-last-sync-device-id')),
+      findsOneWidget,
+    );
+    expect(find.text('No successful import or sync yet.'), findsOneWidget);
+    expect(find.text('Manual file import · Success'), findsOneWidget);
+    expect(find.textContaining('Seen 4 · imported 4'), findsOneWidget);
+
+    final nightWindowButton = find.byKey(
+      const ValueKey('attendance-night-window-add'),
+    );
+    await tester.ensureVisible(nightWindowButton);
+    await tester.tap(find.byKey(const ValueKey('attendance-night-window-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Configure night-work window'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-night-window-save')),
+    );
+    await tester.pumpAndSettle();
+    expect(nightWindows.single['start_time'], '22:00');
+    expect(nightWindows.single['end_time'], '06:00');
+    expect(find.text('22:00–06:00'), findsOneWidget);
+
+    final calculateReportButton = find.text('Calculate report');
+    await tester.ensureVisible(calculateReportButton);
+    await tester.tap(calculateReportButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('SYNTH-001 · 2026-11-01 — 2026-11-30 · Beirut local time'),
+      findsOneWidget,
+    );
+    expect(find.text('2:00'), findsWidgets);
+    expect(find.text('Day off'), findsOneWidget);
+    expect(find.text('In 09:05'), findsOneWidget);
+
+    final requestButton = find.text('Request hours review');
+    await tester.ensureVisible(requestButton);
+    await tester.tap(requestButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('overtime-request-submit')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('overtime-request-reason')),
+      'Synthetic staffing request',
+    );
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('overtime-request-submit')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('overtime-request-submit')));
+    await tester.pumpAndSettle();
+
+    expect(submittedOvertime, {
+      'employee_id': 'employee-id',
+      'work_date': '2026-11-29',
+      'requested_minutes': 120,
+      'reason': 'Synthetic staffing request',
+    });
+    expect(find.textContaining('Awaiting hours review'), findsOneWidget);
+
+    final calculateCompanyReportButton = find.text('Calculate company report');
+    await tester.ensureVisible(calculateCompanyReportButton);
+    await tester.tap(calculateCompanyReportButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Employees: 1 · Page 1 of 1 · Page work: 120 minutes'),
+      findsOneWidget,
+    );
+    expect(find.text('SYNTH-001 · No branch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

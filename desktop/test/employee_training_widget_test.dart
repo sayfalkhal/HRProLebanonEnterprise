@@ -1,0 +1,215 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/employee_training.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _TrainingSession extends SessionController {
+  @override
+  String? build() => 'training-test-session';
+}
+
+void main() {
+  const company = Company('company-id', 'LB01', {
+    'ar': 'شركة اختبار',
+    'en': 'Test company',
+    'fr': 'Société test',
+  });
+  const employee = EmployeeRecord(
+    id: 'employee-id',
+    employeeNo: 'EMP-TEST',
+    status: 'active',
+    hireDate: '2024-01-01',
+    version: 8,
+  );
+
+  testWidgets('records training, advances its status, and opens history', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1500, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic>? sent;
+    Map<String, dynamic>? record;
+    var listLoads = 0;
+    final client = MockClient((request) async {
+      expect(request.headers['authorization'], 'Bearer training-test-session');
+      if (request.method == 'GET' && request.url.path.endsWith('/history')) {
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/employee-id/training/training-id/history',
+        );
+        return http.Response(
+          jsonEncode({
+            'history': [
+              {
+                'action': 'recorded',
+                'version': 1,
+                'occurred_at': '2032-08-01T10:00:00Z',
+                'details': {'action': 'recorded'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET') {
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/employee-id/training',
+        );
+        listLoads++;
+        return http.Response(
+          jsonEncode({
+            'training': record == null ? [] : [record],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'POST') {
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/employee-id/training',
+        );
+        expect(request.headers['if-match'], '8');
+        sent = jsonDecode(request.body) as Map<String, dynamic>;
+        record = {
+          'id': 'training-id',
+          'training_type': sent!['training_type'],
+          'status': sent!['status'],
+          'starts_on': sent!['starts_on'],
+          'ends_on': sent!['ends_on'],
+          'duration_hours': sent!['duration_hours'],
+          'version': 1,
+          'created_at': '2032-08-01T10:00:00Z',
+          'details': sent!['details'],
+        };
+        return http.Response(
+          jsonEncode({'training': record}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'PATCH');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/training/training-id/status',
+      );
+      final update = jsonDecode(request.body) as Map<String, dynamic>;
+      record = {
+        ...record!,
+        'status': update['status'],
+        'version': (record!['version'] as int) + 1,
+        'details': {
+          ...record!['details'] as Map<String, dynamic>,
+          if ((update['note'] as String).isNotEmpty)
+            'status_note': update['note'],
+        },
+      };
+      return http.Response(
+        jsonEncode({'training': record}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_TrainingSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const EmployeeTrainingDialog(
+                      company: company,
+                      employee: employee,
+                      canManage: true,
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add training'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Synthetic safety course',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Synthetic provider',
+    );
+    await tester.enterText(find.byType(TextFormField).at(3), 'SYNTH-CERT-01');
+    await tester.enterText(find.byType(TextFormField).at(6), '8');
+    await tester.ensureVisible(find.text('Save training'));
+    await tester.tap(find.text('Save training'));
+    await tester.pumpAndSettle();
+
+    expect(sent?['training_type'], 'internal');
+    expect(sent?['status'], 'planned');
+    expect(sent?['duration_hours'], 8);
+    expect(sent?['details']['course_name'], 'Synthetic safety course');
+    expect(sent?['details']['provider'], 'Synthetic provider');
+    expect(sent?['details']['certificate_reference'], 'SYNTH-CERT-01');
+    expect(record?['status'], 'planned');
+    expect(listLoads, 2);
+
+    await tester.tap(find.text('Start training'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Synthetic start note');
+    await tester.tap(find.text('Start training').last);
+    await tester.pumpAndSettle();
+    expect(record?['status'], 'in_progress');
+    expect(find.text('In progress'), findsOneWidget);
+
+    await tester.tap(find.text('Mark complete'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Synthetic completion note',
+    );
+    await tester.tap(find.text('Mark complete').last);
+    await tester.pumpAndSettle();
+    expect(record?['status'], 'completed');
+    expect(find.text('Completed'), findsOneWidget);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Training recorded'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

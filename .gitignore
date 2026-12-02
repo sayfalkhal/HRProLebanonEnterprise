@@ -1,0 +1,60 @@
+# Dart / Flutter generated files
+**/.dart_tool/
+**/build/
+**/coverage/
+**/.packages
+**/pubspec_overrides.yaml
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# .NET build and IDE files
+**/bin/
+**/obj/
+!/backend/bin/
+!/backend/bin/**
+**/.vs/
+*.user
+*.suo
+
+# JavaScript tooling (only if added later)
+node_modules/
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+
+# Runtime data, logs, backups, and exports
+*.log
+*.bak
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+
+# Compiled applications and symbols (publish source; build releases separately)
+*.exe
+*.dll
+*.pdb
+
+# Local development tools, generated release artifacts, and private work notes
+**/.development/
+/artifacts/
+/work/
+/RESUME.md
+/docs/development-results.md
+/publish-to-github.ps1
+/System.Management.Automation.Internal.Host.InternalHost/
+
+# Editor / operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini

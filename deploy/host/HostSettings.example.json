@@ -1,0 +1,11 @@
+{
+  "PublicHost": "hrpro.example.invalid",
+  "BindAddress": "127.0.0.1",
+  "HttpsPort": 8788,
+  "DatabasePort": 5432,
+  "ApiProgram": "C:\\Program Files\\HR Pro Lebanon\\backend\\hrpro-api.exe",
+  "TlsCertificate": "C:\\ProgramData\\HRProLebanon\\security\\tls-cert.pem",
+  "TlsPrivateKey": "C:\\ProgramData\\HRProLebanon\\security\\tls-key.pem",
+  "DatabasePasswordFile": "C:\\ProgramData\\HRProLebanon\\security\\database-password.txt",
+  "FieldEncryptionKeyFile": "C:\\ProgramData\\HRProLebanon\\security\\field-key.txt"
+}

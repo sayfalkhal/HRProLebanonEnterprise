@@ -1,0 +1,1730 @@
+HR PRO LEBANON ENTERPRISE
+
+MASTER DEVELOPMENT & EXECUTION ORDER
+
+1. المهمة الرئيسية
+
+أريد منك البدء فوراً بالبرمجة والتنفيذ الفعلي لبرنامج HR Pro Lebanon Enterprise، وهو نظام احترافي وتجاري متكامل لإدارة الموارد البشرية، مخصص للشركات والمؤسسات اللبنانية.
+
+استخدم Flutter وDart لتطوير تطبيق Windows Desktop حقيقي ومتكامل.
+
+لا أريد مجرد خطة أو نموذج تجريبي أو تصميم واجهات. أريد برنامجاً كاملاً بجميع وظائفه وقواعد بياناته ومحركاته الحسابية وملفات تثبيته.
+
+نفذ جميع الأقسام الثلاثين المذكورة أدناه دون حذف أو اختصار أو تغيير أي وظيفة متفق عليها.
+
+راجع كامل محادثات المشروع السابقة إن كانت متاحة، واعتمد جميع المتطلبات التي اتفقنا عليها.
+
+2. البرنامج المرجعي
+
+البرنامج المرجعي موجود على الكمبيوتر في المسار التالي:
+
+C:\Users\sayf\Desktop\New folder (3)\hr setup
+
+راجع نتائج الفحص السابق لهذا البرنامج، واستفد من وظائفه وطريقة عمله لتحسين مشروعنا.
+
+لا تنسخ الكود أو الأصول المحمية ولا تتجاوز التراخيص، ولا تعدّل ملفات البرنامج المرجعي.
+
+لا تجعل عدم اكتمال فحص البرنامج المرجعي سبباً لإيقاف تطوير المشروع الجديد.
+
+3. تجهيز بيئة العمل
+
+* افحص الكمبيوتر وبيئة التطوير والأدوات المثبتة.
+* افحص Flutter وDart وVisual Studio وGit وPostgreSQL.
+* استفد من الأدوات الموجودة دون إعادة تثبيتها بلا داعٍ.
+* افحص مشاريع HR Pro السابقة للاستفادة من المكونات الصالحة.
+* أنشئ المشروع الجديد في مجلد مستقل.
+* لا تحذف أو تستبدل أي مشروع سابق.
+* استخدم Git لحفظ مراحل التطوير.
+* أنشئ قاعدة بيانات تجريبية مستقلة.
+* استخدم بيانات اختبار افتراضية فقط.
+* وثّق جميع مسارات المشروع والملفات.
+
+4. لوحة متابعة البرمجة المباشرة — إلزامية
+
+قبل البدء ببرمجة الأقسام، أنشئ لوحة HTML احترافية باسم:
+
+development_dashboard.html
+
+واربطها بملف:
+
+project_status.json
+
+شغّل اللوحة محلياً وافتحها في المتصفح حتى أتمكن من متابعة العمل بصورة حية أثناء البرمجة.
+
+يجب أن تحتوي على:
+
+* نسبة الإنجاز الإجمالية من 0% إلى 100%.
+* نسبة إنجاز كل قسم من الأقسام الثلاثين.
+* المرحلة الحالية.
+* المهمة التي تعمل عليها الآن.
+* المهام المكتملة.
+* المهام المتبقية.
+* المهام قيد الاختبار.
+* الملفات التي تم إنشاؤها وتعديلها.
+* سجل العمل المباشر.
+* الأخطاء المكتشفة.
+* الأخطاء التي تم إصلاحها.
+* نتائج الاختبارات.
+* حالة قاعدة البيانات.
+* حالة Backend API.
+* حالة المزامنة.
+* حالة بناء تطبيق Windows.
+* حالة ملفات التثبيت.
+* رقم الإصدار.
+* تاريخ ووقت آخر تحديث حقيقي.
+
+استخدم الحالات التالية:
+
+* Pending
+* In Progress
+* Testing
+* Failed
+* Blocked
+* Completed
+
+اجعل اللوحة تتحدث تلقائياً دون الحاجة إلى إعادة تحميل الصفحة يدوياً.
+
+ممنوع استخدام نسب إنجاز وهمية أو مؤقت يرفع النسبة تلقائياً.
+
+احسب نسبة الإنجاز وفق المهام الفعلية المكتملة والاختبارات الناجحة، بأوزان محددة مسبقاً.
+
+لا تعتبر القسم مكتملاً لمجرد تصميم واجهته.
+
+لا تصل إلى 100% قبل تنفيذ جميع المتطلبات ونجاح اختبارات القبول الفعلية.
+
+5. التقنيات المعتمدة
+
+* Frontend: Flutter Desktop.
+* Programming Language: Dart.
+* State Management: Riverpod.
+* Central Database: PostgreSQL.
+* Local Database: SQLite + Drift.
+* Backend: Secure REST API.
+* Backend Candidate: Dart / Serverpod بعد التحقق من ملاءمته.
+* Real-Time Communication: WebSocket.
+* Architecture: Modular Clean Architecture.
+* Authentication: Secure Authentication.
+* Authorization: RBAC + Scoped Permissions.
+* Offline Synchronization Engine.
+* Windows Services.
+* Automated Testing.
+* Database Migrations.
+* Git Version Control.
+
+افصل الواجهات عن منطق العمل والعمليات الحسابية وقاعدة البيانات.
+
+أنشئ محركات مستقلة للحضور والرواتب والإجازات والموافقات والمزامنة والضرائب والضمان الاجتماعي.
+
+استخدم Decimal أو أنواع بيانات مالية دقيقة بدلاً من Floating Point في العمليات المالية.
+
+6. نظام تشغيل البرنامج
+
+يجب دعم:
+
+* Windows 10.
+* Windows 11.
+* Windows Server للـHost.
+* Windows x64.
+* Standalone Mode.
+* Host + Clients Mode.
+* العمل داخل الشبكة المحلية LAN.
+* العمل دون إنترنت.
+* العمل عند انقطاع الاتصال بالسيرفر.
+* المزامنة التلقائية عند عودة الاتصال.
+* تعدد الشركات والفروع.
+* قابلية التوسع مستقبلاً إلى Android وiOS وWeb.
+
+Host
+
+يحتوي على:
+
+* PostgreSQL Database.
+* Backend API.
+* Device Integration Service.
+* Synchronization Service.
+* Backup Service.
+* Notification Service.
+* Administration Console.
+
+Client
+
+يحتوي على:
+
+* Flutter Desktop Application.
+* Local SQLite Database.
+* Offline Queue.
+* Secure Authentication.
+* Local Cache.
+* Synchronization Engine.
+
+يجب أن تتصل أجهزة المستخدمين عبر API آمن، وليس مباشرة بقاعدة البيانات باستخدام حساب إداري.
+
+صمم النظام لدعم قواعد بيانات مستقلة لكل شركة مع إدارة مركزية وتقارير مجمعة. وثّق القرار المعماري النهائي وأسبابه قبل اعتماد أي تصميم يصعب تغييره.
+
+7. التصميم الاحترافي والمتجاوب
+
+أريد تصميماً تجارياً احترافياً وحديثاً وسهل الاستخدام، وليس واجهات Flutter افتراضية بسيطة.
+
+يجب إنشاء Design System موحد لجميع الأقسام.
+
+Responsive Design
+
+يجب أن يعمل البرنامج بصورة صحيحة على:
+
+* 1024×768.
+* 1280×720.
+* 1366×768.
+* 1600×900.
+* 1920×1080.
+* 2560×1440.
+* 3840×2160 — 4K.
+* Ultrawide Screens.
+* Tablet Layouts.
+
+دعم Windows Display Scaling:
+
+* 100%.
+* 125%.
+* 150%.
+* 175%.
+* 200%.
+
+ممنوع استخدام قياسات ثابتة تؤدي إلى اختفاء الأزرار أو تداخل العناصر أو خروج النصوص أو RenderFlex Overflow.
+
+اختبر جميع الشاشات فعلياً على مختلف الأحجام، بما فيها المساحات المنطقية الصغيرة الناتجة عن تكبير Windows.
+
+عناصر الواجهة
+
+* Professional Sidebar.
+* Collapsible Sidebar.
+* Top Navigation Bar.
+* Global Search.
+* Breadcrumbs.
+* Multi-Tab Workspace.
+* Dashboard Cards.
+* Context Menus.
+* Notification Center.
+* Advanced Data Grids.
+* Quick Actions.
+* Favorites.
+* Recent Pages.
+* Keyboard Shortcuts.
+* Tooltips.
+* Loading Indicators.
+* Empty States.
+* Error States.
+* Help Center.
+* Light Mode.
+* Dark Mode.
+* System Mode.
+* تخصيص حجم الخط والألوان.
+
+الجداول
+
+يجب أن تدعم جميع الجداول الأساسية:
+
+* البحث السريع.
+* الفلترة المتقدمة.
+* ترتيب البيانات.
+* تعديل عرض الأعمدة.
+* تغيير ترتيب الأعمدة.
+* إخفاء وإظهار الأعمدة.
+* تثبيت الأعمدة.
+* اختيار عدة سجلات.
+* التعديل الجماعي.
+* Virtual Scrolling أو Pagination.
+* حفظ إعدادات المستخدم.
+* الطباعة.
+* التصدير إلى Excel وPDF وCSV حسب الصلاحيات.
+
+سهولة الاستخدام
+
+* تقليل عدد الخطوات اللازمة لإنجاز العمليات.
+* استخدام رسائل أخطاء واضحة.
+* تأكيد العمليات الحساسة.
+* التحذير عند وجود تعديلات غير محفوظة.
+* حفظ إعدادات المستخدم.
+* تذكر آخر صفحة مفتوحة.
+* دعم اختصارات لوحة المفاتيح.
+* عدم تجميد الواجهة أثناء العمليات الكبيرة.
+* مراعاة سهولة الاستخدام للأشخاص غير المتخصصين تقنياً.
+
+8. تعدد اللغات — إلزامي
+
+دعم ثلاث لغات بالكامل:
+
+1. العربية Arabic.
+2. الإنجليزية English.
+3. الفرنسية French.
+
+يجب دعم:
+
+* RTL للعربية.
+* LTR للإنجليزية والفرنسية.
+* تغيير اللغة فوراً دون إعادة تشغيل البرنامج.
+* ترجمة جميع الشاشات والحقول والأزرار والقوائم.
+* ترجمة جميع التنبيهات ورسائل الأخطاء.
+* ترجمة التقارير والمستندات.
+* ترجمة دليل الاستخدام.
+* تحديد لغة مستقلة لكل مستخدم.
+* اختيار لغة الطباعة بصورة مستقلة.
+* تنسيق الأرقام والعملات والتواريخ.
+* إضافة لغات أخرى مستقبلاً بسهولة.
+
+استخدم Flutter Localization وARB Files أو بنية ترجمة منظمة.
+
+ممنوع ترك النصوص الظاهرة للمستخدم Hardcoded داخل الكود.
+
+9. الأقسام الثلاثون الإلزامية
+
+MODULE 01 — Dashboard | لوحة التحكم
+
+تنفيذ:
+
+* إجمالي الموظفين.
+* الموظفون الفعالون وغير الفعالين.
+* الحاضرون والغائبون.
+* المتأخرون.
+* الموظفون في إجازة.
+* الموظفون الموجودون بحسب آخر حركة حضور.
+* الموظفون الجدد والمستقيلون.
+* الطلبات المعلقة.
+* العقود القريبة من الانتهاء.
+* المستندات المنتهية الصلاحية.
+* إحصائيات الرواتب.
+* إحصائيات الإضافي.
+* تكلفة الموظفين.
+* إحصائيات الشركات والفروع والأقسام.
+* مقارنة الأشهر والفترات.
+* حالة أجهزة البصمة.
+* حالة المزامنة.
+* حالة النسخ الاحتياطي.
+* التنبيهات.
+* الرسوم البيانية.
+* تخصيص لوحة التحكم لكل مستخدم.
+
+جميع البيانات يجب أن تكون مرتبطة بقاعدة البيانات الفعلية.
+
+MODULE 02 — Companies & Branches | الشركات والفروع
+
+تنفيذ:
+
+* Group Holding.
+* Multi Company.
+* Multi Branch.
+* Departments.
+* Sub Departments.
+* Sections.
+* Teams.
+* Cost Centers.
+* Organizational Hierarchy.
+* Branch Managers.
+* بيانات الشركات بثلاث لغات.
+* الرقم المالي.
+* السجل التجاري.
+* رقم الضمان الاجتماعي.
+* العناوين وأرقام الهاتف.
+* شعار الشركة.
+* إعدادات مستقلة لكل شركة.
+* سياسات الرواتب والدوام والإجازات.
+* نقل الموظفين بين الشركات والفروع.
+* حفظ تاريخ التنقلات.
+* التقارير المستقلة والمجمعة.
+* عزل البيانات حسب الصلاحيات.
+
+MODULE 03 — Employees | الموظفون
+
+إنشاء ملف متكامل لكل موظف، يتضمن:
+
+* Personal Information.
+* Contact Information.
+* Family Information.
+* Employment Information.
+* Salary Information.
+* Bank Information.
+* NSSF Information.
+* Tax Information.
+* Attendance Information.
+* Contracts.
+* Documents.
+* Education.
+* Work Experience.
+* Emergency Contacts.
+* Leaves.
+* Loans.
+* Advances.
+* Assets.
+* Performance.
+* Training.
+* Disciplinary.
+* Employee History.
+
+دعم الاسم والصورة والجنسية وتاريخ الولادة والحالة الاجتماعية ومعلومات العائلة والمعالين والهوية والإقامة وإجازة العمل.
+
+تنفيذ:
+
+* رقم وظيفي تلقائي أو يدوي.
+* إضافة وتعديل الموظفين.
+* الاستيراد من Excel.
+* التعديل الجماعي.
+* اكتشاف التكرار.
+* النقل والترقية.
+* تغيير الراتب بتاريخ سريان.
+* تغيير الدوام.
+* تعطيل وإعادة تفعيل الموظف.
+* إعادة التوظيف.
+* أرشفة الموظفين.
+* طباعة بطاقة الموظف.
+* طباعة الملف الوظيفي.
+* حماية البيانات الحساسة.
+* الاحتفاظ بجميع التعديلات السابقة.
+
+MODULE 04 — Contracts | عقود العمل
+
+تنفيذ:
+
+* عقود محددة وغير محددة المدة.
+* العقود المؤقتة والجزئية.
+* فترة التجربة.
+* تاريخ بداية ونهاية العقد.
+* الراتب والعملات والبدلات.
+* شروط العمل.
+* الدوام والإجازات.
+* ملاحق العقود.
+* تجديد العقود.
+* تعديل العقود.
+* إنهاء العقود.
+* الموافقات.
+* إرفاق العقود الموقعة.
+* التنبيه قبل انتهاء العقد.
+* طباعة العقود باللغات الثلاث.
+* قوالب عقود قابلة للتخصيص.
+* Contract Version History.
+
+لا تستبدل العقد القديم دون الاحتفاظ بنسخته التاريخية.
+
+MODULE 05 — Attendance & Devices | الحضور وأجهزة البصمة
+
+تنفيذ نظام حضور متكامل:
+
+* الحضور اليومي والشهري.
+* تسجيل الدخول والخروج.
+* تعدد حركات الدخول والخروج.
+* الاستراحات المدفوعة وغير المدفوعة.
+* ساعات العمل الفعلية.
+* التأخير.
+* الخروج المبكر.
+* الغياب المبرر وغير المبرر.
+* الإضافي قبل الدوام.
+* الإضافي بعد الدوام.
+* إضافي أيام العطل الأسبوعية.
+* إضافي العطل الرسمية.
+* الدوام الليلي.
+* البصمات الناقصة والمكررة.
+* الحركات غير المعروفة.
+* التصحيح اليدوي.
+* اعتماد الحضور.
+* اعتماد الإضافي.
+* الإقفال الشهري.
+* استيراد Excel وCSV.
+* تقارير الحضور.
+
+Device Manager
+
+دعم أجهزة:
+
+* ZKTeco.
+* FingerTec.
+* Suprema.
+
+وفق الموديلات المتوافقة والـSDK المتوفر.
+
+تنفيذ:
+
+* إضافة عدة أجهزة.
+* Device Name.
+* IP Address.
+* Port.
+* Serial Number.
+* Device Model.
+* Branch.
+* Communication Settings.
+* Test Connection.
+* Connection Status.
+* Automatic Sync.
+* Manual Sync.
+* Last Sync.
+* Device Logs.
+* Employee ID Mapping.
+* Import Attendance Records.
+* Duplicate Detection.
+* Automatic Retry.
+
+أنشئ Device Adapter مستقلاً لكل شركة مصنعة.
+
+عند الحاجة إلى ZKTeco SDK بمعمارية 32-bit، أنشئ Bridge مستقلاً ليتوافق مع تطبيق Flutter x64.
+
+لا تعدّل أو تحذف حركات البصمة الأصلية. اجعل التصحيحات سجلات مستقلة تحتوي المستخدم والوقت والسبب.
+
+لا تجمع قوالب البصمة البيومترية عندما تكون سجلات الحضور كافية.
+
+MODULE 06 — Shifts & Scheduling | الدوام والمناوبات
+
+دعم:
+
+* Fixed Shift.
+* Morning Shift.
+* Evening Shift.
+* Night Shift.
+* Flexible Shift.
+* Split Shift.
+* Rotating Shift.
+* Part-Time Shift.
+* Open Shift.
+
+تنفيذ:
+
+* ساعات الدخول والخروج.
+* ساعات العمل المطلوبة.
+* الاستراحات المتعددة.
+* Late Tolerance.
+* Early Departure Rules.
+* Rounding Rules.
+* Overtime Rules.
+* الحد الأدنى للإضافي.
+* معاملات الإضافي.
+* الإضافي التلقائي أو المعتمد.
+* عطلة أسبوعية مختلفة لكل موظف.
+* الدوام الاستثنائي.
+* المناوبات الأسبوعية والشهرية.
+* تقويم الدوامات.
+* التعيين الفردي والجماعي.
+* تبديل المناوبات.
+* كشف التعارضات.
+* تاريخ سريان التعديلات.
+* الدوام الممتد إلى اليوم التالي.
+* التعامل الصحيح مع المنطقة الزمنية Asia/Beirut.
+
+لا تؤثر تعديلات الدوام الجديدة على الفترات السابقة المقفلة.
+
+MODULE 07 — Leaves | الإجازات والمغادرات
+
+دعم:
+
+* Annual Leave.
+* Sick Leave.
+* Maternity Leave.
+* Marriage Leave.
+* Bereavement Leave.
+* Unpaid Leave.
+* Emergency Leave.
+* Compensatory Leave.
+* Personal Leave.
+* Hourly Leave.
+* Custom Leave Types.
+
+تنفيذ:
+
+* أرصدة الإجازات.
+* الاستحقاق حسب سنوات الخدمة.
+* الاستحقاق الدوري.
+* ترحيل الرصيد.
+* الإجازات المدفوعة وغير المدفوعة.
+* الإجازات المدفوعة جزئياً.
+* نصف يوم إجازة.
+* المغادرات بالساعات.
+* الطلبات والموافقات.
+* المرفقات الطبية.
+* تقويم الإجازات.
+* اكتشاف التعارضات.
+* العطل الرسمية اللبنانية.
+* الربط مع الحضور والرواتب.
+* تعديل الأرصدة حسب الصلاحيات.
+* تاريخ جميع الحركات.
+* تسوية الأرصدة عند نهاية الخدمة.
+
+MODULE 08 — Payroll | الرواتب والأجور
+
+إنشاء Payroll Engine احترافي ومستقل.
+
+دعم:
+
+* Monthly Salary.
+* Daily Salary.
+* Hourly Salary.
+* Commission Salary.
+* Mixed Salary.
+* Multi-Currency Salary.
+
+دعم الرواتب بالدولار USD والليرة اللبنانية LBP، والراتب المختلط بين العملتين.
+
+Earnings
+
+* Basic Salary.
+* Overtime.
+* Holiday Overtime.
+* Night Shift Allowance.
+* Transportation.
+* Food Allowance.
+* Housing Allowance.
+* Responsibility Allowance.
+* Bonuses.
+* Incentives.
+* Commissions.
+* Custom Earnings.
+
+Deductions
+
+* Absence.
+* Lateness.
+* Early Departure.
+* Unpaid Leave.
+* Advances.
+* Loan Installments.
+* NSSF.
+* Income Tax.
+* Approved Legal Deductions.
+* Custom Deductions.
+
+Payroll Features
+
+* فترات رواتب قابلة للتخصيص لكل شركة.
+* دعم الفترة من 28 الشهر السابق إلى 27 الشهر الحالي.
+* الرواتب الأسبوعية ونصف الشهرية والشهرية.
+* احتساب راتب جزء من الشهر.
+* احتساب التوظيف والاستقالة خلال الشهر.
+* الساعات العادية والإضافية.
+* إضافي العطل الأسبوعية والرسمية.
+* الغياب والتأخير.
+* زيادة الرواتب الفردية والجماعية.
+* احتساب فروقات الرواتب بأثر رجعي.
+* استيراد العمولات والبدلات.
+* مقارنة رواتب الأشهر.
+* إعادة احتساب موظف أو مجموعة موظفين.
+* إظهار تفاصيل ومعادلة احتساب كل بند.
+* حفظ سعر الصرف التاريخي.
+* حفظ القواعد المستخدمة عند الاحتساب.
+* Gross Salary.
+* Total Earnings.
+* Total Deductions.
+* Net Salary.
+* Employer Cost.
+* Employer Contributions.
+* Payslip.
+* Payroll Register.
+* Payment Voucher.
+* Cash Payment.
+* Bank Payment.
+* Partial Payment.
+* Payment Status.
+* Accounting Export.
+* Payroll History.
+
+Payroll Workflow
+
+Draft → Attendance Import → Calculation → Validation → Review → Approval → Lock → Payment → Accounting Export.
+
+بعد إقفال الراتب، يمنع التعديل المباشر على السجلات.
+
+استخدم عمليات تصحيح معتمدة أو إعادة فتح استثنائية بصلاحيات خاصة، مع الاحتفاظ بالنسخة الأصلية وسجل التدقيق.
+
+امنع تكرار الرواتب والمدفوعات والقيود المحاسبية عند إعادة المحاولة أو المزامنة.
+
+MODULE 09 — NSSF & Tax Lebanon | الضمان والضرائب
+
+إنشاء محرك قوانين لبناني قابل للتحديث.
+
+NSSF
+
+* تسجيل الموظفين.
+* رقم الضمان.
+* تاريخ التسجيل والتوقف.
+* حالة الاشتراك.
+* اشتراكات الموظف.
+* اشتراكات صاحب العمل.
+* فروع الاشتراكات.
+* سقوف الأجور.
+* التعويضات العائلية عند انطباقها.
+* التصاريح والكشوفات.
+* تقارير المستحقات.
+* تسوية الفروقات.
+* أرشيف الفترات السابقة.
+
+Tax
+
+* ضريبة الرواتب والأجور.
+* الشطور الضريبية.
+* التنزيلات القانونية.
+* التنزيلات العائلية.
+* المعلومات الضريبية.
+* احتساب الضرائب.
+* التسويات.
+* التصاريح الدورية والسنوية.
+* التقارير والنماذج الرسمية.
+* أرشيف التصاريح.
+
+يجب أن تكون جميع النسب والسقوف والشطور والقواعد قابلة للتعديل حسب تاريخ السريان.
+
+ممنوع Hardcode للنسب القانونية.
+
+تحقق من المصادر الرسمية اللبنانية ووزارة المالية والصندوق الوطني للضمان الاجتماعي.
+
+سجل مصدر وتاريخ سريان كل قاعدة.
+
+لا تخترع نسباً أو قوانين غير مؤكدة، ولا تعتبر المحرك معتمداً للإنتاج قبل مراجعته مع مختص لبناني مؤهل.
+
+إذا تعذر التحقق من قاعدة قانونية، استمر ببرمجة المحرك باستخدام قواعد اختبار واضحة، وعلّم القاعدة بأنها تحتاج اعتماداً قبل الإنتاج.
+
+MODULE 10 — Loans & Advances | السلف والقروض
+
+تنفيذ:
+
+* Salary Advances.
+* Employee Loans.
+* Multi-Currency.
+* Installments.
+* Payment Schedule.
+* Payroll Deductions.
+* Partial Payments.
+* External Payments.
+* Early Settlement.
+* Rescheduling.
+* تأجيل الأقساط.
+* الموافقات.
+* الرصيد المتبقي.
+* كشف حساب الموظف.
+* سجل جميع الحركات.
+* التقارير.
+* التسوية عند نهاية الخدمة.
+* منع حسم القسط مرتين.
+
+MODULE 11 — End of Service | نهاية الخدمة
+
+تنفيذ:
+
+* الاستقالة.
+* إنهاء الخدمة.
+* التقاعد.
+* تاريخ آخر يوم عمل.
+* أسباب إنهاء الخدمة.
+* مدة الخدمة.
+* فترة الإنذار.
+* الرواتب المتبقية.
+* الإجازات المتبقية.
+* السلف والقروض.
+* التعويضات المستحقة وفق النظام القانوني اللبناني المنطبق.
+* المخالصات.
+* استرجاع العهد.
+* تعطيل الحسابات والصلاحيات.
+* إصدار شهادة العمل.
+* المستندات النهائية.
+* الموافقات.
+* Offboarding Checklist.
+* حفظ تاريخ الموظف.
+* إعادة التوظيف.
+
+MODULE 12 — Recruitment | التوظيف
+
+تنفيذ:
+
+* Recruitment Requests.
+* Job Vacancies.
+* Job Descriptions.
+* Candidates.
+* CV Management.
+* Recruitment Pipeline.
+* Interviews.
+* Candidate Evaluation.
+* Job Offers.
+* Approval.
+* Acceptance & Rejection.
+* تحويل المرشح إلى موظف.
+* Onboarding Checklist.
+* إنشاء الحسابات والعقود.
+* تحديد الدوام.
+* ربط رقم البصمة.
+* تسليم المعدات.
+* تقارير التوظيف.
+
+MODULE 13 — Performance | تقييم الأداء
+
+تنفيذ:
+
+* KPIs.
+* Employee Goals.
+* Department Goals.
+* Evaluation Templates.
+* Weighted Scores.
+* Monthly Reviews.
+* Quarterly Reviews.
+* Annual Reviews.
+* Self Assessment.
+* Manager Assessment.
+* 360-Degree Feedback.
+* Performance History.
+* Improvement Plans.
+* Promotion Recommendations.
+* Salary Review Recommendations.
+* Approvals.
+* Reports.
+
+معايير التقييم والأوزان قابلة للتخصيص حسب الوظيفة والقسم.
+
+MODULE 14 — Training | التدريب
+
+تنفيذ:
+
+* Internal Training.
+* External Training.
+* Training Courses.
+* Training Plans.
+* Trainers.
+* Course Scheduling.
+* Employee Registration.
+* Attendance.
+* Exams.
+* Results.
+* Certificates.
+* Certificate Expiration.
+* Training Costs.
+* Mandatory Training.
+* Training Evaluation.
+* Employee Development Plans.
+* Notifications.
+* Reports.
+
+MODULE 15 — Disciplinary | الإنذارات والمخالفات
+
+تنفيذ:
+
+* Violation Types.
+* Verbal Warnings.
+* Written Warnings.
+* Investigations.
+* Employee Response.
+* Attachments.
+* Administrative Actions.
+* Appeals.
+* Approvals.
+* Disciplinary History.
+* Reports.
+
+لا يتم تطبيق أي حسم مالي قبل التحقق من قانونيته واعتماده وفق الصلاحيات.
+
+MODULE 16 — Assets | العهد والممتلكات
+
+دعم:
+
+* Computers.
+* Phones.
+* Keys.
+* Uniforms.
+* Vehicles.
+* Access Cards.
+* Equipment.
+* Custom Asset Types.
+
+تنفيذ:
+
+* Asset Code.
+* Serial Number.
+* Asset Category.
+* Employee Assignment.
+* Assignment Date.
+* Return Date.
+* Asset Condition.
+* Asset Value.
+* Attachments.
+* Assignment Documents.
+* Return Documents.
+* Transfers.
+* Maintenance.
+* Damaged Assets.
+* Lost Assets.
+* Asset History.
+* Reports.
+
+ربط العهد بنظام نهاية الخدمة.
+
+MODULE 17 — Requests & Approvals | الطلبات والموافقات
+
+إنشاء Workflow Engine مركزي.
+
+دعم طلبات:
+
+* الإجازات.
+* المغادرات.
+* الإضافي.
+* تصحيح الحضور.
+* السلف.
+* القروض.
+* زيادة الراتب.
+* تغيير الدوام.
+* نقل الموظفين.
+* التوظيف.
+* الاستقالة.
+* المصاريف.
+* الطلبات المخصصة.
+
+تنفيذ:
+
+* Multi-Level Approvals.
+* Conditional Approvals.
+* Approval by Role.
+* Approval by User.
+* Approval by Company.
+* Approval by Branch.
+* Amount Limits.
+* Approval Delegation.
+* Alternative Approver.
+* Escalation.
+* Notifications.
+* Rejection Reason.
+* Return for Correction.
+* Approval History.
+* Audit Trail.
+
+عدد مستويات الموافقات قابل للتخصيص لكل نوع طلب.
+
+MODULE 18 — Reports & Report Builder | التقارير
+
+إنشاء تقارير لجميع أقسام البرنامج، بما فيها:
+
+* الموظفون.
+* الحضور والغياب.
+* التأخير والإضافي.
+* الرواتب.
+* تكاليف الموظفين.
+* مراكز التكلفة.
+* الضمان الاجتماعي.
+* الضرائب.
+* الإجازات.
+* السلف والقروض.
+* العقود.
+* التوظيف.
+* تقييم الأداء.
+* التدريب.
+* المخالفات.
+* العهد.
+* الموافقات.
+* المزامنة.
+* النسخ الاحتياطي.
+* سجل التدقيق.
+
+إنشاء Report Builder احترافي يدعم:
+
+* اختيار مصدر البيانات المسموح.
+* اختيار الأعمدة.
+* الفلترة.
+* الترتيب.
+* التجميع.
+* المجاميع الفرعية والإجمالية.
+* المقارنات.
+* حفظ قوالب التقارير.
+* معاينة قبل الطباعة.
+* شعار الشركة.
+* الترويسة والتذييل.
+* التوقيعات.
+* اختيار لغة التقرير.
+* PDF Export.
+* Excel Export.
+* CSV Export.
+* Printing.
+
+يجب احترام صلاحيات المستخدم داخل التقارير المخصصة، ومنع الوصول إلى البيانات غير المصرح بها.
+
+MODULE 19 — Users & Permissions | المستخدمون والصلاحيات
+
+تنفيذ صلاحيات حسب:
+
+* Company.
+* Branch.
+* Department.
+* Module.
+* Screen.
+* Action.
+* Field.
+* Report.
+* Export.
+* Print.
+* Approval.
+
+دعم:
+
+* View.
+* Create.
+* Edit.
+* Delete / Archive.
+* Approve.
+* Reject.
+* Export.
+* Print.
+* View Salary.
+* Edit Salary.
+* View Sensitive Data.
+* Lock Payroll.
+* Unlock Payroll.
+* Backup.
+* Restore.
+
+الأدوار:
+
+* System Administrator.
+* HR Manager.
+* HR Officer.
+* Accountant.
+* Payroll Officer.
+* Branch Manager.
+* Department Manager.
+* Attendance Officer.
+* Employee.
+* Auditor.
+* Custom Roles.
+
+دعم:
+
+* Local Authentication.
+* Active Directory Integration.
+* Password Policies.
+* Account Lockout.
+* Session Management.
+* Login History.
+* Active Sessions.
+* Password Reset.
+* Account Disable.
+* MFA عند تهيئته.
+
+طبّق الصلاحيات في Backend API وليس فقط بإخفاء الأزرار.
+
+MODULE 20 — Audit Log | سجل التدقيق
+
+تسجيل جميع العمليات الحساسة:
+
+* المستخدم.
+* الكمبيوتر.
+* التاريخ والوقت.
+* الشركة والفرع.
+* نوع العملية.
+* السجل المتأثر.
+* القيمة القديمة.
+* القيمة الجديدة.
+* سبب التعديل.
+* نتيجة العملية.
+
+سجل الإضافة والتعديل والحذف والأرشفة والطباعة والتصدير والموافقات وتعديل الرواتب والحضور والصلاحيات والإقفال وإعادة الفتح والنسخ الاحتياطي والاسترجاع.
+
+امنع تعديل سجل التدقيق من واجهة البرنامج، واحمِ المعلومات الحساسة داخله.
+
+لا تسجل كلمات المرور أو مفاتيح التشفير أو الرموز السرية.
+
+MODULE 21 — Settings & Integrations | الإعدادات والربط
+
+تنفيذ:
+
+* General Settings.
+* Language Settings.
+* Appearance Settings.
+* Date & Time Formats.
+* Company Settings.
+* Branch Settings.
+* Currency Settings.
+* Exchange Rates.
+* Payroll Settings.
+* Attendance Rules.
+* Overtime Rules.
+* Leave Rules.
+* Holiday Calendar.
+* NSSF Rules.
+* Tax Rules.
+* Notification Settings.
+* Numbering Settings.
+* Printing Templates.
+* Accounting Integration.
+* API Settings.
+* Device Settings.
+* Network Settings.
+* Security Settings.
+* Licensing.
+* Updates.
+
+الربط مع المحاسبة يدعم:
+
+* تعريف الحسابات المحاسبية.
+* ربط بنود الرواتب بالحسابات.
+* حسابات السلف والقروض.
+* حسابات الضمان والضرائب.
+* مراكز التكلفة.
+* إنشاء قيود متوازنة.
+* تصدير Excel وCSV.
+* الربط عبر API.
+* سجل الترحيل.
+* منع تكرار القيود.
+* إعادة المحاولة الآمنة.
+
+لا ترسل قيوداً إلى نظام محاسبي حقيقي أثناء التطوير دون موافقتي.
+
+MODULE 22 — Backup & Restore | النسخ الاحتياطي
+
+تنفيذ:
+
+* Manual Backup.
+* Scheduled Backup.
+* Full Backup.
+* Point-in-Time Recovery عند تهيئته.
+* Local Backup.
+* Network Backup.
+* External Storage Backup.
+* Encrypted Backup.
+* Restore.
+* Backup Verification.
+* Backup History.
+* Retention Policy.
+* Failure Alerts.
+* Restore Tests.
+* Backup Before Updates.
+
+يجب أن تشمل النسخ الاحتياطية المرفقات والبيانات المرتبطة.
+
+نفذ اختبار استرجاع فعلي، ولا تعتبر النسخة الاحتياطية ناجحة لمجرد إنشاء ملف Backup.
+
+امنع استرجاع نسخة فوق بيانات الشركة الخطأ.
+
+MODULE 23 — Document Management | الأرشيف الإلكتروني
+
+إدارة:
+
+* الهويات.
+* جوازات السفر.
+* الإقامات.
+* إجازات العمل.
+* العقود.
+* المستندات الطبية.
+* الشهادات.
+* المستندات القانونية والمالية.
+* المراسلات.
+* مستندات الموظفين.
+
+دعم:
+
+* Document Categories.
+* Tags.
+* Search.
+* Upload.
+* Download.
+* Preview.
+* Version History.
+* Expiration Dates.
+* Notifications.
+* Access Permissions.
+* Encryption.
+* Archive.
+* Retention Policy.
+
+MODULE 24 — Notification Center | مركز التنبيهات
+
+تنبيهات:
+
+* انتهاء العقود.
+* انتهاء المستندات.
+* الطلبات المعلقة.
+* الإجازات.
+* الغياب والتأخير.
+* أخطاء الرواتب.
+* إقفال الرواتب.
+* أجهزة البصمة.
+* أخطاء المزامنة.
+* فشل النسخ الاحتياطي.
+* تحديثات البرنامج.
+* التنبيهات الإدارية.
+
+تنفيذ:
+
+* Real-Time Notifications.
+* Desktop Notifications.
+* Read / Unread.
+* Notification History.
+* Notification Preferences.
+* Notifications by Permissions.
+* قابلية الربط بالبريد الإلكتروني مستقبلاً.
+
+MODULE 25 — Employee Self Service | حساب الموظف
+
+إنشاء حساب خاص لكل موظف يمكنه:
+
+* مشاهدة بياناته المسموح بها.
+* مشاهدة حضوره.
+* مشاهدة دوامه.
+* مشاهدة راتبه.
+* تحميل Payslip.
+* مشاهدة رصيد إجازاته.
+* تقديم طلب إجازة.
+* تقديم طلب مغادرة.
+* تقديم طلب سلفة.
+* تقديم طلب قرض.
+* تقديم طلب تصحيح حضور.
+* متابعة الموافقات.
+* مشاهدة التنبيهات.
+* طلب المستندات الإدارية.
+* تحديث المعلومات المسموح بها.
+
+نفذ نسخة Windows حالياً، مع API قابل للتوسع مستقبلاً إلى Web وAndroid وiPhone.
+
+امنع الموظف من الوصول إلى معلومات أي موظف آخر.
+
+MODULE 26 — Job & Position Management | الوظائف والمراكز الوظيفية
+
+تنفيذ:
+
+* Job Titles.
+* Job Positions.
+* Job Descriptions.
+* Job Grades.
+* Salary Grades.
+* Salary Scales.
+* Organizational Chart.
+* Position Hierarchy.
+* Vacant Positions.
+* Job Requirements.
+* Promotions.
+* Transfers.
+* Reporting Managers.
+* Position History.
+* Workforce Planning.
+
+MODULE 27 — Employee Expenses | مصاريف الموظفين
+
+تنفيذ:
+
+* Expense Requests.
+* Business Expenses.
+* Transportation Expenses.
+* Travel Expenses.
+* Petty Expenses.
+* Receipts.
+* Attachments.
+* Expense Categories.
+* Multi-Currency Expenses.
+* Approvals.
+* Reimbursements.
+* Partial Payments.
+* Cost Centers.
+* Accounting Export.
+* Expense History.
+* Expense Reports.
+
+MODULE 28 — HR Letters & Templates | الكتب والإفادات
+
+إنشاء محرك قوالب يدعم إصدار:
+
+* إفادة راتب.
+* شهادة عمل.
+* شهادة خبرة.
+* إثبات توظيف.
+* كتاب إداري.
+* إنذار خطي.
+* كتاب ترقية.
+* كتاب نقل.
+* عرض عمل.
+* عقد عمل.
+* كتاب إنهاء خدمة.
+* إفادات مخصصة.
+
+دعم اللغات الثلاث وشعار الشركة والتوقيعات والمتغيرات وبيانات الموظف التلقائية والمعاينة والطباعة وPDF وحفظ إصدارات القوالب والصلاحيات.
+
+MODULE 29 — Synchronization Center | المزامنة
+
+إنشاء Offline Synchronization Engine حقيقي.
+
+تنفيذ:
+
+* Local SQLite Cache.
+* Offline Queue.
+* Pending Operations.
+* Failed Operations.
+* Automatic Retry.
+* Incremental Synchronization.
+* Selective Synchronization.
+* Device Registration.
+* Last Sync.
+* Sync Status.
+* Conflict Detection.
+* Conflict Resolution.
+* Conflict Review Screen.
+* Idempotency.
+* Unique Operation IDs.
+* Data Versioning.
+* Sync Logs.
+* Network Status.
+* Data Integrity Checks.
+
+يجب أن يستمر البرنامج بالعمليات المسموح بها عند انقطاع الاتصال بالسيرفر.
+
+عند عودة الاتصال، تتم المزامنة دون فقدان البيانات أو تكرارها.
+
+لا تستخدم Last Write Wins بصورة عشوائية للرواتب والبيانات الحساسة.
+
+يجب التحقق مركزياً من إقفال الرواتب والدفع والترحيل المحاسبي.
+
+تشفير البيانات المحلية وتحديد نطاق البيانات المتاحة لكل مستخدم حسب صلاحياته.
+
+MODULE 30 — Import & Migration Center | استيراد وترحيل البيانات
+
+دعم:
+
+* Excel.
+* CSV.
+* البرامج القديمة عبر وسائل تصدير مشروعة.
+* مصادر البيانات الخارجية المصرح بها.
+
+استيراد:
+
+* Companies.
+* Branches.
+* Departments.
+* Employees.
+* Contracts.
+* Attendance.
+* Shifts.
+* Leave Balances.
+* Historical Payroll.
+* Loans.
+* Advances.
+* Assets.
+* Historical Data.
+
+تنفيذ:
+
+* Import Wizard.
+* File Preview.
+* Column Mapping.
+* Data Validation.
+* Duplicate Detection.
+* Error Reports.
+* Dry Run.
+* Import Approval.
+* Transactional Import.
+* Rollback عند الإمكان.
+* Import History.
+* Export Error File.
+* Import Templates.
+
+10. المحركات البرمجية المستقلة
+
+أنشئ المحركات التالية:
+
+1. Attendance Calculation Engine.
+2. Shift Scheduling Engine.
+3. Overtime Calculation Engine.
+4. Leave Entitlement Engine.
+5. Payroll Calculation Engine.
+6. Lebanon NSSF Engine.
+7. Lebanon Tax Engine.
+8. End of Service Engine.
+9. Approval Workflow Engine.
+10. Notification Engine.
+11. Reporting Engine.
+12. Document Template Engine.
+13. Permission Engine.
+14. Audit Engine.
+15. Synchronization Engine.
+16. Backup Engine.
+17. Accounting Integration Engine.
+18. Licensing Engine.
+19. Import & Migration Engine.
+
+يجب أن تكون جميع المحركات قابلة للاختبار دون تشغيل الواجهات، مع حفظ إصدارات القواعد وتواريخ سريانها.
+
+11. الأمان
+
+تنفيذ:
+
+* Secure Authentication.
+* Password Hashing.
+* TLS / HTTPS.
+* Encryption at Rest.
+* Secure Local Storage.
+* Secure API.
+* RBAC.
+* Field-Level Permissions.
+* Company Data Isolation.
+* Session Expiration.
+* Rate Limiting.
+* Input Validation.
+* SQL Injection Prevention.
+* Secure File Uploads.
+* Audit Logging.
+* Secure Backup.
+* Secret Management.
+
+ممنوع تخزين كلمات المرور كنص عادي أو وضع بيانات الاتصال الحساسة داخل الكود.
+
+ممنوع تجاوز الصلاحيات أثناء العمل Offline.
+
+يجب حماية بيانات الموظفين والرواتب والمستندات الطبية والمالية.
+
+12. الأداء
+
+استهدف:
+
+* أكثر من 100 مستخدم متزامن.
+* أكثر من 1,000 موظف.
+* قابلية التوسع إلى 10,000 موظف أو أكثر حسب موارد السيرفر.
+* عدة شركات وفروع.
+* ملايين حركات الحضور.
+
+استخدم:
+
+* Database Indexes.
+* Connection Pooling.
+* Query Optimization.
+* Pagination.
+* Lazy Loading.
+* Virtual Scrolling.
+* Background Workers.
+* Async Operations.
+* Batch Processing.
+* Caching.
+* Incremental Sync.
+* Transactions.
+
+ممنوع تجميد واجهة المستخدم أثناء احتساب الرواتب أو سحب البصمات أو الاستيراد أو التصدير أو المزامنة.
+
+نفذ اختبارات أداء فعلية وسجل نتائجها.
+
+13. الاختبارات الحسابية
+
+اختبر حالة الدوام التالية:
+
+* بداية الدوام: 09:00.
+* نهاية الدوام: 18:00.
+* الاستراحة: 12:00 إلى 13:00.
+* الاستراحة غير مدفوعة.
+* ساعات العمل العادية: 8 ساعات.
+* العطلة الأسبوعية: الأحد.
+
+اختبر:
+
+* الحضور الكامل.
+* التأخير ضمن وخارج السماحية.
+* التأخير 15 دقيقة.
+* الخروج المبكر.
+* العمل خلال الاستراحة.
+* الإضافي 33 دقيقة.
+* الإضافي ساعة و3 دقائق.
+* الإضافي ساعة و55 دقيقة.
+* الإضافي يوم الأحد.
+* الإضافي في العطل الرسمية.
+* الدوام الليلي.
+* البصمات المفقودة والمكررة.
+* الاستراحات المتعددة.
+* تغيير الدوام منتصف الشهر.
+* فترة الرواتب من 28 إلى 27.
+* التوظيف والاستقالة خلال الشهر.
+* اختلاف عدد أيام الشهر.
+* السنة الكبيسة.
+* تغيير التوقيت الصيفي والشتوي.
+* الرواتب بالدولار والليرة.
+* الرواتب المختلطة.
+* تغير سعر الصرف.
+* السلف والقروض.
+* الإجازات المدفوعة وغير المدفوعة.
+* الفروقات بأثر رجعي.
+* إعادة احتساب الرواتب.
+* إقفال الرواتب.
+* منع تكرار المدفوعات والقيود.
+* المزامنة والتعارضات.
+* النسخ الاحتياطي والاسترجاع.
+* الصلاحيات وعزل الشركات.
+
+استخدم نتائج متوقعة محسوبة بصورة مستقلة عن محرك البرنامج للتحقق من صحة الحسابات.
+
+14. الترخيص التجاري
+
+إنشاء Licensing System يدعم:
+
+* License Activation.
+* Offline Activation.
+* Company-Based License.
+* Device-Based License عند الحاجة.
+* Trial Mode.
+* Lifetime License.
+* Annual Subscription.
+* License Renewal.
+* License Expiration.
+* User Limits.
+* Employee Limits.
+* Feature Licensing.
+
+إمكانية إصدار:
+
+* Standard Edition.
+* Professional Edition.
+* Enterprise Edition.
+
+يجب أن تكون جميع الأقسام الثلاثين مبرمجة داخل المنتج الكامل.
+
+لا تعتمد الأسعار أو تقسيم الميزات التجارية بصورة نهائية دون موافقتي.
+
+لا تحذف بيانات الزبائن عند انتهاء الترخيص.
+
+15. مراحل البرمجة
+
+PHASE 00 — Environment
+
+* فحص الكمبيوتر.
+* فحص بيئة التطوير.
+* إنشاء المشروع.
+* إنشاء Git.
+* إنشاء لوحة HTML.
+* إعداد قاعدة بيانات الاختبار.
+* إنشاء سجل المتطلبات والاختبارات.
+
+PHASE 01 — Core Architecture
+
+* PostgreSQL.
+* Backend API.
+* Authentication.
+* Permissions.
+* SQLite.
+* Audit Foundation.
+* Sync Foundation.
+* Database Migrations.
+
+PHASE 02 — UI Foundation
+
+* Design System.
+* Responsive Design.
+* Navigation.
+* Data Grids.
+* Arabic / English / French.
+* RTL / LTR.
+* Light / Dark / System Mode.
+* Screen Resolution Tests.
+
+PHASE 03 — HR Core
+
+* Companies.
+* Branches.
+* Departments.
+* Employees.
+* Contracts.
+* Jobs.
+* Positions.
+* Documents.
+
+PHASE 04 — Attendance
+
+* Attendance Engine.
+* Devices.
+* ZKTeco.
+* FingerTec.
+* Suprema.
+* Shifts.
+* Overtime.
+* Leaves.
+
+PHASE 05 — Payroll & Lebanon
+
+* Payroll Engine.
+* USD / LBP.
+* NSSF.
+* Tax.
+* Loans.
+* Advances.
+* End of Service.
+* Accounting Integration.
+
+PHASE 06 — Advanced HR
+
+* Recruitment.
+* Onboarding.
+* Performance.
+* Training.
+* Disciplinary.
+* Assets.
+* Expenses.
+* Offboarding.
+
+PHASE 07 — Business Services
+
+* Approvals.
+* Notifications.
+* Employee Self Service.
+* Reports.
+* Report Builder.
+* HR Letters.
+* Import & Migration.
+
+PHASE 08 — Infrastructure
+
+* Offline Synchronization.
+* Conflict Resolution.
+* Backup & Restore.
+* Security.
+* Active Directory.
+* Licensing.
+* Updates.
+
+PHASE 09 — Testing
+
+* Unit Tests.
+* Widget Tests.
+* Integration Tests.
+* End-to-End Tests.
+* Security Tests.
+* Performance Tests.
+* Payroll Tests.
+* Attendance Tests.
+* Offline Tests.
+* Sync Tests.
+* Backup Tests.
+* Multi-Company Tests.
+* Localization Tests.
+* RTL Tests.
+* Responsive Tests.
+* Accounting Tests.
+* Installation Tests.
+* Upgrade Tests.
+
+PHASE 10 — Final Release
+
+* إصلاح الأخطاء.
+* بناء Windows Release.
+* إنشاء ملفات التثبيت.
+* اختبار التثبيت على بيئة نظيفة.
+* إعداد دليل الاستخدام.
+* إعداد التوثيق.
+* تسليم الكود المصدري.
+* تسليم نتائج الاختبارات.
+* تحديث لوحة الإنجاز.
+
+16. ملفات التثبيت
+
+أنشئ ثلاثة ملفات Setup احترافية:
+
+HRProLebanon_Host_Setup.exe
+
+HRProLebanon_Client_Setup.exe
+
+HRProLebanon_Standalone_Setup.exe
+
+يجب أن تدعم:
+
+* Installation Wizard.
+* اختيار مسار التثبيت.
+* تحديد نوع التشغيل.
+* إعداد السيرفر.
+* Test Connection.
+* إعداد قاعدة البيانات.
+* إنشاء Administrator بطريقة آمنة.
+* Windows Services.
+* Desktop Shortcut.
+* Start Menu Shortcut.
+* Uninstall.
+* Upgrade.
+* Version Detection.
+* Database Migration.
+* Backup Before Upgrade.
+* Rollback أو آلية استرداد مناسبة.
+
+لا تحذف بيانات الزبائن عند التحديث أو إزالة البرنامج دون موافقة صريحة.
+
+جهز إمكانية التوقيع الرقمي عند توفر الشهادة المناسبة، ولا تدّعِ أن المثبت موقع إذا لم يكن كذلك.
+
+17. شروط القبول النهائية
+
+لا تعتبر المشروع مكتملاً إلا بعد:
+
+* تنفيذ الأقسام الثلاثين بالكامل.
+* عمل جميع الأزرار والوظائف.
+* عدم وجود Placeholder Pages.
+* عدم وجود بيانات ثابتة بدلاً من الوظائف الحقيقية.
+* نجاح Flutter Analyze ومعالجة الأخطاء.
+* نجاح الاختبارات المطلوبة.
+* صحة الحسابات المالية.
+* صحة احتساب الحضور والإضافي.
+* صحة إقفال الرواتب.
+* نجاح المزامنة دون فقدان البيانات.
+* منع تكرار العمليات.
+* نجاح عزل الشركات.
+* نجاح اختبارات الصلاحيات.
+* نجاح Offline Mode.
+* نجاح النسخ الاحتياطي والاسترجاع.
+* دعم اللغات الثلاث بالكامل.
+* نجاح RTL وLTR.
+* نجاح الواجهات المتجاوبة.
+* عدم وجود RenderFlex Overflow.
+* نجاح اختبارات الأداء.
+* نجاح بناء Windows Release.
+* نجاح ملفات التثبيت.
+* وجود دليل استخدام وتوثيق تقني كامل.
+
+إذا لم تتوفر أجهزة البصمة الحقيقية أو SDK أو بيئة Active Directory، نفذ اختبارات المحاكاة المناسبة، لكن لا تعتبر اختبار المحاكاة بديلاً عن الاختبار الحقيقي النهائي.
+
+18. التسليم النهائي
+
+أريد استلام:
+
+* Full Source Code.
+* Flutter Desktop Project.
+* Backend Source Code.
+* PostgreSQL Schema.
+* Database Migrations.
+* Demo Database.
+* Device Integration Services.
+* Automated Tests.
+* Test Reports.
+* Security Report.
+* Performance Report.
+* Host Installer.
+* Client Installer.
+* Standalone Installer.
+* User Manual بالعربية والإنجليزية والفرنسية.
+* Administrator Manual.
+* Developer Documentation.
+* API Documentation.
+* Backup & Restore Guide.
+* Upgrade Guide.
+* Project Requirements.
+* Requirements Traceability Matrix.
+* Development Dashboard.
+* Project Status File.
+* Changelog.
+* Known Issues.
+* Final Acceptance Report.
+
+أعطني المسار الكامل لكل ملف من ملفات التسليم على الكمبيوتر.
+
+19. التعليمات النهائية الإلزامية
+
+1. ابدأ البرمجة الفعلية فوراً.
+2. لا تكتفِ بكتابة خطة أو شرح نظري.
+3. لا تحذف أو تختصر أي قسم من الأقسام الثلاثين.
+4. لا تغيّر أي وظيفة متفق عليها دون موافقتي.
+5. لا تعتبر الواجهات وحدها إنجازاً.
+6. نفذ جميع الوظائف بصورة حقيقية.
+7. نفذ الاختبارات بعد كل مرحلة.
+8. أصلح الأخطاء قبل الانتقال إلى المراحل المعتمدة عليها.
+9. حدّث لوحة HTML أثناء العمل.
+10. لا تستخدم نسب إنجاز وهمية.
+11. لا تتوقف عند أول خطأ يمكن معالجته.
+12. إذا واجهت مشكلة، حاول تشخيصها وإصلاحها.
+13. إذا واجهت عائقاً خارجياً، سجله وانتقل إلى المهام المستقلة.
+14. لا تطلب موافقتي على كل قرار برمجي روتيني.
+15. وثّق القرارات التقنية وأسبابها.
+16. لا تحذف أو تستبدل مشاريعي السابقة.
+17. لا تعدّل السيرفرات أو قواعد بيانات الشركة الحقيقية دون موافقتي.
+18. لا تستخدم بيانات الموظفين الحقيقية أثناء التطوير دون إذن.
+19. لا تشترِ خدمات أو تراخيص مدفوعة دون موافقتي.
+20. لا تعتمد قوانين لبنانية غير مؤكدة.
+21. احتفظ بنسخة من هذا الأمر داخل المشروع.
+22. أنشئ Requirements Traceability Matrix تربط كل متطلب بملفات الكود والاختبارات وحالة التنفيذ.
+23. استمر في تنفيذ المهام المتاحة خلال جلسة العمل، وإذا بلغت حدود الجلسة احفظ نقطة استئناف واضحة لإكمال العمل من المكان نفسه.
+24. لا تعتبر المشروع منتهياً قبل نجاح جميع اختبارات القبول.
+25. لا تجعل لوحة الإنجاز تصل إلى 100% قبل اكتمال المشروع فعلياً.
+
+الهدف النهائي هو برنامج HR احترافي وتجاري ومستقر ومتكامل، مخصص للسوق اللبناني، سهل الاستخدام، متعدد اللغات، ومتجاوب مع جميع أحجام الشاشات المستهدفة.
+
+ابدأ الآن بإنشاء المشروع ولوحة HTML المباشرة، ثم انتقل إلى البرمجة الفعلية لجميع الأقسام بالترتيب، دون حذف أو اختصار أي متطلب.
+
+END OF MASTER EXECUTION ORDER

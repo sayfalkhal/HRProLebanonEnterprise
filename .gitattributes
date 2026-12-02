@@ -1,0 +1,10 @@
+* text=auto
+*.dart text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
+*.mjs text eol=lf
+*.arb text eol=lf
+*.md text eol=lf
+# Preserve the exact bytes used in the applied migration checksum.
+db/migrations/*.sql -text -whitespace

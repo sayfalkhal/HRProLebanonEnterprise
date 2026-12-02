@@ -1,0 +1,1582 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/payroll_periods_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _PayrollPeriodsSession extends SessionController {
+  @override
+  String? build() => 'payroll-periods-test-session';
+}
+
+void main() {
+  const company = Company('company-id', 'LB01', {
+    'ar': 'شركة اختبار',
+    'en': 'Test company',
+    'fr': 'Société test',
+  }, canManage: true);
+
+  testWidgets('creates a payroll period and its numbered Draft run', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var periodCreated = false;
+    var nightPolicyConfigured = false;
+    Map<String, dynamic>? nightPolicyBody;
+    var absencePolicyConfigured = false;
+    Map<String, dynamic>? absencePolicyBody;
+    var latenessPolicyConfigured = false;
+    Map<String, dynamic>? latenessPolicyBody;
+    var earlyDeparturePolicyConfigured = false;
+    Map<String, dynamic>? earlyDeparturePolicyBody;
+    var runCreated = false;
+    var attendanceImported = false;
+    var commissionImported = false;
+    var bonusImported = false;
+    var incentiveImported = false;
+    var customEarningsImported = false;
+    var customDeductionsImported = false;
+    var approvedLegalDeductionImported = false;
+    var calculationDone = false;
+    var recalculationDone = false;
+    var correctionRequested = false;
+    var correctionApproved = false;
+    var correctiveRunCreated = false;
+    var runStatus = 'draft';
+    final transitions = <Map<String, dynamic>>[];
+    final period = {
+      'id': 'synthetic-period-id',
+      'name': 'Synthetic payroll period',
+      'frequency': 'monthly',
+      'starts_on': '2026-12-01',
+      'ends_on': '2026-12-01',
+      'salary_proration_basis': 'calendar_day',
+    };
+    final client = MockClient((request) async {
+      expect(
+        request.headers['authorization'],
+        'Bearer payroll-periods-test-session',
+      );
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/absence-deduction-policies') {
+        if (request.method == 'POST') {
+          absencePolicyBody = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          absencePolicyConfigured = true;
+          return http.Response(
+            jsonEncode({
+              'policy': {'id': 'absence-policy-id', ...absencePolicyBody!},
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'policies': absencePolicyConfigured
+                ? [
+                    {'id': 'absence-policy-id', ...absencePolicyBody!},
+                  ]
+                : [],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/lateness-deduction-policies') {
+        if (request.method == 'POST') {
+          latenessPolicyBody = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          latenessPolicyConfigured = true;
+          return http.Response(
+            jsonEncode({
+              'policy': {'id': 'lateness-policy-id', ...latenessPolicyBody!},
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'policies': latenessPolicyConfigured
+                ? [
+                    {'id': 'lateness-policy-id', ...latenessPolicyBody!},
+                  ]
+                : [],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/early-departure-deduction-policies') {
+        if (request.method == 'POST') {
+          earlyDeparturePolicyBody =
+              jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          earlyDeparturePolicyConfigured = true;
+          return http.Response(
+            jsonEncode({
+              'policy': {
+                'id': 'early-departure-policy-id',
+                ...earlyDeparturePolicyBody!,
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'policies': earlyDeparturePolicyConfigured
+                ? [
+                    {
+                      'id': 'early-departure-policy-id',
+                      ...earlyDeparturePolicyBody!,
+                    },
+                  ]
+                : [],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/nssf-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-fx-rates') {
+        return http.Response(
+          jsonEncode({'rates': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/night-shift-allowance-policies') {
+        if (request.method == 'POST') {
+          nightPolicyBody = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          nightPolicyConfigured = true;
+          return http.Response(
+            jsonEncode({
+              'policy': {
+                'id': 'night-policy-id',
+                'effective_from': nightPolicyBody!['effective_from'],
+                'lbp_minor_per_hour': '500',
+                'usd_minor_per_hour': '300',
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'policies': nightPolicyConfigured
+                ? [
+                    {
+                      'id': 'night-policy-id',
+                      'effective_from': nightPolicyBody!['effective_from'],
+                      'lbp_minor_per_hour': '500',
+                      'usd_minor_per_hour': '300',
+                    },
+                  ]
+                : [],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/payroll/periods') {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'periods': periodCreated ? [period] : [],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['frequency'], 'monthly');
+        expect(body['starts_on'], '2026-12-01');
+        expect(body['ends_on'], '2026-12-01');
+        expect(body['salary_proration_basis'], 'calendar_day');
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        periodCreated = true;
+        return http.Response(
+          jsonEncode({'period': period}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(
+        request.url.path,
+        startsWith(
+          '/v1/companies/company-id/payroll/periods/synthetic-period-id/runs',
+        ),
+      );
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/periods/synthetic-period-id/runs') {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'runs': runCreated
+                  ? [
+                      {
+                        'id': 'synthetic-run-id',
+                        'period_id': 'synthetic-period-id',
+                        'run_number': 1,
+                        'status': runStatus,
+                      },
+                      if (correctiveRunCreated)
+                        {
+                          'id': 'synthetic-corrective-run-id',
+                          'period_id': 'synthetic-period-id',
+                          'run_number': 2,
+                          'status': 'draft',
+                          'corrects_run_id': 'synthetic-run-id',
+                        },
+                    ]
+                  : [],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        runCreated = true;
+        return http.Response(
+          jsonEncode({
+            'run': {
+              'id': 'synthetic-run-id',
+              'period_id': 'synthetic-period-id',
+              'run_number': 1,
+              'status': 'draft',
+            },
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/synthetic-run-id') &&
+          request.method == 'GET') {
+        return http.Response(
+          jsonEncode({
+            'details': {
+              'run': {
+                'id': 'synthetic-run-id',
+                'status': runStatus,
+                'starts_on': '2029-03-01',
+                'ends_on': '2029-03-31',
+              },
+              'employees': calculationDone
+                  ? [
+                      {
+                        'id': 'synthetic-employee-id',
+                        'employee_no': 'SYN-01',
+                        'name_ar': 'موظف اصطناعي',
+                        'name_en': 'Synthetic Employee',
+                        'name_fr': 'Employé synthétique',
+                      },
+                    ]
+                  : [],
+              'lines': calculationDone
+                  ? [
+                      {
+                        'employee_id': 'synthetic-employee-id',
+                        'employee_no': 'SYN-01',
+                        'line_no': 1,
+                        'code': 'base_salary',
+                        'kind': 'earning',
+                        'currency': 'USD',
+                        'amount_minor': '250000',
+                        'source_kind': 'contract',
+                        'source_id': 'synthetic-contract-id',
+                        'calculation_method': 'contract_salary_periodized_v1',
+                      },
+                      if (commissionImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'commission',
+                          'currency': 'USD',
+                          'amount_minor': '2550',
+                          'source_kind': 'commission',
+                        },
+                      if (bonusImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'bonus',
+                          'currency': 'USD',
+                          'amount_minor': '10000',
+                          'source_kind': 'bonus',
+                        },
+                      if (incentiveImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'incentive',
+                          'currency': 'USD',
+                          'amount_minor': '3200',
+                          'source_kind': 'incentive',
+                        },
+                      if (customEarningsImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'custom_earning',
+                          'currency': 'USD',
+                          'amount_minor': '5600',
+                          'source_kind': 'custom_earning',
+                        },
+                      if (approvedLegalDeductionImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'approved_legal_deduction',
+                          'currency': 'USD',
+                          'amount_minor': '2500',
+                          'source_kind': 'approved_legal_deduction',
+                        },
+                      if (customDeductionsImported)
+                        {
+                          'employee_no': 'SYN-01',
+                          'code': 'custom_deduction',
+                          'currency': 'USD',
+                          'amount_minor': '1250',
+                          'source_kind': 'custom_deduction',
+                        },
+                    ]
+                  : [],
+              'issues': [],
+              'transitions': transitions,
+              'corrections': correctionRequested
+                  ? [
+                      {
+                        'id': 'synthetic-correction-id',
+                        'requested_by': 'synthetic-user-id',
+                        'status': correctionApproved ? 'approved' : 'pending',
+                        'decided_by': correctionApproved
+                            ? 'synthetic-approver-id'
+                            : null,
+                        'decided_at': correctionApproved
+                            ? '2026-12-01T12:05:00Z'
+                            : null,
+                        'corrective_run_id': correctionApproved
+                            ? 'synthetic-corrective-run-id'
+                            : null,
+                        'reason': 'Synthetic reason to correct locked payroll',
+                      },
+                    ]
+                  : [],
+              'attendance': attendanceImported
+                  ? [
+                      {
+                        'employee_id': 'synthetic-employee-id',
+                        'employee_no': 'SYN-01',
+                        'totals': {
+                          'worked_minutes': 480,
+                          'overtime_reviewable_minutes': 0,
+                          'unjustified_absence_days': 0,
+                        },
+                      },
+                    ]
+                  : [],
+              'commissions': commissionImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'currency': 'USD',
+                        'amount_minor': '2550',
+                        'external_reference': 'SYN-COM-01',
+                      },
+                    ]
+                  : [],
+              'bonuses': bonusImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'currency': 'USD',
+                        'amount_minor': '10000',
+                        'reason': 'Year-end performance',
+                      },
+                    ]
+                  : [],
+              'incentives': incentiveImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'currency': 'USD',
+                        'amount_minor': '3200',
+                        'reason': 'Quarter target achieved',
+                      },
+                    ]
+                  : [],
+              'earnings': customEarningsImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'earning_name': 'Transport Top-up',
+                        'currency': 'USD',
+                        'amount_minor': '5600',
+                        'reason': 'Approved transport top-up',
+                      },
+                    ]
+                  : [],
+              'approved_legal_deductions': approvedLegalDeductionImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'deduction_name': 'Court order',
+                        'currency': 'USD',
+                        'amount_minor': '2500',
+                        'reason': 'Synthetic approved support amount',
+                        'legal_basis': 'Synthetic legal basis',
+                        'approval_reference': 'SYN-ORDER-01',
+                        'legal_source_url': 'https://example.org/law',
+                        'legal_reviewed_on': '2026-12-01',
+                      },
+                    ]
+                  : [],
+              'custom_deductions': customDeductionsImported
+                  ? [
+                      {
+                        'employee_no': 'SYN-01',
+                        'deduction_name': 'Uniform replacement',
+                        'currency': 'USD',
+                        'amount_minor': '1250',
+                        'reason': 'Synthetic replacement item',
+                        'approval_reference': 'SYN-CONSENT-01',
+                      },
+                    ]
+                  : [],
+              'totals': calculationDone
+                  ? {
+                      'USD': {
+                        'earnings_minor': '250000',
+                        'deductions_minor': '0',
+                        'net_minor': '250000',
+                      },
+                    }
+                  : {},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/attendance') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        attendanceImported = true;
+        runStatus = 'attendance_import';
+        return http.Response(
+          jsonEncode({
+            'import': {'status': 'attendance_import', 'employee_count': 1},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/commissions') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['commissions'], [
+          {
+            'employee_id': 'synthetic-employee-id',
+            'currency': 'USD',
+            'amount_minor': '2550',
+            'external_reference': 'SYN-COM-01',
+          },
+        ]);
+        commissionImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/bonuses') && request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['bonuses'], [
+          {
+            'employee_id': 'synthetic-employee-id',
+            'currency': 'USD',
+            'amount_minor': '10000',
+            'reason': 'Year-end performance',
+          },
+        ]);
+        bonusImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/incentives') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['incentives'], [
+          {
+            'employee_id': 'synthetic-employee-id',
+            'currency': 'USD',
+            'amount_minor': '3200',
+            'reason': 'Quarter target achieved',
+          },
+        ]);
+        incentiveImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/custom-earnings') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['earnings'], [
+          {
+            'employee_id': 'synthetic-employee-id',
+            'earning_name': 'Transport Top-up',
+            'currency': 'USD',
+            'amount_minor': '5600',
+            'reason': 'Approved transport top-up',
+          },
+        ]);
+        customEarningsImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/approved-legal-deductions') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final entry = (body['deductions'] as List).single as Map;
+        expect(entry['employee_id'], 'synthetic-employee-id');
+        expect(entry['deduction_name'], 'Court order');
+        expect(entry['currency'], 'USD');
+        expect(entry['amount_minor'], '2500');
+        expect(entry['reason'], 'Synthetic approved support amount');
+        expect(entry['legal_basis'], 'Synthetic legal basis');
+        expect(entry['approval_reference'], 'SYN-ORDER-01');
+        expect(entry['legal_source_url'], 'https://example.org/law');
+        expect(
+          entry['legal_reviewed_on'],
+          matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')),
+        );
+        approvedLegalDeductionImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/custom-deductions') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final entry = (body['deductions'] as List).single as Map;
+        expect(entry['employee_id'], 'synthetic-employee-id');
+        expect(entry['deduction_name'], 'Uniform replacement');
+        expect(entry['currency'], 'USD');
+        expect(entry['amount_minor'], '1250');
+        expect(entry['reason'], 'Synthetic replacement item');
+        expect(entry['approval_reference'], 'SYN-CONSENT-01');
+        customDeductionsImported = true;
+        return http.Response(
+          jsonEncode({
+            'import': {'count': 1, 'status': 'attendance_import'},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/corrections') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['reason'], 'Synthetic reason to correct locked payroll');
+        correctionRequested = true;
+        return http.Response(
+          jsonEncode({
+            'correction': {
+              'id': 'synthetic-correction-id',
+              'run_id': 'synthetic-run-id',
+              'status': 'pending',
+            },
+          }),
+          201,
+        );
+      }
+      if (request.url.path.endsWith('/decision') && request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        expect(jsonDecode(request.body)['decision'], 'approved');
+        correctionApproved = true;
+        correctiveRunCreated = true;
+        return http.Response(
+          jsonEncode({
+            'correction': {
+              'id': 'synthetic-correction-id',
+              'run_id': 'synthetic-run-id',
+              'status': 'approved',
+              'corrective_run_id': 'synthetic-corrective-run-id',
+            },
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/transition') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final fromStatus = runStatus;
+        runStatus = body['status'] as String;
+        final transition = {
+          'transition_no': transitions.length + 2,
+          'from_status': fromStatus,
+          'to_status': runStatus,
+          'actor_id': 'synthetic-user-id',
+          'occurred_at': '2026-12-01T12:00:00Z',
+        };
+        transitions.add(transition);
+        return http.Response(
+          jsonEncode({'transition': transition}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/recalculate') &&
+          request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['employee_ids'], ['synthetic-employee-id']);
+        recalculationDone = true;
+        return http.Response(
+          jsonEncode({
+            'calculation': {
+              'status': 'calculation',
+              'line_count': 1,
+              'recalculated_employee_count': 1,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.url.path, endsWith('/synthetic-run-id/calculate'));
+      expect(request.headers['x-operation-id'], isNotEmpty);
+      calculationDone = true;
+      runStatus = 'calculation';
+      return http.Response(
+        jsonEncode({
+          'calculation': {'status': 'calculation', 'line_count': 1},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nssf-policy-save')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('nssf-policy-employer-rate')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('tax-policy-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tax-fx-save')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('nssf-policy-rate')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('nssf-policy-eligible-codes')),
+          )
+          .controller!
+          .text,
+      isEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('absence-policy-effective-date')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('absence-policy-effective-date')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('absence-policy-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('absence-policy-save')));
+    await tester.pumpAndSettle();
+    expect(absencePolicyConfigured, isTrue);
+    expect(absencePolicyBody?['basis'], 'scheduled_workday');
+    expect(find.textContaining('Scheduled workdays'), findsNWidgets(2));
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('lateness-policy-effective-date')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('lateness-policy-effective-date')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('lateness-policy-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('lateness-policy-save')));
+    await tester.pumpAndSettle();
+    expect(latenessPolicyConfigured, isTrue);
+    expect(latenessPolicyBody?['effective_from'], isA<String>());
+    expect(
+      find.textContaining('Prorated by scheduled minutes'),
+      findsOneWidget,
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('early-departure-policy-effective-date')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('early-departure-policy-effective-date')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('early-departure-policy-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('early-departure-policy-save')));
+    await tester.pumpAndSettle();
+    expect(earlyDeparturePolicyConfigured, isTrue);
+    expect(earlyDeparturePolicyBody?['effective_from'], isA<String>());
+    expect(find.textContaining('Early-departure deduction'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('night-policy-effective-date')),
+    );
+    await tester.tap(find.byKey(const ValueKey('night-policy-effective-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('night-policy-lbp-rate')),
+      '5.00',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('night-policy-usd-rate')),
+      '3.00',
+    );
+    await tester.tap(find.byKey(const ValueKey('night-policy-save')));
+    await tester.pumpAndSettle();
+    expect(nightPolicyConfigured, isTrue);
+    expect(nightPolicyBody?['lbp_per_hour'], '5.00');
+    expect(nightPolicyBody?['usd_per_hour'], '3.00');
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-period-name')),
+      'Synthetic payroll period',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-period-frequency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monthly').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-period-salary-proration')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendar days').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payroll-period-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payroll-period-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payroll-period-save')));
+    await tester.pumpAndSettle();
+    expect(periodCreated, isTrue);
+    expect(find.text('Synthetic payroll period'), findsOneWidget);
+
+    await tester.tap(find.text('Synthetic payroll period').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('payroll-create-draft-synthetic-period-id')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-create-draft-synthetic-period-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(runCreated, isTrue);
+    expect(find.text('Run 1'), findsOneWidget);
+    expect(find.text('Draft'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-run-synthetic-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-run-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('payroll-import-attendance-synthetic-run-id')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-import-attendance-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(attendanceImported, isTrue);
+    expect(find.text('Imported attendance summary'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-commissions-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-commission-amount-synthetic-employee-id'),
+      ),
+      '25.50',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-commission-reference-synthetic-employee-id'),
+      ),
+      'SYN-COM-01',
+    );
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+    expect(commissionImported, isTrue);
+    expect(find.text('SYN-01 · USD 25.50'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-bonuses-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-bonus-amount-synthetic-employee-id')),
+      '100',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-bonus-reason-synthetic-employee-id')),
+      'Year-end performance',
+    );
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+    expect(bonusImported, isTrue);
+    expect(find.text('SYN-01 · USD 100.00'), findsOneWidget);
+    expect(find.text('Year-end performance'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-incentives-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-incentive-amount-synthetic-employee-id'),
+      ),
+      '32',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-incentive-reason-synthetic-employee-id'),
+      ),
+      'Quarter target achieved',
+    );
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+    expect(incentiveImported, isTrue);
+    expect(find.text('SYN-01 · USD 32.00'), findsOneWidget);
+    expect(find.text('Quarter target achieved'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-incentives-synthetic-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-earnings-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-earning-name-synthetic-employee-id')),
+      'Transport Top-up',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-earning-amount-synthetic-employee-id'),
+      ),
+      '56',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-earning-reason-synthetic-employee-id'),
+      ),
+      'Approved transport top-up',
+    );
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+    expect(customEarningsImported, isTrue);
+    expect(find.text('SYN-01 · Transport Top-up · USD 56.00'), findsOneWidget);
+    expect(find.text('Approved transport top-up'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(
+        const ValueKey('payroll-approved-legal-deductions-synthetic-run-id'),
+      ),
+    );
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-approved-legal-deductions-synthetic-run-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-legal-source-url')),
+      'https://example.org/law',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-legal-name-synthetic-employee-id')),
+      'Court order',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-legal-amount-synthetic-employee-id')),
+      '25',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-legal-currency-synthetic-employee-id'),
+      ),
+      'USD',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-legal-reason-synthetic-employee-id')),
+      'Synthetic approved support amount',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-legal-basis-synthetic-employee-id')),
+      'Synthetic legal basis',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-legal-approval-synthetic-employee-id'),
+      ),
+      'SYN-ORDER-01',
+    );
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+    expect(approvedLegalDeductionImported, isTrue);
+    expect(find.text('SYN-01 · Court order · USD 25.00'), findsOneWidget);
+    expect(find.textContaining('SYN-ORDER-01'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-custom-deductions-synthetic-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-custom-deductions-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-deduction-name-synthetic-employee-id'),
+      ),
+      'Uniform replacement',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-deduction-amount-synthetic-employee-id'),
+      ),
+      '12.50',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-deduction-reason-synthetic-employee-id'),
+      ),
+      'Synthetic replacement item',
+    );
+    await tester.enterText(
+      find.byKey(
+        const ValueKey('payroll-deduction-approval-synthetic-employee-id'),
+      ),
+      'SYN-CONSENT-01',
+    );
+    await tester.tap(find.text('Import').last);
+    await tester.pumpAndSettle();
+    expect(customDeductionsImported, isTrue);
+    expect(
+      find.text('SYN-01 · Uniform replacement · USD 12.50'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('SYN-CONSENT-01'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-calculate-synthetic-run-id')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-calculate-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(calculationDone, isTrue);
+    expect(find.text('SYN-01 · base_salary'), findsOneWidget);
+    expect(
+      find.textContaining('Contract salary normalized to the payroll period'),
+      findsOneWidget,
+    );
+    expect(find.text('SYN-01 · commission'), findsOneWidget);
+    expect(find.text('SYN-01 · bonus'), findsOneWidget);
+    expect(find.text('SYN-01 · incentive'), findsOneWidget);
+    expect(find.text('SYN-01 · custom_earning'), findsOneWidget);
+    expect(find.text('SYN-01 · custom_deduction'), findsOneWidget);
+    expect(find.text('Calculated'), findsOneWidget);
+    expect(find.textContaining('Gross pay / total earnings'), findsOneWidget);
+    expect(find.textContaining('Employer contributions'), findsOneWidget);
+    expect(find.textContaining('Employer cost'), findsOneWidget);
+    expect(find.textContaining('Total deductions'), findsOneWidget);
+    expect(find.textContaining('Net salary'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.byKey(
+              const ValueKey(
+                'payroll-payslip-synthetic-run-id-synthetic-employee-id',
+              ),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.text('Payroll register by employee and currency'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(
+              const ValueKey('payroll-register-export-synthetic-run-id'),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, 120));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-recalculate-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(
+        const ValueKey('payroll-recalculate-employee-synthetic-employee-id'),
+      ),
+    );
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-recalculate-employee-synthetic-employee-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-recalculate-submit-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(recalculationDone, isTrue);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('payroll-transition-review-synthetic-run-id')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-transition-review-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(runStatus, 'review');
+    await tester.scrollUntilVisible(
+      find.byKey(
+        const ValueKey('payroll-transition-approval-synthetic-run-id'),
+      ),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-transition-approval-synthetic-run-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(runStatus, 'approval');
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-transition-locked-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(runStatus, 'locked');
+    expect(find.text('Payroll lifecycle'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(
+              const ValueKey('payroll-register-export-synthetic-run-id'),
+            ),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<IconButton>(
+            find.byKey(
+              const ValueKey(
+                'payroll-payslip-synthetic-run-id-synthetic-employee-id',
+              ),
+            ),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Record payroll payment'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-payment-method')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('payroll-payment-date')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-payment-reference')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-correction-request-synthetic-run-id')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-correction-reason')),
+      'Synthetic reason to correct locked payroll',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-correction-submit')));
+    await tester.pumpAndSettle();
+    expect(correctionRequested, isTrue);
+    expect(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(correctionApproved, isTrue);
+    expect(correctiveRunCreated, isTrue);
+    expect(find.text('Run 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sets and saves a 28-to-27 monthly payroll cycle', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Map<String, dynamic>? createdBody;
+    final period = {
+      'id': 'cycle-period-id',
+      'name': 'Synthetic 28 to 27',
+      'frequency': '28_to_27',
+      'starts_on': '2026-11-28',
+      'ends_on': '2026-12-27',
+    };
+    final client = MockClient((request) async {
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/absence-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/lateness-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/early-departure-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/nssf-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-fx-rates') {
+        return http.Response(
+          jsonEncode({'rates': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/night-shift-allowance-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/payroll/periods') {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'periods': createdBody == null ? [] : [period],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        createdBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({'period': period}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-period-name')),
+      'Synthetic 28 to 27',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-period-frequency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('28th to 27th').last);
+    await tester.pumpAndSettle();
+    final starts = DateTime.parse(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('payroll-period-start')),
+          )
+          .controller!
+          .text,
+    );
+    final ends = DateTime.parse(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('payroll-period-end')),
+          )
+          .controller!
+          .text,
+    );
+    expect(starts.day, 28);
+    expect(ends, DateTime(starts.year, starts.month + 1, 27));
+    await tester.tap(find.byKey(const ValueKey('payroll-period-save')));
+    await tester.pumpAndSettle();
+    expect(createdBody?['frequency'], '28_to_27');
+    expect(
+      createdBody?['starts_on'],
+      starts.toIso8601String().substring(0, 10),
+    );
+    expect(createdBody?['ends_on'], ends.toIso8601String().substring(0, 10));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('creates one linked retry draft for a validation run', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var retryCreated = false;
+    final period = {
+      'id': 'retry-period-id',
+      'name': 'Retry payroll period',
+      'frequency': 'monthly',
+      'starts_on': '2026-12-01',
+      'ends_on': '2026-12-31',
+    };
+    final client = MockClient((request) async {
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/absence-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/lateness-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/early-departure-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/nssf-deduction-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/income-tax-fx-rates') {
+        return http.Response(
+          jsonEncode({'rates': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/night-shift-allowance-policies') {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/v1/companies/company-id/payroll/periods') {
+        return http.Response(
+          jsonEncode({
+            'periods': [period],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path ==
+          '/v1/companies/company-id/payroll/periods/retry-period-id/runs') {
+        return http.Response(
+          jsonEncode({
+            'runs': [
+              {
+                'id': 'validation-run-id',
+                'period_id': 'retry-period-id',
+                'run_number': 1,
+                'status': 'validation',
+                'retried_by_run_number': retryCreated ? 2 : null,
+              },
+              if (retryCreated)
+                {
+                  'id': 'retry-run-id',
+                  'period_id': 'retry-period-id',
+                  'run_number': 2,
+                  'status': 'draft',
+                  'retry_of_run_id': 'validation-run-id',
+                  'retry_of_run_number': 1,
+                },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/validation-run-id/revalidate')) {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        retryCreated = true;
+        return http.Response(
+          jsonEncode({
+            'run': {
+              'id': 'retry-run-id',
+              'period_id': 'retry-period-id',
+              'run_number': 2,
+              'status': 'draft',
+              'retry_of_run_id': 'validation-run-id',
+            },
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.endsWith('/validation-run-id')) {
+        return http.Response(
+          jsonEncode({
+            'details': {
+              'run': {'id': 'validation-run-id', 'status': 'validation'},
+              'lines': [],
+              'issues': [
+                {'code': 'no_approved_contract', 'employee_no': 'SYN-01'},
+              ],
+              'transitions': [],
+              'attendance': [],
+              'totals': {},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry payroll period'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-run-validation-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-run-validation-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SYN-01 · No approved contract'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
+    );
+    expect(
+      find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(retryCreated, isTrue);
+    expect(find.text('Run 1'), findsOneWidget);
+    expect(find.text('Run 2'), findsOneWidget);
+    expect(find.textContaining('Follow-up retry run 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
