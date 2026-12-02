@@ -14266,8 +14266,9 @@ void main() {
                 'x-operation-id': '49560000-0000-4000-a000-000000000002',
               },
             );
-            expect(branchArchivedImport.status, 403);
-            expect(branchArchivedImport.body['error'], 'forbidden');
+            expect(branchArchivedImport.status, 409,
+                reason: '${branchArchivedImport.body}');
+            expect(branchArchivedImport.body['error'], 'attendance_conflict');
             final archivedBranchMapping = await call(
               'POST',
               '$attendancePath/devices/$deviceId/mappings',
