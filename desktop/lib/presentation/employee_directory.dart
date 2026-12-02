@@ -2005,11 +2005,15 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
               ],
               onChanged: (value) => setState(() {
                 _branchId = value == null || value.isEmpty ? null : value;
-                if (!widget.organizationUnits.any(
+                final currentUnitIsKnown = widget.organizationUnits.any(
+                  (unit) => unit.id == _organizationUnitId,
+                );
+                final currentUnitMatchesBranch = widget.organizationUnits.any(
                   (unit) =>
                       unit.id == _organizationUnitId &&
                       (unit.branchId == null || unit.branchId == _branchId),
-                )) {
+                );
+                if (currentUnitIsKnown && !currentUnitMatchesBranch) {
                   _organizationUnitId = null;
                 }
               }),
