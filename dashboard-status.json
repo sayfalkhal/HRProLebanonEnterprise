@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:32:32Z",
+  "updatedAt": "2026-12-02T20:32:55Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -524,8 +524,8 @@
     },
     {
       "id": "B006-F16-UI-FIX",
-      "status": "in_progress",
-      "name": "إصلاحات واجهة النقل مدمجة في batch/B006؛ اختبارات PR #32 NOT RUN",
+      "status": "code_ready",
+      "name": "F16 نقل الموظف UI وAPI tests مكتوبة NOT RUN؛ بانتظار دمج development",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
     }
@@ -693,6 +693,10 @@
     {
       "at": "2026-12-02T20:32:32Z",
       "message": "راجع المدير PR #31 ودمجه إلى batch/B006 عند 711c382. اختبارات النقل مكتوبة في PR #32 وتبقى NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:32:55Z",
+      "message": "راجع المدير PR #32 ودمجه إلى batch/B006 عند eb9653b. اختبارات F16 مكتوبة وغير مشغّلة؛ نقل الكود إلى development هو الخطوة التالية."
     }
   ]
 }
