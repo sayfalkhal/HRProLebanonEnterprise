@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:34:00Z",
+  "updatedAt": "2026-12-02T20:34:30Z",
   "currentPhase": 2,
-  "currentSubphase": "F16",
-  "currentBatch": "B006",
-  "summary": "F04/F05 code-ready؛ الشركة في F07 code-ready جزئياً؛ استكمال تغطية F16 جارٍ",
-  "next": "مراجعة نقل الموظف وسجلّه والاختبارات المطلوبة؛ انتظار قرار F07 branch scope",
+  "currentSubphase": "F15",
+  "currentBatch": "B007",
+  "summary": "F04/F05/F16 code-ready؛ بدأ ربط الترقية بالتعويض F15",
+  "next": "تنفيذ عملية ترقية ذرية تربط العنوان الوظيفي والتعويض بتاريخ سريان موحد",
   "testGate": "locked",
   "phases": [
     {
@@ -53,25 +53,25 @@
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "راجع F16 backend؛ لا فجوة كود، أرسل نواقص الاختبارات إلى W3",
-      "updatedAt": "2026-12-02T20:28:30Z"
+      "status": "active",
+      "task": "تصميم عقد F15 للترقية والتعويض الذري",
+      "updatedAt": "2026-12-02T20:34:30Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "سلّم إصلاحات F16 في PR #31؛ W3 يكتب الاختبارات",
-      "updatedAt": "2026-12-02T20:32:00Z"
+      "status": "active",
+      "task": "مراجعة واجهة الترقية الحالية تمهيداً لعقد W1",
+      "updatedAt": "2026-12-02T20:34:30Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة تغطية F16 والرفض والعزل؛ NOT RUN",
-      "updatedAt": "2026-12-02T20:28:30Z"
+      "task": "مراجعة فجوات اختبارات الترقية؛ NOT RUN",
+      "updatedAt": "2026-12-02T20:34:30Z"
     }
   ],
   "items": [
@@ -528,6 +528,13 @@
       "name": "F16 نقل employee UI والاختبارات مكتوبة NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/33"
+    },
+    {
+      "id": "B007-F15-PROMOTION-COMPENSATION",
+      "status": "in_progress",
+      "name": "تصميم عقد API ذري للترقية والتعويض",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34"
     }
   ],
   "blockers": [
@@ -701,6 +708,10 @@
     {
       "at": "2026-12-02T20:34:00Z",
       "message": "دُمج PR #33 إلى development عند ae7461b وأُغلق Issue #29/#30. F16 code_ready مع الاختبارات مكتوبة NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:34:30Z",
+      "message": "دُمج PR #33 إلى development عند ae7461b وأُغلق F16. بدأ B007/Issue #34 لربط promotion بتاريخ التعويض في معاملة ذرية. عائق F07 branch scope مستمر."
     }
   ]
 }
