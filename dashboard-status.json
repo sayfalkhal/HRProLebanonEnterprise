@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:12:00Z",
+  "updatedAt": "2026-12-02T19:13:15Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -476,14 +476,14 @@
     {
       "id": "B002-W1-F04",
       "status": "in_progress",
-      "name": "كتالوج مسميات وظيفية وربط تاريخي مؤرخ",
+      "name": "كتالوج مسميات وربط مؤرخ ذري مع إنشاء/تحديث الموظف",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
     {
       "id": "B002-W2-F04",
       "status": "in_progress",
-      "name": "واجهة اختيار المسميات الوظيفية بعد عقد API",
+      "name": "واجهة اختيار المسمى ضمن حفظ الموظف الذري",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
@@ -531,6 +531,10 @@
     {
       "at": "2026-12-02T19:12:00Z",
       "message": "تخصيص ملف deploy/host/grant-runtime-role.sql لـW3 لمنح الحد الأدنى من صلاحيات دور التشغيل على جداول F04. تم تعليق ربط شاشة الترقية حتى يتوفر مسار ذري متوافق."
+    },
+    {
+      "at": "2026-12-02T19:13:15Z",
+      "message": "وسّع المدير عقد F04 بقرار ضمن النطاق: إنشاء/تحديث الموظف يدرج تعيين المسمى في المعاملة نفسها، مع إبقاء الحقل النصي القديم دون تغيير. لا تشغيل لاختبارات."
     }
   ]
 }
