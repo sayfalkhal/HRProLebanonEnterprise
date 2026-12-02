@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:49:00Z",
+  "updatedAt": "2026-12-02T21:00:00Z",
   "currentPhase": 2,
   "currentSubphase": "F15",
-  "currentBatch": "B007",
-  "summary": "F04/F05/F16 code-ready؛ F15 قيد التنفيذ، وعقد صلاحيات الفروع لـF07 معتمد للمضي",
-  "next": "إتمام F15؛ بدء B008 بتسلسل وملكية ملفات Backend/RLS/UI/tests بعد توثيق W1",
+  "currentBatch": "B007/B008",
+  "summary": "F04/F05/F16 code-ready؛ PRs Backend وUI للترقية مدمجة في B007؛ اختبارات F15 قيد الكتابة؛ بدأ B008",
+  "next": "إكمال اختبارات F15 ومراجعة B007؛ تنفيذ صلاحيات الفروع عبر B008",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "اعتماد عقد B008 ومراجعة ترتيب الملفات؛ متابعة F15",
-      "updatedAt": "2026-12-02T20:49:00Z"
+      "task": "مراجعة PRs B007 وإدارة B008 لصلاحيات الفروع",
+      "updatedAt": "2026-12-02T21:00:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تنفيذ Backend F15؛ توثيق تسلسل B008 بعد العقد المعتمد",
-      "updatedAt": "2026-12-02T20:49:00Z"
+      "task": "B008 F07: المهاجرات 091–095 وإنفاذ Backend/RLS؛ B007 backend مدمج بالدفعة",
+      "updatedAt": "2026-12-02T21:00:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "تنفيذ واجهة F15 وفق عقد Issue #34",
-      "updatedAt": "2026-12-02T20:49:00Z"
+      "task": "B008 F07: branch selector وإدارة grants بالواجهة؛ B007 UI مدمج بالدفعة",
+      "updatedAt": "2026-12-02T21:00:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات API F15؛ F07 security inventory، NOT RUN",
-      "updatedAt": "2026-12-02T20:49:00Z"
+      "task": "كتابة اختبارات API/widget للترقية F15 ثم اختبارات B008، NOT RUN",
+      "updatedAt": "2026-12-02T21:00:00Z"
     }
   ],
   "items": [
@@ -532,20 +532,45 @@
     {
       "id": "B007-F15-PROMOTION-COMPENSATION",
       "status": "in_progress",
-      "name": "عقد API ذري معتمد في Issue #34؛ تنفيذ Backend والواجهة والاختبارات المكتوبة NOT RUN",
+      "name": "Backend #37 والواجهة #36 مدمجان في batch/B007؛ W3 يكتب اختبارات API/widget، NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34"
     },
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "عقد architecture معتمد مع clarifications؛ W1 يحدد ترتيب المسارات وملكية الملفات قبل التنفيذ، الاختبارات NOT RUN",
+      "name": "عقد معتمد وملكية ملفات مثبتة؛ W1/W2 بدأوا التنفيذ على فروع مستقلة، W3 بعد F15؛ اختبارات NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B007-W1-F15",
+      "status": "in_progress",
+      "name": "Backend مدمج إلى batch/B007 عند a804ea3; ينتظر اكتمال الاختبارات",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/37"
+    },
+    {
+      "id": "B007-W2-F15",
+      "status": "in_progress",
+      "name": "واجهة الترقية والتعويض مدمجة إلى batch/B007 عند 43ed2d4؛ لا اعتماد وظيفي بعد",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/36"
+    },
+    {
+      "id": "B007-W3-F15",
+      "status": "in_progress",
+      "name": "كتابة API/widget tests للمعاملة الذرية؛ NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:00:00Z",
+      "message": "دُمج PR #36 (W2) عند 43ed2d4 وPR #37 (W1) عند a804ea3 إلى batch/B007 بعد مراجعة مصدرية؛ لم تُدمج إلى development بعد. اختبارات F15 ما زالت قيد الكتابة وNOT RUN. أُنشئ batch/B008 من a804ea3 وبدأ W1/W2 تنفيذ F07 على ملكية ملفات منفصلة وفق العقد المعتمد؛ W3 يكمل اختبارات F15 أولاً."
+    },
     {
       "at": "2026-12-02T20:49:00Z",
       "message": "راجع M عقد W1 لصلاحيات الفروع في Issue #23 واعتمده مع توضيح GET للأعضاء دون أدوار، المنع عند null/foreign/archived branch، company.manage فقط لإدارة grants، وضوابط القوائم والتقارير والعمليات الجماعية. W1 يكتب ترتيب المسارات والملفات؛ لم يبدأ تنفيذ F07 بعد."
