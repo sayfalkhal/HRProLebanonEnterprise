@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:02:23Z",
+  "updatedAt": "2026-12-02T20:04:30Z",
   "currentPhase": 2,
-  "currentSubphase": "F05",
-  "currentBatch": "B004",
-  "summary": "F04 code-ready؛ بدأ العمل على تصنيف أنواع الموظفين F05",
-  "next": "إكمال كتالوج أنواع الموظفين وربطها بالموظف وسلوك القواعد",
+  "currentSubphase": "F07",
+  "currentBatch": "B005",
+  "summary": "F04 وF05 code-ready؛ بدأ جرد صلاحيات الأدوار F07",
+  "next": "تثبيت عقد صغير لإدارة الأدوار والنطاقات دون إضعاف العزل الحالي",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "تنسيق B004 ومراجعة عقد F05",
-      "updatedAt": "2026-12-02T19:52:30Z"
+      "task": "إدارة B005 وتحديد نطاق F07 بعد الجرد",
+      "updatedAt": "2026-12-02T20:04:30Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "سلّم F05 Backend في PR #19؛ بانتظار مراجعة المدير",
-      "updatedAt": "2026-12-02T19:55:00Z"
+      "status": "active",
+      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
+      "updatedAt": "2026-12-02T20:04:30Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "سلّم F05 UI في PR #20؛ بانتظار مراجعة المدير",
-      "updatedAt": "2026-12-02T19:55:00Z"
+      "status": "active",
+      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
+      "updatedAt": "2026-12-02T20:04:30Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات F05 وإضافة منح runtime؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:55:00Z"
+      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
+      "updatedAt": "2026-12-02T20:04:30Z"
     }
   ],
   "items": [
@@ -103,7 +103,7 @@
       "id": "F05",
       "name": "أنواع ومجموعات الموظفين",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F06",
@@ -115,7 +115,7 @@
       "id": "F07",
       "name": "المستخدمون والأدوار والموافقات",
       "baseline": "P",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F08",
@@ -476,37 +476,44 @@
     {
       "id": "B002-F04-TITLES",
       "status": "code_ready",
-      "name": "كتالوج المسميات وتاريخ الموظف؛ اختبارات NOT RUN",
+      "name": "كتالوج المسميات؛ اختبارات مكتوبة NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/12"
     },
     {
       "id": "B003-F04-GRADES",
       "status": "code_ready",
-      "name": "كتالوج الدرجات وتاريخ الموظف؛ اختبارات NOT RUN",
+      "name": "كتالوج الدرجات؛ اختبارات مكتوبة NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/17"
     },
     {
-      "id": "B004-W1-F05",
-      "status": "in_progress",
-      "name": "كتالوج وتصنيف أنواع الموظفين مدمج في batch/B004",
+      "id": "B004-F05-TYPES",
+      "status": "code_ready",
+      "name": "كتالوج أنواع الموظفين؛ اختبارات مكتوبة NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/19"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/22"
     },
     {
-      "id": "B004-W2-F05",
+      "id": "B005-W1-F07",
       "status": "in_progress",
-      "name": "واجهة أنواع الموظفين مدمجة في batch/B004",
+      "name": "جرد API الصلاحيات واقتراح عقد محدود",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+    },
+    {
+      "id": "B005-W2-F07",
+      "status": "in_progress",
+      "name": "جرد واجهات الإدارة وتحديد الملكية",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/20"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     },
     {
-      "id": "B004-W3-F05",
+      "id": "B005-W3-F07",
       "status": "in_progress",
-      "name": "اختبارات F05 مكتوبة وNOT RUN؛ منح التشغيل مدمجة في batch/B004",
+      "name": "جرد اختبارات الأمن الحالية؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/18"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     }
   ],
   "blockers": [],
@@ -618,6 +625,10 @@
     {
       "at": "2026-12-02T20:02:23Z",
       "message": "راجع المدير PR #21 ودمجه إلى batch/B004 عند e44e5b6. اختبارات F05 مكتوبة لكنها لم تُشغّل."
+    },
+    {
+      "at": "2026-12-02T20:04:30Z",
+      "message": "PR #22 دمج F05 إلى development عند 3ae59ac وأُغلق Issue #18. F05 code_ready باختبارات NOT RUN. بدأ B005/Issue #23 لجرد F07."
     }
   ]
 }
