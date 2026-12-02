@@ -541,9 +541,21 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'unmapped' &&
           request.method == 'GET') {
-        jsonReply(request.response, 200, {
-          'events': await attendance.unmapped(actor: actor, company: company),
-        });
+        final query = request.uri.queryParameters;
+        final rawBranch = query['branch_id'];
+        final result = await attendance.unmapped(
+          actor: actor,
+          company: company,
+          branch: rawBranch == null || rawBranch.isEmpty ? null : _uuid(rawBranch),
+          page: _integer(query['page'], 'page', fallback: 1, maximum: 10000),
+          pageSize: _integer(
+            query['page_size'],
+            'page_size',
+            fallback: 50,
+            maximum: 100,
+          ),
+        );
+        jsonReply(request.response, 200, result);
         return true;
       }
       if (segments.length == 1 &&
@@ -731,12 +743,21 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'corrections' &&
           request.method == 'GET') {
-        jsonReply(request.response, 200, {
-          'corrections': await attendance.corrections(
-            actor: actor,
-            company: company,
+        final query = request.uri.queryParameters;
+        final rawBranch = query['branch_id'];
+        final result = await attendance.corrections(
+          actor: actor,
+          company: company,
+          branch: rawBranch == null || rawBranch.isEmpty ? null : _uuid(rawBranch),
+          page: _integer(query['page'], 'page', fallback: 1, maximum: 10000),
+          pageSize: _integer(
+            query['page_size'],
+            'page_size',
+            fallback: 50,
+            maximum: 100,
           ),
-        });
+        );
+        jsonReply(request.response, 200, result);
         return true;
       }
       if (segments.length == 1 &&
