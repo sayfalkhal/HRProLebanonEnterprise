@@ -259,6 +259,15 @@ void main() {
             );
             await tx.execute(
               Sql.named(
+                'DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND code=@code',
+              ),
+              parameters: {
+                'company': firstId,
+                'code': 'AR${suffix.substring(0, 10).toUpperCase()}',
+              },
+            );
+            await tx.execute(
+              Sql.named(
                 'DELETE FROM hr.branch WHERE code=@code AND company_id=CAST(@company AS uuid)',
               ),
               parameters: {
@@ -4122,6 +4131,426 @@ void main() {
             'organization.archive',
             'organization.archive',
           ]);
+        },
+      );
+      test(
+        'branch and organization archives preserve active employee assignments and reject unsafe reactivation',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final prefix = suffix.substring(0, 10).toUpperCase();
+          final archiveBranchCode = 'AR$prefix';
+          final branchPath = '/v1/companies/$firstId/branches';
+          final orgPath = '/v1/companies/$firstId/organization-units';
+          final employeesPath = '/v1/companies/$firstId/employees';
+          const branchCreateOp = '90100000-0000-4000-a000-000000000001';
+          const unitCreateOp = '90100000-0000-4000-a000-000000000002';
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': archiveBranchCode,
+              'name_ar': 'فرع أرشفة اصطناعي',
+              'name_en': 'Synthetic archive branch',
+              'name_fr': 'Succursale d’archivage synthétique',
+            },
+            headers: {'x-operation-id': branchCreateOp},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branchId = branchCreated.body['branch']['id'] as String;
+          final unitCreated = await call(
+            'POST',
+            orgPath,
+            token: token,
+            body: {
+              'kind': 'department',
+              'code': 'D$prefix',
+              'name_ar': 'وحدة أرشفة اصطناعية',
+              'name_en': 'Synthetic archive unit',
+              'name_fr': 'Unité d’archivage synthétique',
+              'branch_id': branchId,
+              'parent_id': null,
+            },
+            headers: {'x-operation-id': unitCreateOp},
+          );
+          expect(unitCreated.status, 201, reason: '${unitCreated.body}');
+          final unitId = unitCreated.body['organization_unit']['id'] as String;
+          Future<String> createEmployee({
+            required String employeeNo,
+            String? organizationUnitId,
+            required String operation,
+          }) async {
+            final response = await call(
+              'POST',
+              employeesPath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branchId,
+                'organization_unit_id': organizationUnitId,
+                'personal': {
+                  'name_ar': 'موظف أرشفة اصطناعي',
+                  'name_en': 'Synthetic archive employee',
+                },
+              },
+              headers: {'x-operation-id': operation},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employeeId = response.body['employee']['id'] as String;
+            employeeIds.add(employeeId);
+            return employeeId;
+          }
+
+          const branchEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000003';
+          const unitEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000004';
+          const archivedUnitEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000005';
+          final branchEmployeeId = await createEmployee(
+            employeeNo: 'BR$prefix',
+            operation: branchEmployeeCreateOp,
+          );
+          final unitEmployeeId = await createEmployee(
+            employeeNo: 'UN$prefix',
+            organizationUnitId: unitId,
+            operation: unitEmployeeCreateOp,
+          );
+          final archivedUnitEmployeeId = await createEmployee(
+            employeeNo: 'AR$prefix',
+            organizationUnitId: unitId,
+            operation: archivedUnitEmployeeCreateOp,
+          );
+          const deniedBranchArchiveOp =
+              '90100000-0000-4000-a000-000000000006';
+          const deniedUnitArchiveOp =
+              '90100000-0000-4000-a000-000000000007';
+
+          final branchAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@branch AS uuid) AND action='branch.archive'
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          final deniedBranchArchive = await call(
+            'DELETE',
+            '$branchPath/$branchId',
+            token: token,
+            headers: {
+              'x-operation-id': deniedBranchArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(deniedBranchArchive.status, 409,
+              reason: '${deniedBranchArchive.body}');
+          expect(deniedBranchArchive.body['error'], 'branch_has_active_employees');
+          final branchAfterDeniedArchive = await owner.execute(
+            Sql.named('''
+              SELECT archived_at IS NOT NULL,version FROM hr.branch
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          expect(branchAfterDeniedArchive.single[0], isFalse);
+          expect(branchAfterDeniedArchive.single[1], 1);
+          final branchAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@branch AS uuid) AND action='branch.archive'
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          expect(branchAuditAfter.single[0], branchAuditBefore.single[0]);
+          final deniedBranchReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': deniedBranchArchiveOp,
+            },
+          );
+          expect(deniedBranchReceipt.single[0], 0);
+
+          final unitAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@unit AS uuid) AND action='organization.archive'
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          final deniedUnitArchive = await call(
+            'DELETE',
+            '$orgPath/$unitId',
+            token: token,
+            headers: {
+              'x-operation-id': deniedUnitArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(deniedUnitArchive.status, 409,
+              reason: '${deniedUnitArchive.body}');
+          expect(deniedUnitArchive.body['error'],
+              'organization_unit_has_active_employees');
+          final unitAfterDeniedArchive = await owner.execute(
+            Sql.named('''
+              SELECT archived_at IS NOT NULL,version FROM hr.organization_unit
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@unit AS uuid)
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          expect(unitAfterDeniedArchive.single[0], isFalse);
+          expect(unitAfterDeniedArchive.single[1], 1);
+          final unitAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@unit AS uuid) AND action='organization.archive'
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          expect(unitAuditAfter.single[0], unitAuditBefore.single[0]);
+          final deniedUnitReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': deniedUnitArchiveOp,
+            },
+          );
+          expect(deniedUnitReceipt.single[0], 0);
+
+          final suspendBranchEmployee = await call(
+            'PATCH',
+            '$employeesPath/$branchEmployeeId/status',
+            token: token,
+            body: {'status': 'suspended'},
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000008',
+              'if-match': '1',
+            },
+          );
+          expect(suspendBranchEmployee.status, 200,
+              reason: '${suspendBranchEmployee.body}');
+          final suspendUnitEmployee = await call(
+            'PATCH',
+            '$employeesPath/$unitEmployeeId/status',
+            token: token,
+            body: {'status': 'suspended'},
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000009',
+              'if-match': '1',
+            },
+          );
+          expect(suspendUnitEmployee.status, 200,
+              reason: '${suspendUnitEmployee.body}');
+          final archivedEmployee = await call(
+            'DELETE',
+            '$employeesPath/$archivedUnitEmployeeId',
+            token: token,
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000010',
+              'if-match': '1',
+            },
+          );
+          expect(archivedEmployee.status, 204);
+
+          const successfulUnitArchiveOp =
+              '90100000-0000-4000-a000-000000000011';
+          final successfulUnitArchive = await call(
+            'DELETE',
+            '$orgPath/$unitId',
+            token: token,
+            headers: {
+              'x-operation-id': successfulUnitArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(successfulUnitArchive.status, 200,
+              reason: '${successfulUnitArchive.body}');
+          expect(successfulUnitArchive.body['organization_unit']['archived'], true);
+
+          const reactivateUnitEmployeeOp =
+              '90100000-0000-4000-a000-000000000012';
+          final unitEmployeeAuditBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          final unitEmployeeBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          final reactivateUnitEmployee = await call(
+            'PATCH',
+            '$employeesPath/$unitEmployeeId/status',
+            token: token,
+            body: {'status': 'active'},
+            headers: {
+              'x-operation-id': reactivateUnitEmployeeOp,
+              'if-match': '2',
+            },
+          );
+          expect(reactivateUnitEmployee.status, 409,
+              reason: '${reactivateUnitEmployee.body}');
+          expect(reactivateUnitEmployee.body['error'], 'employee_conflict');
+          final unitEmployeeAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          for (var column = 0; column < 3; column++) {
+            expect(
+              unitEmployeeAfterReactivation.single[column],
+              unitEmployeeBeforeReactivation.single[column],
+            );
+          }
+          final unitEmployeeAuditAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          expect(unitEmployeeAuditAfterReactivation.single[0],
+              unitEmployeeAuditBeforeReactivation.single[0]);
+          final reactivateUnitReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': reactivateUnitEmployeeOp,
+            },
+          );
+          expect(reactivateUnitReceipt.single[0], 0);
+
+          const successfulBranchArchiveOp =
+              '90100000-0000-4000-a000-000000000013';
+          final successfulBranchArchive = await call(
+            'DELETE',
+            '$branchPath/$branchId',
+            token: token,
+            headers: {
+              'x-operation-id': successfulBranchArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(successfulBranchArchive.status, 200,
+              reason: '${successfulBranchArchive.body}');
+          expect(successfulBranchArchive.body['branch']['archived'], true);
+
+          const reactivateBranchEmployeeOp =
+              '90100000-0000-4000-a000-000000000014';
+          final branchEmployeeAuditBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          final branchEmployeeBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          final reactivateBranchEmployee = await call(
+            'PATCH',
+            '$employeesPath/$branchEmployeeId/status',
+            token: token,
+            body: {'status': 'active'},
+            headers: {
+              'x-operation-id': reactivateBranchEmployeeOp,
+              'if-match': '2',
+            },
+          );
+          expect(reactivateBranchEmployee.status, 409,
+              reason: '${reactivateBranchEmployee.body}');
+          expect(reactivateBranchEmployee.body['error'], 'employee_conflict');
+          final branchEmployeeAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          for (var column = 0; column < 3; column++) {
+            expect(
+              branchEmployeeAfterReactivation.single[column],
+              branchEmployeeBeforeReactivation.single[column],
+            );
+          }
+          final branchEmployeeAuditAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          expect(branchEmployeeAuditAfterReactivation.single[0],
+              branchEmployeeAuditBeforeReactivation.single[0]);
+          final reactivateBranchReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': reactivateBranchEmployeeOp,
+            },
+          );
+          expect(reactivateBranchReceipt.single[0], 0);
         },
       );
       test(
