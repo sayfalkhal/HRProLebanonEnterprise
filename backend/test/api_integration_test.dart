@@ -14619,25 +14619,33 @@ void main() {
                 name: 'Company Scope Only',
                 operation: '49400000-0000-4000-a000-000000000003',
               );
-              final managerSchedule = await call(
-                'POST',
-                '$companyPath/employees/$employeeA/work-schedules',
-                token: managerToken,
-                body: {
-                  'name': 'Synthetic branch scope schedule A',
+              final hiddenSchedulePayload = await cipher.encrypt(
+                {
+                  'name': 'Synthetic hidden branch schedule A',
                   'type': 'fixed',
                   'weekdays': [1, 2, 3, 4, 5],
-                  'effective_from': '2032-01-01',
                   'start_time': '09:00',
                   'end_time': '17:00',
                   'ends_next_day': false,
                 },
-                headers: {
-                  'if-match': '1',
-                  'x-operation-id': '49400000-0000-4000-a000-000000000017',
+                company: company,
+                employee: employeeA,
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee_work_schedule_change(
+                    company_id,employee_id,id,effective_from,payload_ciphertext,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+                    '49400000-0000-4000-a000-000000000021','2032-01-01',@payload,
+                    CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeA,
+                  'payload': hiddenSchedulePayload,
+                  'actor': id,
                 },
               );
-              expect(managerSchedule.status, 201, reason: '${managerSchedule.body}');
               final branchLogin = await call(
                 'POST',
                 '/v1/session',
@@ -14733,8 +14741,79 @@ void main() {
               );
               expect(branchSchedule.status, 201, reason: '${branchSchedule.body}');
               expect(
-                branchSchedule.body['change']['name'],
-                'Synthetic branch scope schedule B',
+                branchSchedule.body['change']['effective_from'],
+                '2032-01-01',
+              );
+              final branchScheduleReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchScheduleReceipt.single[0], '{$branchB}');
+              expect(branchScheduleReceipt.single[1], isTrue);
+              final branchScheduleReplay = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchScheduleReplay.status, 201);
+              expect(branchScheduleReplay.body, branchSchedule.body);
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read_sensitive'
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': managerBRole,
+                },
+              );
+              final deniedScheduleReplay = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(deniedScheduleReplay.status, 403);
+              expect(deniedScheduleReplay.body['error'], 'forbidden');
+              final scheduleRowsAfterDeniedReplay = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_work_schedule_change
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND effective_from=DATE '2032-01-01'
+                '''),
+                parameters: {'company': company, 'employee': employeeB},
+              );
+              expect(scheduleRowsAfterDeniedReplay.single.first, 1);
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': managerBRole,
+                },
               );
               final scheduleHistoryAfterWrite = await call(
                 'GET',
@@ -14896,7 +14975,7 @@ void main() {
               );
               expect(deniedState, hasLength(2));
               expect(deniedState.any((row) => row[1] == branchA && row[2] == 1), isTrue);
-              expect(deniedState.any((row) => row[1] == branchB && row[2] == 1), isTrue);
+              expect(deniedState.any((row) => row[1] == branchB && row[2] == 2), isTrue);
 
               await owner.execute(
                 Sql.named('''
@@ -15103,6 +15182,56 @@ void main() {
                 },
               );
               expect(nullBranchUpdated.status, 200, reason: '${nullBranchUpdated.body}');
+              final nullSchedulePath =
+                  '$companyPath/employees/$companyOnlyEmployee/work-schedules';
+              const nullScheduleBody = {
+                'name': 'Synthetic company-only employee schedule',
+                'type': 'fixed',
+                'weekdays': [1, 2, 3, 4, 5],
+                'effective_from': '2034-01-01',
+                'start_time': '09:00',
+                'end_time': '17:00',
+                'ends_next_day': false,
+              };
+              final branchNullSchedule = await call(
+                'POST',
+                nullSchedulePath,
+                token: branchToken,
+                body: nullScheduleBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000022',
+                },
+              );
+              expect(branchNullSchedule.status, 403);
+              expect(branchNullSchedule.body['error'], 'forbidden');
+              final managerNullSchedule = await call(
+                'POST',
+                nullSchedulePath,
+                token: managerToken,
+                body: nullScheduleBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000023',
+                },
+              );
+              expect(managerNullSchedule.status, 201, reason: '${managerNullSchedule.body}');
+              final managerNullScheduleReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids IS NULL,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': '49400000-0000-4000-a000-000000000023',
+                },
+              );
+              expect(managerNullScheduleReceipt.single[0], isTrue);
+              expect(managerNullScheduleReceipt.single[1], isTrue);
               final nullReceipts = await owner.execute(
                 Sql.named('''
                   SELECT count(*)::int FROM hr.operation_receipt
@@ -15126,7 +15255,8 @@ void main() {
                     AND operation_id IN (
                       CAST(@denied_a AS uuid),CAST(@denied_b AS uuid),
                       CAST(@mismatch AS uuid),CAST(@null_scope AS uuid),
-                      CAST(@group_schedule AS uuid),CAST(@schedule_swap AS uuid))
+                      CAST(@group_schedule AS uuid),CAST(@schedule_swap AS uuid),
+                      CAST(@null_schedule AS uuid))
                 '''),
                 parameters: {
                   'company': company,
@@ -15137,6 +15267,7 @@ void main() {
                   'null_scope': '49400000-0000-4000-a000-000000000015',
                   'group_schedule': '49400000-0000-4000-a000-000000000019',
                   'schedule_swap': '49400000-0000-4000-a000-000000000020',
+                  'null_schedule': '49400000-0000-4000-a000-000000000022',
                 },
               );
               expect(failedReceiptRows.single.first, 0);
