@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:46:40Z",
+  "updatedAt": "2026-12-02T21:50:33Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review migration 093; PR #47 selected-row UI gates merged to batch/B008",
-      "updatedAt": "2026-12-02T21:46:40Z"
+      "task": "Review migration 093 and receipt/API scope; recorded single-employee schedule boundary on #35",
+      "updatedAt": "2026-12-02T21:50:33Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Continue migration 093 and child API receipt scopes on task/B008-W1-F07-s3",
-      "updatedAt": "2026-12-02T21:46:40Z"
+      "task": "Add single-employee schedule change/history to branch-scoped migration 093; group schedule/swap stay company-only",
+      "updatedAt": "2026-12-02T21:50:33Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "PR #47 selected-row employee child screen gates merged to batch/B008 at 8a30c9f; next UI scope awaits W1 slice-3 endpoints",
-      "updatedAt": "2026-12-02T21:46:40Z"
+      "updatedAt": "2026-12-02T21:50:33Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "PR #46 API/RLS and widget coverage ready; static review complete; tests NOT RUN",
-      "updatedAt": "2026-12-02T21:46:40Z"
+      "task": "Extend PR #46 tests for individual schedule branch scope, group/swap company-only; add valid_permission_scope grant; NOT RUN",
+      "updatedAt": "2026-12-02T21:50:33Z"
     }
   ],
   "items": [
@@ -626,6 +626,13 @@
       "name": "Slice-3 child-record API/RLS tests after migration 093 contract; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W1-F07-SCHEDULE-ROW",
+      "status": "in_progress",
+      "name": "Individual employee schedule change/history branch-scoped; group schedule/swap remain company-only",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
@@ -889,6 +896,10 @@
     {
       "at": "2026-12-02T21:46:40Z",
       "message": "دُمج PR #47 عند 8a30c9f إلى batch/B008 بعد المراجعة الساكنة؛ صلاحيات الشاشات باتت تتبع الموظف المحدد وتُمسح البيانات القديمة عند التبديل. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T21:50:33Z",
+      "message": "W1 أضاف المسار المفرد لتغيير جدول موظف إلى شريحة 3، مع بقاء عمليات المجموعة والتبديل على صلاحية الشركة. كُلّف W3 بإضافة تغطية API/RLS دون تشغيل الاختبارات."
     }
   ]
 }
