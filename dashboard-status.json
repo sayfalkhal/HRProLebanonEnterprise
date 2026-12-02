@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:04:30Z",
+  "updatedAt": "2026-12-02T20:06:30Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B005",
-  "summary": "F04 وF05 code-ready؛ بدأ جرد صلاحيات الأدوار F07",
-  "next": "تثبيت عقد صغير لإدارة الأدوار والنطاقات دون إضعاف العزل الحالي",
+  "summary": "F04/F05 code-ready؛ تنفيذ إدارة أدوار الشركة جارٍ، ونطاق الفرع ينتظر قرار المالك",
+  "next": "استكمال واجهة وإجراءات أدوار الشركة؛ انتظار قرار branch-scope في Issue #24",
   "testGate": "locked",
   "phases": [
     {
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
-      "updatedAt": "2026-12-02T20:04:30Z"
+      "task": "تنفيذ API لإسناد الأدوار الثابتة على مستوى الشركة",
+      "updatedAt": "2026-12-02T20:06:30Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
-      "updatedAt": "2026-12-02T20:04:30Z"
+      "task": "واجهة إدارة عضويات وأدوار الشركة وفق العقد",
+      "updatedAt": "2026-12-02T20:06:30Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "جرد F07 وتحديد أضيق نطاق قابل للتنفيذ",
-      "updatedAt": "2026-12-02T20:04:30Z"
+      "task": "اختبارات أدوار الشركة ومنح التشغيل؛ NOT RUN",
+      "updatedAt": "2026-12-02T20:06:30Z"
     }
   ],
   "items": [
@@ -476,47 +476,49 @@
     {
       "id": "B002-F04-TITLES",
       "status": "code_ready",
-      "name": "كتالوج المسميات؛ اختبارات مكتوبة NOT RUN",
+      "name": "كتالوج المسميات؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/12"
     },
     {
       "id": "B003-F04-GRADES",
       "status": "code_ready",
-      "name": "كتالوج الدرجات؛ اختبارات مكتوبة NOT RUN",
+      "name": "كتالوج الدرجات؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/17"
     },
     {
       "id": "B004-F05-TYPES",
       "status": "code_ready",
-      "name": "كتالوج أنواع الموظفين؛ اختبارات مكتوبة NOT RUN",
+      "name": "تصنيف الموظفين؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/22"
     },
     {
       "id": "B005-W1-F07",
       "status": "in_progress",
-      "name": "جرد API الصلاحيات واقتراح عقد محدود",
+      "name": "إسناد أدوار ثابتة لعضويات الشركة القائمة",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     },
     {
       "id": "B005-W2-F07",
       "status": "in_progress",
-      "name": "جرد واجهات الإدارة وتحديد الملكية",
+      "name": "واجهة إدارة عضويات وأدوار الشركة",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     },
     {
       "id": "B005-W3-F07",
       "status": "in_progress",
-      "name": "جرد اختبارات الأمن الحالية؛ NOT RUN",
+      "name": "اختبارات أدوار الشركة؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     }
   ],
-  "blockers": [],
+  "blockers": [
+    "F07 branch-scoped authorization يحتاج قراراً معمارياً من المالك؛ Issue #24. يستمر مسار أدوار الشركة المستقل."
+  ],
   "events": [
     {
       "at": "2026-12-02",
@@ -629,6 +631,10 @@
     {
       "at": "2026-12-02T20:04:30Z",
       "message": "PR #22 دمج F05 إلى development عند 3ae59ac وأُغلق Issue #18. F05 code_ready باختبارات NOT RUN. بدأ B005/Issue #23 لجرد F07."
+    },
+    {
+      "at": "2026-12-02T20:06:30Z",
+      "message": "W1 أكد أن branch scope يغير جوهر authorization/RLS؛ فُتح Issue قرار المالك #24. أُجيز تنفيذ إدارة الأدوار الثابتة للشركة فقط الآن؛ لا تغيير في bootstrap أو role definitions."
     }
   ]
 }
