@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:26:30Z",
+  "updatedAt": "2026-12-02T20:28:30Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "idle",
-      "task": "سلّم API أدوار الشركة في PR #25؛ مراجعة المدير بانتظار UI والاختبارات",
-      "updatedAt": "2026-12-02T20:08:30Z"
+      "task": "راجع F16 backend؛ لا فجوة كود، أرسل نواقص الاختبارات إلى W3",
+      "updatedAt": "2026-12-02T20:28:30Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "إصلاح النقل داخل الوحدات بدون فروع ومعالجة 409",
-      "updatedAt": "2026-12-02T20:26:30Z"
+      "task": "إصلاح F16 unit-only و409 وحفظ وحدة مجهولة الصلاحيات",
+      "updatedAt": "2026-12-02T20:28:30Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات أدوار الشركة وإضافة منح التشغيل؛ NOT RUN",
-      "updatedAt": "2026-12-02T20:08:30Z"
+      "task": "كتابة تغطية F16 والرفض والعزل؛ NOT RUN",
+      "updatedAt": "2026-12-02T20:28:30Z"
     }
   ],
   "items": [
@@ -525,7 +525,7 @@
     {
       "id": "B006-F16-UI-FIX",
       "status": "in_progress",
-      "name": "إتاحة النقل بين الوحدات عند غياب الفروع وتحديث بعد التعارض",
+      "name": "إصلاح F16 unit-only وrefresh بعد 409؛ PR #31",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
     }
@@ -681,6 +681,10 @@
     {
       "at": "2026-12-02T20:26:30Z",
       "message": "فُتح Issue #30 لمعالجة منع النقل unit-only عند غياب الفروع وتحديث القائمة بعد 409؛ عُيّن W2 للإصلاح وW3 لتغطية الحالة؛ الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:28:30Z",
+      "message": "W1 أكد أن API النقل يعزل ويرفض الوجهات غير الصالحة ويكتب history/audit؛ الفجوات المتبقية في الاختبارات. W2/W3 يعالجان عيبين في UI واختباراتهما؛ NOT RUN."
     }
   ]
 }
