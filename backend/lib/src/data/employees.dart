@@ -58,7 +58,16 @@ final class Employees {
           grade_assignment.name_en AS grade_name_en,
           grade_assignment.name_fr AS grade_name_fr,
           grade_assignment.effective_from::text AS grade_effective_from,
-          grade_assignment.employee_version AS grade_employee_version
+          grade_assignment.employee_version AS grade_employee_version,
+          type_assignment.id::text AS employment_type_assignment_id,
+          type_assignment.employment_type_id::text AS employment_type_id,
+          type_assignment.type_code AS employment_type_code,
+          type_assignment.classification AS employment_type_classification,
+          type_assignment.name_ar AS employment_type_name_ar,
+          type_assignment.name_en AS employment_type_name_en,
+          type_assignment.name_fr AS employment_type_name_fr,
+          type_assignment.effective_from::text AS employment_type_effective_from,
+          type_assignment.employee_version AS employment_type_employee_version
           ${canReadSensitive ? ',p.payload_ciphertext' : ''}
         FROM hr.employee e
         LEFT JOIN LATERAL (
@@ -77,6 +86,14 @@ final class Employees {
             AND a.effective_from<=CURRENT_DATE
           ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
         ) grade_assignment ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT a.id,a.employment_type_id,a.type_code,a.classification,
+            a.name_ar,a.name_en,a.name_fr,a.effective_from,a.employee_version
+          FROM hr.employee_employment_type_assignment a
+          WHERE a.company_id=e.company_id AND a.employee_id=e.id
+            AND a.effective_from<=CURRENT_DATE
+          ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
+        ) type_assignment ON TRUE
         ${canReadSensitive ? 'LEFT JOIN hr.employee_private p ON p.company_id=e.company_id AND p.employee_id=e.id' : ''}
         WHERE e.company_id=CAST(@company AS uuid) AND e.archived_at IS NULL
         ORDER BY e.employee_no LIMIT 500
@@ -129,6 +146,44 @@ final class Employees {
               'name_fr': assignedGradeNameFr,
               'effective_from': assignedGradeEffectiveFrom,
               'employee_version': assignedGradeEmployeeVersion,
+            };
+      final employmentTypeAssignmentId = employee.remove(
+        'employment_type_assignment_id',
+      );
+      final assignedEmploymentTypeId = employee.remove('employment_type_id');
+      final assignedEmploymentTypeCode = employee.remove(
+        'employment_type_code',
+      );
+      final assignedClassification = employee.remove(
+        'employment_type_classification',
+      );
+      final assignedEmploymentTypeNameAr = employee.remove(
+        'employment_type_name_ar',
+      );
+      final assignedEmploymentTypeNameEn = employee.remove(
+        'employment_type_name_en',
+      );
+      final assignedEmploymentTypeNameFr = employee.remove(
+        'employment_type_name_fr',
+      );
+      final assignedEmploymentTypeEffectiveFrom = employee.remove(
+        'employment_type_effective_from',
+      );
+      final assignedEmploymentTypeEmployeeVersion = employee.remove(
+        'employment_type_employee_version',
+      );
+      employee['employment_type_assignment'] = employmentTypeAssignmentId == null
+          ? null
+          : {
+              'id': employmentTypeAssignmentId,
+              'employment_type_id': assignedEmploymentTypeId,
+              'code': assignedEmploymentTypeCode,
+              'classification': assignedClassification,
+              'name_ar': assignedEmploymentTypeNameAr,
+              'name_en': assignedEmploymentTypeNameEn,
+              'name_fr': assignedEmploymentTypeNameFr,
+              'effective_from': assignedEmploymentTypeEffectiveFrom,
+              'employee_version': assignedEmploymentTypeEmployeeVersion,
             };
       employee['personal'] = null;
       if (canReadSensitive) {
@@ -194,6 +249,8 @@ final class Employees {
     String? jobTitleEffectiveFrom,
     String? grade,
     String? gradeEffectiveFrom,
+    String? employmentType,
+    String? employmentTypeEffectiveFrom,
   }) {
     final personalDigest = cipher.fingerprint(jsonEncode(personal));
     final canonical = jsonEncode([
@@ -207,6 +264,8 @@ final class Employees {
       jobTitleEffectiveFrom,
       grade,
       gradeEffectiveFrom,
+      employmentType,
+      employmentTypeEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -288,6 +347,17 @@ final class Employees {
             employeeVersion: 1,
           );
         }
+        if (employmentType != null) {
+          await _insertEmploymentTypeAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employeeId,
+            employmentType: employmentType,
+            effectiveFrom: employmentTypeEffectiveFrom ?? hireDate,
+            employeeVersion: 1,
+          );
+        }
         record['job_title_assignment'] = await _currentJobTitleAssignment(
           tx,
           company,
@@ -298,6 +368,8 @@ final class Employees {
           company,
           employeeId,
         );
+        record['employment_type_assignment'] =
+            await _currentEmploymentTypeAssignment(tx, company, employeeId);
         await tx.execute(
           Sql.named('''
             INSERT INTO hr.employee_private(company_id,employee_id,payload_ciphertext)
@@ -322,6 +394,7 @@ final class Employees {
           'organization_unit_id',
           if (jobTitle != null) 'job_title_assignment',
           if (grade != null) 'grade_assignment',
+          if (employmentType != null) 'employment_type_assignment',
           ...personal.keys,
         ]);
         await _audit(tx, actor, company, employeeId, 'employee.created', [
@@ -331,6 +404,7 @@ final class Employees {
           'organization_unit_id',
           if (jobTitle != null) 'job_title_assignment',
           if (grade != null) 'grade_assignment',
+          if (employmentType != null) 'employment_type_assignment',
           ...personal.keys,
         ]);
         return record;
@@ -353,6 +427,8 @@ final class Employees {
     String? jobTitleEffectiveFrom,
     String? grade,
     String? gradeEffectiveFrom,
+    String? employmentType,
+    String? employmentTypeEffectiveFrom,
   }) {
     final canonical = jsonEncode([
       'employee.update',
@@ -367,6 +443,8 @@ final class Employees {
       jobTitleEffectiveFrom,
       grade,
       gradeEffectiveFrom,
+      employmentType,
+      employmentTypeEffectiveFrom,
     ]);
     return operations.apply(
       actor: actor,
@@ -478,6 +556,39 @@ final class Employees {
             'A grade is required with an effective date',
           );
         }
+        var assignEmploymentType = false;
+        if (employmentType != null) {
+          final typeDate = employmentTypeEffectiveFrom;
+          final currentType = await tx.execute(
+            Sql.named('''
+              SELECT employment_type_id::text
+              FROM hr.employee_employment_type_assignment
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND effective_from<=COALESCE(CAST(@effective AS date),CURRENT_DATE)
+              ORDER BY effective_from DESC,created_at DESC LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'effective': typeDate,
+            },
+          );
+          assignEmploymentType = currentType.isEmpty ||
+              currentType.single[0] != employmentType;
+          if (assignEmploymentType && typeDate == null) {
+            throw const FormatException(
+              'An effective date is required when changing employment type',
+            );
+          }
+          if (assignEmploymentType) {
+            changed.add('employment_type_assignment');
+          }
+        } else if (employmentTypeEffectiveFrom != null) {
+          throw const FormatException(
+            'An employment type is required with an effective date',
+          );
+        }
         for (final key in personal.keys) {
           if (oldPersonal[key] != personal[key]) changed.add(key);
         }
@@ -492,6 +603,8 @@ final class Employees {
             company,
             employee,
           );
+          previous['employment_type_assignment'] =
+              await _currentEmploymentTypeAssignment(tx, company, employee);
           return previous;
         }
         final encrypted = await cipher.encrypt(
@@ -568,6 +681,17 @@ final class Employees {
             employeeVersion: record['version'] as int,
           );
         }
+        if (assignEmploymentType) {
+          await _insertEmploymentTypeAssignment(
+            tx,
+            actor: actor,
+            company: company,
+            employee: employee,
+            employmentType: employmentType!,
+            effectiveFrom: employmentTypeEffectiveFrom!,
+            employeeVersion: record['version'] as int,
+          );
+        }
         record['job_title_assignment'] = await _currentJobTitleAssignment(
           tx,
           company,
@@ -578,6 +702,8 @@ final class Employees {
           company,
           employee,
         );
+        record['employment_type_assignment'] =
+            await _currentEmploymentTypeAssignment(tx, company, employee);
         await _history(
           tx,
           actor,
@@ -928,6 +1054,73 @@ final class Employees {
         'name_ar': gradeRecord['name_ar'],
         'name_en': gradeRecord['name_en'],
         'name_fr': gradeRecord['name_fr'],
+        'effective': effectiveFrom,
+        'version': employeeVersion,
+        'actor': actor,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> _currentEmploymentTypeAssignment(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,employment_type_id::text,type_code AS code,
+          classification,name_ar,name_en,name_fr,effective_from::text,
+          employee_version
+        FROM hr.employee_employment_type_assignment
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND effective_from<=CURRENT_DATE
+        ORDER BY effective_from DESC,created_at DESC LIMIT 1
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return rows.isEmpty ? null : rows.single.toColumnMap();
+  }
+
+  Future<void> _insertEmploymentTypeAssignment(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String employee,
+    required String employmentType,
+    required String effectiveFrom,
+    required int employeeVersion,
+  }) async {
+    final typeRows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,code,classification,name_ar,name_en,name_fr
+        FROM hr.employment_type
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employment_type AS uuid) AND archived_at IS NULL
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'employment_type': employmentType},
+    );
+    if (typeRows.isEmpty) throw const OperationConflict();
+    final typeRecord = typeRows.single.toColumnMap();
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_employment_type_assignment(
+          company_id,employee_id,employment_type_id,type_code,classification,
+          name_ar,name_en,name_fr,effective_from,employee_version,created_by)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+          CAST(@employment_type AS uuid),@code,@classification,@name_ar,@name_en,
+          @name_fr,CAST(@effective AS date),@version,CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'employment_type': employmentType,
+        'code': typeRecord['code'],
+        'classification': typeRecord['classification'],
+        'name_ar': typeRecord['name_ar'],
+        'name_en': typeRecord['name_en'],
+        'name_fr': typeRecord['name_fr'],
         'effective': effectiveFrom,
         'version': employeeVersion,
         'actor': actor,

@@ -46,6 +46,7 @@ import 'employee_profile_photo_request.dart';
 import 'organization_request.dart';
 import 'job_title_request.dart';
 import 'employee_grade_request.dart';
+import 'employment_type_request.dart';
 
 class Api {
   Api(this.store, this.passwords, this.unknownAccountHash, this.fieldCipher);
@@ -56,6 +57,7 @@ class Api {
   late final _organizationRequest = OrganizationRequest(store);
   late final _jobTitleRequest = JobTitleRequest(store);
   late final _employeeGradeRequest = EmployeeGradeRequest(store);
+  late final _employmentTypeRequest = EmploymentTypeRequest(store);
   late final _dashboardRequest = DashboardRequest(
     store,
     DashboardData(store.pool),
@@ -169,6 +171,7 @@ class Api {
               !await _organizationRequest.handle(request) &&
               !await _jobTitleRequest.handle(request) &&
               !await _employeeGradeRequest.handle(request) &&
+              !await _employmentTypeRequest.handle(request) &&
               !await _employeeDocumentRequest.handle(request) &&
               !await _payrollRequest.handle(request) &&
               !await _employeeLeaveRequest.handle(request) &&
