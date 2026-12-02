@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:17:00Z",
+  "updatedAt": "2026-12-02T19:22:00Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -69,9 +69,9 @@
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "كتابة اختبارات F04؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:17:00Z"
+      "status": "idle",
+      "task": "بانتظار اكتمال API والواجهة قبل كتابة اختبارات غير مكررة؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:22:00Z"
     }
   ],
   "items": [
@@ -489,7 +489,7 @@
     },
     {
       "id": "B002-W3-F04",
-      "status": "in_progress",
+      "status": "ready",
       "name": "اختبارات عقد المسميات والتاريخ؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
@@ -516,6 +516,10 @@
     {
       "at": "2026-12-02T19:17:00Z",
       "message": "ثُبّت عقد API لـF04 في Issue #8، وأُطلقت فروع W2 للواجهة وW3 للاختبارات في مساحات منفصلة. الاختبارات ستظل NOT RUN."
+    },
+    {
+      "at": "2026-12-02T19:22:00Z",
+      "message": "W3 أكد أن تجهيز اختبار تكاملي مستقل الآن يكرر إعداد قاعدة البيانات وAPI، فأُرجئت كتابة الاختبار إلى حين ظهور التنفيذ وقرار ملكية ملف الاختبار. لم تُشغّل اختبارات."
     }
   ]
 }
