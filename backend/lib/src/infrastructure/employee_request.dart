@@ -63,6 +63,8 @@ final class EmployeeRequest {
           jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
           grade: input.grade,
           gradeEffectiveFrom: input.gradeEffectiveFrom,
+          employmentType: input.employmentType,
+          employmentTypeEffectiveFrom: input.employmentTypeEffectiveFrom,
         );
         jsonReply(request.response, 201, {'employee': record});
         return true;
@@ -90,6 +92,8 @@ final class EmployeeRequest {
           jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
           grade: input.grade,
           gradeEffectiveFrom: input.gradeEffectiveFrom,
+          employmentType: input.employmentType,
+          employmentTypeEffectiveFrom: input.employmentTypeEffectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -192,6 +196,8 @@ final class EmployeeRequest {
       String? jobTitleEffectiveFrom,
       String? grade,
       String? gradeEffectiveFrom,
+      String? employmentType,
+      String? employmentTypeEffectiveFrom,
       Map<String, dynamic> personal,
     })
   >
@@ -259,6 +265,27 @@ final class EmployeeRequest {
     }
     if (grade == null && gradeEffectiveFrom != null) {
       throw const FormatException('A grade is required with an effective date');
+    }
+    final employmentType = optionalId('employment_type_id');
+    final rawEmploymentTypeDate = data['employment_type_effective_from'];
+    String? employmentTypeEffectiveFrom;
+    if (rawEmploymentTypeDate != null && rawEmploymentTypeDate != '') {
+      if (rawEmploymentTypeDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEmploymentTypeDate)) {
+        throw const FormatException('Invalid employment type effective date');
+      }
+      final parsedEmploymentTypeDate = DateTime.tryParse(rawEmploymentTypeDate);
+      if (parsedEmploymentTypeDate == null ||
+          parsedEmploymentTypeDate.toIso8601String().substring(0, 10) !=
+              rawEmploymentTypeDate) {
+        throw const FormatException('Invalid employment type effective date');
+      }
+      employmentTypeEffectiveFrom = rawEmploymentTypeDate;
+    }
+    if (employmentType == null && employmentTypeEffectiveFrom != null) {
+      throw const FormatException(
+        'An employment type is required with an effective date',
+      );
     }
     final parsedDate = DateTime.tryParse(hireDate);
     if (parsedDate == null ||
@@ -508,6 +535,8 @@ final class EmployeeRequest {
       jobTitleEffectiveFrom: jobTitleEffectiveFrom,
       grade: grade,
       gradeEffectiveFrom: gradeEffectiveFrom,
+      employmentType: employmentType,
+      employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
       personal: personal,
     );
   }
