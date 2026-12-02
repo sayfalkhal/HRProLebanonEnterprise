@@ -116,6 +116,7 @@ GRANT EXECUTE ON FUNCTION hr.lock_authorized_employee(uuid,uuid,text[]) TO hrpro
 GRANT EXECUTE ON FUNCTION hr.attendance_branch_access(uuid,uuid,text) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_branch_write_access(uuid,uuid,text) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_branch_read_access(uuid,uuid) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.attendance_branch_is_active(uuid,uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_employee_has_access(uuid,uuid,text) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_employee_write_access(uuid,uuid,text) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_device_has_access(uuid,uuid,text) TO hrpro_api;

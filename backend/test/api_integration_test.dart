@@ -14206,6 +14206,167 @@ void main() {
               },
             );
             expect(deniedNightWindowWrite.status, 403);
+            final archivedBranch = await call(
+              'DELETE',
+              '$companyPath/branches/$branchA',
+              token: managerToken,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': '49560000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(archivedBranch.status, 200,
+                reason: '${archivedBranch.body}');
+            final managerDeviceHistory = await call(
+              'GET',
+              '$attendancePath/devices',
+              token: managerToken,
+            );
+            expect(managerDeviceHistory.status, 200);
+            final archivedBranchDevice =
+                (managerDeviceHistory.body['devices'] as List)
+                    .cast<Map<String, dynamic>>()
+                    .singleWhere((device) => device['id'] == deviceId);
+            expect(archivedBranchDevice['branch_id'], branchA);
+            expect(archivedBranchDevice['branch_code'],
+                'AA${suffix.substring(0, 8).toUpperCase()}');
+            final deviceCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)'),
+              parameters: {'company': company, 'branch': branchA},
+            );
+            final punchCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final logCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final mappingCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_employee_mapping WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final auditCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action IN ('attendance.device_registered',
+                    'attendance.device_employee_mapped',
+                    'attendance.device_import_completed')
+              '''),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final branchArchivedImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: deviceImportBody,
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(branchArchivedImport.status, 403);
+            expect(branchArchivedImport.body['error'], 'forbidden');
+            final archivedBranchMapping = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/mappings',
+              token: managerToken,
+              body: {
+                'external_user_code': 'ARCHIVED-BRANCH-$suffix',
+                'employee_id': employeeA,
+              },
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000005',
+              },
+            );
+            expect(archivedBranchMapping.status, 409,
+                reason: '${archivedBranchMapping.body}');
+            expect(archivedBranchMapping.body['error'], 'attendance_conflict');
+            final companyArchivedDeviceCreate = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic rejected archived-branch device',
+                'manufacturer': 'generic',
+                'model': 'Archived branch fixture',
+                'serial_number': 'ARCHIVED-$suffix',
+                'branch_id': branchA,
+              },
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(companyArchivedDeviceCreate.status, 409,
+                reason: '${companyArchivedDeviceCreate.body}');
+            expect(companyArchivedDeviceCreate.body['error'], 'attendance_conflict');
+            final companyArchivedDeviceImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: managerToken,
+              body: deviceImportBody,
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000004',
+              },
+            );
+            expect(companyArchivedDeviceImport.status, 409,
+                reason: '${companyArchivedDeviceImport.body}');
+            expect(companyArchivedDeviceImport.body['error'], 'attendance_conflict');
+            final deviceCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)'),
+              parameters: {'company': company, 'branch': branchA},
+            );
+            expect(deviceCountAfterArchivedMutations.single.first,
+                deviceCountBeforeArchivedMutations.single.first);
+            final punchCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(punchCountAfterArchivedMutations.single.first,
+                punchCountBeforeArchivedMutations.single.first);
+            final logCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(logCountAfterArchivedMutations.single.first,
+                logCountBeforeArchivedMutations.single.first);
+            final mappingCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_employee_mapping WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(mappingCountAfterArchivedMutations.single.first,
+                mappingCountBeforeArchivedMutations.single.first);
+            final auditCountAfterArchivedMutations = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action IN ('attendance.device_registered',
+                    'attendance.device_employee_mapped',
+                    'attendance.device_import_completed')
+              '''),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(auditCountAfterArchivedMutations.single.first,
+                auditCountBeforeArchivedMutations.single.first);
+            final archivedMutationReceipts = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND operation_id IN (
+                    CAST(@branch_import AS uuid),CAST(@mapping AS uuid),
+                    CAST(@company_create AS uuid),CAST(@company_import AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch_import': '49560000-0000-4000-a000-000000000002',
+                'mapping': '49560000-0000-4000-a000-000000000005',
+                'company_create': '49560000-0000-4000-a000-000000000003',
+                'company_import': '49560000-0000-4000-a000-000000000004',
+              },
+            );
+            expect(archivedMutationReceipts.single.first, 0);
             await owner.execute(
               Sql.named('UPDATE hr.app_user SET disabled_at=clock_timestamp() WHERE id=CAST(@actor AS uuid)'),
               parameters: {'actor': branchActor},
@@ -15365,6 +15526,9 @@ void main() {
             );
 
             final createdIds = <String>[];
+            String? managedTitleId;
+            String? managedGradeId;
+            String? managedEmploymentTypeId;
             Future<String> createEmployee({
               required String employeeNo,
               String? branch,
@@ -15415,6 +15579,102 @@ void main() {
                 employeeNo: employeeNoNull,
                 name: 'Company Scope Only',
                 operation: '49400000-0000-4000-a000-000000000003',
+              );
+              final compensationEmployeeB = await createEmployee(
+                employeeNo: 'BC${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch compensation target',
+                operation: '49400000-0000-4000-a000-000000000004',
+              );
+              final promotionEmployeeB = await createEmployee(
+                employeeNo: 'BP${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch promotion target',
+                operation: '49400000-0000-4000-a000-000000000005',
+              );
+              final contractEmployeeB = await createEmployee(
+                employeeNo: 'BK${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch contract target',
+                operation: '49400000-0000-4000-a000-000000000006',
+              );
+              final contractApprovalEmployeeB = await createEmployee(
+                employeeNo: 'BV${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch contract approval target',
+                operation: '49400000-0000-4000-a000-000000000012',
+              );
+              final contractApprovalEmployeeA = await createEmployee(
+                employeeNo: 'VA${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchA,
+                name: 'Branch contract read-only target',
+                operation: '49400000-0000-4000-a000-000000000013',
+              );
+              final documentEmployeeB = await createEmployee(
+                employeeNo: 'BD${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch document target',
+                operation: '49400000-0000-4000-a000-000000000007',
+              );
+              final leaveEmployeeB = await createEmployee(
+                employeeNo: 'BL${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch leave target',
+                operation: '49400000-0000-4000-a000-000000000008',
+              );
+              final loanEmployeeB = await createEmployee(
+                employeeNo: 'BN${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch loan target',
+                operation: '49400000-0000-4000-a000-000000000009',
+              );
+              final assetEmployeeB = await createEmployee(
+                employeeNo: 'BA${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch asset target',
+                operation: '49400000-0000-4000-a000-00000000000a',
+              );
+              final performanceEmployeeB = await createEmployee(
+                employeeNo: 'BF${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch review target',
+                operation: '49400000-0000-4000-a000-00000000000b',
+              );
+              final trainingEmployeeB = await createEmployee(
+                employeeNo: 'BT${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch training target',
+                operation: '49400000-0000-4000-a000-00000000000c',
+              );
+              final disciplineEmployeeB = await createEmployee(
+                employeeNo: 'BX${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch discipline target',
+                operation: '49400000-0000-4000-a000-00000000000d',
+              );
+              final photoEmployeeB = await createEmployee(
+                employeeNo: 'BH${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch photo target',
+                operation: '49400000-0000-4000-a000-00000000000e',
+              );
+              final titleEmployeeB = await createEmployee(
+                employeeNo: 'BJ${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch title target',
+                operation: '49400000-0000-4000-a000-00000000000f',
+              );
+              final gradeEmployeeB = await createEmployee(
+                employeeNo: 'BG${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch grade target',
+                operation: '49400000-0000-4000-a000-000000000010',
+              );
+              final employmentEmployeeB = await createEmployee(
+                employeeNo: 'BE${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch type target',
+                operation: '49400000-0000-4000-a000-000000000011',
               );
               final hiddenSchedulePayload = await cipher.encrypt(
                 {
@@ -15581,6 +15841,465 @@ void main() {
                 );
                 expect(companyCatalogRead.status, 200);
               }
+              final managedTitle = await call(
+                'POST',
+                '$companyPath/job-titles',
+                token: managerToken,
+                body: {
+                  'code': 'W3T${suffix.substring(0, 8).toUpperCase()}',
+                  'name_ar': 'عنوان فرع اصطناعي',
+                  'name_en': 'Synthetic branch title',
+                  'name_fr': 'Titre de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(managedTitle.status, 201);
+              managedTitleId = managedTitle.body['job_title']['id'] as String;
+              final managedGrade = await call(
+                'POST',
+                '$companyPath/grades',
+                token: managerToken,
+                body: {
+                  'code': 'W3G${suffix.substring(0, 8).toUpperCase()}',
+                  'name_ar': 'درجة فرع اصطناعية',
+                  'name_en': 'Synthetic branch grade',
+                  'name_fr': 'Niveau de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(managedGrade.status, 201);
+              managedGradeId = managedGrade.body['grade']['id'] as String;
+              final managedEmploymentType = await call(
+                'POST',
+                '$companyPath/employment-types',
+                token: managerToken,
+                body: {
+                  'code': 'W3E${suffix.substring(0, 8).toUpperCase()}',
+                  'classification': 'full_time',
+                  'name_ar': 'نوع دوام فرعي اصطناعي',
+                  'name_en': 'Synthetic branch employment type',
+                  'name_fr': 'Type d’emploi de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(managedEmploymentType.status, 201);
+              managedEmploymentTypeId =
+                  managedEmploymentType.body['employment_type']['id'] as String;
+              Future<dynamic> assignMetadata({
+                required String employee,
+                required String route,
+                required String field,
+                required String value,
+                required String operation,
+              }) => call(
+                'POST',
+                '$companyPath/employees/$employee/$route',
+                token: branchToken,
+                body: {field: value, 'effective_from': '2035-01-01'},
+                headers: {'if-match': '1', 'x-operation-id': operation},
+              );
+              final titleAssignment = await assignMetadata(
+                employee: titleEmployeeB,
+                route: 'job-titles',
+                field: 'job_title_id',
+                value: managedTitleId!,
+                operation: '49610000-0000-4000-a000-000000000001',
+              );
+              expect(titleAssignment.status, 201, reason: '${titleAssignment.body}');
+              final gradeAssignment = await assignMetadata(
+                employee: gradeEmployeeB,
+                route: 'grades',
+                field: 'grade_id',
+                value: managedGradeId!,
+                operation: '49610000-0000-4000-a000-000000000002',
+              );
+              expect(gradeAssignment.status, 201, reason: '${gradeAssignment.body}');
+              final employmentAssignment = await assignMetadata(
+                employee: employmentEmployeeB,
+                route: 'employment-types',
+                field: 'employment_type_id',
+                value: managedEmploymentTypeId!,
+                operation: '49610000-0000-4000-a000-000000000003',
+              );
+              expect(employmentAssignment.status, 201,
+                  reason: '${employmentAssignment.body}');
+              for (final (route, employee, field, expectedId) in [
+                ('job-titles', titleEmployeeB, 'job_title_id', managedTitleId!),
+                ('grades', gradeEmployeeB, 'grade_id', managedGradeId!),
+                ('employment-types', employmentEmployeeB,
+                    'employment_type_id', managedEmploymentTypeId!),
+              ]) {
+                final history = await call(
+                  'GET',
+                  '$companyPath/employees/$employee/$route',
+                  token: branchToken,
+                );
+                expect(history.status, 200);
+                expect(history.body['assignments'], hasLength(1));
+                expect(history.body['assignments'].single[field], expectedId);
+              }
+              for (final (route, field, catalogId, operation) in [
+                ('job-titles', 'job_title_id', managedTitleId!,
+                    '49620000-0000-4000-a000-000000000001'),
+                ('grades', 'grade_id', managedGradeId!,
+                    '49620000-0000-4000-a000-000000000002'),
+                ('employment-types', 'employment_type_id', managedEmploymentTypeId!,
+                    '49620000-0000-4000-a000-000000000003'),
+              ]) {
+                final deniedAssignment = await assignMetadata(
+                  employee: employeeA,
+                  route: route,
+                  field: field,
+                  value: catalogId,
+                  operation: operation,
+                );
+                expect(deniedAssignment.status, 403,
+                    reason: '${deniedAssignment.body}');
+              }
+              var directGradeInsertDenied = false;
+              try {
+                await runtime.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                    parameters: {'actor': branchActor},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.employee_grade_assignment(
+                        id,company_id,employee_id,grade_id,grade_code,name_ar,
+                        name_en,name_fr,effective_from,employee_version,created_by)
+                      VALUES('49620000-0000-4000-a000-000000000004',
+                        CAST(@company AS uuid),CAST(@employee AS uuid),
+                        CAST(@grade AS uuid),@code,@name_ar,@name_en,@name_fr,
+                        DATE '2035-01-01',1,CAST(@actor AS uuid))
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'employee': employeeA,
+                      'grade': managedGradeId!,
+                      'code': managedGrade.body['grade']['code'],
+                      'name_ar': managedGrade.body['grade']['name_ar'],
+                      'name_en': managedGrade.body['grade']['name_en'],
+                      'name_fr': managedGrade.body['grade']['name_fr'],
+                      'actor': branchActor,
+                    },
+                  );
+                });
+              } on ServerException catch (error) {
+                expect(error.code, '42501');
+                directGradeInsertDenied = true;
+              }
+              expect(directGradeInsertDenied, isTrue);
+              Future<dynamic> branchWrite({
+                required String actorToken,
+                required String method,
+                required String employee,
+                required String route,
+                required Map<String, dynamic> body,
+                required String operation,
+              }) => call(
+                method,
+                '$companyPath/employees/$employee/$route',
+                token: actorToken,
+                body: body,
+                headers: {'if-match': '1', 'x-operation-id': operation},
+              );
+              const scopedSalary = {
+                'pay_basis': 'monthly',
+                'base_lbp': 150000000,
+                'base_usd': 300,
+                'transport_basis': 'monthly',
+                'transport_lbp': 0,
+                'transport_usd': 25,
+                'food_basis': 'monthly',
+                'food_lbp': 0,
+                'food_usd': 0,
+                'housing_basis': 'monthly',
+                'housing_lbp': 0,
+                'housing_usd': 0,
+                'responsibility_basis': 'monthly',
+                'responsibility_lbp': 0,
+                'responsibility_usd': 0,
+              };
+              const scopedCompensationBody = {
+                'effective_from': '2035-01-01',
+                'salary': scopedSalary,
+              };
+              const scopedPromotionBody = {
+                'effective_from': '2026-01-01',
+                'new_title': 'Synthetic branch promotion',
+                'reason': 'Synthetic branch-scoped promotion',
+              };
+              const scopedContractDetails = {
+                'position_title': 'Synthetic branch role',
+                'work_location': 'Beirut test office',
+                'salary_amount': '2500.00',
+                'salary_currency': 'USD',
+                'pay_frequency': 'monthly',
+                'allowances': <Map<String, String>>[],
+                'work_hours_per_week': 40,
+                'annual_leave_days': 15,
+                'work_schedule': 'Synthetic Monday-Friday schedule',
+                'terms': 'Synthetic confidential branch terms',
+                'additional_clauses': '',
+                'signed': false,
+              };
+              final scopedDocumentBody = {
+                'file_name': 'branch-synthetic.pdf',
+                'content_type': 'application/pdf',
+                'document_type': 'other',
+                'content_base64': base64Encode(
+                  utf8.encode('%PDF-1.4\nSynthetic branch document\n'),
+                ),
+              };
+              const scopedLeaveBody = {
+                'leave_type': 'annual',
+                'starts_on': '2035-02-01',
+                'ends_on': '2035-02-02',
+                'details': {'note': 'Synthetic branch leave'},
+              };
+              const scopedLoanBody = {
+                'loan_type': 'advance',
+                'currency': 'LBP',
+                'principal': '100.00',
+                'installment_count': 2,
+                'first_due_on': '2035-03-31',
+                'purpose': 'Synthetic branch loan',
+              };
+              const scopedAssetBody = {
+                'asset_type': 'equipment',
+                'assigned_on': '2035-04-01',
+                'details': {
+                  'name': 'Synthetic branch laptop',
+                  'asset_tag': 'BRANCH-ASSET-01',
+                  'serial_number': 'BRANCH-SERIAL-01',
+                  'model': 'Synthetic model',
+                  'note': 'Synthetic handover note',
+                },
+              };
+              const scopedPerformanceBody = {
+                'review_period': 'quarterly',
+                'period_start': '2035-04-01',
+                'period_end': '2035-06-30',
+                'overall_rating': 4,
+                'details': {
+                  'summary': 'Synthetic branch review',
+                  'strengths': 'Synthetic teamwork',
+                  'development_areas': 'Synthetic planning',
+                  'next_goals': 'Synthetic quarterly goal',
+                  'employee_comments': 'Synthetic review response',
+                },
+              };
+              const scopedTrainingBody = {
+                'training_type': 'internal',
+                'status': 'planned',
+                'starts_on': '2035-05-01',
+                'ends_on': '2035-05-02',
+                'duration_hours': 8,
+                'details': {
+                  'course_name': 'Synthetic branch training',
+                  'provider': 'Synthetic Training Office',
+                  'instructor': 'Synthetic Instructor',
+                  'certificate_reference': 'BRANCH-CERT-01',
+                  'result': 'Synthetic pass',
+                  'note': 'Synthetic course note',
+                },
+              };
+              const scopedDisciplinaryBody = {
+                'record_type': 'other',
+                'recorded_on': '2035-06-01',
+                'details': {
+                  'summary': 'Synthetic branch disciplinary record',
+                  'employee_response': 'Synthetic employee response',
+                  'management_notes': 'Synthetic management note',
+                  'action_recorded': 'Synthetic follow-up',
+                  'case_reference': 'BRANCH-CASE-01',
+                },
+              };
+              const scopedPhotoBody = {
+                'photo_version': 0,
+                'content_type': 'image/jpeg',
+                'content_base64': '/9j/U1lOVEj/2Q==',
+              };
+              final branchMutations = <({
+                String route,
+                String method,
+                String employee,
+                Map<String, dynamic> body,
+              })>[
+                (route: 'compensation', method: 'POST', employee: compensationEmployeeB,
+                  body: scopedCompensationBody),
+                (route: 'promotions', method: 'POST', employee: promotionEmployeeB,
+                  body: scopedPromotionBody),
+                (route: 'contracts', method: 'POST', employee: contractEmployeeB,
+                  body: {'contract_type': 'fixed_term', 'starts_on': '2035-01-01',
+                    'ends_on': '2035-12-31', 'details': scopedContractDetails}),
+                (route: 'documents', method: 'POST', employee: documentEmployeeB,
+                  body: scopedDocumentBody),
+                (route: 'leaves', method: 'POST', employee: leaveEmployeeB,
+                  body: scopedLeaveBody),
+                (route: 'loans', method: 'POST', employee: loanEmployeeB,
+                  body: scopedLoanBody),
+                (route: 'assets', method: 'POST', employee: assetEmployeeB,
+                  body: scopedAssetBody),
+                (route: 'performance', method: 'POST', employee: performanceEmployeeB,
+                  body: scopedPerformanceBody),
+                (route: 'training', method: 'POST', employee: trainingEmployeeB,
+                  body: scopedTrainingBody),
+                (route: 'disciplinary', method: 'POST', employee: disciplineEmployeeB,
+                  body: scopedDisciplinaryBody),
+                (route: 'photo', method: 'PUT', employee: photoEmployeeB,
+                  body: scopedPhotoBody),
+              ];
+              for (final (index, mutation) in branchMutations.indexed) {
+                final created = await branchWrite(
+                  actorToken: branchToken,
+                  method: mutation.method,
+                  employee: mutation.employee,
+                  route: mutation.route,
+                  body: mutation.body,
+                  operation: '49630000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+                );
+                expect(created.status, anyOf(200, 201),
+                    reason: '${mutation.route}: ${created.body}');
+                final denied = await branchWrite(
+                  actorToken: branchToken,
+                  method: mutation.method,
+                  employee: employeeA,
+                  route: mutation.route,
+                  body: mutation.body,
+                  operation: '49640000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+                );
+                expect(denied.status, 403,
+                    reason: '${mutation.route}: ${denied.body}');
+              }
+              final branchAScheduleDenied = await call(
+                'POST',
+                schedulePathA,
+                token: branchToken,
+                body: {
+                  'name': 'Synthetic denied branch A schedule',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'effective_from': '2032-01-01',
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49640000-0000-4000-a000-000000000012',
+                },
+              );
+              expect(branchAScheduleDenied.status, 403);
+              final approvalContract = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeB/contracts',
+                token: managerToken,
+                body: {
+                  'contract_type': 'fixed_term',
+                  'starts_on': '2035-01-01',
+                  'ends_on': '2035-12-31',
+                  'details': scopedContractDetails,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(approvalContract.status, 201,
+                  reason: '${approvalContract.body}');
+              final approvalContractId =
+                  approvalContract.body['contract']['id'] as String;
+              final approvalPath =
+                  '$companyPath/employees/$contractApprovalEmployeeB/contracts/$approvalContractId/approvals';
+              final submittedApproval = await call(
+                'POST',
+                approvalPath,
+                token: managerToken,
+                body: {'decision': 'submit'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(submittedApproval.status, 201);
+              final missingApprovalPermission = await call(
+                'POST',
+                approvalPath,
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(missingApprovalPermission.status, 403);
+              final branchAApprovalContract = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts',
+                token: managerToken,
+                body: {
+                  'contract_type': 'fixed_term',
+                  'starts_on': '2035-01-01',
+                  'ends_on': '2035-12-31',
+                  'details': scopedContractDetails,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000006',
+                },
+              );
+              expect(branchAApprovalContract.status, 201);
+              final branchAApprovalId =
+                  branchAApprovalContract.body['contract']['id'] as String;
+              final branchASubmission = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts/$branchAApprovalId/approvals',
+                token: managerToken,
+                body: {'decision': 'submit'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000007',
+                },
+              );
+              expect(branchASubmission.status, 201);
+              final branchADeniedApproval = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts/$branchAApprovalId/approvals',
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(branchADeniedApproval.status, 403);
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.contract.approve')
+                '''),
+                parameters: {'company': company, 'role': managerBRole},
+              );
+              final scopedApproval = await call(
+                'POST',
+                approvalPath,
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000005',
+                },
+              );
+              expect(scopedApproval.status, 200,
+                  reason: '${scopedApproval.body}');
               final visibleScheduleHistory = await call(
                 'GET',
                 schedulePathB,
@@ -16202,8 +16921,32 @@ void main() {
               await owner.runTx((tx) async {
                 for (final employeeId in createdIds) {
                   for (final table in [
-                    'employee_private_index',
+                    'employee_disciplinary_history',
+                    'employee_disciplinary_record',
+                    'employee_promotion',
                     'employee_work_schedule_change',
+                    'employee_training_history',
+                    'employee_training_record',
+                    'employee_profile_photo',
+                    'employee_performance_history',
+                    'employee_performance_review',
+                    'employee_asset_history',
+                    'employee_asset',
+                    'employee_loan_history',
+                    'employee_loan',
+                    'employee_document_history',
+                    'employee_document',
+                    'employee_leave_history',
+                    'employee_leave',
+                    'employee_job_title_assignment',
+                    'employee_grade_assignment',
+                    'employee_employment_type_assignment',
+                    'employee_contract_revision',
+                    'employee_contract_approval_event',
+                    'employee_contract_history',
+                    'employee_contract',
+                    'employee_compensation',
+                    'employee_private_index',
                     'employee_history',
                     'employee_private',
                   ]) {
@@ -16220,6 +16963,34 @@ void main() {
                     Sql.named('DELETE FROM hr.employee WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)'),
                     parameters: {'company': company, 'employee': employeeId},
                   );
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)'),
+                    parameters: {'company': company, 'employee': employeeId},
+                  );
+                }
+                for (final catalog in [
+                  (table: 'job_title', id: managedTitleId),
+                  (table: 'employee_grade', id: managedGradeId),
+                  (table: 'employment_type', id: managedEmploymentTypeId),
+                ]) {
+                  if (catalog.id != null) {
+                    await tx.execute(
+                      Sql.named('DELETE FROM hr.${catalog.table} WHERE id=CAST(@id AS uuid)'),
+                      parameters: {'id': catalog.id},
+                    );
+                  }
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.operation_receipt
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND operation_id::text LIKE '49400000-%'
+                       OR company_id=CAST(@company AS uuid)
+                      AND operation_id::text LIKE '496%'
+                  '''),
+                  parameters: {'company': company},
+                );
+                for (final employeeId in createdIds) {
                   await tx.execute(
                     Sql.named('DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)'),
                     parameters: {'company': company, 'employee': employeeId},
