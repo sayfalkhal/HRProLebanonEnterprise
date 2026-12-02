@@ -10,6 +10,7 @@ Native Windows desktop HR system for Lebanon.
 - [AGENTS.md — mandatory developer rules](AGENTS.md)
 - [Development plan v1.1 — phases, roles, test policy and acceptance](docs/DEVELOPMENT_PLAN.md)
 - [Project baseline — code inventory and evidence limits](docs/PROJECT_BASELINE.md)
+- [Manager protocol — continuous work, owner decision requests and instruction sync](docs/MANAGER_PROTOCOL.md)
 
 The owner-approved reference supersedes the historical execution schedule. Do not use historical percentages as release evidence. Existing source code and old documentation are preserved. No tests may run until all six main development phases are completed and the project owner explicitly authorizes the final testing cycle. Prepare the testing environment only then, together with the owner. No automatic testing.
 
