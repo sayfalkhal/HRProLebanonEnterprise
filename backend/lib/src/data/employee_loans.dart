@@ -20,7 +20,7 @@ final class EmployeeLoans {
     required String employee,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,loan_type,currency,status,version,created_at::text,
@@ -67,6 +67,8 @@ final class EmployeeLoans {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.loan.request',
       employee,
@@ -79,7 +81,7 @@ final class EmployeeLoans {
       cipher.fingerprint(purpose),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
           SELECT id FROM hr.employee
@@ -180,6 +182,8 @@ final class EmployeeLoans {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.loan.status',
       employee,
@@ -188,7 +192,7 @@ final class EmployeeLoans {
       status,
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT loan_type,currency,status,version,created_at::text,payload_ciphertext
@@ -268,6 +272,8 @@ final class EmployeeLoans {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.loan.payment',
       employee,
@@ -279,7 +285,7 @@ final class EmployeeLoans {
       cipher.fingerprint(reference),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT loan_type,currency,status,version,created_at::text,payload_ciphertext
@@ -388,7 +394,7 @@ final class EmployeeLoans {
     required String loan,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT action,version,occurred_at::text,payload_ciphertext
@@ -495,12 +501,16 @@ final class EmployeeLoans {
     );
   }
 
-  Future<void> _requireSensitive(Session tx, String company) async {
+  Future<void> _requireSensitive(
+    Session tx,
+    String company, [
+    String? employee,
+  ]) async {
     final rows = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
+      Sql.named(employee == null
+          ? "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"
+          : "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')"),
+      parameters: {'company': company, if (employee != null) 'employee': employee},
     );
     if (rows.single[0] != true) throw const OperationDenied();
   }

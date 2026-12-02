@@ -24,14 +24,23 @@ final class Branches {
       Sql.named("""
       SELECT hr.can_access(CAST(@company AS uuid),'branch.read')
         OR hr.can_access(CAST(@company AS uuid),'branch.manage') AS can_view,
-      hr.can_access(CAST(@company AS uuid),'branch.manage') AS can_manage
+      hr.can_access(CAST(@company AS uuid),'branch.manage') AS can_manage,
+      EXISTS (SELECT 1 FROM hr.branch b
+        WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+          AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.read')
+            OR hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.manage')))
+        AS can_view_branch
     """),
       parameters: {'company': company},
     );
-    if (allowed.single[0] != true) throw const OperationDenied();
+    if (allowed.single[0] != true && allowed.single[2] != true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(
       Sql.named('''
       SELECT $_fields FROM hr.branch WHERE company_id=CAST(@company AS uuid)
+        AND (hr.can_access_branch(CAST(@company AS uuid),id,'branch.read')
+          OR hr.can_access_branch(CAST(@company AS uuid),id,'branch.manage'))
         ORDER BY archived_at IS NOT NULL,code
     '''),
       parameters: {'company': company},
