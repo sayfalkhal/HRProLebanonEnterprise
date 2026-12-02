@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:31:06Z",
+  "updatedAt": "2026-12-02T21:34:07Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
   "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 جاري توسيع authorization إلى directory وemployee operations",
-  "next": "إكمال 092 وحقول صلاحيات إنشاء الموظف لكل فرع؛ ربطها بواجهة الصفوف دون توسيع company flags",
+  "next": "إكمال branch-scoped APIs لسجلات الموظف المفردة؛ إبقاء الجداول متعددة الموظفين و payroll/export على صلاحية الشركة حتى إثبات كامل النطاق",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review updated PR #44 UI and corrected PR #45 migration; ruleset prerequisite waived by owner",
-      "updatedAt": "2026-12-02T21:31:06Z"
+      "task": "Review slice-2 integration into batch/B008; manage slice-3 contracts and tests NOT RUN",
+      "updatedAt": "2026-12-02T21:34:07Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #45 branch directory/API migration corrected; slice-3 child table inventory, implementation awaits slice-2 review",
-      "updatedAt": "2026-12-02T21:31:06Z"
+      "task": "Implement slice-3 branch RLS and receipt scopes for single-employee child records; skip multi-employee/bulk/payroll/export",
+      "updatedAt": "2026-12-02T21:34:07Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #44 capability follow-up 8410e12 committed; awaiting manager review",
-      "updatedAt": "2026-12-02T21:31:06Z"
+      "task": "Read-only inventory of child screens and HostClient source-branch scope requirements; await W1 contract",
+      "updatedAt": "2026-12-02T21:34:07Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write slice-2 employee scope, transfer, receipt and RLS tests; NOT RUN",
-      "updatedAt": "2026-12-02T21:31:06Z"
+      "task": "Write slice-2 employee scope/RLS API tests and PR #44 widget coverage; NOT RUN",
+      "updatedAt": "2026-12-02T21:34:07Z"
     }
   ],
   "items": [
@@ -566,15 +566,15 @@
     },
     {
       "id": "B008-W1-F07-CORE",
-      "status": "in_progress",
-      "name": "شريحة 091 لجداول وصلاحيات تعيين الأدوار مدمجة بعد مراجعة M؛ W1 يكتب 092–095",
+      "status": "code_ready",
+      "name": "Migrations 091/092 and branch role/employee directory APIs merged into batch/B008; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/39"
     },
     {
       "id": "B008-W2-F07-ACCESS-UI",
-      "status": "in_progress",
-      "name": "واجهة أدوار الفروع مدمجة في B008؛ اختبارات W3 ومراجعة التسليم ما زالت معلقة، NOT RUN",
+      "status": "code_ready",
+      "name": "Branch role and employee directory capability UI merged into batch/B008; widget coverage in progress, NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/40"
     },
@@ -587,23 +587,30 @@
     },
     {
       "id": "B008-W2-F07-UI-AUDIT",
-      "status": "in_progress",
-      "name": "PR #44 updated with per-branch create/manage/sensitive capability handling (8410e12); manager review pending",
+      "status": "code_ready",
+      "name": "PR #44 employee directory branch capabilities merged into batch/B008 at 514d306; downstream child-screen inventory started",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/44"
     },
     {
       "id": "B008-W1-F07-IDEMPOTENCY",
-      "status": "in_progress",
-      "name": "PR #45 slice 2 adds scope_branch_ids, replay authorization and source/destination checks; manager review pending, tests NOT RUN",
+      "status": "code_ready",
+      "name": "Slice-2 multi-branch receipt authorization and employee source/destination checks merged with PR #45; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/45"
     },
     {
       "id": "B008-W3-F07-RECEIPTS",
       "status": "in_progress",
-      "name": "W3 يكتب scope receipts وعزل directory/transfer tests؛ NOT RUN",
+      "name": "Extend API/RLS tests for slice 2 and widget coverage for PR #44; tests NOT RUN",
       "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W1-F07-CHILD-SCOPE",
+      "status": "in_progress",
+      "name": "Branch RLS/API/receipt scopes for single-employee child records; tests NOT RUN",
+      "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
@@ -844,6 +851,10 @@
     {
       "at": "2026-12-02T21:31:06Z",
       "message": "المالك ألغى شرط ruleset الخالي وأكد Luna 6 High. W2 حدّث PR #44 عند 8410e12؛ W1 صحح قوس migration في PR #45 بعد المراجعة الساكنة. الاختبارات لم تُشغّل."
+    },
+    {
+      "at": "2026-12-02T21:34:07Z",
+      "message": "دُمج PR #45 عند 3cddb84 وPR #44 عند 514d306 في batch/B008 بعد مراجعة ساكنة. بدأ W1 شريحة سجلات الموظف المفردة؛ W2 يجرد واجهات الشريحة؛ W3 يكتب اختبارات API/widget دون تشغيلها."
     }
   ]
 }
