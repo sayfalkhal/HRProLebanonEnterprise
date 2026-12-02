@@ -154,6 +154,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The code is in use or the branch has changed. Refresh and try again.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'This branch has active employees assigned. Reassign them before archiving the branch.';
+
+  @override
   String get addCompany => 'Create company';
 
   @override
@@ -266,6 +270,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get organizationConflict =>
       'The code is already used, the parent changed, or active child units need attention. Refresh and try again.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'This unit has active employees assigned. Reassign them before archiving the unit.';
 
   @override
   String get dailyOvertimeMinimum => 'Minimum daily overtime';

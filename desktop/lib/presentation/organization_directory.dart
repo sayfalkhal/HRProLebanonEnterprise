@@ -7,6 +7,10 @@ import '../data/host_client.dart';
 import '../l10n/generated/app_localizations.dart';
 
 String organizationError(AppLocalizations s, Object error) => switch (error) {
+  HostError(
+    reason: ApiFailure.conflict,
+    code: 'organization_unit_has_active_employees',
+  ) => s.organizationUnitHasActiveEmployees,
   HostError(reason: ApiFailure.conflict) => s.organizationConflict,
   HostError(reason: ApiFailure.forbidden) => s.accessDenied,
   HostError(reason: ApiFailure.unauthorized) => s.sessionExpired,

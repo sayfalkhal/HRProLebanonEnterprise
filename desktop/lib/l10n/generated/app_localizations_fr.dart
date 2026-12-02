@@ -157,6 +157,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le code est déjà utilisé ou la succursale a changé. Actualisez puis réessayez.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'Cette succursale a encore des employés actifs affectés. Réaffectez-les avant de l’archiver.';
+
+  @override
   String get addCompany => 'Créer une société';
 
   @override
@@ -270,6 +274,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get organizationConflict =>
       'Le code existe, le parent a changé ou des unités enfants sont actives. Actualisez puis réessayez.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'Cette unité organisationnelle a encore des employés actifs affectés. Réaffectez-les avant de l’archiver.';
 
   @override
   String get dailyOvertimeMinimum =>
