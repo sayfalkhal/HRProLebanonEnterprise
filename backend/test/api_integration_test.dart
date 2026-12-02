@@ -12792,6 +12792,500 @@ void main() {
           },
         );
       });
+
+      group('company-scoped member roles', () {
+        test(
+          'lists, assigns, audits and protects fixed company roles',
+          () async {
+            final login = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            final token = login.body['token'] as String;
+            final companyPath = '/v1/companies/$firstId';
+            final rolesPath = '$companyPath/roles';
+            final membersPath = '$companyPath/members';
+            final otherCompany = (await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            )).single.first as String;
+            final crossCompanyName = 'role_target_$suffix';
+            final crossCompanyHash = await Passwords().hash(secret);
+            final crossCompanyUserId = await owner.runTx((tx) async {
+              final inserted = await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@name,@hash) RETURNING id::text
+                '''),
+                parameters: {
+                  'name': crossCompanyName,
+                  'hash': crossCompanyHash,
+                },
+              );
+              final member = inserted.single[0] as String;
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@user AS uuid))
+                '''),
+                parameters: {'company': otherCompany, 'user': member},
+              );
+              return member;
+            });
+            const deniedWriteOp = '49000000-0000-4000-a000-000000000001';
+            const targetAdminOp = '49000000-0000-4000-a000-000000000002';
+            const targetAdminReplayOp =
+                '49000000-0000-4000-a000-000000000002';
+            const staleTargetOp = '49000000-0000-4000-a000-000000000004';
+            const invalidRoleOp = '49000000-0000-4000-a000-000000000005';
+            const removeLastAdminOp = '49000000-0000-4000-a000-000000000006';
+            const managerAdminOp = '49000000-0000-4000-a000-000000000007';
+            const restoreTargetOp = '49000000-0000-4000-a000-000000000008';
+            const removeManagerAdminOp =
+                '49000000-0000-4000-a000-000000000009';
+            const secondTargetAdminOp =
+                '49000000-0000-4000-a000-000000000010';
+            const managerRevokeAdminOp =
+                '49000000-0000-4000-a000-000000000011';
+            const noOpRoleSetOp = '49000000-0000-4000-a000-000000000012';
+            const crossCompanyTargetOp =
+                '49000000-0000-4000-a000-000000000013';
+            const nonMemberTargetOp =
+                '49000000-0000-4000-a000-000000000014';
+            final unknownMember = '99000000-0000-4000-a000-000000000099';
+
+            final existingAdminRole = await owner.execute(
+              Sql.named('''
+                SELECT EXISTS(
+                  SELECT 1 FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code='administrator'
+                )
+              '''),
+              parameters: {'company': firstId},
+            );
+            final administratorRoleWasPresent =
+                existingAdminRole.single[0] == true;
+            final existingAdminAssignments = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid) AND role_code='administrator'
+              '''),
+              parameters: {'company': firstId},
+            );
+            expect(existingAdminAssignments.single[0], 0);
+
+            await owner.runTx((tx) async {
+              if (!administratorRoleWasPresent) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.company_role(company_id,role_code,title)
+                    VALUES(CAST(@company AS uuid),'administrator','Administrator')
+                  '''),
+                  parameters: {'company': firstId},
+                );
+              }
+            });
+
+            try {
+              final readOnlyRoles = await call('GET', rolesPath, token: token);
+              expect(readOnlyRoles.status, 200);
+              expect(readOnlyRoles.body['can_manage'], false);
+              final readOnlyMembers = await call(
+                'GET',
+                membersPath,
+                token: token,
+              );
+              expect(readOnlyMembers.status, 200);
+              expect(readOnlyMembers.body['can_manage'], false);
+              expect(
+                (await call(
+                  'PUT',
+                  '$membersPath/$approverId/roles',
+                  token: token,
+                  body: {'roles': ['test_reader']},
+                  headers: {
+                    'x-operation-id': deniedWriteOp,
+                    'if-match': '1',
+                  },
+                )).status,
+                403,
+              );
+
+              expect(
+                (await call(
+                  'GET',
+                  '/v1/companies/$otherCompany/roles',
+                  token: token,
+                )).status,
+                403,
+              );
+              expect(
+                (await call(
+                  'GET',
+                  '/v1/companies/$otherCompany/members',
+                  token: token,
+                )).status,
+                403,
+              );
+
+              await owner.runTx((tx) async {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),'test_reader','company.manage')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': firstId},
+                );
+              });
+
+              final roleCatalog = await call('GET', rolesPath, token: token);
+              expect(roleCatalog.status, 200);
+              expect(roleCatalog.body['can_manage'], true);
+              final roles = roleCatalog.body['roles'] as List;
+              expect(
+                roles.any((row) => row['role_code'] == 'test_reader'),
+                isTrue,
+              );
+              expect(
+                roles.any((row) => row['role_code'] == 'test_approver'),
+                isTrue,
+              );
+              expect(
+                roles.any((row) => row['role_code'] == 'administrator'),
+                isTrue,
+              );
+              final members = await call('GET', membersPath, token: token);
+              expect(members.status, 200);
+              final memberRows = members.body['members'] as List;
+              final target = memberRows.singleWhere(
+                (row) => row['user_id'] == approverId,
+              );
+              expect(target['role_version'], 1);
+              expect(target['roles'], contains('test_approver'));
+              expect(
+                memberRows.any(
+                  (row) => row['user_id'] == crossCompanyUserId,
+                ),
+                isFalse,
+              );
+
+              final unknownRole = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['not_a_company_role']},
+                headers: {
+                  'x-operation-id': invalidRoleOp,
+                  'if-match': '1',
+                },
+              );
+              expect(unknownRole.status, 400);
+              expect(
+                (await call(
+                  'PUT',
+                  '$membersPath/$crossCompanyUserId/roles',
+                  token: token,
+                  body: {'roles': ['test_reader']},
+                  headers: {
+                    'x-operation-id': crossCompanyTargetOp,
+                    'if-match': '1',
+                  },
+                )).status,
+                404,
+              );
+              expect(
+                (await call(
+                  'PUT',
+                  '$membersPath/$unknownMember/roles',
+                  token: token,
+                  body: {'roles': ['test_reader']},
+                  headers: {
+                    'x-operation-id': nonMemberTargetOp,
+                    'if-match': '1',
+                  },
+                )).status,
+                404,
+              );
+
+              final assignedAdministrator = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['administrator']},
+                headers: {
+                  'x-operation-id': targetAdminOp,
+                  'if-match': '1',
+                },
+              );
+              expect(assignedAdministrator.status, 200);
+              expect(assignedAdministrator.body['role_version'], 2);
+              expect(assignedAdministrator.body['roles'], ['administrator']);
+              expect(
+                (await call(
+                  'PUT',
+                  '$membersPath/$approverId/roles',
+                  token: token,
+                  body: {'roles': ['administrator']},
+                  headers: {
+                    'x-operation-id': targetAdminReplayOp,
+                    'if-match': '1',
+                  },
+                )).body,
+                assignedAdministrator.body,
+              );
+              // Reusing the successful assignment operation with different
+              // input conflicts without changing the role set.
+              final conflictingReplay = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['test_reader']},
+                headers: {
+                  'x-operation-id': targetAdminOp,
+                  'if-match': '1',
+                },
+              );
+              expect(conflictingReplay.status, 409);
+
+              final stateAfterReplay = await call(
+                'GET',
+                membersPath,
+                token: token,
+              );
+              final targetAfterReplay =
+                  (stateAfterReplay.body['members'] as List).singleWhere(
+                    (row) => row['user_id'] == approverId,
+                  );
+              expect(targetAfterReplay['roles'], ['administrator']);
+              expect(targetAfterReplay['role_version'], 2);
+
+              final staleTarget = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['test_approver']},
+                headers: {
+                  'x-operation-id': staleTargetOp,
+                  'if-match': '1',
+                },
+              );
+              expect(staleTarget.status, 409);
+              final firstAssignmentAudit = await owner.execute(
+                Sql.named('''
+                  SELECT action,resource_id::text,
+                    details->'previous_roles'->>0,
+                    details->'new_roles'->>0,details->>'role_version'
+                  FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='company.member.roles_changed'
+                    AND resource_id=CAST(@target AS uuid)
+                  ORDER BY id
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'actor': id,
+                  'target': approverId,
+                },
+              );
+              expect(firstAssignmentAudit, hasLength(1));
+              expect(firstAssignmentAudit.single[0], 'company.member.roles_changed');
+              expect(firstAssignmentAudit.single[1], approverId);
+              expect(firstAssignmentAudit.single[2], 'test_approver');
+              expect(firstAssignmentAudit.single[3], 'administrator');
+              expect(firstAssignmentAudit.single[4], '2');
+
+              final lastAdminDenied = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['test_approver']},
+                headers: {
+                  'x-operation-id': removeLastAdminOp,
+                  'if-match': '2',
+                },
+              );
+              expect(lastAdminDenied.status, 409);
+              expect(lastAdminDenied.body['error'], 'last_administrator');
+              final stateAfterLastAdminDeny = await call(
+                'GET',
+                membersPath,
+                token: token,
+              );
+              final targetAfterLastAdminDeny =
+                  (stateAfterLastAdminDeny.body['members'] as List).singleWhere(
+                    (row) => row['user_id'] == approverId,
+                  );
+              expect(targetAfterLastAdminDeny['roles'], ['administrator']);
+              expect(targetAfterLastAdminDeny['role_version'], 2);
+
+              final managerAlsoAdmin = await call(
+                'PUT',
+                '$membersPath/$id/roles',
+                token: token,
+                body: {
+                  'roles': ['administrator', 'test_reader'],
+                },
+                headers: {
+                  'x-operation-id': managerAdminOp,
+                  'if-match': '1',
+                },
+              );
+              expect(managerAlsoAdmin.status, 200);
+              expect(managerAlsoAdmin.body['role_version'], 2);
+              expect(
+                managerAlsoAdmin.body['roles'],
+                containsAll(['administrator', 'test_reader']),
+              );
+              final targetRestored = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['test_approver']},
+                headers: {
+                  'x-operation-id': restoreTargetOp,
+                  'if-match': '2',
+                },
+              );
+              expect(targetRestored.status, 200);
+              expect(targetRestored.body['role_version'], 3);
+              final finalAdminDenied = await call(
+                'PUT',
+                '$membersPath/$id/roles',
+                token: token,
+                body: {'roles': ['test_reader']},
+                headers: {
+                  'x-operation-id': removeManagerAdminOp,
+                  'if-match': '2',
+                },
+              );
+              expect(finalAdminDenied.status, 409);
+              expect(finalAdminDenied.body['error'], 'last_administrator');
+
+              final targetAdminRestored = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['administrator']},
+                headers: {
+                  'x-operation-id': secondTargetAdminOp,
+                  'if-match': '3',
+                },
+              );
+              expect(targetAdminRestored.status, 200);
+              expect(targetAdminRestored.body['role_version'], 4);
+              final managerAdminRemoved = await call(
+                'PUT',
+                '$membersPath/$id/roles',
+                token: token,
+                body: {'roles': ['test_reader']},
+                headers: {
+                  'x-operation-id': managerRevokeAdminOp,
+                  'if-match': '2',
+                },
+              );
+              expect(managerAdminRemoved.status, 200);
+              expect(managerAdminRemoved.body['role_version'], 3);
+              final sameRoleSet = await call(
+                'PUT',
+                '$membersPath/$approverId/roles',
+                token: token,
+                body: {'roles': ['administrator']},
+                headers: {
+                  'x-operation-id': noOpRoleSetOp,
+                  'if-match': '4',
+                },
+              );
+              expect(sameRoleSet.status, 200);
+              expect(sameRoleSet.body['role_version'], 4);
+              final finalAudit = await owner.execute(
+                Sql.named('''
+                  SELECT action,resource_id::text,details->>'role_version'
+                  FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='company.member.roles_changed'
+                  ORDER BY id
+                '''),
+                parameters: {'company': firstId, 'actor': id},
+              );
+              expect(finalAudit.length, 5);
+              expect(
+                finalAudit.every((row) => row[0] == 'company.member.roles_changed'),
+                isTrue,
+              );
+              expect(finalAudit.last[1], approverId);
+              expect(finalAudit.last[2], '4');
+            } finally {
+              await owner.runTx((tx) async {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.user_company_role
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id IN (CAST(@actor AS uuid),CAST(@approver AS uuid))
+                  '''),
+                  parameters: {
+                    'company': firstId,
+                    'actor': id,
+                    'approver': approverId,
+                  },
+                );
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                    VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_reader'),
+                      (CAST(@company AS uuid),CAST(@approver AS uuid),'test_approver')
+                  '''),
+                  parameters: {
+                    'company': firstId,
+                    'actor': id,
+                    'approver': approverId,
+                  },
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND role_code='test_reader' AND permission='company.manage'
+                  '''),
+                  parameters: {'company': firstId},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.membership
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id=CAST(@user AS uuid)
+                  '''),
+                  parameters: {'company': otherCompany, 'user': crossCompanyUserId},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@user AS uuid)'),
+                  parameters: {'user': crossCompanyUserId},
+                );
+                if (!administratorRoleWasPresent) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.role_permission
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND role_code='administrator'
+                    '''),
+                    parameters: {'company': firstId},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.company_role
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND role_code='administrator'
+                    '''),
+                    parameters: {'company': firstId},
+                  );
+                }
+              });
+            }
+          },
+        );
+      });
     },
   );
 }
