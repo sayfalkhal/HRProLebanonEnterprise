@@ -382,6 +382,11 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
+      if (mounted &&
+          error is HostError &&
+          error.reason == ApiFailure.conflict) {
+        ref.invalidate(employeesProvider(widget.company.id));
+      }
       if (mounted) {
         final message =
             error is HostError && error.reason == ApiFailure.conflict
@@ -1641,7 +1646,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                               itemBuilder: (_) => [
                                 if (directory.canManage &&
                                     employee.status != 'terminated' &&
-                                    directory.branches.isNotEmpty)
+                                    (directory.branches.isNotEmpty ||
+                                        directory.organizationUnits.isNotEmpty))
                                   PopupMenuItem(
                                     value: 'transfer',
                                     child: Text(
@@ -1999,11 +2005,15 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
               ],
               onChanged: (value) => setState(() {
                 _branchId = value == null || value.isEmpty ? null : value;
-                if (!widget.organizationUnits.any(
+                final currentUnitIsKnown = widget.organizationUnits.any(
+                  (unit) => unit.id == _organizationUnitId,
+                );
+                final currentUnitMatchesBranch = widget.organizationUnits.any(
                   (unit) =>
                       unit.id == _organizationUnitId &&
                       (unit.branchId == null || unit.branchId == _branchId),
-                )) {
+                );
+                if (currentUnitIsKnown && !currentUnitMatchesBranch) {
                   _organizationUnitId = null;
                 }
               }),

@@ -2725,6 +2725,35 @@ void main() {
               'if-match': '4',
             },
           );
+          final transferBranch = await call(
+            'POST',
+            '/v1/companies/$firstId/branches',
+            token: token,
+            body: {
+              'code': 'R$suffix'.toUpperCase(),
+              'name_ar': 'فرع نقل اصطناعي',
+              'name_en': 'Synthetic transfer branch',
+              'name_fr': 'Succursale de transfert synthétique',
+            },
+            headers: {'x-operation-id': '45000000-0000-4000-a000-000000000018'},
+          );
+          expect(transferBranch.status, 201);
+          final transferBranchId = transferBranch.body['branch']['id'];
+          final terminatedTransfer = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {
+              'branch_id': transferBranchId,
+              'organization_unit_id': null,
+            },
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000020',
+              'if-match': '5',
+            },
+          );
+          expect(terminatedTransfer.status, 409);
+          expect(terminatedTransfer.body['error'], 'employee_conflict');
           final rehired = await call(
             'PATCH',
             '$path/$employeeId/status',
@@ -2741,20 +2770,6 @@ void main() {
           expect(rehired.body['employee']['hire_date'], '2024-09-10');
           expect(rehired.body['employee']['version'], 6);
 
-          final transferBranch = await call(
-            'POST',
-            '/v1/companies/$firstId/branches',
-            token: token,
-            body: {
-              'code': 'R$suffix'.toUpperCase(),
-              'name_ar': 'فرع نقل اصطناعي',
-              'name_en': 'Synthetic transfer branch',
-              'name_fr': 'Succursale de transfert synthétique',
-            },
-            headers: {'x-operation-id': '45000000-0000-4000-a000-000000000018'},
-          );
-          expect(transferBranch.status, 201);
-          final transferBranchId = transferBranch.body['branch']['id'];
           final transferred = await call(
             'PATCH',
             '$path/$employeeId/transfer',
@@ -2768,7 +2783,170 @@ void main() {
           expect(transferred.status, 200);
           expect(transferred.body['employee']['version'], 7);
           expect(transferred.body['employee']['branch_id'], transferBranchId);
+          expect(transferred.body['employee']['organization_unit_id'], isNull);
 
+          final transferReplay = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {'branch_id': transferBranchId, 'organization_unit_id': null},
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000019',
+              'if-match': '6',
+            },
+          );
+          expect(transferReplay.status, 200);
+          expect(transferReplay.body, transferred.body);
+
+          final conflictingTransferReplay = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {'branch_id': null, 'organization_unit_id': null},
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000019',
+              'if-match': '6',
+            },
+          );
+          expect(conflictingTransferReplay.status, 409);
+
+          final staleTransfer = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {'branch_id': null, 'organization_unit_id': null},
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000021',
+              'if-match': '6',
+            },
+          );
+          expect(staleTransfer.status, 409);
+
+          final otherCompanyId = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final otherCompanyRouteTransfer = await call(
+            'PATCH',
+            '/v1/companies/$otherCompanyId/employees/$employeeId/transfer',
+            token: token,
+            body: {'branch_id': null, 'organization_unit_id': null},
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000025',
+              'if-match': '7',
+            },
+          );
+          expect(otherCompanyRouteTransfer.status, 403);
+          final foreignBranch = await owner.runTx((tx) async {
+            final rows = await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'فرع خارجي','Foreign branch','Succursale externe')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': otherCompanyId,
+                'code': 'X$suffix'.toUpperCase(),
+              },
+            );
+            return rows.single.first as String;
+          });
+          try {
+            final tenantTransfer = await call(
+              'PATCH',
+              '$path/$employeeId/transfer',
+              token: token,
+              body: {'branch_id': foreignBranch, 'organization_unit_id': null},
+              headers: {
+                'x-operation-id': '45000000-0000-4000-a000-000000000022',
+                'if-match': '7',
+              },
+            );
+            expect(tenantTransfer.status, 409);
+            expect(tenantTransfer.body['error'], 'employee_conflict');
+          } finally {
+            await owner.execute(
+              Sql.named('DELETE FROM hr.branch WHERE id=CAST(@branch AS uuid)'),
+              parameters: {'branch': foreignBranch},
+            );
+          }
+
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.manage'
+            '''),
+            parameters: {'company': firstId},
+          );
+          final forbiddenTransfer = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {'branch_id': null, 'organization_unit_id': null},
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000023',
+              'if-match': '7',
+            },
+          );
+          expect(forbiddenTransfer.status, 403);
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),'test_reader','employee.manage')
+            '''),
+            parameters: {'company': firstId},
+          );
+
+          final noOpTransfer = await call(
+            'PATCH',
+            '$path/$employeeId/transfer',
+            token: token,
+            body: {
+              'branch_id': transferBranchId,
+              'organization_unit_id': null,
+            },
+            headers: {
+              'x-operation-id': '45000000-0000-4000-a000-000000000024',
+              'if-match': '7',
+            },
+          );
+          expect(noOpTransfer.status, 409);
+
+          final transferRow = (await owner.execute(
+            Sql.named('''
+              SELECT branch_id::text,organization_unit_id::text,version
+              FROM hr.employee WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': employeeId},
+          )).single;
+          expect(transferRow[0], transferBranchId);
+          expect(transferRow[1], isNull);
+          expect(transferRow[2], 7);
+          final transferHistoryCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_history
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND action='transferred'
+            '''),
+            parameters: {'company': firstId, 'employee': employeeId},
+          );
+          expect(transferHistoryCount.single[0], 1);
+          final transferAuditCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.transferred'
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeId,
+            },
+          );
+          expect(transferAuditCount.single[0], 1);
           final archived = await call(
             'DELETE',
             '$path/$employeeId',
