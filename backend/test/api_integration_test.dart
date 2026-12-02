@@ -333,19 +333,22 @@ void main() {
                 );
               }
             }
-            final immutableTitleHistory = await tx.execute(
+            final immutableTitleOrGradeHistory = await tx.execute(
               Sql.named('''
                 SELECT EXISTS(
                   SELECT 1 FROM hr.employee_job_title_assignment
+                  WHERE created_by=CAST(@id AS uuid)
+                ) OR EXISTS(
+                  SELECT 1 FROM hr.employee_grade_assignment
                   WHERE created_by=CAST(@id AS uuid)
                 )
               '''),
               parameters: {'id': actor},
             );
-            // The job-title assignment deliberately has an immutable FK to its
-            // creator. Leave that synthetic account until the isolated database
-            // is dropped rather than weakening or deleting append-only history.
-            if (immutableTitleHistory.single[0] != true) {
+            // Title and grade assignments deliberately retain an immutable FK
+            // to their creator. Keep that synthetic account until the isolated
+            // database is dropped rather than weakening append-only history.
+            if (immutableTitleOrGradeHistory.single[0] != true) {
               await tx.execute(
                 Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
                 parameters: {'id': actor},
@@ -11563,6 +11566,580 @@ void main() {
               )).status,
               403,
             );
+          },
+        );
+      });
+
+      group('managed grades', () {
+        test(
+          'catalog, permissions, employee assignments, snapshots, replay and tenant scope',
+          () async {
+            final login = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            final token = login.body['token'] as String;
+            final companyPath = '/v1/companies/$firstId';
+            final gradesPath = '$companyPath/grades';
+            final otherCompany = (await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            )).single.first as String;
+            final otherGradeRows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.employee_grade(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'درجة شركة أخرى',
+                  'Other company grade','Niveau autre société')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': otherCompany,
+                'code': 'OG${suffix.toUpperCase()}',
+              },
+            );
+            final otherGradeId = otherGradeRows.single[0] as String;
+            const createGradeOp = '48800000-0000-4000-a000-000000000001';
+            const duplicateGradeOp = '48800000-0000-4000-a000-000000000002';
+            const editGradeOp = '48800000-0000-4000-a000-000000000003';
+            const staleGradeOp = '48800000-0000-4000-a000-000000000004';
+            const archiveGradeOp = '48800000-0000-4000-a000-000000000005';
+            const secondGradeOp = '48800000-0000-4000-a000-000000000006';
+            const thirdGradeOp = '48800000-0000-4000-a000-000000000007';
+            const employeeCreateOp = '48800000-0000-4000-a000-000000000010';
+            const employeeUpdateOp = '48800000-0000-4000-a000-000000000011';
+            const standaloneAssignmentOp =
+                '48800000-0000-4000-a000-000000000012';
+            const staleAssignmentOp = '48800000-0000-4000-a000-000000000013';
+            const archivedCreateOp = '48800000-0000-4000-a000-000000000014';
+
+            final gradeCode = 'GR${suffix.toUpperCase()}';
+            const originalName = 'Synthetic Grade One';
+            const editedGradeName = 'Synthetic Grade One Edited';
+            final gradeFields = {
+              'code': gradeCode,
+              'name_ar': 'درجة اصطناعية أولى',
+              'name_en': originalName,
+              'name_fr': 'Niveau synthétique un',
+            };
+            expect((await call('GET', gradesPath)).status, 401);
+            expect(
+              (await call(
+                'GET',
+                '/v1/companies/$otherCompany/grades',
+                token: token,
+              )).status,
+              403,
+            );
+
+            final readerName = 'grade_reader_$suffix';
+            final readerHash = await Passwords().hash(secret);
+            final readerId = await owner.runTx((tx) async {
+              final inserted = await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@name,@hash) RETURNING id::text
+                '''),
+                parameters: {'name': readerName, 'hash': readerHash},
+              );
+              final reader = inserted.single[0] as String;
+              final role = 'grade_reader_$suffix';
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic grade reader')
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read')
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@user AS uuid))
+                '''),
+                parameters: {'company': firstId, 'user': reader},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@user AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'user': reader,
+                  'role': role,
+                },
+              );
+              return reader;
+            });
+            final readOnlyLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': readerName, 'password': secret},
+            );
+            expect(readOnlyLogin.status, 201);
+            final readOnlyToken = readOnlyLogin.body['token'] as String;
+            final readOnlyCatalog = await call(
+              'GET',
+              gradesPath,
+              token: readOnlyToken,
+            );
+            expect(readOnlyCatalog.status, 200);
+            expect(readOnlyCatalog.body['can_manage'], false);
+            expect(
+              (await call(
+                'POST',
+                gradesPath,
+                token: readOnlyToken,
+                body: gradeFields,
+                headers: {
+                  'x-operation-id': '48800000-0000-4000-a000-000000000020',
+                },
+              )).status,
+              403,
+            );
+
+            final createdGrade = await call(
+              'POST',
+              gradesPath,
+              token: token,
+              body: gradeFields,
+              headers: {'x-operation-id': createGradeOp},
+            );
+            expect(createdGrade.status, 201, reason: '${createdGrade.body}');
+            final grade = createdGrade.body['grade'] as Map<String, dynamic>;
+            final gradeId = grade['id'] as String;
+            expect(grade['company_id'], firstId);
+            expect(grade['version'], 1);
+            expect(grade['name_en'], originalName);
+            final gradeList = await call('GET', gradesPath, token: token);
+            expect(gradeList.status, 200);
+            expect(gradeList.body['can_manage'], true);
+            expect(
+              (gradeList.body['grades'] as List).singleWhere(
+                (row) => row['id'] == gradeId,
+              )['name_fr'],
+              gradeFields['name_fr'],
+            );
+            expect(
+              (await call(
+                'POST',
+                gradesPath,
+                token: token,
+                body: gradeFields,
+                headers: {'x-operation-id': createGradeOp},
+              )).body,
+              createdGrade.body,
+            );
+            expect(
+              (await call(
+                'POST',
+                gradesPath,
+                token: token,
+                body: gradeFields,
+                headers: {'x-operation-id': duplicateGradeOp},
+              )).status,
+              409,
+            );
+            final editedGrade = await call(
+              'PUT',
+              '$gradesPath/$gradeId',
+              token: token,
+              body: {...gradeFields, 'name_en': editedGradeName},
+              headers: {'x-operation-id': editGradeOp, 'if-match': '1'},
+            );
+            expect(editedGrade.status, 200);
+            expect(editedGrade.body['grade']['version'], 2);
+            expect(
+              (await call(
+                'PUT',
+                '$gradesPath/$gradeId',
+                token: token,
+                body: gradeFields,
+                headers: {'x-operation-id': staleGradeOp, 'if-match': '1'},
+              )).status,
+              409,
+            );
+
+            final secondGrade = await call(
+              'POST',
+              gradesPath,
+              token: token,
+              body: {
+                'code': 'G2${suffix.toUpperCase()}',
+                'name_ar': 'درجة اصطناعية ثانية',
+                'name_en': 'Synthetic Grade Two',
+                'name_fr': 'Niveau synthétique deux',
+              },
+              headers: {'x-operation-id': secondGradeOp},
+            );
+            expect(secondGrade.status, 201);
+            final secondGradeId = secondGrade.body['grade']['id'] as String;
+            final thirdGrade = await call(
+              'POST',
+              gradesPath,
+              token: token,
+              body: {
+                'code': 'G3${suffix.toUpperCase()}',
+                'name_ar': 'درجة اصطناعية ثالثة',
+                'name_en': 'Synthetic Grade Three',
+                'name_fr': 'Niveau synthétique trois',
+              },
+              headers: {'x-operation-id': thirdGradeOp},
+            );
+            expect(thirdGrade.status, 201);
+            final thirdGradeId = thirdGrade.body['grade']['id'] as String;
+
+            final employeeNo = 'GR${suffix.toUpperCase()}';
+            final employeeFields = {
+              'employee_no': employeeNo,
+              'hire_date': '2020-03-04',
+              'personal': {
+                'name_ar': 'موظف اصطناعي',
+                'job_title': 'Legacy free-text title',
+              },
+              'grade_id': gradeId,
+            };
+            final createdEmployee = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: employeeFields,
+              headers: {'x-operation-id': employeeCreateOp},
+            );
+            expect(
+              createdEmployee.status,
+              201,
+              reason: '${createdEmployee.body}',
+            );
+            final employee =
+                createdEmployee.body['employee'] as Map<String, dynamic>;
+            final employeeId = employee['id'] as String;
+            final initial =
+                employee['grade_assignment'] as Map<String, dynamic>;
+            expect(employee['version'], 1);
+            expect(initial['grade_id'], gradeId);
+            expect(initial['code'], gradeCode);
+            expect(initial['effective_from'], '2020-03-04');
+            expect(initial['employee_version'], 1);
+            expect(initial['name_en'], editedGradeName);
+            expect(
+              (await call(
+                'POST',
+                '$companyPath/employees',
+                token: token,
+                body: employeeFields,
+                headers: {'x-operation-id': employeeCreateOp},
+              )).body,
+              createdEmployee.body,
+            );
+
+            final rejectedCrossCompanyCreate = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: {
+                'employee_no': 'XG${suffix.toUpperCase()}',
+                'hire_date': '2020-03-04',
+                'personal': {'name_ar': 'موظف رفض اصطناعي'},
+                'grade_id': otherGradeId,
+              },
+              headers: {
+                'x-operation-id': '48800000-0000-4000-a000-000000000021',
+              },
+            );
+            expect(rejectedCrossCompanyCreate.status, 409);
+            final rolledBackCrossTenantCreate = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@number
+              '''),
+              parameters: {
+                'company': firstId,
+                'number': 'XG${suffix.toUpperCase()}',
+              },
+            );
+            expect(rolledBackCrossTenantCreate.single[0], 0);
+
+            final assignmentPath = '$companyPath/employees/$employeeId/grades';
+            final initialHistory = await call(
+              'GET',
+              assignmentPath,
+              token: token,
+            );
+            expect(initialHistory.status, 200);
+            expect(initialHistory.body['assignments'], hasLength(1));
+            expect(
+              initialHistory.body['assignments'].single['name_en'],
+              editedGradeName,
+            );
+            final employeeList = await call(
+              'GET',
+              '$companyPath/employees',
+              token: token,
+            );
+            final listed = (employeeList.body['employees'] as List).singleWhere(
+              (row) => row['id'] == employeeId,
+            ) as Map<String, dynamic>;
+            expect(listed['grade_assignment']['grade_id'], gradeId);
+            expect(
+              listed['personal']['job_title'],
+              'Legacy free-text title',
+            );
+
+            final updateFields = {
+              ...employeeFields,
+              'grade_id': secondGradeId,
+              'grade_effective_from': '2021-05-02',
+            };
+            final updated = await call(
+              'PUT',
+              '$companyPath/employees/$employeeId',
+              token: token,
+              body: updateFields,
+              headers: {'x-operation-id': employeeUpdateOp, 'if-match': '1'},
+            );
+            expect(updated.status, 200, reason: '${updated.body}');
+            final updatedEmployee =
+                updated.body['employee'] as Map<String, dynamic>;
+            expect(updatedEmployee['version'], 2);
+            expect(
+              updatedEmployee['grade_assignment']['grade_id'],
+              secondGradeId,
+            );
+            expect(
+              updatedEmployee['grade_assignment']['effective_from'],
+              '2021-05-02',
+            );
+            expect(
+              updatedEmployee['grade_assignment']['employee_version'],
+              2,
+            );
+            expect(
+              (await call(
+                'PUT',
+                '$companyPath/employees/$employeeId',
+                token: token,
+                body: updateFields,
+                headers: {
+                  'x-operation-id': employeeUpdateOp,
+                  'if-match': '1',
+                },
+              )).body,
+              updated.body,
+            );
+            final missingEffectiveDate = await call(
+              'PUT',
+              '$companyPath/employees/$employeeId',
+              token: token,
+              body: {...employeeFields, 'grade_id': gradeId},
+              headers: {
+                'x-operation-id': '48800000-0000-4000-a000-000000000022',
+                'if-match': '2',
+              },
+            );
+            expect(missingEffectiveDate.status, 400);
+            final staleEmployeeUpdate = await call(
+              'PUT',
+              '$companyPath/employees/$employeeId',
+              token: token,
+              body: updateFields,
+              headers: {
+                'x-operation-id': '48800000-0000-4000-a000-000000000023',
+                'if-match': '1',
+              },
+            );
+            expect(staleEmployeeUpdate.status, 409);
+
+            final standaloneBody = {
+              'grade_id': thirdGradeId,
+              'effective_from': '2022-04-01',
+            };
+            final standaloneAssignment = await call(
+              'POST',
+              assignmentPath,
+              token: token,
+              body: standaloneBody,
+              headers: {
+                'x-operation-id': standaloneAssignmentOp,
+                'if-match': '2',
+              },
+            );
+            expect(standaloneAssignment.status, 201);
+            expect(
+              standaloneAssignment.body['assignment']['employee_version'],
+              3,
+            );
+            expect(
+              (await call(
+                'POST',
+                assignmentPath,
+                token: token,
+                body: standaloneBody,
+                headers: {
+                  'x-operation-id': standaloneAssignmentOp,
+                  'if-match': '2',
+                },
+              )).body,
+              standaloneAssignment.body,
+            );
+            expect(
+              (await call(
+                'POST',
+                assignmentPath,
+                token: token,
+                body: {
+                  'grade_id': secondGradeId,
+                  'effective_from': '2023-01-01',
+                },
+                headers: {
+                  'x-operation-id': staleAssignmentOp,
+                  'if-match': '2',
+                },
+              )).status,
+              409,
+            );
+            var history = (await call(
+              'GET',
+              assignmentPath,
+              token: token,
+            )).body['assignments'] as List;
+            expect(history, hasLength(3));
+            expect(history.map((row) => row['effective_from']), [
+              '2022-04-01',
+              '2021-05-02',
+              '2020-03-04',
+            ]);
+            expect(history.first['grade_id'], thirdGradeId);
+            expect(history.last['name_en'], editedGradeName);
+
+            final editedAfterAssignment = await call(
+              'PUT',
+              '$gradesPath/$gradeId',
+              token: token,
+              body: {...gradeFields, 'name_en': 'Renamed Grade One'},
+              headers: {
+                'x-operation-id': '48800000-0000-4000-a000-000000000024',
+                'if-match': '2',
+              },
+            );
+            expect(editedAfterAssignment.status, 200);
+            final archivedGrade = await call(
+              'DELETE',
+              '$gradesPath/$gradeId',
+              token: token,
+              headers: {'x-operation-id': archiveGradeOp, 'if-match': '3'},
+            );
+            expect(archivedGrade.status, 200);
+            expect(archivedGrade.body['grade']['archived'], true);
+            expect(archivedGrade.body['grade']['version'], 4);
+            final catalogueAfterArchive = await call(
+              'GET',
+              gradesPath,
+              token: token,
+            );
+            final archivedRecord =
+                (catalogueAfterArchive.body['grades'] as List).singleWhere(
+                  (row) => row['id'] == gradeId,
+                );
+            expect(archivedRecord['archived'], true);
+            history = (await call(
+              'GET',
+              assignmentPath,
+              token: token,
+            )).body['assignments'] as List;
+            expect(history.last['grade_id'], gradeId);
+            expect(history.last['name_en'], editedGradeName);
+
+            final archivedEmployeeCreate = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: {
+                'employee_no': 'ARCHG${suffix.toUpperCase()}',
+                'hire_date': '2020-01-01',
+                'personal': {'name_ar': 'موظف اختبار مؤرشف'},
+                'grade_id': gradeId,
+              },
+              headers: {'x-operation-id': archivedCreateOp},
+            );
+            expect(archivedEmployeeCreate.status, 409);
+            final rolledBackArchivedCreate = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@number
+              '''),
+              parameters: {
+                'company': firstId,
+                'number': 'ARCHG${suffix.toUpperCase()}',
+              },
+            );
+            expect(rolledBackArchivedCreate.single[0], 0);
+            expect(
+              (await call(
+                'POST',
+                assignmentPath,
+                token: token,
+                body: {
+                  'grade_id': gradeId,
+                  'effective_from': '2023-06-01',
+                },
+                headers: {
+                  'x-operation-id': '48800000-0000-4000-a000-000000000025',
+                  'if-match': '3',
+                },
+              )).status,
+              409,
+            );
+
+            await owner.runTx((tx) async {
+              for (final table in [
+                'company_creator',
+                'company_write_receipt',
+                'operation_receipt',
+                'audit_event',
+                'session',
+                'user_company_role',
+                'permission_grant',
+                'membership',
+              ]) {
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.$table WHERE user_id=CAST(@id AS uuid)',
+                  ),
+                  parameters: {'id': readerId},
+                );
+              }
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+                parameters: {'id': readerId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'role': 'grade_reader_$suffix',
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'role': 'grade_reader_$suffix',
+                },
+              );
+            });
           },
         );
       });

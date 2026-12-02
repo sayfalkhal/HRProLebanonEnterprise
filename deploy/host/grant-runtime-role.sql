@@ -92,3 +92,9 @@ GRANT INSERT(company_id,code,name_ar,name_en,name_fr) ON hr.job_title TO hrpro_a
 GRANT UPDATE(code,name_ar,name_en,name_fr,version,archived_at)
   ON hr.job_title TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_job_title_assignment TO hrpro_api;
+GRANT SELECT ON hr.employee_grade TO hrpro_api;
+GRANT INSERT(company_id,code,name_ar,name_en,name_fr)
+  ON hr.employee_grade TO hrpro_api;
+GRANT UPDATE(code,name_ar,name_en,name_fr,version,archived_at)
+  ON hr.employee_grade TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_grade_assignment TO hrpro_api;
