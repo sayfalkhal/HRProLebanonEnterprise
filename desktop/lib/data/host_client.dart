@@ -492,6 +492,15 @@ typedef EmployeeBranchCapabilities = ({
   bool canCreateEmployee,
 });
 
+typedef AttendanceQueuePage = ({
+  List<Map<String, dynamic>> items,
+  int page,
+  int pageSize,
+  int total,
+  int totalPages,
+  String? branchId,
+});
+
 class CompanyDashboard {
   const CompanyDashboard({
     required this.employees,
@@ -562,12 +571,17 @@ class HostClient {
     String company, {
     required String from,
     required String to,
+    String? employeeId,
   }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/punches',
       token: token,
-      queryParameters: {'from': from, 'to': to},
+      queryParameters: {
+        'from': from,
+        'to': to,
+        'employee': ?employeeId,
+      },
     );
     return (body['events'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
@@ -680,18 +694,33 @@ class HostClient {
     return Map<String, dynamic>.from(body['overtime'] as Map);
   }
 
-  Future<List<Map<String, dynamic>>> unmappedAttendanceEvents(
+  Future<AttendanceQueuePage> unmappedAttendanceEvents(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/unmapped',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['events'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['events'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<List<Map<String, dynamic>>> attendanceDevices(
@@ -1033,18 +1062,33 @@ class HostClient {
           ))['result']
           as Map<String, dynamic>;
 
-  Future<List<Map<String, dynamic>>> attendanceCorrections(
+  Future<AttendanceQueuePage> attendanceCorrections(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/corrections',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['corrections'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['corrections'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<void> requestAttendanceCorrection(

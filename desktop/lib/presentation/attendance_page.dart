@@ -58,6 +58,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String? _loadingDeviceLogsFor;
   List<Map<String, dynamic>> _unmapped = [];
   List<Map<String, dynamic>> _corrections = [];
+  String? _unmappedBranchId;
+  String? _correctionsBranchId;
+  var _unmappedPage = 1;
+  var _correctionsPage = 1;
+  var _unmappedTotal = 0;
+  var _correctionsTotal = 0;
+  var _unmappedTotalPages = 0;
+  var _correctionsTotalPages = 0;
   List<Map<String, dynamic>> _periods = [];
   List<Map<String, dynamic>> _overtimeRequests = [];
   Map<String, dynamic>? _report;
@@ -74,6 +82,148 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   var _canManage = false;
   var _canReadSensitive = false;
   String? _error;
+
+  bool get _canReadAnyAttendance =>
+      _canReadSensitive || _branches.any((branch) => branch.canReadAttendance);
+  bool get _canManageAnyAttendance =>
+      (_canManage && _canReadSensitive) ||
+      _branches.any((branch) =>
+          branch.canManageAttendance && branch.canReadAttendance);
+  bool get _canUseAllBranches => _canManage && _canReadSensitive;
+  bool _branchCanRead(String? branchId) => branchId == null
+      ? _canReadSensitive
+      : (_canReadSensitive ||
+            _branches.any((branch) =>
+                branch.id == branchId && branch.canReadAttendance));
+  bool _branchCanManage(String? branchId) => branchId == null
+      ? (_canManage && _canReadSensitive)
+      : (_canManage && _canReadSensitive) ||
+            _branches.any((branch) =>
+                branch.id == branchId &&
+                branch.canManageAttendance &&
+                branch.canReadAttendance);
+  bool _employeeCanRead(EmployeeRecord employee) =>
+      _canReadSensitive || employee.canReadSensitive;
+  bool _employeeCanManage(EmployeeRecord employee) =>
+      (_canManage && _canReadSensitive) ||
+      (employee.canManage && employee.canReadSensitive);
+  bool _deviceCanRead(Map<String, dynamic> device) =>
+      _canReadSensitive || device['can_read_attendance'] == true;
+  bool _deviceCanManage(Map<String, dynamic> device) =>
+      (_canManage && _canReadSensitive) ||
+      (device['can_manage_attendance'] == true &&
+          device['can_read_attendance'] == true);
+  bool _overtimeCanManage(Map<String, dynamic> request) {
+    final employee = _employees
+        .where((item) => item.id == request['employee_id'])
+        .firstOrNull;
+    return employee != null && _employeeCanManage(employee);
+  }
+  bool _eventCanRead(Map<String, dynamic> event) {
+    if (_canReadSensitive) return true;
+    final employeeId = event['employee_id'] as String?;
+    if (employeeId != null) {
+      final employee = _employees
+          .where((item) => item.id == employeeId)
+          .firstOrNull;
+      if (employee == null || !_employeeCanRead(employee)) return false;
+    }
+    final branchIds = <String>{
+      if (event['branch_id'] is String) event['branch_id'] as String,
+      if (event['employee_branch_id'] is String)
+        event['employee_branch_id'] as String,
+    };
+    return branchIds.isNotEmpty && branchIds.every(_branchCanRead);
+  }
+  bool _eventCanManage(Map<String, dynamic> event) {
+    if (_canManage && _canReadSensitive) return true;
+    final sourceBranch = event['branch_id'] as String?;
+    final employeeBranch = event['employee_branch_id'] as String?;
+    if (sourceBranch != null &&
+        employeeBranch != null &&
+        sourceBranch != employeeBranch) {
+      return false;
+    }
+    final employeeId = event['employee_id'] as String?;
+    if (employeeId != null) {
+      final employee = _employees
+          .where((item) => item.id == employeeId)
+          .firstOrNull;
+      if (employee == null || !_employeeCanManage(employee)) return false;
+    }
+    final branchIds = <String>{
+      if (event['branch_id'] is String) event['branch_id'] as String,
+      if (event['employee_branch_id'] is String)
+        event['employee_branch_id'] as String,
+    };
+    return branchIds.isNotEmpty && branchIds.every(_branchCanManage);
+  }
+
+  Future<void> _loadUnmapped({int page = 1}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    final branchId = _unmappedBranchId;
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .unmappedAttendanceEvents(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            page: page,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _unmappedBranchId) {
+        setState(() {
+          _unmapped = result.items.where(_eventCanRead).toList();
+          _unmappedPage = result.page;
+          _unmappedTotal = result.total;
+          _unmappedTotalPages = result.totalPages;
+        });
+      }
+    } catch (error) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          _reportEmployeeId == employee) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    }
+  }
+
+  Future<void> _loadCorrections({int page = 1}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    final branchId = _correctionsBranchId;
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .attendanceCorrections(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            page: page,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
+        setState(() {
+          _corrections = result.items.where(_eventCanRead).toList();
+          _correctionsPage = result.page;
+          _correctionsTotal = result.total;
+          _correctionsTotalPages = result.totalPages;
+        });
+      }
+    } catch (error) {
+      if (mounted && ref.read(sessionProvider) == token) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -97,60 +247,167 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
 
   Future<void> _load() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _employees = [];
+          _branches = [];
+          _events = [];
+          _devices = [];
+          _holidays = [];
+          _nightWindows = [];
+          _unmapped = [];
+          _corrections = [];
+          _unmappedBranchId = null;
+          _correctionsBranchId = null;
+          _unmappedTotal = 0;
+          _correctionsTotal = 0;
+          _unmappedTotalPages = 0;
+          _correctionsTotalPages = 0;
+          _deviceMappings.clear();
+          _deviceLogs.clear();
+          _loadingMappingsFor = null;
+          _loadingDeviceLogsFor = null;
+          _periods = [];
+          _overtimeRequests = [];
+          _report = null;
+          _companyReport = null;
+          _reportLoading = false;
+          _companyReportLoading = false;
+          _reportEmployeeId = null;
+          _reportBranchId = null;
+          _canManage = false;
+          _canReadSensitive = false;
+          _error = null;
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
+      _employees = [];
+      _branches = [];
+      _events = [];
+      _devices = [];
+      _holidays = [];
+      _nightWindows = [];
+      _unmapped = [];
+      _corrections = [];
+      _deviceMappings.clear();
+      _deviceLogs.clear();
+      _loadingMappingsFor = null;
+      _loadingDeviceLogsFor = null;
+      _periods = [];
+      _overtimeRequests = [];
+      _report = null;
       _companyReport = null;
+      _reportLoading = false;
+      _companyReportLoading = false;
+      _canManage = false;
+      _canReadSensitive = false;
     });
     try {
-      final directory = await ref
-          .read(hostProvider)
-          .employees(token, widget.company.id);
-      final devices = await ref
-          .read(hostProvider)
-          .attendanceDevices(token, widget.company.id);
-      final holidays = await ref
-          .read(hostProvider)
-          .attendanceHolidays(token, widget.company.id);
-      final nightWindows = await ref
-          .read(hostProvider)
-          .attendanceNightWindows(token, widget.company.id);
-      final events = await ref
-          .read(hostProvider)
-          .attendancePunches(
-            token,
-            widget.company.id,
-            from: _from.text.trim(),
-            to: _to.text.trim(),
-          );
-      final corrections = await ref
-          .read(hostProvider)
-          .attendanceCorrections(token, widget.company.id);
-      final periods = await ref
-          .read(hostProvider)
-          .attendancePeriods(token, widget.company.id);
-      final unmapped = await ref
-          .read(hostProvider)
-          .unmappedAttendanceEvents(token, widget.company.id);
-      if (mounted) {
+      final host = ref.read(hostProvider);
+      final directory = await host.employees(token, widget.company.id);
+      final branchDirectory = await host.listBranches(token, widget.company.id);
+      final branches = branchDirectory.items.where((b) => !b.archived).toList();
+      final branchOnly = !directory.canReadSensitive;
+      final readableBranches = branches
+          .where((branch) => branch.canReadAttendance)
+          .toList();
+      String? chooseBranch(String? selected) {
+        if (selected != null &&
+            branches.any((branch) =>
+                branch.id == selected &&
+                (directory.canReadSensitive || branch.canReadAttendance))) {
+          return selected;
+        }
+        return branchOnly ? readableBranches.firstOrNull?.id : null;
+      }
+
+      final selectedBranch = chooseBranch(_correctionsBranchId);
+      final selectedUnmappedBranch = chooseBranch(_unmappedBranchId);
+      final reportBranch = chooseBranch(_reportBranchId);
+      final reportEmployee = directory.items
+              .where((employee) =>
+                  employee.id == _reportEmployeeId &&
+                  employee.canReadSensitive)
+              .firstOrNull
+              ?.id ??
+          directory.items
+              .where((employee) => employee.canReadSensitive)
+              .firstOrNull
+              ?.id;
+      final devices = await host.attendanceDevices(token, widget.company.id);
+      final holidays = directory.canReadSensitive
+          ? await host.attendanceHolidays(token, widget.company.id)
+          : <Map<String, dynamic>>[];
+      final nightWindows = directory.canReadSensitive
+          ? await host.attendanceNightWindows(token, widget.company.id)
+          : <Map<String, dynamic>>[];
+      final events = branchOnly && reportEmployee == null
+          ? <Map<String, dynamic>>[]
+          : await host.attendancePunches(
+              token,
+              widget.company.id,
+              from: _from.text.trim(),
+              to: _to.text.trim(),
+              employeeId: branchOnly ? reportEmployee : null,
+            );
+      final emptyQueue = (
+        items: <Map<String, dynamic>>[],
+        page: 1,
+        pageSize: 50,
+        total: 0,
+        totalPages: 0,
+        branchId: null as String?,
+      );
+      final corrections = branchOnly && selectedBranch == null
+          ? emptyQueue
+          : await host.attendanceCorrections(
+              token,
+              widget.company.id,
+              branchId: selectedBranch,
+            );
+      final unmapped = branchOnly && selectedUnmappedBranch == null
+          ? emptyQueue
+          : await host.unmappedAttendanceEvents(
+              token,
+              widget.company.id,
+              branchId: selectedUnmappedBranch,
+            );
+      final periods = directory.canReadSensitive
+          ? await host.attendancePeriods(token, widget.company.id)
+          : <Map<String, dynamic>>[];
+      if (mounted && ref.read(sessionProvider) == token) {
         setState(() {
           _employees = directory.items;
-          _branches = directory.branches;
-          _reportEmployeeId ??= directory.items.firstOrNull?.id;
+          _branches = branches;
+          _reportEmployeeId = reportEmployee;
+          _reportBranchId = reportBranch;
+          _correctionsBranchId = selectedBranch;
+          _unmappedBranchId = selectedUnmappedBranch;
+          _canManage = directory.canManage;
+          _canReadSensitive = directory.canReadSensitive;
           _devices = devices;
           _holidays = holidays;
           _nightWindows = nightWindows;
-          _events = events;
-          _unmapped = unmapped;
-          _corrections = corrections;
+          _events = events.where(_eventCanRead).toList();
+          _unmapped = unmapped.items.where(_eventCanRead).toList();
+          _unmappedPage = unmapped.page;
+          _unmappedTotal = unmapped.total;
+          _unmappedTotalPages = unmapped.totalPages;
+          _corrections = corrections.items.where(_eventCanRead).toList();
+          _correctionsPage = corrections.page;
+          _correctionsTotal = corrections.total;
+          _correctionsTotalPages = corrections.totalPages;
           _periods = periods;
-          _canManage = directory.canManage;
-          _canReadSensitive = directory.canReadSensitive;
         });
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && ref.read(sessionProvider) == token) {
         setState(() {
           _error = error is HostError && error.reason == ApiFailure.forbidden
               ? _attendanceText(
@@ -168,14 +425,23 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _loadReport() async {
     final employee = _reportEmployeeId;
     final token = ref.read(sessionProvider);
-    if (token == null || employee == null || _reportLoading) return;
+    final selectedEmployee = _employees
+        .where((item) => item.id == employee)
+        .firstOrNull;
+    if (token == null ||
+        employee == null ||
+        selectedEmployee == null ||
+        !_employeeCanRead(selectedEmployee) ||
+        _reportLoading) return;
     setState(() {
       _reportLoading = true;
       _reportError = null;
@@ -200,14 +466,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             from: _from.text.trim(),
             to: _to.text.trim(),
           );
-      if (mounted) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          _reportEmployeeId == employee) {
         setState(() {
           _report = report;
           _overtimeRequests = overtimeRequests;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          _reportEmployeeId == employee) {
         setState(() {
           _reportError = _attendanceText(
             context,
@@ -218,13 +488,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _reportLoading = false);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _reportLoading = false);
+      }
     }
   }
 
   Future<void> _loadCompanyReport({int page = 1}) async {
     final token = ref.read(sessionProvider);
-    if (token == null || _companyReportLoading) return;
+    if (token == null ||
+        _companyReportLoading ||
+        (!_canReadSensitive &&
+            (_reportBranchId == null || !_branchCanRead(_reportBranchId)))) return;
     setState(() {
       _companyReportLoading = true;
       _companyReportError = null;
@@ -242,9 +517,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             page: page,
             branchId: _reportBranchId,
           );
-      if (mounted) setState(() => _companyReport = report);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _companyReport = report);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && ref.read(sessionProvider) == token) {
         setState(() {
           _companyReportError = _attendanceText(
             context,
@@ -255,12 +532,17 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _companyReportLoading = false);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _companyReportLoading = false);
+      }
     }
   }
 
   Future<void> _requestOvertime(Map<String, dynamic> day) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final employee = _employees
+        .where((item) => item.id == _reportEmployeeId)
+        .firstOrNull;
+    if (employee == null || !_employeeCanManage(employee) || _working) return;
     final potential =
         day['overtime_reviewable_minutes'] as int? ??
         (day['overtime_before_minutes'] as int? ?? 0) +
@@ -272,8 +554,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
-    final employee = _reportEmployeeId;
-    if (token == null || employee == null) return;
+    final employeeId = _reportEmployeeId;
+    if (token == null || employeeId == null) return;
     setState(() => _working = true);
     try {
       await ref
@@ -282,7 +564,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             token,
             widget.company.id,
             newOperationId(),
-            employeeId: employee,
+            employeeId: employeeId,
             workDate: day['date'] as String,
             requestedMinutes: value.minutes,
             reason: value.reason,
@@ -314,7 +596,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _decideOvertime(Map<String, dynamic> request) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final employee = _employees
+        .where((item) => item.id == request['employee_id'])
+        .firstOrNull;
+    if (employee == null || !_employeeCanManage(employee) || _working) return;
     final value = await showDialog<_OvertimeDecisionValue>(
       context: context,
       builder: (_) => _OvertimeDecisionDialog(request: request),
@@ -369,12 +654,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _manualPunch() async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final eligibleEmployees = _employees
+        .where(_employeeCanManage)
+        .toList();
+    if (!_canManageAnyAttendance || _working || eligibleEmployees.isEmpty) {
       return;
     }
     final value = await showDialog<_ManualPunchValue>(
       context: context,
-      builder: (_) => _ManualPunchDialog(employees: _employees),
+      builder: (_) => _ManualPunchDialog(employees: eligibleEmployees),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -425,7 +713,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _correctEvent(Map<String, dynamic> event) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_eventCanManage(event) || _working) return;
     final value = await showDialog<_CorrectionValue>(
       context: context,
       builder: (_) => _AttendanceCorrectionDialog(event: event),
@@ -473,13 +761,26 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _assignUnmappedEvent(Map<String, dynamic> event) async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final eligibleEmployees = _employees.where((employee) {
+      if (!_employeeCanManage(employee)) return false;
+      final employeeBranch = employee.branchId;
+      final sourceBranch = event['branch_id'] as String?;
+      if (_canUseAllBranches) return true;
+      return sourceBranch != null && employeeBranch == sourceBranch;
+    }).toList();
+    if (event['can_assign'] != true ||
+        !_eventCanManage(event) ||
+        _working ||
+        eligibleEmployees.isEmpty) {
       return;
     }
     final value = await showDialog<_AssignmentValue>(
       context: context,
       builder: (_) =>
-          _AttendanceAssignmentDialog(employees: _employees, event: event),
+          _AttendanceAssignmentDialog(
+            employees: eligibleEmployees,
+            event: event,
+          ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -526,7 +827,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     Map<String, dynamic> correction,
     String decision,
   ) async {
-    if (!_canManage || correction['can_decide'] != true || _working) return;
+    if (correction['can_decide'] != true || _working) return;
     final reason = await showDialog<String>(
       context: context,
       builder: (_) => _AttendanceReasonDialog(
@@ -609,10 +910,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _registerDevice() async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_canManageAnyAttendance || _working) return;
+    final companyScope = _canManage && _canReadSensitive;
+    final allowedBranches = _branches
+        .where((branch) => branch.canManageAttendance && branch.canReadAttendance)
+        .toList();
     final value = await showDialog<_AttendanceDeviceDraft>(
       context: context,
-      builder: (_) => _AttendanceDeviceDialog(branches: _branches),
+      builder: (_) => _AttendanceDeviceDialog(
+        branches: companyScope ? _branches : allowedBranches,
+        allowNoBranch: companyScope,
+        initialBranchId: companyScope ? null : allowedBranches.firstOrNull?.id,
+      ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -660,7 +969,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _editDeviceCommunication(Map<String, dynamic> device) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_deviceCanManage(device) || _working) return;
     final value = await showDialog<_AttendanceDeviceCommunicationDraft>(
       context: context,
       builder: (_) => _AttendanceDeviceCommunicationDialog(device: device),
@@ -708,7 +1017,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _testDeviceConnection(Map<String, dynamic> device) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_deviceCanManage(device) || _working) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -814,6 +1123,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     if (_deviceMappings.containsKey(deviceId) || _loadingMappingsFor != null) {
       return;
     }
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (device == null || !_deviceCanRead(device)) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() => _loadingMappingsFor = deviceId);
@@ -837,6 +1148,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     if (_deviceLogs.containsKey(deviceId) || _loadingDeviceLogsFor != null) {
       return;
     }
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (device == null || !_deviceCanRead(device)) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() => _loadingDeviceLogsFor = deviceId);
@@ -857,12 +1170,22 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _mapDeviceEmployee(String deviceId) async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    final employees = _employees.where((employee) {
+      if (!_employeeCanManage(employee)) return false;
+      if (_canUseAllBranches) return true;
+      return device?['branch_id'] != null &&
+          employee.branchId == device?['branch_id'];
+    }).toList();
+    if (device == null ||
+        !_deviceCanManage(device) ||
+        _working ||
+        employees.isEmpty) {
       return;
     }
     final value = await showDialog<_AttendanceDeviceMappingDraft>(
       context: context,
-      builder: (_) => _AttendanceDeviceMappingDialog(employees: _employees),
+      builder: (_) => _AttendanceDeviceMappingDialog(employees: employees),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -1570,7 +1893,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _importFile({String? deviceId}) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final device = deviceId == null
+        ? null
+        : _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (_working ||
+        (deviceId == null && !(_canManage && _canReadSensitive)) ||
+        (deviceId != null &&
+            (device == null || !_deviceCanManage(device)))) return;
     final deviceExport = deviceId != null;
     setState(() => _working = true);
     try {
@@ -1585,8 +1914,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (validRows.isEmpty) {
         throw const FormatException('attendance_rows_missing');
       }
+      final importEmployees = device == null || _canUseAllBranches
+          ? _employees
+          : _employees.where((employee) =>
+                employee.branchId == device['branch_id'] &&
+                _employeeCanManage(employee));
       final employeeByNumber = {
-        for (final employee in _employees)
+        for (final employee in importEmployees)
           employee.employeeNo.toUpperCase(): employee,
       };
       final unmapped = validRows
@@ -1778,7 +2112,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (_canManage && _canReadSensitive)
+              if (_canManageAnyAttendance)
                 FilledButton.tonalIcon(
                   key: const ValueKey('attendance-device-add'),
                   onPressed: _working ? null : _registerDevice,
@@ -1816,7 +2150,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               ),
             )
           else
-            ..._devices.map((device) {
+            ..._devices.where(_deviceCanRead).map((device) {
               final id = device['id'] as String;
               final mappings = _deviceMappings[id];
               final target = [
@@ -1988,9 +2322,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     })
                   else if (_deviceLogs[id] == null)
                     const SizedBox.shrink(),
-                  if (_canManage &&
-                      _canReadSensitive &&
-                      device['archived'] != true)
+                  if (_deviceCanManage(device) && device['archived'] != true)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       child: Wrap(
@@ -2343,6 +2675,44 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     _ => _attendanceText(context, 'غير معروفة', 'Unknown', 'Inconnue'),
   };
 
+  Widget _branchFilter({
+    required String key,
+    required String label,
+    required String? selected,
+    required bool includeAll,
+    required ValueChanged<String?>? onChanged,
+  }) {
+    final branches = _branches
+        .where((branch) => _canReadSensitive || branch.canReadAttendance)
+        .toList();
+    final effectiveValue = selected ?? (includeAll ? 'all' : branches.firstOrNull?.id);
+    return SizedBox(
+      width: 240,
+      child: DropdownButtonFormField<String>(
+        key: ValueKey(key),
+        initialValue: effectiveValue,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          if (includeAll)
+            DropdownMenuItem(
+              value: 'all',
+              child: Text(
+                _attendanceText(context, 'كل فروع الشركة', 'All branches', 'Toutes les branches'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          for (final branch in branches)
+            DropdownMenuItem(
+              value: branch.id,
+              child: Text(branch.code, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
   Widget _companyReportCard() {
     final report = _companyReport;
     final employees = report?['employees'] as List<dynamic>? ?? const [];
@@ -2380,42 +2750,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SizedBox(
-                  width: 280,
-                  child: DropdownButtonFormField<String>(
-                    key: const ValueKey('attendance-company-report-branch'),
-                    initialValue: _reportBranchId ?? 'all',
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: _attendanceText(
-                        context,
-                        'الفرع',
-                        'Branch',
-                        'Branche',
-                      ),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'all',
-                        child: Text(
-                          _attendanceText(
-                            context,
-                            'كل فروع الشركة',
-                            'All branches',
-                            'Toutes les branches',
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      for (final branch in _branches)
-                        DropdownMenuItem(
-                          value: branch.id,
-                          child: Text(
-                            branch.code,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
+                if (_canReadSensitive ||
+                    _branches.any((branch) => branch.canReadAttendance))
+                  _branchFilter(
+                    key: 'attendance-company-report-branch',
+                    label: _attendanceText(context, 'الفرع', 'Branch', 'Branche'),
+                    selected: _reportBranchId,
+                    includeAll: _canReadSensitive,
                     onChanged: _companyReportLoading
                         ? null
                         : (value) => setState(() {
@@ -2425,7 +2766,6 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                             _companyReport = null;
                           }),
                   ),
-                ),
                 FilledButton.icon(
                   onPressed: _companyReportLoading
                       ? null
@@ -2535,7 +2875,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ),
                       trailing: const Icon(Icons.open_in_new),
                       onTap: () {
-                        _reportEmployeeId = employee['employee_id'] as String;
+                        final employeeId = employee['employee_id'] as String;
+                        final record = _employees
+                            .where((item) => item.id == employeeId)
+                            .firstOrNull;
+                        if (record == null || !_employeeCanRead(record)) return;
+                        _reportEmployeeId = employeeId;
                         _report = null;
                         _loadReport();
                       },
@@ -2582,6 +2927,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider, (previous, next) {
+      if (previous != next) _load();
+    });
     final strings = _attendanceText(
       context,
       'الحضور والانصراف',
@@ -2599,6 +2947,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         _employees.any((employee) => employee.id == _reportEmployeeId)
         ? _reportEmployeeId
         : null;
+    final selectedReportRecord = _employees
+        .where((employee) => employee.id == selectedReportEmployee)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         title: Text(strings),
@@ -2638,11 +2989,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _attendanceHolidaysCard(),
-                  const SizedBox(height: 12),
-                  _attendanceNightWindowCard(),
-                  const SizedBox(height: 12),
-                  _attendanceDevicesCard(),
+                  if (_canReadSensitive) ...[
+                    _attendanceHolidaysCard(),
+                    const SizedBox(height: 12),
+                    _attendanceNightWindowCard(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_canReadAnyAttendance) _attendanceDevicesCard(),
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 12,
@@ -2691,9 +3044,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           ),
                         ),
                       ),
-                      if (_canManage && _canReadSensitive)
+                      if (_canManageAnyAttendance)
                         OutlinedButton.icon(
-                          onPressed: _working || _employees.isEmpty
+                          onPressed: _working ||
+                                  !_employees.any(_employeeCanManage)
                               ? null
                               : _manualPunch,
                           icon: const Icon(Icons.add_circle_outline),
@@ -2735,7 +3089,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (!_loading && _error == null && _canReadSensitive)
+                  if (!_loading && _error == null && _canReadAnyAttendance)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -2773,7 +3127,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                       ),
                                     ),
                                     items: [
-                                      for (final employee in _employees)
+                                      for (final employee in _employees.where(
+                                        _employeeCanRead,
+                                      ))
                                         DropdownMenuItem(
                                           value: employee.id,
                                           child: Text(employee.employeeNo),
@@ -2781,10 +3137,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                     ],
                                     onChanged: _reportLoading
                                         ? null
-                                        : (value) => setState(() {
-                                            _reportEmployeeId = value;
-                                            _report = null;
-                                          }),
+                                        : (value) {
+                                            setState(() {
+                                              _reportEmployeeId = value;
+                                              _report = null;
+                                              _events = [];
+                                              _overtimeRequests = [];
+                                              _reportError = null;
+                                            });
+                                            if (!_canReadSensitive) _load();
+                                          },
                                   ),
                                 ),
                                 FilledButton.icon(
@@ -3215,7 +3577,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                                   as int? ??
                                               0;
                                           final canRequest =
-                                              _canManage &&
+                                              selectedReportRecord != null &&
+                                              _employeeCanManage(selectedReportRecord) &&
                                               potential > 0 &&
                                               (day['status'] == 'scheduled' ||
                                                   day['status'] ==
@@ -3551,7 +3914,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                                         overtime,
                                                       ),
                                                       if (overtime['can_decide'] ==
-                                                          true)
+                                                              true &&
+                                                          _overtimeCanManage(overtime))
                                                         Align(
                                                           alignment:
                                                               AlignmentDirectional
@@ -3626,7 +3990,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         ),
                       ),
                     ),
-                  if (!_loading && _error == null && _canReadSensitive)
+                  if (!_loading && _error == null && _canReadAnyAttendance)
                     _companyReportCard(),
                   if (_working) const LinearProgressIndicator(),
                   if (_error != null)
@@ -3636,7 +4000,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         child: Text(_error!),
                       ),
                     ),
-                  if (_error == null && !_canReadSensitive && !_loading)
+                  if (_error == null && !_canReadAnyAttendance && !_loading)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -3650,7 +4014,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         ),
                       ),
                     ),
-                  if (!_loading && _error == null && _canReadSensitive) ...[
+                  if (!_loading && _error == null && _canReadAnyAttendance) ...[
                     Wrap(
                       spacing: 12,
                       runSpacing: 12,
@@ -3688,6 +4052,28 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    if (_canReadSensitive ||
+                        _branches.any((branch) => branch.canReadAttendance))
+                      _branchFilter(
+                        key: 'attendance-unmapped-branch',
+                        label: _attendanceText(
+                          context,
+                          'فرع الحركات غير المعيّنة',
+                          'Unmapped queue branch',
+                          'Branche des mouvements non associés',
+                        ),
+                        selected: _unmappedBranchId,
+                        includeAll: _canReadSensitive,
+                        onChanged: (value) {
+                          setState(() {
+                            _unmappedBranchId = value == null || value == 'all'
+                                ? null
+                                : value;
+                            _unmapped = [];
+                          });
+                          _loadUnmapped();
+                        },
+                      ),
                     if (_unmapped.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -3720,7 +4106,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Assign employee',
                                   'Associer un employé',
                                 ),
-                                onAssign: _canManage && _canReadSensitive
+                                onAssign: _unmapped[index]['can_assign'] == true &&
+                                        _eventCanManage(_unmapped[index])
                                     ? () =>
                                           _assignUnmappedEvent(_unmapped[index])
                                     : null,
@@ -3729,8 +4116,49 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           ],
                         ),
                       ),
+                      if (_unmappedTotalPages > 1)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            Text('$_unmappedTotal · $_unmappedPage / $_unmappedTotalPages'),
+                            OutlinedButton(
+                              onPressed: _unmappedPage <= 1
+                                  ? null
+                                  : () => _loadUnmapped(page: _unmappedPage - 1),
+                              child: const Text('Previous'),
+                            ),
+                            OutlinedButton(
+                              onPressed: _unmappedPage >= _unmappedTotalPages
+                                  ? null
+                                  : () => _loadUnmapped(page: _unmappedPage + 1),
+                              child: const Text('Next'),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 18),
                     ],
+                    if (_canReadSensitive ||
+                        _branches.any((branch) => branch.canReadAttendance))
+                      _branchFilter(
+                        key: 'attendance-corrections-branch',
+                        label: _attendanceText(
+                          context,
+                          'فرع طلبات التصحيح',
+                          'Correction queue branch',
+                          'Branche des demandes de correction',
+                        ),
+                        selected: _correctionsBranchId,
+                        includeAll: _canReadSensitive,
+                        onChanged: (value) {
+                          setState(() {
+                            _correctionsBranchId = value == null || value == 'all'
+                                ? null
+                                : value;
+                            _corrections = [];
+                          });
+                          _loadCorrections();
+                        },
+                      ),
                     if (_corrections.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -3775,22 +4203,47 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Unmapped employee',
                                   'Employé non associé',
                                 ),
-                                onApprove: () => _decideCorrection(
-                                  _corrections[index],
-                                  'approved',
-                                ),
-                                onReject: () => _decideCorrection(
-                                  _corrections[index],
-                                  'rejected',
-                                ),
+                                onApprove:
+                                    _corrections[index]['can_decide'] == true
+                                    ? () => _decideCorrection(
+                                        _corrections[index],
+                                        'approved',
+                                      )
+                                    : null,
+                                onReject:
+                                    _corrections[index]['can_decide'] == true
+                                    ? () => _decideCorrection(
+                                        _corrections[index],
+                                        'rejected',
+                                      )
+                                    : null,
                               ),
                             ],
                           ],
                         ),
                       ),
+                      if (_correctionsTotalPages > 1)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            Text('$_correctionsTotal · $_correctionsPage / $_correctionsTotalPages'),
+                            OutlinedButton(
+                              onPressed: _correctionsPage <= 1
+                                  ? null
+                                  : () => _loadCorrections(page: _correctionsPage - 1),
+                              child: const Text('Previous'),
+                            ),
+                            OutlinedButton(
+                              onPressed: _correctionsPage >= _correctionsTotalPages
+                                  ? null
+                                  : () => _loadCorrections(page: _correctionsPage + 1),
+                              child: const Text('Next'),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 18),
                     ],
-                    if (_periods.isNotEmpty || _canManage) ...[
+                    if (_canReadSensitive && (_periods.isNotEmpty || _canManage)) ...[
                       Text(
                         _attendanceText(
                           context,
@@ -3903,7 +4356,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Request correction',
                                   'Demander une correction',
                                 ),
-                                onCorrect: _canManage && _canReadSensitive
+                                onCorrect: _eventCanManage(_events[index])
                                     ? () => _correctEvent(_events[index])
                                     : null,
                               ),
@@ -5642,8 +6095,14 @@ class _AttendanceDeviceDraft {
 }
 
 class _AttendanceDeviceDialog extends StatefulWidget {
-  const _AttendanceDeviceDialog({required this.branches});
+  const _AttendanceDeviceDialog({
+    required this.branches,
+    required this.allowNoBranch,
+    this.initialBranchId,
+  });
   final List<BranchRecord> branches;
+  final bool allowNoBranch;
+  final String? initialBranchId;
 
   @override
   State<_AttendanceDeviceDialog> createState() =>
@@ -5659,6 +6118,12 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
   final _port = TextEditingController();
   String _manufacturer = 'generic';
   String? _branchId;
+
+  @override
+  void initState() {
+    super.initState();
+    _branchId = widget.initialBranchId;
+  }
 
   @override
   void dispose() {
@@ -5828,23 +6293,30 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
                 decoration: InputDecoration(
                   labelText: _attendanceText(
                     context,
-                    'الفرع (اختياري)',
-                    'Branch (optional)',
-                    'Succursale (facultative)',
+                    widget.allowNoBranch
+                        ? 'الفرع (اختياري)'
+                        : 'الفرع',
+                    widget.allowNoBranch
+                        ? 'Branch (optional)'
+                        : 'Branch',
+                    widget.allowNoBranch
+                        ? 'Succursale (facultative)'
+                        : 'Branche',
                   ),
                 ),
                 items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(
-                      _attendanceText(
-                        context,
-                        'بدون فرع',
-                        'No branch',
-                        'Sans succursale',
+                  if (widget.allowNoBranch)
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'بدون فرع',
+                          'No branch',
+                          'Sans succursale',
+                        ),
                       ),
                     ),
-                  ),
                   for (final branch in widget.branches.where(
                     (item) => !item.archived,
                   ))
@@ -5854,6 +6326,14 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
                     ),
                 ],
                 onChanged: (value) => setState(() => _branchId = value),
+                validator: (value) => !widget.allowNoBranch && value == null
+                    ? _attendanceText(
+                        context,
+                        'اختر فرعاً.',
+                        'Select a branch.',
+                        'Sélectionnez une branche.',
+                      )
+                    : null,
               ),
             ],
           ),
