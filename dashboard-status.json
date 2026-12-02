@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:21:15Z",
+  "updatedAt": "2026-12-02T20:21:39Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B005",
@@ -504,7 +504,7 @@
     {
       "id": "B005-W2-F07",
       "status": "in_progress",
-      "name": "واجهة إدارة عضويات وأدوار الشركة",
+      "name": "واجهة أدوار الشركة مدمجة في batch/B005؛ tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/26"
     },
@@ -647,6 +647,10 @@
     {
       "at": "2026-12-02T20:21:15Z",
       "message": "راجع المدير PR #25 ودمجه إلى batch/B005 عند 347c23c. الاختبارات المكتوبة غير مشغّلة؛ branch scope بانتظار #24."
+    },
+    {
+      "at": "2026-12-02T20:21:39Z",
+      "message": "راجع المدير PR #26 ودمجه إلى batch/B005 عند 697796d. الاختبارات NOT RUN."
     }
   ]
 }
