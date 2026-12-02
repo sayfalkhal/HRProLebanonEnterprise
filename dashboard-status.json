@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:01:36Z",
+  "updatedAt": "2026-12-02T20:02:01Z",
   "currentPhase": 2,
   "currentSubphase": "F05",
   "currentBatch": "B004",
@@ -497,7 +497,7 @@
     {
       "id": "B004-W2-F05",
       "status": "in_progress",
-      "name": "واجهة اختيار نوع الموظف بعد عقد API",
+      "name": "واجهة أنواع الموظفين مدمجة في batch/B004",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/20"
     },
@@ -610,6 +610,10 @@
     {
       "at": "2026-12-02T20:01:36Z",
       "message": "راجع المدير PR #19 ودمجه إلى batch/B004 عند f98d28c. اختبارات F05 مكتوبة وغير مشغّلة."
+    },
+    {
+      "at": "2026-12-02T20:02:01Z",
+      "message": "راجع المدير PR #20 ودمجه إلى batch/B004 عند b84fe98. اختبارات F05 مكتوبة وغير مشغّلة."
     }
   ]
 }
