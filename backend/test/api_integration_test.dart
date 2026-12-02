@@ -14795,6 +14795,21 @@ void main() {
               );
               expect(deniedScheduleReplay.status, 403);
               expect(deniedScheduleReplay.body['error'], 'forbidden');
+              final scheduleReceiptCountAfterDeniedReplay =
+                  await owner.execute(
+                    Sql.named('''
+                      SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'actor': branchActor,
+                      'operation': '49400000-0000-4000-a000-000000000018',
+                    },
+                  );
+              expect(scheduleReceiptCountAfterDeniedReplay.single.first, 1);
               final scheduleRowsAfterDeniedReplay = await owner.execute(
                 Sql.named('''
                   SELECT count(*)::int FROM hr.employee_work_schedule_change
@@ -15285,6 +15300,21 @@ void main() {
               );
               expect(disabledScheduleRead.status, 401);
               expect(disabledScheduleRead.body['error'], 'unauthorized');
+              final disabledScheduleRows = await runtime.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                  parameters: {'actor': branchActor},
+                );
+                return tx.execute(
+                  Sql.named('''
+                    SELECT count(*)::int FROM hr.employee_work_schedule_change
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND employee_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employeeB},
+                );
+              });
+              expect(disabledScheduleRows.single.first, 0);
             } finally {
               await owner.runTx((tx) async {
                 for (final employeeId in createdIds) {
