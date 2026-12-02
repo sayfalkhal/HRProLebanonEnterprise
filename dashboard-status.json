@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:21:39Z",
+  "updatedAt": "2026-12-02T20:22:01Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B005",
@@ -510,8 +510,8 @@
     },
     {
       "id": "B005-W3-F07",
-      "status": "in_progress",
-      "name": "اختبارات أدوار الشركة؛ NOT RUN",
+      "status": "code_ready",
+      "name": "اختبارات أدوار الشركة مكتوبة NOT RUN ومنح التشغيل مدمجة؛ scope الفرع معلّق",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     }
@@ -651,6 +651,10 @@
     {
       "at": "2026-12-02T20:21:39Z",
       "message": "راجع المدير PR #26 ودمجه إلى batch/B005 عند 697796d. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:22:01Z",
+      "message": "راجع المدير PR #27 ودمجه إلى batch/B005 عند 1b15c64. اختبارات أدوار الشركة مكتوبة وغير مشغلة؛ branch scope ما زال معلقاً في #24."
     }
   ]
 }
