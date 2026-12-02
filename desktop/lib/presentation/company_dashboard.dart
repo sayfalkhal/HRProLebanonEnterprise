@@ -12,6 +12,7 @@ import 'leave_management.dart';
 import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
+import 'company_access.dart';
 
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -381,6 +382,30 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              title: _text(
+                                context,
+                                'أدوار الشركة',
+                                'Company access',
+                                'Accès à l’entreprise',
+                              ),
+                              detail: _text(
+                                context,
+                                'عرض عضويات الشركة والأدوار الثابتة.',
+                                'View company memberships and fixed roles.',
+                                'Consulter les adhésions et les rôles fixes.',
+                              ),
+                              icon: Icons.admin_panel_settings_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      CompanyAccessPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),
