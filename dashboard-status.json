@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:32:00Z",
+  "updatedAt": "2026-12-02T20:32:32Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -525,7 +525,7 @@
     {
       "id": "B006-F16-UI-FIX",
       "status": "in_progress",
-      "name": "إصلاحان UI مدمجان في PR #31؛ W3 يكتب التغطية",
+      "name": "إصلاحات واجهة النقل مدمجة في batch/B006؛ اختبارات PR #32 NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
     }
@@ -689,6 +689,10 @@
     {
       "at": "2026-12-02T20:32:00Z",
       "message": "W2 دفع إصلاح unit-only و409 وتجنب حذف وحدة غير مرئية عند branch-only access في PR #31. الاختبارات التابعة قيد الكتابة وNOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:32:32Z",
+      "message": "راجع المدير PR #31 ودمجه إلى batch/B006 عند 711c382. اختبارات النقل مكتوبة في PR #32 وتبقى NOT RUN."
     }
   ]
 }
