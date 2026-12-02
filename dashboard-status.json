@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:23:35Z",
+  "updatedAt": "2026-12-02T21:24:27Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة B008 employee capabilities وreceipt scope؛ تحديد فجوات UI",
-      "updatedAt": "2026-12-02T21:23:35Z"
+      "task": "Review slice 2 API contract and PR #44 branch creation scope",
+      "updatedAt": "2026-12-02T21:24:27Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "092: multi-branch receipts وbranch/org/employee APIs؛ إضافة create capabilities per branch",
-      "updatedAt": "2026-12-02T21:23:35Z"
+      "task": "092 adds employee branch capability flags plus multi-branch idempotency and directory RLS",
+      "updatedAt": "2026-12-02T21:24:27Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #44 employee UI تحت المراجعة؛ إضافة create gating بعد تحديد branch capability fields",
-      "updatedAt": "2026-12-02T21:23:35Z"
+      "task": "Update PR #44 create button/branch choices from can_create_employee and row scopes",
+      "updatedAt": "2026-12-02T21:24:27Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "كتابة اختبارات employee source/destination وreceipts/RLS، NOT RUN",
-      "updatedAt": "2026-12-02T21:23:35Z"
+      "updatedAt": "2026-12-02T21:24:27Z"
     }
   ],
   "items": [
@@ -588,7 +588,7 @@
     {
       "id": "B008-W2-F07-UI-AUDIT",
       "status": "in_progress",
-      "name": "PR #44 employee row permissions under review; branch create capability gap logged in #35",
+      "name": "PR #44 updated to use W1 per-branch create/manage/sensitive capability flags; manager review pending",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -609,6 +609,10 @@
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:24:27Z",
+      "message": "أضاف W1 إلى عقد slice 2 خصائص الفروع `can_manage_employees`, `can_read_sensitive`, و`can_create_employee` مع بقاء branch-config وcompany flags عامة. أُعيد تكليف W2 بتحديث PR #44 لتمكين إنشاء موظف ضمن الفرع المصرح به وإبقاء النقل/status/archive حسب صلاحيات الصف."
+    },
     {
       "at": "2026-12-02T21:23:35Z",
       "message": "مراجعة PR #44 كشفت أن زر إنشاء الموظف لا يستفيد من employee.manage على مستوى الفرع لأن can_manage العام يبقى company-only. أضيف شرط contract في #35 لعرض per-branch employee capabilities، وأوقف دمج PR #44 حتى يطابق الحقل والواجهة. اختبارات NOT RUN."
