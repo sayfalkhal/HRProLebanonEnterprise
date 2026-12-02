@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:03:16Z",
+  "updatedAt": "2026-12-02T21:06:20Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F04/F05/F16/F15 code-ready واختباراتها NOT RUN؛ B008/F07 يتقدم عبر Backend وواجهة واختبارات مكتوبة",
-  "next": "إكمال إنفاذ الفروع في المسارات الخمسة لـB008 ومراجعة كل PR قبل الدمج إلى development",
+  "summary": "F04/F05/F16/F15 code-ready واختباراتها NOT RUN؛ B008/F07 يمدد صلاحيات الفروع عبر Backend/RLS وواجهات المستخدم",
+  "next": "تنفيذ 092 بملكية scope لكل إيصال وتطبيق الإنفاذ على بيانات الموظفين ثم بقية المسارات",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة تسليمات B008؛ F15 مدمج في development والاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T21:03:16Z"
+      "task": "مراجعة slice 2 لصلاحيات الفروع؛ تحديد عقود UI مع العمال",
+      "updatedAt": "2026-12-02T21:06:20Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "B008: إكمال شرائح Backend 092–095 لصلاحيات الفروع؛ slice 1 merged",
-      "updatedAt": "2026-12-02T21:03:16Z"
+      "task": "B008 slice 2: نطاق الفروع لكل إيصال idempotency ثم directory/RLS",
+      "updatedAt": "2026-12-02T21:06:20Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "جرد قراءة فقط لواجهات الموظفين والحضور والرواتب والتقارير المتأثرة بصلاحيات الفروع",
-      "updatedAt": "2026-12-02T21:03:16Z"
+      "task": "جرد واجهات F07 مكتمل؛ انتظار عقود W1 لمسارات الموظفين والحضور والرواتب",
+      "updatedAt": "2026-12-02T21:06:20Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "B008: كتابة grants واختبارات عزل/توسع فروع؛ NOT RUN",
-      "updatedAt": "2026-12-02T21:03:16Z"
+      "task": "B008: اختبارات إدارة الفروع والعزل وruntime grants، NOT RUN",
+      "updatedAt": "2026-12-02T21:06:20Z"
     }
   ],
   "items": [
@@ -539,7 +539,7 @@
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "PR #39 backend/RLS وPR #40 UI مدمجان في B008؛ W1 slice 2، W2 جرد واجهات، W3 grants/tests؛ NOT RUN",
+      "name": "API/RLS الأساسي وواجهة الإدارة مدمجان في B008؛ W1 يوسع الصلاحيات عبر مسارات 092–095 وW3 يكتب التغطية، NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -587,14 +587,25 @@
     },
     {
       "id": "B008-W2-F07-UI-AUDIT",
-      "status": "in_progress",
-      "name": "جرد قراءة فقط للشاشات التي تعرض بيانات موظفين/حضور/رواتب/تقارير حسب الفرع",
+      "status": "done",
+      "name": "جرد واجهات الموظف والحضور والجداول والرواتب والتقارير اكتمل؛ تنفيذ UI ينتظر عقود API",
       "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W1-F07-IDEMPOTENCY",
+      "status": "in_progress",
+      "name": "قرار #35: scope_branch_ids متعدد الفروع لإيصالات idempotency مع إعادة تفويض كل فرع قبل replay، NOT RUN",
+      "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:06:20Z",
+      "message": "وافق المدير على تصميم idempotency متعدد الفروع: إيصال NULL للمسارات company-only، وقائمة scopes محفوظة ومفوضة مجدداً عند replay؛ source+target مطلوبان للنقل والعمليات الجماعية تتطلب حصر جميع الفروع أو صلاحية الشركة. W1 بدأ migration 092، W2 أكمل جرد UI، وW3 يعدل فرع الاختبارات ليشمل رأس B008 الأخير. الاختبارات NOT RUN."
+    },
     {
       "at": "2026-12-02T21:02:42Z",
       "message": "B008 slice 1 backend/RLS PR #39 and branch UI PR #40 were reviewed and merged into B008. PR #42 synced F15 written tests into B008 before branch test work. W1 started slice 2, W3 started branch grants/tests, and W2 began a read-only inventory of branch-sensitive desktop screens. Tests remain NOT RUN."
