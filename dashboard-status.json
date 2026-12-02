@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:32:23Z",
+  "updatedAt": "2026-12-02T19:32:48Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -483,7 +483,7 @@
     {
       "id": "B002-W2-F04",
       "status": "in_progress",
-      "name": "واجهة اختيار المسمى ضمن حفظ الموظف الذري",
+      "name": "واجهة F04 مدمجة في batch/B002؛ مراجعة التكامل مستمرة",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/10"
     },
@@ -562,6 +562,10 @@
     {
       "at": "2026-12-02T19:32:23Z",
       "message": "راجع المدير PR #9 ودمجه إلى batch/B002 عند 1b58436. هذا دمج تجميعي غير معتمد وظيفياً؛ الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T19:32:48Z",
+      "message": "راجع المدير PR #10 ودمجه إلى batch/B002 عند 5d84bb1. هذا دمج تجميعي غير معتمد وظيفياً؛ الاختبارات NOT RUN."
     }
   ]
 }
