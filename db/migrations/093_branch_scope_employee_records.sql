@@ -182,12 +182,6 @@ ALTER POLICY employee_contract_approval_append ON hr.employee_contract_approval_
     OR (event_type IN ('approved','rejected')
         AND hr.employee_has_access(company_id,employee_id,'employee.contract.approve')))
 );
-ALTER POLICY employee_contract_approval_version ON hr.employee FOR UPDATE
-  USING (hr.employee_has_access(company_id,id,'employee.contract.approve')
-    AND hr.employee_has_access(company_id,id,'employee.read_sensitive'))
-  WITH CHECK (hr.employee_has_access(company_id,id,'employee.contract.approve')
-    AND hr.employee_has_access(company_id,id,'employee.read_sensitive'));
-
 ALTER POLICY employee_document_read ON hr.employee_document USING (
   hr.employee_has_access(company_id,employee_id,'employee.read_sensitive'));
 ALTER POLICY employee_document_append ON hr.employee_document WITH CHECK (
