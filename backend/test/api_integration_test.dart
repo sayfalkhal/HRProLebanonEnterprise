@@ -15594,6 +15594,11 @@ void main() {
             );
 
             final createdIds = <String>[];
+            final managedPayrollPolicyIds = <({String table, String id})>[];
+            final payrollOperationPrefix =
+                '49900000-0000-4000-8${suffix.substring(0, 3)}';
+            String payrollOperation(int serial) =>
+                '$payrollOperationPrefix-${serial.toString().padLeft(12, '0')}';
             String? managedTitleId;
             String? managedGradeId;
             String? managedEmploymentTypeId;
@@ -15841,6 +15846,180 @@ void main() {
                     reason: '$path: ${branchRead.body}');
                 expect(branchRead.body['error'], 'forbidden');
               }
+              final policyDate = DateTime.utc(2040, 1, 1).add(
+                Duration(
+                  days: int.parse(suffix.substring(0, 8), radix: 16) % 36525,
+                ),
+              );
+              final policyDateText = policyDate.toIso8601String().substring(
+                0,
+                10,
+              );
+              final policyMonthText =
+                  '${policyDate.year.toString().padLeft(4, '0')}-'
+                  '${policyDate.month.toString().padLeft(2, '0')}-01';
+              final payrollPolicyCases = <({
+                String readPath,
+                String writePath,
+                Map<String, dynamic> body,
+                String responseKey,
+                String table,
+              })>[
+                (
+                  readPath: '$companyPath/payroll/income-tax-policies',
+                  writePath: '$companyPath/payroll/income-tax-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'eligible_earning_codes': ['base_salary'],
+                    'exempt_earning_codes': <String>[],
+                    'annual_brackets': [
+                      {
+                        'annual_upper_bound_minor': 600000000,
+                        'rate_basis_points': 200,
+                      },
+                      {
+                        'annual_upper_bound_minor': null,
+                        'rate_basis_points': 400,
+                      },
+                    ],
+                    'annual_personal_deduction_lbp_minor': 0,
+                    'annual_spouse_deduction_lbp_minor': 0,
+                    'annual_child_deduction_lbp_minor': 0,
+                    'daily_deduction_per_worked_day_lbp_minor': 0,
+                    'legal_reference':
+                        'Synthetic branch scope tax policy $suffix',
+                    'legal_source_url': 'https://finance.gov.lb/',
+                    'legal_reviewed_on': policyDateText,
+                  },
+                  responseKey: 'policy',
+                  table: 'company_payroll_income_tax_policy',
+                ),
+                (
+                  readPath:
+                      '$companyPath/payroll/income-tax-fx-rates?tax_month=$policyMonthText',
+                  writePath: '$companyPath/payroll/income-tax-fx-rates',
+                  body: {
+                    'tax_month': policyMonthText,
+                    'currency': 'USD',
+                    'lbp_per_currency_unit_numerator': '89500',
+                    'lbp_per_currency_unit_denominator': '1',
+                    'rate_source_reference': 'Synthetic branch scope FX $suffix',
+                    'rate_source_url': 'https://www.bdl.gov.lb/',
+                    'reviewed_on': policyDateText,
+                  },
+                  responseKey: 'rate',
+                  table: 'company_payroll_tax_fx_rate',
+                ),
+                (
+                  readPath: '$companyPath/payroll/night-shift-allowance-policies',
+                  writePath: '$companyPath/payroll/night-shift-allowance-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'lbp_per_hour': '5.00',
+                    'usd_per_hour': '3.00',
+                  },
+                  responseKey: 'policy',
+                  table: 'company_night_shift_allowance_policy',
+                ),
+                (
+                  readPath: '$companyPath/payroll/absence-deduction-policies',
+                  writePath: '$companyPath/payroll/absence-deduction-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'basis': 'calendar_day',
+                  },
+                  responseKey: 'policy',
+                  table: 'company_absence_deduction_policy',
+                ),
+                (
+                  readPath: '$companyPath/payroll/lateness-deduction-policies',
+                  writePath: '$companyPath/payroll/lateness-deduction-policies',
+                  body: {'effective_from': policyDateText},
+                  responseKey: 'policy',
+                  table: 'company_lateness_deduction_policy',
+                ),
+                (
+                  readPath:
+                      '$companyPath/payroll/early-departure-deduction-policies',
+                  writePath:
+                      '$companyPath/payroll/early-departure-deduction-policies',
+                  body: {'effective_from': policyDateText},
+                  responseKey: 'policy',
+                  table: 'company_early_departure_deduction_policy',
+                ),
+              ];
+              for (var i = 0; i < payrollPolicyCases.length; i++) {
+                final policyCase = payrollPolicyCases[i];
+                final managerPolicyRead = await call(
+                  'GET',
+                  policyCase.readPath,
+                  token: managerToken,
+                );
+                expect(
+                  managerPolicyRead.status,
+                  200,
+                  reason: '${policyCase.readPath}: ${managerPolicyRead.body}',
+                );
+                final branchPolicyRead = await call(
+                  'GET',
+                  policyCase.readPath,
+                  token: branchToken,
+                );
+                expect(
+                  branchPolicyRead.status,
+                  403,
+                  reason: '${policyCase.readPath}: ${branchPolicyRead.body}',
+                );
+                expect(branchPolicyRead.body['error'], 'forbidden');
+
+                final branchPolicyWrite = await call(
+                  'POST',
+                  policyCase.writePath,
+                  token: branchToken,
+                  body: policyCase.body,
+                  headers: {'x-operation-id': payrollOperation(i + 1)},
+                );
+                expect(
+                  branchPolicyWrite.status,
+                  403,
+                  reason: '${policyCase.writePath}: ${branchPolicyWrite.body}',
+                );
+                expect(branchPolicyWrite.body['error'], 'forbidden');
+
+                final managerPolicyWrite = await call(
+                  'POST',
+                  policyCase.writePath,
+                  token: managerToken,
+                  body: policyCase.body,
+                  headers: {'x-operation-id': payrollOperation(i + 101)},
+                );
+                expect(
+                  managerPolicyWrite.status,
+                  201,
+                  reason: '${policyCase.writePath}: ${managerPolicyWrite.body}',
+                );
+                final savedPolicy = managerPolicyWrite.body[
+                  policyCase.responseKey
+                ] as Map<String, dynamic>;
+                managedPayrollPolicyIds.add((
+                  table: policyCase.table,
+                  id: savedPolicy['id'] as String,
+                ));
+              }
+              final deniedPayrollPolicyReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id::text LIKE @operation_pattern
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation_pattern': '$payrollOperationPrefix-%',
+                },
+              );
+              expect(deniedPayrollPolicyReceipts.single.first, 0);
               for (final path in [
                 '$companyPath/payroll/periods/$employeeA/runs',
                 '$companyPath/payroll/periods/$employeeA/runs/$employeeB',
@@ -17318,6 +17497,24 @@ void main() {
               expect(disabledScheduleRows.single.first, 0);
             } finally {
               await owner.runTx((tx) async {
+                for (final policy in managedPayrollPolicyIds) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.${policy.table}
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@id AS uuid)
+                    '''),
+                    parameters: {'company': company, 'id': policy.id},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND (details->>'policy_id'=@id OR details->>'rate_id'=@id)
+                    '''),
+                    parameters: {'company': company, 'id': policy.id},
+                  );
+                }
                 for (final employeeId in createdIds) {
                   for (final table in [
                     'employee_disciplinary_history',
@@ -17383,11 +17580,14 @@ void main() {
                   Sql.named('''
                     DELETE FROM hr.operation_receipt
                     WHERE company_id=CAST(@company AS uuid)
-                      AND operation_id::text LIKE '49400000-%'
-                       OR company_id=CAST(@company AS uuid)
-                      AND operation_id::text LIKE '496%'
+                      AND (operation_id::text LIKE '49400000-%'
+                        OR operation_id::text LIKE '496%'
+                        OR operation_id::text LIKE @payroll_operation_pattern)
                   '''),
-                  parameters: {'company': company},
+                  parameters: {
+                    'company': company,
+                    'payroll_operation_pattern': '$payrollOperationPrefix-%',
+                  },
                 );
                 for (final employeeId in createdIds) {
                   await tx.execute(
