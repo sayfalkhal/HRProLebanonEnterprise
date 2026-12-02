@@ -60,6 +60,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _create() async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
     if (directory == null) return;
+    final canCreateWithoutBranch =
+        directory.canManage && directory.canReadSensitive;
+    final createBranches = directory.branches.where((branch) {
+      return !branch.archived &&
+          (directory.branchCapabilities[branch.id]?.canCreateEmployee ??
+              false);
+    }).toList();
+    if (!canCreateWithoutBranch && createBranches.isEmpty) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
@@ -89,11 +97,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeForm(
-        branches: directory.branches
-            .where((branch) => !branch.archived)
-            .toList(),
+        branches: createBranches,
+        allowNoBranch: canCreateWithoutBranch,
         organizationUnits: directory.organizationUnits
-            .where((unit) => !unit.archived)
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (canCreateWithoutBranch || unit.branchId != null),
+            )
             .toList(),
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
@@ -154,6 +165,9 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _editEmployee(EmployeeRecord employee) async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
     if (directory == null) return;
+    if (!employee.canManage || !employee.canReadSensitive) return;
+    final canEditWithoutBranch =
+        directory.canManage && directory.canReadSensitive;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
@@ -208,11 +222,21 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       context: context,
       builder: (_) => _EmployeeForm(
         employee: employee,
-        branches: directory.branches
-            .where((branch) => !branch.archived)
-            .toList(),
+        branches: directory.branches.where((branch) {
+          final capabilities = directory.branchCapabilities[branch.id];
+          return !branch.archived &&
+              capabilities?.canManageEmployees == true &&
+              capabilities?.canReadSensitive == true;
+        }).toList(),
+        allowNoBranch: canEditWithoutBranch,
         organizationUnits: directory.organizationUnits
-            .where((unit) => !unit.archived)
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (canEditWithoutBranch ||
+                      unit.branchId != null ||
+                      unit.id == employee.organizationUnitId),
+            )
             .toList(),
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
@@ -380,15 +404,25 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     EmployeeRecord employee,
     EmployeeDirectoryResult directory,
   ) async {
+    if (!employee.canManage) return;
     final placement = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeTransferDialog(
         employee: employee,
-        branches: directory.branches
-            .where((branch) => !branch.archived)
-            .toList(),
+        allowNoBranch: directory.canManage,
+        branches: directory.branches.where((branch) {
+          return !branch.archived &&
+              directory.branchCapabilities[branch.id]?.canManageEmployees ==
+                  true;
+        }).toList(),
         organizationUnits: directory.organizationUnits
-            .where((unit) => !unit.archived)
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (directory.canManage ||
+                      unit.branchId != null ||
+                      unit.id == employee.organizationUnitId),
+            )
             .toList(),
       ),
     );
@@ -1276,7 +1310,13 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                             ),
                           ),
                           if (result.value case final data?
-                              when data.canManage && data.canReadSensitive)
+                              when (data.canManage && data.canReadSensitive) ||
+                                  data.branches.any(
+                                    (branch) =>
+                                        data.branchCapabilities[branch.id]
+                                            ?.canCreateEmployee ==
+                                        true,
+                                  ))
                             FilledButton.icon(
                               onPressed: _busy ? null : _create,
                               icon: const Icon(Icons.person_add_alt_1),
@@ -1711,11 +1751,15 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                               itemBuilder: (_) => [
                                 if (employee.canManage &&
                                     employee.status != 'terminated' &&
-                                    (directory.branches.any(
-                                          (branch) => !branch.archived,
-                                        ) ||
-                                        directory.organizationUnits.any(
-                                          (unit) => !unit.archived,
+                                    (directory.canManage ||
+                                        directory.branches.any(
+                                          (branch) =>
+                                              !branch.archived &&
+                                              directory
+                                                      .branchCapabilities[
+                                                          branch.id]
+                                                      ?.canManageEmployees ==
+                                                  true,
                                         )))
                                   PopupMenuItem(
                                     value: 'transfer',
@@ -1972,6 +2016,7 @@ class _EmployeeForm extends StatefulWidget {
   const _EmployeeForm({
     this.employee,
     this.branches = const [],
+    this.allowNoBranch = true,
     this.organizationUnits = const [],
     this.jobTitles = const [],
     this.canManageJobTitles = false,
@@ -1985,6 +2030,7 @@ class _EmployeeForm extends StatefulWidget {
   });
   final EmployeeRecord? employee;
   final List<BranchRecord> branches;
+  final bool allowNoBranch;
   final List<OrganizationUnit> organizationUnits;
   final List<JobTitleRecord> jobTitles;
   final bool canManageJobTitles;
@@ -2002,11 +2048,13 @@ class _EmployeeForm extends StatefulWidget {
 class _EmployeeTransferDialog extends StatefulWidget {
   const _EmployeeTransferDialog({
     required this.employee,
+    required this.allowNoBranch,
     required this.branches,
     required this.organizationUnits,
   });
 
   final EmployeeRecord employee;
+  final bool allowNoBranch;
   final List<BranchRecord> branches;
   final List<OrganizationUnit> organizationUnits;
 
@@ -2032,7 +2080,11 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
     final units = widget.organizationUnits
-        .where((unit) => unit.branchId == null || unit.branchId == _branchId)
+        .where(
+          (unit) =>
+              (widget.allowNoBranch || unit.branchId != null) &&
+              (unit.branchId == null || unit.branchId == _branchId),
+        )
         .toList();
     final selectedUnit = units.any((unit) => unit.id == _organizationUnitId)
         ? _organizationUnitId
@@ -2058,12 +2110,18 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
                 ),
               ),
               items: [
-                DropdownMenuItem(
-                  value: '',
-                  child: Text(
-                    _t(context, 'من دون فرع', 'No branch', 'Sans succursale'),
+                if (widget.allowNoBranch)
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(
+                      _t(
+                        context,
+                        'من دون فرع',
+                        'No branch',
+                        'Sans succursale',
+                      ),
+                    ),
                   ),
-                ),
                 for (final branch in widget.branches)
                   DropdownMenuItem(
                     value: branch.id,
@@ -2352,6 +2410,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           ) ??
           _hireDate;
     } else {
+      if (!widget.allowNoBranch && widget.branches.isNotEmpty) {
+        _branchId = widget.branches.first.id;
+      }
       _jobTitleEffectiveFrom = _hireDate;
       _gradeEffectiveFrom = _hireDate;
       _employmentTypeEffectiveFrom = _hireDate;
@@ -2744,17 +2805,18 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                       labelText: _t(context, 'الفرع', 'Branch', 'Succursale'),
                     ),
                     items: [
-                      DropdownMenuItem(
-                        value: '',
-                        child: Text(
-                          _t(
-                            context,
-                            'من دون فرع',
-                            'No branch',
-                            'Sans succursale',
+                      if (widget.allowNoBranch)
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(
+                            _t(
+                              context,
+                              'من دون فرع',
+                              'No branch',
+                              'Sans succursale',
+                            ),
                           ),
                         ),
-                      ),
                       for (final branch in widget.branches)
                         DropdownMenuItem(
                           value: branch.id,

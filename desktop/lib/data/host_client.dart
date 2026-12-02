@@ -481,8 +481,15 @@ typedef EmployeeDirectoryResult = ({
   List<EmployeeRecord> items,
   List<BranchRecord> branches,
   List<OrganizationUnit> organizationUnits,
+  Map<String, EmployeeBranchCapabilities> branchCapabilities,
   bool canManage,
   bool canReadSensitive,
+});
+
+typedef EmployeeBranchCapabilities = ({
+  bool canManageEmployees,
+  bool canReadSensitive,
+  bool canCreateEmployee,
 });
 
 class CompanyDashboard {
@@ -1368,13 +1375,23 @@ class HostClient {
       '/v1/companies/$company/employees',
       token: token,
     );
+    final branchRows = (body['branches'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return (
       items: (body['employees'] as List)
           .map((row) => EmployeeRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
-      branches: (body['branches'] as List? ?? const [])
-          .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
+      branches: branchRows
+          .map(BranchRecord.fromJson)
           .toList(),
+      branchCapabilities: {
+        for (final row in branchRows)
+          row['id'] as String: (
+            canManageEmployees: row['can_manage_employees'] == true,
+            canReadSensitive: row['can_read_sensitive'] == true,
+            canCreateEmployee: row['can_create_employee'] == true,
+          ),
+      },
       organizationUnits: (body['organization_units'] as List? ?? const [])
           .map((row) => OrganizationUnit.fromJson(row as Map<String, dynamic>))
           .toList(),
