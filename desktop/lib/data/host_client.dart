@@ -68,6 +68,67 @@ class Company {
   String name(String locale) => names[locale] ?? names['en'] ?? code;
 }
 
+class CompanyRoleDefinition {
+  const CompanyRoleDefinition({
+    required this.roleCode,
+    required this.title,
+    required this.permissions,
+  });
+
+  final String roleCode, title;
+  final List<String> permissions;
+
+  factory CompanyRoleDefinition.fromJson(Map<String, dynamic> row) =>
+      CompanyRoleDefinition(
+        roleCode: row['role_code'] as String,
+        title: row['title'] as String,
+        permissions: (row['permissions'] as List).cast<String>(),
+      );
+}
+
+class CompanyMemberRoles {
+  const CompanyMemberRoles({
+    required this.userId,
+    required this.username,
+    required this.disabled,
+    required this.roles,
+    required this.roleVersion,
+  });
+
+  final String userId, username;
+  final bool disabled;
+  final List<String> roles;
+  final int roleVersion;
+
+  factory CompanyMemberRoles.fromJson(Map<String, dynamic> row) =>
+      CompanyMemberRoles(
+        userId: row['user_id'] as String,
+        username: row['username'] as String,
+        disabled: row['disabled'] as bool? ?? false,
+        roles: (row['roles'] as List).cast<String>(),
+        roleVersion: row['role_version'] as int,
+      );
+
+  CompanyMemberRoles withRoles(List<String> nextRoles, int nextVersion) =>
+      CompanyMemberRoles(
+        userId: userId,
+        username: username,
+        disabled: disabled,
+        roles: nextRoles,
+        roleVersion: nextVersion,
+      );
+}
+
+typedef CompanyRoleDirectoryResult = ({
+  List<CompanyRoleDefinition> roles,
+  bool canManage,
+});
+
+typedef CompanyMemberDirectoryResult = ({
+  List<CompanyMemberRoles> members,
+  bool canManage,
+});
+
 class OrganizationUnit {
   const OrganizationUnit({
     required this.id,
@@ -1039,6 +1100,69 @@ class HostClient {
         .map((row) => Company.fromJson(row as Map<String, dynamic>))
         .toList();
     return (items: items, canCreate: body['can_create'] == true);
+  }
+
+  Future<CompanyRoleDirectoryResult> companyRoles(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/roles',
+      token: token,
+    );
+    return (
+      roles: (body['roles'] as List)
+          .map(
+            (row) =>
+                CompanyRoleDefinition.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<CompanyMemberDirectoryResult> companyMembers(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/members',
+      token: token,
+    );
+    return (
+      members: (body['members'] as List)
+          .map(
+            (row) =>
+                CompanyMemberRoles.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<CompanyMemberRoles> updateCompanyMemberRoles(
+    String token,
+    String company,
+    CompanyMemberRoles member,
+    String operation,
+    List<String> roles,
+  ) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/members/${member.userId}/roles',
+      token: token,
+      body: {'roles': roles},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${member.roleVersion}',
+      },
+    );
+    return member.withRoles(
+      (body['roles'] as List).cast<String>(),
+      body['role_version'] as int,
+    );
   }
 
   Future<void> writeCompany(
