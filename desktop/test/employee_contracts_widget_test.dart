@@ -1445,4 +1445,149 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('contract actions follow the selected employee branch scope', (
+    tester,
+  ) async {
+    final contractReads = <String>[];
+    var expiryReads = 0;
+    var templateReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode({
+            'employees': [
+              {
+                'id': 'branch-a-employee',
+                'employee_no': 'EMP-A',
+                'status': 'active',
+                'hire_date': '2024-01-01',
+                'version': 2,
+                'branch_id': 'branch-a',
+                'personal': null,
+                'can_manage': false,
+                'can_read_sensitive': false,
+              },
+              {
+                'id': 'branch-b-employee',
+                'employee_no': 'EMP-B',
+                'status': 'active',
+                'hire_date': '2024-01-02',
+                'version': 3,
+                'branch_id': 'branch-b',
+                'personal': {'first_name': 'Visible', 'last_name': 'Person'},
+                'can_manage': true,
+                'can_read_sensitive': true,
+              },
+            ],
+            'branches': [
+              {
+                'id': 'branch-a',
+                'name': 'Branch A',
+                'can_manage_employees': false,
+                'can_read_sensitive': false,
+              },
+              {
+                'id': 'branch-b',
+                'name': 'Branch B',
+                'can_manage_employees': true,
+                'can_read_sensitive': true,
+              },
+            ],
+            // Company-wide controls must remain unavailable to this branch user,
+            // even while the selected row is manageable.
+            'can_manage': false,
+            'can_read_sensitive': false,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/contracts') &&
+          !request.url.path.endsWith('/contract-templates')) {
+        final employeeId = request.url.path.split('/')[5];
+        contractReads.add(employeeId);
+        return http.Response(
+          jsonEncode({'contracts': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        expiryReads++;
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-templates') {
+        templateReads++;
+      }
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ContractSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(contractReads, isEmpty);
+    expect(find.text('Sensitive-data permission is required to view contract details.'), findsOneWidget);
+    expect(find.text('Manage contract templates'), findsNothing);
+    expect(find.textContaining('Contracts ending within'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add contract'),
+      ).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byType(DropdownButtonFormField<EmployeeRecord>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-B · Visible Person').last);
+    await tester.pumpAndSettle();
+    expect(contractReads, ['branch-b-employee']);
+    expect(find.text('EMP-B · Visible Person'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add contract'),
+      ).onPressed,
+      isNotNull,
+    );
+    expect(find.text('Manage contract templates'), findsNothing);
+    expect(expiryReads, 0);
+    expect(templateReads, 0);
+
+    await tester.tap(find.byType(DropdownButtonFormField<EmployeeRecord>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-A').last);
+    await tester.pumpAndSettle();
+    expect(contractReads, ['branch-b-employee']);
+    expect(find.text('Sensitive-data permission is required to view contract details.'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add contract'),
+      ).onPressed,
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -40,6 +40,8 @@ Map<String, dynamic> _employee(
   int version = 3,
   String? branchId,
   String? unitId,
+  bool canManage = true,
+  bool canReadSensitive = true,
 }) => {
   'id': id,
   'employee_no': id.toUpperCase(),
@@ -49,16 +51,29 @@ Map<String, dynamic> _employee(
   'branch_id': branchId,
   'organization_unit_id': unitId,
   'personal': {'name_en': 'Employee $id'},
+  'can_manage': canManage,
+  'can_read_sensitive': canReadSensitive,
 };
 
-Map<String, dynamic> _branch(String id, String code, String name) => {
+Map<String, dynamic> _branch(
+  String id,
+  String code,
+  String name, {
+  bool canManageEmployees = true,
+  bool canReadSensitive = true,
+  bool canCreateEmployee = true,
+  bool archived = false,
+}) => {
   'id': id,
   'code': code,
   'name_ar': name,
   'name_en': name,
   'name_fr': name,
   'version': 1,
-  'archived': false,
+  'archived': archived,
+  'can_manage_employees': canManageEmployees,
+  'can_read_sensitive': canReadSensitive,
+  'can_create_employee': canCreateEmployee,
 };
 
 Map<String, dynamic> _unit(
@@ -174,6 +189,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payload, {
+      'source_branch_id': null,
       'branch_id': null,
       'organization_unit_id': _unitGlobal,
     });
@@ -259,6 +275,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payload, {
+      'source_branch_id': _branchNorth,
       'branch_id': null,
       'organization_unit_id': _unitGlobal,
     });
@@ -328,6 +345,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payload, {
+      'source_branch_id': _branchNorth,
       'branch_id': _branchSouth,
       'organization_unit_id': _hiddenUnit,
     });
@@ -365,7 +383,13 @@ void main() {
       expect(request.method, 'GET');
       return _json(
         _directory(
-          employees: [_employee('employee-read-only')],
+          employees: [
+            _employee(
+              'employee-read-only',
+              canManage: false,
+              canReadSensitive: false,
+            ),
+          ],
           branches: [_branch(_branchNorth, 'NORTH', 'North branch')],
           canManage: false,
         ),
@@ -376,6 +400,104 @@ void main() {
     await tester.tap(find.byType(PopupMenuButton<String>).last);
     await tester.pumpAndSettle();
     expect(find.text('Transfer employee'), findsNothing);
+  });
+
+  testWidgets('branch-only transfer choices exclude unmanageable targets', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      return _json(
+        _directory(
+          employees: [
+            _employee(
+              'employee-branch-only',
+              branchId: _branchNorth,
+              canManage: true,
+              canReadSensitive: false,
+            ),
+          ],
+          branches: [
+            _branch(_branchNorth, 'NORTH', 'North branch'),
+            _branch(_branchSouth, 'SOUTH', 'South branch'),
+            _branch(
+              '10000000-0000-4000-a000-000000000013',
+              'WEST',
+              'West branch',
+              canManageEmployees: false,
+              canReadSensitive: false,
+              canCreateEmployee: false,
+            ),
+            _branch(
+              '10000000-0000-4000-a000-000000000014',
+              'OLD',
+              'Archived branch',
+              archived: true,
+            ),
+          ],
+          canManage: false,
+        ),
+        200,
+      );
+    });
+    await _open(tester, client);
+    await _openTransferMenu(tester, 0);
+    await tester.tap(find.byKey(const ValueKey('employee-transfer-branch')));
+    await tester.pumpAndSettle();
+    expect(find.text('North branch · NORTH'), findsOneWidget);
+    expect(find.text('South branch · SOUTH'), findsOneWidget);
+    expect(find.text('West branch · WEST'), findsNothing);
+    expect(find.text('Archived branch · OLD'), findsNothing);
+    expect(find.text('No branch'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('forbidden transfer refreshes directory and reports denial', (
+    tester,
+  ) async {
+    var directoryReads = 0;
+    var transferAttempts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        directoryReads++;
+        return _json(
+          _directory(
+            employees: [
+              _employee(
+                'employee-forbidden-transfer',
+                version: 4,
+                branchId: _branchNorth,
+              ),
+            ],
+            branches: [
+              _branch(_branchNorth, 'NORTH', 'North branch'),
+              _branch(_branchSouth, 'SOUTH', 'South branch'),
+            ],
+          ),
+          200,
+        );
+      }
+      expect(request.method, 'PATCH');
+      transferAttempts++;
+      expect(
+        (jsonDecode(request.body) as Map<String, dynamic>)['source_branch_id'],
+        _branchNorth,
+      );
+      return _json({'error': 'forbidden'}, 403);
+    });
+    await _open(tester, client);
+    await _openTransferMenu(tester, 0);
+    await tester.tap(find.byKey(const ValueKey('employee-transfer-branch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('South branch · SOUTH').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('employee-transfer-save')));
+    await tester.pumpAndSettle();
+
+    expect(transferAttempts, 1);
+    expect(directoryReads, greaterThanOrEqualTo(2));
+    expect(find.text('You do not have permission for this action.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('conflict refreshes the employee directory after transfer', (
@@ -420,6 +542,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payload, {
+      'source_branch_id': _branchNorth,
       'branch_id': _branchSouth,
       'organization_unit_id': null,
     });
