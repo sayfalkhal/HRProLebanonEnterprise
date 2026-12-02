@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:10:30Z",
+  "updatedAt": "2026-12-02T20:21:15Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B005",
@@ -497,7 +497,7 @@
     {
       "id": "B005-W1-F07",
       "status": "in_progress",
-      "name": "إسناد أدوار ثابتة لعضويات الشركة القائمة",
+      "name": "API أدوار الشركة مدمج في batch/B005؛ scope الفرع ينتظر قراراً",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/25"
     },
@@ -643,6 +643,10 @@
     {
       "at": "2026-12-02T20:10:30Z",
       "message": "W2 سلّم واجهة إدارة عضويات وأدوار الشركة في PR #26 عند e07cb47. لا branch controls. W3 يكتب الاختبارات؛ NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:21:15Z",
+      "message": "راجع المدير PR #25 ودمجه إلى batch/B005 عند 347c23c. الاختبارات المكتوبة غير مشغّلة؛ branch scope بانتظار #24."
     }
   ]
 }
