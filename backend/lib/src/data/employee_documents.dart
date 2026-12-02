@@ -21,7 +21,7 @@ final class EmployeeDocuments {
     String? leaveId,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final parameters = <String, Object?>{
       'company': company,
       'employee': employee,
@@ -77,6 +77,8 @@ final class EmployeeDocuments {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       leaveId == null
           ? 'employee.document.create'
@@ -90,7 +92,7 @@ final class EmployeeDocuments {
       cipher.fingerprint(jsonEncode(payload)),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       if ((signedContractId == null) != (signedContractVersion == null) ||
           signedContractVersion != null && signedContractVersion < 1 ||
           signedContractId != null && payload['document_type'] != 'contract' ||
@@ -252,7 +254,7 @@ final class EmployeeDocuments {
     String? leaveId,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final parameters = <String, Object?>{
       'company': company,
       'employee': employee,
@@ -310,6 +312,8 @@ final class EmployeeDocuments {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.document.archive',
       employee,
@@ -317,7 +321,7 @@ final class EmployeeDocuments {
       version,
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final changed = await tx.execute(
         Sql.named('''
           UPDATE hr.employee_document SET archived_at=now(),version=version+1
@@ -382,12 +386,16 @@ final class EmployeeDocuments {
     },
   );
 
-  Future<void> _requireSensitive(Session tx, String company) async {
+  Future<void> _requireSensitive(
+    Session tx,
+    String company, [
+    String? employee,
+  ]) async {
     final allowed = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
+      Sql.named(employee == null
+          ? "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"
+          : "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')"),
+      parameters: {'company': company, if (employee != null) 'employee': employee},
     );
     if (allowed.single[0] != true) throw const OperationDenied();
   }

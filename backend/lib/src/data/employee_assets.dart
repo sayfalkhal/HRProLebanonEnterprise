@@ -20,7 +20,7 @@ final class EmployeeAssets {
     required String employee,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,asset_type,assigned_on::text,expected_return_on::text,
@@ -65,6 +65,8 @@ final class EmployeeAssets {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.asset.assign',
       employee,
@@ -75,7 +77,7 @@ final class EmployeeAssets {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
           SELECT id FROM hr.employee
@@ -159,6 +161,8 @@ final class EmployeeAssets {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.asset.status',
       employee,
@@ -168,7 +172,7 @@ final class EmployeeAssets {
       cipher.fingerprint(note),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT asset_type,assigned_on::text,expected_return_on::text,status,
@@ -253,7 +257,7 @@ final class EmployeeAssets {
     required String asset,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT action,version,occurred_at::text,payload_ciphertext
@@ -286,12 +290,16 @@ final class EmployeeAssets {
     );
   }
 
-  Future<void> _requireSensitive(Session tx, String company) async {
+  Future<void> _requireSensitive(
+    Session tx,
+    String company, [
+    String? employee,
+  ]) async {
     final rows = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
+      Sql.named(employee == null
+          ? "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"
+          : "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')"),
+      parameters: {'company': company, if (employee != null) 'employee': employee},
     );
     if (rows.single[0] != true) throw const OperationDenied();
   }
