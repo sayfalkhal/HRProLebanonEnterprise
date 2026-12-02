@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:01:46Z",
+  "updatedAt": "2026-12-02T23:07:59Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "B008/F07 slices 1–4 مدمجة في batch/B008؛ تدقيق حدود الأعمال المحصورة بصلاحية الشركة وكتابة اختبارات إضافية قيد التنفيذ؛ الاختبارات كلها NOT RUN",
-  "next": "استكمال تدقيق W1 وتغطية W3 للأعمال company-only ومراجعة جرد W2؛ دمج المقبول في batch/B008 فقط. بوابة الاختبارات النهائية مقفلة",
+  "summary": "F07 backend attendance وPR #50 مدمجان في batch/B008؛ تدقيق payroll والحدود company-only لم يجد فجوة backend، واكتُشفت فجوة وصول واجهة الحضور للفرع ويجري إصلاحها؛ F06 audit بدأ",
+  "next": "إكمال W2 attendance quick-access fix وW3 company-only/widget tests، ومراجعة F06 audit؛ كل الاختبارات NOT RUN وبوابة الاعتماد النهائي مقفلة",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate company-only downstream audit/tests under approved #35 contract; review PRs into batch/B008 only",
-      "updatedAt": "2026-12-02T23:01:46Z"
+      "task": "Review attendance entrypoint fix and company-only test PRs; coordinate F06 audit; batch/B008 only",
+      "updatedAt": "2026-12-02T23:07:59Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit backend payroll/dashboard/report/export/bulk/sync for company-only authorization gaps; no tests",
-      "updatedAt": "2026-12-02T23:01:46Z"
+      "task": "Read-only Phase 2 F06 backend/API/RLS audit under Issue #52; no edits or checks",
+      "updatedAt": "2026-12-02T23:07:59Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only desktop/API inventory for company-only payroll/report/export/bulk/sync surfaces",
-      "updatedAt": "2026-12-02T23:01:46Z"
+      "task": "Fix branch-only Attendance quick-access discoverability in company_dashboard.dart; then F06 desktop inventory",
+      "updatedAt": "2026-12-02T23:07:59Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write synthetic denial/regression tests for approved company-only F07 surfaces; tests NOT RUN",
-      "updatedAt": "2026-12-02T23:01:46Z"
+      "task": "Write F07 company-only downstream tests and branch-only Attendance entry widget test; NOT RUN",
+      "updatedAt": "2026-12-02T23:07:59Z"
     }
   ],
   "items": [
@@ -679,21 +679,21 @@
     {
       "id": "B008-F07-COMPANY-SCOPE-AUDIT",
       "status": "in_progress",
-      "name": "Company-only payroll/dashboard/report/export/bulk/sync audit under approved #35 contract",
+      "name": "Company-only downstream tests pending W3; backend and desktop inventories complete",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B008-W1-F07-DOWNSTREAM-AUDIT",
-      "status": "in_progress",
-      "name": "Backend/RLS audit for company-only downstream routes; no branch scope or tests",
+      "status": "done",
+      "name": "Backend/RLS audit complete: company-only downstream routes have no branch-only leak; approved exceptions preserved",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B008-W2-F07-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only desktop/API inventory for payroll/report/export/bulk/sync",
+      "status": "done",
+      "name": "Desktop/API inventory complete; found Attendance quick-access hidden from branch-only users; fix assigned",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -703,10 +703,42 @@
       "name": "Write synthetic tests for company-only scope boundaries; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W2-F07-ATTENDANCE-DISCOVERABILITY",
+      "status": "in_progress",
+      "name": "Expose Attendance quick access using existing readable branch capability; preserve company-only dashboard metrics",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+    },
+    {
+      "id": "B008-W3-F07-ATTENDANCE-ENTRY-TEST",
+      "status": "in_progress",
+      "name": "Write widget coverage for branch-only Attendance entry visibility and fail-closed loading/error cases; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+    },
+    {
+      "id": "B008-W1-F06-AUDIT",
+      "status": "in_progress",
+      "name": "Read-only backend/API/RLS inventory for F06 create/update/status/transfer/private/history acceptance",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
+    },
+    {
+      "id": "B008-W2-F06-AUDIT",
+      "status": "ready",
+      "name": "Read-only desktop inventory for F06 employee profile acceptance; starts after F07 UI task",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T23:07:59Z",
+      "message": "W1/W2 أكملوا جرد F07 company-only backend والواجهة: لم تظهر فجوة backend؛ اكتُشف أن مدخل Attendance لا يظهر لمستخدم الفرع رغم can_read_attendance، فأُسند إصلاح مع اختبار widget منفصل إلى W2/W3. بدأ W1 جرد F06 وفق #52. تعليمات main@55b8bc7 والتأكيدات في #23/#35 مراجعة؛ الاختبارات NOT RUN."
+    },
     {
       "at": "2026-12-02T23:01:46Z",
       "message": "انتقل العمل داخل F07 إلى مراجعة حدود payroll/dashboard/report/export/bulk/sync التي بقيت company-authorized حسب العقد المعتمد. كُلّف W1 بتدقيق backend/RLS، W2 بجرد واجهات read-only، وW3 بكتابة اختبارات synthetic دون تشغيلها. مزامنة التعليمات: main@55b8bc7؛ تأكيد المالك في #23 ruleset waived وLuna 6 High."
