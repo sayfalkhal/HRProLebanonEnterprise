@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:44:24Z",
+  "updatedAt": "2026-12-02T21:46:40Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review slice-3 migration and stage PR #46 until its migration/UI dependencies land",
-      "updatedAt": "2026-12-02T21:44:24Z"
+      "task": "Review migration 093; PR #47 selected-row UI gates merged to batch/B008",
+      "updatedAt": "2026-12-02T21:46:40Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Continue migration 093 and child API receipt scopes on task/B008-W1-F07-s3",
-      "updatedAt": "2026-12-02T21:44:24Z"
+      "updatedAt": "2026-12-02T21:46:40Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix stale child-screen rows on employee switch, then open PR for selected-row gates",
-      "updatedAt": "2026-12-02T21:44:24Z"
+      "task": "PR #47 selected-row employee child screen gates merged to batch/B008 at 8a30c9f; next UI scope awaits W1 slice-3 endpoints",
+      "updatedAt": "2026-12-02T21:46:40Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "PR #46 API/RLS and widget coverage ready; static review complete; tests NOT RUN",
-      "updatedAt": "2026-12-02T21:44:24Z"
+      "updatedAt": "2026-12-02T21:46:40Z"
     }
   ],
   "items": [
@@ -615,10 +615,10 @@
     },
     {
       "id": "B008-W2-F07-CHILD-UI",
-      "status": "in_progress",
-      "name": "Selected-row child-screen gates committed 23cff82; static review requested stale-list reset before PR",
+      "status": "code_ready",
+      "name": "PR #47 selected-row contract/leave/document gates merged to batch/B008; NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/47"
     },
     {
       "id": "B008-W3-F07-CHILD-TESTS",
@@ -885,6 +885,10 @@
     {
       "at": "2026-12-02T21:44:24Z",
       "message": "W3 فتح PR #46 لاختبارات API/RLS وFlutter، راجعها المدير ساكناً وأوقف الدمج حتى وجود migration 093 وشاشات W2 المطلوبة؛ الاختبارات NOT RUN. مراجعة W2 طلبت مسح القوائم عند تبديل الموظف."
+    },
+    {
+      "at": "2026-12-02T21:46:40Z",
+      "message": "دُمج PR #47 عند 8a30c9f إلى batch/B008 بعد المراجعة الساكنة؛ صلاحيات الشاشات باتت تتبع الموظف المحدد وتُمسح البيانات القديمة عند التبديل. الاختبارات NOT RUN."
     }
   ]
 }
