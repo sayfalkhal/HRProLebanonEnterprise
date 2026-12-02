@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:02:01Z",
+  "updatedAt": "2026-12-02T20:02:23Z",
   "currentPhase": 2,
   "currentSubphase": "F05",
   "currentBatch": "B004",
@@ -504,7 +504,7 @@
     {
       "id": "B004-W3-F05",
       "status": "in_progress",
-      "name": "اختبارات تصنيف الموظفين؛ NOT RUN",
+      "name": "اختبارات F05 مكتوبة وNOT RUN؛ منح التشغيل مدمجة في batch/B004",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/18"
     }
@@ -614,6 +614,10 @@
     {
       "at": "2026-12-02T20:02:01Z",
       "message": "راجع المدير PR #20 ودمجه إلى batch/B004 عند b84fe98. اختبارات F05 مكتوبة وغير مشغّلة."
+    },
+    {
+      "at": "2026-12-02T20:02:23Z",
+      "message": "راجع المدير PR #21 ودمجه إلى batch/B004 عند e44e5b6. اختبارات F05 مكتوبة لكنها لم تُشغّل."
     }
   ]
 }
