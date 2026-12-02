@@ -322,6 +322,7 @@ final class Employees {
       permission: 'employee.manage',
       canonicalInput: canonical,
       scopeBranches: branch == null ? null : [branch],
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
       mutate: (tx) async {
         final privateAllowed = await tx.execute(
           Sql.named('''
@@ -509,6 +510,7 @@ final class Employees {
       scopeBranches: expectedSourceBranch == null || branch == null
           ? null
           : [expectedSourceBranch, branch],
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
       mutate: (tx) async {
         final previousRows = await tx.execute(
           Sql.named('''
