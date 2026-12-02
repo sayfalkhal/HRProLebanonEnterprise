@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:20:00Z",
+  "updatedAt": "2026-12-02T19:31:50Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "idle",
-      "task": "سلّم كود Backend في PR #9؛ بانتظار مراجعة المدير",
-      "updatedAt": "2026-12-02T19:15:00Z"
+      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
+      "updatedAt": "2026-12-02T19:31:50Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "idle",
-      "task": "سلّم واجهة اختيار المسميات في PR #10؛ بانتظار مراجعة المدير",
-      "updatedAt": "2026-12-02T19:20:00Z"
+      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
+      "updatedAt": "2026-12-02T19:31:50Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "إكمال اختبارات تكامل وواجهة F04؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:20:00Z"
+      "status": "idle",
+      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
+      "updatedAt": "2026-12-02T19:31:50Z"
     }
   ],
   "items": [
@@ -492,21 +492,21 @@
       "status": "in_progress",
       "name": "اختبارات عقد المسميات والتاريخ؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
     },
     {
       "id": "B002-W3-F04-GRANTS",
       "status": "in_progress",
       "name": "إضافة منح دور التشغيل لجداول المسميات والتاريخ",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
     },
     {
       "id": "B002-W3-F04-TESTS",
       "status": "in_progress",
       "name": "اختبارات تكامل وواجهة F04؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
     }
   ],
   "blockers": [],
@@ -554,6 +554,10 @@
     {
       "at": "2026-12-02T19:20:00Z",
       "message": "W2 سلّم واجهة الموظف في PR #10 عند 665f9f2؛ W3 يكتب اختبارات API والواجهة في فرعه. PR #9 Backend وPR #10 بانتظار مراجعة المدير. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T19:31:50Z",
+      "message": "W1 (#9)، W2 (#10)، W3 (#11) سلّموا التغييرات. اختبارات F04 مكتوبة وNOT RUN. مراجعة المدير جارية قبل الدمج إلى batch/B002 ثم development."
     }
   ]
 }
