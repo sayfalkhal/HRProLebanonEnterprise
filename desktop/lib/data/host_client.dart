@@ -218,6 +218,8 @@ class EmployeeRecord {
     this.branchId,
     this.organizationUnitId,
     this.personal,
+    this.canManage = false,
+    this.canReadSensitive = false,
     this.jobTitleAssignment,
     this.gradeAssignment,
     this.employmentTypeAssignment,
@@ -226,6 +228,7 @@ class EmployeeRecord {
   final int version;
   final String? branchId, organizationUnitId;
   final Map<String, dynamic>? personal;
+  final bool canManage, canReadSensitive;
   final JobTitleAssignment? jobTitleAssignment;
   final GradeAssignment? gradeAssignment;
   final EmploymentTypeAssignment? employmentTypeAssignment;
@@ -239,6 +242,8 @@ class EmployeeRecord {
     branchId: row['branch_id'] as String?,
     organizationUnitId: row['organization_unit_id'] as String?,
     personal: row['personal'] as Map<String, dynamic>?,
+    canManage: row['can_manage'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
     jobTitleAssignment: row['job_title_assignment'] == null
         ? null
         : JobTitleAssignment.fromJson(
@@ -1429,6 +1434,7 @@ class HostClient {
     EmployeeRecord employee,
     String operation,
     Map<String, Object?> fields, {
+    String? sourceBranchId,
     String? jobTitleId,
     String? jobTitleEffectiveFrom,
     String? gradeId,
@@ -1438,6 +1444,7 @@ class HostClient {
   }) async {
     final bodyFields = <String, Object?>{
       ...fields,
+      'source_branch_id': sourceBranchId ?? employee.branchId,
       if (jobTitleId != null) 'job_title_id': jobTitleId,
       if (jobTitleEffectiveFrom != null)
         'job_title_effective_from': jobTitleEffectiveFrom,
@@ -1571,7 +1578,11 @@ class HostClient {
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/transfer',
       token: token,
-      body: {'branch_id': branchId, 'organization_unit_id': organizationUnitId},
+      body: {
+        'source_branch_id': employee.branchId,
+        'branch_id': branchId,
+        'organization_unit_id': organizationUnitId,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1582,13 +1593,18 @@ class HostClient {
     EmployeeRecord employee,
     String operation,
     String status, {
+    required String? sourceBranchId,
     String? rehireDate,
   }) async {
     await _request(
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/status',
       token: token,
-      body: {'status': status, 'hire_date': ?rehireDate},
+      body: {
+        'source_branch_id': sourceBranchId,
+        'status': status,
+        'hire_date': ?rehireDate,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1603,6 +1619,7 @@ class HostClient {
       'DELETE',
       '/v1/companies/$company/employees/${employee.id}',
       token: token,
+      body: {'source_branch_id': employee.branchId},
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }

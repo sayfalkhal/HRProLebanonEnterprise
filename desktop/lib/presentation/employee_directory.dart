@@ -89,8 +89,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeForm(
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+        branches: directory.branches
+            .where((branch) => !branch.archived)
+            .toList(),
+        organizationUnits: directory.organizationUnits
+            .where((unit) => !unit.archived)
+            .toList(),
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
         grades: grades.items,
@@ -204,8 +208,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       context: context,
       builder: (_) => _EmployeeForm(
         employee: employee,
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+        branches: directory.branches
+            .where((branch) => !branch.archived)
+            .toList(),
+        organizationUnits: directory.organizationUnits
+            .where((unit) => !unit.archived)
+            .toList(),
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
         jobTitleAssignments: assignments,
@@ -235,6 +243,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             employee,
             newOperationId(),
             fields,
+            sourceBranchId: employee.branchId,
             jobTitleId: titleId,
             jobTitleEffectiveFrom: titleEffectiveFrom,
             gradeId: gradeId,
@@ -245,6 +254,11 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         final message =
             error is HostError && error.reason == ApiFailure.conflict
@@ -332,17 +346,26 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             employee,
             newOperationId(),
             status,
+            sourceBranchId: employee.branchId,
             rehireDate: rehireDate,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               error is HostError && error.reason == ApiFailure.conflict
                   ? s.companyConflict
+                  : error is HostError &&
+                        error.reason == ApiFailure.forbidden
+                  ? s.accessDenied
                   : s.serverUnavailable,
             ),
           ),
@@ -361,8 +384,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       context: context,
       builder: (_) => _EmployeeTransferDialog(
         employee: employee,
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+        branches: directory.branches
+            .where((branch) => !branch.archived)
+            .toList(),
+        organizationUnits: directory.organizationUnits
+            .where((unit) => !unit.archived)
+            .toList(),
       ),
     );
     if (placement == null || !mounted) return;
@@ -384,7 +411,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     } catch (error) {
       if (mounted &&
           error is HostError &&
-          error.reason == ApiFailure.conflict) {
+          (error.reason == ApiFailure.conflict ||
+              error.reason == ApiFailure.forbidden)) {
         ref.invalidate(employeesProvider(widget.company.id));
       }
       if (mounted) {
@@ -456,12 +484,20 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               error is HostError && error.reason == ApiFailure.conflict
                   ? s.companyConflict
+                  : error is HostError &&
+                        error.reason == ApiFailure.forbidden
+                  ? s.accessDenied
                   : s.serverUnavailable,
             ),
           ),
@@ -544,7 +580,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         employee: employee,
         branches: directory.branches,
         organizationUnits: directory.organizationUnits,
-        canReadSensitive: directory.canReadSensitive,
+        canReadSensitive: employee.canReadSensitive,
       ),
     );
   }
@@ -1598,17 +1634,22 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                 } else if (value == 'transfer') {
                                   _transferEmployee(employee, directory);
                                 } else if (value == 'compensation') {
-                                  _compensation(employee, directory.canManage);
+                                  _compensation(
+                                    employee,
+                                    employee.canManage,
+                                  );
                                 } else if (value == 'promotion') {
                                   _promoteEmployee(
                                     employee,
-                                    directory.canManage,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'work_schedule' ||
                                     value == 'one_day_schedule') {
                                   _changeWorkSchedule(
                                     employee,
-                                    directory.canManage,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
                                     oneDay: value == 'one_day_schedule',
                                   );
                                 } else if (value == 'print_card') {
@@ -1616,27 +1657,51 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                     employee,
                                     card: true,
                                     canReadSensitive:
-                                        directory.canReadSensitive,
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'print_file') {
                                   _printEmployee(
                                     employee,
                                     card: false,
                                     canReadSensitive:
-                                        directory.canReadSensitive,
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'loans') {
-                                  _loans(employee, directory.canManage);
+                                  _loans(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'assets') {
-                                  _assets(employee, directory.canManage);
+                                  _assets(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'performance') {
-                                  _performance(employee, directory.canManage);
+                                  _performance(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'training') {
-                                  _training(employee, directory.canManage);
+                                  _training(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'disciplinary') {
-                                  _disciplinary(employee, directory.canManage);
+                                  _disciplinary(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'profile_photo') {
-                                  _profilePhoto(employee, directory.canManage);
+                                  _profilePhoto(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'archive') {
                                   _archive(employee);
                                 } else {
@@ -1644,10 +1709,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                 }
                               },
                               itemBuilder: (_) => [
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'terminated' &&
-                                    (directory.branches.isNotEmpty ||
-                                        directory.organizationUnits.isNotEmpty))
+                                    (directory.branches.any(
+                                          (branch) => !branch.archived,
+                                        ) ||
+                                        directory.organizationUnits.any(
+                                          (unit) => !unit.archived,
+                                        )))
                                   PopupMenuItem(
                                     value: 'transfer',
                                     child: Text(
@@ -1659,8 +1728,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive)
+                                if (employee.canManage &&
+                                    employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'edit',
                                     child: Text(
@@ -1672,18 +1741,19 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                PopupMenuItem(
-                                  value: 'history',
-                                  child: Text(
-                                    _t(
-                                      context,
-                                      'السجل الوظيفي',
-                                      'History',
-                                      'Historique',
+                                if (employee.canReadSensitive)
+                                  PopupMenuItem(
+                                    value: 'history',
+                                    child: Text(
+                                      _t(
+                                        context,
+                                        'السجل الوظيفي',
+                                        'History',
+                                        'Historique',
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'compensation',
                                     child: Text(
@@ -1695,8 +1765,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'promotion',
@@ -1709,8 +1779,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'work_schedule',
@@ -1723,8 +1793,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'one_day_schedule',
@@ -1734,7 +1804,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       )!.oneDaySchedule,
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'print_card',
                                     child: Text(
@@ -1746,7 +1816,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'print_file',
                                     child: Text(
@@ -1758,7 +1828,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'profile_photo',
                                     child: Text(
@@ -1770,7 +1840,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'loans',
                                     child: Text(
@@ -1782,7 +1852,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'assets',
                                     child: Text(
@@ -1794,7 +1864,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'performance',
                                     child: Text(
@@ -1806,7 +1876,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'training',
                                     child: Text(
@@ -1818,7 +1888,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'disciplinary',
                                     child: Text(
@@ -1830,7 +1900,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'suspended',
@@ -1843,7 +1913,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'active')
                                   PopupMenuItem(
                                     value: 'active',
@@ -1856,7 +1926,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'terminated')
                                   PopupMenuItem(
                                     value: 'terminated',
@@ -1869,7 +1939,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage)
+                                if (employee.canManage)
                                   PopupMenuItem(
                                     value: 'archive',
                                     child: Text(
