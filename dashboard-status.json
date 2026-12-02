@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T22:00:06Z",
+  "updatedAt": "2026-12-02T22:02:07Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -47,23 +47,23 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Review W3 slice-3 scope_permissions tests and W1 attendance API/RLS contract",
-      "updatedAt": "2026-12-02T22:00:06Z"
+      "updatedAt": "2026-12-02T22:02:07Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only inventory and proposed API/RLS/receipt contract for attendance slice 4",
-      "updatedAt": "2026-12-02T22:00:06Z"
+      "task": "Read-only API/RLS/receipt inventory for attendance slice 4; incorporate W2 device/employee/report UI findings",
+      "updatedAt": "2026-12-02T22:02:07Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only attendance page/HostClient inventory; wait for reviewed W1 contract before coding",
-      "updatedAt": "2026-12-02T22:00:06Z"
+      "task": "Attendance UI/HostClient inventory complete; waiting for W1 reviewed API contract before coding",
+      "updatedAt": "2026-12-02T22:02:07Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Add scope_permissions, replay-revocation, and null-branch child record tests to PR #46; NOT RUN",
-      "updatedAt": "2026-12-02T22:00:06Z"
+      "updatedAt": "2026-12-02T22:02:07Z"
     }
   ],
   "items": [
@@ -643,8 +643,8 @@
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-UI-INVENTORY",
-      "status": "in_progress",
-      "name": "Attendance UI and HostClient scope inventory; implementation waits for W1 contract",
+      "status": "code_ready",
+      "name": "Read-only attendance page/HostClient inventory complete; no code changed; waits on W1 contract",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     }
@@ -926,6 +926,10 @@
     {
       "at": "2026-12-02T22:00:06Z",
       "message": "بدأ جرد شريحة الحضور F07 بالتوازي: W1 يجهز عقد API/RLS وW2 يجرد صفحة الحضور وHostClient دون تعديل حتى اعتماد العقد؛ W3 يكمل اختبارات الإيصالات المكتوبة دون تشغيلها."
+    },
+    {
+      "at": "2026-12-02T22:02:07Z",
+      "message": "W2 أكمل جرد واجهة الحضور وHostClient دون تعديل؛ وثق نقاط الأجهزة والموظفين والتقارير على Issue #23 وينتظر عقد W1."
     }
   ]
 }
