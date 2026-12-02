@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:25:00Z",
+  "updatedAt": "2026-12-02T20:26:30Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "سلّم واجهة أدوار الشركة في PR #26؛ مراجعة المدير تنتظر الاختبارات",
-      "updatedAt": "2026-12-02T20:10:30Z"
+      "status": "active",
+      "task": "إصلاح النقل داخل الوحدات بدون فروع ومعالجة 409",
+      "updatedAt": "2026-12-02T20:26:30Z"
     },
     {
       "id": "W3",
@@ -518,9 +518,16 @@
     {
       "id": "B006-F16-TRANSFER",
       "status": "in_progress",
-      "name": "مراجعة ونقص تغطية اختبارات النقل الوظيفي؛ NOT RUN",
+      "name": "اختبارات قبول نقل الموظف وحالات العزل؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/29"
+    },
+    {
+      "id": "B006-F16-UI-FIX",
+      "status": "in_progress",
+      "name": "إتاحة النقل بين الوحدات عند غياب الفروع وتحديث بعد التعارض",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/30"
     }
   ],
   "blockers": [
@@ -670,6 +677,10 @@
     {
       "at": "2026-12-02T20:25:00Z",
       "message": "بدأ B006/Issue #29 لتغطية نقل الموظف الموجود وظيفياً، دون تشغيل الاختبارات. يستمر عائق F07 branch scope في Issue #24."
+    },
+    {
+      "at": "2026-12-02T20:26:30Z",
+      "message": "فُتح Issue #30 لمعالجة منع النقل unit-only عند غياب الفروع وتحديث القائمة بعد 409؛ عُيّن W2 للإصلاح وW3 لتغطية الحالة؛ الاختبارات NOT RUN."
     }
   ]
 }
