@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:16:00Z",
+  "updatedAt": "2026-12-02T19:20:00Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -61,17 +61,17 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "تنفيذ واجهة F04 وفق عقد API المتفق عليه",
-      "updatedAt": "2026-12-02T19:17:00Z"
+      "status": "idle",
+      "task": "سلّم واجهة اختيار المسميات في PR #10؛ بانتظار مراجعة المدير",
+      "updatedAt": "2026-12-02T19:20:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات F04 ومراجعة grants؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:15:00Z"
+      "task": "إكمال اختبارات تكامل وواجهة F04؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:20:00Z"
     }
   ],
   "items": [
@@ -485,7 +485,7 @@
       "status": "in_progress",
       "name": "واجهة اختيار المسمى ضمن حفظ الموظف الذري",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/10"
     },
     {
       "id": "B002-W3-F04",
@@ -550,6 +550,10 @@
     {
       "at": "2026-12-02T19:16:00Z",
       "message": "تصحيح حالة اللوحة: PR W3 لم يُفتح بعد؛ صلاحيات التشغيل على فرع العامل commit 40a0ab1 وبانتظار تجميع طلب المراجعة."
+    },
+    {
+      "at": "2026-12-02T19:20:00Z",
+      "message": "W2 سلّم واجهة الموظف في PR #10 عند 665f9f2؛ W3 يكتب اختبارات API والواجهة في فرعه. PR #9 Backend وPR #10 بانتظار مراجعة المدير. الاختبارات NOT RUN."
     }
   ]
 }
