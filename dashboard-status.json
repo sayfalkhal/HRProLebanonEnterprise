@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:22:38Z",
+  "updatedAt": "2026-12-02T20:25:00Z",
   "currentPhase": 2,
   "currentSubphase": "F16",
   "currentBatch": "B006",
-  "summary": "F04/F05 code-ready؛ إدارة أدوار الشركة مدمجة، والعمل ينتقل إلى النقل الوظيفي",
+  "summary": "F04/F05 code-ready؛ الشركة في F07 code-ready جزئياً؛ استكمال تغطية F16 جارٍ",
   "next": "مراجعة نقل الموظف وسجلّه والاختبارات المطلوبة؛ انتظار قرار F07 branch scope",
   "testGate": "locked",
   "phases": [
@@ -514,6 +514,13 @@
       "name": "اختبارات أدوار الشركة مكتوبة NOT RUN؛ branch scope معلق",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28"
+    },
+    {
+      "id": "B006-F16-TRANSFER",
+      "status": "in_progress",
+      "name": "مراجعة ونقص تغطية اختبارات النقل الوظيفي؛ NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/29"
     }
   ],
   "blockers": [
@@ -659,6 +666,10 @@
     {
       "at": "2026-12-02T20:22:38Z",
       "message": "دُمج PR #28 إلى development عند 1bed676. إدارة أدوار الشركة code-ready مع اختبارات NOT RUN؛ F07 لا يكتمل قبل قرار branch scope. انتقل العمل المستقل إلى مراجعة F16."
+    },
+    {
+      "at": "2026-12-02T20:25:00Z",
+      "message": "بدأ B006/Issue #29 لتغطية نقل الموظف الموجود وظيفياً، دون تشغيل الاختبارات. يستمر عائق F07 branch scope في Issue #24."
     }
   ]
 }
