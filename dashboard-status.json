@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:20:31Z",
+  "updatedAt": "2026-12-02T21:23:35Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07: role core مكتمل، واستكمال receipt/employee scope جارٍ",
-  "next": "مراجعة migration 092 وIdempotentOperations؛ إنهاء UI employee profile/transfer والاختبارات NOT RUN",
+  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 جاري توسيع authorization إلى directory وemployee operations",
+  "next": "إكمال 092 وحقول صلاحيات إنشاء الموظف لكل فرع؛ ربطها بواجهة الصفوف دون توسيع company flags",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة B008 slice 2؛ role lifecycle PR #39/#40/#43 مدمج للدفعة فقط",
-      "updatedAt": "2026-12-02T21:20:31Z"
+      "task": "مراجعة B008 employee capabilities وreceipt scope؛ تحديد فجوات UI",
+      "updatedAt": "2026-12-02T21:23:35Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تنفيذ migration 092 وreceipt scope والفرع/الوحدة/الموظف",
-      "updatedAt": "2026-12-02T21:20:31Z"
+      "task": "092: multi-branch receipts وbranch/org/employee APIs؛ إضافة create capabilities per branch",
+      "updatedAt": "2026-12-02T21:23:35Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "تنفيذ employee directory/profile/transfer حسب عقد row-scope",
-      "updatedAt": "2026-12-02T21:20:31Z"
+      "task": "PR #44 employee UI تحت المراجعة؛ إضافة create gating بعد تحديد branch capability fields",
+      "updatedAt": "2026-12-02T21:23:35Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة receipt/employee core API-RLS tests؛ NOT RUN",
-      "updatedAt": "2026-12-02T21:20:31Z"
+      "task": "كتابة اختبارات employee source/destination وreceipts/RLS، NOT RUN",
+      "updatedAt": "2026-12-02T21:23:35Z"
     }
   ],
   "items": [
@@ -539,7 +539,7 @@
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "role API/RLS/UI واختبارات W3 مدمجة في B008؛ slice 2 receipt/employee directory قيد التنفيذ، tests NOT RUN",
+      "name": "role core/tests مدمجة؛ slice 2 employee/branch/org APIs وواجهة directory/transfer قيد التنفيذ، tests NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -588,7 +588,7 @@
     {
       "id": "B008-W2-F07-UI-AUDIT",
       "status": "in_progress",
-      "name": "بدأ تنفيذ employee directory/profile/transfer؛ بقية UI تنتظر عقود W1 للـbulk/attendance/payroll",
+      "name": "PR #44 employee row permissions under review; branch create capability gap logged in #35",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -602,13 +602,17 @@
     {
       "id": "B008-W3-F07-RECEIPTS",
       "status": "in_progress",
-      "name": "كتابة اختبارات scope receipts وعزل الموظفين والنقل المسموح/المرفوض، NOT RUN",
+      "name": "W3 يكتب scope receipts وعزل directory/transfer tests؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:23:35Z",
+      "message": "مراجعة PR #44 كشفت أن زر إنشاء الموظف لا يستفيد من employee.manage على مستوى الفرع لأن can_manage العام يبقى company-only. أضيف شرط contract في #35 لعرض per-branch employee capabilities، وأوقف دمج PR #44 حتى يطابق الحقل والواجهة. اختبارات NOT RUN."
+    },
     {
       "at": "2026-12-02T21:20:31Z",
       "message": "PR #43 أضاف grants واختبارات slice 1 ثم دُمج في batch/B008 عند e33ac2e؛ اختبارات NOT RUN. W1 يكتب 092 لحدود إيصالات idempotency وdirectory/employee core، W2 يحدّث directory/profile/transfer، وW3 يبدأ اختبارات slice 2 في ملف الاختبار المملوك له."
