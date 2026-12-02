@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T22:32:51Z",
+  "updatedAt": "2026-12-02T22:34:03Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement branch-aware attendance UI/client and server pagination under approved Issue #23 contract",
-      "updatedAt": "2026-12-02T22:12:44Z"
+      "task": "Fix static review finding on PR #49; attendance UI code submitted; tests NOT RUN",
+      "updatedAt": "2026-12-02T22:34:03Z"
     },
     {
       "id": "W3",
@@ -665,9 +665,9 @@
     {
       "id": "B008-W2-F07-ATTENDANCE-UI",
       "status": "in_progress",
-      "name": "Implement branch-aware attendance selectors, row capabilities and filtered queue/report pagination",
+      "name": "PR #49 open against batch/B008; static review found one source-level scope error, awaiting fix; no tests run",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/49"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-TESTS",
@@ -986,6 +986,10 @@
     {
       "at": "2026-12-02T22:32:51Z",
       "message": "أضاف M حواجز تنفيذ بعد المراجعة الساكنة على Issue #23: قراءة الفرع تتطلب read_sensitive مع employee.read/manage، وكتابات الفرع المؤرشف ممنوعة مع حفظ قراءات الشركة التاريخية، والربط بين فرعين لا يتيحه إلا مسار الشركة."
+    },
+    {
+      "at": "2026-12-02T22:34:03Z",
+      "message": "W2 فتح PR #49 للواجهة مقابل batch/B008؛ المراجعة الساكنة وجدت مرجعاً لمتغير غير معرّف في حارس الاستجابة القديمة، وأُعيدت المهمة لإصلاحه. لا اختبار أو تحليل أو بناء."
     }
   ]
 }
