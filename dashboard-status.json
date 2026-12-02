@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:10:00Z",
+  "updatedAt": "2026-12-02T19:17:00Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -61,17 +61,17 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "بانتظار عقد API من W1 لمهمة F04",
-      "updatedAt": "2026-12-02T19:10:00Z"
+      "status": "active",
+      "task": "تنفيذ واجهة F04 وفق عقد API المتفق عليه",
+      "updatedAt": "2026-12-02T19:17:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "بانتظار تثبيت عقد F04 لتخصيص الاختبارات؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:10:00Z"
+      "status": "active",
+      "task": "كتابة اختبارات F04؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:17:00Z"
     }
   ],
   "items": [
@@ -482,14 +482,14 @@
     },
     {
       "id": "B002-W2-F04",
-      "status": "ready",
+      "status": "in_progress",
       "name": "واجهة اختيار المسميات الوظيفية بعد عقد API",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
     {
       "id": "B002-W3-F04",
-      "status": "ready",
+      "status": "in_progress",
       "name": "اختبارات عقد المسميات والتاريخ؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
@@ -512,6 +512,10 @@
     {
       "at": "2026-12-02T19:10:00Z",
       "message": "أُغلق B000 بعد قرار المالك. بدأ B002 على F04: فرع W1 المعزول task/B002-W1-F04 من development@55b8bc7، وIssue #8. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T19:17:00Z",
+      "message": "ثُبّت عقد API لـF04 في Issue #8، وأُطلقت فروع W2 للواجهة وW3 للاختبارات في مساحات منفصلة. الاختبارات ستظل NOT RUN."
     }
   ]
 }
