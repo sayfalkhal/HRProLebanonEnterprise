@@ -70,7 +70,11 @@ final class EmployeeRequest {
         return true;
       }
       if (request.method == 'PUT' && employee != null && action == null) {
-        final input = await _fields(request);
+        final input = await _fields(
+          request,
+          requireSourceBranch: true,
+          requireDestinationBranch: true,
+        );
         final employeeNo = input.employeeNo;
         if (employeeNo == null) {
           throw const FormatException(
@@ -86,6 +90,7 @@ final class EmployeeRequest {
           employeeNo: employeeNo,
           hireDate: input.hireDate,
           branch: input.branch,
+          expectedSourceBranch: input.sourceBranch,
           organizationUnit: input.organizationUnit,
           personal: input.personal,
           jobTitle: input.jobTitle,
@@ -115,12 +120,20 @@ final class EmployeeRequest {
           return value.toLowerCase();
         }
 
+        if (!body.containsKey('source_branch_id')) {
+          throw const FormatException('Expected source branch is required');
+        }
+        if (!body.containsKey('branch_id')) {
+          throw const FormatException('Target branch is required');
+        }
+
         final record = await employees.transfer(
           actor: actor,
           company: company,
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: optionalId('source_branch_id'),
           branch: optionalId('branch_id'),
           organizationUnit: optionalId('organization_unit_id'),
         );
@@ -151,6 +164,8 @@ final class EmployeeRequest {
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: _optionalId(body, 'source_branch_id'),
+          expectedSourceBranchProvided: body.containsKey('source_branch_id'),
           status: status,
           rehireDate: rehireDate,
         );
@@ -158,12 +173,21 @@ final class EmployeeRequest {
         return true;
       }
       if (request.method == 'DELETE' && employee != null && action == null) {
+        String? expectedSourceBranch;
+        var expectedSourceBranchProvided = false;
+        if (request.headers.contentType?.mimeType == 'application/json') {
+          final body = await _body(request);
+          expectedSourceBranchProvided = body.containsKey('source_branch_id');
+          expectedSourceBranch = _optionalId(body, 'source_branch_id');
+        }
         await employees.archive(
           actor: actor,
           company: company,
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: expectedSourceBranch,
+          expectedSourceBranchProvided: expectedSourceBranchProvided,
         );
         request.response.statusCode = 204;
         return true;
@@ -191,6 +215,7 @@ final class EmployeeRequest {
       String? employeeNo,
       String hireDate,
       String? branch,
+      String? sourceBranch,
       String? organizationUnit,
       String? jobTitle,
       String? jobTitleEffectiveFrom,
@@ -201,8 +226,18 @@ final class EmployeeRequest {
       Map<String, dynamic> personal,
     })
   >
-  _fields(HttpRequest request) async {
+  _fields(
+    HttpRequest request, {
+    bool requireSourceBranch = false,
+    bool requireDestinationBranch = false,
+  }) async {
     final data = await _body(request);
+    if (requireSourceBranch && !data.containsKey('source_branch_id')) {
+      throw const FormatException('Expected source branch is required');
+    }
+    if (requireDestinationBranch && !data.containsKey('branch_id')) {
+      throw const FormatException('Target branch is required');
+    }
     String? optionalId(String key) {
       final value = data[key];
       if (value == null || value == '') return null;
@@ -530,6 +565,7 @@ final class EmployeeRequest {
       employeeNo: employeeNo,
       hireDate: hireDate,
       branch: optionalId('branch_id'),
+      sourceBranch: optionalId('source_branch_id'),
       organizationUnit: optionalId('organization_unit_id'),
       jobTitle: jobTitle,
       jobTitleEffectiveFrom: jobTitleEffectiveFrom,
@@ -688,5 +724,15 @@ final class EmployeeRequest {
       throw const FormatException('Invalid object');
     }
     return data;
+  }
+
+  String? _optionalId(Map<String, dynamic> body, String key) {
+    final value = body[key];
+    if (value == null || value == '') return null;
+    if (value is! String ||
+        !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(value)) {
+      throw FormatException('Invalid $key');
+    }
+    return value.toLowerCase();
   }
 }

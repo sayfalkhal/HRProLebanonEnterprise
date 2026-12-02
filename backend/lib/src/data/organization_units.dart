@@ -24,7 +24,11 @@ final class OrganizationUnits {
     final access = await tx.execute(
       Sql.named("""
       SELECT hr.can_access(CAST(@company AS uuid),'organization.read')
-        OR hr.can_access(CAST(@company AS uuid),'organization.manage'),
+        OR hr.can_access(CAST(@company AS uuid),'organization.manage')
+        OR EXISTS (SELECT 1 FROM hr.branch b
+          WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+            AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.manage'))),
         hr.can_access(CAST(@company AS uuid),'organization.manage')
     """),
       parameters: {'company': company},
@@ -36,13 +40,28 @@ final class OrganizationUnits {
       WITH RECURSIVE tree AS (
         SELECT u.id,u.company_id,u.branch_id,u.parent_id,u.kind,u.code,u.name_ar,u.name_en,u.name_fr,
           u.version,u.archived_at,0 AS depth,ARRAY[u.code]::text[] AS sort_path
-        FROM hr.organization_unit u WHERE u.company_id=CAST(@company AS uuid) AND u.parent_id IS NULL
+        FROM hr.organization_unit u WHERE u.company_id=CAST(@company AS uuid)
+          AND u.parent_id IS NULL AND (
+            (u.branch_id IS NULL AND (
+              hr.can_access(CAST(@company AS uuid),'organization.read')
+              OR hr.can_access(CAST(@company AS uuid),'organization.manage')
+            )) OR (u.branch_id IS NOT NULL AND (
+              hr.can_access_branch(CAST(@company AS uuid),u.branch_id,'organization.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),u.branch_id,'organization.manage')
+            )))
         UNION ALL
         SELECT child.id,child.company_id,child.branch_id,child.parent_id,child.kind,child.code,
           child.name_ar,child.name_en,child.name_fr,child.version,child.archived_at,t.depth+1,
           t.sort_path||child.code
         FROM hr.organization_unit child JOIN tree t ON child.parent_id=t.id
-        WHERE child.company_id=CAST(@company AS uuid)
+        WHERE child.company_id=CAST(@company AS uuid) AND (
+          (child.branch_id IS NULL AND (
+            hr.can_access(CAST(@company AS uuid),'organization.read')
+            OR hr.can_access(CAST(@company AS uuid),'organization.manage')
+          )) OR (child.branch_id IS NOT NULL AND (
+            hr.can_access_branch(CAST(@company AS uuid),child.branch_id,'organization.read')
+            OR hr.can_access_branch(CAST(@company AS uuid),child.branch_id,'organization.manage')
+          )))
       )
       SELECT t.id::text,t.company_id::text,t.branch_id::text,t.parent_id::text,t.kind,t.code,
         t.name_ar,t.name_en,t.name_fr,t.version,t.archived_at IS NOT NULL AS archived,t.depth,
@@ -57,8 +76,10 @@ final class OrganizationUnits {
       Sql.named("""
       SELECT id::text,code,name_ar,name_en,name_fr FROM hr.branch
       WHERE company_id=CAST(@company AS uuid) AND archived_at IS NULL
-        AND (hr.can_access(CAST(@company AS uuid),'branch.read') OR
-             hr.can_access(CAST(@company AS uuid),'branch.manage'))
+        AND (hr.can_access_branch(CAST(@company AS uuid),id,'branch.read')
+          OR hr.can_access_branch(CAST(@company AS uuid),id,'branch.manage')
+          OR hr.can_access_branch(CAST(@company AS uuid),id,'organization.read')
+          OR hr.can_access_branch(CAST(@company AS uuid),id,'organization.manage'))
       ORDER BY code
     """),
       parameters: {'company': company},
