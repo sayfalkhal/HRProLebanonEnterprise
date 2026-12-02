@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:07:59Z",
+  "updatedAt": "2026-12-02T23:10:25Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F07 backend attendance وPR #50 مدمجان في batch/B008؛ تدقيق payroll والحدود company-only لم يجد فجوة backend، واكتُشفت فجوة وصول واجهة الحضور للفرع ويجري إصلاحها؛ F06 audit بدأ",
-  "next": "إكمال W2 attendance quick-access fix وW3 company-only/widget tests، ومراجعة F06 audit؛ كل الاختبارات NOT RUN وبوابة الاعتماد النهائي مقفلة",
+  "summary": "F07 attendance وPR #50 مدمجان في batch/B008؛ أصلح W2 مدخل الحضور للفرع؛ تدقيق F06 وجد حاجة لإعادة تفويض sensitive قبل replay create/update؛ إصلاح واختبارات قيد العمل",
+  "next": "مراجعة PRs لإصلاح employee receipt scope وAttendance quick access، واستكمال W3 company-only/revoke-sensitive tests وF06 audit handoff؛ لا تشغيل للاختبارات",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review attendance entrypoint fix and company-only test PRs; coordinate F06 audit; batch/B008 only",
-      "updatedAt": "2026-12-02T23:07:59Z"
+      "task": "Review F06 employee receipt replay fix, attendance entry UI and W3 tests; integrate into batch/B008 only",
+      "updatedAt": "2026-12-02T23:10:25Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only Phase 2 F06 backend/API/RLS audit under Issue #52; no edits or checks",
-      "updatedAt": "2026-12-02T23:07:59Z"
+      "task": "Fix F06 employee create/update receipt scopes to reauthorize sensitive permission before replay; backend file only",
+      "updatedAt": "2026-12-02T23:10:25Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix branch-only Attendance quick-access discoverability in company_dashboard.dart; then F06 desktop inventory",
-      "updatedAt": "2026-12-02T23:07:59Z"
+      "task": "Implement Attendance quick-access for branch readers in company_dashboard.dart; fail closed during load/error",
+      "updatedAt": "2026-12-02T23:10:25Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F07 company-only downstream tests and branch-only Attendance entry widget test; NOT RUN",
-      "updatedAt": "2026-12-02T23:07:59Z"
+      "task": "Write company-only F07 tests, Attendance entry widget test, and F06 revoked-sensitive replay regression; NOT RUN",
+      "updatedAt": "2026-12-02T23:10:25Z"
     }
   ],
   "items": [
@@ -700,7 +700,7 @@
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
       "status": "in_progress",
-      "name": "Write synthetic tests for company-only scope boundaries; NOT RUN",
+      "name": "Write branch denial/company regression for company-only routes plus revoked-sensitive employee create/update replay; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -720,21 +720,32 @@
     },
     {
       "id": "B008-W1-F06-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only backend/API/RLS inventory for F06 create/update/status/transfer/private/history acceptance",
+      "status": "done",
+      "name": "Backend F06 audit complete; identified create/update receipt replay missing employee.read_sensitive reauthorization",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
     },
     {
       "id": "B008-W2-F06-AUDIT",
-      "status": "ready",
-      "name": "Read-only desktop inventory for F06 employee profile acceptance; starts after F07 UI task",
+      "status": "done",
+      "name": "Desktop F06 audit complete: create/edit/status/transfer/private/history use row and branch capabilities; no UI gap found",
       "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
+    },
+    {
+      "id": "B008-W1-F06-RECEIPT-FIX",
+      "status": "in_progress",
+      "name": "Add employee.read_sensitive to create/update receipt scope so revocation denies replay; no route/schema change planned",
+      "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T23:10:25Z",
+      "message": "اكتمل تدقيق F06 من W1/W2. وجد W1 أن إيصالات إنشاء/تعديل الموظف لا تعيد فحص employee.read_sensitive عند replay بعد سحبها مع بقاء manage؛ أُجيز إصلاح scopePermissions وفق العقد #35/7359562846، ويكتب W3 اختبار سحب الصلاحية قبل replay. جرد W2 لم يجد فجوة في واجهة F06؛ W2 يعمل على مدخل Attendance للفرع. لا تشغيل اختبارات."
+    },
     {
       "at": "2026-12-02T23:07:59Z",
       "message": "W1/W2 أكملوا جرد F07 company-only backend والواجهة: لم تظهر فجوة backend؛ اكتُشف أن مدخل Attendance لا يظهر لمستخدم الفرع رغم can_read_attendance، فأُسند إصلاح مع اختبار widget منفصل إلى W2/W3. بدأ W1 جرد F06 وفق #52. تعليمات main@55b8bc7 والتأكيدات في #23/#35 مراجعة؛ الاختبارات NOT RUN."
