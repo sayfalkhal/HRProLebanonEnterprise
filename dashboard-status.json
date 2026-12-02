@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:27:10Z",
+  "updatedAt": "2026-12-02T23:29:47Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "W1 archive guard and W2 branch-scoped organization UI are underway; F03 cross-branch transfer awaits Issue #57; W3 expanding PR #56 coverage; tests NOT RUN",
+  "summary": "PR #58 archive guards under static review; W2 organization.read UI fix and W3 PR #56 coverage expansion underway; F03 cross-branch transfer awaits Issue #57; tests NOT RUN",
   "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
   "testGate": "locked",
   "phases": [
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review archive/UI fixes and PR #56; F03 transfer decision tracked in Issue #57; batch/B008 only",
-      "updatedAt": "2026-12-02T23:27:10Z"
+      "task": "Statically review PR #58 and #56; F03 transfer decision pending Issue #57; batch/B008 only",
+      "updatedAt": "2026-12-02T23:29:47Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement migration 095 archive guard for active employees on branches/units; no checks or test setup",
-      "updatedAt": "2026-12-02T23:27:10Z"
+      "task": "PR #58 adds archive guards and blocks reactivation onto archived branch/unit; awaiting static review; no checks",
+      "updatedAt": "2026-12-02T23:29:47Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement read-only branch-scoped organization.read entry point with widget coverage; NOT RUN",
-      "updatedAt": "2026-12-02T23:27:10Z"
+      "updatedAt": "2026-12-02T23:29:47Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Expand PR #56 branch-denial and manager-regression coverage for payroll policy read/write routes; NOT RUN",
-      "updatedAt": "2026-12-02T23:27:10Z"
+      "task": "Expand PR #56 branch-denial and manager-regression coverage for payroll policy reads/writes; NOT RUN",
+      "updatedAt": "2026-12-02T23:29:47Z"
     }
   ],
   "items": [
@@ -770,9 +770,9 @@
     {
       "id": "P2-W1-F02-ARCHIVE-GUARD",
       "status": "in_progress",
-      "name": "Migration 095 prevents archiving branches/units with active employees; tests to be written separately and NOT RUN",
+      "name": "PR #58 adds migration 095 archive guards for branches/units with active employees and reactivation onto archived structures; tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/58"
     },
     {
       "id": "P2-W2-F03-ORG-READ-UI",
@@ -1144,6 +1144,10 @@
     {
       "at": "2026-12-02T23:27:10Z",
       "message": "أكمل W1/W2 تدقيق F02/F03: بدأ W1 حارس أرشفة الموظفين النشطين وW2 إصلاح مدخل organization.read للفرع. أُنشئ #57 لقرار سياسة نقل الوحدات عبر الفروع؛ المهمة وحدها بانتظار المالك. W3 يوسّع تغطية PR #56؛ كل الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T23:29:47Z",
+      "message": "فتح W1 PR #58 نحو batch/B008 لحراسة أرشفة الفروع والوحدات مع الموظفين النشطين، ومنع إعادة تفعيل موظف على بنية مؤرشفة. المراجعة الساكنة جارية؛ الاختبارات NOT RUN. PR #56 ما زال قيد توسيع التغطية."
     }
   ]
 }
