@@ -57,10 +57,11 @@ void main() {
 
   http.Response organizationDirectory({
     List<Map<String, Object?>> branches = const [],
+    List<Map<String, Object?>> units = const [],
     bool canManage = false,
   }) => http.Response(
     jsonEncode({
-      'organization_units': [],
+      'organization_units': units,
       'branches': branches,
       'can_manage': canManage,
     }),
@@ -76,6 +77,22 @@ void main() {
     'name_fr': 'Succursale active',
   };
 
+  Map<String, Object?> branchUnit() => {
+    'id': 'unit-id',
+    'kind': 'department',
+    'code': 'HR',
+    'name_ar': 'الموارد البشرية',
+    'name_en': 'Human resources',
+    'name_fr': 'Ressources humaines',
+    'version': 1,
+    'depth': 0,
+    'parent_id': null,
+    'parent_code': null,
+    'branch_id': 'branch-active',
+    'branch_code': 'ACTIVE',
+    'archived': false,
+  };
+
   testWidgets(
     'branch organization reader opens the read-only directory without dashboard aggregates',
     (tester) async {
@@ -85,7 +102,10 @@ void main() {
         }
         if (request.url.path ==
             '/v1/companies/company-id/organization-units') {
-          return organizationDirectory(branches: [activeBranch()]);
+          return organizationDirectory(
+            branches: [activeBranch()],
+            units: [branchUnit()],
+          );
         }
         fail('Unexpected request: ${request.method} ${request.url.path}');
       });
@@ -105,6 +125,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Organization structure'), findsOneWidget);
+      expect(find.text('Human resources · Department'), findsOneWidget);
       expect(find.text('Add unit'), findsNothing);
       expect(find.byIcon(Icons.more_vert), findsNothing);
     },

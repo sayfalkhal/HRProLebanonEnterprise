@@ -122,11 +122,15 @@ class CompanyDashboardPage extends ConsumerWidget {
                       },
                     ),
                     Consumer(
-                      builder: (context, ref, _) => _organizationEntry(
-                        context,
-                        company,
-                        ref.watch(_organizationDirectoryAccessProvider(company)),
-                        metricWidth: 480,
+                      builder: (context, ref, _) => LayoutBuilder(
+                        builder: (context, constraints) => _organizationEntry(
+                          context,
+                          company,
+                          ref.watch(
+                            _organizationDirectoryAccessProvider(company),
+                          ),
+                          metricWidth: constraints.maxWidth,
+                        ),
                       ),
                     ),
                   ],
@@ -639,7 +643,12 @@ Widget _organizationEntry(
       ? SizedBox(
           width: metricWidth,
           child: _QuickAccessCard(
-            title: _text(context, 'الهيكل التنظيمي', 'Organization', 'Organisation'),
+            title: _text(
+              context,
+              'الهيكل التنظيمي',
+              'Organization',
+              'Organisation',
+            ),
             detail: _text(
               context,
               'الأقسام والفرق ومراكز التكلفة.',
