@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:55:00Z",
+  "updatedAt": "2026-12-02T20:01:36Z",
   "currentPhase": 2,
   "currentSubphase": "F05",
   "currentBatch": "B004",
@@ -490,7 +490,7 @@
     {
       "id": "B004-W1-F05",
       "status": "in_progress",
-      "name": "API كتالوج أنواع الموظفين والتاريخ",
+      "name": "كتالوج وتصنيف أنواع الموظفين مدمج في batch/B004",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/19"
     },
@@ -606,6 +606,10 @@
     {
       "at": "2026-12-02T19:55:00Z",
       "message": "W1 سلّم API F05 في PR #19 عند 074a279 وW2 سلّم الواجهة في PR #20 عند fc694ba. W3 يكتب الاختبارات ويضيف grants؛ NOT RUN."
+    },
+    {
+      "at": "2026-12-02T20:01:36Z",
+      "message": "راجع المدير PR #19 ودمجه إلى batch/B004 عند f98d28c. اختبارات F05 مكتوبة وغير مشغّلة."
     }
   ]
 }
