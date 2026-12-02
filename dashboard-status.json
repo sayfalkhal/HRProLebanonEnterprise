@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:08:30Z",
+  "updatedAt": "2026-12-02T20:10:30Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B005",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "واجهة إدارة عضويات وأدوار الشركة وفق العقد",
-      "updatedAt": "2026-12-02T20:06:30Z"
+      "status": "idle",
+      "task": "سلّم واجهة أدوار الشركة في PR #26؛ مراجعة المدير تنتظر الاختبارات",
+      "updatedAt": "2026-12-02T20:10:30Z"
     },
     {
       "id": "W3",
@@ -506,7 +506,7 @@
       "status": "in_progress",
       "name": "واجهة إدارة عضويات وأدوار الشركة",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/26"
     },
     {
       "id": "B005-W3-F07",
@@ -639,6 +639,10 @@
     {
       "at": "2026-12-02T20:08:30Z",
       "message": "W1 سلّم API إدارة أدوار الشركة في PR #25 عند 0c461a9. W3 يضيف الاختبارات؛ W2 يعمل على واجهة العميل. فرع scope ما زال بانتظار قرار #24."
+    },
+    {
+      "at": "2026-12-02T20:10:30Z",
+      "message": "W2 سلّم واجهة إدارة عضويات وأدوار الشركة في PR #26 عند e07cb47. لا branch controls. W3 يكتب الاختبارات؛ NOT RUN."
     }
   ]
 }
