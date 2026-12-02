@@ -30,8 +30,6 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   List<Map<String, dynamic>> _documents = [];
   bool _loadingEmployees = true;
   bool _loadingDocuments = false;
-  bool _canManage = false;
-  bool _canReadSensitive = false;
   String? _error;
 
   @override
@@ -60,14 +58,15 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
       setState(() {
         _employees = directory.items;
         _selected = employee;
-        _canManage = directory.canManage;
-        _canReadSensitive = directory.canReadSensitive;
         _loadingEmployees = false;
       });
-      if (employee != null && directory.canReadSensitive) {
+      if (employee != null && employee.canReadSensitive) {
         await _loadDocuments(employee);
       } else {
-        setState(() => _documents = []);
+        setState(() {
+          _documents = [];
+          _loadingDocuments = false;
+        });
       }
     } catch (_) {
       if (mounted) {
@@ -87,6 +86,16 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   Future<void> _loadDocuments(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!employee.canReadSensitive) {
+      if (mounted) {
+        setState(() {
+          _documents = [];
+          _loadingDocuments = false;
+          _error = null;
+        });
+      }
+      return;
+    }
     setState(() {
       _loadingDocuments = true;
       _documents = [];
@@ -96,9 +105,11 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
       final records = await ref
           .read(hostProvider)
           .employeeDocuments(token, widget.company.id, employee);
-      if (mounted) setState(() => _documents = records);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _documents = records);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _selected?.id == employee.id) {
         setState(() {
           _error = _documentText(
             context,
@@ -109,13 +120,19 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _loadingDocuments = false);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loadingDocuments = false);
+      }
     }
   }
 
   Future<void> _upload() async {
     final employee = _selected;
-    if (employee == null) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) =>
@@ -127,7 +144,7 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   Future<void> _download(Map<String, dynamic> document) async {
     final token = ref.read(sessionProvider);
     final employee = _selected;
-    if (token == null || employee == null) return;
+    if (token == null || employee == null || !employee.canReadSensitive) return;
     try {
       final payload = await ref
           .read(hostProvider)
@@ -162,7 +179,12 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   Future<void> _archive(Map<String, dynamic> document) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null) return;
+    if (employee == null ||
+        token == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -289,7 +311,7 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                         onChanged: (value) {
                           if (value != null) {
                             setState(() => _selected = value);
-                            if (_canReadSensitive) _loadDocuments(value);
+                            _loadDocuments(value);
                           }
                         },
                       ),
@@ -297,7 +319,9 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed:
-                          !_canManage || !_canReadSensitive || employee == null
+                          employee == null ||
+                                  !employee.canManage ||
+                                  !employee.canReadSensitive
                           ? null
                           : _upload,
                       icon: const Icon(Icons.upload_file_outlined),
@@ -321,9 +345,9 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                     'Aucun employé disponible.',
                   ),
                 ),
-              if (!_canReadSensitive &&
-                  !_loadingEmployees &&
-                  _employees.isNotEmpty)
+              if (employee != null &&
+                  !employee.canReadSensitive &&
+                  !_loadingEmployees)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
@@ -356,7 +380,7 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                   _error == null &&
                   _documents.isEmpty &&
                   employee != null &&
-                  _canReadSensitive)
+                  employee.canReadSensitive)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
                   child: Card(
@@ -376,7 +400,8 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
               for (final document in _documents)
                 _EmployeeDocumentCard(
                   document: document,
-                  canManage: _canManage && _canReadSensitive,
+                  canManage: employee?.canManage == true &&
+                      employee?.canReadSensitive == true,
                   onDownload: () => _download(document),
                   onArchive: () => _archive(document),
                 ),

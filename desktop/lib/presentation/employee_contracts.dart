@@ -94,6 +94,9 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   bool _canReadSensitive = false;
   String? _error;
 
+  bool get _selectedCanReadSensitive =>
+      _selected?.canReadSensitive == true;
+
   @override
   void initState() {
     super.initState();
@@ -118,7 +121,14 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         _canManage = directory.canManage;
         _canReadSensitive = directory.canReadSensitive;
       });
-      if (_selected != null) await _loadContracts(_selected!);
+      if (_selectedCanReadSensitive) {
+        await _loadContracts(_selected!);
+      } else if (mounted) {
+        setState(() {
+          _contracts = [];
+          _loading = false;
+        });
+      }
       await _loadExpiryAlerts();
     } catch (_) {
       if (mounted) {
@@ -158,7 +168,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         _canManage = directory.canManage;
         _canReadSensitive = directory.canReadSensitive;
       });
-      if (selected != null) {
+      if (selected != null && selected.canReadSensitive) {
         await _loadContracts(selected);
       } else if (mounted) {
         setState(() {
@@ -185,6 +195,16 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   Future<void> _loadContracts(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!employee.canReadSensitive) {
+      if (mounted) {
+        setState(() {
+          _contracts = [];
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -194,9 +214,11 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       final rows = await ref
           .read(hostProvider)
           .employeeContracts(token, widget.company.id, employee);
-      if (mounted) setState(() => _contracts = rows);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _contracts = rows);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _selected?.id == employee.id) {
         setState(
           () => _error = _contractText(
             context,
@@ -207,7 +229,9 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -275,7 +299,11 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _add() async {
     final employee = _selected;
-    if (employee == null) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) =>
@@ -297,7 +325,11 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     String revisionType,
   ) async {
     final employee = _selected;
-    if (employee == null || !_canManage || !_canReadSensitive) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => EmployeeContractRevisionDialog(
@@ -312,7 +344,11 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _renew(Map<String, dynamic> contract) async {
     final employee = _selected;
-    if (employee == null || !_canManage || !_canReadSensitive) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => EmployeeContractRenewalDialog(
@@ -327,8 +363,8 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   Future<void> _attachSignedContractFile(Map<String, dynamic> contract) async {
     final employee = _selected;
     if (employee == null ||
-        !_canManage ||
-        !_canReadSensitive ||
+        !employee.canManage ||
+        !employee.canReadSensitive ||
         contract['status'] != 'signed') {
       return;
     }
@@ -348,7 +384,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   ) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null || !_canReadSensitive) return;
+    if (employee == null || token == null || !employee.canReadSensitive) return;
     try {
       final payload = await ref
           .read(hostProvider)
@@ -387,7 +423,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     String locale,
   ) async {
     final employee = _selected;
-    if (employee == null || !_canReadSensitive) return;
+    if (employee == null || !employee.canReadSensitive) return;
     try {
       final bytes = await ContractPrintouts.render(
         company: widget.company,
@@ -438,8 +474,8 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     final token = ref.read(sessionProvider);
     if (employee == null ||
         token == null ||
-        !_canManage ||
-        !_canReadSensitive) {
+        !employee.canManage ||
+        !employee.canReadSensitive) {
       return;
     }
     try {
@@ -481,7 +517,10 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   ) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null || contract['can_approve'] != true) {
+    if (employee == null ||
+        token == null ||
+        !employee.canReadSensitive ||
+        contract['can_approve'] != true) {
       return;
     }
     String? note;
@@ -570,7 +609,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   Future<void> _showRevisionHistory(Map<String, dynamic> contract) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null || !_canReadSensitive) return;
+    if (employee == null || token == null || !employee.canReadSensitive) return;
     try {
       final revisions = await ref
           .read(hostProvider)
@@ -947,7 +986,9 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed:
-                          !_canManage || !_canReadSensitive || employee == null
+                          employee == null ||
+                                  !employee.canManage ||
+                                  !employee.canReadSensitive
                           ? null
                           : _add,
                       icon: const Icon(Icons.add),
@@ -987,7 +1028,9 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                     ),
                   ),
                 ),
-              if (!_canReadSensitive && !_loading && _employees.isNotEmpty)
+              if (employee != null &&
+                  !employee.canReadSensitive &&
+                  !_loading)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
@@ -1019,7 +1062,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                   _error == null &&
                   _contracts.isEmpty &&
                   employee != null &&
-                  _canReadSensitive)
+                  employee.canReadSensitive)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
                   child: Card(
@@ -1039,8 +1082,9 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
               for (final contract in _contracts)
                 _ContractCard(
                   contract: contract,
-                  canManage: _canManage && _canReadSensitive,
-                  canPrint: _canReadSensitive,
+                  canManage: employee?.canManage == true &&
+                      employee?.canReadSensitive == true,
+                  canPrint: employee?.canReadSensitive == true,
                   canApprove: contract['can_approve'] == true,
                   onStatus: (status) => _changeStatus(contract, status),
                   onRevision: (type) => _addRevision(contract, type),
