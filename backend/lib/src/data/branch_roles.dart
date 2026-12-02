@@ -123,6 +123,7 @@ final class BranchRoles {
       final membership = await tx.execute(
         Sql.named('''
           SELECT 1 FROM hr.membership m
+          JOIN hr.app_user u ON u.id=m.user_id AND u.disabled_at IS NULL
           WHERE m.company_id=CAST(@company AS uuid) AND m.user_id=CAST(@member AS uuid)
           FOR UPDATE
         '''),
