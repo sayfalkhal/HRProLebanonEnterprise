@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T22:55:17Z",
+  "updatedAt": "2026-12-02T23:01:46Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "B008/F07 slices 1–4 وواجهة الحضور مدمجة في batch/B008؛ PR #50 يوسّع اختبارات الفروع والحضور، وكل الاختبارات NOT RUN",
-  "next": "مراجعة مزامنة PR #50 مع batch/B008@421fdb6 ثم دمج التغطية المراجعة في batch فقط؛ الاختبارات تبقى NOT RUN حتى اكتمال البرمجة وموافقة المالك",
+  "summary": "B008/F07 slices 1–4 مدمجة في batch/B008؛ تدقيق حدود الأعمال المحصورة بصلاحية الشركة وكتابة اختبارات إضافية قيد التنفيذ؛ الاختبارات كلها NOT RUN",
+  "next": "استكمال تدقيق W1 وتغطية W3 للأعمال company-only ومراجعة جرد W2؛ دمج المقبول في batch/B008 فقط. بوابة الاختبارات النهائية مقفلة",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 PR #50 after sync to batch/B008@421fdb6; no tests until coding gate",
-      "updatedAt": "2026-12-02T22:55:17Z"
+      "task": "Coordinate company-only downstream audit/tests under approved #35 contract; review PRs into batch/B008 only",
+      "updatedAt": "2026-12-02T23:01:46Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "code_ready",
-      "task": "PR #51 migration 094 and attendance API/RLS statically reviewed and merged into batch/B008 at 421fdb6; tests NOT RUN",
-      "updatedAt": "2026-12-02T22:55:17Z"
+      "status": "active",
+      "task": "Audit backend payroll/dashboard/report/export/bulk/sync for company-only authorization gaps; no tests",
+      "updatedAt": "2026-12-02T23:01:46Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "PR #49 attendance UI merged into batch/B008 at ded5b37; available for next assigned UI work; tests NOT RUN",
-      "updatedAt": "2026-12-02T22:55:17Z"
+      "status": "active",
+      "task": "Read-only desktop/API inventory for company-only payroll/report/export/bulk/sync surfaces",
+      "updatedAt": "2026-12-02T23:01:46Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "PR #50 expanded with branch-write and archived-attendance tests/runtime grants; syncing to batch/B008@421fdb6; tests NOT RUN",
-      "updatedAt": "2026-12-02T22:55:17Z"
+      "task": "Write synthetic denial/regression tests for approved company-only F07 surfaces; tests NOT RUN",
+      "updatedAt": "2026-12-02T23:01:46Z"
     }
   ],
   "items": [
@@ -622,8 +622,8 @@
     },
     {
       "id": "B008-W3-F07-CHILD-TESTS",
-      "status": "in_progress",
-      "name": "PR #50 expanded with branch-write, contract-approval, runtime RLS and archived-attendance coverage; syncing to batch/B008; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #50 branch-write, contract-approval, runtime RLS and archived-attendance coverage reviewed and merged at d59bf4d; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50"
     },
@@ -671,14 +671,46 @@
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-TESTS",
-      "status": "in_progress",
-      "name": "PR #50 expanded with attendance API/RLS/widget tests, branch-write and archived-device coverage; syncing to batch/B008; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #50 attendance API/RLS/widget tests and helper grants reviewed and merged at d59bf4d; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50"
+    },
+    {
+      "id": "B008-F07-COMPANY-SCOPE-AUDIT",
+      "status": "in_progress",
+      "name": "Company-only payroll/dashboard/report/export/bulk/sync audit under approved #35 contract",
+      "worker": "M/W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W1-F07-DOWNSTREAM-AUDIT",
+      "status": "in_progress",
+      "name": "Backend/RLS audit for company-only downstream routes; no branch scope or tests",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W2-F07-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only desktop/API inventory for payroll/report/export/bulk/sync",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W3-F07-COMPANY-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic tests for company-only scope boundaries; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T23:01:46Z",
+      "message": "انتقل العمل داخل F07 إلى مراجعة حدود payroll/dashboard/report/export/bulk/sync التي بقيت company-authorized حسب العقد المعتمد. كُلّف W1 بتدقيق backend/RLS، W2 بجرد واجهات read-only، وW3 بكتابة اختبارات synthetic دون تشغيلها. مزامنة التعليمات: main@55b8bc7؛ تأكيد المالك في #23 ruleset waived وLuna 6 High."
+    },
     {
       "at": "2026-12-02T22:55:17Z",
       "message": "دُمج PR #51 بعد المراجعة الساكنة إلى batch/B008 فقط عند 421fdb6. يحتوي migration 094 وتقييد attendance API/RLS والإيصالات؛ لا اختبارات أو build/analyze/format. PR #50 أضيفت إليه تغطية كتابة الفروع والفرع المؤرشف ومنح الدوال، ويُزامن مع رأس batch الحالي."
