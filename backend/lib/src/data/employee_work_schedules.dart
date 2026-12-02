@@ -233,9 +233,9 @@ final class EmployeeWorkSchedules {
     await _actor(tx, actor);
     final permitted = await tx.execute(
       Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+        "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
       ),
-      parameters: {'company': company},
+      parameters: {'company': company, 'employee': employee},
     );
     if (permitted.single[0] != true) throw const OperationDenied();
     final rows = await tx.execute(
@@ -281,6 +281,8 @@ final class EmployeeWorkSchedules {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.work_schedule.change',
       employee,
@@ -292,9 +294,9 @@ final class EmployeeWorkSchedules {
     mutate: (tx) async {
       final privateAllowed = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (privateAllowed.single[0] != true) throw const OperationDenied();
       await lockAttendanceCompany(tx, company);

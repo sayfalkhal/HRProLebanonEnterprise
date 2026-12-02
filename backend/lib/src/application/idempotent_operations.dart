@@ -29,6 +29,8 @@ final class IdempotentOperations {
     required String permission,
     required String canonicalInput,
     List<String>? scopeBranches,
+    String? scopeEmployee,
+    List<String>? scopePermissions,
     required Future<Map<String, dynamic>> Function(Session transaction) mutate,
   }) async {
     if (utf8.encode(canonicalInput).length > 65536) {
@@ -48,13 +50,21 @@ final class IdempotentOperations {
             ))) {
       throw ArgumentError('Operation branch scope is invalid.');
     }
-    final digestInput = normalizedScopes == null
-        ? canonicalInput
-        : jsonEncode([canonicalInput, normalizedScopes]);
-    if (utf8.encode(digestInput).length > 65536) {
-      throw ArgumentError('Operation input exceeds the receipt limit.');
+    final normalizedPermissions = scopePermissions == null
+        ? null
+        : (scopePermissions.toSet().toList()..sort());
+    if (normalizedPermissions != null &&
+        (normalizedPermissions.isEmpty ||
+            normalizedPermissions.length > 8 ||
+            !normalizedPermissions.contains(permission) ||
+            normalizedPermissions.any((value) =>
+                value.isEmpty || value.length > 128))) {
+      throw ArgumentError('Operation permission scope is invalid.');
     }
-    final digest = Uint8List.fromList(sha256.convert(utf8.encode(digestInput)).bytes);
+    if (scopeEmployee != null &&
+        (scopeBranches != null || normalizedPermissions == null)) {
+      throw ArgumentError('Employee operation scope is invalid.');
+    }
     return pool.runTx((transaction) async {
       await transaction.execute(
         Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
@@ -64,35 +74,74 @@ final class IdempotentOperations {
         Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
         parameters: {'operation': operation},
       );
-      if (normalizedScopes == null) {
-        final allowed = await transaction.execute(
-          Sql.named('SELECT hr.can_access(CAST(@company AS uuid),@permission)'),
-          parameters: {'company': company, 'permission': permission},
-        );
-        if (allowed.single[0] != true) throw const OperationDenied();
-      } else {
-        final allowed = await transaction.execute(
+      List<String>? resolvedScopes = normalizedScopes;
+      if (scopeEmployee != null) {
+        final resolved = await transaction.execute(
           Sql.named('''
-            SELECT COALESCE(bool_and(hr.can_access_branch(
-              CAST(@company AS uuid),scope.branch_id,@permission)),false)
-            FROM unnest(CAST(@branches AS uuid[])) AS scope(branch_id)
+            SELECT branch_id::text
+            FROM hr.lock_authorized_employee(
+              CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@permissions AS text[]))
           '''),
           parameters: {
             'company': company,
-            'permission': permission,
-            'branches': normalizedScopes,
+            'employee': scopeEmployee,
+            'permissions': normalizedPermissions,
+          },
+        );
+        if (resolved.isEmpty) throw const OperationDenied();
+        final branch = resolved.single[0] as String?;
+        resolvedScopes = branch == null ? null : [branch.toLowerCase()];
+      }
+      if (resolvedScopes == null) {
+        final neededPermissions = normalizedPermissions ?? [permission];
+        final allowed = await transaction.execute(
+          Sql.named('''
+            SELECT COALESCE(bool_and(hr.can_access(CAST(@company AS uuid),scope.permission)),false)
+            FROM unnest(CAST(@permissions AS text[])) AS scope(permission)
+          '''),
+          parameters: {'company': company, 'permissions': neededPermissions},
+        );
+        if (allowed.single[0] != true) throw const OperationDenied();
+      } else {
+        final neededPermissions = normalizedPermissions ?? [permission];
+        final allowed = await transaction.execute(
+          Sql.named('''
+            SELECT COALESCE(bool_and(hr.can_access_branch(
+              CAST(@company AS uuid),branch.branch_id,permission.permission)),false)
+            FROM unnest(CAST(@branches AS uuid[])) AS branch(branch_id)
+            CROSS JOIN unnest(CAST(@permissions AS text[])) AS permission(permission)
+          '''),
+          parameters: {
+            'company': company,
+            'branches': resolvedScopes,
+            'permissions': neededPermissions,
           },
         );
         if (allowed.single[0] != true) throw const OperationDenied();
       }
 
+      final digestInput = scopeEmployee != null
+          ? jsonEncode([canonicalInput, resolvedScopes, normalizedPermissions])
+          : normalizedPermissions == null && resolvedScopes != null
+          ? jsonEncode([canonicalInput, resolvedScopes])
+          : normalizedScopes == null && normalizedPermissions == null
+          ? canonicalInput
+          : jsonEncode([canonicalInput, resolvedScopes, normalizedPermissions]);
+      if (utf8.encode(digestInput).length > 65536) {
+        throw ArgumentError('Operation input exceeds the receipt limit.');
+      }
+      final digest = Uint8List.fromList(
+        sha256.convert(utf8.encode(digestInput)).bytes,
+      );
+
       final key = {'company': company, 'actor': actor, 'operation': operation};
       final claimed = await transaction.execute(
         Sql.named('''
         INSERT INTO hr.operation_receipt(
-          company_id,user_id,operation_id,permission,request_digest,scope_branch_ids)
+          company_id,user_id,operation_id,permission,request_digest,scope_branch_ids,
+          scope_permissions)
         VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),CAST(@operation AS uuid),
-          @permission,@digest,CAST(@branches AS uuid[]))
+          @permission,@digest,CAST(@branches AS uuid[]),CAST(@permissions AS text[]))
         ON CONFLICT (company_id,user_id,operation_id) DO NOTHING
         RETURNING operation_id
       '''),
@@ -100,7 +149,8 @@ final class IdempotentOperations {
           ...key,
           'digest': digest,
           'permission': permission,
-          'branches': normalizedScopes,
+          'branches': resolvedScopes,
+          'permissions': normalizedPermissions,
         },
       );
       if (claimed.isEmpty) {
@@ -109,6 +159,7 @@ final class IdempotentOperations {
           SELECT response::text,
             request_digest = @digest AND permission = @permission
               AND scope_branch_ids IS NOT DISTINCT FROM CAST(@branches AS uuid[])
+              AND scope_permissions IS NOT DISTINCT FROM CAST(@permissions AS text[])
               AS matches
           FROM hr.operation_receipt
           WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
@@ -118,7 +169,8 @@ final class IdempotentOperations {
             ...key,
             'digest': digest,
             'permission': permission,
-            'branches': normalizedScopes,
+            'branches': resolvedScopes,
+            'permissions': normalizedPermissions,
           },
         );
         if (previous.isEmpty ||
