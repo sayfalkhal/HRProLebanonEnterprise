@@ -1,23 +1,23 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:03:25Z",
-  "currentPhase": 1,
-  "currentSubphase": null,
-  "currentBatch": "B000",
-  "summary": "استئناف B000 بعد قرار المالك؛ مراجعة نطاق الدفعة جارية",
-  "next": "إكمال B000 ثم بدء دفعة المرحلة الثانية بعد تثبيت المهام والاعتماديات",
+  "updatedAt": "2026-12-02T19:10:00Z",
+  "currentPhase": 2,
+  "currentSubphase": "F04",
+  "currentBatch": "B002",
+  "summary": "بدء استكمال الوظائف الحالية؛ بدأ تنفيذ الجزء الأول من F04",
+  "next": "إنجاز واجهة المسميات بعد تثبيت عقد API؛ متابعة بقية مراحل المرحلة الثانية",
   "testGate": "locked",
   "phases": [
     {
       "id": 1,
       "name": "تثبيت المشروع وتجهيز العمل",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": 2,
       "name": "استكمال الوظائف الحالية",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "id": 3,
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "تثبيت B000 ومراجعة نطاق الدفعة",
-      "updatedAt": "2026-12-02T19:03:25Z"
+      "task": "تنسيق B002 ومراجعة التسليمات",
+      "updatedAt": "2026-12-02T19:10:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "مراجعة نطاق المرحلة الثانية للـBackend قراءة فقط",
-      "updatedAt": "2026-12-02T19:03:25Z"
+      "task": "تنفيذ Issue #8؛ كتالوج المسميات وتاريخها",
+      "updatedAt": "2026-12-02T19:10:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "مراجعة نطاق المرحلة الثانية للـDesktop قراءة فقط",
-      "updatedAt": "2026-12-02T19:03:25Z"
+      "status": "idle",
+      "task": "بانتظار عقد API من W1 لمهمة F04",
+      "updatedAt": "2026-12-02T19:10:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "مراجعة الاختبارات المطلوبة للمرحلة الثانية قراءة فقط؛ NOT RUN",
-      "updatedAt": "2026-12-02T19:03:25Z"
+      "status": "idle",
+      "task": "بانتظار تثبيت عقد F04 لتخصيص الاختبارات؛ NOT RUN",
+      "updatedAt": "2026-12-02T19:10:00Z"
     }
   ],
   "items": [
@@ -97,7 +97,7 @@
       "id": "F04",
       "name": "المسميات والدرجات",
       "baseline": "P",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F05",
@@ -474,29 +474,25 @@
   ],
   "tasks": [
     {
-      "id": "B000-STARTUP",
+      "id": "B002-W1-F04",
       "status": "in_progress",
-      "name": "استكمال التأسيس ومراجعة مهام الدفعة التالية",
-      "worker": "M",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/7"
+      "name": "كتالوج مسميات وظيفية وربط تاريخي مؤرخ",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
     {
-      "id": "PHASE2-SCOPE-W1",
-      "status": "in_progress",
-      "name": "تحديد مهام Backend للمرحلة الثانية",
-      "worker": "W1"
+      "id": "B002-W2-F04",
+      "status": "ready",
+      "name": "واجهة اختيار المسميات الوظيفية بعد عقد API",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     },
     {
-      "id": "PHASE2-SCOPE-W2",
-      "status": "in_progress",
-      "name": "تحديد مهام Flutter للمرحلة الثانية",
-      "worker": "W2"
-    },
-    {
-      "id": "PHASE2-SCOPE-W3",
-      "status": "in_progress",
-      "name": "مراجعة QA والأمن والاختبارات المطلوبة للمرحلة الثانية؛ NOT RUN",
-      "worker": "W3"
+      "id": "B002-W3-F04",
+      "status": "ready",
+      "name": "اختبارات عقد المسميات والتاريخ؛ NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/8"
     }
   ],
   "blockers": [],
@@ -512,6 +508,10 @@
     {
       "at": "2026-12-02T19:03:25Z",
       "message": "قرار المالك: إعفاء متطلب Ruleset لـmain وتأكيد Luna 6 High. أنشئ فرع development من main عند 55b8bc7، وأطلقت جلسات العمال لمراجعة النطاق قراءة فقط. لا اختبارات أو build أو analyze."
+    },
+    {
+      "at": "2026-12-02T19:10:00Z",
+      "message": "أُغلق B000 بعد قرار المالك. بدأ B002 على F04: فرع W1 المعزول task/B002-W1-F04 من development@55b8bc7، وIssue #8. الاختبارات NOT RUN."
     }
   ]
 }
