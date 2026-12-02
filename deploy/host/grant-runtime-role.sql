@@ -109,3 +109,4 @@ GRANT INSERT, DELETE ON hr.user_company_role TO hrpro_api;
 GRANT SELECT, INSERT, DELETE ON hr.user_branch_role TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE ON hr.user_branch_role_version TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.can_access_branch(uuid,uuid,text) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.valid_branch_scope(uuid[]) TO hrpro_api;
