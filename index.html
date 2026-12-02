@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102239"><title>HR Pro | متابعة التطوير</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:#15253a;background:#f3f5f8;line-height:1.6;font-size:15px;--muted:#627184;--line:#e2e8f0;--blue:#1d64bc}*{box-sizing:border-box}body{margin:0}header{background:#102239;color:white;padding:20px 0}main,.wrap{max-width:980px;margin:auto;padding:0 18px}header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:0}p{margin:5px 0}small,.muted{color:var(--muted)}header small{color:#b7c9dd}main{padding-top:18px;padding-bottom:32px}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}.hero{border-top:4px solid var(--blue)}.eyebrow{color:var(--blue);font-weight:700;font-size:13px}.hero h2{font-size:23px;margin:6px 0}.progress{height:9px;background:#e9eef5;border-radius:12px;overflow:hidden;margin:8px 0 4px}.fill{height:100%;background:var(--blue);width:0;transition:width .3s}.accept{background:#177a54}.between{display:flex;align-items:center;justify-content:space-between;gap:10px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0}.value{font-size:25px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.3}.rows{display:grid;gap:0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0;padding-bottom:0}.row>div{min-width:0;overflow-wrap:anywhere}.pill{font-size:12px;padding:3px 9px;border-radius:20px;white-space:nowrap;background:#edf1f6;color:#526174}.in_progress,.active,.testing{background:#dcecff;color:#16539b}.done,.accepted,.code_ready{background:#e0f4e9;color:#146643}.blocked,.failed{background:#fce4e1;color:#aa332b}.notice{border-right:4px solid #b68125;background:#fff9ee}.notice p{font-size:14px}.connection{font-size:12px;color:#dbe8f6}button{border:1px solid #c7d2e0;background:#fff;color:#173655;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}a{color:#185bb0;text-decoration:none}a:hover{text-decoration:underline}footer{color:var(--muted);font-size:12px;margin-top:16px;line-height:1.9}.hidden{display:none}ul{padding-right:20px;margin:7px 0}li{margin:5px 0}.ltr{direction:ltr;unicode-bidi:isolate}details{margin-top:10px}summary{cursor:pointer;color:#185bb0}
+@media(max-width:600px){main,.wrap{padding-left:12px;padding-right:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hero h2{font-size:20px}.panel{padding:13px}.value{font-size:22px}.row{align-items:flex-start}header{padding:14px 0}.pill{white-space:normal;text-align:center;max-width:110px}.stat small{font-size:12px}}
+</style></head>
+<body><header><div class="wrap"><div><h1>HR Pro Lebanon Enterprise</h1><small>لوحة متابعة التطوير</small></div><div><div id="connection" class="connection" role="status">جاري قراءة الحالة من GitHub…</div><button id="refresh" type="button">تحديث الآن</button></div></div></header>
+<main>
+<noscript><div class="panel">يرجى تفعيل JavaScript لعرض الحالة.</div></noscript>
+<section class="panel hero"><div class="eyebrow" id="phase-number">المرحلة الحالية</div><h2 id="phase-title">—</h2><p id="summary"></p><p class="muted" id="subphase"></p><p class="muted" id="next"></p><div style="margin-top:16px"><div class="between"><strong>إنجاز البرمجة الموثق</strong><strong id="code-pct">—</strong></div><div class="progress" role="progressbar" id="code-bar" aria-label="إنجاز البرمجة" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div><div class="between"><small id="code-count">—</small><small>مراجعة الكود وكتابة الفحوصات</small></div></div><div style="margin-top:12px"><div class="between"><strong>الاعتماد الوظيفي</strong><strong id="accept-pct">—</strong></div><div class="progress" role="progressbar" id="accept-bar" aria-label="الاعتماد الوظيفي" aria-valuemin="0" aria-valuemax="100"><div class="fill accept"></div></div><small id="accept-count">—</small></div><p class="muted">النسب تقيس التسليم وفق الخطة الجديدة، وليس مقدار الكود الموجود سابقاً.</p></section>
+<section class="panel notice"><h3>سياسة الاختبارات</h3><p id="gate">ممنوع تشغيل الاختبارات قبل انتهاء المراحل الست وموافقة المالك.</p></section>
+<section class="panel"><h2>الإحصاءات العامة</h2><div class="grid" id="stats"></div></section>
+<section class="panel"><h2>العمال الأربعة</h2><div id="workers" class="rows"></div><small>الحالة آخر تقرير منشور، وليست اتصالاً مباشراً بجلسة العامل.</small></section>
+<section class="panel"><h2>المراحل الرئيسية</h2><div id="phases" class="rows"></div><details><summary>عرض المراحل الفرعية وحالتها</summary><div class="rows" id="items"></div></details></section>
+<section class="panel"><h2>العوائق الحالية</h2><ul id="blockers"></ul></section>
+<section class="panel"><h2>آخر التحديثات</h2><div class="rows" id="events"></div></section>
+<footer>آخر نشر مؤكد: <span id="updated">—</span><br>تقرأ الصفحة البيانات كل 30 ثانية من GitHub عند بقائها مفتوحة. قد تتأخر بسبب التخزين المؤقت أو الاتصال. لا تُشغّل أي اختبار أو بناء للتطبيق.<br><a href="https://github.com/sayfalkhal/HRProLebanonEnterprise/blob/main/docs/DEVELOPMENT_PLAN.md">الخطة المعتمدة</a> · <a href="https://github.com/sayfalkhal/HRProLebanonEnterprise/issues">المهام</a> · <a href="https://github.com/sayfalkhal/HRProLebanonEnterprise/blob/gh-pages/dashboard-status.json">مصدر الحالة</a></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const raw='https://raw.githubusercontent.com/sayfalkhal/HRProLebanonEnterprise/gh-pages/dashboard-status.json';
+const labels={not_assessed:'لم تُقيّم',ready:'جاهزة',pending:'لم تبدأ',waiting:'بانتظار التكليف',in_progress:'قيد العمل',active:'نشط حسب التقرير',code_ready:'الكود جاهز — لم يُختبر',accepted:'معتمدة',done:'منتهية',blocked:'متعثر',failed:'فشل',testing:'قيد الاختبار',idle:'متاح',unknown:'غير مؤكد'};
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function pill(status){return el('span',labels[status]||'غير مؤكد','pill '+(Object.hasOwn(labels,status)?status:'unknown'));}
+function list(id,values,render){$(id).replaceChildren(...values.map(render));}
+function row(title,description,status){const r=el('div',undefined,'row'),d=el('div');d.append(el('h3',title));if(description)d.append(el('small',description));r.append(d,pill(status));return r;}
+function stat(name,value){const x=el('div',undefined,'stat');x.append(el('div',String(value),'value'),el('small',name));return x;}
+function progress(id,value){$(id+'-pct').textContent=value+'%';$(id+'-bar').setAttribute('aria-valuenow',value);$(id+'-bar').firstElementChild.style.width=value+'%';}
+function stamp(s){if(!s)return 'لم يصل تقرير';const d=new Date(s);return Number.isNaN(d.valueOf())?String(s):s.length===10?s:d.toLocaleString('ar-LB',{timeZone:'Asia/Beirut'});}
+function render(s){
+ if(s.schema!==1||!Array.isArray(s.items)||!s.items.length||!Array.isArray(s.phases)||!Array.isArray(s.workers)||!Array.isArray(s.tasks)||!Array.isArray(s.events)||!Array.isArray(s.blockers)||!s.updatedAt)throw Error('Unsupported status file');
+ const phases=s.phases,items=s.items,tasks=s.tasks,workers=s.workers;
+ const ready=items.filter(i=>['code_ready','accepted'].includes(i.status)).length,accepted=items.filter(i=>i.status==='accepted').length,n=items.length;
+ const ph=phases.find(p=>p.id===s.currentPhase),sub=items.find(i=>i.id===s.currentSubphase);
+ $('phase-number').textContent=ph?'المرحلة '+ph.id+' من '+phases.length:'المراحل الرئيسية';
+ $('phase-title').textContent=ph?ph.name:(phases.every(p=>p.status==='done')?'انتهى تنفيذ المراحل الرئيسية':'غير محددة');
+ $('summary').textContent=s.summary||'';
+ $('subphase').textContent='الدفعة: '+(s.currentBatch||'—')+' · المرحلة الفرعية: '+(sub?sub.id+' — '+sub.name:'لم تُحدد');
+ $('next').textContent='التالي: '+(s.next||'—');
+ progress('code',Math.round(1000*ready/n)/10);progress('accept',Math.round(1000*accepted/n)/10);
+ $('code-count').textContent=ready+' من '+n;$('accept-count').textContent=accepted+' من '+n+' مرحلة معتمدة';
+ const gates={locked:'ممنوع تشغيل الاختبارات قبل انتهاء المراحل الست وموافقة المالك.',awaiting_owner:'انتهى التطوير — بانتظار موافقة المالك. لا اختبار بعد.',authorized:'أذن المالك بالدورة النهائية — وفق نطاق الإذن.',complete:'سُجل انتهاء دورة الاختبارات النهائية.'};
+ $('gate').textContent=gates[s.testGate]||'حالة الإذن غير مؤكدة؛ ممنوع التشغيل.';
+ const active=workers.filter(w=>['active','in_progress'].includes(w.status)).length;
+ const closed=tasks.filter(t=>['done','accepted','code_ready'].includes(t.status)).length;
+ list('stats',[['المراحل الفرعية',n],['المراحل الرئيسية المنتهية',phases.filter(p=>p.status==='done').length+'/'+phases.length],['عمال نشطون حسب آخر تقرير',active+'/'+workers.length],['مهام مسلّمة',closed],['مهام متبقية',tasks.length-closed],['مهام متعثرة',tasks.filter(t=>t.status==='blocked'||t.status==='failed').length]],a=>stat(...a));
+ list('workers',workers,w=>row(w.id+' · '+w.name,w.role+' — '+(w.task||'—')+' · '+stamp(w.updatedAt),w.status));
+ list('phases',phases,p=>row(p.id+'. '+p.name,null,p.status));
+ list('items',items,i=>row(i.id+' · '+i.name,null,i.status));
+ list('blockers',s.blockers.length?s.blockers:['لا عوائق مسجلة'],v=>el('li',v));
+ list('events',s.events.slice(-12).reverse(),e=>{const r=el('div',undefined,'row');const d=el('div');d.append(el('p',e.message),el('small',stamp(e.at)));r.append(d);return r;});
+ $('updated').textContent=stamp(s.updatedAt);
+}
+let busy=false,hasData=false;
+async function refresh(){
+ if(busy)return;busy=true;
+ const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),12000);
+ try{
+ const r=await fetch(raw+'?v='+Date.now(),{cache:'no-store',signal:ctl.signal});if(!r.ok)throw Error('HTTP '+r.status);
+ const state=await r.json();render(state);hasData=true;
+ $('connection').textContent='آخر قراءة ناجحة: '+new Date().toLocaleTimeString('ar-LB',{timeZone:'Asia/Beirut'});
+ }catch(e){
+ $('connection').textContent=hasData?'تعذر التحديث — البيانات المعروضة قديمة':'تعذر جلب الحالة من GitHub';
+ }finally{clearTimeout(timeout);busy=false;}
+}
+$('refresh').addEventListener('click',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});refresh();setInterval(()=>{if(!document.hidden)refresh();},30000);
+</script></body></html>
