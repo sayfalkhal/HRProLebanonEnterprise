@@ -92,6 +92,19 @@ class CompanyDashboardPage extends ConsumerWidget {
                         _text(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
                       ),
                     ),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final branchCanReadAttendance = ref
+                            .watch(branchAttendanceAccess)
+                            .maybeWhen(
+                              data: (allowed) => allowed,
+                              orElse: () => false,
+                            );
+                        return branchCanReadAttendance
+                            ? _attendanceQuickAccessCard(context)
+                            : const SizedBox.shrink();
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -192,30 +205,7 @@ class CompanyDashboardPage extends ConsumerWidget {
                               }
                               return SizedBox(
                                 width: metricWidth,
-                                child: _QuickAccessCard(
-                                  key: const ValueKey(
-                                    'dashboard-attendance-entry',
-                                  ),
-                                  title: _text(
-                                    context,
-                                    'الحضور والانصراف',
-                                    'Attendance',
-                                    'Présences',
-                                  ),
-                                  detail: _text(
-                                    context,
-                                    'مراجعة الحركات واستيراد سجلات الحضور.',
-                                    'Review movements and import attendance logs.',
-                                    'Consulter les mouvements et importer les pointages.',
-                                  ),
-                                  icon: Icons.punch_clock_outlined,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          AttendancePage(company: company),
-                                    ),
-                                  ),
-                                ),
+                                child: _attendanceQuickAccessCard(context),
                               );
                             },
                           ),
@@ -466,6 +456,28 @@ class CompanyDashboardPage extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _attendanceQuickAccessCard(BuildContext context) => _QuickAccessCard(
+    key: const ValueKey('dashboard-attendance-entry'),
+    title: _text(
+      context,
+      'الحضور والانصراف',
+      'Attendance',
+      'Présences',
+    ),
+    detail: _text(
+      context,
+      'مراجعة الحركات واستيراد سجلات الحضور.',
+      'Review movements and import attendance logs.',
+      'Consulter les mouvements et importer les pointages.',
+    ),
+    icon: Icons.punch_clock_outlined,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendancePage(company: company),
+      ),
+    ),
+  );
 
   List<_Metric> _metrics(BuildContext context, CompanyDashboard summary) {
     final metrics = <_Metric>[];
