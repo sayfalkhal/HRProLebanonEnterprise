@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:40:56Z",
+  "updatedAt": "2026-12-02T21:44:24Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Approved and recorded slice-3 helper/receipt contract; review migration 093 and W2 row gates",
-      "updatedAt": "2026-12-02T21:40:56Z"
+      "task": "Review slice-3 migration and stage PR #46 until its migration/UI dependencies land",
+      "updatedAt": "2026-12-02T21:44:24Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement migration 093 using employee_has_access and lock_authorized_employee; child routes derive branch from employee ID",
-      "updatedAt": "2026-12-02T21:40:56Z"
+      "task": "Continue migration 093 and child API receipt scopes on task/B008-W1-F07-s3",
+      "updatedAt": "2026-12-02T21:44:24Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Apply selected-row capability gating; child routes use server-resolved employee branch, no source_branch_id required",
-      "updatedAt": "2026-12-02T21:40:56Z"
+      "task": "Fix stale child-screen rows on employee switch, then open PR for selected-row gates",
+      "updatedAt": "2026-12-02T21:44:24Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "API/RLS receipt scope coverage plus selected-row permission widget tests; NOT RUN",
-      "updatedAt": "2026-12-02T21:40:56Z"
+      "task": "PR #46 API/RLS and widget coverage ready; static review complete; tests NOT RUN",
+      "updatedAt": "2026-12-02T21:44:24Z"
     }
   ],
   "items": [
@@ -601,10 +601,10 @@
     },
     {
       "id": "B008-W3-F07-RECEIPTS",
-      "status": "in_progress",
-      "name": "Extend API/RLS tests for slice 2 and widget coverage for PR #44; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #46 API/RLS and widget tests written; reviewed, awaiting 093 helper and W2 child-screen dependencies; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/46"
     },
     {
       "id": "B008-W1-F07-CHILD-SCOPE",
@@ -616,8 +616,15 @@
     {
       "id": "B008-W2-F07-CHILD-UI",
       "status": "in_progress",
-      "name": "Selected-row permissions in employee contracts/leaves/documents; source branch wiring waits for W1 contract",
+      "name": "Selected-row child-screen gates committed 23cff82; static review requested stale-list reset before PR",
       "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+    },
+    {
+      "id": "B008-W3-F07-CHILD-TESTS",
+      "status": "pending",
+      "name": "Slice-3 child-record API/RLS tests after migration 093 contract; NOT RUN",
+      "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     }
   ],
@@ -874,6 +881,10 @@
     {
       "at": "2026-12-02T21:40:56Z",
       "message": "سُجل عقد W1 النهائي على #35: الدالتان employee_has_access وlock_authorized_employee، وقفل/استخراج الفرع من معرّف الموظف قبل replay. واجهات الطفل لا تحتاج source_branch_id من Flutter؛ W2 يتابع صلاحيات الصف المحدد."
+    },
+    {
+      "at": "2026-12-02T21:44:24Z",
+      "message": "W3 فتح PR #46 لاختبارات API/RLS وFlutter، راجعها المدير ساكناً وأوقف الدمج حتى وجود migration 093 وشاشات W2 المطلوبة؛ الاختبارات NOT RUN. مراجعة W2 طلبت مسح القوائم عند تبديل الموظف."
     }
   ]
 }
