@@ -119,6 +119,39 @@ class CompanyMemberRoles {
       );
 }
 
+class BranchMemberRoleAssignment {
+  const BranchMemberRoleAssignment({
+    required this.userId,
+    required this.username,
+    required this.disabled,
+    required this.roles,
+    required this.version,
+  });
+
+  final String userId, username;
+  final bool disabled;
+  final List<String> roles;
+  final int version;
+
+  factory BranchMemberRoleAssignment.fromJson(Map<String, dynamic> row) =>
+      BranchMemberRoleAssignment(
+        userId: row['user_id'] as String,
+        username: row['username'] as String,
+        disabled: row['disabled'] as bool? ?? false,
+        roles: (row['roles'] as List).cast<String>(),
+        version: row['version'] as int,
+      );
+
+  BranchMemberRoleAssignment withRoles(List<String> nextRoles, int nextVersion) =>
+      BranchMemberRoleAssignment(
+        userId: userId,
+        username: username,
+        disabled: disabled,
+        roles: nextRoles,
+        version: nextVersion,
+      );
+}
+
 typedef CompanyRoleDirectoryResult = ({
   List<CompanyRoleDefinition> roles,
   bool canManage,
@@ -126,6 +159,13 @@ typedef CompanyRoleDirectoryResult = ({
 
 typedef CompanyMemberDirectoryResult = ({
   List<CompanyMemberRoles> members,
+  bool canManage,
+});
+
+typedef BranchRoleAssignmentsResult = ({
+  String branchId,
+  List<BranchMemberRoleAssignment> assignments,
+  List<CompanyRoleDefinition> roles,
   bool canManage,
 });
 
@@ -1139,6 +1179,61 @@ class HostClient {
           )
           .toList(),
       canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<BranchRoleAssignmentsResult> branchRoleAssignments(
+    String token,
+    String company,
+    String branch,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/branches/$branch/role-assignments',
+      token: token,
+    );
+    return (
+      branchId: body['branch_id'] as String,
+      assignments: (body['assignments'] as List)
+          .map(
+            (row) => BranchMemberRoleAssignment.fromJson(
+              row as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+      roles: (body['roles'] as List)
+          .map(
+            (row) => CompanyRoleDefinition.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<BranchMemberRoleAssignment> updateBranchMemberRoles(
+    String token,
+    String company,
+    String branch,
+    BranchMemberRoleAssignment member,
+    String operation,
+    List<String> roles,
+  ) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/branches/$branch/members/${member.userId}/roles',
+      token: token,
+      body: {'roles': roles},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${member.version}',
+      },
+    );
+    if (body['branch_id'] != branch || body['user_id'] != member.userId) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return member.withRoles(
+      (body['roles'] as List).cast<String>(),
+      body['version'] as int,
     );
   }
 
