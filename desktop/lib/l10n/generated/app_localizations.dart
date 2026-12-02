@@ -382,6 +382,12 @@ abstract class AppLocalizations {
   /// **'The code is in use or the branch has changed. Refresh and try again.'**
   String get branchConflict;
 
+  /// No description provided for @branchHasActiveEmployees.
+  ///
+  /// In en, this message translates to:
+  /// **'This branch has active employees assigned. Reassign them before archiving the branch.'**
+  String get branchHasActiveEmployees;
+
   /// No description provided for @addCompany.
   ///
   /// In en, this message translates to:
@@ -597,6 +603,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The code is already used, the parent changed, or active child units need attention. Refresh and try again.'**
   String get organizationConflict;
+
+  /// No description provided for @organizationUnitHasActiveEmployees.
+  ///
+  /// In en, this message translates to:
+  /// **'This unit has active employees assigned. Reassign them before archiving the unit.'**
+  String get organizationUnitHasActiveEmployees;
 
   /// No description provided for @dailyOvertimeMinimum.
   ///

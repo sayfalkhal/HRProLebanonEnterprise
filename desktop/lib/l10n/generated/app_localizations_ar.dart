@@ -154,6 +154,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'الرمز مستخدم أو تغيّر الفرع منذ فتحه. حدّث القائمة ثم حاول مجدداً.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'ما زال هناك موظفون نشطون معيّنون لهذا الفرع. انقلهم إلى فرع آخر قبل أرشفة الفرع.';
+
+  @override
   String get addCompany => 'إنشاء شركة';
 
   @override
@@ -265,6 +269,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get organizationConflict =>
       'الرمز مستخدم أو تغيّر الأب، أو بعد في وحدات تابعة فعّالة. حدّث الصفحة وتحقّق من الهيكل.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'ما زال هناك موظفون نشطون معيّنون لهذه الوحدة التنظيمية. انقلهم إلى وحدة أخرى قبل أرشفتها.';
 
   @override
   String get dailyOvertimeMinimum => 'الحد الأدنى للإضافي اليومي';

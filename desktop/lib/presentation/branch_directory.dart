@@ -19,6 +19,10 @@ final _branches = FutureProvider.autoDispose
 String _problem(AppLocalizations s, Object problem) => switch (problem) {
   HostError(reason: ApiFailure.unauthorized) => s.sessionExpired,
   HostError(reason: ApiFailure.forbidden) => s.accessDenied,
+  HostError(
+    reason: ApiFailure.conflict,
+    code: 'branch_has_active_employees',
+  ) => s.branchHasActiveEmployees,
   HostError(reason: ApiFailure.conflict) => s.branchConflict,
   _ => s.serverUnavailable,
 };
