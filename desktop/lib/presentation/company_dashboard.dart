@@ -26,6 +26,22 @@ final _branchAttendanceAccessProvider = FutureProvider.autoDispose
       );
     });
 
+final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
+    .family<bool, Company>((ref, company) async {
+      if (company.canReadOrganization) return true;
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+
+      // The endpoint rejects callers without company or active-branch
+      // organization access, and its unit rows are scoped by that permission.
+      // The branch list is filtered separately by branch RLS, so use the unit
+      // rows instead of guessing from dashboard aggregates or branch rows.
+      final directory = await ref
+          .watch(hostProvider)
+          .organizationUnits(token, company.id);
+      return directory.items.isNotEmpty;
+    });
+
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -104,6 +120,18 @@ class CompanyDashboardPage extends ConsumerWidget {
                             ? _attendanceQuickAccessCard(context)
                             : const SizedBox.shrink();
                       },
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) => LayoutBuilder(
+                        builder: (context, constraints) => _organizationEntry(
+                          context,
+                          company,
+                          ref.watch(
+                            _organizationDirectoryAccessProvider(company),
+                          ),
+                          metricWidth: constraints.maxWidth,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -408,6 +436,17 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          if (!summary.canReadOrganization)
+                            Consumer(
+                              builder: (context, ref, _) => _organizationEntry(
+                                context,
+                                company,
+                                ref.watch(
+                                  _organizationDirectoryAccessProvider(company),
+                                ),
+                                metricWidth: metricWidth,
+                              ),
+                            ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
@@ -593,6 +632,40 @@ class CompanyDashboardPage extends ConsumerWidget {
     return metrics;
   }
 }
+
+Widget _organizationEntry(
+  BuildContext context,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            title: _text(
+              context,
+              'الهيكل التنظيمي',
+              'Organization',
+              'Organisation',
+            ),
+            detail: _text(
+              context,
+              'الأقسام والفرق ومراكز التكلفة.',
+              'Departments, teams, and cost centers.',
+              'Services, équipes et centres de coûts.',
+            ),
+            icon: Icons.account_tree_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OrganizationDirectory(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
 
 class _Metric {
   const _Metric(this.title, this.value, this.detail, this.icon);
