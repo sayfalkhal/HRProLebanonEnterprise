@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:10:40Z",
+  "updatedAt": "2026-12-02T21:11:32Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "مراجعة B008 slice 2؛ توثيق واستعادة development عند 53f273b",
-      "updatedAt": "2026-12-02T21:10:40Z"
+      "updatedAt": "2026-12-02T21:11:32Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "تنفيذ 092: multi-branch operation receipt وdirectory employee/branch enforcement",
-      "updatedAt": "2026-12-02T21:10:40Z"
+      "updatedAt": "2026-12-02T21:11:32Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "جرد UI F07 اكتمل؛ ينتظر عقود W1 لتنفيذ directory/attendance/payroll screens",
-      "updatedAt": "2026-12-02T21:10:40Z"
+      "task": "UI inventory for directory/transfer/bulk/schedule/attendance/payroll/export published; awaiting W1 contracts",
+      "updatedAt": "2026-12-02T21:11:32Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "B008: runtime grants واختبارات branch grants/API/UI، NOT RUN",
-      "updatedAt": "2026-12-02T21:10:40Z"
+      "updatedAt": "2026-12-02T21:11:32Z"
     }
   ],
   "items": [
@@ -602,6 +602,10 @@
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:11:32Z",
+      "message": "W2 published desktop impact inventory on Issue #35: directory/profile, transfer/bulk, schedule/attendance, dashboard/payroll/export screens currently rely on company-wide flags or server-filtered data. W1 must define response scope; W2 will update client/screens after contract. No edits or checks."
+    },
     {
       "at": "2026-12-02T21:10:40Z",
       "message": "أُكملت مزامنة F15 من development إلى batch/B008 في PR #42. خيار حذف فرع المصدر حذف development؛ أعاد M إنشاء development عند الدمج الصحيح 53f273b، والتحقق يؤكد بقاء main عند 55b8bc7. W1 بدأ تنفيذ scope_branch_ids في 092، W2 أكمل جرد UI، وW3 يكتب grants/tests في B008؛ الاختبارات NOT RUN."
