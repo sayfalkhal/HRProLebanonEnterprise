@@ -185,7 +185,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     } catch (error) {
       if (mounted &&
           ref.read(sessionProvider) == token &&
-          _reportEmployeeId == employee) {
+          branchId == _unmappedBranchId) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(_errorText(error))));
