@@ -52,11 +52,18 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final token = ref.read(sessionProvider);
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
+    late final GradeDirectoryResult grades;
     try {
       titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
     } catch (error) {
       if (mounted) _showJobTitleError(error);
       titles = (items: const [], canManage: false);
+    }
+    try {
+      grades = await ref.read(hostProvider).grades(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
+      grades = (items: const [], canManage: false);
     }
     if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
@@ -66,12 +73,17 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         organizationUnits: directory.organizationUnits,
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
+        grades: grades.items,
+        canManageGrades: grades.canManage,
       ),
     );
     if (fields == null || !mounted) return;
     final titleId = fields.remove('_job_title_id') as String?;
     final titleEffectiveFrom =
         fields.remove('_job_title_effective_from') as String?;
+    final gradeId = fields.remove('_grade_id') as String?;
+    final gradeEffectiveFrom =
+        fields.remove('_grade_effective_from') as String?;
     setState(() => _busy = true);
     try {
       await ref.read(hostProvider).createEmployee(
@@ -81,6 +93,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             fields,
             jobTitleId: titleId,
             jobTitleEffectiveFrom: titleEffectiveFrom,
+            gradeId: gradeId,
+            gradeEffectiveFrom: gradeEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
@@ -112,7 +126,9 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     final token = ref.read(sessionProvider);
     if (token == null) return;
     late final JobTitleDirectoryResult titles;
+    late final GradeDirectoryResult grades;
     var assignments = <JobTitleAssignment>[];
+    var gradeAssignments = <GradeAssignment>[];
     try {
       titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
     } catch (error) {
@@ -120,11 +136,24 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       titles = (items: const [], canManage: false);
     }
     try {
+      grades = await ref.read(hostProvider).grades(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
+      grades = (items: const [], canManage: false);
+    }
+    try {
       assignments = await ref
           .read(hostProvider)
           .employeeJobTitleAssignments(token, widget.company.id, employee);
     } catch (error) {
       if (mounted) _showJobTitleError(error);
+    }
+    try {
+      gradeAssignments = await ref
+          .read(hostProvider)
+          .employeeGrades(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
     }
     if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
@@ -136,12 +165,18 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         jobTitles: titles.items,
         canManageJobTitles: titles.canManage,
         jobTitleAssignments: assignments,
+        grades: grades.items,
+        canManageGrades: grades.canManage,
+        gradeAssignments: gradeAssignments,
       ),
     );
     if (fields == null || !mounted) return;
     final titleId = fields.remove('_job_title_id') as String?;
     final titleEffectiveFrom =
         fields.remove('_job_title_effective_from') as String?;
+    final gradeId = fields.remove('_grade_id') as String?;
+    final gradeEffectiveFrom =
+        fields.remove('_grade_effective_from') as String?;
     setState(() => _busy = true);
     try {
       await ref.read(hostProvider).updateEmployee(
@@ -152,6 +187,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             fields,
             jobTitleId: titleId,
             jobTitleEffectiveFrom: titleEffectiveFrom,
+            gradeId: gradeId,
+            gradeEffectiveFrom: gradeEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
@@ -190,6 +227,19 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showGradeError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل الدرجات.',
+            'Could not load the grade catalogue.',
+            'Impossible de charger le catalogue des grades.',
+          );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _changeStatus(EmployeeRecord employee, String status) async {
@@ -1785,6 +1835,9 @@ class _EmployeeForm extends StatefulWidget {
     this.jobTitles = const [],
     this.canManageJobTitles = false,
     this.jobTitleAssignments = const [],
+    this.grades = const [],
+    this.canManageGrades = false,
+    this.gradeAssignments = const [],
   });
   final EmployeeRecord? employee;
   final List<BranchRecord> branches;
@@ -1792,6 +1845,9 @@ class _EmployeeForm extends StatefulWidget {
   final List<JobTitleRecord> jobTitles;
   final bool canManageJobTitles;
   final List<JobTitleAssignment> jobTitleAssignments;
+  final List<GradeRecord> grades;
+  final bool canManageGrades;
+  final List<GradeAssignment> gradeAssignments;
   @override
   State<_EmployeeForm> createState() => _EmployeeFormState();
 }
@@ -2096,6 +2152,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
   String? _jobTitleId;
   late DateTime _jobTitleEffectiveFrom;
   bool _jobTitleDateEdited = false;
+  String? _gradeId;
+  late DateTime _gradeEffectiveFrom;
+  bool _gradeDateEdited = false;
 
   @override
   void initState() {
@@ -2117,8 +2176,19 @@ class _EmployeeFormState extends State<_EmployeeForm> {
             employee.jobTitleAssignment?.effectiveFrom ?? '',
           ) ??
           _hireDate;
+      final assignedGradeId = employee.gradeAssignment?.gradeId;
+      _gradeId = widget.grades.any(
+        (grade) => grade.id == assignedGradeId && !grade.archived,
+      )
+          ? assignedGradeId
+          : null;
+      _gradeEffectiveFrom = DateTime.tryParse(
+            employee.gradeAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
     } else {
       _jobTitleEffectiveFrom = _hireDate;
+      _gradeEffectiveFrom = _hireDate;
     }
     if (personal != null) {
       _nameAr.text = personal['name_ar'] as String? ?? '';
@@ -2309,6 +2379,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           if (widget.employee == null && !_jobTitleDateEdited) {
             _jobTitleEffectiveFrom = picked;
           }
+          if (widget.employee == null && !_gradeDateEdited) {
+            _gradeEffectiveFrom = picked;
+          }
         }
       });
     }
@@ -2327,6 +2400,23 @@ class _EmployeeFormState extends State<_EmployeeForm> {
       setState(() {
         _jobTitleEffectiveFrom = picked;
         _jobTitleDateEdited = true;
+      });
+    }
+  }
+
+  String _gradeDate(DateTime value) => _date(value);
+
+  Future<void> _pickGradeEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _gradeEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _gradeEffectiveFrom = picked;
+        _gradeDateEdited = true;
       });
     }
   }
@@ -2661,6 +2751,101 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                         for (final assignment in widget.jobTitleAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
+                if (widget.canManageGrades) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-grade'),
+                    initialValue: _gradeId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'الدرجة الوظيفية المُدارة',
+                        'Managed grade',
+                        'Grade géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final grade in widget.grades.where(
+                        (grade) => !grade.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: grade.id,
+                          child: Text('${grade.name(locale)} · ${grade.code}'),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current = widget.employee?.gradeAssignment;
+                        _gradeEffectiveFrom = next == current?.gradeId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _gradeDateEdited = false;
+                      }
+                      _gradeId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey('employee-grade-effective-date'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان الدرجة',
+                        'Grade effective date',
+                        'Date d’effet du grade',
+                      ),
+                    ),
+                    subtitle: Text(_gradeDate(_gradeEffectiveFrom)),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickGradeEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.gradeAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل الدرجات',
+                            'Grade history',
+                            'Historique des grades',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment in widget.gradeAssignments)
                           Text(
                             '${assignment.name(locale)} · ${assignment.effectiveFrom}',
                             textDirection: TextDirection.ltr,
@@ -3859,6 +4044,14 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(context, <String, Object?>{
+              if (_gradeId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.gradeAssignment?.gradeId != _gradeId ||
+                      widget.employee!.gradeAssignment?.effectiveFrom !=
+                          _gradeDate(_gradeEffectiveFrom))) ...{
+                '_grade_id': _gradeId,
+                '_grade_effective_from': _gradeDate(_gradeEffectiveFrom),
+              },
               if (_jobTitleId != null &&
                   (widget.employee == null ||
                       widget.employee!.jobTitleAssignment?.jobTitleId !=

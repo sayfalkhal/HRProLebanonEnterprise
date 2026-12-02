@@ -568,6 +568,16 @@ final class _EmployeeProfileDialogState
           ),
           '${widget.employee.jobTitleAssignment!.name(locale)} · ${widget.employee.jobTitleAssignment!.effectiveFrom}',
         ),
+      if (widget.employee.gradeAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'الدرجة الوظيفية',
+            'Grade',
+            'Grade',
+          ),
+          '${widget.employee.gradeAssignment!.name(locale)} · ${widget.employee.gradeAssignment!.effectiveFrom}',
+        ),
       _ProfileFieldValue(
         _profileText(locale, 'الفرع', 'Branch', 'Succursale'),
         _placementName(widget.branches, widget.employee.branchId, locale),
