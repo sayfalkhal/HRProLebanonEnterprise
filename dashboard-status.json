@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:24:27Z",
+  "updatedAt": "2026-12-02T21:31:06Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review slice 2 API contract and PR #44 branch creation scope",
-      "updatedAt": "2026-12-02T21:24:27Z"
+      "task": "Review updated PR #44 UI and corrected PR #45 migration; ruleset prerequisite waived by owner",
+      "updatedAt": "2026-12-02T21:31:06Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "092 adds employee branch capability flags plus multi-branch idempotency and directory RLS",
-      "updatedAt": "2026-12-02T21:24:27Z"
+      "task": "PR #45 branch directory/API migration corrected; slice-3 child table inventory, implementation awaits slice-2 review",
+      "updatedAt": "2026-12-02T21:31:06Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Update PR #44 create button/branch choices from can_create_employee and row scopes",
-      "updatedAt": "2026-12-02T21:24:27Z"
+      "task": "PR #44 capability follow-up 8410e12 committed; awaiting manager review",
+      "updatedAt": "2026-12-02T21:31:06Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات employee source/destination وreceipts/RLS، NOT RUN",
-      "updatedAt": "2026-12-02T21:24:27Z"
+      "task": "Write slice-2 employee scope, transfer, receipt and RLS tests; NOT RUN",
+      "updatedAt": "2026-12-02T21:31:06Z"
     }
   ],
   "items": [
@@ -588,16 +588,16 @@
     {
       "id": "B008-W2-F07-UI-AUDIT",
       "status": "in_progress",
-      "name": "PR #44 updated to use W1 per-branch create/manage/sensitive capability flags; manager review pending",
+      "name": "PR #44 updated with per-branch create/manage/sensitive capability handling (8410e12); manager review pending",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/44"
     },
     {
       "id": "B008-W1-F07-IDEMPOTENCY",
       "status": "in_progress",
-      "name": "المهاجر 092: scope_branch_ids متعددة، إعادة تفويض كل فروع الإيصال قبل replay، المصدر والوجهة للنقل",
+      "name": "PR #45 slice 2 adds scope_branch_ids, replay authorization and source/destination checks; manager review pending, tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/45"
     },
     {
       "id": "B008-W3-F07-RECEIPTS",
@@ -840,6 +840,10 @@
     {
       "at": "2026-12-02T20:34:30Z",
       "message": "دُمج PR #33 إلى development عند ae7461b وأُغلق F16. بدأ B007/Issue #34 لربط promotion بتاريخ التعويض في معاملة ذرية. عائق F07 branch scope مستمر."
+    },
+    {
+      "at": "2026-12-02T21:31:06Z",
+      "message": "المالك ألغى شرط ruleset الخالي وأكد Luna 6 High. W2 حدّث PR #44 عند 8410e12؛ W1 صحح قوس migration في PR #45 بعد المراجعة الساكنة. الاختبارات لم تُشغّل."
     }
   ]
 }
