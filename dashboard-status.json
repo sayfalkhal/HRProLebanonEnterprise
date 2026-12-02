@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:37:38Z",
+  "updatedAt": "2026-12-02T21:38:23Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate slice-3 contracts and review; cloud SDK/test environment remains deferred by project test gate",
-      "updatedAt": "2026-12-02T21:37:38Z"
+      "task": "Approved receipt-level scope_permissions: reauthorize employee.read_sensitive on every replay; same-transaction row lock",
+      "updatedAt": "2026-12-02T21:38:23Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Branch task/B008-W1-F07-s3: migration 093 and child-record branch RLS/receipt scope",
-      "updatedAt": "2026-12-02T21:37:38Z"
+      "task": "Slice 3 migration 093: single-employee RLS/receipts with normalized scope_permissions and same-transaction branch lock",
+      "updatedAt": "2026-12-02T21:38:23Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Fix selected-row capability gates in employee contracts, leaves and documents; wait for W1 source-branch request contract",
-      "updatedAt": "2026-12-02T21:37:38Z"
+      "updatedAt": "2026-12-02T21:38:23Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write API/RLS and widget tests for slice 2/3; NOT RUN",
-      "updatedAt": "2026-12-02T21:37:38Z"
+      "task": "API/RLS receipt scope coverage plus selected-row permission widget tests; NOT RUN",
+      "updatedAt": "2026-12-02T21:38:23Z"
     }
   ],
   "items": [
@@ -866,6 +866,10 @@
     {
       "at": "2026-12-02T21:37:38Z",
       "message": "W1 بدأ migration 093 لسجلات الموظف المفردة. جرد W2 حدد ثلاث شاشات تستخدم company flags؛ بدأ إصلاح صلاحيات الصف المحدد، وW3 يضيف تغطية widget/API؛ كل الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T21:38:23Z",
+      "message": "أقر المدير إضافة scope_permissions إلى إيصالات شريحة 3 لإعادة التحقق من employee.read_sensitive قبل replay، مع قفل الموظف وقراءة النطاق في المعاملة نفسها؛ سُجل القرار على Issue #35. الاختبارات NOT RUN."
     }
   ]
 }
