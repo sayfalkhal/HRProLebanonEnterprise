@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:11:32Z",
+  "updatedAt": "2026-12-02T21:15:26Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F04/F05/F16/F15 code-ready؛ B008/F07 قيد التنفيذ عبر صلاحيات الفروع وRLS والمسارات المرتبطة",
-  "next": "إكمال slice 2 للـdirectory وoperation receipts؛ ثم توسيع UI والاختبارات على بقية المسارات",
+  "summary": "F04/F05/F16/F15 code-ready واختباراتها NOT RUN؛ تنفيذ B008/F07 يتقدم بعقد row-scope وبنية إيصالات متعددة الفروع",
+  "next": "إنهاء employee/branch/org core والتأكد من replay آمن؛ W2 يربط صلاحيات الصفوف بالواجهة",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة B008 slice 2؛ توثيق واستعادة development عند 53f273b",
-      "updatedAt": "2026-12-02T21:11:32Z"
+      "task": "مراجعة عقود B008 والتسليمات؛ لا اختبارات",
+      "updatedAt": "2026-12-02T21:15:26Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تنفيذ 092: multi-branch operation receipt وdirectory employee/branch enforcement",
-      "updatedAt": "2026-12-02T21:11:32Z"
+      "task": "092: receipt branch scopes وRLS ثم branch/org/employee lists and writes",
+      "updatedAt": "2026-12-02T21:15:26Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "UI inventory for directory/transfer/bulk/schedule/attendance/payroll/export published; awaiting W1 contracts",
-      "updatedAt": "2026-12-02T21:11:32Z"
+      "task": "ربط employee directory/profile/transfer بصلاحيات الصفوف، وفق Issue #35",
+      "updatedAt": "2026-12-02T21:15:26Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "B008: runtime grants واختبارات branch grants/API/UI، NOT RUN",
-      "updatedAt": "2026-12-02T21:11:32Z"
+      "task": "B008 grants واختبارات slice 1؛ معالجة مراجعة PR #43؛ NOT RUN",
+      "updatedAt": "2026-12-02T21:15:26Z"
     }
   ],
   "items": [
@@ -539,7 +539,7 @@
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "الأساس #39 وواجهة #40 واختبارات F15 في B008؛ W1 ينفذ 092، W3 يكتب اختبارات الفروع، NOT RUN",
+      "name": "slice 1 API/RLS/UI مدمج؛ slice 2 يتقدم على branch-scoped receipts وموظفي/دليل الشركة؛ W2 يحدّث UI، W3 تغطية NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -581,14 +581,14 @@
     {
       "id": "B008-W3-F07-TESTS",
       "status": "in_progress",
-      "name": "كتابة grants واختبارات API/RLS/واجهة لصلاحيات الفروع؛ NOT RUN",
+      "name": "PR #43 لا يزال تحت مراجعة M؛ tests/grants مكتوبة NOT RUN، يوجد تصحيح مطلوب حول revoke للعضو المعطل",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B008-W2-F07-UI-AUDIT",
-      "status": "done",
-      "name": "جرد واجهات الموظف والحضور والجداول والرواتب والتقارير اكتمل؛ تنفيذ UI ينتظر عقود API",
+      "status": "in_progress",
+      "name": "بدأ تنفيذ employee directory/profile/transfer؛ بقية UI تنتظر عقود W1 للـbulk/attendance/payroll",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
@@ -602,6 +602,10 @@
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T21:15:26Z",
+      "message": "نشر W1 عقد slice 2 للـemployee/branch/org في #35، وأضيف per-row can_read_sensitive مع بقاء القدرات العامة company-only. بدأ W2 ربط directory/profile/transfer. W3 فتح PR #43 للـruntime grants واختبارات F07؛ M طلب تعديل حالة revoke للعضو المعطّل بما يطابق العقد. الاختبارات NOT RUN."
+    },
     {
       "at": "2026-12-02T21:11:32Z",
       "message": "W2 published desktop impact inventory on Issue #35: directory/profile, transfer/bulk, schedule/attendance, dashboard/payroll/export screens currently rely on company-wide flags or server-filtered data. W1 must define response scope; W2 will update client/screens after contract. No edits or checks."
