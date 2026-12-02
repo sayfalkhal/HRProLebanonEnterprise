@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:10:25Z",
+  "updatedAt": "2026-12-02T23:12:41Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "F07 attendance وPR #50 مدمجان في batch/B008؛ أصلح W2 مدخل الحضور للفرع؛ تدقيق F06 وجد حاجة لإعادة تفويض sensitive قبل replay create/update؛ إصلاح واختبارات قيد العمل",
-  "next": "مراجعة PRs لإصلاح employee receipt scope وAttendance quick access، واستكمال W3 company-only/revoke-sensitive tests وF06 audit handoff؛ لا تشغيل للاختبارات",
+  "summary": "PR #54 إصلاح إعادة تفويض البيانات الخاصة مدمج في batch/B008@eb4a4d4؛ W2 يعدل مدخل الحضور للتعامل مع رفض ملخص الشركة؛ W3 يكتب اختبارات replay والحدود company-only، NOT RUN",
+  "next": "استكمال PR #53 لإظهار مدخل Attendance بعد 403 لملخص الشركة مع فرع قابل للقراءة، ومزامنة W3 مع eb4a4d4 وإكمال اختبارات replay؛ المراحل لم تُعتمد وظيفياً",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F06 employee receipt replay fix, attendance entry UI and W3 tests; integrate into batch/B008 only",
-      "updatedAt": "2026-12-02T23:10:25Z"
+      "task": "Review PR #53 summary-denied path and W3 tests after sync; integrate to batch/B008 only",
+      "updatedAt": "2026-12-02T23:12:41Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "Fix F06 employee create/update receipt scopes to reauthorize sensitive permission before replay; backend file only",
-      "updatedAt": "2026-12-02T23:10:25Z"
+      "status": "idle",
+      "task": "PR #54 employee sensitive receipt scope fix reviewed and merged into batch/B008 at eb4a4d4; available",
+      "updatedAt": "2026-12-02T23:12:41Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement Attendance quick-access for branch readers in company_dashboard.dart; fail closed during load/error",
-      "updatedAt": "2026-12-02T23:10:25Z"
+      "task": "Revise PR #53: branch-only Attendance entry must work when company dashboard summary returns 403; sync to eb4a4d4",
+      "updatedAt": "2026-12-02T23:12:41Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write company-only F07 tests, Attendance entry widget test, and F06 revoked-sensitive replay regression; NOT RUN",
-      "updatedAt": "2026-12-02T23:10:25Z"
+      "task": "Sync to eb4a4d4 and write sensitive-revocation replay, company-only and dashboard-403 widget coverage; NOT RUN",
+      "updatedAt": "2026-12-02T23:12:41Z"
     }
   ],
   "items": [
@@ -700,14 +700,14 @@
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
       "status": "in_progress",
-      "name": "Write branch denial/company regression for company-only routes plus revoked-sensitive employee create/update replay; NOT RUN",
+      "name": "Write company-only route tests and revoked-sensitive employee create/update replay; sync to batch@eb4a4d4; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-DISCOVERABILITY",
       "status": "in_progress",
-      "name": "Expose Attendance quick access using existing readable branch capability; preserve company-only dashboard metrics",
+      "name": "PR #53 update pending: expose Attendance to branch readers even when company summary is denied; fail closed otherwise",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     },
@@ -734,14 +734,18 @@
     },
     {
       "id": "B008-W1-F06-RECEIPT-FIX",
-      "status": "in_progress",
-      "name": "Add employee.read_sensitive to create/update receipt scope so revocation denies replay; no route/schema change planned",
+      "status": "done",
+      "name": "PR #54 adds employee.read_sensitive to create/update receipt scopes and is merged at eb4a4d4; W3 regression test pending",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/54"
     }
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T23:12:41Z",
+      "message": "دُمج PR #54 إلى batch/B008 عند eb4a4d4: create/update employee receipts تعيد التحقق من employee.manage + employee.read_sensitive قبل replay. لم تُشغّل فحوص. مراجعة PR #53 كشفت أن /dashboard يرفض branch-only المستخدم قبل ظهور البطاقة؛ طلب M من W2 عرض مدخل minimal عند رفض الملخص فقط إذا كان فرع active يسمح بالحضور، وW3 يضيف widget لهذا المسار."
+    },
     {
       "at": "2026-12-02T23:10:25Z",
       "message": "اكتمل تدقيق F06 من W1/W2. وجد W1 أن إيصالات إنشاء/تعديل الموظف لا تعيد فحص employee.read_sensitive عند replay بعد سحبها مع بقاء manage؛ أُجيز إصلاح scopePermissions وفق العقد #35/7359562846، ويكتب W3 اختبار سحب الصلاحية قبل replay. جرد W2 لم يجد فجوة في واجهة F06؛ W2 يعمل على مدخل Attendance للفرع. لا تشغيل اختبارات."
