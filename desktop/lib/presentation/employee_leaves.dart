@@ -25,8 +25,6 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
   EmployeeRecord? _selected;
   List<Map<String, dynamic>> _leaves = [];
   bool _loading = true;
-  bool _canManage = false;
-  bool _canReadSensitive = false;
   String? _error;
 
   @override
@@ -37,7 +35,17 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
 
   Future<void> _loadEmployees() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _leaves = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -50,10 +58,15 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
       setState(() {
         _employees = directory.items;
         _selected = directory.items.isEmpty ? null : directory.items.first;
-        _canManage = directory.canManage;
-        _canReadSensitive = directory.canReadSensitive;
       });
-      if (_selected != null && _canReadSensitive) await _loadLeaves(_selected!);
+      if (_selected?.canReadSensitive == true) {
+        await _loadLeaves(_selected!);
+      } else {
+        setState(() {
+          _leaves = [];
+          _loading = false;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -67,26 +80,35 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
         });
       }
     }
-    if (mounted && (!_canReadSensitive || _selected == null)) {
+    if (mounted && (_selected?.canReadSensitive != true || _selected == null)) {
       setState(() => _loading = false);
     }
   }
 
   Future<void> _loadLeaves(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _leaves = [];
-    });
+    if (mounted && _selected?.id == employee.id) {
+      setState(() {
+        _leaves = [];
+        _loading = true;
+        _error = null;
+      });
+    }
+    if (token == null || !employee.canReadSensitive) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loading = false);
+      }
+      return;
+    }
     try {
       final rows = await ref
           .read(hostProvider)
           .employeeLeaves(token, widget.company.id, employee);
-      if (mounted) setState(() => _leaves = rows);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _leaves = rows);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _selected?.id == employee.id) {
         setState(
           () => _error = _leaveText(
             context,
@@ -97,13 +119,19 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _requestLeave() async {
     final employee = _selected;
-    if (employee == null) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => EmployeeLeaveDialog(
@@ -117,7 +145,12 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
   Future<void> _decide(Map<String, dynamic> leave, String status) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null) return;
+    if (employee == null ||
+        token == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -235,15 +268,22 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            setState(() => _selected = value);
-                            if (_canReadSensitive) _loadLeaves(value);
+                            setState(() {
+                              _selected = value;
+                              _leaves = [];
+                              _error = null;
+                              _loading = true;
+                            });
+                            _loadLeaves(value);
                           }
                         },
                       ),
                     ),
                     const SizedBox(width: 12),
                     FilledButton.icon(
-                      onPressed: !_canManage || !_canReadSensitive || employee == null
+                      onPressed: employee == null ||
+                              !employee.canManage ||
+                              !employee.canReadSensitive
                           ? null
                           : _requestLeave,
                       icon: const Icon(Icons.add),
@@ -253,7 +293,9 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
                 )
               else if (!_loading)
                 Text(_leaveText(context, 'لا يوجد موظفون متاحون.', 'No employees are available.', 'Aucun employé disponible.')),
-              if (!_canReadSensitive && !_loading && _employees.isNotEmpty)
+              if (employee != null &&
+                  !employee.canReadSensitive &&
+                  !_loading)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
@@ -276,7 +318,10 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
                   padding: EdgeInsets.all(32),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-              if (!_loading && _error == null && _leaves.isEmpty && employee != null && _canReadSensitive)
+              if (!_loading &&
+                  _error == null &&
+                  _leaves.isEmpty &&
+                  employee?.canReadSensitive == true)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
                   child: Card(
@@ -289,7 +334,8 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
               for (final leave in _leaves)
                 _LeaveCard(
                   leave: leave,
-                  canManage: _canManage && _canReadSensitive,
+                  canManage: employee?.canManage == true &&
+                      employee?.canReadSensitive == true,
                   onDecision: (status) => _decide(leave, status),
                 ),
             ],
