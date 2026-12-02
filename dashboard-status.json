@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T20:52:25Z",
+  "updatedAt": "2026-12-02T20:57:42Z",
   "currentPhase": 2,
-  "currentSubphase": "F15",
-  "currentBatch": "B007/B008",
-  "summary": "F04/F05/F16 code-ready؛ PRs Backend وUI للترقية مدمجة في B007؛ اختبارات F15 قيد الكتابة؛ بدأ B008",
-  "next": "إكمال اختبارات F15 ومراجعة B007؛ تنفيذ صلاحيات الفروع عبر B008",
+  "currentSubphase": "F07",
+  "currentBatch": "B008",
+  "summary": "F04/F05/F16/F15 code-ready مع اختبارات NOT RUN؛ B008 ينفّذ صلاحيات الفروع المعتمدة لـF07",
+  "next": "مراجعة ودمج شرائح B008 واحدةً تلو الأخرى، ثم استكمال عائلات المسارات والاختبارات المكتوبة",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة PRs B007 وإدارة B008 لصلاحيات الفروع",
-      "updatedAt": "2026-12-02T20:52:25Z"
+      "task": "مراجعة PRs B008؛ دمج F15 في development فقط واختباراته NOT RUN",
+      "updatedAt": "2026-12-02T20:57:42Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "B008 F07: المهاجرات 091–095 وإنفاذ Backend/RLS؛ B007 backend مدمج بالدفعة",
-      "updatedAt": "2026-12-02T20:52:25Z"
+      "task": "B008 F07: شريحة 091 لجداول وأدوار الفروع؛ مراجعة M معلقة",
+      "updatedAt": "2026-12-02T20:57:42Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "B008 F07: branch selector وإدارة grants بالواجهة؛ B007 UI مدمج بالدفعة",
-      "updatedAt": "2026-12-02T20:52:25Z"
+      "task": "B008 F07: branch editor/client committed 2775d63; PR/review pending",
+      "updatedAt": "2026-12-02T20:57:42Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة اختبارات API/widget للترقية F15 ثم اختبارات B008، NOT RUN",
-      "updatedAt": "2026-12-02T20:52:25Z"
+      "task": "B007 F15 tests merged to development; next B008 grants/tests, NOT RUN",
+      "updatedAt": "2026-12-02T20:57:42Z"
     }
   ],
   "items": [
@@ -163,7 +163,7 @@
       "id": "F15",
       "name": "الترقيات",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "code_ready"
     },
     {
       "id": "F16",
@@ -531,35 +531,35 @@
     },
     {
       "id": "B007-F15-PROMOTION-COMPENSATION",
-      "status": "in_progress",
-      "name": "Backend #37 والواجهة #36 مدمجان في batch/B007؛ W3 يكتب اختبارات API/widget، NOT RUN",
+      "status": "code_ready",
+      "name": "API/UI واختبارات مكتوبة مدمجة إلى development عند 53f273b؛ الاختبارات NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/41"
     },
     {
       "id": "B008-F07-BRANCH-AUTH",
       "status": "in_progress",
-      "name": "عقد معتمد وملكية ملفات مثبتة؛ W1/W2 بدأوا التنفيذ على فروع مستقلة، W3 بعد F15؛ اختبارات NOT RUN",
+      "name": "B008 مفتوح من F15؛ W1 شريحة API/RLS PR #39 تحت المراجعة، W2 واجهة PR #40، W3 يكتب grants/tests بعد الأساس؛ NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
     },
     {
       "id": "B007-W1-F15",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "Backend مدمج إلى batch/B007 عند a804ea3; ينتظر اكتمال الاختبارات",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/37"
     },
     {
       "id": "B007-W2-F15",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "واجهة الترقية والتعويض مدمجة إلى batch/B007 عند 43ed2d4؛ لا اعتماد وظيفي بعد",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/36"
     },
     {
       "id": "B007-W3-F15",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "كتابة API/widget tests للمعاملة الذرية؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34"
@@ -567,6 +567,10 @@
   ],
   "blockers": [],
   "events": [
+    {
+      "at": "2026-12-02T20:57:42Z",
+      "message": "دُمج PR #41 بعد مراجعة الكود والاختبارات المكتوبة في development عند 53f273b. أُغلق Issue #34 كـcode-ready فقط؛ جميع اختبارات F15 مكتوبة وNOT RUN، ولا اعتماد وظيفي. main بقي عند 55b8bc7. انتقل التركيز إلى B008/F07. PR #39 و#40 قيد المراجعة."
+    },
     {
       "at": "2026-12-02T20:51:23Z",
       "message": "دُمج PR #36 (W2) عند 43ed2d4 وPR #37 (W1) عند a804ea3 إلى batch/B007 بعد مراجعة مصدرية؛ لم تُدمج إلى development بعد. اختبارات F15 ما زالت قيد الكتابة وNOT RUN. أُنشئ batch/B008 من a804ea3 وبدأ W1/W2 تنفيذ F07 على ملكية ملفات منفصلة وفق العقد المعتمد؛ W3 يكمل اختبارات F15 أولاً."
