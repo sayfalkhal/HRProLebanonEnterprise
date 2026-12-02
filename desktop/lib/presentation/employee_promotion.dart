@@ -38,15 +38,48 @@ class _EmployeePromotionDialogState
   final _newTitle = TextEditingController();
   final _reason = TextEditingController();
   final _effectiveFrom = TextEditingController();
+  final _baseLbp = TextEditingController();
+  final _baseUsd = TextEditingController();
+  final _transportLbp = TextEditingController();
+  final _transportUsd = TextEditingController();
+  final _foodLbp = TextEditingController();
+  final _foodUsd = TextEditingController();
+  final _housingLbp = TextEditingController();
+  final _housingUsd = TextEditingController();
+  final _responsibilityLbp = TextEditingController();
+  final _responsibilityUsd = TextEditingController();
   List<Map<String, dynamic>> _history = [];
+  List<JobTitleRecord> _jobTitles = [];
   var _loading = true;
   var _reviewing = false;
   var _saving = false;
   var _saved = false;
+  var _useManagedTitle = false;
+  var _includeSalary = false;
+  String? _managedTitleId;
+  String _payBasis = 'monthly';
+  String _transportBasis = 'monthly';
+  String _foodBasis = 'monthly';
+  String _housingBasis = 'monthly';
+  String _responsibilityBasis = 'monthly';
   String? _error;
+  String? _catalogError;
 
-  String get _currentTitle =>
-      widget.employee.personal?['job_title'] as String? ?? '';
+  String _currentTitle(String locale) =>
+      widget.employee.jobTitleAssignment?.name(locale) ??
+      widget.employee.personal?['job_title'] as String? ??
+      '';
+
+  JobTitleRecord? get _selectedManagedTitle {
+    for (final title in _jobTitles) {
+      if (title.id == _managedTitleId && !title.archived) return title;
+    }
+    return null;
+  }
+
+  String _newTitleValue([String locale = 'en']) => _useManagedTitle
+      ? (_selectedManagedTitle?.name(locale) ?? '')
+      : _newTitle.text.trim();
 
   @override
   void initState() {
@@ -60,6 +93,16 @@ class _EmployeePromotionDialogState
     _newTitle.dispose();
     _reason.dispose();
     _effectiveFrom.dispose();
+    _baseLbp.dispose();
+    _baseUsd.dispose();
+    _transportLbp.dispose();
+    _transportUsd.dispose();
+    _foodLbp.dispose();
+    _foodUsd.dispose();
+    _housingLbp.dispose();
+    _housingUsd.dispose();
+    _responsibilityLbp.dispose();
+    _responsibilityUsd.dispose();
     super.dispose();
   }
 
@@ -79,10 +122,13 @@ class _EmployeePromotionDialogState
       }
       return;
     }
+    final host = ref.read(hostProvider);
     try {
-      final rows = await ref
-          .read(hostProvider)
-          .employeePromotions(token, widget.company.id, widget.employee);
+      final rows = await host.employeePromotions(
+        token,
+        widget.company.id,
+        widget.employee,
+      );
       if (mounted) setState(() => _history = rows);
     } catch (error) {
       if (mounted) {
@@ -98,13 +144,41 @@ class _EmployeePromotionDialogState
                 ),
         );
       }
+    }
+    try {
+      final catalog = await host.jobTitles(token, widget.company.id);
+      if (mounted) {
+        setState(() {
+          _jobTitles = catalog.items.where((title) => !title.archived).toList();
+          _managedTitleId = widget.employee.jobTitleAssignment?.jobTitleId;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _catalogError = _promotionText(
+            context,
+            'تعذّر تحميل قائمة المسميات؛ يمكنك استخدام المسمّى النصي.',
+            'Could not load managed titles; you can still enter a free-text title.',
+            'Impossible de charger les postes; vous pouvez saisir un titre libre.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   String? _validate() {
-    final title = _newTitle.text.trim();
+    final title = _newTitleValue();
+    if (_useManagedTitle && _selectedManagedTitle == null) {
+      return _promotionText(
+        context,
+        'اختر مسمّى من القائمة.',
+        'Choose a managed title.',
+        'Choisissez un poste géré.',
+      );
+    }
     if (title.isEmpty || title.runes.length > 120 || title.contains('\u0000')) {
       return _promotionText(
         context,
@@ -113,7 +187,18 @@ class _EmployeePromotionDialogState
         'Saisissez un nouveau titre de 120 caractères maximum.',
       );
     }
-    if (title == _currentTitle) {
+    if (_useManagedTitle &&
+        (_selectedManagedTitle?.id ==
+                widget.employee.jobTitleAssignment?.jobTitleId ||
+            title == _currentTitle('en'))) {
+      return _promotionText(
+        context,
+        'المسمّى الجديد مطابق للمسمّى الحالي.',
+        'The new title matches the current title.',
+        'Le nouveau titre est identique au titre actuel.',
+      );
+    }
+    if (!_useManagedTitle && title == _currentTitle('en')) {
       return _promotionText(
         context,
         'المسمّى الجديد مطابق للمسمّى الحالي.',
@@ -148,7 +233,74 @@ class _EmployeePromotionDialogState
         'Le motif dépasse 500 caractères.',
       );
     }
+    if (_includeSalary) {
+      final amounts = [
+        _baseLbp,
+        _baseUsd,
+        _transportLbp,
+        _transportUsd,
+        _foodLbp,
+        _foodUsd,
+        _housingLbp,
+        _housingUsd,
+        _responsibilityLbp,
+        _responsibilityUsd,
+      ].map(_parseAmount).toList();
+      if (amounts.any((amount) => amount == null)) {
+        return _promotionText(
+          context,
+          'أدخل مبالغ صحيحة حتى منزلتين عشريتين.',
+          'Enter valid amounts with up to two decimal places.',
+          'Saisissez des montants valides avec deux décimales maximum.',
+        );
+      }
+      if (amounts[0]! == 0 && amounts[1]! == 0) {
+        return _promotionText(
+          context,
+          'أدخل راتباً أساسياً بالليرة أو بالدولار.',
+          'Enter a base salary in LBP or USD.',
+          'Saisissez un salaire de base en LBP ou USD.',
+        );
+      }
+    }
     return null;
+  }
+
+  double? _parseAmount(TextEditingController controller) {
+    final raw = controller.text.trim().replaceAll(',', '.');
+    if (raw.isEmpty) return 0;
+    final value = double.tryParse(raw);
+    if (value == null ||
+        !value.isFinite ||
+        value < 0 ||
+        value > 1000000000000 ||
+        (value * 100 - (value * 100).round()).abs() > 0.000001) {
+      return null;
+    }
+    return value;
+  }
+
+  Map<String, Object?>? _salaryPayload() {
+    if (!_includeSalary) return null;
+    double amount(TextEditingController controller) =>
+        _parseAmount(controller) ?? 0;
+    return {
+      'pay_basis': _payBasis,
+      'transport_basis': _transportBasis,
+      'base_lbp': amount(_baseLbp),
+      'base_usd': amount(_baseUsd),
+      'transport_lbp': amount(_transportLbp),
+      'transport_usd': amount(_transportUsd),
+      'food_basis': _foodBasis,
+      'food_lbp': amount(_foodLbp),
+      'food_usd': amount(_foodUsd),
+      'housing_basis': _housingBasis,
+      'housing_lbp': amount(_housingLbp),
+      'housing_usd': amount(_housingUsd),
+      'responsibility_basis': _responsibilityBasis,
+      'responsibility_lbp': amount(_responsibilityLbp),
+      'responsibility_usd': amount(_responsibilityUsd),
+    };
   }
 
   void _review() {
@@ -182,8 +334,10 @@ class _EmployeePromotionDialogState
             newOperationId(),
             version: widget.employee.version,
             effectiveFrom: _effectiveFrom.text.trim(),
-            newTitle: _newTitle.text.trim(),
+            newTitle: _useManagedTitle ? null : _newTitle.text.trim(),
             reason: _reason.text.trim(),
+            jobTitleId: _useManagedTitle ? _selectedManagedTitle!.id : null,
+            salary: _salaryPayload(),
           );
       _saved = true;
       _reviewing = false;
@@ -229,6 +383,150 @@ class _EmployeePromotionDialogState
     }
   }
 
+  Widget _salaryAmountField({
+    required String key,
+    required TextEditingController controller,
+    required String label,
+  }) =>
+      TextField(
+        key: ValueKey(key),
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        enabled: widget.canManage && !_saving,
+        decoration: InputDecoration(labelText: label),
+      );
+
+  Widget _salaryBasisField({
+    required String key,
+    required String value,
+    required String label,
+    required ValueChanged<String> onChanged,
+    bool allowance = false,
+  }) =>
+      DropdownButtonFormField<String>(
+        key: ValueKey(key),
+        initialValue: value,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final option in allowance
+              ? const ['monthly', 'per_workday', 'per_worked_hour']
+              : const ['monthly', 'daily', 'hourly'])
+            DropdownMenuItem(
+              value: option,
+              child: Text(
+                switch (option) {
+                  'monthly' => _promotionText(
+                    context,
+                    'شهري',
+                    'Monthly',
+                    'Mensuel',
+                  ),
+                  'daily' => _promotionText(
+                    context,
+                    'يومي',
+                    'Daily',
+                    'Journalier',
+                  ),
+                  'hourly' => _promotionText(
+                    context,
+                    'بالساعة',
+                    'Hourly',
+                    'Horaire',
+                  ),
+                  'per_workday' => _promotionText(
+                    context,
+                    'عن كل يوم حضور',
+                    'Per attended workday',
+                    'Par journée travaillée',
+                  ),
+                  _ => _promotionText(
+                    context,
+                    'عن كل ساعة عمل',
+                    'Per worked hour',
+                    'Par heure travaillée',
+                  ),
+                },
+              ),
+            ),
+        ],
+        onChanged: widget.canManage && !_saving
+            ? (next) {
+                if (next != null) onChanged(next);
+              }
+            : null,
+      );
+
+  Widget _salaryFields() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _salaryBasisField(
+        key: 'promotion-salary-pay-basis',
+        value: _payBasis,
+        label: _promotionText(context, 'أساس الأجر', 'Pay basis', 'Base de rémunération'),
+        onChanged: (value) => setState(() => _payBasis = value),
+      ),
+      _salaryAmountField(
+        key: 'promotion-salary-base-lbp',
+        controller: _baseLbp,
+        label: _promotionText(context, 'الراتب الأساسي LBP', 'Base salary · LBP', 'Salaire de base · LBP'),
+      ),
+      _salaryAmountField(
+        key: 'promotion-salary-base-usd',
+        controller: _baseUsd,
+        label: _promotionText(context, 'الراتب الأساسي USD', 'Base salary · USD', 'Salaire de base · USD'),
+      ),
+      _salaryBasisField(
+        key: 'promotion-salary-transport-basis',
+        value: _transportBasis,
+        label: _promotionText(context, 'طريقة احتساب بدل النقل', 'Transport allowance basis', 'Base du transport'),
+        allowance: true,
+        onChanged: (value) => setState(() => _transportBasis = value),
+      ),
+      _salaryAmountField(key: 'promotion-salary-transport-lbp', controller: _transportLbp, label: _promotionText(context, 'بدل النقل LBP', 'Transport allowance · LBP', 'Transport · LBP')),
+      _salaryAmountField(key: 'promotion-salary-transport-usd', controller: _transportUsd, label: _promotionText(context, 'بدل النقل USD', 'Transport allowance · USD', 'Transport · USD')),
+      _salaryBasisField(
+        key: 'promotion-salary-food-basis',
+        value: _foodBasis,
+        label: _promotionText(context, 'طريقة احتساب بدل الطعام', 'Food allowance basis', 'Base de l’indemnité repas'),
+        allowance: true,
+        onChanged: (value) => setState(() => _foodBasis = value),
+      ),
+      _salaryAmountField(key: 'promotion-salary-food-lbp', controller: _foodLbp, label: _promotionText(context, 'بدل الطعام LBP', 'Food allowance · LBP', 'Repas · LBP')),
+      _salaryAmountField(key: 'promotion-salary-food-usd', controller: _foodUsd, label: _promotionText(context, 'بدل الطعام USD', 'Food allowance · USD', 'Repas · USD')),
+      _salaryBasisField(
+        key: 'promotion-salary-housing-basis',
+        value: _housingBasis,
+        label: _promotionText(context, 'طريقة احتساب بدل السكن', 'Housing allowance basis', 'Base du logement'),
+        allowance: true,
+        onChanged: (value) => setState(() => _housingBasis = value),
+      ),
+      _salaryAmountField(key: 'promotion-salary-housing-lbp', controller: _housingLbp, label: _promotionText(context, 'بدل السكن LBP', 'Housing allowance · LBP', 'Logement · LBP')),
+      _salaryAmountField(key: 'promotion-salary-housing-usd', controller: _housingUsd, label: _promotionText(context, 'بدل السكن USD', 'Housing allowance · USD', 'Logement · USD')),
+      _salaryBasisField(
+        key: 'promotion-salary-responsibility-basis',
+        value: _responsibilityBasis,
+        label: _promotionText(context, 'طريقة احتساب بدل المسؤولية', 'Responsibility allowance basis', 'Base de la responsabilité'),
+        allowance: true,
+        onChanged: (value) => setState(() => _responsibilityBasis = value),
+      ),
+      _salaryAmountField(key: 'promotion-salary-responsibility-lbp', controller: _responsibilityLbp, label: _promotionText(context, 'بدل المسؤولية LBP', 'Responsibility allowance · LBP', 'Responsabilité · LBP')),
+      _salaryAmountField(key: 'promotion-salary-responsibility-usd', controller: _responsibilityUsd, label: _promotionText(context, 'بدل المسؤولية USD', 'Responsibility allowance · USD', 'Responsabilité · USD')),
+    ],
+  );
+
+  String _salaryReviewSummary() {
+    final salary = _salaryPayload();
+    if (salary == null) return '';
+    return [
+      '${_promotionText(context, 'أساسي', 'Base', 'Base')}: LBP ${salary['base_lbp']} · USD ${salary['base_usd']}',
+      '${_promotionText(context, 'النقل', 'Transport', 'Transport')}: LBP ${salary['transport_lbp']} · USD ${salary['transport_usd']} (${salary['transport_basis']})',
+      '${_promotionText(context, 'الطعام', 'Food', 'Repas')}: LBP ${salary['food_lbp']} · USD ${salary['food_usd']} (${salary['food_basis']})',
+      '${_promotionText(context, 'السكن', 'Housing', 'Logement')}: LBP ${salary['housing_lbp']} · USD ${salary['housing_usd']} (${salary['housing_basis']})',
+      '${_promotionText(context, 'المسؤولية', 'Responsibility', 'Responsabilité')}: LBP ${salary['responsibility_lbp']} · USD ${salary['responsibility_usd']} (${salary['responsibility_basis']})',
+      '${_promotionText(context, 'أساس الأجر', 'Pay basis', 'Base de rémunération')}: ${salary['pay_basis']}',
+    ].join('\n');
+  }
+
   Widget _historyList() => _history.isEmpty
       ? Text(
           _promotionText(
@@ -259,7 +557,9 @@ class _EmployeePromotionDialogState
         );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).languageCode;
+    return AlertDialog(
     title: Text(
       _promotionText(
         context,
@@ -285,9 +585,15 @@ class _EmployeePromotionDialogState
                         child: Text(
                           _promotionText(
                             context,
-                            'تم تحديث المسمّى الوظيفي وحفظ سجل الترقية.',
-                            'The job title was updated and the promotion was recorded.',
-                            'Le poste a été mis à jour et la promotion enregistrée.',
+                            _includeSalary
+                                ? 'تم تحديث المسمّى وحفظ الترقية والتعويض.'
+                                : 'تم تحديث المسمّى الوظيفي وحفظ سجل الترقية.',
+                            _includeSalary
+                                ? 'The title, promotion, and compensation were saved.'
+                                : 'The job title was updated and the promotion was recorded.',
+                            _includeSalary
+                                ? 'Le poste, la promotion et la rémunération ont été enregistrés.'
+                                : 'Le poste a été mis à jour et la promotion enregistrée.',
                           ),
                         ),
                       )
@@ -301,7 +607,7 @@ class _EmployeePromotionDialogState
                             'Poste actuel',
                           ),
                         ),
-                        subtitle: Text(_currentTitle),
+                        subtitle: Text(_currentTitle(locale)),
                       ),
                       ListTile(
                         title: Text(
@@ -312,7 +618,7 @@ class _EmployeePromotionDialogState
                             'Nouveau poste',
                           ),
                         ),
-                        subtitle: Text(_newTitle.text.trim()),
+                        subtitle: Text(_newTitleValue(locale)),
                       ),
                       ListTile(
                         title: Text(
@@ -332,6 +638,21 @@ class _EmployeePromotionDialogState
                           ),
                           subtitle: Text(_reason.text.trim()),
                         ),
+                      if (_includeSalary)
+                        ListTile(
+                          title: Text(
+                            _promotionText(
+                              context,
+                              'التعويض الجديد',
+                              'New compensation',
+                              'Nouvelle rémunération',
+                            ),
+                          ),
+                          subtitle: Text(
+                            _salaryReviewSummary(),
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ),
                     ] else ...[
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -344,23 +665,83 @@ class _EmployeePromotionDialogState
                           ),
                         ),
                         subtitle: Text(
-                          _currentTitle.isEmpty ? '—' : _currentTitle,
+                          _currentTitle(locale).isEmpty
+                              ? '—'
+                              : _currentTitle(locale),
                         ),
                       ),
-                      TextField(
-                        key: const ValueKey('promotion-new-title'),
-                        controller: _newTitle,
-                        maxLength: 120,
-                        enabled: widget.canManage && !_saving,
-                        decoration: InputDecoration(
-                          labelText: _promotionText(
-                            context,
-                            'المسمّى الجديد *',
-                            'New job title *',
-                            'Nouveau poste *',
+                      if (_jobTitles.isNotEmpty)
+                        SwitchListTile(
+                          key: const ValueKey('promotion-managed-title-mode'),
+                          contentPadding: EdgeInsets.zero,
+                          value: _useManagedTitle,
+                          onChanged: widget.canManage && !_saving
+                              ? (value) => setState(() {
+                                  _useManagedTitle = value;
+                                  _error = null;
+                                })
+                              : null,
+                          title: Text(
+                            _promotionText(
+                              context,
+                              'اختيار مسمّى مُدار',
+                              'Choose a managed title',
+                              'Choisir un poste géré',
+                            ),
                           ),
                         ),
-                      ),
+                      if (_catalogError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(_catalogError!),
+                        ),
+                      if (_useManagedTitle)
+                        DropdownButtonFormField<String>(
+                          key: const ValueKey('promotion-managed-title'),
+                          initialValue: _jobTitles.any(
+                            (title) => title.id == _managedTitleId,
+                          )
+                              ? _managedTitleId
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: _promotionText(
+                              context,
+                              'المسمّى الجديد *',
+                              'New managed title *',
+                              'Nouveau poste géré *',
+                            ),
+                          ),
+                          items: [
+                            for (final title in _jobTitles)
+                              DropdownMenuItem(
+                                value: title.id,
+                                child: Text(
+                                  '${title.name(locale)} · ${title.code}',
+                                ),
+                              ),
+                          ],
+                          onChanged: widget.canManage && !_saving
+                              ? (value) => setState(() {
+                                  _managedTitleId = value;
+                                  _error = null;
+                                })
+                              : null,
+                        )
+                      else
+                        TextField(
+                          key: const ValueKey('promotion-new-title'),
+                          controller: _newTitle,
+                          maxLength: 120,
+                          enabled: widget.canManage && !_saving,
+                          decoration: InputDecoration(
+                            labelText: _promotionText(
+                              context,
+                              'المسمّى الجديد *',
+                              'New job title *',
+                              'Nouveau poste *',
+                            ),
+                          ),
+                        ),
                       TextField(
                         key: const ValueKey('promotion-effective-date'),
                         controller: _effectiveFrom,
@@ -369,7 +750,9 @@ class _EmployeePromotionDialogState
                           labelText: _promotionText(
                             context,
                             'ساري من · YYYY-MM-DD',
-                            'Effective from · YYYY-MM-DD',
+                            _includeSalary
+                                ? 'Promotion and salary effective from · YYYY-MM-DD'
+                                : 'Effective from · YYYY-MM-DD',
                             'En vigueur le · AAAA-MM-JJ',
                           ),
                           suffixIcon: IconButton(
@@ -393,6 +776,26 @@ class _EmployeePromotionDialogState
                           ),
                         ),
                       ),
+                      SwitchListTile(
+                        key: const ValueKey('promotion-include-salary'),
+                        contentPadding: EdgeInsets.zero,
+                        value: _includeSalary,
+                        onChanged: widget.canManage && !_saving
+                            ? (value) => setState(() {
+                                _includeSalary = value;
+                                _error = null;
+                              })
+                            : null,
+                        title: Text(
+                          _promotionText(
+                            context,
+                            'تحديث الراتب والبدلات مع الترقية',
+                            'Update salary and allowances with promotion',
+                            'Mettre à jour salaire et indemnités avec la promotion',
+                          ),
+                        ),
+                      ),
+                      if (_includeSalary) _salaryFields(),
                     ],
                     if (_error != null)
                       Padding(
@@ -474,5 +877,6 @@ class _EmployeePromotionDialogState
         ),
       ],
     ],
-  );
+    );
+  }
 }

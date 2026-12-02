@@ -6,6 +6,7 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../data/employee_promotions.dart';
 import '../data/store.dart';
+import 'compensation_request.dart';
 import 'directory_input.dart';
 
 final class EmployeePromotionRequest {
@@ -42,6 +43,23 @@ final class EmployeePromotionRequest {
       }
       if (request.method == 'POST') {
         final body = await _body(request);
+        final rawTitleId = body['job_title_id'];
+        String? jobTitleId;
+        if (rawTitleId != null && rawTitleId != '') {
+          if (rawTitleId is! String ||
+              !RegExp('^$directoryUuid$', caseSensitive: false).hasMatch(rawTitleId)) {
+            throw const FormatException('Invalid managed job title ID');
+          }
+          jobTitleId = rawTitleId.toLowerCase();
+        }
+        final newTitle = jobTitleId == null
+            ? _text(body['new_title'], max: 120, required: true)
+            : body['new_title'] == null
+            ? null
+            : _text(body['new_title'], max: 120, required: true);
+        final salary = body.containsKey('salary')
+            ? CompensationRequest.parseSalary(body['salary'])
+            : null;
         final created = await promotions.promote(
           actor: actor,
           company: company,
@@ -49,13 +67,17 @@ final class EmployeePromotionRequest {
           operation: operationId(request),
           version: expectedVersion(request),
           effectiveFrom: _date(body['effective_from']),
-          newTitle: _text(body['new_title'], max: 120, required: true),
+          newTitle: newTitle,
+          jobTitleId: jobTitleId,
           reason: _text(body['reason'], max: 500),
+          salary: salary,
         );
         jsonReply(request.response, 201, {'promotion': created});
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_promotion'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {

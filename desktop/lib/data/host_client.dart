@@ -1593,8 +1593,10 @@ class HostClient {
     String operation, {
     required int version,
     required String effectiveFrom,
-    required String newTitle,
+    required String? newTitle,
     required String reason,
+    String? jobTitleId,
+    Map<String, Object?>? salary,
   }) async {
     final body = await _request(
       'POST',
@@ -1602,8 +1604,10 @@ class HostClient {
       token: token,
       body: {
         'effective_from': effectiveFrom,
-        'new_title': newTitle,
+        if (jobTitleId == null && newTitle != null) 'new_title': newTitle,
         'reason': reason,
+        if (jobTitleId != null) 'job_title_id': jobTitleId,
+        if (salary != null) 'salary': salary,
       },
       headers: {'x-operation-id': operation, 'if-match': '$version'},
     );
