@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T21:50:33Z",
+  "updatedAt": "2026-12-02T21:56:49Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review migration 093 and receipt/API scope; recorded single-employee schedule boundary on #35",
-      "updatedAt": "2026-12-02T21:50:33Z"
+      "task": "Reviewed PR #48 migration 093 statically; await branch sync and final review; no tests run",
+      "updatedAt": "2026-12-02T21:56:49Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Add single-employee schedule change/history to branch-scoped migration 093; group schedule/swap stay company-only",
-      "updatedAt": "2026-12-02T21:50:33Z"
+      "task": "PR #48 static review passed after fixes; sync latest batch/B008 before final integration review",
+      "updatedAt": "2026-12-02T21:56:49Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "PR #47 selected-row employee child screen gates merged to batch/B008 at 8a30c9f; next UI scope awaits W1 slice-3 endpoints",
-      "updatedAt": "2026-12-02T21:50:33Z"
+      "updatedAt": "2026-12-02T21:56:49Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Extend PR #46 tests for individual schedule branch scope, group/swap company-only; add valid_permission_scope grant; NOT RUN",
-      "updatedAt": "2026-12-02T21:50:33Z"
+      "task": "PR #46 updated with schedule tests, teardown cleanup, and all 3 grants; hold until PR #48 integration; NOT RUN",
+      "updatedAt": "2026-12-02T21:56:49Z"
     }
   ],
   "items": [
@@ -602,16 +602,16 @@
     {
       "id": "B008-W3-F07-RECEIPTS",
       "status": "code_ready",
-      "name": "PR #46 API/RLS and widget tests written; reviewed, awaiting 093 helper and W2 child-screen dependencies; NOT RUN",
+      "name": "PR #46 now includes schedule API/RLS tests, cleanup and all 3 runtime grants; waiting PR #48; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/46"
     },
     {
       "id": "B008-W1-F07-CHILD-SCOPE",
       "status": "in_progress",
-      "name": "Branch RLS/API/receipt scopes for single-employee child records; tests NOT RUN",
+      "name": "PR #48 migration 093/API scope reviewed statically; sync latest batch/B008 pending; tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/48"
     },
     {
       "id": "B008-W2-F07-CHILD-UI",
@@ -900,6 +900,10 @@
     {
       "at": "2026-12-02T21:50:33Z",
       "message": "W1 أضاف المسار المفرد لتغيير جدول موظف إلى شريحة 3، مع بقاء عمليات المجموعة والتبديل على صلاحية الشركة. كُلّف W3 بإضافة تغطية API/RLS دون تشغيل الاختبارات."
+    },
+    {
+      "at": "2026-12-02T21:56:49Z",
+      "message": "راجع المدير PR #48 ساكناً؛ صُحح ALTER سياسة حُذفت في migration 031، وPR #46 استكمل تغطية الجدولة والتنظيف والمنح الثلاثة. ينتظر الدمج مزامنة W1 مع batch/B008؛ الاختبارات NOT RUN."
     }
   ]
 }
