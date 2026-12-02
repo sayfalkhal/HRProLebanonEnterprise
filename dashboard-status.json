@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:31:50Z",
+  "updatedAt": "2026-12-02T19:32:23Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
   "currentBatch": "B002",
@@ -476,7 +476,7 @@
     {
       "id": "B002-W1-F04",
       "status": "in_progress",
-      "name": "كتالوج مسميات وربط مؤرخ ذري مع إنشاء/تحديث الموظف",
+      "name": "Backend F04 مدمج في batch/B002؛ مراجعة التكامل مستمرة",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/9"
     },
@@ -558,6 +558,10 @@
     {
       "at": "2026-12-02T19:31:50Z",
       "message": "W1 (#9)، W2 (#10)، W3 (#11) سلّموا التغييرات. اختبارات F04 مكتوبة وNOT RUN. مراجعة المدير جارية قبل الدمج إلى batch/B002 ثم development."
+    },
+    {
+      "at": "2026-12-02T19:32:23Z",
+      "message": "راجع المدير PR #9 ودمجه إلى batch/B002 عند 1b58436. هذا دمج تجميعي غير معتمد وظيفياً؛ الاختبارات NOT RUN."
     }
   ]
 }
