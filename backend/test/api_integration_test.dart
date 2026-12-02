@@ -14218,18 +14218,34 @@ void main() {
               Sql.named('UPDATE hr.app_user SET disabled_at=now() WHERE id=CAST(@id AS uuid)'),
               parameters: {'id': target},
             );
-            expect(
-              (await putRoles(
-                [],
-                version: 2,
-                operation: '49300000-0000-4000-a000-000000000006',
-              )).status,
-              404,
-            );
+            final disabledScope = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named("SELECT hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage')"),
+                parameters: {'company': company, 'branch': branchA},
+              );
+            });
+            expect(disabledScope.single[0], isFalse);
             await owner.execute(
               Sql.named('UPDATE hr.app_user SET disabled_at=NULL WHERE id=CAST(@id AS uuid)'),
               parameters: {'id': target},
             );
+            final assignmentPreserved = await owner.execute(
+              Sql.named('''
+                SELECT role_code FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@member AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'member': target,
+              },
+            );
+            expect(assignmentPreserved.single.first, 'test_approver');
             expect(
               (await call(
                 'GET',
