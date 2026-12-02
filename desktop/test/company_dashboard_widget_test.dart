@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/company_dashboard.dart';
+import 'package:hrpro_desktop/presentation/attendance_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -96,6 +98,243 @@ void main() {
         TextDirection.rtl,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'shows and opens attendance for a branch-only reader after loading branches',
+    (tester) async {
+      final branchesPending = Completer<http.Response>();
+      var firstBranchRequest = true;
+      var branchRequestStarted = false;
+      final branchRows = [
+        {
+          'id': 'branch-attendance',
+          'code': 'BA01',
+          'version': 1,
+          'archived': false,
+          'name_ar': 'فرع الحضور',
+          'name_en': 'Attendance branch',
+          'name_fr': 'Succursale présence',
+          'can_read_attendance': true,
+          'can_manage_attendance': false,
+        },
+      ];
+      final branchResponse = http.Response(
+        jsonEncode({'branches': branchRows, 'can_manage': false}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/companies/company-id/dashboard') {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path == '/v1/companies/company-id/branches') {
+          branchRequestStarted = true;
+          if (firstBranchRequest) {
+            firstBranchRequest = false;
+            return branchesPending.future;
+          }
+          return branchResponse;
+        }
+        if (request.url.path == '/v1/companies/company-id/employees') {
+          return http.Response(
+            jsonEncode({
+              'employees': [],
+              'branches': branchRows,
+              'organization_units': [],
+              'can_manage': false,
+              'can_read_sensitive': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/attendance/devices') {
+          return http.Response(
+            jsonEncode({'devices': []}),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/attendance/corrections') {
+          return http.Response(
+            jsonEncode({
+              'corrections': [],
+              'branch_id': 'branch-attendance',
+              'page': 1,
+              'page_size': 50,
+              'total': 0,
+              'total_pages': 0,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/attendance/unmapped') {
+          return http.Response(
+            jsonEncode({
+              'events': [],
+              'branch_id': 'branch-attendance',
+              'page': 1,
+              'page_size': 50,
+              'total': 0,
+              'total_pages': 0,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'error': 'unexpected route'}),
+          404,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_DashboardSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const CompanyDashboardPage(company: company),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(branchRequestStarted, isTrue);
+      expect(find.byKey(const ValueKey('dashboard-attendance-entry')),
+          findsNothing);
+
+      branchesPending.complete(branchResponse);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dashboard-attendance-entry')),
+          findsOneWidget);
+      expect(find.text('Employees'), findsNothing);
+      expect(find.text('Payroll periods'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('dashboard-attendance-entry')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsOneWidget);
+      expect(find.text('Attendance'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'hides attendance entry when branch listing fails or has no readable active branch',
+    (tester) async {
+      Future<void> pumpBranchErrorApp(MockClient client) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_DashboardSession.new),
+              hostProvider.overrideWithValue(
+                HostClient(
+                  Uri.parse('https://server200:8788'),
+                  client,
+                  allowLoopbackHttp: false,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: const CompanyDashboardPage(company: company),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('dashboard-attendance-entry')),
+            findsNothing);
+      }
+
+      final forbiddenDashboard = (request) async {
+        if (request.url.path == '/v1/companies/company-id/dashboard') {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'error': 'unavailable'}),
+          500,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      };
+      final branchListErrorClient = MockClient(forbiddenDashboard);
+      await pumpBranchErrorApp(branchListErrorClient);
+      await branchListErrorClient.close();
+
+      final branchListNoReaderClient = MockClient((request) async {
+        if (request.url.path == '/v1/companies/company-id/dashboard') {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path == '/v1/companies/company-id/branches') {
+          return http.Response(
+            jsonEncode({
+              'can_manage': false,
+              'branches': [
+                {
+                  'id': 'branch-archived',
+                  'code': 'OLD1',
+                  'version': 2,
+                  'archived': true,
+                  'name_ar': 'فرع قديم',
+                  'name_en': 'Archived branch',
+                  'name_fr': 'Ancienne succursale',
+                  'can_read_attendance': true,
+                  'can_manage_attendance': true,
+                },
+                {
+                  'id': 'branch-no-attendance',
+                  'code': 'BA02',
+                  'version': 1,
+                  'archived': false,
+                  'name_ar': 'فرع بلا حضور',
+                  'name_en': 'Branch without attendance access',
+                  'name_fr': 'Succursale sans accès présence',
+                  'can_read_attendance': false,
+                  'can_manage_attendance': false,
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'error': 'unexpected route'}),
+          404,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      await pumpBranchErrorApp(branchListNoReaderClient);
+      await branchListNoReaderClient.close();
     },
   );
 }
