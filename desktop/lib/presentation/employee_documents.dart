@@ -40,7 +40,18 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
 
   Future<void> _loadEmployees() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _documents = [];
+        _loadingEmployees = false;
+        _loadingDocuments = false;
+        _error = null;
+      });
+      return;
+    }
     final previousId = _selected?.id;
     setState(() {
       _loadingEmployees = true;
@@ -85,22 +96,19 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
 
   Future<void> _loadDocuments(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
-    if (!employee.canReadSensitive) {
-      if (mounted) {
-        setState(() {
-          _documents = [];
-          _loadingDocuments = false;
-          _error = null;
-        });
+    if (mounted && _selected?.id == employee.id) {
+      setState(() {
+        _documents = [];
+        _loadingDocuments = true;
+        _error = null;
+      });
+    }
+    if (token == null || !employee.canReadSensitive) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loadingDocuments = false);
       }
       return;
     }
-    setState(() {
-      _loadingDocuments = true;
-      _documents = [];
-      _error = null;
-    });
     try {
       final records = await ref
           .read(hostProvider)
@@ -310,7 +318,12 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            setState(() => _selected = value);
+                            setState(() {
+                              _selected = value;
+                              _documents = [];
+                              _error = null;
+                              _loadingDocuments = true;
+                            });
                             _loadDocuments(value);
                           }
                         },

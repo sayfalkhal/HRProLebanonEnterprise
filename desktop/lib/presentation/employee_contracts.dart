@@ -105,7 +105,20 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _loadEmployees() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _contracts = [];
+        _expiringContracts = [];
+        _canManage = false;
+        _canReadSensitive = false;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -148,7 +161,20 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   Future<void> _refreshSelectedEmployee() async {
     final previous = _selected;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _contracts = [];
+        _expiringContracts = [];
+        _canManage = false;
+        _canReadSensitive = false;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     try {
       final directory = await ref
           .read(hostProvider)
@@ -194,22 +220,19 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _loadContracts(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
-    if (!employee.canReadSensitive) {
-      if (mounted) {
-        setState(() {
-          _contracts = [];
-          _loading = false;
-          _error = null;
-        });
+    if (mounted && _selected?.id == employee.id) {
+      setState(() {
+        _contracts = [];
+        _loading = true;
+        _error = null;
+      });
+    }
+    if (token == null || !employee.canReadSensitive) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loading = false);
       }
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-      _contracts = [];
-    });
     try {
       final rows = await ref
           .read(hostProvider)
@@ -941,7 +964,12 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                                   }
                                 }
                                 if (target != null) {
-                                  setState(() => _selected = target);
+                                  setState(() {
+                                    _selected = target;
+                                    _contracts = [];
+                                    _error = null;
+                                    _loading = true;
+                                  });
                                   _loadContracts(target);
                                 }
                               },
@@ -977,7 +1005,12 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            setState(() => _selected = value);
+                            setState(() {
+                              _selected = value;
+                              _contracts = [];
+                              _error = null;
+                              _loading = true;
+                            });
                             _loadContracts(value);
                           }
                         },

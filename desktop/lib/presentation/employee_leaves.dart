@@ -35,7 +35,17 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
 
   Future<void> _loadEmployees() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _leaves = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -77,22 +87,19 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
 
   Future<void> _loadLeaves(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
-    if (!employee.canReadSensitive) {
-      if (mounted) {
-        setState(() {
-          _leaves = [];
-          _loading = false;
-          _error = null;
-        });
+    if (mounted && _selected?.id == employee.id) {
+      setState(() {
+        _leaves = [];
+        _loading = true;
+        _error = null;
+      });
+    }
+    if (token == null || !employee.canReadSensitive) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loading = false);
       }
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-      _leaves = [];
-    });
     try {
       final rows = await ref
           .read(hostProvider)
@@ -261,7 +268,12 @@ class _EmployeeLeavesPageState extends ConsumerState<EmployeeLeavesPage> {
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            setState(() => _selected = value);
+                            setState(() {
+                              _selected = value;
+                              _leaves = [];
+                              _error = null;
+                              _loading = true;
+                            });
                             _loadLeaves(value);
                           }
                         },
