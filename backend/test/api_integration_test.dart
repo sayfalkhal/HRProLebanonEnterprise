@@ -333,7 +333,7 @@ void main() {
                 );
               }
             }
-            final immutableTitleOrGradeHistory = await tx.execute(
+            final immutableAssignmentHistory = await tx.execute(
               Sql.named('''
                 SELECT EXISTS(
                   SELECT 1 FROM hr.employee_job_title_assignment
@@ -341,14 +341,17 @@ void main() {
                 ) OR EXISTS(
                   SELECT 1 FROM hr.employee_grade_assignment
                   WHERE created_by=CAST(@id AS uuid)
+                ) OR EXISTS(
+                  SELECT 1 FROM hr.employee_employment_type_assignment
+                  WHERE created_by=CAST(@id AS uuid)
                 )
               '''),
               parameters: {'id': actor},
             );
-            // Title and grade assignments deliberately retain an immutable FK
-            // to their creator. Keep that synthetic account until the isolated
-            // database is dropped rather than weakening append-only history.
-            if (immutableTitleOrGradeHistory.single[0] != true) {
+            // Title, grade, and employment-type assignments retain an immutable
+            // FK to their creator. Keep that synthetic account until the
+            // isolated database is dropped rather than weakening history.
+            if (immutableAssignmentHistory.single[0] != true) {
               await tx.execute(
                 Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
                 parameters: {'id': actor},
@@ -12137,6 +12140,652 @@ void main() {
                 parameters: {
                   'company': firstId,
                   'role': 'grade_reader_$suffix',
+                },
+              );
+            });
+          },
+        );
+      });
+
+      group('managed employment types', () {
+        test(
+          'catalog, classifications, assignments, replay, archive and tenant scope',
+          () async {
+            // Assignments are immutable; tools/test-backend.ps1 drops this
+            // synthetic database after the integration suite completes.
+            final login = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            final token = login.body['token'] as String;
+            final companyPath = '/v1/companies/$firstId';
+            final typesPath = '$companyPath/employment-types';
+            final otherCompany = (await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            )).single.first as String;
+            final otherTypeRows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.employment_type(
+                  company_id,code,classification,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'full_time',
+                  'نوع شركة أخرى','Other company type','Type autre société')
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': otherCompany,
+                'code': 'OT${suffix.toUpperCase()}',
+              },
+            );
+            final otherTypeId = otherTypeRows.single[0] as String;
+            String operation(int index) =>
+                '48900000-0000-4000-a000-${index.toString().padLeft(12, '0')}';
+
+            const categories = [
+              'full_time',
+              'part_time',
+              'fixed_term',
+              'temporary',
+              'contractor',
+            ];
+            const namesEn = [
+              'Synthetic Regular Employee',
+              'Synthetic Part-time Worker',
+              'Synthetic Fixed-term Worker',
+              'Synthetic Temporary Worker',
+              'Synthetic Contractor',
+            ];
+            const namesAr = [
+              'موظف دائم اصطناعي',
+              'عامل جزئي اصطناعي',
+              'عامل محدد المدة اصطناعي',
+              'عامل مؤقت اصطناعي',
+              'متعاقد اصطناعي',
+            ];
+            const namesFr = [
+              'Employé régulier synthétique',
+              'Employé à temps partiel synthétique',
+              'Employé à durée déterminée synthétique',
+              'Employé temporaire synthétique',
+              'Contractant synthétique',
+            ];
+            const codes = ['FT', 'PT', 'FIX', 'TMP', 'CTR'];
+            final typeIds = <String>[];
+            final typeFields = <Map<String, String>>[];
+            expect((await call('GET', typesPath)).status, 401);
+            expect(
+              (await call(
+                'GET',
+                '/v1/companies/$otherCompany/employment-types',
+                token: token,
+              )).status,
+              403,
+            );
+
+            final readerName = 'etype_reader_$suffix';
+            final readerHash = await Passwords().hash(secret);
+            final readerId = await owner.runTx((tx) async {
+              final inserted = await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@name,@hash) RETURNING id::text
+                '''),
+                parameters: {'name': readerName, 'hash': readerHash},
+              );
+              final reader = inserted.single[0] as String;
+              final role = 'etype_read_$suffix';
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic type reader')
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read')
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@user AS uuid))
+                '''),
+                parameters: {'company': firstId, 'user': reader},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@user AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'user': reader,
+                  'role': role,
+                },
+              );
+              return reader;
+            });
+            final readOnlyLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': readerName, 'password': secret},
+            );
+            expect(readOnlyLogin.status, 201);
+            final readOnlyToken = readOnlyLogin.body['token'] as String;
+            final readOnlyListing = await call(
+              'GET',
+              typesPath,
+              token: readOnlyToken,
+            );
+            expect(readOnlyListing.status, 200);
+            expect(readOnlyListing.body['can_manage'], false);
+            expect(
+              (await call(
+                'POST',
+                typesPath,
+                token: readOnlyToken,
+                body: {
+                  'code': 'NO${suffix.toUpperCase()}',
+                  'classification': 'full_time',
+                  'name_ar': 'غير مصرح',
+                  'name_en': 'Unauthorized',
+                  'name_fr': 'Non autorisé',
+                },
+                headers: {'x-operation-id': operation(40)},
+              )).status,
+              403,
+            );
+
+            for (var index = 0; index < categories.length; index++) {
+              final fields = <String, String>{
+                'code': '${codes[index]}${suffix.toUpperCase()}',
+                'classification': categories[index],
+                'name_ar': namesAr[index],
+                'name_en': namesEn[index],
+                'name_fr': namesFr[index],
+              };
+              typeFields.add(fields);
+              final created = await call(
+                'POST',
+                typesPath,
+                token: token,
+                body: fields,
+                headers: {'x-operation-id': operation(index + 1)},
+              );
+              expect(created.status, 201, reason: '${created.body}');
+              final record =
+                  created.body['employment_type'] as Map<String, dynamic>;
+              expect(record['classification'], categories[index]);
+              expect(record['code'], fields['code']);
+              expect(record['name_ar'], namesAr[index]);
+              expect(record['name_en'], namesEn[index]);
+              expect(record['name_fr'], namesFr[index]);
+              expect(record['version'], 1);
+              typeIds.add(record['id'] as String);
+              if (index == 0) {
+                expect(
+                  (await call(
+                    'POST',
+                    typesPath,
+                    token: token,
+                    body: fields,
+                    headers: {'x-operation-id': operation(1)},
+                  )).body,
+                  created.body,
+                );
+              }
+            }
+            final invalidCategory = await call(
+              'POST',
+              typesPath,
+              token: token,
+              body: {
+                'code': 'BAD${suffix.toUpperCase()}',
+                'classification': 'seasonal_custom',
+                'name_ar': 'تصنيف غير مدعوم',
+                'name_en': 'Unsupported category',
+                'name_fr': 'Catégorie non prise en charge',
+              },
+              headers: {'x-operation-id': operation(41)},
+            );
+            expect(invalidCategory.status, 400);
+            expect(
+              (await call(
+                'POST',
+                typesPath,
+                token: token,
+                body: typeFields.first,
+                headers: {'x-operation-id': operation(42)},
+              )).status,
+              409,
+            );
+
+            final catalog = await call('GET', typesPath, token: token);
+            expect(catalog.status, 200);
+            expect(catalog.body['can_manage'], true);
+            for (var index = 0; index < categories.length; index++) {
+              final row = (catalog.body['employment_types'] as List)
+                  .singleWhere((item) => item['id'] == typeIds[index]);
+              expect(row['classification'], categories[index]);
+              expect(row['code'], typeFields[index]['code']);
+              expect(row['name_ar'], namesAr[index]);
+              expect(row['name_en'], namesEn[index]);
+              expect(row['name_fr'], namesFr[index]);
+            }
+
+            final employeeNo = 'TYP${suffix.toUpperCase()}';
+            final employeeFields = {
+              'employee_no': employeeNo,
+              'hire_date': '2020-03-04',
+              'personal': {
+                'name_ar': 'موظف اصطناعي',
+                'job_title': 'Legacy operator',
+                'employment_type': 'fixed_term',
+              },
+              'employment_type_id': typeIds.first,
+            };
+            final createdEmployee = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: employeeFields,
+              headers: {'x-operation-id': operation(10)},
+            );
+            expect(
+              createdEmployee.status,
+              201,
+              reason: '${createdEmployee.body}',
+            );
+            final employee =
+                createdEmployee.body['employee'] as Map<String, dynamic>;
+            final employeeId = employee['id'] as String;
+            expect(employee['version'], 1);
+            expect(
+              employee['employment_type_assignment']['effective_from'],
+              '2020-03-04',
+            );
+            expect(
+              employee['employment_type_assignment']['classification'],
+              categories.first,
+            );
+            expect(
+              employee['employment_type_assignment']['name_en'],
+              namesEn.first,
+            );
+            expect(employee['personal']['employment_type'], 'fixed_term');
+            expect(
+              (await call(
+                'POST',
+                '$companyPath/employees',
+                token: token,
+                body: employeeFields,
+                headers: {'x-operation-id': operation(10)},
+              )).body,
+              createdEmployee.body,
+            );
+
+            final otherCompanyCreate = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: {
+                'employee_no': 'XTP${suffix.toUpperCase()}',
+                'hire_date': '2020-03-04',
+                'personal': {'name_ar': 'موظف رفض اصطناعي'},
+                'employment_type_id': otherTypeId,
+              },
+              headers: {'x-operation-id': operation(43)},
+            );
+            expect(otherCompanyCreate.status, 409);
+            final rolledBackCrossCompanyEmployee = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@number
+              '''),
+              parameters: {
+                'company': firstId,
+                'number': 'XTP${suffix.toUpperCase()}',
+              },
+            );
+            expect(rolledBackCrossCompanyEmployee.single[0], 0);
+
+            var currentVersion = 1;
+            final effectiveDates = [
+              '2020-03-04',
+              '2021-05-02',
+              '2022-06-03',
+              '2023-07-04',
+              '2024-08-05',
+            ];
+            for (var index = 1; index < categories.length; index++) {
+              final body = {
+                ...employeeFields,
+                'employment_type_id': typeIds[index],
+                'employment_type_effective_from': effectiveDates[index],
+              };
+              final update = await call(
+                'PUT',
+                '$companyPath/employees/$employeeId',
+                token: token,
+                body: body,
+                headers: {
+                  'x-operation-id': operation(10 + index),
+                  'if-match': '$currentVersion',
+                },
+              );
+              expect(update.status, 200, reason: '${update.body}');
+              currentVersion++;
+              expect(update.body['employee']['version'], currentVersion);
+              expect(
+                update.body['employee']['employment_type_assignment']
+                    ['classification'],
+                categories[index],
+              );
+              expect(
+                update.body['employee']['employment_type_assignment']['code'],
+                typeFields[index]['code'],
+              );
+              expect(
+                update.body['employee']['employment_type_assignment']['name_en'],
+                namesEn[index],
+              );
+              expect(
+                update.body['employee']['personal']['employment_type'],
+                'fixed_term',
+              );
+              if (index == categories.length - 1) {
+                expect(
+                  (await call(
+                    'PUT',
+                    '$companyPath/employees/$employeeId',
+                    token: token,
+                    body: body,
+                    headers: {
+                      'x-operation-id': operation(10 + index),
+                      'if-match': '${currentVersion - 1}',
+                    },
+                  )).body,
+                  update.body,
+                );
+              }
+            }
+
+            final employeeList = await call(
+              'GET',
+              '$companyPath/employees',
+              token: token,
+            );
+            final listed = (employeeList.body['employees'] as List).singleWhere(
+              (row) => row['id'] == employeeId,
+            ) as Map<String, dynamic>;
+            expect(
+              listed['employment_type_assignment']['classification'],
+              'contractor',
+            );
+            expect(
+              listed['employment_type_assignment']['code'],
+              typeFields.last['code'],
+            );
+            expect(listed['personal']['employment_type'], 'fixed_term');
+
+            final historyPath =
+                '$companyPath/employees/$employeeId/employment-types';
+            final history = await call('GET', historyPath, token: token);
+            expect(history.status, 200);
+            expect(history.body['assignments'], hasLength(5));
+            expect(
+              (history.body['assignments'] as List)
+                  .map((row) => row['effective_from']),
+              [
+                '2024-08-05',
+                '2023-07-04',
+                '2022-06-03',
+                '2021-05-02',
+                '2020-03-04',
+              ],
+            );
+            expect(
+              (history.body['assignments'] as List)
+                  .map((row) => row['classification']),
+              ['contractor', 'temporary', 'fixed_term', 'part_time', 'full_time'],
+            );
+            for (var index = 0; index < categories.length; index++) {
+              final row = (history.body['assignments'] as List)[
+                categories.length - 1 - index
+              ];
+              expect(row['code'], typeFields[index]['code']);
+              expect(row['name_ar'], namesAr[index]);
+              expect(row['name_en'], namesEn[index]);
+              expect(row['name_fr'], namesFr[index]);
+            }
+            expect(
+              (history.body['assignments'] as List).last['name_en'],
+              namesEn.first,
+            );
+
+            final missingDate = await call(
+              'PUT',
+              '$companyPath/employees/$employeeId',
+              token: token,
+              body: {...employeeFields, 'employment_type_id': typeIds.first},
+              headers: {
+                'x-operation-id': operation(44),
+                'if-match': '$currentVersion',
+              },
+            );
+            expect(missingDate.status, 400);
+            final staleUpdate = await call(
+              'PUT',
+              '$companyPath/employees/$employeeId',
+              token: token,
+              body: {
+                ...employeeFields,
+                'employment_type_id': typeIds.first,
+                'employment_type_effective_from': '2025-01-01',
+              },
+              headers: {
+                'x-operation-id': operation(45),
+                'if-match': '${currentVersion - 1}',
+              },
+            );
+            expect(staleUpdate.status, 409);
+
+            final standaloneBody = {
+              'employment_type_id': typeIds[1],
+              'effective_from': '2025-01-01',
+            };
+            final standaloneAssignment = await call(
+              'POST',
+              historyPath,
+              token: token,
+              body: standaloneBody,
+              headers: {
+                'x-operation-id': operation(46),
+                'if-match': '$currentVersion',
+              },
+            );
+            expect(standaloneAssignment.status, 201);
+            expect(
+              standaloneAssignment.body['assignment']['employee_version'],
+              currentVersion + 1,
+            );
+            expect(
+              (await call(
+                'POST',
+                historyPath,
+                token: token,
+                body: standaloneBody,
+                headers: {
+                  'x-operation-id': operation(46),
+                  'if-match': '$currentVersion',
+                },
+              )).body,
+              standaloneAssignment.body,
+            );
+            expect(
+              (await call(
+                'POST',
+                historyPath,
+                token: token,
+                body: {
+                  'employment_type_id': typeIds[2],
+                  'effective_from': '2026-01-01',
+                },
+                headers: {
+                  'x-operation-id': operation(47),
+                  'if-match': '$currentVersion',
+                },
+              )).status,
+              409,
+            );
+            final historyAfterStandalone = await call(
+              'GET',
+              historyPath,
+              token: token,
+            );
+            expect(historyAfterStandalone.body['assignments'], hasLength(6));
+            expect(
+              historyAfterStandalone.body['assignments'].first['effective_from'],
+              '2025-01-01',
+            );
+
+            final editedType = await call(
+              'PUT',
+              '$typesPath/${typeIds.first}',
+              token: token,
+              body: {
+                ...typeFields.first,
+                'name_en': 'Renamed Regular Type',
+              },
+              headers: {'x-operation-id': operation(48), 'if-match': '1'},
+            );
+            expect(editedType.status, 200);
+            expect(editedType.body['employment_type']['version'], 2);
+            expect(
+              (await call(
+                'PUT',
+                '$typesPath/${typeIds.first}',
+                token: token,
+                body: typeFields.first,
+                headers: {'x-operation-id': operation(52), 'if-match': '1'},
+              )).status,
+              409,
+            );
+            final archivedType = await call(
+              'DELETE',
+              '$typesPath/${typeIds.first}',
+              token: token,
+              headers: {'x-operation-id': operation(49), 'if-match': '2'},
+            );
+            expect(archivedType.status, 200);
+            expect(archivedType.body['employment_type']['archived'], true);
+            final catalogAfterArchive = await call(
+              'GET',
+              typesPath,
+              token: token,
+            );
+            final archivedRecord =
+                (catalogAfterArchive.body['employment_types'] as List)
+                    .singleWhere((row) => row['id'] == typeIds.first);
+            expect(archivedRecord['archived'], true);
+            final historyAfterArchive = await call(
+              'GET',
+              historyPath,
+              token: token,
+            );
+            expect(
+              (historyAfterArchive.body['assignments'] as List).last['name_en'],
+              namesEn.first,
+            );
+            expect(
+              (historyAfterArchive.body['assignments'] as List).last
+                  ['classification'],
+              categories.first,
+            );
+            final archivedEmployeeCreate = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              body: {
+                'employee_no': 'ARCHTYP${suffix.toUpperCase()}',
+                'hire_date': '2020-01-01',
+                'personal': {'name_ar': 'موظف اختبار مؤرشف'},
+                'employment_type_id': typeIds.first,
+              },
+              headers: {'x-operation-id': operation(50)},
+            );
+            expect(archivedEmployeeCreate.status, 409);
+            final rolledBackArchivedEmployee = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@number
+              '''),
+              parameters: {
+                'company': firstId,
+                'number': 'ARCHTYP${suffix.toUpperCase()}',
+              },
+            );
+            expect(rolledBackArchivedEmployee.single[0], 0);
+            expect(
+              (await call(
+                'POST',
+                historyPath,
+                token: token,
+                body: {
+                  'employment_type_id': typeIds.first,
+                  'effective_from': '2026-02-01',
+                },
+                headers: {
+                  'x-operation-id': operation(51),
+                  'if-match': '${currentVersion + 1}',
+                },
+              )).status,
+              409,
+            );
+
+            await owner.runTx((tx) async {
+              for (final table in [
+                'company_creator',
+                'company_write_receipt',
+                'operation_receipt',
+                'audit_event',
+                'session',
+                'user_company_role',
+                'permission_grant',
+                'membership',
+              ]) {
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.$table WHERE user_id=CAST(@id AS uuid)',
+                  ),
+                  parameters: {'id': readerId},
+                );
+              }
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+                parameters: {'id': readerId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'role': 'etype_read_$suffix',
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'role': 'etype_read_$suffix',
                 },
               );
             });
