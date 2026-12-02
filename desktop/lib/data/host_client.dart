@@ -118,12 +118,14 @@ class EmployeeRecord {
     this.organizationUnitId,
     this.personal,
     this.jobTitleAssignment,
+    this.gradeAssignment,
   });
   final String id, employeeNo, status, hireDate;
   final int version;
   final String? branchId, organizationUnitId;
   final Map<String, dynamic>? personal;
   final JobTitleAssignment? jobTitleAssignment;
+  final GradeAssignment? gradeAssignment;
 
   factory EmployeeRecord.fromJson(Map<String, dynamic> row) => EmployeeRecord(
     id: row['id'] as String,
@@ -138,6 +140,11 @@ class EmployeeRecord {
         ? null
         : JobTitleAssignment.fromJson(
             Map<String, dynamic>.from(row['job_title_assignment'] as Map),
+          ),
+    gradeAssignment: row['grade_assignment'] == null
+        ? null
+        : GradeAssignment.fromJson(
+            Map<String, dynamic>.from(row['grade_assignment'] as Map),
           ),
   );
 }
@@ -179,6 +186,73 @@ typedef JobTitleDirectoryResult = ({
   List<JobTitleRecord> items,
   bool canManage,
 });
+
+class GradeRecord {
+  const GradeRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory GradeRecord.fromJson(Map<String, dynamic> row) => GradeRecord(
+    id: row['id'] as String,
+    companyId: row['company_id'] as String,
+    code: row['code'] as String,
+    names: {
+      for (final lang in ['ar', 'en', 'fr'])
+        if (row['name_$lang'] is String &&
+            (row['name_$lang'] as String).isNotEmpty)
+          lang: row['name_$lang'] as String,
+    },
+    version: row['version'] as int,
+    archived: row['archived'] as bool? ?? false,
+  );
+}
+
+typedef GradeDirectoryResult = ({List<GradeRecord> items, bool canManage});
+
+class GradeAssignment {
+  const GradeAssignment({
+    required this.gradeId,
+    required this.effectiveFrom,
+    this.createdAt,
+    required this.employeeVersion,
+    required this.code,
+    required this.names,
+  });
+
+  final String gradeId, effectiveFrom, code;
+  final String? createdAt;
+  final int employeeVersion;
+  final Map<String, String> names;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory GradeAssignment.fromJson(Map<String, dynamic> row) =>
+      GradeAssignment(
+        gradeId: row['grade_id'] as String,
+        effectiveFrom: row['effective_from'] as String,
+        createdAt: row['created_at'] as String?,
+        employeeVersion: row['employee_version'] as int,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+      );
+}
 
 class JobTitleAssignment {
   const JobTitleAssignment({
@@ -1015,12 +1089,17 @@ class HostClient {
     Map<String, Object?> fields, {
     String? jobTitleId,
     String? jobTitleEffectiveFrom,
+    String? gradeId,
+    String? gradeEffectiveFrom,
   }) async {
     final bodyFields = <String, Object?>{
       ...fields,
       if (jobTitleId != null) 'job_title_id': jobTitleId,
       if (jobTitleEffectiveFrom != null)
         'job_title_effective_from': jobTitleEffectiveFrom,
+      if (gradeId != null) 'grade_id': gradeId,
+      if (gradeEffectiveFrom != null)
+        'grade_effective_from': gradeEffectiveFrom,
     };
     final body = await _request(
       'POST',
@@ -1042,12 +1121,17 @@ class HostClient {
     Map<String, Object?> fields, {
     String? jobTitleId,
     String? jobTitleEffectiveFrom,
+    String? gradeId,
+    String? gradeEffectiveFrom,
   }) async {
     final bodyFields = <String, Object?>{
       ...fields,
       if (jobTitleId != null) 'job_title_id': jobTitleId,
       if (jobTitleEffectiveFrom != null)
         'job_title_effective_from': jobTitleEffectiveFrom,
+      if (gradeId != null) 'grade_id': gradeId,
+      if (gradeEffectiveFrom != null)
+        'grade_effective_from': gradeEffectiveFrom,
     };
     final body = await _request(
       'PUT',
@@ -1090,6 +1174,35 @@ class HostClient {
     );
     return (body['assignments'] as List)
         .map((row) => JobTitleAssignment.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<GradeDirectoryResult> grades(String token, String company) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/grades',
+      token: token,
+    );
+    return (
+      items: (body['grades'] as List)
+          .map((row) => GradeRecord.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<List<GradeAssignment>> employeeGrades(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/grades',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => GradeAssignment.fromJson(row as Map<String, dynamic>))
         .toList();
   }
 

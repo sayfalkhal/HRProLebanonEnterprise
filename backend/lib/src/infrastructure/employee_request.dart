@@ -61,6 +61,8 @@ final class EmployeeRequest {
           personal: input.personal,
           jobTitle: input.jobTitle,
           jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
+          grade: input.grade,
+          gradeEffectiveFrom: input.gradeEffectiveFrom,
         );
         jsonReply(request.response, 201, {'employee': record});
         return true;
@@ -86,6 +88,8 @@ final class EmployeeRequest {
           personal: input.personal,
           jobTitle: input.jobTitle,
           jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
+          grade: input.grade,
+          gradeEffectiveFrom: input.gradeEffectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -186,6 +190,8 @@ final class EmployeeRequest {
       String? organizationUnit,
       String? jobTitle,
       String? jobTitleEffectiveFrom,
+      String? grade,
+      String? gradeEffectiveFrom,
       Map<String, dynamic> personal,
     })
   >
@@ -235,6 +241,24 @@ final class EmployeeRequest {
       throw const FormatException(
         'A job title is required with an effective date',
       );
+    }
+    final grade = optionalId('grade_id');
+    final rawGradeDate = data['grade_effective_from'];
+    String? gradeEffectiveFrom;
+    if (rawGradeDate != null && rawGradeDate != '') {
+      if (rawGradeDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawGradeDate)) {
+        throw const FormatException('Invalid grade effective date');
+      }
+      final parsedGradeDate = DateTime.tryParse(rawGradeDate);
+      if (parsedGradeDate == null ||
+          parsedGradeDate.toIso8601String().substring(0, 10) != rawGradeDate) {
+        throw const FormatException('Invalid grade effective date');
+      }
+      gradeEffectiveFrom = rawGradeDate;
+    }
+    if (grade == null && gradeEffectiveFrom != null) {
+      throw const FormatException('A grade is required with an effective date');
     }
     final parsedDate = DateTime.tryParse(hireDate);
     if (parsedDate == null ||
@@ -482,6 +506,8 @@ final class EmployeeRequest {
       organizationUnit: optionalId('organization_unit_id'),
       jobTitle: jobTitle,
       jobTitleEffectiveFrom: jobTitleEffectiveFrom,
+      grade: grade,
+      gradeEffectiveFrom: gradeEffectiveFrom,
       personal: personal,
     );
   }
