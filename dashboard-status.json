@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T22:07:01Z",
+  "updatedAt": "2026-12-02T22:07:43Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only security/test matrix for attendance slice 4; wait for W1 contract before writing tests",
-      "updatedAt": "2026-12-02T22:04:49Z"
+      "task": "Attendance security/test matrix complete; waiting on W1 scope contract; no tests run",
+      "updatedAt": "2026-12-02T22:07:43Z"
     }
   ],
   "items": [
@@ -650,8 +650,8 @@
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-QA",
-      "status": "in_progress",
-      "name": "Read-only attendance QA/security test matrix; wait for W1 contract; no tests run",
+      "status": "code_ready",
+      "name": "Read-only attendance security/test matrix posted on Issue #23; awaits W1 contract; no tests run",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23"
     }
@@ -945,6 +945,10 @@
     {
       "at": "2026-12-02T22:07:01Z",
       "message": "أكد المالك إلغاء شرط إعداد GitHub ruleset وأكد توفر Luna 6 High؛ أُبلغ الفريق واستمر العمل بعقد الحضور. لا اختبار أو تجهيز لبيئة الاختبارات."
+    },
+    {
+      "at": "2026-12-02T22:07:43Z",
+      "message": "W3 أكمل مصفوفة أمن واختبارات الحضور ونشرها للمراجعة على Issue #23؛ تتضمن نطاق الأجهزة والدفعات المختلطة والتقارير والمراجعات. ينتظر W1 عقد النطاق؛ لم تُعدّل الاختبارات أو تُشغّل."
     }
   ]
-}
+}\n
