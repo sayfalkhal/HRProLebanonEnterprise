@@ -49,21 +49,39 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _create() async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
     if (directory == null) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    late final JobTitleDirectoryResult titles;
+    try {
+      titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+      titles = (items: const [], canManage: false);
+    }
+    if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeForm(
         branches: directory.branches,
         organizationUnits: directory.organizationUnits,
+        jobTitles: titles.items,
+        canManageJobTitles: titles.canManage,
       ),
     );
     if (fields == null || !mounted) return;
-    final token = ref.read(sessionProvider);
-    if (token == null) return;
+    final titleId = fields.remove('_job_title_id') as String?;
+    final titleEffectiveFrom =
+        fields.remove('_job_title_effective_from') as String?;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(hostProvider)
-          .createEmployee(token, widget.company.id, newOperationId(), fields);
+      await ref.read(hostProvider).createEmployee(
+            token,
+            widget.company.id,
+            newOperationId(),
+            fields,
+            jobTitleId: titleId,
+            jobTitleEffectiveFrom: titleEffectiveFrom,
+          );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
@@ -91,27 +109,49 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _editEmployee(EmployeeRecord employee) async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
     if (directory == null) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    late final JobTitleDirectoryResult titles;
+    var assignments = <JobTitleAssignment>[];
+    try {
+      titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+      titles = (items: const [], canManage: false);
+    }
+    try {
+      assignments = await ref
+          .read(hostProvider)
+          .employeeJobTitleAssignments(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+    }
+    if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeForm(
         employee: employee,
         branches: directory.branches,
         organizationUnits: directory.organizationUnits,
+        jobTitles: titles.items,
+        canManageJobTitles: titles.canManage,
+        jobTitleAssignments: assignments,
       ),
     );
     if (fields == null || !mounted) return;
-    final token = ref.read(sessionProvider);
-    if (token == null) return;
+    final titleId = fields.remove('_job_title_id') as String?;
+    final titleEffectiveFrom =
+        fields.remove('_job_title_effective_from') as String?;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(hostProvider)
-          .updateEmployee(
+      await ref.read(hostProvider).updateEmployee(
             token,
             widget.company.id,
             employee,
             newOperationId(),
             fields,
+            jobTitleId: titleId,
+            jobTitleEffectiveFrom: titleEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
@@ -135,6 +175,21 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _showJobTitleError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل المسميات الوظيفية.',
+            'Could not load the job title catalogue.',
+            'Impossible de charger le catalogue des postes.',
+          );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _changeStatus(EmployeeRecord employee, String status) async {
@@ -1727,10 +1782,16 @@ class _EmployeeForm extends StatefulWidget {
     this.employee,
     this.branches = const [],
     this.organizationUnits = const [],
+    this.jobTitles = const [],
+    this.canManageJobTitles = false,
+    this.jobTitleAssignments = const [],
   });
   final EmployeeRecord? employee;
   final List<BranchRecord> branches;
   final List<OrganizationUnit> organizationUnits;
+  final List<JobTitleRecord> jobTitles;
+  final bool canManageJobTitles;
+  final List<JobTitleAssignment> jobTitleAssignments;
   @override
   State<_EmployeeForm> createState() => _EmployeeFormState();
 }
@@ -2032,6 +2093,9 @@ class _EmployeeFormState extends State<_EmployeeForm> {
   String? _organizationUnitId;
   String _employmentType = '';
   String _attendanceMethod = 'not_tracked';
+  String? _jobTitleId;
+  late DateTime _jobTitleEffectiveFrom;
+  bool _jobTitleDateEdited = false;
 
   @override
   void initState() {
@@ -2043,6 +2107,18 @@ class _EmployeeFormState extends State<_EmployeeForm> {
       _hireDate = DateTime.parse(employee.hireDate);
       _branchId = employee.branchId;
       _organizationUnitId = employee.organizationUnitId;
+      final assignedTitleId = employee.jobTitleAssignment?.jobTitleId;
+      _jobTitleId = widget.jobTitles.any(
+        (title) => title.id == assignedTitleId && !title.archived,
+      )
+          ? assignedTitleId
+          : null;
+      _jobTitleEffectiveFrom = DateTime.tryParse(
+            employee.jobTitleAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
+    } else {
+      _jobTitleEffectiveFrom = _hireDate;
     }
     if (personal != null) {
       _nameAr.text = personal['name_ar'] as String? ?? '';
@@ -2230,7 +2306,27 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           _birthDate = picked;
         } else {
           _hireDate = picked;
+          if (widget.employee == null && !_jobTitleDateEdited) {
+            _jobTitleEffectiveFrom = picked;
+          }
         }
+      });
+    }
+  }
+
+  String _jobTitleDate(DateTime value) => _date(value);
+
+  Future<void> _pickJobTitleEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _jobTitleEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _jobTitleEffectiveFrom = picked;
+        _jobTitleDateEdited = true;
       });
     }
   }
@@ -2463,6 +2559,115 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                     ),
                   ),
                 ),
+                if (_jobTitle.text.trim().isNotEmpty &&
+                    widget.employee?.jobTitleAssignment == null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 4, bottom: 8),
+                    child: Text(
+                      _t(
+                        context,
+                        'المسمّى القديم محفوظ كما هو حتى يتم تعيين مسمّى مُدار.',
+                        'Legacy title is retained until a managed title is assigned.',
+                        'L’ancien intitulé est conservé jusqu’à l’attribution d’un poste géré.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (widget.canManageJobTitles) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-job-title'),
+                    initialValue: _jobTitleId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'المسمّى الوظيفي المُدار',
+                        'Managed job title',
+                        'Poste géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final title in widget.jobTitles.where(
+                        (title) => !title.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: title.id,
+                          child: Text('${title.name(locale)} · ${title.code}'),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current = widget.employee?.jobTitleAssignment;
+                        _jobTitleEffectiveFrom = next == current?.jobTitleId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _jobTitleDateEdited = false;
+                      }
+                      _jobTitleId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey('employee-job-title-effective-date'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان المسمّى المُدار',
+                        'Managed title effective date',
+                        'Date d’effet du poste géré',
+                      ),
+                    ),
+                    subtitle: Text(_jobTitleDate(_jobTitleEffectiveFrom)),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickJobTitleEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.jobTitleAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل المسميات المُدارة',
+                            'Managed title history',
+                            'Historique des postes gérés',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment in widget.jobTitleAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
                 DropdownButtonFormField<String>(
                   key: const ValueKey('employee-employment-type'),
                   initialValue: _employmentType,
@@ -3654,6 +3859,16 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(context, <String, Object?>{
+              if (_jobTitleId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.jobTitleAssignment?.jobTitleId !=
+                          _jobTitleId ||
+                      widget.employee!.jobTitleAssignment?.effectiveFrom !=
+                          _jobTitleDate(_jobTitleEffectiveFrom))) ...{
+                '_job_title_id': _jobTitleId,
+                '_job_title_effective_from':
+                    _jobTitleDate(_jobTitleEffectiveFrom),
+              },
               'employee_no': _number.text.trim().isEmpty
                   ? widget.employee?.employeeNo
                   : _number.text.trim().toUpperCase(),
