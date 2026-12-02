@@ -14292,6 +14292,57 @@ void main() {
             expect(scoped.single[4], isFalse);
             expect(scoped.single[5], isFalse);
 
+            final targetLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'branch_target_$suffix',
+                'password': secret,
+              },
+            );
+            expect(targetLogin.status, 201);
+            final targetToken = targetLogin.body['token'] as String;
+            expect(
+              (await call(
+                'GET',
+                assignmentsPath,
+                token: targetToken,
+              )).status,
+              403,
+            );
+            expect(
+              (await call(
+                'PUT',
+                memberPath,
+                token: targetToken,
+                body: {'roles': ['test_approver', 'test_reader']},
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49300000-0000-4000-a000-000000000009',
+                },
+              )).status,
+              403,
+            );
+            final hiddenAssignment = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'member': target,
+                },
+              );
+            });
+            expect(hiddenAssignment.single[0], 0);
+
             await owner.execute(
               Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage'"),
               parameters: {'company': company},
@@ -14386,6 +14437,10 @@ void main() {
               await tx.execute(
                 Sql.named("DELETE FROM hr.operation_receipt WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid) AND operation_id::text LIKE '49300000-%'"),
                 parameters: {'company': company, 'actor': id},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.session WHERE user_id=CAST(@member AS uuid)'),
+                parameters: {'member': target},
               );
               await tx.execute(
                 Sql.named('DELETE FROM hr.membership WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
