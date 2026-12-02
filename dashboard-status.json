@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:22:46Z",
+  "updatedAt": "2026-12-02T23:27:10Z",
   "currentPhase": 2,
   "currentSubphase": "F07",
   "currentBatch": "B008",
-  "summary": "PR #56 open with F07 company-only and sensitive-receipt tests; static review active; F02/F03 audits resumed; tests NOT RUN",
+  "summary": "W1 archive guard and W2 branch-scoped organization UI are underway; F03 cross-branch transfer awaits Issue #57; W3 expanding PR #56 coverage; tests NOT RUN",
   "next": "Review W3 F07/company-only and receipt-replay tests; complete F02/F03 backend and desktop audits; assign only concrete gaps",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review of PR #56 and F02/F03 audit handoff; batch/B008 only; tests NOT RUN",
-      "updatedAt": "2026-12-02T23:22:46Z"
+      "task": "Review archive/UI fixes and PR #56; F03 transfer decision tracked in Issue #57; batch/B008 only",
+      "updatedAt": "2026-12-02T23:27:10Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only backend/API/RLS/schema audit for F02 company/branch and F03 organization integrity under Issue #55",
-      "updatedAt": "2026-12-02T23:22:46Z"
+      "task": "Implement migration 095 archive guard for active employees on branches/units; no checks or test setup",
+      "updatedAt": "2026-12-02T23:27:10Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only desktop/API inventory for F02 company/branch and F03 organization flows under Issue #55",
-      "updatedAt": "2026-12-02T23:22:46Z"
+      "task": "Implement read-only branch-scoped organization.read entry point with widget coverage; NOT RUN",
+      "updatedAt": "2026-12-02T23:27:10Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Static review of PR #56 company-only/replay/widget test coverage; no checks or test setup; NOT RUN",
-      "updatedAt": "2026-12-02T23:22:46Z"
+      "task": "Expand PR #56 branch-denial and manager-regression coverage for payroll policy read/write routes; NOT RUN",
+      "updatedAt": "2026-12-02T23:27:10Z"
     }
   ],
   "items": [
@@ -85,13 +85,13 @@
       "id": "F02",
       "name": "الشركات والفروع",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F03",
       "name": "الهيكل التنظيمي",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F04",
@@ -700,7 +700,7 @@
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
       "status": "in_progress",
-      "name": "PR #56 open with company-only boundary and revoked-sensitive create/update replay coverage; tests NOT RUN",
+      "name": "PR #56 open; W3 adding remaining payroll policy branch-denial and manager-regression cases; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
     },
@@ -742,21 +742,21 @@
     {
       "id": "P2-F02-F03-AUDIT",
       "status": "in_progress",
-      "name": "Read-only backend and desktop audit for F02 company/branch integrity and F03 organization tree/transfer",
+      "name": "Static audits complete; W1 archive guard and W2 branch-scoped organization.read UI fixes underway; F03 transfer decision pending Issue #57",
       "worker": "M/W1/W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     },
     {
       "id": "P2-W1-F02-F03-BACKEND-AUDIT",
-      "status": "in_progress",
-      "name": "Backend/API/RLS/schema inventory for F02/F03 acceptance; no edits or checks",
+      "status": "done",
+      "name": "Backend F02/F03 audit complete; archive guard implementation now tracked separately; cross-branch transfer awaits Issue #57",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     },
     {
       "id": "P2-W2-F02-F03-DESKTOP-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only desktop/API inventory for F02/F03 company, branch and organization flows",
+      "status": "done",
+      "name": "Desktop F02/F03 audit complete; branch-scoped organization.read entry point fix now tracked separately",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
     },
@@ -766,9 +766,32 @@
       "name": "Static review of PR #56; no tests/build/analyze/format or test setup",
       "worker": "M/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56"
+    },
+    {
+      "id": "P2-W1-F02-ARCHIVE-GUARD",
+      "status": "in_progress",
+      "name": "Migration 095 prevents archiving branches/units with active employees; tests to be written separately and NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "P2-W2-F03-ORG-READ-UI",
+      "status": "in_progress",
+      "name": "Read-only organization entry point for branch-scoped organization.read; widget coverage written NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "P2-F03-CROSS-BRANCH-TRANSFER",
+      "status": "blocked",
+      "name": "Cross-branch organization-unit transfer behavior awaits owner decision; see Issue #57",
+      "worker": "M/W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/57"
     }
   ],
-  "blockers": [],
+  "blockers": [
+    "F03 cross-branch organization-unit transfer policy awaits owner decision in Issue #57; only this transfer behavior and its dependent coverage are blocked."
+  ],
   "events": [
     {
       "at": "2026-12-02T23:15:08Z",
@@ -1117,6 +1140,10 @@
     {
       "at": "2026-12-02T23:22:46Z",
       "message": "المالك ألغى شرط ruleset وأكد Luna 6 High. PR #56 مفتوح لمراجعة ساكنة لتغطية F07؛ W1/W2 استأنفا تدقيق F02/F03 على #55. الاختبارات وتجهيزها ما زالت ممنوعة؛ الحالات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T23:27:10Z",
+      "message": "أكمل W1/W2 تدقيق F02/F03: بدأ W1 حارس أرشفة الموظفين النشطين وW2 إصلاح مدخل organization.read للفرع. أُنشئ #57 لقرار سياسة نقل الوحدات عبر الفروع؛ المهمة وحدها بانتظار المالك. W3 يوسّع تغطية PR #56؛ كل الاختبارات NOT RUN."
     }
   ]
 }
