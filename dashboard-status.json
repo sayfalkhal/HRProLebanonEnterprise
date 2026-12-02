@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T19:32:48Z",
+  "updatedAt": "2026-12-02T19:34:01Z",
   "currentPhase": 2,
   "currentSubphase": "F04",
-  "currentBatch": "B002",
-  "summary": "بدء استكمال الوظائف الحالية؛ بدأ تنفيذ الجزء الأول من F04",
-  "next": "إنجاز واجهة المسميات بعد تثبيت عقد API؛ متابعة بقية مراحل المرحلة الثانية",
+  "currentBatch": "B003",
+  "summary": "المرحلة الثانية مستمرة؛ جزء المسميات من F04 مدمج في development",
+  "next": "إكمال إدارة الدرجات وسجلها ضمن F04؛ ثم متابعة بقية عناصر المرحلة الثانية",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "تنسيق B002 ومراجعة التسليمات",
-      "updatedAt": "2026-12-02T19:10:00Z"
+      "task": "مراجعة B002 وتنسيق B003",
+      "updatedAt": "2026-12-02T19:34:01Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T19:31:50Z"
+      "status": "active",
+      "task": "تنفيذ B003: استكمال جزء الدرجات من F04",
+      "updatedAt": "2026-12-02T19:34:01Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T19:31:50Z"
+      "status": "active",
+      "task": "تنفيذ B003: استكمال جزء الدرجات من F04",
+      "updatedAt": "2026-12-02T19:34:01Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "سلّم التغييرات؛ مراجعة المدير جارية، الاختبارات NOT RUN",
-      "updatedAt": "2026-12-02T19:31:50Z"
+      "status": "active",
+      "task": "تنفيذ B003: استكمال جزء الدرجات من F04",
+      "updatedAt": "2026-12-02T19:34:01Z"
     }
   ],
   "items": [
@@ -475,38 +475,45 @@
   "tasks": [
     {
       "id": "B002-W1-F04",
-      "status": "in_progress",
-      "name": "Backend F04 مدمج في batch/B002؛ مراجعة التكامل مستمرة",
+      "status": "code_ready",
+      "name": "كتالوج المسميات وربط تاريخي ذرّي مع الموظف؛ tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/9"
     },
     {
       "id": "B002-W2-F04",
-      "status": "in_progress",
-      "name": "واجهة F04 مدمجة في batch/B002؛ مراجعة التكامل مستمرة",
+      "status": "code_ready",
+      "name": "واجهة اختيار المسميات وسجلها؛ tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/10"
     },
     {
       "id": "B002-W3-F04",
-      "status": "in_progress",
-      "name": "اختبارات عقد المسميات والتاريخ؛ NOT RUN",
+      "status": "code_ready",
+      "name": "اختبارات تكامل وواجهة مكتوبة؛ NOT RUN، ومنح دور التشغيل",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
     },
     {
-      "id": "B002-W3-F04-GRANTS",
+      "id": "B003-W1-F04-GRADES",
       "status": "in_progress",
-      "name": "إضافة منح دور التشغيل لجداول المسميات والتاريخ",
-      "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
+      "name": "كتالوج الدرجات وربط تاريخي بالموظف",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/13"
     },
     {
-      "id": "B002-W3-F04-TESTS",
-      "status": "in_progress",
-      "name": "اختبارات تكامل وواجهة F04؛ NOT RUN",
+      "id": "B003-W2-F04-GRADES",
+      "status": "ready",
+      "name": "واجهة الدرجات بعد عقد API",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/13"
+    },
+    {
+      "id": "B003-W3-F04-GRADES",
+      "status": "ready",
+      "name": "اختبارات الدرجات؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/11"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/13"
     }
   ],
   "blockers": [],
@@ -566,6 +573,10 @@
     {
       "at": "2026-12-02T19:32:48Z",
       "message": "راجع المدير PR #10 ودمجه إلى batch/B002 عند 5d84bb1. هذا دمج تجميعي غير معتمد وظيفياً؛ الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-02T19:34:01Z",
+      "message": "دُمج PR #11 إلى batch عند b865a44 ثم دُمج PR الدفعة #12 إلى development عند efccb2b. F04 جزء المسميات code-ready مع اختبارات مكتوبة غير مشغّلة، والدرجات لا تزال مفتوحة. بدأت B003 Issue #13."
     }
   ]
 }
