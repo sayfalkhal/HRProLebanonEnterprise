@@ -472,6 +472,111 @@ void main() {
       );
 
       test(
+        'runtime audit events reject mutation and mismatched actor or company inserts',
+        () async {
+          final companyB = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final inserted = await runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            return tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'test.audit_immutability_guard')
+                RETURNING id
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+          });
+          final eventId = inserted.single.first as int;
+
+          Future<void> expectAuditPermissionDenied(
+            Future<void> Function() attempt,
+          ) async {
+            await expectLater(
+              attempt(),
+              throwsA(
+                isA<ServerException>().having(
+                  (error) => error.code,
+                  'code',
+                  '42501',
+                ),
+              ),
+            );
+          }
+
+          Future<void> withActor(
+            Future<void> Function(dynamic tx) action,
+          ) => runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            await action(tx);
+          });
+
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                UPDATE hr.audit_event SET action='test.audit_mutated'
+                WHERE id=@event
+              '''),
+              parameters: {'event': eventId},
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('DELETE FROM hr.audit_event WHERE id=@event'),
+              parameters: {'event': eventId},
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@spoofed AS uuid),
+                  'test.audit_spoofed_actor')
+              '''),
+              parameters: {
+                'company': firstId,
+                'spoofed': approverId,
+              },
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'test.audit_nonmember_company')
+              '''),
+              parameters: {'company': companyB, 'actor': id},
+            );
+          }));
+
+          final unchanged = await owner.execute(
+            Sql.named('''
+              SELECT action FROM hr.audit_event
+              WHERE id=@event AND company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+            '''),
+            parameters: {
+              'event': eventId,
+              'company': firstId,
+              'actor': id,
+            },
+          );
+          expect(unchanged.map((row) => row[0]), [
+            'test.audit_immutability_guard',
+          ]);
+        },
+      );
+
+      test(
         'authenticated company list is scoped and logout invalidates session',
         () async {
           expect((await call('GET', '/healthz')).status, 200);
