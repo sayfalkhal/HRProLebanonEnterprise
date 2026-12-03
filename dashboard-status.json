@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:35:00Z",
+  "updatedAt": "2026-12-03T02:36:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@ec35a98ba18a3a8a3faac9813ec04e46b16fcf5d",
-  "summary": "RESUMED after owner instruction. Owner-approved decisions #57/#66/#69/#77/#78 are now recorded and linked to implementation issues; #67 option 2 remains active. B008@ec35a98 includes reviewed L01, T01 and L07 work, tests NOT RUN. Programming readiness: 7/66 (10.6%); functional acceptance: 0/66. Test gate locked.",
-  "next": "Review W1 API/transaction contract in #94 before W2 #96 and W3 #95 proceed. W2 continues independent attendance UI task #97; W3 has test plan #98. Queue approved F03/L01/T01 work in #100–#104. L04 final legal retention schedule remains deferred in #103.",
+  "summary": "RESUMED after owner instruction. Decisions #57/#66/#69/#77/#78 are recorded and linked to implementation issues; #67 option 2 remains active. B008@ec35a98 contains reviewed L01, T01 and L07 work, tests NOT RUN. W1 works #94, W2 works #97, W3 test plans #95/#98 await contracts/handoff. F21 punch pagination follow-ups are queued in #107/#105/#106. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review W1 L07 contract #94 and W2 attendance UI #97. W3 plans are posted for #95/#98. Then sequence the queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -990,6 +990,27 @@
       "name": "Owner approved versioned keys, legacy decode, resumable rotation and recovery design #101",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/101"
+    },
+    {
+      "id": "P3-W1-F21-PUNCH-PAGING",
+      "status": "ready",
+      "name": "Bounded GET /punches paging/overflow contract after #94; reconcile approved #23 branch scope before implementation",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107"
+    },
+    {
+      "id": "P3-W2-F21-PUNCH-PAGING",
+      "status": "ready",
+      "name": "Desktop punch-history paging after W1 contract and #97 handoff",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/105"
+    },
+    {
+      "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
+      "status": "ready",
+      "name": "API pagination tests after W1 contract review; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/106"
     }
   ],
   "blockers": [
@@ -1403,6 +1424,10 @@
     {
       "at": "2026-12-03T02:35:00Z",
       "message": "استؤنف العمل بأمر المالك بعد التوقف. تبيّن أن قرارات المالك #57/#66/#69/#77/#78 منشورة أثناء التوقف؛ أُغلقت طلبات القرار وربطت بمهام التنفيذ #100–#104. قرار L07 #67 option 2 ما زال نافذاً في #94–#96. لا اختبارات أو فحوص؛ بوابة الاختبار مقفلة. فحص العمل المحلي وجد كل worktrees نظيفة، وB008 عند ec35a98؛ main/development دون تغيير."
+    },
+    {
+      "at": "2026-12-03T02:36:00Z",
+      "message": "بعد استئناف الهدف، اكتمل جرد F21 للقراءة فقط في #90/#92. فتح W1/W2/W3 مهاماً تالية مستقلة لترقيم سجل الحضور (#107/#105/#106) بعد مراجعة العقد ونطاق F07، من دون تعديل النطاق أو تشغيل فحوص. تبقى L07 contract #94 وF21 UI #97 العملين الجاريين."
     }
   ]
 }
