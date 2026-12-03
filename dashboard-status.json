@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:31:11Z",
+  "updatedAt": "2026-12-03T03:32:20Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@4d73decfca1c7dce6bbb44d6a095fb4bd0be6618",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "Read-only UI prep #100/#104 complete; await reviewed backend contracts",
-      "updatedAt": "2026-12-03T03:18:00Z"
+      "status": "active",
+      "task": "Read-only prep for #105 F21 desktop paging while awaiting reviewed #107 backend contract; no source edits",
+      "updatedAt": "2026-12-03T03:32:20Z"
     },
     {
       "id": "W3",
@@ -1509,6 +1509,10 @@
     {
       "at": "2026-12-03T03:31:11Z",
       "message": "مراجعة المدير الساكنة لـ#94 اكتملت؛ دُمج PR #114 إلى batch/B008 عند 4d73dec. أُسند إلى W3 اختبار التزامن المؤجل #95 باستخدام أقفال ومزامنة حتمية بلا test hook، وإلى W1 تنفيذ التنقيح المعتمد #102/#77 بإضافة migration جديدة. W2 يبقى منتظراً عقود #100/#104. main وdevelopment بلا تغيير؛ الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T03:32:20Z",
+      "message": "أعيد تكليف W2 بتحضير قراءة فقط لمهمة ترقيم سجل الحضور #105 أثناء انتظار عقد W1 #107؛ لا تعديلات مصدر أو اختبارات قبل مراجعة العقد. أشير إلى أن وصف #105 يخلط بين رقم واجهة المكتب ورقم عقد backend #107."
     }
   ]
 }
