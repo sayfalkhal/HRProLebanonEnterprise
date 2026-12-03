@@ -13,6 +13,8 @@ final class EmployeeContractExpiries {
   Future<Map<String, dynamic>> list({
     required String actor,
     required String company,
+    int limit = 100,
+    int offset = 0,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
     final permission = await tx.execute(
@@ -44,23 +46,36 @@ final class EmployeeContractExpiries {
             + CAST(@days AS integer)
           AND e.archived_at IS NULL
         ORDER BY c.ends_on,e.employee_no,c.id
-        LIMIT 500
+        LIMIT @fetch_limit OFFSET @offset
       '''),
-      parameters: {'company': company, 'days': noticeDays},
+      parameters: {
+        'company': company,
+        'days': noticeDays,
+        'fetch_limit': limit + 1,
+        'offset': offset,
+      },
     );
+    final hasMore = rows.length > limit;
+    final pageRows = hasMore ? rows.take(limit) : rows;
+    final contracts = [
+      for (final row in pageRows)
+        {
+          'employee_id': row[0],
+          'employee_no': row[1],
+          'contract_id': row[2],
+          'contract_type': row[3],
+          'ends_on': row[4],
+          'days_remaining': row[5],
+        },
+    ];
     return {
       'notice_days': noticeDays,
-      'contracts': [
-        for (final row in rows)
-          {
-            'employee_id': row[0],
-            'employee_no': row[1],
-            'contract_id': row[2],
-            'contract_type': row[3],
-            'ends_on': row[4],
-            'days_remaining': row[5],
-          },
-      ],
+      'notice_days_visible': true,
+      'contracts': contracts,
+      'limit': limit,
+      'offset': offset,
+      'has_more': hasMore,
+      'next_offset': hasMore ? offset + contracts.length : null,
     };
   });
 
