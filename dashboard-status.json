@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:45:15Z",
+  "updatedAt": "2026-12-03T03:49:51Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@7ebb0dd03a90ac608558c3faf6ebf21425802f4d",
-  "summary": "B008@7ebb0dd includes reviewed L07 API/concurrency and T01 audit redaction; tests NOT RUN. W1 implements #104 backend; W2 fixes #96 replay handling then implements #104 desktop; W3 writes API coverage for the reviewed #104 keyset/branch-scope contract under #76. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
+  "currentBatch": "batch/B008@0e193b23af2d38bd533faa6db4357255e961c6e0",
+  "summary": "B008@0e193b includes reviewed L07 batch API, concurrency coverage, audit redaction, and replay-outcome desktop fix; tests NOT RUN. W1 and W2 are implementing the approved #104 branch-scoped expiry API and desktop UI in disjoint files. W3 updates #76 API pagination coverage to the approved cursor contract, then adds #117 UI replay tests. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #104 implementation contract/migration; coordinate W2 replay fix and W3 test follow-up",
-      "updatedAt": "2026-12-03T03:43:23Z"
+      "task": "Review W1 #104 API and W2 #104 desktop against approved contract; coordinate W3 #76/#117 coverage",
+      "updatedAt": "2026-12-03T03:49:51Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #104 backend alert page using approved session/gate/cursor contract",
-      "updatedAt": "2026-12-03T03:44:09Z"
+      "task": "Implement #104 branch-scoped expiry API, session gate and cursor; rebase on latest B008 before PR",
+      "updatedAt": "2026-12-03T03:49:51Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Finish #96 replayed-failure UI fix, then implement #104 desktop against approved contract",
-      "updatedAt": "2026-12-03T03:44:09Z"
+      "task": "Implement #104 branch-scoped contract expiry desktop UI per approved contract",
+      "updatedAt": "2026-12-03T03:49:51Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write #104 branch-scope/keyset/settings/session API tests under #76; test-only, NOT RUN",
-      "updatedAt": "2026-12-03T03:45:15Z"
+      "task": "Update #76 API pagination tests for cursor contract; then write #117 UI replay outcome coverage; NOT RUN",
+      "updatedAt": "2026-12-03T03:49:51Z"
     }
   ],
   "items": [
@@ -868,7 +868,7 @@
     {
       "id": "P2-W2-L01-EXPIRY-UI",
       "status": "in_progress",
-      "name": "Desktop paging PR #82 merged at 4749e14; dedicated widget coverage is being written, NOT RUN",
+      "name": "Implement branch-scoped expiry alerts desktop on reviewed #104 contract after PR #117 merge",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/82"
     },
@@ -1035,8 +1035,8 @@
     },
     {
       "id": "P2-W2-L07-REPLAY-OUTCOMES",
-      "status": "in_progress",
-      "name": "Fix replayed invalid/conflict row outcomes counted as success; production UI only, NOT RUN",
+      "status": "code_ready",
+      "name": "PR #117 replayed invalid/conflict row outcomes stay failed in desktop; merged to B008; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -1049,8 +1049,8 @@
     },
     {
       "id": "P2-W2-L01-EXPIRY-UI",
-      "status": "ready",
-      "name": "Implement desktop branch-scoped contract expiry alerts after completing #96 replay fix; based on reviewed #104 contract",
+      "status": "in_progress",
+      "name": "Implement branch-scoped expiry alerts desktop on reviewed #104 contract after PR #117 merge",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     }
@@ -1566,6 +1566,10 @@
     {
       "at": "2026-12-03T03:45:15Z",
       "message": "أُسند إلى W3 كتابة اختبارات API فقط لعقد #104 المعتمد تحت #76: نطاق الفروع، keyset cursor، عدم كشف notice_days/totals، إبطال cursor، وفحص الصلاحية لكل صفحة. لا تشغيل للاختبارات أو تجهيز."
+    },
+    {
+      "at": "2026-12-03T03:49:51Z",
+      "message": "دُمج PR #117 إلى B008 عند 0e193b بعد إصلاح constructor، فصارت نتائج replay الفاشلة تظهر كفشل. بدأ W2 واجهة #104 بالتوازي مع W1 backend وفق العقد المعتمد؛ W3 يبدل اختبارات #76 من offset إلى cursor ثم يكتب اختبارات واجهة #117. كل الاختبارات NOT RUN."
     }
   ]
 }
