@@ -3460,6 +3460,62 @@ void main() {
           expect(replayedDisciplinary.body, recordedDisciplinary.body);
           final disciplinaryId =
               recordedDisciplinary.body['record']['id'] as String;
+          const mismatchedDisciplinaryCloseOperation =
+              '45000000-0000-4000-a000-0000000000f0';
+          // Version 1 is current; version 2 is a valid but mismatched If-Match.
+          final mismatchedDisciplinaryClose = await call(
+            'PATCH',
+            '$disciplinaryPath/$disciplinaryId/status',
+            token: token,
+            body: {
+              'status': 'closed',
+              'note': 'Synthetic mismatched-version close attempt',
+            },
+            headers: {
+              'x-operation-id': mismatchedDisciplinaryCloseOperation,
+              'if-match': '2',
+            },
+          );
+          expect(mismatchedDisciplinaryClose.status, 409);
+          expect(mismatchedDisciplinaryClose.body, {
+            'error': 'employee_conflict',
+          });
+          final disciplinaryAfterMismatchedClose = await call(
+            'GET',
+            disciplinaryPath,
+            token: token,
+          );
+          expect(disciplinaryAfterMismatchedClose.status, 200);
+          final openAfterMismatchedClose =
+              disciplinaryAfterMismatchedClose.body['records'].single;
+          expect(openAfterMismatchedClose['status'], 'open');
+          expect(openAfterMismatchedClose['version'], 1);
+          final historyAfterMismatchedClose = await call(
+            'GET',
+            '$disciplinaryPath/$disciplinaryId/history',
+            token: token,
+          );
+          expect(historyAfterMismatchedClose.status, 200);
+          expect(
+            historyAfterMismatchedClose.body['history'].map(
+              (row) => row['action'],
+            ),
+            ['recorded'],
+          );
+          final mismatchedCloseReceipts = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': mismatchedDisciplinaryCloseOperation,
+            },
+          );
+          expect(mismatchedCloseReceipts.single.first, 0);
           final closedDisciplinary = await call(
             'PATCH',
             '$disciplinaryPath/$disciplinaryId/status',
