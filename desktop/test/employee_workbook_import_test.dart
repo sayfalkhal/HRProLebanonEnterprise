@@ -99,6 +99,18 @@ void main() {
         ),
       ),
     );
+    expect(
+      () => EmployeeWorkbookPreview.parse(
+        List<int>.filled(EmployeeWorkbookPreview.maxBytes, 0),
+      ),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          isNot('workbook_size'),
+        ),
+      ),
+    );
 
     final emptySheet = Excel.createExcel();
     expect(
@@ -298,5 +310,38 @@ void main() {
       'dependents_invalid',
       'hire_date_invalid',
     ]);
+  });
+
+  test('skips an interior blank row and preserves sparse source row numbers', () {
+    final workbook = Excel.createExcel();
+    final sheet = workbook[workbook.getDefaultSheet()!];
+    sheet.appendRow([
+      TextCellValue('name_ar'),
+      null,
+      TextCellValue('hire_date'),
+      null,
+      TextCellValue('employee_no'),
+    ]);
+    sheet.appendRow([
+      TextCellValue(''),
+      TextCellValue(''),
+      TextCellValue(''),
+      TextCellValue(''),
+      TextCellValue(''),
+    ]);
+    sheet.appendRow([
+      TextCellValue('موظف اصطناعي'),
+      null,
+      TextCellValue('2024-01-01'),
+      null,
+      TextCellValue('SPARSE-01'),
+    ]);
+
+    final preview = EmployeeWorkbookPreview.parse(workbook.save()!);
+    expect(preview.rows, hasLength(1));
+    expect(preview.rows.single.rowNumber, 3);
+    expect(preview.rows.single.isValid, isTrue);
+    expect(preview.rows.single.employeeNo, 'SPARSE-01');
+    expect(preview.rows.single.hireDate, '2024-01-01');
   });
 }
