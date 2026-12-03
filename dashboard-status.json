@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:01:55Z",
+  "updatedAt": "2026-12-03T07:03:54Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
-  "currentBatch": "batch/B008@2752393eb9ae18bd1cae384a78339a19b62c7b32",
-  "summary": "PR #143 nullable-branch UI fix and PR #142 desktop test source are statically reviewed and integrated into B008@2752393; tests remain NOT RUN. PR #141 backend is updated with active-membership and reserved-role guards and awaits M re-review. W1/W2 now inventory independent Phase 3 F23 backend/UI work; W3 writes F03 API tests. Code readiness remains 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
-  "next": "Re-review W1 PR #141, review W3 F03 API-test and W2 F23 inventory, then continue only approved independent slices. Promote the complete F03 correction integration to development after all source reviews; main remains unchanged. No tests/build/analyze/format/check/setup.",
+  "currentSubphase": "Phase 2 F03 archived employee organization-link correction; API/UI integrated, API tests pending",
+  "currentBatch": "batch/B008@f605a6602997e7714d40b320d911ab846c5cfe5b",
+  "summary": "PR #141 backend/migration 100, PR #143 nullable-branch UI fix and PR #142 desktop test source are statically reviewed and integrated into B008@f605a66. W3 is writing backend correction API tests; all tests remain NOT RUN. W1/W2 inventory independent Phase 3 F23 work. Code readiness stays 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
+  "next": "Review and merge W3 F03 API-test source into B008; complete static cross-layer review and then integrate the reviewed B008 correction feature into development. Keep main unchanged. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Re-review W1 PR #141 role/membership guards; track W3 F03 test source and W1/W2 F23 inventories",
-      "updatedAt": "2026-12-03T07:01:55Z"
+      "task": "Merged reviewed PR #141 backend/migration and PRs #143/#142 UI/test source into B008@f605a66; statically review W3 API tests and F23 inventories",
+      "updatedAt": "2026-12-03T07:03:54Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #141 ready for M re-review; parallel read-only Phase 3 F23 attendance correction backend inventory",
-      "updatedAt": "2026-12-03T07:01:55Z"
+      "task": "PR #141 backend/migration 100 merged to B008; read-only Phase 3 F23 attendance correction backend inventory",
+      "updatedAt": "2026-12-03T07:03:54Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #143 UI fix and #142 widget-test source merged to B008; read-only Phase 3 F23 attendance correction UI inventory",
-      "updatedAt": "2026-12-03T07:01:55Z"
+      "task": "PR #143 null-branch UI fix and #142 desktop widget-test source merged to B008; read-only Phase 3 F23 UI inventory",
+      "updatedAt": "2026-12-03T07:03:54Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F03 correction API tests from current B008@2752393; include null-branch and branch-mismatch cases; NOT RUN",
-      "updatedAt": "2026-12-03T07:01:55Z"
+      "task": "Write F03 correction API tests synced to B008@f605a66; eligibility, authorization, cursor, replay, privacy and rollback; NOT RUN",
+      "updatedAt": "2026-12-03T07:03:54Z"
     }
   ],
   "items": [
@@ -1189,15 +1189,15 @@
     },
     {
       "id": "P2-W1-F03-ARCHIVED-LINK-IMPLEMENTATION",
-      "status": "in_progress",
-      "name": "Implement migration 100, company authorization, minimal list/capability and atomic archived-link correction; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #141 backend/migration 100 statically reviewed and merged to B008; runtime/migration unverified, tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI",
       "status": "code_ready",
-      "name": "PR #139 capability-gated correction panel/client statically reviewed and merged into B008; backend integration pending",
+      "name": "PR #139 UI plus PR #143 nullable-branch fix statically reviewed and merged to B008; backend integration complete",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
@@ -1211,7 +1211,7 @@
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI-TESTS",
       "status": "code_ready",
-      "name": "PR #142 desktop correction panel widget tests statically reviewed and merged to B008; NOT RUN",
+      "name": "PR #142 desktop correction widget-test source statically reviewed and merged to B008; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/139"
     },
@@ -1239,8 +1239,8 @@
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "PR #141 is awaiting M re-review of the reserved correction-role DB invariant and helper/detail membership guard; W1 has synced its updated head to current B008.",
-    "F03 correction remains B008-only until backend and API-test sources pass static review; no worker is idle, with W1/W2 on independent F23 inventories and W3 on F03 API test source."
+    "F03 archived-link correction is integrated to B008 with API/UI/desktop test source; W3 API integration test source and final static cross-layer review remain. Tests stay NOT RUN and development/main have not received this incomplete slice.",
+    "No worker is waiting idle: W1/W2 read-only F23 backend/UI inventories and W3 F03 test source are active on independent files."
   ],
   "events": [
     {
@@ -1886,6 +1886,10 @@
     {
       "at": "2026-12-03T07:01:55Z",
       "message": "PR #143 nullable branch UI fix and PR #142 desktop widget-test source passed static review and merged into batch/B008 at 2752393eb9ae18bd1cae384a78339a19b62c7b32; tests NOT RUN. W1 updated PR #141 with active-membership/detail RLS and reserved-role guards for re-review. W1 and W2 now perform disjoint read-only Phase 3 F23 backend/UI inventories while W3 writes the F03 correction API tests. Code readiness 8/66, acceptance 0/66; development@e8d0a15 and main@a363987 remain unchanged."
+    },
+    {
+      "at": "2026-12-03T07:03:54Z",
+      "message": "PR #141 backend/API/migration 100 passed static review and merged to batch/B008 at f605a6602997e7714d40b320d911ab846c5cfe5b. It includes role/permission invariants, active membership checks, bounded HMAC cursor, atomic correction helper, narrow archived-branch trigger exception, and protected reason detail. PRs #143/#142 are also integrated. No tests/checks/build/analyze/format/setup. W3 is syncing correction API tests to f605a66; W1/W2 work on independent F23 inventories. development@e8d0a15 and main@a363987 remain unchanged; readiness 8/66 and acceptance 0/66."
     }
   ]
 }
