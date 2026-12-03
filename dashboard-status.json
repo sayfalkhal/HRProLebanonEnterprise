@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:36:29Z",
+  "updatedAt": "2026-12-03T07:36:51Z",
   "currentPhase": 3,
   "currentSubphase": "Phase 3 F23 cross-period backend implementation #159; F24 schedule history/UI follow-ups; F25 desktop inventory",
   "currentBatch": "batch/B008@d216e5dc4d146d91c856ee67205e7c8b3ed06815; development@253072a491b691f36a420a7404174dd818388f73",
@@ -54,8 +54,8 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement owner-approved F23 cross-period period-close guard in #159; attendance.dart only, no tests/checks",
-      "updatedAt": "2026-12-03T07:34:23Z"
+      "task": "Implement F23 cross-period close guard in #159 on isolated branch; rechecks original/current-effective/proposed timestamps under shared attendance lock; NOT RUN",
+      "updatedAt": "2026-12-03T07:36:51Z"
     },
     {
       "id": "W2",
@@ -1246,7 +1246,7 @@
     {
       "id": "P3-W1-F23-CROSS-PERIOD-CLOSE-BOUNDARY",
       "status": "in_progress",
-      "name": "Owner approved option 1 in #144; W1 implements raw/current-effective/proposed period protection under shared company lock",
+      "name": "W1 implementing period close/request/decision checks for original, current-effective, and proposed times under the shared lock",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/159"
     },
@@ -2018,6 +2018,10 @@
     {
       "at": "2026-12-03T07:36:29Z",
       "message": "W3 reports the F24 read-only editor widget-test source is drafted on an isolated branch. It covers disabled editor affordances and zero write submissions with synthetic GET data; W3 is syncing to latest B008@d216e5d and reviewing only source. No tests/checks/setup."
+    },
+    {
+      "at": "2026-12-03T07:36:51Z",
+      "message": "W1 verified current main/development/B008 refs and began F23 backend #159 on an isolated branch. Scope is attendance.dart only: close checks and request/decision revalidation for raw/current-effective/proposed times under the shared attendance lock. W1 will sync latest B008@d216e5d before PR. No tests/checks."
     }
   ]
 }
