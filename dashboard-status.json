@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:50:00Z",
+  "updatedAt": "2026-12-03T12:54:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -54,8 +54,8 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F26 backend, migration and authorized attendance/payroll/leave/schedule consumers under #311; schedule-conflict file was added in a narrow M addendum. Tests NOT RUN.",
-      "updatedAt": "2026-12-03T12:50:00Z"
+      "task": "Implement F26 backend, additive migration, attendance/payroll/leave/schedule consumers and least-privilege runtime grants under #311. Tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:54:00Z"
     },
     {
       "id": "W2",
@@ -2440,10 +2440,10 @@
     {
       "id": "P3-W1-F26-APPLICABILITY-IMPLEMENTATION",
       "status": "in_progress",
-      "name": "Implement approved F26 API, additive migration and attendance/payroll/leave/schedule-conflict consumers under #311; tests NOT RUN.",
+      "name": "Implement approved F26 API, migration, attendance/payroll/leave/schedule-conflict consumers and runtime SELECT/INSERT grants under #311; tests NOT RUN.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
-      "updatedAt": "2026-12-03T12:50:00Z"
+      "updatedAt": "2026-12-03T12:54:00Z"
     },
     {
       "id": "P3-W2-F26-APPLICABILITY-DESKTOP",
@@ -3581,6 +3581,10 @@
     {
       "at": "2026-12-03T12:50:00Z",
       "message": "W1 restored an out-of-scope `employee_work_schedules.dart` edit before it was authorized. M then approved a narrow #311 addendum for that file’s existing schedule-conflict holiday consumer only; W3 #320 received matching NOT RUN coverage scope. No unauthorized change was retained."
+    },
+    {
+      "at": "2026-12-03T12:54:00Z",
+      "message": "M added W1 ownership for `deploy/host/grant-runtime-role.sql`, limited to SELECT/INSERT on the two F26 tables and no UPDATE/DELETE. This preserves append-only runtime access under the approved #311 contract; tests remain NOT RUN."
     }
   ]
 }
