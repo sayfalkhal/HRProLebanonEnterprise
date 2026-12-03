@@ -105,6 +105,229 @@ BEGIN
 END
 $$;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_org_move_writer') THEN
+    CREATE ROLE hrpro_org_move_writer NOLOGIN BYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+  END IF;
+END
+$$;
+
+ALTER ROLE hrpro_org_move_writer NOLOGIN BYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT USAGE ON SCHEMA hr TO hrpro_org_move_writer;
+GRANT SELECT (id,company_id,branch_id,parent_id,kind,code,name_ar,name_en,name_fr,version,archived_at)
+  ON hr.organization_unit TO hrpro_org_move_writer;
+GRANT UPDATE (branch_id,parent_id,version)
+  ON hr.organization_unit TO hrpro_org_move_writer;
+GRANT SELECT (id,company_id,archived_at) ON hr.branch TO hrpro_org_move_writer;
+GRANT EXECUTE ON FUNCTION hr.actor_id(),hr.can_access(uuid,text),
+  hr.organization_subtree_has_current_assignments(uuid,uuid[])
+  TO hrpro_org_move_writer;
+GRANT CREATE ON SCHEMA hr TO hrpro_org_move_writer;
+
+CREATE FUNCTION hr.move_organization_subtree(
+  p_company_id uuid,
+  p_root_id uuid,
+  p_source_branch_id uuid,
+  p_destination_branch_id uuid,
+  p_parent_id uuid,
+  p_unit_ids uuid[],
+  p_versions integer[]
+) RETURNS TABLE(
+  id text,company_id text,branch_id text,parent_id text,kind text,
+  code text,name_ar text,name_en text,name_fr text,version integer,
+  archived boolean,depth integer,parent_code text,branch_code text
+)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+DECLARE
+  row_count integer;
+  tree_count integer;
+  branch_ids uuid[];
+  subtree_ids uuid[];
+  root_kind text;
+  parent_kind text;
+  has_cycle boolean;
+  too_deep boolean;
+BEGIN
+  SELECT count(DISTINCT item.id) INTO row_count
+  FROM unnest(p_unit_ids) AS item(id);
+  IF p_company_id IS NULL OR p_root_id IS NULL OR p_unit_ids IS NULL OR
+    p_versions IS NULL OR cardinality(p_unit_ids)<1 OR
+    cardinality(p_unit_ids)>10001 OR cardinality(p_unit_ids)<>cardinality(p_versions) OR
+    array_position(p_unit_ids,NULL) IS NOT NULL OR
+    array_position(p_versions,NULL) IS NOT NULL OR
+    row_count<>cardinality(p_unit_ids) OR
+    p_root_id<>ALL(p_unit_ids) OR
+    p_source_branch_id IS NOT DISTINCT FROM p_destination_branch_id OR
+    (p_parent_id IS NOT NULL AND p_parent_id=ANY(p_unit_ids)) THEN
+    RAISE EXCEPTION 'invalid organization subtree move' USING ERRCODE='P0409';
+  END IF;
+  IF hr.actor_id() IS NULL OR
+    NOT hr.can_access(p_company_id,'organization.manage') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='42501';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended(p_company_id::text||':organization_tree',0));
+
+  SELECT array_agg(scoped.id ORDER BY scoped.id) INTO branch_ids
+  FROM (SELECT DISTINCT branch_id AS id
+    FROM unnest(ARRAY[p_source_branch_id,p_destination_branch_id]) AS branch(branch_id)
+    WHERE branch_id IS NOT NULL) scoped;
+  IF branch_ids IS NOT NULL THEN
+    PERFORM b.id FROM hr.branch b
+    WHERE b.company_id=p_company_id AND b.id=ANY(branch_ids)
+    ORDER BY b.id FOR SHARE;
+    SELECT count(*) INTO row_count FROM hr.branch b
+    WHERE b.company_id=p_company_id AND b.id=ANY(branch_ids)
+      AND b.archived_at IS NULL;
+    IF row_count<>cardinality(branch_ids) THEN
+      RAISE EXCEPTION 'organization branch is unavailable' USING ERRCODE='P0409';
+    END IF;
+  END IF;
+
+  WITH RECURSIVE tree(id,depth,path,cycle) AS (
+    SELECT unit.id,0,ARRAY[unit.id]::uuid[],false
+    FROM hr.organization_unit unit
+    WHERE unit.company_id=p_company_id AND unit.id=p_root_id
+    UNION ALL
+    SELECT child.id,tree.depth+1,tree.path||child.id,child.id=ANY(tree.path)
+    FROM tree JOIN hr.organization_unit child
+      ON child.company_id=p_company_id AND child.parent_id=tree.id
+    WHERE NOT tree.cycle AND tree.depth<4
+  ), bounded AS (
+    SELECT id,depth,cycle FROM tree LIMIT 10002
+  )
+  SELECT array_agg(id ORDER BY id),count(*),COALESCE(bool_or(cycle),false),
+    COALESCE(bool_or(depth>3),false)
+  INTO subtree_ids,tree_count,has_cycle,too_deep FROM bounded;
+  IF tree_count<>cardinality(p_unit_ids) OR tree_count>10001 OR has_cycle OR
+    too_deep OR EXISTS(
+      SELECT 1 FROM unnest(p_unit_ids) AS requested(id)
+      WHERE NOT (requested.id=ANY(subtree_ids))
+    ) THEN
+    RAISE EXCEPTION 'organization subtree changed' USING ERRCODE='P0409';
+  END IF;
+
+  PERFORM unit.id FROM hr.organization_unit unit
+  WHERE unit.company_id=p_company_id AND unit.id=ANY(p_unit_ids)
+  ORDER BY unit.id FOR UPDATE;
+
+  WITH RECURSIVE tree(id,depth,path,cycle) AS (
+    SELECT unit.id,0,ARRAY[unit.id]::uuid[],false
+    FROM hr.organization_unit unit
+    WHERE unit.company_id=p_company_id AND unit.id=p_root_id
+    UNION ALL
+    SELECT child.id,tree.depth+1,tree.path||child.id,child.id=ANY(tree.path)
+    FROM tree JOIN hr.organization_unit child
+      ON child.company_id=p_company_id AND child.parent_id=tree.id
+    WHERE NOT tree.cycle AND tree.depth<4
+  ), bounded AS (
+    SELECT id,depth,cycle FROM tree LIMIT 10002
+  )
+  SELECT array_agg(id ORDER BY id),count(*),COALESCE(bool_or(cycle),false),
+    COALESCE(bool_or(depth>3),false)
+  INTO subtree_ids,tree_count,has_cycle,too_deep FROM bounded;
+  IF tree_count<>cardinality(p_unit_ids) OR tree_count>10001 OR has_cycle OR
+    too_deep OR EXISTS(
+      SELECT 1 FROM unnest(p_unit_ids) AS requested(id)
+      WHERE NOT (requested.id=ANY(subtree_ids))
+    ) THEN
+    RAISE EXCEPTION 'organization subtree changed' USING ERRCODE='P0409';
+  END IF;
+
+  SELECT count(*) INTO row_count FROM hr.organization_unit unit
+  WHERE unit.company_id=p_company_id AND unit.id=ANY(p_unit_ids);
+  IF row_count<>cardinality(p_unit_ids) OR EXISTS(
+    SELECT 1 FROM unnest(p_unit_ids,p_versions) AS expected(id,version)
+    LEFT JOIN hr.organization_unit unit
+      ON unit.company_id=p_company_id AND unit.id=expected.id
+    WHERE unit.id IS NULL OR unit.version<>expected.version OR
+      unit.branch_id IS DISTINCT FROM p_source_branch_id
+  ) THEN
+    RAISE EXCEPTION 'organization subtree changed' USING ERRCODE='P0409';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM unnest(p_unit_ids,p_versions) AS expected(id,version)
+    JOIN hr.organization_unit unit
+      ON unit.company_id=p_company_id AND unit.id=expected.id
+    WHERE unit.id=p_root_id AND
+      (unit.archived_at IS NOT NULL OR unit.version<>expected.version)
+  ) THEN
+    RAISE EXCEPTION 'organization root changed' USING ERRCODE='P0409';
+  END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM unnest(p_unit_ids,p_versions) AS expected(id,version)
+    JOIN hr.organization_unit unit
+      ON unit.company_id=p_company_id AND unit.id=expected.id
+    WHERE unit.id=p_root_id
+  ) THEN
+    RAISE EXCEPTION 'organization root changed' USING ERRCODE='P0409';
+  END IF;
+
+  IF p_parent_id IS NOT NULL THEN
+    SELECT unit.kind INTO parent_kind FROM hr.organization_unit unit
+    WHERE unit.company_id=p_company_id AND unit.id=p_parent_id
+      AND unit.branch_id IS NOT DISTINCT FROM p_destination_branch_id
+      AND unit.archived_at IS NULL
+    FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'invalid organization parent' USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  SELECT unit.kind INTO root_kind FROM hr.organization_unit unit
+  WHERE unit.company_id=p_company_id AND unit.id=p_root_id;
+  IF (p_parent_id IS NULL AND root_kind IN ('section','team')) OR
+    (p_parent_id IS NOT NULL AND NOT (
+      (root_kind='section' AND parent_kind='department') OR
+      (root_kind='team' AND parent_kind IN ('department','section')) OR
+      (root_kind='cost_center' AND parent_kind IN ('department','section','team'))
+    )) THEN
+    RAISE EXCEPTION 'invalid organization parent' USING ERRCODE='P0409';
+  END IF;
+
+  IF hr.organization_subtree_has_current_assignments(p_company_id,p_unit_ids) THEN
+    RAISE EXCEPTION 'organization subtree has current employee assignments'
+      USING ERRCODE='P0412';
+  END IF;
+
+  RETURN QUERY
+  WITH expected(id,version) AS (
+    SELECT * FROM unnest(p_unit_ids,p_versions)
+  )
+  UPDATE hr.organization_unit unit SET
+    branch_id=p_destination_branch_id,
+    parent_id=CASE WHEN unit.id=p_root_id THEN p_parent_id ELSE unit.parent_id END,
+    version=unit.version+1
+  FROM expected
+  WHERE unit.company_id=p_company_id AND unit.id=expected.id
+    AND unit.version=expected.version AND unit.branch_id IS NOT DISTINCT FROM p_source_branch_id
+  RETURNING unit.id::text,unit.company_id::text,unit.branch_id::text,
+    unit.parent_id::text,unit.kind,unit.code,unit.name_ar,unit.name_en,
+    unit.name_fr,unit.version,unit.archived_at IS NOT NULL AS archived,
+    0 AS depth,NULL::text AS parent_code,NULL::text AS branch_code;
+  GET DIAGNOSTICS row_count=ROW_COUNT;
+  IF row_count<>cardinality(p_unit_ids) THEN
+    RAISE EXCEPTION 'organization subtree changed' USING ERRCODE='P0409';
+  END IF;
+END
+$$;
+ALTER FUNCTION hr.move_organization_subtree(uuid,uuid,uuid,uuid,uuid,uuid[],integer[])
+  OWNER TO hrpro_org_move_writer;
+REVOKE CREATE ON SCHEMA hr FROM hrpro_org_move_writer;
+REVOKE ALL ON FUNCTION hr.move_organization_subtree(uuid,uuid,uuid,uuid,uuid,uuid[],integer[])
+  FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.move_organization_subtree(uuid,uuid,uuid,uuid,uuid,uuid[],integer[]) TO hrpro_api';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.move_organization_subtree(uuid,uuid,uuid,uuid,uuid,uuid[],integer[]) TO hr_dev_api';
+  END IF;
+END
+$$;
+
 CREATE FUNCTION hr.protect_organization_unit_current_employee_links()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
 BEGIN

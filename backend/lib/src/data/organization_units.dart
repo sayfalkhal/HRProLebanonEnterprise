@@ -9,10 +9,6 @@ final class OrganizationSubtreeTooLarge implements Exception {
   const OrganizationSubtreeTooLarge();
 }
 
-final class OrganizationSubtreeHasCurrentAssignments implements Exception {
-  const OrganizationSubtreeHasCurrentAssignments();
-}
-
 final class OrganizationUnits {
   OrganizationUnits(this.pool) : operations = IdempotentOperations(pool);
   final Pool<void> pool;
@@ -401,37 +397,17 @@ final class OrganizationUnits {
           (left['id'] as String).compareTo(right['id'] as String));
     final ids = ordered.map((row) => row['id'] as String).toList();
     final versions = ordered.map((row) => row['version'] as int).toList();
-    final assignments = await tx.execute(
-      Sql.named('''
-        SELECT hr.organization_subtree_has_current_assignments(
-          CAST(@company AS uuid),CAST(@ids AS uuid[]))
-      '''),
-      parameters: {'company': company, 'ids': ids},
-    );
-    if (assignments.single[0] == true) {
-      throw const OrganizationSubtreeHasCurrentAssignments();
-    }
     final updated = await tx.execute(
       Sql.named('''
-        WITH expected(id,version) AS (
-          SELECT * FROM unnest(CAST(@ids AS uuid[]),CAST(@versions AS integer[]))
-        )
-        UPDATE hr.organization_unit unit SET
-          branch_id=CAST(@destination AS uuid),
-          parent_id=CASE WHEN unit.id=CAST(@root AS uuid)
-            THEN CAST(@parent AS uuid) ELSE unit.parent_id END,
-          version=unit.version+1
-        FROM expected
-        WHERE unit.company_id=CAST(@company AS uuid)
-          AND unit.id=expected.id AND unit.version=expected.version
-        RETURNING unit.id::text,unit.company_id::text,unit.branch_id::text,
-          unit.parent_id::text,unit.kind,unit.code,unit.name_ar,unit.name_en,
-          unit.name_fr,unit.version,unit.archived_at IS NOT NULL AS archived,
-          0 AS depth,NULL::text AS parent_code,NULL::text AS branch_code
+        SELECT * FROM hr.move_organization_subtree(
+          CAST(@company AS uuid),CAST(@root AS uuid),CAST(@source AS uuid),
+          CAST(@destination AS uuid),CAST(@parent AS uuid),
+          CAST(@ids AS uuid[]),CAST(@versions AS integer[]))
       '''),
       parameters: {
         'ids': ids,
         'versions': versions,
+        'source': sourceBranch,
         'destination': destinationBranch,
         'root': root,
         'parent': parent,

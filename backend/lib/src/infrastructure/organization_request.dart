@@ -77,10 +77,6 @@ final class OrganizationRequest {
       jsonReply(res, 409, {'error': 'organization_conflict'});
     } on OrganizationSubtreeTooLarge {
       jsonReply(res, 413, {'error': 'organization_subtree_too_large'});
-    } on OrganizationSubtreeHasCurrentAssignments {
-      jsonReply(res, 409, {
-        'error': 'organization_subtree_has_current_assignments',
-      });
     } on ServerException catch (error) {
       switch (error.code) {
         case 'P0412':
