@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:35:00Z",
+  "updatedAt": "2026-12-03T10:41:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
-  "currentBatch": "batch/B009@a003a96577b89d5bf499a41195a157bda79633ed; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B009@a003a96 includes manager-reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286/#289/#292; all tests remain NOT RUN and functional acceptance is 0/66. F26 company-level holiday widget coverage is merged; employee-level applicability remains pending #175. F40 current locked-run correction UI source coverage is merged; #212 paid/partial-paid behavior remains pending. L06 source coverage is substantially extended, with PDF field-level test method awaiting #283. W1 continues L06 API validation/replay tests #291; T01 fresh-auth/recovery design awaits #290. Main/development unchanged. F26 company holiday widget tests #287 are merged in PR #292. W2 now examines L06 PDF action authorization and failed-load abort behavior in #293, separate from #283 field-content strategy.",
-  "next": "Review W1 #291 and W2 #293 handoffs; track #283/#290/#175/#212 owner decisions. Tests remain NOT RUN and gate locked.",
+  "currentBatch": "batch/B009@6400cb6ada86ebe776544899bf1ad84d7e7f63bc; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "B009@6400cb includes manager-reviewed PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286/#289/#292; tests remain NOT RUN, functional acceptance 0/66. Owner decisions #207 (F38 initial catalog/enrollment scope) and #209 (F39 actual-paid payroll loan settlement/approval boundaries) were read and applied. W1 designs F39 transaction contract #296; W3 inventories F39 test sources #297; W2 continues L06 print gating/failure tests #293. T01 auth/recovery choices await #290; L06 PDF field test method awaits #283. Main/development unchanged.",
+  "next": "Review W1 #296 contract and W3 #297 inventory, W2 #293 handoff; track #283/#290/#175/#195/#212. No test/check execution before six phases and explicit owner authorization.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L06 API test PR #291 and W2 L06 print authorization/failure task #293",
-      "updatedAt": "2026-12-03T10:35:00Z"
+      "task": "Review F39 settlement contract #296, QA inventory #297 and L06 print test #293",
+      "updatedAt": "2026-12-03T10:41:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Write L06 API invalid-input/no-write and changed-operation replay tests #291; T01 #161 awaits #290",
-      "updatedAt": "2026-12-03T10:35:00Z"
+      "task": "Design F39 confirmed-payroll loan settlement transaction contract #296; no source edits yet",
+      "updatedAt": "2026-12-03T10:41:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review/test-source task for L06 employee PDF authorization and failure behavior #293; NOT RUN",
-      "updatedAt": "2026-12-03T10:35:00Z"
+      "task": "Write synthetic L06 PDF authorization/failure widget test sources #293; NOT RUN",
+      "updatedAt": "2026-12-03T10:41:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "available",
-      "task": "F40 locked-run correction widget sources merged in PR #289; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:35:00Z"
+      "status": "active",
+      "task": "Read-only F39 confirmed-payroll settlement test-source inventory #297; NOT RUN",
+      "updatedAt": "2026-12-03T10:41:00Z"
     }
   ],
   "items": [
@@ -2332,6 +2332,22 @@
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/293",
       "updatedAt": "2026-12-03T10:35:00Z"
+    },
+    {
+      "id": "P3-W1-F39-SETTLEMENT-CONTRACT",
+      "status": "in_progress",
+      "name": "Design transaction contract for loan settlement from confirmed payroll payments; no production edits until M review",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/296",
+      "updatedAt": "2026-12-03T10:41:00Z"
+    },
+    {
+      "id": "P3-W3-F39-QA-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only QA inventory of owner-approved payroll loan settlement source coverage; no execution",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/297",
+      "updatedAt": "2026-12-03T10:41:00Z"
     }
   ],
   "blockers": [
@@ -2348,8 +2364,8 @@
     "F36 manager-entered run amounts vs per-award approval/dated entitlement and logical duplicate semantics await owner decision #198; existing whole-run approval continues.",
     "F37 legal tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203. Only legal correctness and dependent claims are blocked; permission UX and independent work continue.",
     "F37 Lebanese tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203; dependent legal-correctness claims only are blocked.",
-    "F38 benefits/insurance product scope and coverage/enrollment/payroll contract await owner decision #207; independent work continues.",
-    "F39 payroll-to-loan settlement, duplicate prevention and approval policy await owner decision #209; dependent loan ledger changes are blocked.",
+    "F38 owner decision #207 is applied: catalog/enrollment may proceed; payroll contribution/export waits for each plan’s approved contribution and currency rules. NSSF remains separate.",
+    "F39 owner decision #209 is applied: settle loan balances only from confirmed actual payroll payments; W1 contract #296 and QA inventory #297 are active. Partial-payment amount allocation must be escalated if current payment evidence cannot identify it safely. Reversals coordinate with #195/#212.",
     "F40 correction of partially or fully paid payroll runs, settlement deltas/refunds and export reconciliation await owner decision #212; current locked-unpaid correction path remains separate.",
     "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38/NSSF, loans and post-payment correction dependencies remain under #207/#209/#212.",
     "F41 requires owner-approved Lebanese EOS legal source/formula, service-history and eligibility contract, offsets and settlement scope (#216); related F38/loan/payment-policy decisions #207/#209/#212 remain open.",
@@ -3305,6 +3321,10 @@
     {
       "at": "2026-12-03T10:35:00Z",
       "message": "F26 company holiday PR #292 merged to B009@a003a96; no legal holiday source or employee-level applicability assumptions were added. Assigned W2 an independent L06 employee-file print authorization/failure test-source task #293. It does not depend on PDF text extraction and must use existing seams only. W1 #291 continues; all tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T10:41:00Z",
+      "message": "Read and applied new owner decisions: #207 approves the initial configurable benefits catalog/enrollment slice while plan contribution/payroll rules remain separate; #209 approves confirmed-payment-only loan settlement, independent approval, audited early repayment, unique idempotent ledger links and append-only corrections. Assigned W1 contract-first design #296 and W3 read-only test inventory #297. W2 #293 continues. All tests NOT RUN; main/development unchanged."
     }
   ]
 }
