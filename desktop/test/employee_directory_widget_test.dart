@@ -1407,6 +1407,7 @@ void main() {
       find.text('You cannot read all employee records; no PDF was created.'),
       findsOneWidget,
     );
+    expect(find.text('synthetic_forbidden'), findsNothing);
     expect(find.text(employeeNo), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
