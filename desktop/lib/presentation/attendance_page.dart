@@ -73,6 +73,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String? _holidaySessionToken;
   _AttendanceHolidayRuleDraft? _pendingHolidayRuleDraft;
   String? _pendingHolidayRuleDraftKey;
+  String? _pendingHolidayRuleOperationId;
   List<Map<String, dynamic>> _nightWindows = [];
   final Map<String, List<Map<String, dynamic>>> _deviceMappings = {};
   final Map<String, List<Map<String, dynamic>>> _deviceLogs = {};
@@ -344,6 +345,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _holidayContextTargetId = null;
       _pendingHolidayRuleDraft = null;
       _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
     }
     final from = _from.text.trim();
     final to = _to.text.trim();
@@ -369,6 +371,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _holidayContextTargetId = null;
           _pendingHolidayRuleDraft = null;
           _pendingHolidayRuleDraftKey = null;
+          _pendingHolidayRuleOperationId = null;
           _nightWindows = [];
           _unmapped = [];
           _corrections = [];
@@ -1652,8 +1655,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   };
 
   bool _holidayHasResolvedApplicability(Map<String, dynamic> holiday) =>
-      holiday['applicability'] == 'applicable' ||
-      holiday['applicability'] == 'not_applicable';
+      holiday['applicability_status'] == 'applicable' ||
+      holiday['applicability_status'] == 'not_applicable';
 
   Future<void> _createHolidayApplicabilityRule(
     Map<String, dynamic> holiday,
@@ -1691,7 +1694,22 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final employeeId = selectedContext == 'employee'
         ? selectedTargetId
         : null;
-    setState(() => _working = true);
+    final pendingDraft = _pendingHolidayRuleDraft;
+    final isRetryOfSameRequest =
+        _pendingHolidayRuleDraftKey == contextKey &&
+        pendingDraft?.effectiveFrom == value.effectiveFrom &&
+        pendingDraft?.applicability == value.applicability &&
+        pendingDraft?.reason == value.reason &&
+        _pendingHolidayRuleOperationId != null;
+    final operationId = isRetryOfSameRequest
+        ? _pendingHolidayRuleOperationId!
+        : newOperationId();
+    setState(() {
+      _pendingHolidayRuleDraft = value;
+      _pendingHolidayRuleDraftKey = contextKey;
+      _pendingHolidayRuleOperationId = operationId;
+      _working = true;
+    });
     try {
       await ref
           .read(hostProvider)
@@ -1699,7 +1717,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             token,
             widget.company.id,
             holiday['id'] as String,
-            newOperationId(),
+            operationId,
             branchId: branchId,
             employeeId: employeeId,
             effectiveFrom: value.effectiveFrom,
@@ -1710,6 +1728,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       setState(() {
         _pendingHolidayRuleDraft = null;
         _pendingHolidayRuleDraftKey = null;
+        _pendingHolidayRuleOperationId = null;
       });
       await _loadHolidayContext();
       if (mounted) {
@@ -3044,6 +3063,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _holidayLoadIssue = null;
       _pendingHolidayRuleDraft = null;
       _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
     });
     await _loadHolidayContext();
   }
@@ -3056,6 +3076,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _holidayLoadIssue = null;
       _pendingHolidayRuleDraft = null;
       _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
     });
     await _loadHolidayContext();
   }
@@ -3400,7 +3421,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         .isNotEmpty)
                   '${_attendanceText(context, 'سبب المراجعة', 'Review reason', 'Motif de révision')}: ${holiday['applicability_review_reason']}',
                 if (scoped) ...[
-                  _holidayApplicabilityLabel(holiday['applicability']),
+                  _holidayApplicabilityLabel(holiday['applicability_status']),
                   _holidayApplicabilitySourceLabel(
                     holiday['applicability_source'],
                   ),
@@ -7013,7 +7034,7 @@ class _AttendanceHolidayRuleDialogState
           (holidayOn is String ? holidayOn : ''),
     );
     _reason = TextEditingController(text: initial?.reason ?? '');
-    final baseline = widget.holiday['applicability'];
+    final baseline = widget.holiday['applicability_status'];
     _applicability = initial?.applicability ??
         (baseline == 'applicable' || baseline == 'not_applicable'
             ? baseline as String
