@@ -19,6 +19,7 @@ import '../data/employee_performance.dart';
 import '../data/employee_training.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
+import '../data/employee_benefits.dart';
 import '../data/employees.dart';
 import '../security/field_cipher.dart';
 import '../security/passwords.dart';
@@ -43,6 +44,7 @@ import 'employee_performance_request.dart';
 import 'employee_training_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
+import 'employee_benefit_request.dart';
 import 'organization_request.dart';
 import 'job_title_request.dart';
 import 'employee_grade_request.dart';
@@ -83,6 +85,10 @@ class Api {
   late final _employeeRequest = EmployeeRequest(
     store,
     Employees(store.pool, fieldCipher),
+  );
+  late final _employeeBenefitRequest = EmployeeBenefitRequest(
+    store,
+    EmployeeBenefits(store.pool, fieldCipher),
   );
   late final _employeeContractRequest = EmployeeContractRequest(
     store,
@@ -187,6 +193,7 @@ class Api {
               !await _employeeTrainingRequest.handle(request) &&
               !await _employeeDisciplinaryRequest.handle(request) &&
               !await _employeeProfilePhotoRequest.handle(request) &&
+              !await _employeeBenefitRequest.handle(request) &&
               !await _employeeContractTemplateRequest.handle(request) &&
               !await _employeeContractExpiryRequest.handle(request) &&
               !await _employeeContractRequest.handle(request) &&

@@ -195,7 +195,8 @@ final class EmployeeLoans {
       await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
-          SELECT loan_type,currency,status,version,created_at::text,payload_ciphertext
+          SELECT loan_type,currency,status,version,created_at::text,
+            payload_ciphertext,created_by::text
           FROM hr.employee_loan
           WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
             AND id=CAST(@loan AS uuid) AND version=@version FOR UPDATE
@@ -207,7 +208,9 @@ final class EmployeeLoans {
           'version': version,
         },
       );
-      if (rows.isEmpty || rows.single[2] != 'pending') {
+      if (rows.isEmpty ||
+          rows.single[2] != 'pending' ||
+          rows.single[6] == actor) {
         throw const OperationConflict();
       }
       await tx.execute(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/data/windows_file_dialog.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/attendance_page.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +16,34 @@ class _AttendanceSession extends SessionController {
   @override
   String? build() => 'attendance-test-session';
 }
+
+class _SyntheticAttendanceImportFiles implements AttendanceImportFiles {
+  const _SyntheticAttendanceImportFiles(this.file);
+
+  final PickedAttendanceImport file;
+
+  @override
+  Future<PickedAttendanceImport?> pick() async => file;
+}
+
+const _syntheticHolidayCsv =
+    'holiday_on,name_ar,name_en,source_reference,public_source_scope,public_date_status\n'
+    '2032-08-05,,Synthetic imported reference,SYNTHETIC-SOURCE,other_official_source,unverified\n';
+
+Map<String, dynamic> _companyHoliday({
+  String id = 'synthetic-company-holiday',
+  String date = '2032-08-05',
+  String nameEn = 'Synthetic company holiday',
+  String nameAr = 'عطلة شركة اصطناعية',
+}) => {
+  'id': id,
+  'holiday_on': date,
+  'name_ar': nameAr,
+  'name_en': nameEn,
+  'name_fr': 'Jour férié synthétique',
+  'holiday_scope': 'company',
+  'work_required': false,
+};
 
 const _correctionEmployeeId = '10000000-0000-4000-a000-000000000201';
 const _correctionPunchId = '20000000-0000-4000-a000-000000000202';
@@ -162,8 +191,9 @@ void main() {
   Future<void> pumpAttendanceLocale(
     WidgetTester tester,
     http.Client client,
-    Locale locale,
-  ) async {
+    Locale locale, {
+    AttendanceImportFiles? importFiles,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -175,6 +205,8 @@ void main() {
               allowLoopbackHttp: false,
             ),
           ),
+          if (importFiles != null)
+            attendanceImportFilesProvider.overrideWithValue(importFiles),
         ],
         child: MaterialApp(
           locale: locale,
@@ -185,6 +217,108 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  MockClient holidayPageClient({
+    required bool canManage,
+    required List<Map<String, dynamic>> Function() holidays,
+    Future<http.Response> Function(http.Request request)? onCreate,
+    Future<http.Response> Function(http.Request request)? onArchive,
+    Future<http.Response> Function(http.Request request)? onImport,
+  }) => MockClient((request) async {
+    expect(request.headers['authorization'], 'Bearer attendance-test-session');
+    final path = request.url.path;
+    if (path == '/v1/companies/company-id/employees') {
+      return _attendanceJson({
+        'employees': <Map<String, dynamic>>[],
+        'branches': <Map<String, dynamic>>[],
+        'organization_units': <Map<String, dynamic>>[],
+        'can_manage': canManage,
+        'can_read_sensitive': true,
+      });
+    }
+    if (path == '/v1/companies/company-id/branches') {
+      return _attendanceJson({
+        'branches': <Map<String, dynamic>>[],
+        'can_manage': canManage,
+      });
+    }
+    if (path == '/v1/companies/company-id/attendance/devices') {
+      return _attendanceJson({'devices': <Map<String, dynamic>>[]});
+    }
+    if (path == '/v1/companies/company-id/attendance/holidays') {
+      if (request.method == 'POST') {
+        if (onCreate == null) fail('Unexpected holiday create request');
+        return onCreate!(request);
+      }
+      return _attendanceJson({'holidays': holidays()});
+    }
+    if (path ==
+        '/v1/companies/company-id/attendance/holidays/calendar-import') {
+      if (onImport == null) fail('Unexpected holiday import request');
+      return onImport!(request);
+    }
+    if (path.startsWith('/v1/companies/company-id/attendance/holidays/') &&
+        path.endsWith('/archive')) {
+      if (onArchive == null) fail('Unexpected holiday archive request');
+      return onArchive!(request);
+    }
+    if (path == '/v1/companies/company-id/attendance/night-window') {
+      return _attendanceJson({'night_windows': <Map<String, dynamic>>[]});
+    }
+    if (path == '/v1/companies/company-id/attendance/punches') {
+      return _attendanceJson({
+        'events': <Map<String, dynamic>>[],
+        'limit': 10000,
+        'offset': 0,
+        'has_more': false,
+        'next_offset': null,
+      });
+    }
+    if (path == '/v1/companies/company-id/attendance/corrections') {
+      return _attendanceJson({
+        'corrections': <Map<String, dynamic>>[],
+        'branch_id': null,
+        'page': 1,
+        'page_size': 50,
+        'total': 0,
+        'total_pages': 0,
+      });
+    }
+    if (path == '/v1/companies/company-id/attendance/unmapped') {
+      return _attendanceJson({
+        'events': <Map<String, dynamic>>[],
+        'branch_id': null,
+        'page': 1,
+        'page_size': 50,
+        'total': 0,
+        'total_pages': 0,
+      });
+    }
+    if (path == '/v1/companies/company-id/attendance/periods') {
+      return _attendanceJson({'periods': <Map<String, dynamic>>[]});
+    }
+    fail('Unexpected holiday test request: ${request.method} $path');
+  });
+
+  Future<void> pumpHolidayPage(
+    WidgetTester tester,
+    http.Client client, {
+    Locale locale = const Locale('en'),
+    AttendanceImportFiles? importFiles,
+  }) async {
+    tester.view.physicalSize = const Size(1600, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await pumpAttendanceLocale(
+      tester,
+      client,
+      locale,
+      importFiles: importFiles,
+    );
   }
 
   Future<void> openCorrectionDialog(WidgetTester tester) async {
@@ -1333,5 +1467,374 @@ void main() {
     await tester.pumpAndSettle();
     expect(reportReads, contains(branchB));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('creates company holidays and public reference records', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    final requests = <Map<String, dynamic>>[];
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => rows,
+      onCreate: (request) async {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        requests.add(body);
+        final row = {...body, 'id': 'synthetic-created-${requests.length}'};
+        rows.add(row);
+        return _attendanceJson({'holiday': row}, status: 201);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    final add = find.byKey(const ValueKey('attendance-holiday-add'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-date')),
+      '2032-08-05',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-name-en')),
+      'Synthetic company day',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-name-ar')),
+      'يوم شركة اصطناعي',
+    );
+    final workRequired = find.byKey(
+      const ValueKey('attendance-holiday-work-required'),
+    );
+    await tester.ensureVisible(workRequired);
+    await tester.tap(workRequired);
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-save')));
+    await tester.pumpAndSettle();
+    expect(requests.single, {
+      'holiday_on': '2032-08-05',
+      'name_ar': 'يوم شركة اصطناعي',
+      'name_en': 'Synthetic company day',
+      'name_fr': '',
+      'work_required': true,
+      'holiday_scope': 'company',
+      'source_reference': '',
+      'public_source_scope': 'not_applicable',
+      'public_date_status': 'not_applicable',
+    });
+    expect(find.textContaining('Synthetic company day'), findsOneWidget);
+
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-scope')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Public-holiday reference').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-date')),
+      '2032-08-06',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-name-en')),
+      'Synthetic public reference',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-source-reference')),
+      'SYNTHETIC-SOURCE',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-save')));
+    await tester.pumpAndSettle();
+    expect(requests.last, {
+      'holiday_on': '2032-08-06',
+      'name_ar': '',
+      'name_en': 'Synthetic public reference',
+      'name_fr': '',
+      'work_required': false,
+      'holiday_scope': 'public_reference',
+      'source_reference': 'SYNTHETIC-SOURCE',
+      'public_source_scope': 'other_official_source',
+      'public_date_status': 'unverified',
+    });
+    expect(find.textContaining('Synthetic public reference'), findsOneWidget);
+    expect(
+      find.byKey(
+        const ValueKey('attendance-holiday-review-synthetic-created-2'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rejects invalid holiday date, names, and public source in French', (
+    tester,
+  ) async {
+    var createCalls = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => const [],
+      onCreate: (_) async {
+        createCalls++;
+        return _attendanceJson({'holiday': <String, dynamic>{}}, status: 201);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client, locale: const Locale('fr'));
+
+    final add = find.byKey(const ValueKey('attendance-holiday-add'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+
+    final date = find.byKey(const ValueKey('attendance-holiday-date'));
+    final nameEn = find.byKey(const ValueKey('attendance-holiday-name-en'));
+    final save = find.byKey(const ValueKey('attendance-holiday-save'));
+    await tester.enterText(date, '2032-02-30');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Saisissez une date valide AAAA-MM-JJ.'), findsOneWidget);
+    expect(find.text('Saisissez au moins un nom.'), findsWidgets);
+    expect(createCalls, 0);
+
+    await tester.enterText(date, '2032-08-06');
+    await tester.enterText(nameEn, 'Synthetic public reference');
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-scope')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Référence de jour férié public').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-source-reference')),
+      '   ',
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Saisissez un lien ou une référence source.'),
+      findsOneWidget,
+    );
+    expect(createCalls, 0);
+    expect(find.text('Synthetic public reference'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('read-only company holidays have no management actions in Arabic RTL', (
+    tester,
+  ) async {
+    final holiday = _companyHoliday();
+    final publicReference = {
+      'id': 'synthetic-public-reference',
+      'holiday_on': '2032-08-06',
+      'name_ar': 'مرجع عطلة اصطناعي',
+      'holiday_scope': 'public_reference',
+      'source_reference': 'SYNTHETIC-SOURCE',
+      'public_source_scope': 'other_official_source',
+      'public_date_status': 'unverified',
+      'applicability_status': 'review_required',
+      'work_required': false,
+    };
+    final client = holidayPageClient(
+      canManage: false,
+      holidays: () => [holiday, publicReference],
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client, locale: const Locale('ar'));
+
+    final row = find.byKey(
+      const ValueKey('attendance-holiday-synthetic-company-holiday'),
+    );
+    await tester.ensureVisible(row);
+    expect(find.textContaining('عطلة شركة اصطناعية'), findsOneWidget);
+    expect(find.text('عطلة شركة'), findsOneWidget);
+    expect(Directionality.of(tester.element(row)), TextDirection.rtl);
+    expect(find.byKey(const ValueKey('attendance-holiday-add')), findsNothing);
+    expect(find.byKey(const ValueKey('attendance-holiday-import')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-bundled-2026')),
+      findsNothing,
+    );
+    expect(find.byTooltip('أرشفة'), findsNothing);
+    expect(
+      find.byKey(
+        const ValueKey('attendance-holiday-review-synthetic-public-reference'),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('archive confirmation cancellation and success update the row', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[_companyHoliday()];
+    var archiveCalls = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => rows,
+      onArchive: (request) async {
+        archiveCalls++;
+        expect(
+          request.url.path,
+          endsWith('/synthetic-company-holiday/archive'),
+        );
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        rows.clear();
+        return _attendanceJson({});
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    final archive = find.byTooltip('Archive');
+    await tester.ensureVisible(archive);
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    expect(find.text('Archive this holiday?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(archiveCalls, 0);
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+
+    await tester.ensureVisible(archive);
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive').last);
+    await tester.pumpAndSettle();
+    expect(archiveCalls, 1);
+    expect(find.textContaining('Synthetic company holiday'), findsNothing);
+    expect(find.text('No company holidays recorded.'), findsOneWidget);
+  });
+
+  testWidgets('archive failure keeps the company holiday row visible', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[_companyHoliday()];
+    var archiveCalls = 0;
+    var holidayReads = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () {
+        holidayReads++;
+        return rows;
+      },
+      onArchive: (_) async {
+        archiveCalls++;
+        return _attendanceJson({'error': 'synthetic_forbidden'}, status: 403);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    final archive = find.byTooltip('Archive');
+    await tester.ensureVisible(archive);
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive').last);
+    await tester.pumpAndSettle();
+    expect(archiveCalls, 1);
+    expect(holidayReads, 1);
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+    expect(find.text('You do not have permission to manage attendance.'), findsOneWidget);
+  });
+
+  testWidgets('calendar import sends a synthetic reference and displays it', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    Map<String, dynamic>? importBody;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => rows,
+      onImport: (request) async {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        importBody = jsonDecode(request.body) as Map<String, dynamic>;
+        final imported = importBody!['entries'] as List<dynamic>;
+        rows.add({
+          'id': 'synthetic-imported-reference',
+          ...Map<String, dynamic>.from(imported.single as Map),
+          'holiday_scope': 'public_reference',
+          'applicability_status': 'review_required',
+        });
+        return _attendanceJson({
+          'result': {'imported_count': 1, 'skipped_count': 0},
+        });
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(
+      tester,
+      client,
+      importFiles: _SyntheticAttendanceImportFiles(
+        PickedAttendanceImport(
+          name: 'synthetic_calendar.csv',
+          bytes: utf8.encode(_syntheticHolidayCsv),
+        ),
+      ),
+    );
+
+    final import = find.byKey(const ValueKey('attendance-holiday-import'));
+    await tester.ensureVisible(import);
+    await tester.tap(import);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('synthetic_calendar.csv'), findsOneWidget);
+    expect(find.textContaining('References: 1'), findsOneWidget);
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(importBody, {
+      'calendar_year': 2032,
+      'entries': [
+        {
+          'holiday_on': '2032-08-05',
+          'name_ar': '',
+          'name_en': 'Synthetic imported reference',
+          'name_fr': '',
+          'source_reference': 'SYNTHETIC-SOURCE',
+          'public_source_scope': 'other_official_source',
+          'public_date_status': 'unverified',
+        },
+      ],
+    });
+    expect(find.textContaining('Synthetic imported reference'), findsOneWidget);
+    expect(find.textContaining('Imported 1 references'), findsOneWidget);
+  });
+
+  testWidgets('calendar import failure leaves existing company holidays intact', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[_companyHoliday()];
+    var importCalls = 0;
+    var holidayReads = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () {
+        holidayReads++;
+        return rows;
+      },
+      onImport: (_) async {
+        importCalls++;
+        return _attendanceJson({'error': 'synthetic_transport_failure'}, status: 500);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(
+      tester,
+      client,
+      importFiles: _SyntheticAttendanceImportFiles(
+        PickedAttendanceImport(
+          name: 'synthetic_calendar.csv',
+          bytes: utf8.encode(_syntheticHolidayCsv),
+        ),
+      ),
+    );
+
+    final import = find.byKey(const ValueKey('attendance-holiday-import'));
+    await tester.ensureVisible(import);
+    await tester.tap(import);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(importCalls, 1);
+    expect(holidayReads, 1);
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+    expect(find.text('Could not save attendance movements.'), findsOneWidget);
   });
 }

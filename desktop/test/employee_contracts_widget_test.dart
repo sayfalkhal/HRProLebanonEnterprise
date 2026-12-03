@@ -93,6 +93,115 @@ class _ContractPrintFiles implements EmployeePrintFiles {
   }
 }
 
+class _FailingContractPrintFiles implements EmployeePrintFiles {
+  var attempts = 0;
+
+  @override
+  Future<bool> saveAndOpen(String suggestedName, List<int> bytes) async {
+    attempts++;
+    throw StateError('Synthetic contract PDF save failure');
+  }
+}
+
+Map<String, dynamic> _contractPageEmployeeResponse({
+  int version = 5,
+  bool canManage = true,
+  bool canReadSensitive = true,
+}) => {
+  'employees': [
+    {
+      'id': 'employee-id',
+      'employee_no': 'EMP-TEST',
+      'status': 'active',
+      'hire_date': '2024-01-01',
+      'version': version,
+      'branch_id': null,
+      'organization_unit_id': null,
+      'can_manage': canManage,
+      'can_read_sensitive': canReadSensitive,
+      'personal': {
+        'name_ar': 'موظف اصطناعي',
+        'name_en': 'Synthetic Employee',
+        'name_fr': 'Employé synthétique',
+      },
+    },
+  ],
+  'branches': [],
+  'organization_units': [],
+  'can_manage': canManage,
+  'can_read_sensitive': canReadSensitive,
+};
+
+Map<String, dynamic> _contractPageResponse({
+  String status = 'draft',
+  String approvalStatus = 'pending',
+  int version = 2,
+  bool canApprove = false,
+  List<Map<String, dynamic>> signedDocuments = const [],
+}) => {
+  'contracts': [
+    {
+      'id': 'contract-id',
+      'contract_type': 'fixed_term',
+      'starts_on': '2025-01-01',
+      'ends_on': '2026-12-31',
+      'probation_ends_on': null,
+      'status': status,
+      'approval_status': approvalStatus,
+      'can_approve': canApprove,
+      'version': version,
+      'created_at': '2025-01-01T12:00:00Z',
+      'details': {
+        'position_title': 'Synthetic Office Manager',
+        'work_location': 'Synthetic Beirut office',
+        'salary_amount': '3500.00',
+        'salary_currency': 'LBP',
+        'pay_frequency': 'monthly',
+        'terms': 'Synthetic contract terms',
+      },
+      'signed_documents': signedDocuments,
+    },
+  ],
+};
+
+Future<void> _pumpContractPage(
+  WidgetTester tester,
+  MockClient client, {
+  required Company company,
+  EmployeeDocumentFiles? documentFiles,
+  EmployeePrintFiles? printFiles,
+}) async {
+  tester.view.physicalSize = const Size(1000, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_ContractSession.new),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://server200:8788'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+        if (documentFiles != null)
+          employeeDocumentFilesProvider.overrideWithValue(documentFiles),
+        if (printFiles != null)
+          employeePrintFilesProvider.overrideWithValue(printFiles),
+      ],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: EmployeeContractsPage(company: company),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   const company = Company('company-id', 'LB01', {
     'ar': 'شركة اختبار',
@@ -2310,6 +2419,400 @@ void main() {
         find.widgetWithText(FilledButton, 'Add contract'),
       ).onPressed,
       isNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('separate contract approver rejects with the required note', (
+    tester,
+  ) async {
+    var rejected = false;
+    var rejectionRequests = 0;
+    Map<String, dynamic>? sentDecision;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractPageEmployeeResponse(canManage: false)),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path ==
+              '/v1/companies/company-id/employees/employee-id/contracts') {
+        return http.Response(
+          jsonEncode(
+            _contractPageResponse(
+              approvalStatus: rejected ? 'rejected' : 'pending',
+              canApprove: !rejected,
+              version: 3,
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode(_expiryResponse(contracts: [])),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/contracts/contract-id/approvals',
+      );
+      expect(request.headers['if-match'], '3');
+      rejectionRequests++;
+      sentDecision = jsonDecode(request.body) as Map<String, dynamic>;
+      rejected = true;
+      return http.Response(
+        jsonEncode({
+          'approval': {'approval_status': 'rejected'},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    await _pumpContractPage(tester, client, company: company);
+
+    expect(find.text('Reject'), findsOneWidget);
+    await tester.tap(find.text('Reject'));
+    await tester.pumpAndSettle();
+    expect(find.text('Required note'), findsOneWidget);
+    final rejectionDialog = find.byType(AlertDialog).last;
+    await tester.tap(
+      find.descendant(
+        of: rejectionDialog,
+        matching: find.text('Reject'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(sentDecision, isNull);
+    expect(find.text('Rejection reason'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField),
+      'Synthetic review note: attach the missing schedule.',
+    );
+    await tester.tap(
+      find.descendant(
+        of: rejectionDialog,
+        matching: find.text('Reject'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(sentDecision, {
+      'decision': 'reject',
+      'note': 'Synthetic review note: attach the missing schedule.',
+    });
+    expect(rejectionRequests, 1);
+    expect(find.text('Rejected'), findsOneWidget);
+    expect(find.text('Approve'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('terminates a signed contract after explicit confirmation', (
+    tester,
+  ) async {
+    var terminated = false;
+    var terminationRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractPageEmployeeResponse()),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path ==
+              '/v1/companies/company-id/employees/employee-id/contracts') {
+        return http.Response(
+          jsonEncode(
+            _contractPageResponse(
+              status: terminated ? 'terminated' : 'signed',
+              approvalStatus: 'approved',
+              version: 4,
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode(_expiryResponse(contracts: [])),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'PATCH');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/contracts/contract-id/status',
+      );
+      expect(request.headers['if-match'], '4');
+      expect(jsonDecode(request.body), {'status': 'terminated'});
+      terminationRequests++;
+      terminated = true;
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    await _pumpContractPage(tester, client, company: company);
+
+    await tester.tap(find.byTooltip('Contract actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminate contract'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Termination will be recorded in the audit history and cannot be reversed here.',
+      ),
+      findsOneWidget,
+    );
+    expect(terminationRequests, 0);
+    final terminationDialog = find.byType(AlertDialog).last;
+    await tester.tap(
+      find.descendant(
+        of: terminationDialog,
+        matching: find.text('Terminate'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(terminationRequests, 1);
+    expect(find.text('Terminated'), findsOneWidget);
+    expect(find.byTooltip('Contract actions'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'refuses a stale signed-file upload without showing an attachment',
+    (tester) async {
+    final documentFiles = _ContractDocumentFiles();
+    var uploadAttempts = 0;
+    Map<String, dynamic>? sentAttachment;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractPageEmployeeResponse()),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        return http.Response(
+          jsonEncode(_expiryResponse(contracts: [])),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path ==
+              '/v1/companies/company-id/employees/employee-id/contracts') {
+        return http.Response(
+          jsonEncode(
+            _contractPageResponse(
+              status: 'signed',
+              approvalStatus: 'approved',
+              version: 2,
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/contracts/contract-id/signed-file',
+      );
+      expect(request.headers['if-match'], '5');
+      uploadAttempts++;
+      sentAttachment = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(sentAttachment?['contract_version'], 2);
+      return http.Response(
+        jsonEncode({'error': 'contract_version_conflict'}),
+        409,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    await _pumpContractPage(
+      tester,
+      client,
+      company: company,
+      documentFiles: documentFiles,
+    );
+
+    await tester.tap(find.text('Attach signed copy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose PDF or image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save document'));
+    await tester.pumpAndSettle();
+
+    expect(uploadAttempts, 1);
+    expect(sentAttachment?['file_name'], 'signed-contract.pdf');
+    expect(
+      find.text('The employee record changed. Reopen it before uploading.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Signed copies'), findsNothing);
+    expect(find.text('signed-contract.pdf'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('does not save a signed copy when its download fails', (
+    tester,
+  ) async {
+    final documentFiles = _ContractDocumentFiles();
+    var downloadAttempts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractPageEmployeeResponse()),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        return http.Response(
+          jsonEncode(_expiryResponse(contracts: [])),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path ==
+              '/v1/companies/company-id/employees/employee-id/contracts') {
+        return http.Response(
+          jsonEncode(
+            _contractPageResponse(
+              status: 'signed',
+              approvalStatus: 'approved',
+              version: 2,
+              signedDocuments: [
+                {
+                  'id': 'signed-document-id',
+                  'contract_version': 2,
+                  'version': 1,
+                  'file_name': 'signed-contract.pdf',
+                  'content_type': 'application/pdf',
+                  'file_size': 10,
+                },
+              ],
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/documents/signed-document-id/content',
+      );
+      downloadAttempts++;
+      return http.Response('synthetic download failure', 503);
+    });
+    addTearDown(client.close);
+    await _pumpContractPage(
+      tester,
+      client,
+      company: company,
+      documentFiles: documentFiles,
+    );
+
+    await tester.tap(find.byTooltip('Download signed copy'));
+    await tester.pumpAndSettle();
+
+    expect(downloadAttempts, 1);
+    expect(documentFiles.savedName, isNull);
+    expect(documentFiles.savedBytes, isNull);
+    expect(
+      find.text(
+        'Could not download the signed copy. Check access and connection.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('signed-contract.pdf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows an error when saving and opening the contract PDF fails', (
+    tester,
+  ) async {
+    final printFiles = _FailingContractPrintFiles();
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractPageEmployeeResponse()),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        return http.Response(
+          jsonEncode(_expiryResponse(contracts: [])),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/contracts',
+      );
+      return http.Response(
+        jsonEncode(
+          _contractPageResponse(
+            status: 'signed',
+            approvalStatus: 'approved',
+            version: 2,
+          ),
+        ),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    await _pumpContractPage(
+      tester,
+      client,
+      company: company,
+      printFiles: printFiles,
+    );
+
+    await tester.tap(find.byTooltip('Print contract'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('French'));
+    await tester.pumpAndSettle();
+
+    expect(printFiles.attempts, 1);
+    expect(
+      find.text('Could not create the contract PDF. Check fonts and save access.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Contract PDF opened. Use the Print command in your PDF viewer.',
+      ),
+      findsNothing,
     );
     expect(tester.takeException(), isNull);
   });
