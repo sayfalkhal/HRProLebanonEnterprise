@@ -736,6 +736,9 @@ void main() {
           Future<({int status, dynamic body})>? batchRequest;
           Future<({int status, dynamic body})>? revokeRequest;
           var employeeId = '';
+          const operation = '46700000-0000-4000-a000-000000000001';
+          const revokeOperation = '46700000-0000-4000-a000-000000000002';
+          final employeeNo = 'RV${suffix.substring(0, 10).toUpperCase()}';
           try {
             final actorLogin = await call(
               'POST',
@@ -776,8 +779,6 @@ void main() {
             });
             final holderPid = await holderReady.future;
 
-            const operation = '46700000-0000-4000-a000-000000000001';
-            final employeeNo = 'RV${suffix.substring(0, 10).toUpperCase()}';
             batchRequest = call(
               'POST',
               '/v1/companies/$company/employees/bulk',
@@ -838,7 +839,7 @@ void main() {
               body: {'roles': <String>[]},
               headers: {
                 'if-match': '1',
-                'x-operation-id': '46700000-0000-4000-a000-000000000002',
+                'x-operation-id': revokeOperation,
               },
             );
             await waitForApiLockState((row) {
@@ -857,7 +858,6 @@ void main() {
                 as Map<String, dynamic>;
             expect(result['status'], 'created');
             employeeId = result['employee_id'] as String;
-            employeeIds.add(employeeId);
             expect(revoke.status, 200);
             expect(revoke.body['roles'], isEmpty);
             expect(revoke.body['version'], 2);
@@ -876,7 +876,7 @@ void main() {
                      AND action='employee.created')::int,
                   (SELECT count(*) FROM hr.operation_receipt
                    WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
-                     AND operation_id=@operation::uuid)::int,
+                     AND operation_id=CAST(@operation AS uuid))::int,
                   (SELECT count(*) FROM hr.user_branch_role
                    WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
                      AND user_id=CAST(@actor AS uuid))::int
@@ -907,17 +907,81 @@ void main() {
               } catch (_) {}
             }
             await owner.runTx((tx) async {
-              if (employeeId.isNotEmpty) {
+              final createdRows = await tx.execute(
+                Sql.named('''
+                  SELECT id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+                '''),
+                parameters: {'company': company, 'employee_no': employeeNo},
+              );
+              final createdIds = createdRows.map((row) => row.first as String).toList();
+              employeeIds.addAll(createdIds);
+              for (final employee in createdIds) {
+                for (final table in [
+                  'employee_private_index',
+                  'employee_private',
+                  'employee_history',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
                 await tx.execute(
                   Sql.named('''
-                    DELETE FROM hr.employee_history
-                    WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
                   '''),
-                  parameters: {'company': company, 'employee': employeeId},
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
                 );
               }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': operation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@manager AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'manager': id,
+                  'operation': revokeOperation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@manager AS uuid)
+                    AND action='branch.member.roles_changed'
+                    AND resource_id=CAST(@actor AS uuid)
+                '''),
+                parameters: {'company': company, 'manager': id, 'actor': branchActor},
+              );
               for (final table in [
-                'operation_receipt',
                 'audit_event',
                 'session',
                 'user_branch_role',
