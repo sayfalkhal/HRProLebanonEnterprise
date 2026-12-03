@@ -3014,13 +3014,158 @@ void main() {
             },
           );
           expect(replayedLoan.body, requestedLoan.body);
+          final loanId = requestedLoan.body['loan']['id'] as String;
+          const selfApproveOperation =
+              '45000000-0000-4000-a000-000000000500';
+          const selfRejectOperation =
+              '45000000-0000-4000-a000-000000000501';
+          const reviewerApproveOperation =
+              '45000000-0000-4000-a000-000000000502';
+          final loanStateBeforeDecision = await owner.execute(
+            Sql.named('''
+              SELECT status,version,encode(payload_ciphertext,'base64')
+              FROM hr.employee_loan
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND id=CAST(@loan AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'employee': automaticEmployeeId,
+              'loan': loanId,
+            },
+          );
+          final loanHistoryBeforeDecision = await owner.execute(
+            Sql.named('''
+              SELECT action,version,user_id::text
+              FROM hr.employee_loan_history
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND loan_id=CAST(@loan AS uuid)
+              ORDER BY id
+            '''),
+            parameters: {
+              'company': firstId,
+              'employee': automaticEmployeeId,
+              'loan': loanId,
+            },
+          );
+          final loanAuditBeforeDecision = await owner.execute(
+            Sql.named('''
+              SELECT action,details::text
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action LIKE 'employee.loan%'
+              ORDER BY id
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': automaticEmployeeId,
+            },
+          );
+          Future<int> deniedOperationReceiptCount(String operation) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': firstId,
+                'actor': id,
+                'operation': operation,
+              },
+            );
+            return rows.single[0] as int;
+          }
+          expect(await deniedOperationReceiptCount(selfApproveOperation), 0);
+          expect(await deniedOperationReceiptCount(selfRejectOperation), 0);
+          for (final decision in [
+            (status: 'approved', operation: selfApproveOperation),
+            (status: 'rejected', operation: selfRejectOperation),
+          ]) {
+            final selfDecision = await call(
+              'PATCH',
+              '$loanPath/$loanId/status',
+              token: token,
+              body: {'status': decision.status},
+              headers: {
+                'x-operation-id': decision.operation,
+                'if-match': '1',
+              },
+            );
+            expect(selfDecision.status, 409);
+            expect(selfDecision.body, {'error': 'employee_conflict'});
+            expect(await deniedOperationReceiptCount(decision.operation), 0);
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT status,version,encode(payload_ciphertext,'base64')
+                  FROM hr.employee_loan
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND id=CAST(@loan AS uuid)
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': automaticEmployeeId,
+                  'loan': loanId,
+                },
+              ),
+              loanStateBeforeDecision,
+            );
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT action,version,user_id::text
+                  FROM hr.employee_loan_history
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND loan_id=CAST(@loan AS uuid)
+                  ORDER BY id
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'employee': automaticEmployeeId,
+                  'loan': loanId,
+                },
+              ),
+              loanHistoryBeforeDecision,
+            );
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT action,details::text
+                  FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@employee AS uuid)
+                    AND action LIKE 'employee.loan%'
+                  ORDER BY id
+                '''),
+                parameters: {
+                  'company': firstId,
+                  'actor': id,
+                  'employee': automaticEmployeeId,
+                },
+              ),
+              loanAuditBeforeDecision,
+            );
+          }
+          final distinctReviewerToken = await loginApprover();
+          expect(distinctReviewerToken, isNot(token));
           final approvedLoan = await call(
             'PATCH',
-            '$loanPath/${requestedLoan.body['loan']['id']}/status',
-            token: token,
+            '$loanPath/$loanId/status',
+            token: distinctReviewerToken,
             body: {'status': 'approved'},
             headers: {
-              'x-operation-id': '45000000-0000-4000-a000-000000000068',
+              'x-operation-id': reviewerApproveOperation,
               'if-match': '1',
             },
           );
