@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:21:25Z",
+  "updatedAt": "2026-12-03T05:27:29Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 subtree-transfer contract + Phase 3 F21 paging handoff",
+  "currentSubphase": "Phase 2 F03 subtree transfer UI/backend design; archived-link subcase awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging, and written API pagination tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
-  "next": "W1 defines the approved F03 subtree-transfer API/transaction contract in #100 for M review; W2 starts UI work only after approval. F21 pagination is code-ready with written tests NOT RUN; broader F21 remains in progress. Continue independent work. No tests/build/analyze/format/check/test setup. Legal retention remains deferred in #103.",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging, and written API tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. F03 implementation is in progress; archived employee links need a narrow owner decision.",
+  "next": "W2 implements the approved F03 UI; W1 submits migration 099/trigger design for M review before backend edits; W3 prepares the test plan only. Moves with archived employee current links remain safely blocked pending #130; other F03 cases continue. F21 paging is code-ready; broader F21 remains in progress. No tests/build/analyze/format/check/test setup. L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #100 F03 API/transaction contract, assign W2 implementation after approval, and integrate reviewed work; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:21:25Z"
+      "task": "Review F03 migration 099 design and W2 UI/W3 test plan; track archived-link owner decision #130; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:27:29Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Define F03 atomic organization-subtree transfer API/transaction contract in #100; contract only, await M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:21:25Z"
+      "task": "Post migration 099 trigger/transaction design for F03 subtree move; design only pending M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:27:29Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "F21 desktop paging PR #128 merged; await M approval of W1 #100 contract before F03 UI implementation; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:21:25Z"
+      "status": "active",
+      "task": "Implement F03 subtree-move confirmation, request version map, errors and reload in desktop; archived-link case blocked by #130; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:27:29Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "waiting",
-      "task": "F21 API pagination coverage PR #129 merged to B008; tests NOT RUN; waiting for next independent QA assignment; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:21:25Z"
+      "status": "active",
+      "task": "Prepare F03 subtree-move positive/negative/concurrency/isolation test scenario plan; no tests run or test setup; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:27:29Z"
     }
   ],
   "items": [
@@ -1098,14 +1098,43 @@
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-CONTRACT",
+      "status": "done",
+      "name": "W1 API/transaction contract reviewed and approved by M; migration 099 design still pending review",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368751636"
+    },
+    {
+      "id": "P2-W1-F03-SUBTREE-TRANSFER-MIGRATION-DESIGN",
       "status": "in_progress",
-      "name": "W1 contract-only task: define atomic F03 subtree-transfer API/transaction for manager review",
+      "name": "Migration 099 trigger/transaction design for manager review; no implementation yet",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+    },
+    {
+      "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
+      "status": "in_progress",
+      "name": "Implement desktop F03 subtree-move confirmation/version map/errors/reload under approved contract",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+    },
+    {
+      "id": "P2-W3-F03-SUBTREE-TRANSFER-TEST-PLAN",
+      "status": "in_progress",
+      "name": "Write scenario plan only for atomic F03 subtree move; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+    },
+    {
+      "id": "P2-F03-ARCHIVED-EMPLOYEE-LINK",
+      "status": "blocked",
+      "name": "Archived employee current organization link cannot be corrected by current route; awaiting owner decision #130",
+      "worker": "M/W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/130"
     }
   ],
   "blockers": [
-    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues."
+    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
+    "F03 archived employee rows with a current organization-unit link have no authorized correction route; moves remain blocked only for this case pending owner decision #130."
   ],
   "events": [
     {
@@ -1651,6 +1680,10 @@
     {
       "at": "2026-12-03T05:21:25Z",
       "message": "مراجعة المدير الساكنة ودمج PR #129 لاختبارات F21 API إلى batch/B008@8364565؛ أضافت المجموعة الاصطناعية العابرة للصفحات وتطابق duplicate flags مع النتيجة المرتبة كاملة. أُغلق #106 كتغطية مكتوبة code-ready، والاختبارات NOT RUN. #127/#128/#129 الآن مدمجة في B008؛ F21 الأوسع ما زالت in_progress. main/development لم يتغيرا."
+    },
+    {
+      "at": "2026-12-03T05:27:29Z",
+      "message": "اعتمد المدير عقد F03 في #100: PUT واحد لنقل الشجرة كاملة، map إصدارات دقيق، حد 1 MiB و10,000 تابع، ورفض عام بلا تفاصيل. خُصص migration 099 بعد التحقق من أن أعلى إصدار في B008 هو 098؛ W1 يرسل تصميم الحارس قبل الكود، W2 بدأ UI، وW3 يكتب خطة سيناريو فقط. أُنشئ #130 لحالة روابط الموظفين المؤرشفين التي لا يمكن تصحيحها عبر المسار الحالي؛ تبقى محجوبة فقط. F21 paging #127/#128/#129 code-ready وNOT RUN. #103 يستمر كقرار قانوني منفصل."
     }
   ]
 }
