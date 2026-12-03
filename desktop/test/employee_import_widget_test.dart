@@ -620,6 +620,117 @@ void main() {
     expect(find.text('conflict'), findsNothing);
   });
 
+  testWidgets('replayed import failures stay failed with safe localized copy', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final workbook = Excel.createExcel();
+    final sheet = workbook[workbook.getDefaultSheet()!];
+    sheet.appendRow([
+      TextCellValue('employee_no'),
+      TextCellValue('hire_date'),
+      TextCellValue('name_ar'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('REPLAY-INVALID'),
+      TextCellValue('2026-02-01'),
+      TextCellValue('Synthetic replay invalid'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('REPLAY-CONFLICT'),
+      TextCellValue('2026-02-02'),
+      TextCellValue('Synthetic replay conflict'),
+    ]);
+    sheet.appendRow([
+      TextCellValue('REPLAY-SUCCESS'),
+      TextCellValue('2026-02-03'),
+      TextCellValue('Synthetic replay success'),
+    ]);
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      expect(request.url.path, '/v1/companies/company-id/employees/bulk');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['mode'], 'create');
+      expect((body['rows'] as List), hasLength(3));
+      return http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'row_index': 0,
+              'status': 'replayed',
+              'outcome': 'invalid',
+              'error': 'invalid_employee',
+              'details': 'RAW_PRIVATE_RESPONSE_MARKER',
+            },
+            {
+              'row_index': 1,
+              'status': 'replayed',
+              'outcome': 'conflict',
+              'error': 'employee_conflict',
+              'details': 'RAW_PRIVATE_RESPONSE_MARKER',
+            },
+            {
+              'row_index': 2,
+              'status': 'replayed',
+              'employee_id': 'synthetic-replayed-employee',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ImportSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+          employeeWorkbookFilesProvider.overrideWithValue(
+            _FixedWorkbook(workbook.save()!),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: EmployeeImportDialog(company: company, canManage: true),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose Excel file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 3 valid rows'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 1);
+    expect(find.text('Import complete: 1 added, 2 failed.'), findsOneWidget);
+    expect(find.text('Added'), findsOneWidget);
+    expect(find.text('The row data is invalid'), findsOneWidget);
+    expect(
+      find.text('This row conflicts with existing employee data'),
+      findsOneWidget,
+    );
+    expect(find.text('invalid_employee'), findsNothing);
+    expect(find.text('employee_conflict'), findsNothing);
+    expect(find.text('replayed'), findsNothing);
+    expect(find.text('RAW_PRIVATE_RESPONSE_MARKER'), findsNothing);
+  });
+
   testWidgets('import workbooks over 500 rows send no partial batch', (
     tester,
   ) async {
