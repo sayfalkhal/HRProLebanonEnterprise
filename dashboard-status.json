@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:40:00Z",
+  "updatedAt": "2026-12-03T08:41:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F37 desktop permission UI #204 active; F26 test PR #206 in manager review; F40 backend inventory #210 active",
-  "currentBatch": "batch/B008@ab71082df5424ec9a325122896922fab04e121f1; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F37 inventories #201/#202 and F38/F39 backend inventories #205/#208 have been reviewed and closed. Owner decisions #203 (tax/NSSF/FX legal sources), #207 (benefits/insurance scope), and #209 (loan payroll settlement/approval) are open. W2 implements F37 permission-gated UI #204; W1 inventories F40 #210. W3 opened test-only F26 PR #206 from B008; manager source review found a weak ciphertext assertion and requested source correction. No tests/checks/build/analyze have run. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review amended F26 PR #206 when W3 hands it back; review W1 F40 inventory #210 and W2 F37 UI PR #204. Track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209. Keep main unchanged and tests NOT RUN.",
+  "currentSubphase": "Phase 3 F37 permission-gated desktop UI #204; F40 backend/desktop inventories #210/#211 active",
+  "currentBatch": "batch/B008@274c2df6ff3a9ffd2afbb66912708dcdfaee74bf; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "F26 test-only PR #206 passed manager static source review and merged into B008@274c2df; tests remain NOT RUN. F37 inventories #201/#202 and F38/F39 inventories #205/#208 are reviewed/closed. Owner decisions #203 (tax/NSSF/FX legal rules), #207 (benefits/insurance scope), and #209 (loan payroll settlement/approval) remain open. W2 implements F37 permission-gated desktop UI #204; W1 and W3 independently inventory F40 backend/UI #210/#211. Main and development unchanged. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review F37 UI PR #204 and F40 inventories #210/#211. Track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209. Continue F40 only within owner-approved scope; all tests NOT RUN and main unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F26 PR #206 source; oversee F37 UI #204 and F40 inventory #210; track owner decisions #203/#207/#209 and existing Phase 3 decisions",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "task": "Review F37 UI #204 and F40 inventories #210/#211; track open Phase 3 owner decisions",
+      "updatedAt": "2026-12-03T08:41:00Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F40 corrections/differences backend inventory #210; no edits/checks",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "updatedAt": "2026-12-03T08:41:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement F37 payroll policy settings permission UX and widget source #204; tests NOT RUN",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "updatedAt": "2026-12-03T08:41:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Revise raw ciphertext assertion in F26 test-only PR #206; source only; NOT RUN",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "task": "Read-only F40 corrections/differences desktop inventory #211; no edits/checks",
+      "updatedAt": "2026-12-03T08:41:00Z"
     }
   ],
   "items": [
@@ -1399,11 +1399,11 @@
     },
     {
       "id": "P3-W3-F26-CLOSED-PERIOD-TESTS",
-      "status": "in_progress",
-      "name": "Test-only PR #206 under manager source review; ciphertext assertion correction requested; NOT RUN",
+      "status": "done",
+      "name": "Test-only PR #206 statically reviewed and merged to B008@274c2df; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/206",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "updatedAt": "2026-12-03T08:41:00Z"
     },
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
@@ -1622,7 +1622,15 @@
       "name": "Read-only corrections/differences backend inventory; no edits/checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/210",
-      "updatedAt": "2026-12-03T08:40:00Z"
+      "updatedAt": "2026-12-03T08:41:00Z"
+    },
+    {
+      "id": "P3-W3-F40-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only corrections/differences desktop inventory; no edits/checks",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/211",
+      "updatedAt": "2026-12-03T08:41:00Z"
     }
   ],
   "blockers": [
@@ -2394,6 +2402,10 @@
     {
       "at": "2026-12-03T08:40:00Z",
       "message": "Reviewed and closed F38 inventory #205 and F39 inventory #208. Opened owner decisions #207 for benefits/insurance scope and #209 for loan payroll settlement; F38 comment reference corrected. W1 assigned independent F40 backend inventory #210. PR #206 remains under static source review; one weak ciphertext assertion was returned to W3 for correction. All tests/checks/build/analyze remain NOT RUN."
+    },
+    {
+      "at": "2026-12-03T08:41:00Z",
+      "message": "PR #206 passed manager source review and merged into B008@274c2df6ff3a9ffd2afbb66912708dcdfaee74bf; test source only and NOT RUN. Main@a363987 and development@253072a unchanged. Closed #174 and assigned W1/W3 parallel F40 backend/desktop inventories #210/#211. W2 continues #204. Owner decisions #203/#207/#209 remain open."
     }
   ]
 }
