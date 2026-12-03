@@ -28,11 +28,12 @@ Map<String, dynamic> _correctionCandidate({
   required String id,
   required String employeeNo,
   required int version,
+  String? branchId = _correctionBranchId,
 }) => {
   'employee_id': id,
   'employee_no': employeeNo,
   'employee_version': version,
-  'branch_id': _correctionBranchId,
+  'branch_id': branchId,
   'organization_unit_id': _correctionUnitId,
   'organization_unit_code': 'HR',
   'organization_unit_name_ar': 'الموارد البشرية',
@@ -1093,6 +1094,43 @@ void main() {
     expect(find.textContaining('People Operations · HR'), findsOneWidget);
     expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
     expect(correctionListRequests, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company-level candidate shows localized no-branch label', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000088',
+              employeeNo: 'SAFE-COMPANY-0001',
+              version: 3,
+              branchId: null,
+            ),
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('Company-level · no branch'), findsOneWidget);
+    await tester.tap(find.text('Correct link'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Company-level · no branch'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('SAFE-COMPANY-0001'), findsWidgets);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
