@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:18:00Z",
+  "updatedAt": "2026-12-03T09:20:00Z",
   "currentPhase": 3,
   "currentSubphase": "F49",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Reviewed B008 was integrated into development via PR #239; main unchanged. F45 inventories complete, scope waits on #228/#232. F46 inventories complete, scope waits on #236. F47 UI inventory complete, scope waits on #238. F48 backend/UI/QA inventories #240/#241 completed; shared report scope waits on #242. W1/W2/W3 are active on independent F49 self-service backend/UI/QA inventories; findings are pending. No tests/build/analyze/format run; functional acceptance 0, code readiness 9/66, test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Complete W1/W2/W3 F49 backend/UI/QA inventories and review findings. Track owner decisions #203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242. Continue independent work; only decision-dependent scope remains blocked. Main untouched; no tests/build/analyze.",
+  "summary": "Reviewed B008 integrated to development via PR #239; main unchanged. F45 inventories complete; policy awaits #228/#232. F46 inventories complete; scope awaits #236. F47 inventory complete; scope awaits #238. F48 backend/UI/QA inventories complete; report scope awaits #242. W1 completed F49 backend inventory #243 and moved to read-only F50 backend inventory. W2 continues F49 desktop; W3 continues F49 QA. Self-service identity/leave/payslip dependencies include #181/#195. No tests/build/analyze/format run; code readiness 9/66; functional acceptance 0; gate locked.",
+  "next": "Review W2/W3 F49 inventories #243/#244; review W1 F50 backend inventory when posted. Track owner decisions #181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242. Continue independent work; decision-dependent scopes remain blocked. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1/W2/W3 F49 self-service backend/UI/QA inventories; track owner decisions #234/#238/#242",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "task": "Review W2/W3 F49 inventories #243/#244 and W1 F50 backend inventory; track owner decisions #181/#195/#234/#242",
+      "updatedAt": "2026-12-03T09:20:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F49 employee self-service backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "task": "Read-only F50 mobile/notifications backend inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:20:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only F49 employee self-service desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "updatedAt": "2026-12-03T09:20:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only F49 employee self-service QA/test-source inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "task": "Read-only F49 self-service QA/test-source inventory; comment on #243",
+      "updatedAt": "2026-12-03T09:20:00Z"
     }
   ],
   "items": [
@@ -1874,24 +1874,33 @@
     },
     {
       "id": "P3-W1-F49-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F49 self-service backend inventory; findings issue pending",
+      "status": "done",
+      "name": "F49 backend inventory reviewed: no account-to-employee binding or self-service API; dependencies #181/#195 remain",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "updatedAt": "2026-12-03T09:20:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/243"
     },
     {
       "id": "P3-W2-F49-DESKTOP-INVENTORY",
       "status": "in_progress",
       "name": "Read-only F49 self-service desktop inventory; findings issue pending",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "updatedAt": "2026-12-03T09:20:00Z"
     },
     {
       "id": "P3-W3-F49-QA-INVENTORY",
       "status": "in_progress",
-      "name": "Read-only F49 self-service QA/test-source inventory; findings issue pending",
+      "name": "Read-only F49 self-service QA/test-source inventory; comment on #243",
       "worker": "W3",
-      "updatedAt": "2026-12-03T09:18:00Z"
+      "updatedAt": "2026-12-03T09:20:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/243"
+    },
+    {
+      "id": "P3-W1-F50-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F50 mobile/notifications backend inventory; findings issue pending",
+      "worker": "W1",
+      "updatedAt": "2026-12-03T09:20:00Z"
     }
   ],
   "blockers": [
@@ -2742,6 +2751,10 @@
     {
       "at": "2026-12-03T09:18:00Z",
       "message": "Reviewed and closed F48 QA-source inventory #240; all F48 inventories are complete and owner decision #242 remains open. Continued with independent F49 by assigning backend/UI/QA inventories to W1/W2/W3; no checks or tests run."
+    },
+    {
+      "at": "2026-12-03T09:20:00Z",
+      "message": "Reviewed W1 F49 backend inventory #243. It finds no account-to-employee binding or self-service API and identifies unresolved leave/payslip scope #181/#195. W1 moved to independent read-only F50 backend inventory; W2/W3 continue F49 desktop/QA."
     }
   ]
 }
