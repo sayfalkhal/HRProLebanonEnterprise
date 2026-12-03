@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:36:00Z",
+  "updatedAt": "2026-12-03T09:38:00Z",
   "currentPhase": 4,
   "currentSubphase": "F50",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "L01 backend/UI/QA inventories #250/#249/#252 reviewed complete; API coverage is broad, with desktop test-source gaps identified for rejection, termination and attachment/print failures. Test-writing follow-up will be tracked after current inventories. W1 continues L02 backend, W3 L02 QA, and W2 L03 UI. L02 NSSF legal values await #203; L03 FX sources/rounding also depend on #203. F49/F50 decisions #246/#248 and related #181/#195 remain open. Main unchanged; tests NOT RUN; readiness 9/66; acceptance 0.",
-  "next": "Complete W1 L02 backend, W3 L02 QA and W2 L03 UI inventories; review handoffs, then assign written-source fixes for confirmed gaps. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
+  "summary": "L03 desktop inventory #253 reviewed complete: current UI keeps salary/payroll amounts separated by currency and has tax-specific FX metadata, but approved FX source/rounding rules await #203. W2 moved to L04 document UI inventory; W1/W3 continue L02 NSSF backend/QA. L01 inventories complete, with written-test gaps tracked. Retention/destruction remains blocked by #103. F49/F50 owner decisions #246/#248 and #181/#195 remain open. Main unchanged; tests NOT RUN; code readiness 9/66; acceptance 0.",
+  "next": "Complete W1/W3 L02 backend/QA and W2 L04 UI inventories; review findings and continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L02 backend, W3 L02 QA and W2 L03 UI inventories; plan L01 test-source follow-up",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "task": "Review W1/W3 L02 backend/QA and W2 L04 UI inventories; track #103/#181/#195/#203/#234/#248",
+      "updatedAt": "2026-12-03T09:38:00Z"
     },
     {
       "id": "W1",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L03 multi-currency desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "task": "Read-only L04 document UI inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:38:00Z"
     },
     {
       "id": "W3",
@@ -1980,21 +1980,29 @@
       "status": "in_progress",
       "name": "Read-only L02 NSSF backend inventory; findings issue pending",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "updatedAt": "2026-12-03T09:38:00Z"
     },
     {
       "id": "P3-W2-L03-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L03 multi-currency desktop inventory; findings issue pending",
+      "status": "done",
+      "name": "L03 desktop inventory reviewed; separate currency presentation exists, FX policy awaits #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "updatedAt": "2026-12-03T09:38:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/253"
     },
     {
       "id": "P3-W3-L02-QA-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L02 NSSF QA/test-source inventory; findings issue pending",
       "worker": "W3",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "updatedAt": "2026-12-03T09:38:00Z"
+    },
+    {
+      "id": "P2-W2-L04-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L04 document UI inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:38:00Z"
     }
   ],
   "blockers": [
@@ -2883,6 +2891,10 @@
     {
       "at": "2026-12-03T09:36:00Z",
       "message": "Reviewed/closed L01 QA-source inventory #252. It shows broad backend source coverage and specific remaining desktop test gaps; those will be assigned as written-test work after the L02/L03 inventories. W1/W3 continue L02 backend/QA, W2 L03 UI."
+    },
+    {
+      "at": "2026-12-03T09:38:00Z",
+      "message": "Reviewed/closed L03 desktop inventory #253. W2 continues with L04 document UI inventory after checking #103 retention constraints; W1/W3 continue L02 backend/QA."
     }
   ]
 }
