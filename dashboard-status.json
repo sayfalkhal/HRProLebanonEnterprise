@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:45:17Z",
+  "updatedAt": "2026-12-03T06:46:15Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
   "currentBatch": "batch/B008@3e9e899cacc876dbd58a5c91efcd873097ab3602",
@@ -47,15 +47,15 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Reviewed and merged PRs #140 test source and #139 UI into B008@3e9e899; monitor W1 backend and W2/W3 test PRs",
-      "updatedAt": "2026-12-03T06:45:17Z"
+      "updatedAt": "2026-12-03T06:46:15Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Migration 100/API/DB implementation complete in isolated branch; source-only review and PR preparation",
-      "updatedAt": "2026-12-03T06:45:17Z"
+      "task": "Migration 100/API implementation on synced B008 base; source review/PR prep; accidental git diff --check once disclosed, no more checks",
+      "updatedAt": "2026-12-03T06:46:15Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "PR #139 UI merged to B008; now writing correction panel widget tests on separate file/branch; NOT RUN",
-      "updatedAt": "2026-12-03T06:45:17Z"
+      "updatedAt": "2026-12-03T06:46:15Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Writing F03 correction API/RLS/cursor/replay/privacy/concurrency test source on fresh B008 branch; NOT RUN",
-      "updatedAt": "2026-12-03T06:45:17Z"
+      "updatedAt": "2026-12-03T06:46:15Z"
     }
   ],
   "items": [
@@ -1849,6 +1849,10 @@
     {
       "at": "2026-12-03T06:45:17Z",
       "message": "PR #139 correction UI passed static review and merged to B008 at 3e9e899cacc876dbd58a5c91efcd873097ab3602; no tests, checks, build, analyze, format or localization generation. W2 has a new isolated task to write desktop widget-test source only; W3 writes backend correction tests, and W1 is reviewing backend/migration 100. No worker is idle. B008 only; development@e8d0a15 and main@a363987 unchanged. Readiness stays 8/66, acceptance 0/66, tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T06:46:15Z",
+      "message": "W1 disclosed one accidental git diff --check during read-only inspection; it produced no output. No tests/build/analyze/format/setup ran. Disclosure is recorded on #136 comment 7370211272. W1 synced its isolated branch to B008@3e9e899 and confirmed backend-only files. No further command checks are permitted. W2 desktop widget-test source and W3 API-test source remain active."
     }
   ]
 }
