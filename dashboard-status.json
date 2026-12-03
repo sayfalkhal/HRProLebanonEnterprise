@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:00:00Z",
+  "updatedAt": "2026-12-03T10:02:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
   "currentBatch": "batch/B009@a7013ed927698678152db86d9426f1c36e318db5; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PRs #260/#261/#267/#268/#270/#272 were reviewed and merged into B009@a7013ed; they add NOT RUN test sources and additive migration 101 for L04 document-history event scope. Security review #264 closed as a latent defense-in-depth gap, not a confirmed external exploit. W1/W2/W3 now work on parallel L06 backend/UI/QA inventories (#271 UI; other findings pending). Owner decisions #103/#181/#195/#203/#234/#238/#242/#246/#248 remain open. Main/development unchanged; code readiness 9/66, functional acceptance 0.",
-  "next": "Review W1/W2/W3 L06 inventories and continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
+  "summary": "B009@a7013ed includes manager-reviewed PRs #260/#261/#267/#268/#270/#272; all tests remain NOT RUN. L06 desktop/QA inventories #271/#273 are reviewed complete; W2 writes widget test sources #274, W3 writes a focused stale-close API test source #275, and W1 completes the backend L06 inventory. The L04 retention boundary #103 remains open; no legal disciplinary rule is inferred. Owner decisions #181/#195/#203/#234/#238/#242/#246/#248 remain open. Main/development unchanged; readiness 9/66, acceptance 0.",
+  "next": "Review W1 L06 backend inventory and W2/W3 L06 test-source PRs. Continue independent tasks and track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1/W2/W3 L06 backend/UI/QA inventories; keep main/development unchanged pending integration policy",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "task": "Review W1 L06 backend inventory, W2 widget tests #274, W3 API test #275",
+      "updatedAt": "2026-12-03T10:02:00Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only L06 disciplinary-record backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "updatedAt": "2026-12-03T10:02:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L06 disciplinary-record desktop inventory #271",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "task": "Write synthetic L06 disciplinary widget tests only, #274; NOT RUN",
+      "updatedAt": "2026-12-03T10:02:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "task": "Write synthetic L06 stale-close API test source only, #275; NOT RUN",
+      "updatedAt": "2026-12-03T10:02:00Z"
     }
   ],
   "items": [
@@ -2071,25 +2071,42 @@
     },
     {
       "id": "P2-W2-L06-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L06 disciplinary-record desktop inventory #271",
+      "status": "done",
+      "name": "L06 desktop inventory reviewed; create/close/history and print privacy documented",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:00:00Z",
+      "updatedAt": "2026-12-03T10:02:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/271"
     },
     {
       "id": "P2-W3-L06-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
+      "status": "done",
+      "name": "L06 QA inventory reviewed; API lifecycle/branch tests exist, desktop gating/history/failure gaps identified",
       "worker": "W3",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "updatedAt": "2026-12-03T10:02:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/273"
     },
     {
       "id": "P2-W1-L06-BACKEND-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L06 disciplinary-record backend inventory; findings issue pending",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:00:00Z"
+      "updatedAt": "2026-12-03T10:02:00Z"
+    },
+    {
+      "id": "P2-W2-L06-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic L06 read-only/close/history/conflict/localization widget test sources; no execution",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/274",
+      "updatedAt": "2026-12-03T10:02:00Z"
+    },
+    {
+      "id": "P2-W3-L06-API-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write focused synthetic L06 stale-close API test source if supported by current contract; no execution",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/275",
+      "updatedAt": "2026-12-03T10:02:00Z"
     }
   ],
   "blockers": [
@@ -3014,6 +3031,10 @@
     {
       "at": "2026-12-03T10:00:00Z",
       "message": "Merged PR #272 L04 RLS regression sources into B009@a7013ed; migration 101 PR #268 was already integrated. Closed security review #264 as latent defense-in-depth gap, not a confirmed external exploit. W1/W2/W3 now run parallel read-only L06 backend/UI/QA inventories."
+    },
+    {
+      "at": "2026-12-03T10:02:00Z",
+      "message": "Reviewed/closed W2/W3 L06 read-only inventories #271/#273. Assigned W2 desktop widget test sources #274 and W3 API stale-close source test #275, subject to current contract evidence; W1 completes backend L06 inventory. No checks/tests run."
     }
   ]
 }
