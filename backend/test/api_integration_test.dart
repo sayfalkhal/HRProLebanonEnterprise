@@ -6056,6 +6056,7 @@ void main() {
           var branchIndex = 0;
           var unitIndex = 0;
           var employeeIndex = 0;
+          final createdEmployeeIds = <String>[];
           String operationId() =>
               '82000000-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
           String? branchActorId;
@@ -6141,6 +6142,7 @@ void main() {
             expect(response.status, 201, reason: '${response.body}');
             final employee = response.body['employee']['id'] as String;
             employeeIds.add(employee);
+            createdEmployeeIds.add(employee);
             return employee;
           }
 
@@ -6211,6 +6213,11 @@ void main() {
             return rows.map((row) => row.toList()).toList();
           }
 
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+
+          try {
           final sourceBranch = await createBranch('Synthetic move source');
           final destinationBranch = await createBranch(
             'Synthetic move destination',
@@ -6251,9 +6258,6 @@ void main() {
           expect(archivedDestination.status, 200,
               reason: '${archivedDestination.body}');
 
-          final otherCompany = (await owner.execute(
-            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
-          )).single.first as String;
           final foreignBranchRow = await owner.execute(
             Sql.named('''
               INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
@@ -6342,7 +6346,6 @@ void main() {
             }
           });
 
-          try {
             // Move a populated section subtree that includes an archived
             // descendant, after transferring its current employee through F16.
             final movingSection = await createUnit(
@@ -7029,6 +7032,137 @@ void main() {
                   );
                 }
               });
+            }
+
+            // Release employee links first, then delete every synthetic unit
+            // leaf-first. This runs even when branch/unit setup fails midway.
+            await owner.runTx((tx) async {
+              for (final employee in createdEmployeeIds) {
+                for (final table in [
+                  'employee_disciplinary_history',
+                  'employee_disciplinary_record',
+                  'employee_promotion',
+                  'employee_work_schedule_change',
+                  'employee_training_history',
+                  'employee_training_record',
+                  'employee_profile_photo',
+                  'employee_performance_history',
+                  'employee_performance_review',
+                  'employee_asset_history',
+                  'employee_asset',
+                  'employee_loan_history',
+                  'employee_loan',
+                  'employee_document_history',
+                  'employee_document',
+                  'employee_leave_history',
+                  'employee_leave',
+                  'employee_history',
+                  'employee_contract_revision',
+                  'employee_contract_approval_event',
+                  'employee_contract_history',
+                  'employee_contract',
+                  'employee_compensation',
+                  'employee_private',
+                  'employee_private_index',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              final scopedUnits = await tx.execute(
+                Sql.named('''
+                  WITH RECURSIVE scoped AS (
+                    SELECT id,parent_id
+                    FROM hr.organization_unit
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND code LIKE @pattern
+                  ), unit_depth AS (
+                    SELECT id,parent_id,0 AS depth
+                    FROM scoped WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT child.id,child.parent_id,parent.depth+1
+                    FROM scoped child
+                    JOIN unit_depth parent ON child.parent_id=parent.id
+                  )
+                  SELECT id::text FROM unit_depth ORDER BY depth DESC,id
+                '''),
+                parameters: {
+                  'company': company,
+                  'pattern': '%${suffix.substring(0, 10).toUpperCase()}',
+                },
+              );
+              for (final row in scopedUnits) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': row.first},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.organization_unit
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': row.first},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.branch
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND code LIKE @pattern
+                '''),
+                parameters: {
+                  'company': company,
+                  'pattern': 'B%${suffix.substring(0, 10).toUpperCase()}',
+                },
+              );
+            });
+            if (foreignBranchId case final String branch) {
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.organization_unit
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND branch_id=CAST(@branch AS uuid)
+                '''),
+                parameters: {'company': otherCompany, 'branch': branch},
+              );
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.branch
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@branch AS uuid)
+                '''),
+                parameters: {'company': otherCompany, 'branch': branch},
+              );
+              extraForeignBranchIds.removeWhere(
+                (entry) => entry.company == otherCompany && entry.branch == branch,
+              );
             }
           }
         },
