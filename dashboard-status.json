@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:35:22Z",
+  "updatedAt": "2026-12-03T03:38:15Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
-  "summary": "B008@60fbc8 includes L07 #94 and company audit redaction #102/#77 (tests written, NOT RUN). W1 is drafting the backend contract for branch-scoped contract expiry alerts #104/#69. W2 completed read-only F21 UI prep #105 and waits on backend contract #107. W3 is authoring deterministic concurrent authorization-revocation coverage for #95. Legal retention #103 remains deferred. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
+  "summary": "B008@60fbc8 includes reviewed #94 and #102/#77 code plus written tests; all tests NOT RUN. W3 opened test-only concurrency PR #116 for #95 and is addressing manager static cleanup notes. W1 is drafting the #104/#69 backend contract; W2 completed #105 UI prep and awaits #107 backend contract. Legal retention #103 remains deferred. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write deterministic concurrent authorization-revocation test follow-up #95; NOT RUN",
-      "updatedAt": "2026-12-03T03:34:35Z"
+      "task": "PR #116 test-only concurrency coverage open; manager requested cleanup hardening before review; tests NOT RUN",
+      "updatedAt": "2026-12-03T03:38:15Z"
     }
   ],
   "items": [
@@ -1521,6 +1521,10 @@
     {
       "at": "2026-12-03T03:35:22Z",
       "message": "أكمل W2 تحضير F21 UI للقراءة فقط في #105؛ حدد قصور الترقيم الحالي واعتماد #107، دون تعديل المصدر أو الاختبارات. حالة W2 الآن waiting بانتظار عقد backend #107. بقية #95/#104 مستمرة."
+    },
+    {
+      "at": "2026-12-03T03:38:15Z",
+      "message": "فتح W3 PR #116 لاختبار #95 للتزامن على B008@60fbc8. المراجعة الساكنة أثنت على مزامنة أقفال actor/company، وطلبت تنظيفاً إضافياً لأي employee متبقٍ عند timeout ومسح سجل تغيير الدور للمدير، ثم تحديث صيغة cast. الاختبارات لم تُشغّل."
     }
   ]
 }
