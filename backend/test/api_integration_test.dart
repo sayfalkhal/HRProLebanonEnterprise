@@ -27209,7 +27209,10 @@ void main() {
             },
           );
           expect(receiptAfter, hasLength(1));
-          expect(receiptAfter.single.first, receiptBefore.single.first);
+          expect(
+            base64Encode(receiptAfter.single.first as List<int>),
+            base64Encode(receiptBefore.single.first as List<int>),
+          );
         });
       });
     },
