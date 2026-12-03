@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:27:29Z",
+  "updatedAt": "2026-12-03T05:28:56Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer UI/backend design; archived-link subcase awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
   "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging, and written API tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. F03 implementation is in progress; archived employee links need a narrow owner decision.",
-  "next": "W2 implements the approved F03 UI; W1 submits migration 099/trigger design for M review before backend edits; W3 prepares the test plan only. Moves with archived employee current links remain safely blocked pending #130; other F03 cases continue. F21 paging is code-ready; broader F21 remains in progress. No tests/build/analyze/format/check/test setup. L04 legal retention remains deferred in #103.",
+  "next": "W1 submits migration 099/trigger design for M review before backend edits; W2 implements the approved F03 UI. W3 scenario plan was reviewed and accepted; wait for the migration review before writing executable coverage. Archived employee current-link correction remains blocked in #130; legal retention remains in #103. F21 pagination is code-ready and all written tests remain NOT RUN; no test/build/analyze/format/check/test setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F03 migration 099 design and W2 UI/W3 test plan; track archived-link owner decision #130; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:27:29Z"
+      "task": "Review W1 migration 099 design and W2 UI handoff; W3 scenario plan accepted; owner decisions #130 and #103 remain limited; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:28:56Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Post migration 099 trigger/transaction design for F03 subtree move; design only pending M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:27:29Z"
+      "task": "Post migration 099 trigger/transaction design for manager review; no backend implementation until design approval; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:28:56Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement F03 subtree-move confirmation, request version map, errors and reload in desktop; archived-link case blocked by #130; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:27:29Z"
+      "updatedAt": "2026-12-03T05:28:56Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "Prepare F03 subtree-move positive/negative/concurrency/isolation test scenario plan; no tests run or test setup; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:27:29Z"
+      "status": "waiting",
+      "task": "F03 scenario plan reviewed/accepted in #100; wait for migration design approval before executable tests; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:28:56Z"
     }
   ],
   "items": [
@@ -1119,10 +1119,10 @@
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TEST-PLAN",
-      "status": "in_progress",
-      "name": "Write scenario plan only for atomic F03 subtree move; NOT RUN",
+      "status": "done",
+      "name": "F03 positive/negative/concurrency/isolation scenario plan reviewed by M; no executable tests run",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368774726"
     },
     {
       "id": "P2-F03-ARCHIVED-EMPLOYEE-LINK",
@@ -1684,6 +1684,10 @@
     {
       "at": "2026-12-03T05:27:29Z",
       "message": "اعتمد المدير عقد F03 في #100: PUT واحد لنقل الشجرة كاملة، map إصدارات دقيق، حد 1 MiB و10,000 تابع، ورفض عام بلا تفاصيل. خُصص migration 099 بعد التحقق من أن أعلى إصدار في B008 هو 098؛ W1 يرسل تصميم الحارس قبل الكود، W2 بدأ UI، وW3 يكتب خطة سيناريو فقط. أُنشئ #130 لحالة روابط الموظفين المؤرشفين التي لا يمكن تصحيحها عبر المسار الحالي؛ تبقى محجوبة فقط. F21 paging #127/#128/#129 code-ready وNOT RUN. #103 يستمر كقرار قانوني منفصل."
+    },
+    {
+      "at": "2026-12-03T05:28:56Z",
+      "message": "راجع المدير خطة W3 في #100 وقبلها كخطة سيناريو فقط؛ لا شيفرة اختبارات نُفذت ولا اختبارات شُغلت. W3 ينتظر تصميم migration 099 قبل تكليف التغطية التنفيذية؛ W1 مستمر في التصميم وW2 في واجهة F03. تبقى #130 محصورة في رابط موظف مؤرشف، و#103 في الاحتفاظ القانوني."
     }
   ]
 }
