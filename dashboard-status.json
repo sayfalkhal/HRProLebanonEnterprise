@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:50:00Z",
-  "currentPhase": 2,
-  "currentSubphase": "L06",
-  "currentBatch": "batch/B009@12f95c227a49da5f0731e5ee98ec5c70a5c02be4; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B009@12f95c2 includes PR #302 self-approval guard plus reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286/#289/#292/#294/#295; tests remain NOT RUN, functional acceptance 0/66. W3 is writing the F39 self-approval API source test #299. W1 designs F38 catalog/enrollment contract #303; W2 inventories approved F38 desktop scope #301. F39 settlement contract #296 awaits owner decision #300; T01 auth/recovery #290 and L06 PDF assertion method #283 remain open. Main/development unchanged. W2 F38 desktop inventory #301 is reviewed/closed and guides W1 contract #303; no benefit product/rate/legal eligibility was inferred.",
-  "next": "Review W1 #296 contract and W3 #297 inventory, W2 #293 handoff; track #283/#290/#175/#195/#212. No test/check execution before six phases and explicit owner authorization.",
+  "updatedAt": "2026-12-03T11:11:02Z",
+  "currentPhase": 3,
+  "currentSubphase": "F38",
+  "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "Execution resumed after the owner lifted the rate-limit pause. PR #304 (F39 self-approval test source) and PR #302 guard are merged into B009@8db07bb; tests remain NOT RUN. Owner decisions #207 (F38) and #209 (F39) are applied. F38 contract #303 is approved; W1 #307 backend, W2 #305 desktop, and W3 #306 API-test sources are active. Code readiness remains 9/66 (13.6%); functional acceptance 0/66. Main/development unchanged. L06 PDF field-extraction strategy awaits owner choice in #283; F39 full-paid-run proof awaits #300; T01 passwordless/recovery scope awaits #290. Test gate locked. Model status for M/W1/W2/W3: OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121.",
+  "next": "Review F38 implementation and API test handoffs #307/#305/#306 as reports arrive; keep main/development unchanged. Resolve only affected blockers: L06 parser strategy #283, F39 payment proof #300, T01 scope #290. Continue independent phase work; no test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 F38 backend contract #303 and W3 F39 self-approval test PR #299",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "task": "Static review and integration management; F38 contract approved; track owner decisions #283/#300/#290; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:11:02Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Draft approved F38 catalog/enrollment backend contract #303; no implementation yet",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "task": "F38 benefits catalog/enrollment backend #307; migration 102 reserved; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:11:02Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "available",
-      "task": "F38 approved-scope desktop inventory #301 reviewed/closed; no edits or checks",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "status": "active",
+      "task": "F38 benefits desktop client/UI and widget-test sources #305; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:11:02Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F39 self-approval denial API test source #299 against B009@12f95c2; NOT RUN",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "task": "F38 backend API regression test sources #306; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:11:02Z"
     }
   ],
   "items": [
@@ -301,7 +301,7 @@
       "id": "F38",
       "name": "مزايا الموظفين والتأمين",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F39",
@@ -1747,11 +1747,11 @@
     },
     {
       "id": "P3-F38-SCOPE",
-      "status": "blocked",
-      "name": "Benefits product, coverage lifecycle, payroll linkage and scope await owner decision",
+      "status": "done",
+      "name": "F38 owner scope #207 approved; W1 contract #303 reviewed; implementation handed to W1/W2/W3",
       "worker": "M",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/207",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/303",
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P3-W1-F39-BACKEND-INVENTORY",
@@ -1764,10 +1764,10 @@
     {
       "id": "P3-F39-SETTLEMENT-CONTRACT",
       "status": "blocked",
-      "name": "Payroll deduction settlement, manual payment overlap and approval policy await owner decision",
+      "name": "Owner approved settlement policy #209; safe proof that each loan deduction was paid awaits answer #300",
       "worker": "M",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/209",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/300",
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P3-W1-F40-BACKEND-INVENTORY",
@@ -2272,10 +2272,10 @@
     {
       "id": "P2-W2-L06-PDF-TEST-SOURCE",
       "status": "done",
-      "name": "PR #282 documents PDF signature/size coverage and static field-assertion limitation; detailed assertion awaits owner decision #283",
+      "name": "L06 PDF print test characterization merged by #282; byte checks do not prove field text; extractor choice pending #283",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/280",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/282",
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P2-W2-L06-VALIDATION-TEST-SOURCES",
@@ -2319,11 +2319,11 @@
     },
     {
       "id": "P2-W1-L06-API-VALIDATION-REPLAY",
-      "status": "in_progress",
-      "name": "Write synthetic L06 API invalid-input/no-write and changed-operation replay test sources; no execution",
+      "status": "done",
+      "name": "L06 invalid-input and idempotency-conflict source tests merged by PR #294; NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/291",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/294",
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P2-W2-L06-PRINT-AUTH-FAILURE-TESTS",
@@ -2343,19 +2343,19 @@
     },
     {
       "id": "P3-W3-F39-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only QA inventory of owner-approved payroll loan settlement source coverage; no execution",
+      "status": "done",
+      "name": "F39 QA inventory reviewed; self-approval test sources merged by #304; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/297",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P3-W2-F38-CATALOG-ENROLLMENT-INVENTORY",
       "status": "done",
-      "name": "F38 approved-scope desktop/client inventory reviewed; no edits; tests NOT RUN",
+      "name": "F38 desktop inventory reviewed; no catalog/enrollment UI/API/localization; #301",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/301",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P3-W1-F39-SELF-APPROVAL-FIX",
@@ -2367,19 +2367,67 @@
     },
     {
       "id": "P3-W3-F39-SELF-APPROVAL-TESTS",
-      "status": "in_progress",
-      "name": "Write synthetic F39 API denial/no-side-effect test source and distinct reviewer follow-through",
+      "status": "done",
+      "name": "F39 requester self-approval/rejection API regression sources merged by PR #304; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/299",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/304",
+      "updatedAt": "2026-12-03T11:09:46Z"
     },
     {
       "id": "P3-W1-F38-CATALOG-ENROLLMENT-CONTRACT",
-      "status": "in_progress",
-      "name": "Draft backend contract for owner-approved F38 catalog/enrollment first slice; design only",
+      "status": "done",
+      "name": "F38 backend contract approved after desktop inventory; no product/rate/legal assumptions; #303",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/303",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-03T11:09:46Z"
+    },
+    {
+      "id": "P2-W2-L06-PDF-EXTRACTOR",
+      "status": "blocked",
+      "name": "Choose compatible test-only PDF text extractor or safe renderer seam; owner decision requested #283",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/283",
+      "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P3-W1-F38-BACKEND",
+      "status": "in_progress",
+      "name": "Implement F38 benefits catalog/enrollment backend; additive migration 102; tests NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
+      "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P3-W2-F38-DESKTOP",
+      "status": "in_progress",
+      "name": "Implement F38 benefits desktop client/UI/localization and widget-test sources; NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
+      "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P3-W3-F38-API-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write F38 backend API regression test sources after W1 confirms shapes; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
+      "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P3-W1-F39-SETTLEMENT-PROOF",
+      "status": "blocked",
+      "name": "No safe installment-level proof in current run-level payment model; owner answer #300 required; no settlement implementation",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/300",
+      "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P5-T01-PASSWORDLESS-SCOPE",
+      "status": "blocked",
+      "name": "T01 host-local operator authentication/recovery scope awaits owner answer #290",
+      "worker": "M/W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/290",
+      "updatedAt": "2026-12-03T11:11:02Z"
     }
   ],
   "blockers": [
@@ -2397,10 +2445,9 @@
     "F37 legal tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203. Only legal correctness and dependent claims are blocked; permission UX and independent work continue.",
     "F37 Lebanese tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203; dependent legal-correctness claims only are blocked.",
     "F38 owner decision #207 is applied: catalog/enrollment may proceed; payroll contribution/export waits for each plan’s approved contribution and currency rules. NSSF remains separate.",
-    "F39 owner decision #209 is applied. No-self-approval guard is merged in #302 and regression source #299 is active. Confirmed payroll settlement design awaits owner decision #300; partial payments remain unsettled absent safe allocation evidence. Reversal coordination remains #195/#212.",
+    "F39 owner decision #209 is applied; self-approval guard #302 and regression source #304 are merged (NOT RUN). Settlement proof awaits owner response #300; no installment settlement or partial-payment allocation is assumed. Reversal coordination remains #195/#212.",
     "F40 correction of partially or fully paid payroll runs, settlement deltas/refunds and export reconciliation await owner decision #212; current locked-unpaid correction path remains separate.",
-    "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38/NSSF, loans and post-payment correction dependencies remain under #207/#209/#212.",
-    "F41 requires owner-approved Lebanese EOS legal source/formula, service-history and eligibility contract, offsets and settlement scope (#216); related F38/loan/payment-policy decisions #207/#209/#212 remain open.",
+    "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38 scope #207 is approved; loan proof #300 and post-payment correction #212 remain.",
     "F42 has no claims API/model; approved requester/reviewer scope, receipt privacy/retention, amounts/currency, transitions, payment/payroll linkage and accounting export await owner decision #220. Independent F43 work continues.",
     "F43 has no travel model; request/reviewer scope, trip data, costs, currency, advances, settlement and accounting linkage await owner decision #224 (F42 dependency #220).",
     "F44 has no structured goals/KPI model. Goal scope, assignment, measurable results, target/weight calculation, privacy/review roles and reporting await owner decision #228; existing narrative performance review remains separate.",
@@ -2411,7 +2458,8 @@
     "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct.",
     "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
     "F50 phone platform and notification catalog/channel/consent/delivery scope require owner approval #248; no technology or provider selected.",
-    "L06 employee PDF field-level test strategy awaits owner decision #283: approve a test-only PDF parser, a renderer test seam, or defer detailed assertions; no print behavior changed."
+    "L06 PDF field-level text assertions are blocked only on an acceptable test extractor/seam: pdf_graphics conflicts with the existing archive constraint; alternatives raise licensing, platform or SDK issues. Owner choice requested in #283. Other L06 work continues.",
+    "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
   "events": [
     {
@@ -3369,6 +3417,10 @@
     {
       "at": "2026-12-03T10:50:00Z",
       "message": "Reviewed/closed W2 F38 desktop inventory #301. It confirms no benefit catalog/enrollment UI/API, dates/status/history or distinct permission gate exists; generic family profiles, NSSF, documents and loans are separate. Added these client constraints to W1 contract #303; W2 available. Tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T11:11:02Z",
+      "message": "Resumed after owner lifted the rate-limit pause. M reviewed/merged PR #304 into batch/B009@8db07bb; tests NOT RUN. Applied owner decisions #207/#209. Approved F38 contract #303 and started W1 #307 backend, W2 #305 desktop, W3 #306 test-source work. L06 parser/seam decision #283 awaits owner. Main/development unchanged; test gate locked."
     }
   ]
 }
