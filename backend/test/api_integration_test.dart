@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,6 +33,8 @@ void main() {
       const secret = 'purely synthetic credential for integration';
       final cipher = FieldCipher(List<int>.filled(32, 17));
       final employeeIds = <String>[];
+      final extraBranchIds = <String>[];
+      final extraForeignBranchIds = <(String company, String branch)>[];
       String? id;
       String? approverId;
       String? lastApproverSession;
@@ -240,6 +243,21 @@ void main() {
                 parameters: {'company': firstId, 'employee': employeeId},
               );
             }
+            for (final branchId in extraBranchIds) {
+              await tx.execute(
+                Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                parameters: {'company': firstId, 'branch': branchId},
+              );
+            }
+            for (final entry in extraForeignBranchIds) {
+              await tx.execute(
+                Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                parameters: {
+                  'company': entry.company,
+                  'branch': entry.branch,
+                },
+              );
+            }
             await tx.execute(
               Sql.named("""
                 DELETE FROM hr.organization_unit WHERE company_id=CAST(@company AS uuid)
@@ -248,6 +266,15 @@ void main() {
               parameters: {
                 'company': firstId,
                 'pattern': '%${suffix.substring(0, 10).toUpperCase()}',
+              },
+            );
+            await tx.execute(
+              Sql.named(
+                'DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND code=@code',
+              ),
+              parameters: {
+                'company': firstId,
+                'code': 'AR${suffix.substring(0, 10).toUpperCase()}',
               },
             );
             await tx.execute(
@@ -456,6 +483,111 @@ void main() {
       );
 
       test(
+        'runtime audit events reject mutation and mismatched actor or company inserts',
+        () async {
+          final companyB = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final inserted = await runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            return tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'test.audit_immutability_guard')
+                RETURNING id
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+          });
+          final eventId = inserted.single.first as int;
+
+          Future<void> expectAuditPermissionDenied(
+            Future<void> Function() attempt,
+          ) async {
+            await expectLater(
+              attempt(),
+              throwsA(
+                isA<ServerException>().having(
+                  (error) => error.code,
+                  'code',
+                  '42501',
+                ),
+              ),
+            );
+          }
+
+          Future<void> withActor(
+            Future<void> Function(dynamic tx) action,
+          ) => runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            await action(tx);
+          });
+
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                UPDATE hr.audit_event SET action='test.audit_mutated'
+                WHERE id=@event
+              '''),
+              parameters: {'event': eventId},
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('DELETE FROM hr.audit_event WHERE id=@event'),
+              parameters: {'event': eventId},
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@spoofed AS uuid),
+                  'test.audit_spoofed_actor')
+              '''),
+              parameters: {
+                'company': firstId,
+                'spoofed': approverId,
+              },
+            );
+          }));
+          await expectAuditPermissionDenied(() => withActor((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.audit_event(company_id,user_id,action)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'test.audit_nonmember_company')
+              '''),
+              parameters: {'company': companyB, 'actor': id},
+            );
+          }));
+
+          final unchanged = await owner.execute(
+            Sql.named('''
+              SELECT action FROM hr.audit_event
+              WHERE id=@event AND company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+            '''),
+            parameters: {
+              'event': eventId,
+              'company': firstId,
+              'actor': id,
+            },
+          );
+          expect(unchanged.map((row) => row[0]), [
+            'test.audit_immutability_guard',
+          ]);
+        },
+      );
+
+      test(
         'authenticated company list is scoped and logout invalidates session',
         () async {
           expect((await call('GET', '/healthz')).status, 200);
@@ -497,6 +629,945 @@ void main() {
             parameters: {'id': id},
           );
           expect(events.map((row) => row[0]), ['auth.login', 'auth.logout']);
+        },
+      );
+
+      Map<String, dynamic> bulkCreateRow({
+        required String operationId,
+        required String employeeNo,
+        String? branchId,
+      }) => {
+        'operation_id': operationId,
+        'employee_no': employeeNo,
+        'hire_date': '2026-01-15',
+        if (branchId != null) 'branch_id': branchId,
+        'personal': {'name_ar': 'موظف اصطناعي'},
+      };
+
+      test(
+        'bulk create linearizes before a concurrent branch-role revocation',
+        () async {
+          final company = firstId!;
+          final targetHash = (await owner.execute(
+            Sql.named(
+              'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+            ),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorName = 'batch_revoke_$suffix';
+          final branchActor = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {'username': branchActorName, 'hash': targetHash},
+          )).single.first as String;
+          final branchRole = 'batch_scope_$suffix';
+          final managerRole = 'batch_revoke_manager_$suffix';
+          final branchCode = 'BRV${suffix.substring(0, 8).toUpperCase()}';
+          final branch = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع سباق','Race Branch','Succursale course')
+              RETURNING id::text
+            '''),
+            parameters: {'company': company, 'code': branchCode},
+          )).single.first as String;
+          extraBranchIds.add(branch);
+
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic batch branch role'),
+                  (CAST(@company AS uuid),@manager,'Synthetic revocation manager')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRole,
+                'manager': managerRole,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive'),
+                  (CAST(@company AS uuid),@manager,'company.manage')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRole,
+                'manager': managerRole,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': branchActor},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@manager AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branch,
+                'actor': branchActor,
+                'role': branchRole,
+                'manager': id,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@manager_user AS uuid),@role)
+              '''),
+              parameters: {'company': company, 'manager_user': id, 'role': managerRole},
+            );
+          });
+
+          Completer<void>? releaseHolder;
+          Future<void>? holderTransaction;
+          Future<({int status, dynamic body})>? batchRequest;
+          Future<({int status, dynamic body})>? revokeRequest;
+          var employeeId = '';
+          const operation = '46700000-0000-4000-a000-000000000001';
+          const revokeOperation = '46700000-0000-4000-a000-000000000002';
+          final employeeNo = 'RV${suffix.substring(0, 10).toUpperCase()}';
+          try {
+            final actorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(actorLogin.status, 201);
+            final actorToken = actorLogin.body['token'] as String;
+            final managerLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(managerLogin.status, 201);
+            final managerToken = managerLogin.body['token'] as String;
+
+            final holderReady = Completer<int>();
+            releaseHolder = Completer<void>();
+            holderTransaction = owner.runTx((tx) async {
+              final pid = (await tx.execute('SELECT pg_backend_pid()'))
+                  .single.first as int;
+              await tx.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                  FOR UPDATE
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branch,
+                  'actor': branchActor,
+                },
+              );
+              holderReady.complete(pid);
+              await releaseHolder!.future;
+            });
+            final holderPid = await holderReady.future;
+
+            batchRequest = call(
+              'POST',
+              '/v1/companies/$company/employees/bulk',
+              token: actorToken,
+              body: {
+                'mode': 'create',
+                'rows': [
+                  bulkCreateRow(
+                    operationId: operation,
+                    employeeNo: employeeNo,
+                    branchId: branch,
+                  ),
+                ],
+              },
+            );
+
+            Future<List<Map<String, dynamic>>> apiLockSnapshot() async {
+              final rows = await owner.execute('''
+                SELECT a.pid,
+                  pg_blocking_pids(a.pid) AS blockers,
+                  count(l.*) FILTER (WHERE l.locktype='advisory' AND l.granted
+                    AND l.mode='ShareLock')::int AS shared_advisory_locks,
+                  COALESCE(bool_or(l.locktype='advisory' AND NOT l.granted),false)
+                    AS waiting_on_advisory
+                FROM pg_stat_activity a
+                LEFT JOIN pg_locks l ON l.pid=a.pid
+                WHERE a.usename='hr_dev_api' AND a.datname=current_database()
+                  AND a.state='active'
+                GROUP BY a.pid
+              ''');
+              return rows.map((row) => row.toColumnMap()).toList();
+            }
+
+            Future<Map<String, dynamic>> waitForApiLockState(
+              bool Function(Map<String, dynamic>) matches,
+            ) async {
+              final deadline = DateTime.now().add(const Duration(seconds: 10));
+              while (DateTime.now().isBefore(deadline)) {
+                for (final row in await apiLockSnapshot()) {
+                  if (matches(row)) return row;
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+              throw StateError('Timed out observing the expected PostgreSQL lock wait.');
+            }
+
+            final batchLock = await waitForApiLockState((row) {
+              final blockers = (row['blockers'] as List).cast<int>();
+              return blockers.contains(holderPid) &&
+                  (row['shared_advisory_locks'] as int) >= 2;
+            });
+            final batchPid = batchLock['pid'] as int;
+
+            revokeRequest = call(
+              'PUT',
+              '/v1/companies/$company/branches/$branch/members/$branchActor/roles',
+              token: managerToken,
+              body: {'roles': <String>[]},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': revokeOperation,
+              },
+            );
+            await waitForApiLockState((row) {
+              final blockers = (row['blockers'] as List).cast<int>();
+              return (row['pid'] as int) != batchPid &&
+                  blockers.contains(batchPid) &&
+                  row['waiting_on_advisory'] == true;
+            });
+
+            releaseHolder.complete();
+            final batch = await batchRequest!;
+            final revoke = await revokeRequest!;
+            await holderTransaction!;
+            expect(batch.status, 200);
+            final result = (batch.body['results'] as List).single
+                as Map<String, dynamic>;
+            expect(result['status'], 'created');
+            employeeId = result['employee_id'] as String;
+            expect(revoke.status, 200);
+            expect(revoke.body['roles'], isEmpty);
+            expect(revoke.body['version'], 2);
+
+            final effects = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*) FROM hr.employee
+                   WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                     AND employee_no=@employee_no AND branch_id=CAST(@branch AS uuid))::int,
+                  (SELECT count(*) FROM hr.employee_history
+                   WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                     AND action='created')::int,
+                  (SELECT count(*) FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)
+                     AND action='employee.created')::int,
+                  (SELECT count(*) FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND operation_id=CAST(@operation AS uuid))::int,
+                  (SELECT count(*) FROM hr.user_branch_role
+                   WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                     AND user_id=CAST(@actor AS uuid))::int
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employeeId,
+                'employee_no': employeeNo,
+                'branch': branch,
+                'actor': branchActor,
+                'operation': operation,
+              },
+            );
+            expect(effects.single.toList(), [1, 1, 1, 1, 0]);
+          } finally {
+            if (releaseHolder != null && !releaseHolder.isCompleted) {
+              releaseHolder.complete();
+            }
+            if (holderTransaction != null) await holderTransaction!;
+            if (batchRequest != null) {
+              try {
+                await batchRequest!.timeout(const Duration(seconds: 10));
+              } catch (_) {}
+            }
+            if (revokeRequest != null) {
+              try {
+                await revokeRequest!.timeout(const Duration(seconds: 10));
+              } catch (_) {}
+            }
+            await owner.runTx((tx) async {
+              final createdRows = await tx.execute(
+                Sql.named('''
+                  SELECT id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+                '''),
+                parameters: {'company': company, 'employee_no': employeeNo},
+              );
+              final createdIds = createdRows.map((row) => row.first as String).toList();
+              employeeIds.addAll(createdIds);
+              for (final employee in createdIds) {
+                for (final table in [
+                  'employee_private_index',
+                  'employee_private',
+                  'employee_history',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': operation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@manager AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'manager': id,
+                  'operation': revokeOperation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@manager AS uuid)
+                    AND action='branch.member.roles_changed'
+                    AND resource_id=CAST(@actor AS uuid)
+                '''),
+                parameters: {'company': company, 'manager': id, 'actor': branchActor},
+              );
+              for (final table in [
+                'audit_event',
+                'session',
+                'user_branch_role',
+                'user_branch_role_version',
+                'user_company_role',
+                'membership',
+              ]) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code IN (@role,@manager)
+                '''),
+                parameters: {'company': company, 'role': branchRole, 'manager': managerRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_company_role
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@manager AS uuid)
+                    AND role_code=@role
+                '''),
+                parameters: {'company': company, 'manager': id, 'role': managerRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code IN (@role,@manager)
+                '''),
+                parameters: {'company': company, 'role': branchRole, 'manager': managerRole},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                parameters: {'actor': branchActor},
+              );
+            });
+          }
+        },
+      );
+
+      test(
+        'bulk employee authorization preflight rejects a mixed-scope request without writes or scope disclosure',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final foreignCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final foreignBranch = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع اختبار خارجي','Synthetic foreign branch','Succursale externe')
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': foreignCompany,
+              'code': 'XB${suffix.substring(0, 10).toUpperCase()}',
+            },
+          )).single.first as String;
+          extraForeignBranchIds.add((foreignCompany, foreignBranch));
+          const operationPrefix = '46100000-0000-4000-a000-';
+          final operationPattern = '$operationPrefix%';
+          final marker = 'BM${suffix.substring(0, 10).toUpperCase()}';
+          final auditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND action='employee.created'
+            '''),
+            parameters: {'company': firstId, 'actor': id},
+          );
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000001',
+                  employeeNo: '${marker}01',
+                ),
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000002',
+                  employeeNo: '${marker}02',
+                  branchId: foreignBranch,
+                ),
+              ],
+            },
+          );
+
+          expect(response.status, 403);
+          expect(response.body, {'error': 'forbidden'});
+          expect(jsonEncode(response.body), isNot(contains(foreignBranch)));
+          expect(jsonEncode(response.body), isNot(contains('row_index')));
+          final noEmployees = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid) AND employee_no LIKE @pattern
+            '''),
+            parameters: {'company': firstId, 'pattern': '$marker%'},
+          );
+          expect(noEmployees.single.first, 0);
+          final noHistory = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_history
+              WHERE company_id=CAST(@company AS uuid) AND action='created'
+                AND employee_id IN (
+                  SELECT id FROM hr.employee WHERE employee_no LIKE @pattern
+                )
+            '''),
+            parameters: {'company': firstId, 'pattern': '$marker%'},
+          );
+          expect(noHistory.single.first, 0);
+          final auditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND action='employee.created'
+            '''),
+            parameters: {'company': firstId, 'actor': id},
+          );
+          expect(auditAfter.single.first, auditBefore.single.first);
+          final noReceipts = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id::text LIKE @pattern
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'pattern': operationPattern,
+            },
+          );
+          expect(noReceipts.single.first, 0);
+        },
+      );
+
+      test(
+        'bulk employee authorization preflight rejects a same-company out-of-branch row without writes',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final branches = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@branch_a,'فرع نطاق ألف','Bulk Scope A','Périmètre A'),
+                (CAST(@company AS uuid),@branch_b,'فرع نطاق باء','Bulk Scope B','Périmètre B')
+              RETURNING id::text,code
+            '''),
+            parameters: {
+              'company': firstId,
+              'branch_a': 'BSA${suffix.substring(0, 8).toUpperCase()}',
+              'branch_b': 'BSB${suffix.substring(0, 8).toUpperCase()}',
+            },
+          );
+          final branchA = branches[0][0] as String;
+          final branchB = branches[1][0] as String;
+          extraBranchIds.addAll([branchA, branchB]);
+          final role = 'bulk_scope_$suffix';
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                DELETE FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic bulk branch scope')
+              '''),
+              parameters: {'company': firstId, 'role': role},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                  (CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': firstId, 'role': role},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),CAST(@actor AS uuid),@role,CAST(@actor AS uuid))
+              '''),
+              parameters: {
+                'company': firstId,
+                'branch': branchA,
+                'actor': id,
+                'role': role,
+              },
+            );
+          });
+
+          try {
+            const operationPrefix = '46400000-0000-4000-a000-';
+            final marker = 'BS${suffix.substring(0, 10).toUpperCase()}';
+            final auditBefore = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                  AND action='employee.created'
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+            final response = await call(
+              'POST',
+              '/v1/companies/$firstId/employees/bulk',
+              token: token,
+              body: {
+                'mode': 'create',
+                'rows': [
+                  bulkCreateRow(
+                    operationId: '${operationPrefix}000000000001',
+                    employeeNo: '${marker}01',
+                    branchId: branchA,
+                  ),
+                  bulkCreateRow(
+                    operationId: '${operationPrefix}000000000002',
+                    employeeNo: '${marker}02',
+                    branchId: branchB,
+                  ),
+                ],
+              },
+            );
+            expect(response.status, 403);
+            expect(response.body, {'error': 'forbidden'});
+            expect(jsonEncode(response.body), isNot(contains(branchB)));
+            final effects = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*) FROM hr.employee
+                   WHERE company_id=CAST(@company AS uuid) AND employee_no LIKE @pattern)::int,
+                  (SELECT count(*) FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND operation_id::text LIKE @operation_pattern)::int,
+                  (SELECT count(*) FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND action='employee.created')::int
+              '''),
+              parameters: {
+                'company': firstId,
+                'actor': id,
+                'pattern': '$marker%',
+                'operation_pattern': '$operationPrefix%',
+              },
+            );
+            expect(effects.single.toList(), [0, 0, auditBefore.single.first]);
+          } finally {
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'actor': id, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_reader')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': firstId, 'actor': id},
+              );
+            });
+          }
+        },
+      );
+
+      test(
+        'bulk employee update preserves request order and returns a stale-version conflict without changing that row',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final employeeNos = [
+            'BUA${suffix.substring(0, 8).toUpperCase()}',
+            'BUB${suffix.substring(0, 8).toUpperCase()}',
+          ];
+          final employeeRecords = <Map<String, dynamic>>[];
+          for (var index = 0; index < employeeNos.length; index++) {
+            final created = await call(
+              'POST',
+              '/v1/companies/$firstId/employees',
+              token: token,
+              body: {
+                'employee_no': employeeNos[index],
+                'hire_date': '2026-01-15',
+                'personal': {'name_ar': 'موظف تحديث اصطناعي $index'},
+              },
+              headers: {
+                'x-operation-id': '46500000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+              },
+            );
+            expect(created.status, 201);
+            final employee = created.body['employee'] as Map<String, dynamic>;
+            employeeIds.add(employee['id'] as String);
+            employeeRecords.add(employee);
+          }
+          const operationPrefix = '46600000-0000-4000-a000-';
+          final rows = [
+            {
+              'operation_id': '${operationPrefix}000000000001',
+              'employee_id': employeeRecords[0]['id'],
+              'expected_version': employeeRecords[0]['version'],
+              'employee_no': employeeNos[0],
+              'hire_date': '2026-01-15',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'personal': {'name_ar': 'موظف محدّث اصطناعي'},
+            },
+            {
+              'operation_id': '${operationPrefix}000000000002',
+              'employee_id': employeeRecords[1]['id'],
+              'expected_version': 0,
+              'employee_no': employeeNos[1],
+              'hire_date': '2026-01-15',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'personal': {'name_ar': 'موظف قديم الإصدار اصطناعي'},
+            },
+          ];
+          expect(rows.every((row) => !row.containsKey('source_branch_id')), isTrue);
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {'mode': 'update', 'rows': rows},
+          );
+          expect(response.status, 200);
+          final results = response.body['results'] as List;
+          expect(results, hasLength(2));
+          expect(results.map((row) => row['row_index']), [0, 1]);
+          expect(results.map((row) => row['status']), ['updated', 'conflict']);
+          expect(results.every((row) => !row.containsKey('personal')), isTrue);
+
+          final state = await owner.execute(
+            Sql.named('''
+              SELECT e.id::text,e.version,p.payload_ciphertext IS NOT NULL
+              FROM hr.employee e
+              LEFT JOIN hr.employee_private p
+                ON p.company_id=e.company_id AND p.employee_id=e.id
+              WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=ANY(ARRAY[CAST(@first AS uuid),CAST(@second AS uuid)])
+              ORDER BY e.employee_no
+            '''),
+            parameters: {
+              'company': firstId,
+              'first': employeeRecords[0]['id'],
+              'second': employeeRecords[1]['id'],
+            },
+          );
+          expect(state.map((row) => row[1]), [2, 1]);
+          expect(state.map((row) => row[2]), [true, true]);
+          final effects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='updated')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.updated')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id::text LIKE @operation_pattern)::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeRecords[0]['id'],
+              'operation_pattern': '$operationPrefix%',
+            },
+          );
+          expect(effects.single.toList(), [1, 1, 2]);
+          final staleEffects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='updated')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.updated')::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeRecords[1]['id'],
+            },
+          );
+          expect(staleEffects.single.toList(), [0, 0]);
+        },
+      );
+
+      test(
+        'bulk employee create keeps row results bounded and exact retries do not duplicate history or audit',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          const operationId = '46200000-0000-4000-a000-000000000001';
+          final employeeNo = 'BR${suffix.substring(0, 10).toUpperCase()}';
+          final requestBody = {
+            'mode': 'create',
+            'rows': [
+              bulkCreateRow(
+                operationId: operationId,
+                employeeNo: employeeNo,
+              ),
+            ],
+          };
+
+          final created = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: requestBody,
+          );
+          expect(created.status, 200);
+          expect(created.body.keys, ['results']);
+          final results = created.body['results'] as List;
+          expect(results, hasLength(1));
+          final result = results.single as Map<String, dynamic>;
+          expect(result['row_index'], 0);
+          expect(result['status'], 'created');
+          final employeeId = result['employee_id'] as String;
+          employeeIds.add(employeeId);
+          expect(result.keys, containsAll(['row_index', 'status', 'employee_id']));
+          expect(result.keys, isNot(contains('personal')));
+          expect(jsonEncode(created.body), isNot(contains('موظف اصطناعي')));
+
+          final replay = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: requestBody,
+          );
+          expect(replay.status, 200);
+          final replayResult = (replay.body['results'] as List).single;
+          expect(replayResult['status'], 'replayed');
+          expect(replayResult['employee_id'], employeeId);
+
+          final changedPayload = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: operationId,
+                  employeeNo: '${employeeNo}X',
+                ),
+              ],
+            },
+          );
+          expect(changedPayload.status, 409);
+          expect(changedPayload.body, {'error': 'conflict'});
+
+          final effectCounts = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee
+                 WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid))::int,
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='created')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.created')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeId,
+              'operation': operationId,
+            },
+          );
+          expect(effectCounts.single.toList(), [1, 1, 1, 1]);
+        },
+      );
+
+      test(
+        'bulk employee create permits a business conflict row after full authorization preflight',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          const operationPrefix = '46300000-0000-4000-a000-';
+          final employeeNo = 'BC${suffix.substring(0, 10).toUpperCase()}';
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000001',
+                  employeeNo: employeeNo,
+                ),
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000002',
+                  employeeNo: employeeNo,
+                ),
+              ],
+            },
+          );
+          expect(response.status, 200);
+          final results = response.body['results'] as List;
+          expect(results, hasLength(2));
+          expect(results[0]['status'], 'created');
+          expect(results[1]['status'], anyOf('invalid', 'conflict'));
+          expect(results[0].keys, isNot(contains('personal')));
+          expect(results[1].keys, isNot(contains('personal')));
+          final employeeId = results[0]['employee_id'] as String;
+          employeeIds.add(employeeId);
+          final counts = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee
+                 WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no)::int,
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='created')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)
+                   AND action='employee.created')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id::text LIKE @operation_pattern)::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'employee_no': employeeNo,
+              'employee': employeeId,
+              'actor': id,
+              'operation_pattern': '$operationPrefix%',
+            },
+          );
+          expect(counts.single.toList(), [1, 1, 1, 2]);
         },
       );
 
@@ -3297,6 +4368,189 @@ void main() {
                 .single['days_remaining'],
             7,
           );
+
+          final paginationContractIds = <String>[];
+          for (var index = 0; index < 3; index++) {
+            final paginationContractId =
+                '4f000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}';
+            paginationContractIds.add(paginationContractId);
+            final payload = await cipher.encrypt(
+              {
+                'position_title': 'Synthetic pagination contract $index',
+                'salary_amount': '1000.00',
+                'salary_currency': 'USD',
+                'pay_frequency': 'monthly',
+                'allowances': [],
+              },
+              company: firstId!,
+              employee: automaticEmployeeId,
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.employee_contract(
+                  id,company_id,employee_id,contract_type,starts_on,ends_on,
+                  status,payload_ciphertext,created_by
+                ) VALUES(
+                  CAST(@contract AS uuid),CAST(@company AS uuid),
+                  CAST(@employee AS uuid),'fixed_term',
+                  (now() AT TIME ZONE 'Asia/Beirut')::date-1,
+                  (now() AT TIME ZONE 'Asia/Beirut')::date+CAST(@days AS integer),
+                  'signed',@payload,CAST(@actor AS uuid)
+                )
+              '''),
+              parameters: {
+                'contract': paginationContractId,
+                'company': firstId,
+                'employee': automaticEmployeeId,
+                'days': index + 1,
+                'payload': payload,
+                'actor': id,
+              },
+            );
+          }
+
+          final defaultPaginationPage = await call(
+            'GET',
+            expiryPath,
+            token: token,
+          );
+          expect(defaultPaginationPage.status, 200);
+          expect(defaultPaginationPage.body['notice_days'], 14);
+          expect(defaultPaginationPage.body['notice_days_visible'], true);
+          expect(defaultPaginationPage.body['limit'], 100);
+          expect(defaultPaginationPage.body['has_more'], false);
+          expect(defaultPaginationPage.body['next_cursor'], isNull);
+          expect(defaultPaginationPage.body, isNot(contains('offset')));
+          expect(defaultPaginationPage.body, isNot(contains('total')));
+          final defaultContracts =
+              (defaultPaginationPage.body['contracts'] as List)
+                  .cast<Map<String, dynamic>>();
+          expect(defaultContracts, hasLength(greaterThanOrEqualTo(3)));
+          for (final row in defaultContracts) {
+            expect(row.keys.toSet(), {
+              'employee_id',
+              'employee_no',
+              'contract_id',
+              'contract_type',
+              'ends_on',
+              'days_remaining',
+            });
+            expect(row['employee_id'], automaticEmployeeId);
+            expect(row['employee_no'], startsWith('EMP-'));
+            expect(row['contract_type'], 'fixed_term');
+            expect(row['ends_on'], isA<String>());
+            expect(row['days_remaining'], isA<int>());
+          }
+          expect(
+            defaultContracts
+                .map((row) => row['contract_id'])
+                .toSet()
+                .intersection(paginationContractIds.toSet()),
+            paginationContractIds.toSet(),
+          );
+
+          final pagedContracts = <Map<String, dynamic>>[];
+          String? pageCursor;
+          while (true) {
+            final cursorQuery = pageCursor == null
+                ? ''
+                : '&cursor=${Uri.encodeQueryComponent(pageCursor)}';
+            final page = await call(
+              'GET',
+              '$expiryPath?limit=2$cursorQuery',
+              token: token,
+            );
+            expect(page.status, 200);
+            expect(page.body['limit'], 2);
+            expect(page.body, isNot(contains('total')));
+            expect(page.body, isNot(contains('offset')));
+            final rows = (page.body['contracts'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(rows, isNotEmpty);
+            pagedContracts.addAll(rows);
+            final expectedHasMore = pagedContracts.length < defaultContracts.length;
+            expect(page.body['has_more'], expectedHasMore);
+            final nextCursor = page.body['next_cursor'] as String?;
+            if (expectedHasMore) {
+              expect(nextCursor, isNotEmpty);
+            } else {
+              expect(nextCursor, isNull);
+              break;
+            }
+            pageCursor = nextCursor;
+          }
+          expect(
+            pagedContracts.map((row) => row['contract_id']).toList(),
+            defaultContracts.map((row) => row['contract_id']).toList(),
+          );
+          expect(
+            pagedContracts.map((row) => row['contract_id']).toSet(),
+            hasLength(pagedContracts.length),
+          );
+
+          final maximumPage = await call(
+            'GET',
+            '$expiryPath?limit=500',
+            token: token,
+          );
+          expect(maximumPage.status, 200);
+          expect(maximumPage.body['limit'], 500);
+          expect(maximumPage.body['has_more'], false);
+          expect(maximumPage.body['next_cursor'], isNull);
+          expect(maximumPage.body['contracts'], hasLength(defaultContracts.length));
+
+          for (final invalidQuery in [
+            '?limit=0',
+            '?limit=501',
+            '?limit=invalid',
+            '?limit=1&limit=2',
+            '?cursor=not-a-valid-cursor',
+            '?cursor=first&cursor=second',
+            '?limit=1&cursor=first&cursor=second',
+            '?offset=0',
+            '?page=1',
+            '?branch_id=00000000-0000-4000-a000-000000000001',
+          ]) {
+            final invalidPage = await call(
+              'GET',
+              '$expiryPath$invalidQuery',
+              token: token,
+            );
+            expect(invalidPage.status, 400, reason: invalidQuery);
+            expect(
+              invalidPage.body['error'],
+              'invalid_contract_expiry_query',
+              reason: invalidQuery,
+            );
+          }
+
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.read_sensitive'
+            '''),
+            parameters: {'company': firstId},
+          );
+          try {
+            final unauthorizedPage = await call(
+              'GET',
+              '$expiryPath?limit=2',
+              token: token,
+            );
+            expect(unauthorizedPage.status, 403);
+            expect(unauthorizedPage.body['error'], 'forbidden');
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': firstId},
+            );
+          }
+
           final signedFileBytes = utf8.encode('%PDF-synthetic-contract');
           final signedFileBody = {
             'file_name': 'signed-contract.pdf',
@@ -3402,6 +4656,563 @@ void main() {
                         row['id'] == renewedContract.body['contract']['id'],
                   );
           expect(linkedRenewal['renewal_of'], revisionContractId);
+        },
+      );
+      test(
+        'contract expiry cursor pages preserve company access and isolate active branch scope',
+        () async {
+          final company = firstId!;
+          final expiryPath = '/v1/companies/$company/contract-expiries';
+          final branchActorName = 'expiry_cursor_$suffix';
+          final branchRole = 'expiry_cursor_role_$suffix';
+          final branchCodes = [
+            'ECA${suffix.substring(0, 8).toUpperCase()}',
+            'ECB${suffix.substring(0, 8).toUpperCase()}',
+            'ECC${suffix.substring(0, 8).toUpperCase()}',
+            'ECD${suffix.substring(0, 8).toUpperCase()}',
+          ];
+          final employeeNos = [
+            for (final suffixLetter in ['A', 'X', 'B', 'C', 'Y'])
+              'CUR${suffix.substring(0, 8).toUpperCase()}$suffixLetter',
+          ];
+          final employeeKeys = [
+            for (var index = 0; index < 5; index++)
+              '4e000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}',
+          ];
+          final contractKeys = [
+            for (var index = 0; index < 5; index++)
+              '4f000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}',
+          ];
+          final priorSettings = await owner.execute(
+            Sql.named('''
+              SELECT notice_days,updated_by::text FROM hr.contract_expiry_settings
+              WHERE company_id=CAST(@company AS uuid)
+            '''),
+            parameters: {'company': company},
+          );
+          final priorSetting = priorSettings.isEmpty
+              ? null
+              : (
+                  days: priorSettings.single[0] as int,
+                  updatedBy: priorSettings.single[1] as String,
+                );
+          final branchIds = <String>[];
+          final branchesByCode = <String, String>{};
+          String? branchActor;
+
+          try {
+            final branchRows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr,archived_at)
+                VALUES(CAST(@company AS uuid),@code_a,'فرع تنبيه ألف','Expiry Branch A','Succursale alerte A',NULL),
+                  (CAST(@company AS uuid),@code_b,'فرع تنبيه باء','Expiry Branch B','Succursale alerte B',NULL),
+                  (CAST(@company AS uuid),@code_c,'فرع تنبيه جيم','Expiry Branch C','Succursale alerte C',NULL),
+                  (CAST(@company AS uuid),@code_d,'فرع تنبيه دال','Expiry Branch D','Succursale alerte D',now())
+                RETURNING id::text,code
+              '''),
+              parameters: {
+                'company': company,
+                'code_a': branchCodes[0],
+                'code_b': branchCodes[1],
+                'code_c': branchCodes[2],
+                'code_d': branchCodes[3],
+              },
+            );
+            for (final row in branchRows) {
+              branchesByCode[row[1] as String] = row[0] as String;
+              branchIds.add(row[0] as String);
+            }
+            extraBranchIds.addAll(branchIds);
+            final branchA = branchesByCode[branchCodes[0]]!;
+            final branchB = branchesByCode[branchCodes[1]]!;
+            final branchC = branchesByCode[branchCodes[2]]!;
+            final branchD = branchesByCode[branchCodes[3]]!;
+            final actorHash = (await owner.execute(
+              Sql.named(
+                'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+              ),
+              parameters: {'id': id},
+            )).single.first as String;
+            branchActor = (await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': branchActorName,
+                'hash': actorHash,
+              },
+            )).single.first as String;
+
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic expiry branch reader')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActor},
+              );
+              for (final branch in [branchA, branchB, branchD]) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.user_branch_role(
+                      company_id,branch_id,user_id,role_code,created_by)
+                    VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                      CAST(@actor AS uuid),@role,CAST(@created_by AS uuid))
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'branch': branch,
+                    'actor': branchActor,
+                    'role': branchRole,
+                    'created_by': id,
+                  },
+                );
+              }
+            });
+
+            final assignedBranches = [branchA, branchC, branchB, branchB, branchD];
+            final endDays = [1, 2, 3, 4, 5];
+            for (var index = 0; index < employeeKeys.length; index++) {
+              final employee = employeeKeys[index];
+              final encrypted = await cipher.encrypt(
+                {
+                  'position_title': 'Synthetic expiry cursor employee $index',
+                  'salary_amount': '1000.00',
+                  'salary_currency': 'USD',
+                  'pay_frequency': 'monthly',
+                  'allowances': <Map<String, dynamic>>[],
+                },
+                company: company,
+                employee: employee,
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee(
+                    company_id,id,employee_no,hire_date,status,branch_id)
+                  VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@number,
+                    '2026-01-01','active',CAST(@branch AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employee,
+                  'number': employeeNos[index],
+                  'branch': assignedBranches[index],
+                },
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee_contract(
+                    id,company_id,employee_id,contract_type,starts_on,ends_on,
+                    status,payload_ciphertext,created_by)
+                  VALUES(CAST(@contract AS uuid),CAST(@company AS uuid),
+                    CAST(@employee AS uuid),'fixed_term',
+                    (now() AT TIME ZONE 'Asia/Beirut')::date-1,
+                    (now() AT TIME ZONE 'Asia/Beirut')::date+CAST(@days AS integer),
+                    'signed',@payload,CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'contract': contractKeys[index],
+                  'company': company,
+                  'employee': employee,
+                  'days': endDays[index],
+                  'payload': encrypted,
+                  'actor': id,
+                },
+              );
+            }
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.contract_expiry_settings(company_id,notice_days,updated_by)
+                VALUES(CAST(@company AS uuid),14,CAST(@actor AS uuid))
+                ON CONFLICT(company_id) DO UPDATE
+                  SET notice_days=EXCLUDED.notice_days,
+                    updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+
+            final companyLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(companyLogin.status, 201);
+            final companyToken = companyLogin.body['token'] as String;
+            final companyPage = await call(
+              'GET',
+              '$expiryPath?limit=500',
+              token: companyToken,
+            );
+            expect(companyPage.status, 200);
+            expect(companyPage.body['notice_days'], 14);
+            expect(companyPage.body['notice_days_visible'], isTrue);
+            expect(companyPage.body['limit'], 500);
+            expect(companyPage.body['has_more'], isFalse);
+            expect(companyPage.body['next_cursor'], isNull);
+            expect(companyPage.body, isNot(contains('total')));
+            expect(companyPage.body, isNot(contains('count')));
+            final companyRows = (companyPage.body['contracts'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(
+              companyRows.map((row) => row['employee_id']).toSet(),
+              containsAll(employeeKeys),
+            );
+            for (final row in companyRows.where(
+              (row) => employeeKeys.contains(row['employee_id']),
+            )) {
+              expect(row.keys.toSet(), {
+                'employee_id',
+                'employee_no',
+                'contract_id',
+                'contract_type',
+                'ends_on',
+                'days_remaining',
+              });
+            }
+
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(branchLogin.status, 201);
+            final branchToken = branchLogin.body['token'] as String;
+            Future<({int status, dynamic body})> branchPage({
+              String? cursor,
+            }) => call(
+              'GET',
+              '$expiryPath?limit=1${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}',
+              token: branchToken,
+            );
+            void expectBranchOnlyEnvelope(dynamic body) {
+              expect(
+                body.keys.toSet(),
+                {
+                  'contracts',
+                  'limit',
+                  'has_more',
+                  'next_cursor',
+                  'notice_days_visible',
+                },
+              );
+              expect(body['notice_days_visible'], isFalse);
+              expect(body, isNot(contains('notice_days')));
+              expect(body, isNot(contains('total')));
+              expect(body, isNot(contains('count')));
+              final serialized = jsonEncode(body);
+              for (final branch in branchIds) {
+                expect(serialized, isNot(contains(branch)));
+              }
+              for (final row in (body['contracts'] as List)
+                  .cast<Map<String, dynamic>>()) {
+                expect(row.keys.toSet(), {
+                  'employee_id',
+                  'employee_no',
+                  'contract_id',
+                  'contract_type',
+                  'ends_on',
+                  'days_remaining',
+                });
+              }
+            }
+
+            final firstBranchPage = await branchPage();
+            expect(firstBranchPage.status, 200);
+            expectBranchOnlyEnvelope(firstBranchPage.body);
+            expect(firstBranchPage.body['limit'], 1);
+            expect(firstBranchPage.body['has_more'], isTrue);
+            final firstCursor = firstBranchPage.body['next_cursor'] as String;
+            final firstScopedRow =
+                (firstBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(firstScopedRow['employee_id'], employeeKeys[0]);
+            expect(firstScopedRow['employee_no'], employeeNos[0]);
+            expect(firstScopedRow.keys.toSet(), {
+              'employee_id',
+              'employee_no',
+              'contract_id',
+              'contract_type',
+              'ends_on',
+              'days_remaining',
+            });
+            final firstJson = jsonEncode(firstBranchPage.body);
+            for (final branch in branchIds) {
+              expect(firstJson, isNot(contains(branch)));
+            }
+            expect(firstJson, isNot(contains(employeeNos[1])));
+            expect(firstJson, isNot(contains(contractKeys[1])));
+            expect(firstJson, isNot(contains(employeeNos[4])));
+            expect(firstJson, isNot(contains(contractKeys[4])));
+
+            final secondBranchPage = await branchPage(cursor: firstCursor);
+            expect(secondBranchPage.status, 200);
+            expectBranchOnlyEnvelope(secondBranchPage.body);
+            expect(secondBranchPage.body['has_more'], isTrue);
+            final secondCursor = secondBranchPage.body['next_cursor'] as String;
+            final secondScopedRow =
+                (secondBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(secondScopedRow['employee_id'], employeeKeys[2]);
+            expect(secondScopedRow['employee_no'], employeeNos[2]);
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(employeeNos[1])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(contractKeys[1])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(employeeNos[4])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(contractKeys[4])));
+
+            final thirdBranchPage = await branchPage(cursor: secondCursor);
+            expect(thirdBranchPage.status, 200);
+            expectBranchOnlyEnvelope(thirdBranchPage.body);
+            expect(thirdBranchPage.body['has_more'], isFalse);
+            expect(thirdBranchPage.body['next_cursor'], isNull);
+            final thirdScopedRow =
+                (thirdBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(thirdScopedRow['employee_id'], employeeKeys[3]);
+            expect(thirdScopedRow['employee_no'], employeeNos[3]);
+            expect(jsonEncode(thirdBranchPage.body), isNot(contains(employeeNos[4])));
+            expect(jsonEncode(thirdBranchPage.body), isNot(contains(contractKeys[4])));
+
+            final malformedShapeCursor = base64Url
+                .encode(utf8.encode(jsonEncode({'v': 1})))
+                .replaceAll('=', '');
+            for (final invalidQuery in [
+              '?limit=0',
+              '?limit=501',
+              '?limit=abc',
+              '?cursor=not-a-valid-cursor',
+              '?cursor=${Uri.encodeQueryComponent(malformedShapeCursor)}',
+              '?cursor=',
+              '?cursor=one&cursor=two',
+              '?limit=1&limit=2',
+              '?offset=0',
+              '?branch_id=${branchIds.first}',
+              '?unknown=value',
+            ]) {
+              final invalid = await call(
+                'GET',
+                '$expiryPath$invalidQuery',
+                token: branchToken,
+              );
+              expect(invalid.status, 400, reason: invalidQuery);
+              expect(
+                invalid.body,
+                {'error': 'invalid_contract_expiry_query'},
+                reason: invalidQuery,
+              );
+            }
+
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'branch': branchA, 'actor': branchActor},
+            );
+            final staleScopePage = await branchPage(cursor: firstCursor);
+            expect(staleScopePage.status, 403);
+            expect(staleScopePage.body, {'error': 'forbidden'});
+            expect(jsonEncode(staleScopePage.body), isNot(contains(branchA)));
+            final narrowedScopePage = await branchPage();
+            expect(narrowedScopePage.status, 200);
+            expectBranchOnlyEnvelope(narrowedScopePage.body);
+            final narrowedRow =
+                (narrowedScopePage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(narrowedRow['employee_id'], employeeKeys[2]);
+            expect(jsonEncode(narrowedScopePage.body), isNot(contains(branchB)));
+
+            final settingsCursor = narrowedScopePage.body['next_cursor'] as String;
+            await owner.execute(
+              Sql.named('''
+                UPDATE hr.contract_expiry_settings
+                SET notice_days=15,updated_at=updated_at+interval '1 second'
+                WHERE company_id=CAST(@company AS uuid)
+              '''),
+              parameters: {'company': company},
+            );
+            final staleSettingsPage = await branchPage(cursor: settingsCursor);
+            expect(staleSettingsPage.status, 403);
+            expect(staleSettingsPage.body, {'error': 'forbidden'});
+            final refreshedPage = await branchPage();
+            expect(refreshedPage.status, 200);
+            expectBranchOnlyEnvelope(refreshedPage.body);
+
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'branch': branchB, 'actor': branchActor},
+            );
+            final noScopePage = await branchPage();
+            expect(noScopePage.status, 403);
+            expect(noScopePage.body, {'error': 'forbidden'});
+            expect(jsonEncode(noScopePage.body), isNot(contains(branchC)));
+
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(
+                  company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@created_by AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchB,
+                'actor': branchActor,
+                'role': branchRole,
+                'created_by': id,
+              },
+            );
+            final newSessionLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(newSessionLogin.status, 201);
+            final newBranchToken = newSessionLogin.body['token'] as String;
+            final sessionPage = await call(
+              'GET',
+              '$expiryPath?limit=1',
+              token: newBranchToken,
+            );
+            expect(sessionPage.status, 200);
+            expectBranchOnlyEnvelope(sessionPage.body);
+            final sessionCursor = sessionPage.body['next_cursor'] as String;
+            expect(
+              (await call('DELETE', '/v1/session', token: newBranchToken)).status,
+              204,
+            );
+            final revokedSessionPage = await call(
+              'GET',
+              '$expiryPath?limit=1&cursor=${Uri.encodeQueryComponent(sessionCursor)}',
+              token: newBranchToken,
+            );
+            expect(revokedSessionPage.status, 401);
+            expect(revokedSessionPage.body, {'error': 'unauthorized'});
+          } finally {
+            await owner.runTx((tx) async {
+              for (final employee in employeeKeys) {
+                for (final table in [
+                  'employee_contract',
+                  'employee_private_index',
+                  'employee_private',
+                  'employee_history',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              if (branchActor != null) {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role',
+                  'user_branch_role_version',
+                  'user_company_role',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                    parameters: {'actor': branchActor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              if (priorSetting == null) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.contract_expiry_settings
+                    WHERE company_id=CAST(@company AS uuid)
+                  '''),
+                  parameters: {'company': company},
+                );
+              } else {
+                await tx.execute(
+                  Sql.named('''
+                    UPDATE hr.contract_expiry_settings
+                    SET notice_days=@days,updated_by=CAST(@updated_by AS uuid),
+                      updated_at=clock_timestamp()
+                    WHERE company_id=CAST(@company AS uuid)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'days': priorSetting.days,
+                    'updated_by': priorSetting.updatedBy,
+                  },
+                );
+              }
+              if (branchIds.isNotEmpty) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.branch
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=ANY(CAST(@branches AS uuid[]))
+                  '''),
+                  parameters: {'company': company, 'branches': branchIds},
+                );
+              }
+            });
+            extraBranchIds.removeWhere(branchIds.contains);
+          }
         },
       );
       test(
@@ -3832,6 +5643,50 @@ void main() {
           );
           expect(edited.body['company']['tax_number'], '00030');
           expect(edited.body['company']['version'], 2);
+          const syntheticUnknownAuditValue =
+              'SYNTH-UNKNOWN-AUDIT-VALUE-DO-NOT-STORE';
+          final unknownAuditDetails = await runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            await tx.execute('SAVEPOINT company_audit_unknown_default');
+            await tx.execute(
+              Sql.named('''
+                SELECT hr.write_company(
+                  'edit',CAST(@company AS uuid),2,CAST(@operation AS uuid),
+                  CAST(@fields AS jsonb)
+                )
+              '''),
+              parameters: {
+                'company': newCompanyId,
+                'operation': '32490000-0000-4000-a000-000000000006',
+                'fields': jsonEncode({
+                  ...fields,
+                  'tax_number': 'SYNTH-TAX-AUDIT-VALUE',
+                  'currency': 'LBP',
+                  'unknown_audit_field': syntheticUnknownAuditValue,
+                }),
+              },
+            );
+            final detail = await tx.execute(
+              Sql.named('''
+                SELECT details::text FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND resource_id=CAST(@company AS uuid)
+                  AND action='company.edit'
+                ORDER BY id DESC LIMIT 1
+              '''),
+              parameters: {'company': newCompanyId, 'actor': id},
+            );
+            await tx.execute(
+              'ROLLBACK TO SAVEPOINT company_audit_unknown_default',
+            );
+            return detail.single.first as String;
+          });
+          expect(unknownAuditDetails, isNot(contains(syntheticUnknownAuditValue)));
+          expect(unknownAuditDetails, isNot(contains('SYNTH-TAX-AUDIT-VALUE')));
           const archive = {
             'x-operation-id': '32490000-0000-4000-a000-000000000003',
             'if-match': '2',
@@ -3857,6 +5712,83 @@ void main() {
             (await call('DELETE', path, token: token, headers: archive)).body,
             archived.body,
           );
+
+          final auditRows = await owner.execute(
+            Sql.named('''
+              SELECT id,action,company_id::text,user_id::text,resource_id::text,
+                occurred_at::text,details::text,
+                details->'previous'->>'tax_number',
+                details->'new'->>'tax_number'
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action IN ('company.create','company.edit','company.archive')
+              ORDER BY id
+            '''),
+            parameters: {'company': newCompanyId, 'actor': id},
+          );
+          expect(auditRows.map((row) => row[1]), [
+            'company.create',
+            'company.edit',
+            'company.archive',
+          ]);
+          const sensitiveAuditValues = [
+            '00024',
+            '00030',
+            '0011',
+            'B-001',
+            'عنوان اصطناعي',
+            '+961 00 000000',
+          ];
+          const safeSnapshotKeys = {
+            'code',
+            'name_ar',
+            'name_en',
+            'name_fr',
+            'currency',
+          };
+          for (final row in auditRows) {
+            expect(row[2], newCompanyId);
+            expect(row[3], id);
+            expect(row[4], newCompanyId);
+            expect(row[5], isNotNull);
+            final detailsText = row[6] as String;
+            for (final value in sensitiveAuditValues) {
+              expect(detailsText, isNot(contains(value)));
+            }
+            final details =
+                jsonDecode(detailsText) as Map<String, dynamic>;
+            for (final snapshotKey in ['previous', 'new']) {
+              final snapshot = details[snapshotKey];
+              if (snapshot is! Map) continue;
+              for (final entry in snapshot.entries) {
+                if (safeSnapshotKeys.contains(entry.key)) continue;
+                expect(
+                  entry.value,
+                  anyOf(isNull, '[REDACTED]', '[redacted]'),
+                  reason: 'Non-allowlisted snapshot value must be redacted',
+                );
+              }
+            }
+          }
+          final editedAuditDetails = auditRows[1][6] as String;
+          expect(editedAuditDetails, contains('tax_number'));
+          expect(editedAuditDetails, contains('currency'));
+          expect(editedAuditDetails, contains('Profile test'));
+          expect(editedAuditDetails, contains('LBP'));
+          expect(auditRows[1][7], anyOf(isNull, '[REDACTED]', '[redacted]'));
+          expect(auditRows[1][8], anyOf(isNull, '[REDACTED]', '[redacted]'));
+
+          final crossTenantAudit = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE resource_id=CAST(@company AS uuid)
+                AND company_id<>CAST(@company AS uuid)
+            '''),
+            parameters: {'company': newCompanyId},
+          );
+          expect(crossTenantAudit.single.first, 0);
           expect(
             (await call('GET', '$path/branches', token: token)).status,
             403,
@@ -3868,18 +5800,6 @@ void main() {
             ),
             isEmpty,
           );
-          final history = await owner.execute(
-            Sql.named(
-              'SELECT action,details->\'previous\'->>\'tax_number\' FROM hr.audit_event WHERE company_id=CAST(@id AS uuid) ORDER BY id',
-            ),
-            parameters: {'id': newCompanyId},
-          );
-          expect(history.map((r) => r[0]), [
-            'company.create',
-            'company.edit',
-            'company.archive',
-          ]);
-          expect(history.last[1], '00030');
         },
       );
 
@@ -4115,6 +6035,1566 @@ void main() {
             'organization.archive',
             'organization.archive',
           ]);
+        },
+      );
+      test(
+        'organization subtree moves are atomic, versioned, bounded, and isolated',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final organizationPath =
+              '/v1/companies/$company/organization-units';
+          final branchPath = '/v1/companies/$company/branches';
+          final employeePath = '/v1/companies/$company/employees';
+          final prefix = randomBytes(8)
+              .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+              .join()
+              .toUpperCase();
+          var operationIndex = 0;
+          var branchIndex = 0;
+          var unitIndex = 0;
+          var employeeIndex = 0;
+          String operationId() =>
+              '82000000-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
+          String? branchActorId;
+          String? branchRoleCode;
+          String? foreignUnitId;
+          String? foreignBranchId;
+
+          Future<String> createBranch(String name) async {
+            final code =
+                'B${(branchIndex++).toString().padLeft(2, '0')}$prefix';
+            final response = await call(
+              'POST',
+              branchPath,
+              token: token,
+              body: {
+                'code': code,
+                'name_ar': 'فرع اصطناعي',
+                'name_en': name,
+                'name_fr': name,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final branch = response.body['branch']['id'] as String;
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          Future<Map<String, dynamic>> createUnit({
+            required String kind,
+            required String branch,
+            String? parent,
+          }) async {
+            final typeCode = switch (kind) {
+              'department' => 'D',
+              'section' => 'S',
+              'team' => 'T',
+              _ => 'C',
+            };
+            final code =
+                '$typeCode${(unitIndex++).toString().padLeft(2, '0')}$prefix';
+            final response = await call(
+              'POST',
+              organizationPath,
+              token: token,
+              body: {
+                'kind': kind,
+                'code': code,
+                'name_ar': 'وحدة اختبار $kind',
+                'name_en': 'Synthetic $kind $code',
+                'name_fr': 'Synthetic $kind $code',
+                'branch_id': branch,
+                'parent_id': parent,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return Map<String, dynamic>.from(response.body['organization_unit']);
+          }
+
+          Future<String> createEmployee({
+            String? branch,
+            String? organizationUnit,
+          }) async {
+            final employeeNo =
+                'E${(employeeIndex++).toString().padLeft(3, '0')}$prefix';
+            final response = await call(
+              'POST',
+              employeePath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branch,
+                'organization_unit_id': organizationUnit,
+                'personal': {
+                  'name_ar': 'موظف اختبار اصطناعي',
+                  'name_en': 'Synthetic subtree employee',
+                },
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employee = response.body['employee']['id'] as String;
+            employeeIds.add(employee);
+            return employee;
+          }
+
+          Map<String, dynamic> moveBody({
+            required Map<String, dynamic> root,
+            required String sourceBranch,
+            required String destinationBranch,
+            required String? parent,
+            required Map<String, int> subtreeVersions,
+          }) => {
+            'kind': root['kind'],
+            'code': root['code'],
+            'name_ar': root['name_ar'],
+            'name_en': root['name_en'],
+            'name_fr': root['name_fr'],
+            'source_branch_id': sourceBranch,
+            'branch_id': destinationBranch,
+            'parent_id': parent,
+            'subtree_versions': subtreeVersions,
+          };
+
+          Future<List<List<dynamic>>> unitSnapshot(List<String> units) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT id::text,branch_id::text,parent_id::text,kind,version,
+                  archived_at IS NOT NULL
+                FROM hr.organization_unit
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=ANY(CAST(@units AS uuid[]))
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'units': units},
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<int> organizationAuditCount(List<String> units) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=ANY(CAST(@units AS uuid[]))
+                  AND action LIKE 'organization.%'
+              '''),
+              parameters: {'company': company, 'units': units},
+            );
+            return rows.single.first as int;
+          }
+
+          Future<List<List<dynamic>>> receiptSnapshot(
+            String actor,
+            String operation,
+          ) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT encode(request_digest,'hex'),response::text
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': actor,
+                'operation': operation,
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+
+          try {
+          final sourceBranch = await createBranch('Synthetic move source');
+          final destinationBranch = await createBranch(
+            'Synthetic move destination',
+          );
+          final alternateDestinationBranch = await createBranch(
+            'Synthetic alternate destination',
+          );
+          final sourceDepartment = await createUnit(
+            kind: 'department',
+            branch: sourceBranch,
+          );
+          final destinationDepartment = await createUnit(
+            kind: 'department',
+            branch: destinationBranch,
+          );
+          final alternateDestinationDepartment = await createUnit(
+            kind: 'department',
+            branch: alternateDestinationBranch,
+          );
+          final destinationSection = await createUnit(
+            kind: 'section',
+            branch: destinationBranch,
+            parent: destinationDepartment['id'] as String,
+          );
+          final archivedDestinationDepartment = await createUnit(
+            kind: 'department',
+            branch: destinationBranch,
+          );
+          final archivedDestination = await call(
+            'DELETE',
+            '$organizationPath/${archivedDestinationDepartment['id']}',
+            token: token,
+            headers: {
+              'x-operation-id': operationId(),
+              'if-match': '${archivedDestinationDepartment['version']}',
+            },
+          );
+          expect(archivedDestination.status, 200,
+              reason: '${archivedDestination.body}');
+
+          final foreignBranchRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع خارجي','Foreign branch','Succursale externe')
+              RETURNING id::text
+            '''),
+            parameters: {'company': otherCompany, 'code': 'X$prefix'},
+          );
+          foreignBranchId = foreignBranchRow.single.first as String;
+          extraForeignBranchIds.add((otherCompany, foreignBranchId!));
+          final foreignUnitRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.organization_unit(
+                company_id,branch_id,parent_id,kind,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),NULL,
+                'department',@code,'وحدة خارجية','Foreign unit','Unité externe')
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': otherCompany,
+              'branch': foreignBranchId,
+              'code': 'X$prefix',
+            },
+          );
+          foreignUnitId = foreignUnitRow.single.first as String;
+
+          final branchActorPasswordHash = (await owner.execute(
+            Sql.named(
+              'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+            ),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {
+              'username': 'org_branch_$prefix',
+              'hash': branchActorPasswordHash,
+            },
+          );
+          branchActorId = branchActorRow.single.first as String;
+          branchRoleCode = 'org_move_${prefix.toLowerCase()}';
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': branchActorId},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic branch organization manager')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRoleCode,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'organization.manage')
+              '''),
+              parameters: {'company': company, 'role': branchRoleCode},
+            );
+            for (final branch in [sourceBranch, destinationBranch]) {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branch,
+                  'actor': branchActorId,
+                  'role': branchRoleCode,
+                  'creator': id,
+                },
+              );
+            }
+          });
+
+            // Move a populated section subtree that includes an archived
+            // descendant, after transferring its current employee through F16.
+            final movingSection = await createUnit(
+              kind: 'section',
+              branch: sourceBranch,
+              parent: sourceDepartment['id'] as String,
+            );
+            final movingTeam = await createUnit(
+              kind: 'team',
+              branch: sourceBranch,
+              parent: movingSection['id'] as String,
+            );
+            final archivedCostCenter = await createUnit(
+              kind: 'cost_center',
+              branch: sourceBranch,
+              parent: movingTeam['id'] as String,
+            );
+            final archiveCostCenter = await call(
+              'DELETE',
+              '$organizationPath/${archivedCostCenter['id']}',
+              token: token,
+              headers: {
+                'x-operation-id': operationId(),
+                'if-match': '${archivedCostCenter['version']}',
+              },
+            );
+            expect(archiveCostCenter.status, 200,
+                reason: '${archiveCostCenter.body}');
+
+            final historicalEmployee = await createEmployee(
+              branch: sourceBranch,
+              organizationUnit: movingTeam['id'] as String,
+            );
+            final transferredEmployee = await call(
+              'PATCH',
+              '$employeePath/$historicalEmployee/transfer',
+              token: token,
+              body: {
+                'branch_id': destinationBranch,
+                'organization_unit_id': destinationDepartment['id'],
+              },
+              headers: {
+                'x-operation-id': operationId(),
+                'if-match': '1',
+              },
+            );
+            expect(transferredEmployee.status, 200,
+                reason: '${transferredEmployee.body}');
+
+            final descendantVersions = {
+              movingTeam['id'] as String: movingTeam['version'] as int,
+              archivedCostCenter['id'] as String:
+                  (archivedCostCenter['version'] as int) + 1,
+            };
+            final movingUnitIds = [
+              movingSection['id'] as String,
+              movingTeam['id'] as String,
+              archivedCostCenter['id'] as String,
+            ];
+            final trackedUnitIds = [
+              sourceDepartment['id'] as String,
+              destinationDepartment['id'] as String,
+              alternateDestinationDepartment['id'] as String,
+              destinationSection['id'] as String,
+              archivedDestinationDepartment['id'] as String,
+              ...movingUnitIds,
+            ];
+            final initialMoveBody = moveBody(
+              root: movingSection,
+              sourceBranch: sourceBranch,
+              destinationBranch: destinationBranch,
+              parent: destinationDepartment['id'] as String,
+              subtreeVersions: descendantVersions,
+            );
+
+            Future<void> expectRejectedMoveWithoutEffects({
+              required Map<String, dynamic> body,
+              required String operation,
+              String ifMatch = '1',
+              int status = 409,
+              String error = 'organization_conflict',
+            }) async {
+              final unitsBefore = await unitSnapshot(trackedUnitIds);
+              final auditBefore = await organizationAuditCount(trackedUnitIds);
+              final response = await call(
+                'PUT',
+                '$organizationPath/${movingSection['id']}',
+                token: token,
+                body: body,
+                headers: {
+                  'x-operation-id': operation,
+                  'if-match': ifMatch,
+                },
+              );
+              expect(response.status, status, reason: '${response.body}');
+              expect(response.body, {'error': error});
+              expect(await unitSnapshot(trackedUnitIds), unitsBefore);
+              expect(await organizationAuditCount(trackedUnitIds), auditBefore);
+              expect(await receiptSnapshot(id!, operation), isEmpty);
+            }
+
+            await expectRejectedMoveWithoutEffects(
+              body: initialMoveBody,
+              operation: operationId(),
+              ifMatch: '99',
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  movingTeam['id'] as String: descendantVersions[
+                    movingTeam['id'] as String
+                  ]!,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  'a3000000-0000-4000-a000-000000000001': 1,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  movingTeam['id'] as String:
+                      descendantVersions[movingTeam['id'] as String]! + 1,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'source_branch_id': destinationBranch,
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': movingTeam['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': destinationSection['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': archivedDestinationDepartment['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': foreignUnitId,
+                'branch_id': foreignBranchId,
+              },
+              operation: operationId(),
+            );
+
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'org_branch_$prefix',
+                'password': secret,
+              },
+            );
+            expect(branchLogin.status, 201);
+            final branchToken = branchLogin.body['token'] as String;
+            final branchUnitsBefore = await unitSnapshot(trackedUnitIds);
+            final branchAuditBefore = await organizationAuditCount(
+              trackedUnitIds,
+            );
+            final branchOnlyOperation = operationId();
+            final branchOnlyMove = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: branchToken,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': branchOnlyOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(branchOnlyMove.status, 403);
+            expect(branchOnlyMove.body, {'error': 'forbidden'});
+            expect(await unitSnapshot(trackedUnitIds), branchUnitsBefore);
+            expect(
+              await organizationAuditCount(trackedUnitIds),
+              branchAuditBefore,
+            );
+            expect(
+              await receiptSnapshot(branchActorId!, branchOnlyOperation),
+              isEmpty,
+            );
+
+            final foreignCompanyOperation = operationId();
+            final foreignCompanyUnitsBefore = await unitSnapshot(trackedUnitIds);
+            final foreignCompanyAuditBefore =
+                await organizationAuditCount(trackedUnitIds);
+            final foreignCompanyMove = await call(
+              'PUT',
+              '/v1/companies/$otherCompany/organization-units/${movingSection['id']}',
+              token: token,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': foreignCompanyOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(foreignCompanyMove.status, 403);
+            expect(foreignCompanyMove.body, {'error': 'forbidden'});
+            expect(await unitSnapshot(trackedUnitIds), foreignCompanyUnitsBefore);
+            expect(
+              await organizationAuditCount(trackedUnitIds),
+              foreignCompanyAuditBefore,
+            );
+            expect(await receiptSnapshot(id!, foreignCompanyOperation), isEmpty);
+
+            final padding = List<String>.filled(1024 * 1024, 'x').join();
+            await expectRejectedMoveWithoutEffects(
+              body: {...initialMoveBody, 'padding': padding},
+              operation: operationId(),
+              status: 413,
+              error: 'organization_subtree_too_large',
+            );
+            Map<String, int> versionMapWithEntries(int count) => {
+              for (var index = 0; index < count; index++)
+                'a3000000-0000-4000-a000-${index.toString().padLeft(12, '0')}': 1,
+            };
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': versionMapWithEntries(10000),
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': versionMapWithEntries(10001),
+              },
+              operation: operationId(),
+              status: 413,
+              error: 'organization_subtree_too_large',
+            );
+
+            final employeeHistoryBefore = await owner.execute(
+              Sql.named('''
+                SELECT id,action,version,changed_fields::text,occurred_at::text
+                FROM hr.employee_history
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final employeePlacementBefore = await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,version,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final moveAuditBefore = await organizationAuditCount(movingUnitIds);
+            final successfulMoveOperation = operationId();
+            final moved = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(moved.status, 200, reason: '${moved.body}');
+            expect(moved.body['organization_unit']['branch_id'], destinationBranch);
+            expect(
+              moved.body['organization_unit']['parent_id'],
+              destinationDepartment['id'],
+            );
+            final movedRows = await unitSnapshot(movingUnitIds);
+            expect(movedRows, hasLength(3));
+            for (final row in movedRows) {
+              expect(row[1], destinationBranch);
+            }
+            final movedSection = movedRows.singleWhere(
+              (row) => row[0] == movingSection['id'],
+            );
+            expect(movedSection[2], destinationDepartment['id']);
+            expect(movedSection[4], (movingSection['version'] as int) + 1);
+            final movedTeam = movedRows.singleWhere(
+              (row) => row[0] == movingTeam['id'],
+            );
+            expect(movedTeam[2], movingSection['id']);
+            expect(movedTeam[4], (movingTeam['version'] as int) + 1);
+            final movedCostCenter = movedRows.singleWhere(
+              (row) => row[0] == archivedCostCenter['id'],
+            );
+            expect(movedCostCenter[2], movingTeam['id']);
+            expect(movedCostCenter[4], descendantVersions[
+              archivedCostCenter['id'] as String,
+            ]! + 1);
+            expect(movedCostCenter[5], isTrue);
+            expect(
+              await organizationAuditCount(movingUnitIds),
+              moveAuditBefore + movingUnitIds.length,
+            );
+
+            final successfulReceipt = await receiptSnapshot(
+              id!,
+              successfulMoveOperation,
+            );
+            expect(successfulReceipt, hasLength(1));
+            final auditAfterMove = await organizationAuditCount(movingUnitIds);
+            final employeeHistoryAfter = await owner.execute(
+              Sql.named('''
+                SELECT id,action,version,changed_fields::text,occurred_at::text
+                FROM hr.employee_history
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final employeePlacementAfter = await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,version,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            expect(
+              employeeHistoryAfter.map((row) => row.toList()).toList(),
+              employeeHistoryBefore.map((row) => row.toList()).toList(),
+            );
+            expect(
+              employeePlacementAfter.map((row) => row.toList()).toList(),
+              employeePlacementBefore.map((row) => row.toList()).toList(),
+            );
+
+            final reorderedReplayBody = {
+              ...initialMoveBody,
+              'subtree_versions': {
+                archivedCostCenter['id'] as String:
+                    descendantVersions[archivedCostCenter['id'] as String]!,
+                movingTeam['id'] as String:
+                    descendantVersions[movingTeam['id'] as String]!,
+              },
+            };
+            final normalizedReplay = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: reorderedReplayBody,
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(normalizedReplay.status, 200);
+            expect(normalizedReplay.body, moved.body);
+            expect(await unitSnapshot(movingUnitIds), movedRows);
+            expect(await organizationAuditCount(movingUnitIds), auditAfterMove);
+            expect(
+              await receiptSnapshot(id!, successfulMoveOperation),
+              successfulReceipt,
+            );
+            final changedVersionReplay = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  movingTeam['id'] as String:
+                      descendantVersions[movingTeam['id'] as String]! + 1,
+                },
+              },
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(changedVersionReplay.status, 409);
+            expect(changedVersionReplay.body, {'error': 'organization_conflict'});
+            expect(await unitSnapshot(movingUnitIds), movedRows);
+            expect(await organizationAuditCount(movingUnitIds), auditAfterMove);
+            expect(
+              await receiptSnapshot(id!, successfulMoveOperation),
+              successfulReceipt,
+            );
+
+            // Any current employee link blocks the move, regardless of
+            // employee status or archive state. Keep each state synthetic and
+            // verify that a blocked attempt leaves both sides untouched.
+            for (final state in [
+              'active',
+              'suspended',
+              'terminated',
+              'archived',
+            ]) {
+              final linkedSection = await createUnit(
+                kind: 'section',
+                branch: sourceBranch,
+                parent: sourceDepartment['id'] as String,
+              );
+              final linkedEmployee = await createEmployee(
+                branch: sourceBranch,
+                organizationUnit: linkedSection['id'] as String,
+              );
+              if (state == 'suspended' || state == 'terminated') {
+                final statusResponse = await call(
+                  'PATCH',
+                  '$employeePath/$linkedEmployee/status',
+                  token: token,
+                  body: {'status': state},
+                  headers: {
+                    'x-operation-id': operationId(),
+                    'if-match': '1',
+                  },
+                );
+                expect(statusResponse.status, 200,
+                    reason: '${statusResponse.body}');
+              } else if (state == 'archived') {
+                final archiveResponse = await call(
+                  'DELETE',
+                  '$employeePath/$linkedEmployee',
+                  token: token,
+                  headers: {
+                    'x-operation-id': operationId(),
+                    'if-match': '1',
+                  },
+                );
+                expect(archiveResponse.status, 200,
+                    reason: '${archiveResponse.body}');
+              }
+              final linkedUnitIds = [linkedSection['id'] as String];
+              final linkedUnitsBefore = await unitSnapshot(linkedUnitIds);
+              final linkedAuditBefore =
+                  await organizationAuditCount(linkedUnitIds);
+              final employeeBefore = await owner.execute(
+                Sql.named('''
+                  SELECT branch_id::text,organization_unit_id::text,status,
+                    archived_at IS NOT NULL,version
+                  FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': linkedEmployee},
+              );
+              final blockedOperation = operationId();
+              final blockedMove = await call(
+                'PUT',
+                '$organizationPath/${linkedSection['id']}',
+                token: token,
+                body: moveBody(
+                  root: linkedSection,
+                  sourceBranch: sourceBranch,
+                  destinationBranch: destinationBranch,
+                  parent: destinationDepartment['id'] as String,
+                  subtreeVersions: const {},
+                ),
+                headers: {
+                  'x-operation-id': blockedOperation,
+                  'if-match': '${linkedSection['version']}',
+                },
+              );
+              expect(blockedMove.status, 409,
+                  reason: '${blockedMove.body}');
+              expect(blockedMove.body, {
+                'error': 'organization_subtree_has_current_assignments',
+              });
+              expect(await unitSnapshot(linkedUnitIds), linkedUnitsBefore);
+              expect(
+                await organizationAuditCount(linkedUnitIds),
+                linkedAuditBefore,
+              );
+              expect(await receiptSnapshot(id!, blockedOperation), isEmpty);
+              final employeeAfter = await owner.execute(
+                Sql.named('''
+                  SELECT branch_id::text,organization_unit_id::text,status,
+                    archived_at IS NOT NULL,version
+                  FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': linkedEmployee},
+              );
+              expect(
+                employeeAfter.map((row) => row.toList()).toList(),
+                employeeBefore.map((row) => row.toList()).toList(),
+              );
+              expect(employeeAfter.single[1], linkedSection['id']);
+              expect(
+                employeeAfter.single[2],
+                state == 'suspended' || state == 'terminated' ? state : 'active',
+              );
+              expect(employeeAfter.single[3], state == 'archived');
+            }
+
+            // Race a first assignment into a subtree against its move. The
+            // transaction lock order must allow exactly one operation to
+            // commit, with no mixed branch/link state.
+            final raceSection = await createUnit(
+              kind: 'section',
+              branch: sourceBranch,
+              parent: sourceDepartment['id'] as String,
+            );
+            final raceEmployee = await createEmployee(branch: sourceBranch);
+            final raceUnitIds = [raceSection['id'] as String];
+            final raceMoveOperation = operationId();
+            final raceTransferOperation = operationId();
+            final raceAuditBefore = await organizationAuditCount(raceUnitIds);
+            final raceMoveBody = moveBody(
+              root: raceSection,
+              sourceBranch: sourceBranch,
+              destinationBranch: destinationBranch,
+              parent: destinationDepartment['id'] as String,
+              subtreeVersions: const {},
+            );
+            final raceResults = await Future.wait([
+              call(
+                'PUT',
+                '$organizationPath/${raceSection['id']}',
+                token: token,
+                body: raceMoveBody,
+                headers: {
+                  'x-operation-id': raceMoveOperation,
+                  'if-match': '${raceSection['version']}',
+                },
+              ),
+              call(
+                'PATCH',
+                '$employeePath/$raceEmployee/transfer',
+                token: token,
+                body: {
+                  'branch_id': sourceBranch,
+                  'organization_unit_id': raceSection['id'],
+                },
+                headers: {
+                  'x-operation-id': raceTransferOperation,
+                  'if-match': '1',
+                },
+              ),
+            ]);
+            final raceMove = raceResults[0];
+            final raceTransfer = raceResults[1];
+            expect(
+              raceMove.status == 200 ||
+                  (raceMove.status == 409 &&
+                      raceMove.body == {
+                        'error': 'organization_subtree_has_current_assignments',
+                      }),
+              isTrue,
+              reason: '${raceMove.status} ${raceMove.body}',
+            );
+            expect(
+              raceTransfer.status == 200 || raceTransfer.status == 409,
+              isTrue,
+              reason: '${raceTransfer.status} ${raceTransfer.body}',
+            );
+            final raceUnitAfter = (await unitSnapshot(raceUnitIds)).single;
+            final raceEmployeeAfter = (await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': raceEmployee},
+            )).single;
+            if (raceMove.status == 200) {
+              expect(raceTransfer.status, 409);
+              expect(raceUnitAfter[1], destinationBranch);
+              expect(raceUnitAfter[2], destinationDepartment['id']);
+              expect(raceEmployeeAfter[0], sourceBranch);
+              expect(raceEmployeeAfter[1], isNull);
+            } else {
+              expect(raceTransfer.status, 200);
+              expect(raceUnitAfter[1], sourceBranch);
+              expect(raceUnitAfter[2], sourceDepartment['id']);
+              expect(raceEmployeeAfter[0], sourceBranch);
+              expect(raceEmployeeAfter[1], raceSection['id']);
+            }
+            expect(
+              await organizationAuditCount(raceUnitIds),
+              raceAuditBefore + (raceMove.status == 200 ? 1 : 0),
+            );
+            expect(
+              await receiptSnapshot(id!, raceMoveOperation),
+              raceMove.status == 200 ? hasLength(1) : isEmpty,
+            );
+            expect(
+              await receiptSnapshot(id!, raceTransferOperation),
+              raceTransfer.status == 200 ? hasLength(1) : isEmpty,
+            );
+          } finally {
+            if (foreignUnitId case final String unit) {
+              await owner.execute(
+                Sql.named(
+                  'DELETE FROM hr.organization_unit WHERE company_id=CAST(@company AS uuid) AND id=CAST(@unit AS uuid)',
+                ),
+                parameters: {'company': otherCompany, 'unit': unit},
+              );
+            }
+            if (branchActorId case final String actor) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                ]) {
+                  await tx.execute(
+                    Sql.named(
+                      'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                    ),
+                    parameters: {'actor': actor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.user_branch_role_version WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.user_branch_role WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.membership WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                if (branchRoleCode case final String role) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.role_permission
+                      WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                    '''),
+                    parameters: {'company': company, 'role': role},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.company_role
+                      WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                    '''),
+                    parameters: {'company': company, 'role': role},
+                  );
+                }
+              });
+            }
+
+            // Release employee links first, then delete every synthetic unit
+            // leaf-first. This runs even when branch/unit setup fails midway.
+            await owner.runTx((tx) async {
+              final scopedEmployees = await tx.execute(
+                Sql.named('''
+                  SELECT id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_no LIKE @pattern
+                '''),
+                parameters: {'company': company, 'pattern': 'E%$prefix'},
+              );
+              for (final row in scopedEmployees) {
+                final employee = row.first as String;
+                for (final table in [
+                  'employee_disciplinary_history',
+                  'employee_disciplinary_record',
+                  'employee_promotion',
+                  'employee_work_schedule_change',
+                  'employee_training_history',
+                  'employee_training_record',
+                  'employee_profile_photo',
+                  'employee_performance_history',
+                  'employee_performance_review',
+                  'employee_asset_history',
+                  'employee_asset',
+                  'employee_loan_history',
+                  'employee_loan',
+                  'employee_document_history',
+                  'employee_document',
+                  'employee_leave_history',
+                  'employee_leave',
+                  'employee_history',
+                  'employee_contract_revision',
+                  'employee_contract_approval_event',
+                  'employee_contract_history',
+                  'employee_contract',
+                  'employee_compensation',
+                  'employee_private',
+                  'employee_private_index',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              final scopedUnits = await tx.execute(
+                Sql.named('''
+                  WITH RECURSIVE scoped AS (
+                    SELECT id,parent_id
+                    FROM hr.organization_unit
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND code LIKE @pattern
+                  ), unit_depth AS (
+                    SELECT id,parent_id,0 AS depth
+                    FROM scoped WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT child.id,child.parent_id,parent.depth+1
+                    FROM scoped child
+                    JOIN unit_depth parent ON child.parent_id=parent.id
+                  )
+                  SELECT id::text FROM unit_depth ORDER BY depth DESC,id
+                '''),
+                parameters: {
+                  'company': company,
+                  'pattern': '%$prefix',
+                },
+              );
+              for (final row in scopedUnits) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': row.first},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.organization_unit
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': row.first},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.branch
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND code LIKE @pattern
+                '''),
+                parameters: {
+                  'company': company,
+                  'pattern': 'B%$prefix',
+                },
+              );
+            });
+            if (foreignBranchId case final String branch) {
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.organization_unit
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND branch_id=CAST(@branch AS uuid)
+                '''),
+                parameters: {'company': otherCompany, 'branch': branch},
+              );
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.branch
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@branch AS uuid)
+                '''),
+                parameters: {'company': otherCompany, 'branch': branch},
+              );
+              extraForeignBranchIds.removeWhere(
+                (entry) => entry.company == otherCompany && entry.branch == branch,
+              );
+            }
+          }
+        },
+      );
+      test(
+        'branch and organization archives preserve active employee assignments and reject unsafe reactivation',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final prefix = suffix.substring(0, 10).toUpperCase();
+          final archiveBranchCode = 'AR$prefix';
+          final branchPath = '/v1/companies/$firstId/branches';
+          final orgPath = '/v1/companies/$firstId/organization-units';
+          final employeesPath = '/v1/companies/$firstId/employees';
+          const branchCreateOp = '90100000-0000-4000-a000-000000000001';
+          const unitCreateOp = '90100000-0000-4000-a000-000000000002';
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': archiveBranchCode,
+              'name_ar': 'فرع أرشفة اصطناعي',
+              'name_en': 'Synthetic archive branch',
+              'name_fr': 'Succursale d’archivage synthétique',
+            },
+            headers: {'x-operation-id': branchCreateOp},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branchId = branchCreated.body['branch']['id'] as String;
+          final unitCreated = await call(
+            'POST',
+            orgPath,
+            token: token,
+            body: {
+              'kind': 'department',
+              'code': 'D$prefix',
+              'name_ar': 'وحدة أرشفة اصطناعية',
+              'name_en': 'Synthetic archive unit',
+              'name_fr': 'Unité d’archivage synthétique',
+              'branch_id': branchId,
+              'parent_id': null,
+            },
+            headers: {'x-operation-id': unitCreateOp},
+          );
+          expect(unitCreated.status, 201, reason: '${unitCreated.body}');
+          final unitId = unitCreated.body['organization_unit']['id'] as String;
+          Future<String> createEmployee({
+            required String employeeNo,
+            String? organizationUnitId,
+            required String operation,
+          }) async {
+            final response = await call(
+              'POST',
+              employeesPath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branchId,
+                'organization_unit_id': organizationUnitId,
+                'personal': {
+                  'name_ar': 'موظف أرشفة اصطناعي',
+                  'name_en': 'Synthetic archive employee',
+                },
+              },
+              headers: {'x-operation-id': operation},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employeeId = response.body['employee']['id'] as String;
+            employeeIds.add(employeeId);
+            return employeeId;
+          }
+
+          const branchEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000003';
+          const unitEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000004';
+          const archivedUnitEmployeeCreateOp =
+              '90100000-0000-4000-a000-000000000005';
+          final branchEmployeeId = await createEmployee(
+            employeeNo: 'BR$prefix',
+            operation: branchEmployeeCreateOp,
+          );
+          final unitEmployeeId = await createEmployee(
+            employeeNo: 'UN$prefix',
+            organizationUnitId: unitId,
+            operation: unitEmployeeCreateOp,
+          );
+          final archivedUnitEmployeeId = await createEmployee(
+            employeeNo: 'AR$prefix',
+            organizationUnitId: unitId,
+            operation: archivedUnitEmployeeCreateOp,
+          );
+          const deniedBranchArchiveOp =
+              '90100000-0000-4000-a000-000000000006';
+          const deniedUnitArchiveOp =
+              '90100000-0000-4000-a000-000000000007';
+
+          final branchAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@branch AS uuid) AND action='branch.archive'
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          final deniedBranchArchive = await call(
+            'DELETE',
+            '$branchPath/$branchId',
+            token: token,
+            headers: {
+              'x-operation-id': deniedBranchArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(deniedBranchArchive.status, 409,
+              reason: '${deniedBranchArchive.body}');
+          expect(deniedBranchArchive.body['error'], 'branch_has_active_employees');
+          final branchAfterDeniedArchive = await owner.execute(
+            Sql.named('''
+              SELECT archived_at IS NOT NULL,version FROM hr.branch
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          expect(branchAfterDeniedArchive.single[0], isFalse);
+          expect(branchAfterDeniedArchive.single[1], 1);
+          final branchAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@branch AS uuid) AND action='branch.archive'
+            '''),
+            parameters: {'company': firstId, 'branch': branchId},
+          );
+          expect(branchAuditAfter.single[0], branchAuditBefore.single[0]);
+          final deniedBranchReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': deniedBranchArchiveOp,
+            },
+          );
+          expect(deniedBranchReceipt.single[0], 0);
+
+          final unitAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@unit AS uuid) AND action='organization.archive'
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          final deniedUnitArchive = await call(
+            'DELETE',
+            '$orgPath/$unitId',
+            token: token,
+            headers: {
+              'x-operation-id': deniedUnitArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(deniedUnitArchive.status, 409,
+              reason: '${deniedUnitArchive.body}');
+          expect(deniedUnitArchive.body['error'],
+              'organization_unit_has_active_employees');
+          final unitAfterDeniedArchive = await owner.execute(
+            Sql.named('''
+              SELECT archived_at IS NOT NULL,version FROM hr.organization_unit
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@unit AS uuid)
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          expect(unitAfterDeniedArchive.single[0], isFalse);
+          expect(unitAfterDeniedArchive.single[1], 1);
+          final unitAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@unit AS uuid) AND action='organization.archive'
+            '''),
+            parameters: {'company': firstId, 'unit': unitId},
+          );
+          expect(unitAuditAfter.single[0], unitAuditBefore.single[0]);
+          final deniedUnitReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': deniedUnitArchiveOp,
+            },
+          );
+          expect(deniedUnitReceipt.single[0], 0);
+
+          final suspendBranchEmployee = await call(
+            'PATCH',
+            '$employeesPath/$branchEmployeeId/status',
+            token: token,
+            body: {'status': 'suspended'},
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000008',
+              'if-match': '1',
+            },
+          );
+          expect(suspendBranchEmployee.status, 200,
+              reason: '${suspendBranchEmployee.body}');
+          final suspendUnitEmployee = await call(
+            'PATCH',
+            '$employeesPath/$unitEmployeeId/status',
+            token: token,
+            body: {'status': 'suspended'},
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000009',
+              'if-match': '1',
+            },
+          );
+          expect(suspendUnitEmployee.status, 200,
+              reason: '${suspendUnitEmployee.body}');
+          final archivedEmployee = await call(
+            'DELETE',
+            '$employeesPath/$archivedUnitEmployeeId',
+            token: token,
+            headers: {
+              'x-operation-id': '90100000-0000-4000-a000-000000000010',
+              'if-match': '1',
+            },
+          );
+          expect(archivedEmployee.status, 204);
+
+          const successfulUnitArchiveOp =
+              '90100000-0000-4000-a000-000000000011';
+          final successfulUnitArchive = await call(
+            'DELETE',
+            '$orgPath/$unitId',
+            token: token,
+            headers: {
+              'x-operation-id': successfulUnitArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(successfulUnitArchive.status, 200,
+              reason: '${successfulUnitArchive.body}');
+          expect(successfulUnitArchive.body['organization_unit']['archived'], true);
+
+          const reactivateUnitEmployeeOp =
+              '90100000-0000-4000-a000-000000000012';
+          final unitEmployeeAuditBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          final unitEmployeeBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          final reactivateUnitEmployee = await call(
+            'PATCH',
+            '$employeesPath/$unitEmployeeId/status',
+            token: token,
+            body: {'status': 'active'},
+            headers: {
+              'x-operation-id': reactivateUnitEmployeeOp,
+              'if-match': '2',
+            },
+          );
+          expect(reactivateUnitEmployee.status, 409,
+              reason: '${reactivateUnitEmployee.body}');
+          expect(reactivateUnitEmployee.body['error'], 'employee_conflict');
+          final unitEmployeeAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          for (var column = 0; column < 3; column++) {
+            expect(
+              unitEmployeeAfterReactivation.single[column],
+              unitEmployeeBeforeReactivation.single[column],
+            );
+          }
+          final unitEmployeeAuditAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': unitEmployeeId},
+          );
+          expect(unitEmployeeAuditAfterReactivation.single[0],
+              unitEmployeeAuditBeforeReactivation.single[0]);
+          final reactivateUnitReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': reactivateUnitEmployeeOp,
+            },
+          );
+          expect(reactivateUnitReceipt.single[0], 0);
+
+          const successfulBranchArchiveOp =
+              '90100000-0000-4000-a000-000000000013';
+          final successfulBranchArchive = await call(
+            'DELETE',
+            '$branchPath/$branchId',
+            token: token,
+            headers: {
+              'x-operation-id': successfulBranchArchiveOp,
+              'if-match': '1',
+            },
+          );
+          expect(successfulBranchArchive.status, 200,
+              reason: '${successfulBranchArchive.body}');
+          expect(successfulBranchArchive.body['branch']['archived'], true);
+
+          const reactivateBranchEmployeeOp =
+              '90100000-0000-4000-a000-000000000014';
+          final branchEmployeeAuditBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          final branchEmployeeBeforeReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          final reactivateBranchEmployee = await call(
+            'PATCH',
+            '$employeesPath/$branchEmployeeId/status',
+            token: token,
+            body: {'status': 'active'},
+            headers: {
+              'x-operation-id': reactivateBranchEmployeeOp,
+              'if-match': '2',
+            },
+          );
+          expect(reactivateBranchEmployee.status, 409,
+              reason: '${reactivateBranchEmployee.body}');
+          expect(reactivateBranchEmployee.body['error'], 'employee_conflict');
+          final branchEmployeeAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT e.status,e.version,
+                (SELECT count(*)::int FROM hr.employee_history h
+                 WHERE h.company_id=e.company_id AND h.employee_id=e.id)
+              FROM hr.employee e WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          for (var column = 0; column < 3; column++) {
+            expect(
+              branchEmployeeAfterReactivation.single[column],
+              branchEmployeeBeforeReactivation.single[column],
+            );
+          }
+          final branchEmployeeAuditAfterReactivation = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.reactivated'
+            '''),
+            parameters: {'company': firstId, 'employee': branchEmployeeId},
+          );
+          expect(branchEmployeeAuditAfterReactivation.single[0],
+              branchEmployeeAuditBeforeReactivation.single[0]);
+          final reactivateBranchReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'operation': reactivateBranchEmployeeOp,
+            },
+          );
+          expect(reactivateBranchReceipt.single[0], 0);
         },
       );
       test(
@@ -13465,6 +16945,1406 @@ void main() {
             }
           },
         );
+        test('attendance data follows employee and device branch scopes', () async {
+          final managerLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final managerToken = managerLogin.body['token'] as String;
+          final company = firstId!;
+          final companyPath = '/v1/companies/$company';
+          final attendancePath = '$companyPath/attendance';
+          final createdBranches = <String>[];
+          Future<String> createBranch(String code, String name) async {
+            final response = await call(
+              'POST',
+              '$companyPath/branches',
+              token: managerToken,
+              body: {
+                'code': code,
+                'name_ar': 'فرع حضور اختبار',
+                'name_en': name,
+                'name_fr': 'Succursale présence test',
+              },
+              headers: {'x-operation-id': '49500000-0000-4000-a000-${createdBranches.length.toString().padLeft(12, '0')}'},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final branch = response.body['branch']['id'] as String;
+            createdBranches.add(branch);
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          final branchA = await createBranch(
+            'AA${suffix.substring(0, 8).toUpperCase()}',
+            'Attendance Scope Alpha',
+          );
+          final branchB = await createBranch(
+            'AB${suffix.substring(0, 8).toUpperCase()}',
+            'Attendance Scope Beta',
+          );
+          Future<String> createEmployee(String employeeNo, String? branch) async {
+            final response = await call(
+              'POST',
+              '$companyPath/employees',
+              token: managerToken,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2020-01-01',
+                'branch_id': branch,
+                'personal': {'name_ar': 'موظف حضور نطاق'},
+              },
+              headers: {
+                'x-operation-id': '49510000-0000-4000-a000-${employeeIds.length.toString().padLeft(12, '0')}',
+              },
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employee = response.body['employee']['id'] as String;
+            employeeIds.add(employee);
+            return employee;
+          }
+
+          final employeeA = await createEmployee(
+            'AA${suffix.substring(0, 8).toUpperCase()}',
+            branchA,
+          );
+          final secondEmployeeA = await createEmployee(
+            'AC${suffix.substring(0, 8).toUpperCase()}',
+            branchA,
+          );
+          final employeeB = await createEmployee(
+            'AB${suffix.substring(0, 8).toUpperCase()}',
+            branchB,
+          );
+          final companyOnlyEmployee = await createEmployee(
+            'AN${suffix.substring(0, 8).toUpperCase()}',
+            null,
+          );
+          final managerHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorRow = await owner.execute(
+            Sql.named('INSERT INTO hr.app_user(username,password_hash) VALUES(@username,@hash) RETURNING id::text'),
+            parameters: {
+              'username': 'attendance_branch_$suffix',
+              'hash': managerHash,
+            },
+          );
+          final branchActor = branchActorRow.single.first as String;
+          final role = 'attendance_scope_$suffix';
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('INSERT INTO hr.membership(company_id,user_id) VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))'),
+              parameters: {'company': company, 'actor': branchActor},
+            );
+            await tx.execute(
+              Sql.named('INSERT INTO hr.company_role(company_id,role_code,title) VALUES(CAST(@company AS uuid),@role,@title)'),
+              parameters: {
+                'company': company,
+                'role': role,
+                'title': 'Synthetic attendance branch manager',
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                  (CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': company, 'role': role},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'actor': branchActor,
+                'role': role,
+                'creator': id,
+              },
+            );
+          });
+          try {
+            final createdDevice = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic scoped attendance clock',
+                'manufacturer': 'generic',
+                'model': 'Scope fixture',
+                'serial_number': 'SCOPE-$suffix',
+                'branch_id': branchA,
+              },
+              headers: {
+                'x-operation-id': '49530000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(createdDevice.status, 201, reason: '${createdDevice.body}');
+            final deviceId = createdDevice.body['device']['id'] as String;
+            final companyDevice = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic company attendance clock',
+                'manufacturer': 'generic',
+                'model': 'Company scope fixture',
+                'serial_number': 'COMPANY-$suffix',
+                'branch_id': null,
+              },
+              headers: {
+                'x-operation-id': '49530000-0000-4000-a000-000000000006',
+              },
+            );
+            expect(companyDevice.status, 201);
+            final companyDeviceId =
+                companyDevice.body['device']['id'] as String;
+            final createdMapping = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/mappings',
+              token: managerToken,
+              body: {
+                'external_user_code': 'SCOPE-CLOCK-$suffix',
+                'employee_id': employeeA,
+              },
+              headers: {
+                'x-operation-id': '49530000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(createdMapping.status, 201);
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'attendance_branch_$suffix',
+                'password': secret,
+              },
+            );
+            expect(branchLogin.status, 201);
+            final branchToken = branchLogin.body['token'] as String;
+            final scopedDevices = await call(
+              'GET',
+              '$attendancePath/devices',
+              token: branchToken,
+            );
+            expect(scopedDevices.status, 200);
+            expect(scopedDevices.body['devices'], hasLength(1));
+            expect(scopedDevices.body['devices'].single['id'], deviceId);
+            expect(scopedDevices.body['devices'].single['branch_id'], branchA);
+            final deviceRlsRows = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': branchActor},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.attendance_device
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@branch_device AS uuid)),
+                    (SELECT count(*)::int FROM hr.attendance_device
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@company_device AS uuid)),
+                    (SELECT count(*)::int FROM hr.attendance_device_employee_mapping
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND device_id=CAST(@branch_device AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch_device': deviceId,
+                  'company_device': companyDeviceId,
+                },
+              );
+            });
+            expect(deviceRlsRows.single.toList(), [1, 0, 1]);
+            for (final companyDeviceRead in [
+              '$attendancePath/devices/$companyDeviceId/logs',
+              '$attendancePath/devices/$companyDeviceId/mappings',
+            ]) {
+              final denied = await call(
+                'GET',
+                companyDeviceRead,
+                token: branchToken,
+              );
+              expect(denied.status, 403, reason: '$companyDeviceRead');
+            }
+            final companyDeviceSettings = await call(
+              'POST',
+              '$attendancePath/devices/$companyDeviceId/communication',
+              token: branchToken,
+              body: {'host': null, 'port': null, 'timeout_seconds': 2},
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(companyDeviceSettings.status, 403);
+            final companyDeviceImport = await call(
+              'POST',
+              '$attendancePath/devices/$companyDeviceId/import',
+              token: branchToken,
+              body: {
+                'format': 'csv',
+                'records': [
+                  {
+                    'external_user_code': 'COMPANY-SCOPE-UNKNOWN',
+                    'occurred_at': '2035-01-01T09:00:00+03:00',
+                    'direction': 'in',
+                    'source_key': 'company-device-scope-denial',
+                  },
+                ],
+              },
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000007',
+              },
+            );
+            expect(companyDeviceImport.status, 403);
+            final deviceImportBody = {
+              'format': 'csv',
+              'records': [
+                {
+                  'external_user_code': 'SCOPE-CLOCK-$suffix',
+                  'occurred_at': '2035-01-01T09:00:00+03:00',
+                  'direction': 'in',
+                  'source_key': 'scope-mapped-$suffix',
+                },
+                {
+                  'external_user_code': 'SCOPE-UNKNOWN-$suffix',
+                  'occurred_at': '2035-01-01T09:05:00+03:00',
+                  'direction': 'in',
+                  'source_key': 'scope-unmapped-$suffix',
+                },
+              ],
+            };
+            const deviceImportOperation =
+                '49530000-0000-4000-a000-000000000003';
+            final scopedDeviceImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: deviceImportBody,
+              headers: {'x-operation-id': deviceImportOperation},
+            );
+            expect(scopedDeviceImport.status, 201,
+                reason: '${scopedDeviceImport.body}');
+            expect(scopedDeviceImport.body['result']['imported'], 2);
+            expect(scopedDeviceImport.body['result']['unmapped'], 1);
+
+            // Add a second source branch whose device is deliberately mapped
+            // to a branch-A employee. Company authorization can read both
+            // contexts; a branch-A reader must satisfy both source checks.
+            final branchBDeviceResponse = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic branch B attendance clock',
+                'manufacturer': 'generic',
+                'model': 'Cross-source pagination fixture',
+                'serial_number': 'SCOPE-B-$suffix',
+                'branch_id': branchB,
+              },
+              headers: {
+                'x-operation-id': '49600000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(branchBDeviceResponse.status, 201,
+                reason: '${branchBDeviceResponse.body}');
+            final branchBDevice =
+                branchBDeviceResponse.body['device']['id'] as String;
+            final branchBMapping = await call(
+              'POST',
+              '$attendancePath/devices/$branchBDevice/mappings',
+              token: managerToken,
+              body: {
+                'external_user_code': 'SCOPE-B-CLOCK-$suffix',
+                'employee_id': employeeA,
+              },
+              headers: {
+                'x-operation-id': '49600000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(branchBMapping.status, 201,
+                reason: '${branchBMapping.body}');
+
+            const pageDate = '2035-12-11';
+            final branchAPageSource = 'pagination-branch-a-$suffix';
+            final branchBPageSource = 'pagination-branch-b-$suffix';
+            for (final source in [
+              (
+                device: deviceId,
+                code: 'SCOPE-CLOCK-$suffix',
+                sourceKey: branchAPageSource,
+                occurredAt: '2035-12-11T09:00:00+03:00',
+              ),
+              (
+                device: branchBDevice,
+                code: 'SCOPE-B-CLOCK-$suffix',
+                sourceKey: branchBPageSource,
+                occurredAt: '2035-12-11T09:30:00+03:00',
+              ),
+            ]) {
+              final importedPagePunch = await call(
+                'POST',
+                '$attendancePath/devices/${source.device}/import',
+                token: managerToken,
+                body: {
+                  'format': 'csv',
+                  'records': [
+                    {
+                      'external_user_code': source.code,
+                      'occurred_at': source.occurredAt,
+                      'direction': 'in',
+                      'source_key': source.sourceKey,
+                    },
+                  ],
+                },
+                headers: {
+                  'x-operation-id': source.device == deviceId
+                      ? '49600000-0000-4000-a000-000000000003'
+                      : '49600000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(importedPagePunch.status, 201,
+                  reason: '${importedPagePunch.body}');
+            }
+
+            final manualPagePunches = <(String id, DateTime occurredAt)>[];
+            for (final (index, occurredAt) in [
+              (0, '2035-12-11T09:00:00+03:00'),
+              (1, '2035-12-11T09:00:00+03:00'),
+              (2, '2035-12-11T10:00:00+03:00'),
+            ]) {
+              final manualPagePunch = await call(
+                'POST',
+                '$attendancePath/punches',
+                token: managerToken,
+                body: {
+                  'employee_id': employeeA,
+                  'occurred_at': occurredAt,
+                  'direction': index == 0 ? 'in' : 'out',
+                  'reason': 'Synthetic pagination ordering fixture',
+                },
+                headers: {
+                  'x-operation-id':
+                      '49610000-0000-4000-a000-${index.toString().padLeft(12, '0')}',
+                },
+              );
+              expect(manualPagePunch.status, 201,
+                  reason: '${manualPagePunch.body}');
+              manualPagePunches.add((
+                manualPagePunch.body['event']['id'] as String,
+                DateTime.parse(occurredAt).toUtc(),
+              ));
+            }
+            final duplicateKeyPunchIds = <String>{};
+            for (var index = 0; index < 4; index++) {
+              const occurredAt = '2035-12-11T12:00:00+03:00';
+              final duplicatePunch = await call(
+                'POST',
+                '$attendancePath/punches',
+                token: managerToken,
+                body: {
+                  'employee_id': employeeA,
+                  'occurred_at': occurredAt,
+                  'direction': 'in',
+                  'reason': 'Synthetic duplicate-key pagination fixture',
+                },
+                headers: {
+                  'x-operation-id':
+                      '49620000-0000-4000-a000-${index.toString().padLeft(12, '0')}',
+                },
+              );
+              expect(duplicatePunch.status, 201,
+                  reason: '${duplicatePunch.body}');
+              final punchId = duplicatePunch.body['event']['id'] as String;
+              duplicateKeyPunchIds.add(punchId);
+              manualPagePunches.add((
+                punchId,
+                DateTime.parse(occurredAt).toUtc(),
+              ));
+            }
+
+            final devicePagePunchRows = await owner.execute(
+              Sql.named('''
+                SELECT source_key, id::text, occurred_at
+                FROM hr.attendance_punch
+                WHERE company_id=CAST(@company AS uuid)
+                  AND source_key IN (@branch_a,@branch_b)
+              '''),
+              parameters: {
+                'company': company,
+                'branch_a': branchAPageSource,
+                'branch_b': branchBPageSource,
+              },
+            );
+            expect(devicePagePunchRows, hasLength(2));
+            final expectedPunchOrder = [
+              ...manualPagePunches,
+              for (final row in devicePagePunchRows)
+                (
+                  row[1] as String,
+                  (row[2] as DateTime).toUtc(),
+                ),
+            ]..sort((left, right) {
+                final timestampOrder = left.$2.compareTo(right.$2);
+                return timestampOrder != 0
+                    ? timestampOrder
+                    : left.$1.compareTo(right.$1);
+              });
+            final expectedPunchIds = expectedPunchOrder
+                .map((punch) => punch.$1)
+                .toList();
+            final pageQuery = '?from=$pageDate&to=$pageDate';
+            final companyDefaultPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery',
+              token: managerToken,
+            );
+            expect(companyDefaultPunches.status, 200,
+                reason: '${companyDefaultPunches.body}');
+            expect(companyDefaultPunches.body['limit'], 10000);
+            expect(companyDefaultPunches.body['offset'], 0);
+            expect(companyDefaultPunches.body['has_more'], isFalse);
+            expect(companyDefaultPunches.body['next_offset'], isNull);
+            expect(companyDefaultPunches.body.containsKey('total'), isFalse);
+            expect(
+              companyDefaultPunches.body.containsKey('total_count'),
+              isFalse,
+            );
+            final defaultPunchIds =
+                (companyDefaultPunches.body['events'] as List)
+                    .map((event) => event['id'] as String)
+                    .toList();
+            expect(defaultPunchIds, expectedPunchIds);
+            expect(defaultPunchIds, hasLength(9));
+            final fullDuplicateFlags = {
+              for (final event
+                  in companyDefaultPunches.body['events'] as List)
+                event['id'] as String: event['duplicate'] as bool,
+            };
+            final orderedDuplicateKeyPunchIds = expectedPunchIds
+                .where(duplicateKeyPunchIds.contains)
+                .toList();
+            expect(orderedDuplicateKeyPunchIds, hasLength(4));
+            expect(
+              orderedDuplicateKeyPunchIds
+                  .map((punchId) => fullDuplicateFlags[punchId])
+                  .toList(),
+              [false, true, true, true],
+            );
+
+            final exactLimitPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=9&offset=0',
+              token: managerToken,
+            );
+            expect(exactLimitPunches.status, 200);
+            expect(exactLimitPunches.body['events'], hasLength(9));
+            expect(exactLimitPunches.body['has_more'], isFalse);
+            expect(exactLimitPunches.body['next_offset'], isNull);
+
+            final minimumLimitPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=1&offset=0',
+              token: managerToken,
+            );
+            expect(minimumLimitPunches.status, 200);
+            expect(minimumLimitPunches.body['events'], hasLength(1));
+            expect(minimumLimitPunches.body['has_more'], isTrue);
+            final maximumOffsetPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=1&offset=100000',
+              token: managerToken,
+            );
+            expect(maximumOffsetPunches.status, 200);
+            expect(maximumOffsetPunches.body['events'], isEmpty);
+            expect(maximumOffsetPunches.body['limit'], 1);
+            expect(maximumOffsetPunches.body['offset'], 100000);
+            expect(maximumOffsetPunches.body['has_more'], isFalse);
+            expect(maximumOffsetPunches.body['next_offset'], isNull);
+
+            final pagedPunchIds = <String>[];
+            for (var offset = 0; offset < expectedPunchIds.length; offset += 2) {
+              final page = await call(
+                'GET',
+                '$attendancePath/punches$pageQuery&limit=2&offset=$offset',
+                token: managerToken,
+              );
+              expect(page.status, 200);
+              final pageEvents = page.body['events'] as List;
+              final expectedPageLength = expectedPunchIds.length - offset < 2
+                  ? expectedPunchIds.length - offset
+                  : 2;
+              expect(pageEvents, hasLength(expectedPageLength));
+              final nextOffset = offset + expectedPageLength;
+              final hasMore = nextOffset < expectedPunchIds.length;
+              expect(page.body['has_more'], hasMore);
+              if (hasMore) {
+                expect(page.body['next_offset'], nextOffset);
+              } else {
+                expect(page.body['next_offset'], isNull);
+              }
+              pagedPunchIds.addAll(
+                pageEvents.map((event) => event['id'] as String),
+              );
+            }
+            expect(pagedPunchIds, expectedPunchIds);
+            expect(pagedPunchIds.toSet(), hasLength(pagedPunchIds.length));
+
+            final duplicateBoundaryFirstPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=6&offset=0',
+              token: managerToken,
+            );
+            final duplicateBoundarySecondPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=6&offset=6',
+              token: managerToken,
+            );
+            expect(duplicateBoundaryFirstPage.status, 200);
+            expect(duplicateBoundarySecondPage.status, 200);
+            final duplicateBoundaryFirstEvents =
+                duplicateBoundaryFirstPage.body['events'] as List;
+            final duplicateBoundarySecondEvents =
+                duplicateBoundarySecondPage.body['events'] as List;
+            expect(duplicateBoundaryFirstEvents, hasLength(6));
+            expect(duplicateBoundarySecondEvents, hasLength(3));
+            expect(
+              duplicateBoundaryFirstEvents.last['id'],
+              orderedDuplicateKeyPunchIds.first,
+            );
+            expect(
+              duplicateBoundarySecondEvents.first['id'],
+              orderedDuplicateKeyPunchIds[1],
+            );
+            for (final pageEvent in [
+              ...duplicateBoundaryFirstEvents,
+              ...duplicateBoundarySecondEvents,
+            ]) {
+              expect(
+                pageEvent['duplicate'],
+                fullDuplicateFlags[pageEvent['id']],
+              );
+            }
+
+            final companyEmployeePunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&employee=$employeeA&limit=10',
+              token: managerToken,
+            );
+            expect(companyEmployeePunches.status, 200);
+            expect(companyEmployeePunches.body['events'], hasLength(9));
+            final branchEmployeePunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&employee=$employeeA&limit=10',
+              token: branchToken,
+            );
+            expect(branchEmployeePunches.status, 200,
+                reason: '${branchEmployeePunches.body}');
+            final branchPunchIds =
+                (branchEmployeePunches.body['events'] as List)
+                    .map((event) => event['id'] as String)
+                    .toList();
+            final branchADevicePunchId = devicePagePunchRows
+                .singleWhere((row) => row[0] == branchAPageSource)[1] as String;
+            expect(branchPunchIds, hasLength(8));
+            expect(
+              branchPunchIds,
+              containsAll([
+                ...manualPagePunches.map((punch) => punch.$1),
+                branchADevicePunchId,
+              ]),
+            );
+            final branchBDevicePunchId = devicePagePunchRows
+                .singleWhere((row) => row[0] == branchBPageSource)[1] as String;
+            expect(branchPunchIds, isNot(contains(branchBDevicePunchId)));
+            final unfilteredBranchPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery',
+              token: branchToken,
+            );
+            expect(unfilteredBranchPunches.status, 403);
+            expect(unfilteredBranchPunches.body, {'error': 'forbidden'});
+            for (final deniedPunches in [
+              '$attendancePath/punches$pageQuery&employee=$employeeB',
+              '$attendancePath/punches$pageQuery&employee=$companyOnlyEmployee',
+            ]) {
+              final denied = await call(
+                'GET',
+                deniedPunches,
+                token: branchToken,
+              );
+              expect(denied.status, 403);
+              expect(denied.body, {'error': 'forbidden'});
+            }
+            final otherCompanyPunches = await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            );
+            final foreignCompanyPunches = await call(
+              'GET',
+              '/v1/companies/${otherCompanyPunches.single[0]}/attendance/punches$pageQuery',
+              token: managerToken,
+            );
+            expect(foreignCompanyPunches.status, 403);
+            expect(foreignCompanyPunches.body, {'error': 'forbidden'});
+
+            for (final invalidQuery in [
+              'limit=',
+              'limit=0',
+              'limit=10001',
+              'limit=not-an-integer',
+              'limit=1&limit=2',
+              'offset=-1',
+              'offset=100001',
+              'offset=not-an-integer',
+              'offset=0&offset=1',
+              'branch_id=$branchA',
+              'unexpected=value',
+            ]) {
+              final invalid = await call(
+                'GET',
+                '$attendancePath/punches$pageQuery&$invalidQuery',
+                token: managerToken,
+              );
+              expect(invalid.status, 400, reason: invalidQuery);
+            }
+
+            final deviceLogs = await call(
+              'GET',
+              '$attendancePath/devices/$deviceId/logs?page=1&page_size=10',
+              token: branchToken,
+            );
+            expect(deviceLogs.status, 200);
+            expect(deviceLogs.body['logs'], isNotEmpty);
+            final scopedReceipt = await owner.execute(
+              Sql.named('''
+                SELECT scope_branch_ids::text,
+                  scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': deviceImportOperation,
+              },
+            );
+            expect(scopedReceipt.single[0], '{$branchA}');
+            expect(scopedReceipt.single[1], isTrue);
+            final replayedDeviceImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: deviceImportBody,
+              headers: {'x-operation-id': deviceImportOperation},
+            );
+            expect(replayedDeviceImport.status, 201);
+            expect(replayedDeviceImport.body, scopedDeviceImport.body);
+            final unknownCode = 'SCOPE-CROSS-$suffix';
+            const crossMappingId =
+                '49530000-0000-4000-a000-000000000004';
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.attendance_device_employee_mapping(
+                  id,company_id,device_id,external_user_fingerprint,
+                  external_user_ciphertext,employee_id,mapped_by)
+                VALUES(CAST(@id AS uuid),CAST(@company AS uuid),
+                  CAST(@device AS uuid),@fingerprint,@ciphertext,
+                  CAST(@employee AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {
+                'id': crossMappingId,
+                'company': company,
+                'device': deviceId,
+                'fingerprint': cipher.fingerprintBytes(
+                  '$company:$deviceId:$unknownCode',
+                ),
+                'ciphertext': await cipher.encrypt(
+                  {'external_user_code': unknownCode},
+                  company: company,
+                  employee: 'attendance-device-map:$crossMappingId',
+                ),
+                'employee': employeeB,
+                'actor': id,
+              },
+            );
+            final punchCountBeforeRejectedBatch = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid)'),
+              parameters: {'company': company},
+            );
+            final deviceLogCountBeforeRejectedBatch = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final importAuditCountBeforeRejectedBatch = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action='attendance.device_import_completed'
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'device': deviceId,
+              },
+            );
+            expect(importAuditCountBeforeRejectedBatch.single.first, 1);
+            // Even a manager assigned on both source and target branches may
+            // not import a target employee's punches through a device owned
+            // by the other branch.
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchB,
+                'actor': branchActor,
+                'role': role,
+                'creator': id,
+              },
+            );
+            final mixedBranchImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: {
+                'format': 'csv',
+                'records': [
+                  {
+                    'external_user_code': 'SCOPE-CLOCK-$suffix',
+                    'occurred_at': '2035-01-02T09:00:00+03:00',
+                    'direction': 'in',
+                    'source_key': 'valid-before-cross-$suffix',
+                  },
+                  {
+                    'external_user_code': unknownCode,
+                    'occurred_at': '2035-01-02T09:05:00+03:00',
+                    'direction': 'in',
+                    'source_key': 'cross-branch-target-$suffix',
+                  },
+                ],
+              },
+              headers: {
+                'x-operation-id': '49530000-0000-4000-a000-000000000005',
+              },
+            );
+            expect(mixedBranchImport.status, 409,
+                reason: '${mixedBranchImport.body}');
+            expect(mixedBranchImport.body['error'], 'attendance_conflict');
+            final punchCountAfterRejectedBatch = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid)'),
+              parameters: {'company': company},
+            );
+            expect(
+              punchCountAfterRejectedBatch.single.first,
+              punchCountBeforeRejectedBatch.single.first,
+            );
+            final deviceLogCountAfterRejectedBatch = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(
+              deviceLogCountAfterRejectedBatch.single.first,
+              deviceLogCountBeforeRejectedBatch.single.first,
+            );
+            final importAuditCountAfterRejectedBatch = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action='attendance.device_import_completed'
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'device': deviceId,
+              },
+            );
+            expect(
+              importAuditCountAfterRejectedBatch.single.first,
+              importAuditCountBeforeRejectedBatch.single.first,
+            );
+            final deniedBatchReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': '49530000-0000-4000-a000-000000000005',
+              },
+            );
+            expect(deniedBatchReceipt.single.first, 0);
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchB,
+                'actor': branchActor,
+              },
+            );
+            await owner.execute(
+              Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code=@role AND permission='employee.read_sensitive'"),
+              parameters: {'company': company, 'role': role},
+            );
+            final revokedReceiptReplay = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: deviceImportBody,
+              headers: {'x-operation-id': deviceImportOperation},
+            );
+            expect(revokedReceiptReplay.status, 403);
+            final importReceiptCount = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': deviceImportOperation,
+              },
+            );
+            expect(importReceiptCount.single.first, 1);
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': company, 'role': role},
+            );
+            final branchUnmapped = await call(
+              'GET',
+              '$attendancePath/unmapped?branch_id=$branchA&page=1&page_size=10',
+              token: branchToken,
+            );
+            expect(branchUnmapped.status, 200,
+                reason: '${branchUnmapped.body}');
+            expect(branchUnmapped.body['branch_id'], branchA);
+            expect(branchUnmapped.body['page'], 1);
+            expect(branchUnmapped.body['page_size'], 10);
+            expect(branchUnmapped.body['total'], 1);
+            expect(branchUnmapped.body['total_pages'], 1);
+            expect(
+              (branchUnmapped.body['events'] as List).any(
+                (event) => event['device_id'] == deviceId,
+              ),
+              isTrue,
+            );
+            final mappedPunch = await owner.execute(
+              Sql.named('''
+                SELECT id::text FROM hr.attendance_punch
+                WHERE company_id=CAST(@company AS uuid)
+                  AND device_id=CAST(@device AS uuid)
+                  AND source_key=@source_key
+              '''),
+              parameters: {
+                'company': company,
+                'device': deviceId,
+                'source_key': 'scope-mapped-$suffix',
+              },
+            );
+            final correctionBody = {
+              'punch_id': mappedPunch.single.first,
+              'proposed_at': '2035-01-01T09:02:00+03:00',
+              'proposed_direction': 'in',
+              'reason': 'Synthetic branch scoped correction',
+            };
+            const correctionOperation =
+                '49540000-0000-4000-a000-000000000001';
+            final correction = await call(
+              'POST',
+              '$attendancePath/corrections',
+              token: branchToken,
+              body: correctionBody,
+              headers: {'x-operation-id': correctionOperation},
+            );
+            expect(correction.status, 201, reason: '${correction.body}');
+            final correctionReplay = await call(
+              'POST',
+              '$attendancePath/corrections',
+              token: branchToken,
+              body: correctionBody,
+              headers: {'x-operation-id': correctionOperation},
+            );
+            expect(correctionReplay.status, 201);
+            expect(correctionReplay.body, correction.body);
+            final correctionId = correction.body['correction']['id'] as String;
+            final selfReview = await call(
+              'POST',
+              '$attendancePath/corrections/$correctionId/decision',
+              token: branchToken,
+              body: {
+                'decision': 'approved',
+                'reason': 'Synthetic requester cannot review own correction',
+              },
+              headers: {
+                'x-operation-id': '49540000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(selfReview.status, 403);
+            final distinctReview = await call(
+              'POST',
+              '$attendancePath/corrections/$correctionId/decision',
+              token: managerToken,
+              body: {
+                'decision': 'approved',
+                'reason': 'Synthetic distinct company reviewer',
+              },
+              headers: {
+                'x-operation-id': '49540000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(distinctReview.status, 200);
+            final scopedCorrections = await call(
+              'GET',
+              '$attendancePath/corrections?branch_id=$branchA&page=1&page_size=1',
+              token: branchToken,
+            );
+            expect(scopedCorrections.status, 200);
+            expect(scopedCorrections.body['total'], 1);
+            expect(scopedCorrections.body['corrections'], hasLength(1));
+            final otherBranchCorrections = await call(
+              'GET',
+              '$attendancePath/corrections?branch_id=$branchB&page=1&page_size=10',
+              token: branchToken,
+            );
+            expect(otherBranchCorrections.status, 403);
+            final omittedBranchUnmapped = await call(
+              'GET',
+              '$attendancePath/unmapped?page=1&page_size=10',
+              token: branchToken,
+            );
+            expect(omittedBranchUnmapped.status, 403);
+            final generalImport = await call(
+              'POST',
+              '$attendancePath/import',
+              token: branchToken,
+              body: {
+                'source': 'csv',
+                'records': [
+                  {
+                    'employee_id': employeeA,
+                    'occurred_at': '2035-01-01T09:00:00+03:00',
+                    'direction': 'in',
+                  },
+                ],
+              },
+              headers: {'x-operation-id': '49520000-0000-4000-a000-000000000001'},
+            );
+            expect(generalImport.status, 403);
+            final deniedGeneralImportReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': '49520000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(deniedGeneralImportReceipt.single.first, 0);
+            final branchReport = await call(
+              'GET',
+              '$attendancePath/reports?from=2035-01-01&to=2035-01-02&branch_id=$branchA&page=1&page_size=1',
+              token: branchToken,
+            );
+            expect(branchReport.status, 200, reason: '${branchReport.body}');
+            expect(branchReport.body['report']['total_employees'], 2);
+            expect(branchReport.body['report']['total_pages'], 2);
+            expect(branchReport.body['report']['employees'], hasLength(1));
+            final secondBranchReportPage = await call(
+              'GET',
+              '$attendancePath/reports?from=2035-01-01&to=2035-01-02&branch_id=$branchA&page=2&page_size=1',
+              token: branchToken,
+            );
+            expect(secondBranchReportPage.status, 200);
+            final reportedEmployeeIds = {
+              branchReport.body['report']['employees'].single['employee_id'],
+              secondBranchReportPage.body['report']['employees'].single['employee_id'],
+            };
+            expect(reportedEmployeeIds, {employeeA, secondEmployeeA});
+            for (final deniedReport in [
+              '$attendancePath/reports?from=2035-01-01&to=2035-01-02&branch_id=$branchB',
+              '$attendancePath/reports?from=2035-01-01&to=2035-01-02',
+              '$attendancePath/reports?employee=$employeeB&from=2035-01-01&to=2035-01-02',
+              '$attendancePath/reports?employee=$companyOnlyEmployee&from=2035-01-01&to=2035-01-02',
+            ]) {
+              final denied = await call('GET', deniedReport, token: branchToken);
+              expect(denied.status, 403, reason: '$deniedReport: ${denied.body}');
+            }
+            final employeeReport = await call(
+              'GET',
+              '$attendancePath/reports?employee=$employeeA&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(employeeReport.status, 200);
+            final scopedPunches = await call(
+              'GET',
+              '$attendancePath/punches?employee=$employeeA&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(scopedPunches.status, 200);
+            final scopedOvertime = await call(
+              'GET',
+              '$attendancePath/overtime?employee=$employeeA&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(scopedOvertime.status, 200);
+            final otherBranchOvertime = await call(
+              'GET',
+              '$attendancePath/overtime?employee=$employeeB&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(otherBranchOvertime.status, 403);
+            final companyOnlyOvertime = await call(
+              'GET',
+              '$attendancePath/overtime?employee=$companyOnlyEmployee&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(companyOnlyOvertime.status, 403);
+            final unfilteredPunches = await call(
+              'GET',
+              '$attendancePath/punches?from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(unfilteredPunches.status, 403);
+            for (final companyOnlyConfig in [
+              '$attendancePath/periods',
+              '$attendancePath/night-window',
+              '$attendancePath/holidays',
+            ]) {
+              final denied = await call(
+                'GET',
+                companyOnlyConfig,
+                token: branchToken,
+              );
+              expect(denied.status, 403, reason: '$companyOnlyConfig');
+            }
+            final deniedPeriodCreate = await call(
+              'POST',
+              '$attendancePath/periods',
+              token: branchToken,
+              body: {'starts_on': '2035-01-03', 'ends_on': '2035-01-03'},
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(deniedPeriodCreate.status, 403);
+            final deniedNightWindowWrite = await call(
+              'POST',
+              '$attendancePath/night-window',
+              token: branchToken,
+              body: {
+                'effective_from': '2035-01-01',
+                'start_time': '22:00',
+                'end_time': '06:00',
+              },
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(deniedNightWindowWrite.status, 403);
+            final deniedHolidayWrite = await call(
+              'POST',
+              '$attendancePath/holidays',
+              token: branchToken,
+              body: {
+                'holiday_on': '2035-01-03',
+                'name_en': 'Denied branch company holiday',
+                'work_required': false,
+              },
+              headers: {
+                'x-operation-id': '49550000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(deniedHolidayWrite.status, 403,
+                reason: '${deniedHolidayWrite.body}');
+            final deniedCompanyConfigReceipts = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id IN (
+                    CAST(@period AS uuid),CAST(@night AS uuid),CAST(@holiday AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'period': '49550000-0000-4000-a000-000000000001',
+                'night': '49550000-0000-4000-a000-000000000002',
+                'holiday': '49550000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(deniedCompanyConfigReceipts.single.first, 0);
+            final managerGeneralImport = await call(
+              'POST',
+              '$attendancePath/import',
+              token: managerToken,
+              body: {
+                'source': 'csv',
+                'records': [
+                  {
+                    'employee_id': employeeA,
+                    'occurred_at': '2035-01-03T09:00:00+03:00',
+                    'direction': 'in',
+                    'source_key': 'company-import-regression-$suffix',
+                  },
+                ],
+              },
+              headers: {
+                'x-operation-id': '49700000-0000-4000-a000-000000000010',
+              },
+            );
+            expect(managerGeneralImport.status, 201,
+                reason: '${managerGeneralImport.body}');
+            final archivedBranch = await call(
+              'DELETE',
+              '$companyPath/branches/$branchA',
+              token: managerToken,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': '49560000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(archivedBranch.status, 200,
+                reason: '${archivedBranch.body}');
+            final managerDeviceHistory = await call(
+              'GET',
+              '$attendancePath/devices',
+              token: managerToken,
+            );
+            expect(managerDeviceHistory.status, 200);
+            final archivedBranchDevice =
+                (managerDeviceHistory.body['devices'] as List)
+                    .cast<Map<String, dynamic>>()
+                    .singleWhere((device) => device['id'] == deviceId);
+            expect(archivedBranchDevice['branch_id'], branchA);
+            expect(archivedBranchDevice['branch_code'],
+                'AA${suffix.substring(0, 8).toUpperCase()}');
+            final deviceCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)'),
+              parameters: {'company': company, 'branch': branchA},
+            );
+            final punchCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final logCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final mappingCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_employee_mapping WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final auditCountBeforeArchivedMutations = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action IN ('attendance.device_registered',
+                    'attendance.device_employee_mapped',
+                    'attendance.device_import_completed')
+              '''),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            final branchArchivedImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: branchToken,
+              body: deviceImportBody,
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(branchArchivedImport.status, 409,
+                reason: '${branchArchivedImport.body}');
+            expect(branchArchivedImport.body['error'], 'attendance_conflict');
+            final archivedBranchMapping = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/mappings',
+              token: managerToken,
+              body: {
+                'external_user_code': 'ARCHIVED-BRANCH-$suffix',
+                'employee_id': employeeA,
+              },
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000005',
+              },
+            );
+            expect(archivedBranchMapping.status, 409,
+                reason: '${archivedBranchMapping.body}');
+            expect(archivedBranchMapping.body['error'], 'attendance_conflict');
+            final companyArchivedDeviceCreate = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic rejected archived-branch device',
+                'manufacturer': 'generic',
+                'model': 'Archived branch fixture',
+                'serial_number': 'ARCHIVED-$suffix',
+                'branch_id': branchA,
+              },
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000003',
+              },
+            );
+            expect(companyArchivedDeviceCreate.status, 409,
+                reason: '${companyArchivedDeviceCreate.body}');
+            expect(companyArchivedDeviceCreate.body['error'], 'attendance_conflict');
+            final companyArchivedDeviceImport = await call(
+              'POST',
+              '$attendancePath/devices/$deviceId/import',
+              token: managerToken,
+              body: deviceImportBody,
+              headers: {
+                'x-operation-id': '49560000-0000-4000-a000-000000000004',
+              },
+            );
+            expect(companyArchivedDeviceImport.status, 409,
+                reason: '${companyArchivedDeviceImport.body}');
+            expect(companyArchivedDeviceImport.body['error'], 'attendance_conflict');
+            final deviceCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)'),
+              parameters: {'company': company, 'branch': branchA},
+            );
+            expect(deviceCountAfterArchivedMutations.single.first,
+                deviceCountBeforeArchivedMutations.single.first);
+            final punchCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_punch WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(punchCountAfterArchivedMutations.single.first,
+                punchCountBeforeArchivedMutations.single.first);
+            final logCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_log WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(logCountAfterArchivedMutations.single.first,
+                logCountBeforeArchivedMutations.single.first);
+            final mappingCountAfterArchivedMutations = await owner.execute(
+              Sql.named('SELECT count(*)::int FROM hr.attendance_device_employee_mapping WHERE company_id=CAST(@company AS uuid) AND device_id=CAST(@device AS uuid)'),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(mappingCountAfterArchivedMutations.single.first,
+                mappingCountBeforeArchivedMutations.single.first);
+            final auditCountAfterArchivedMutations = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@device AS uuid)
+                  AND action IN ('attendance.device_registered',
+                    'attendance.device_employee_mapped',
+                    'attendance.device_import_completed')
+              '''),
+              parameters: {'company': company, 'device': deviceId},
+            );
+            expect(auditCountAfterArchivedMutations.single.first,
+                auditCountBeforeArchivedMutations.single.first);
+            final archivedMutationReceipts = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND operation_id IN (
+                    CAST(@branch_import AS uuid),CAST(@mapping AS uuid),
+                    CAST(@company_create AS uuid),CAST(@company_import AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch_import': '49560000-0000-4000-a000-000000000002',
+                'mapping': '49560000-0000-4000-a000-000000000005',
+                'company_create': '49560000-0000-4000-a000-000000000003',
+                'company_import': '49560000-0000-4000-a000-000000000004',
+              },
+            );
+            expect(archivedMutationReceipts.single.first, 0);
+            await owner.execute(
+              Sql.named('UPDATE hr.app_user SET disabled_at=clock_timestamp() WHERE id=CAST(@actor AS uuid)'),
+              parameters: {'actor': branchActor},
+            );
+            final disabledRequest = await call(
+              'GET',
+              '$attendancePath/reports?employee=$employeeA&from=2035-01-01&to=2035-01-02',
+              token: branchToken,
+            );
+            expect(disabledRequest.status, 401);
+            expect(disabledRequest.body['error'], 'unauthorized');
+            final disabledPunchRows = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': branchActor},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.attendance_punch
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND device_id=CAST(@device AS uuid)
+                '''),
+                parameters: {'company': company, 'device': deviceId},
+              );
+            });
+            expect(disabledPunchRows.single.first, 0);
+          } finally {
+            await owner.runTx((tx) async {
+              for (final table in [
+                'operation_receipt',
+                'audit_event',
+                'session',
+                'user_branch_role',
+                'user_branch_role_version',
+                'membership',
+              ]) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              }
+              await tx.execute(
+                Sql.named('DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code=@role'),
+                parameters: {'company': company, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.company_role WHERE company_id=CAST(@company AS uuid) AND role_code=@role'),
+                parameters: {'company': company, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                parameters: {'actor': branchActor},
+              );
+            });
+          }
+        });
       });
 
       group('atomic employee promotions', () {
@@ -14028,6 +18908,2595 @@ void main() {
                   Sql.named('DELETE FROM hr.job_title WHERE id=CAST(@id AS uuid)'),
                   parameters: {'id': foreignTitleId},
                 );
+              });
+            }
+          },
+        );
+      });
+
+      group('branch-scoped role assignments', () {
+        test('replaces, revokes, and scopes branch roles', () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final targetHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final targetRow = await owner.execute(
+            Sql.named('INSERT INTO hr.app_user(username,password_hash) VALUES(@name,@hash) RETURNING id::text'),
+            parameters: {'name': 'branch_target_$suffix', 'hash': targetHash},
+          );
+          final target = targetRow.single.first as String;
+          final branchACode = 'BA${suffix.substring(0, 8).toUpperCase()}';
+          final branchBCode = 'BB${suffix.substring(0, 8).toUpperCase()}';
+          final branchRows = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع ألف','Branch Alpha','Succursale Alpha'),
+                (CAST(@company AS uuid),@other_code,'فرع باء','Branch Beta','Succursale Beta')
+              RETURNING id::text,code
+            '''),
+            parameters: {
+              'company': company,
+              'code': branchACode,
+              'other_code': branchBCode,
+            },
+          );
+          final branchA = branchRows
+              .singleWhere((row) => row[1] == branchACode)
+              .first as String;
+          final branchB = branchRows
+              .singleWhere((row) => row[1] == branchBCode)
+              .first as String;
+          final archivedRows = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr,archived_at)
+              VALUES(CAST(@company AS uuid),@code,'فرع مؤرشف','Archived branch','Succursale archivée',now())
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': company,
+              'code': 'BX${suffix.substring(0, 8).toUpperCase()}',
+            },
+          );
+          final archivedBranch = archivedRows.single.first as String;
+          await owner.execute(
+            Sql.named('INSERT INTO hr.membership(company_id,user_id) VALUES(CAST(@company AS uuid),CAST(@member AS uuid))'),
+            parameters: {'company': company, 'member': target},
+          );
+          final hadCompanyManage = (await owner.execute(
+            Sql.named("SELECT EXISTS(SELECT 1 FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage')"),
+            parameters: {'company': company},
+          )).single.first as bool;
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),'test_reader','company.manage') ON CONFLICT DO NOTHING
+            '''),
+            parameters: {'company': company},
+          );
+
+          final root = '/v1/companies/$company';
+          final assignmentsPath = '$root/branches/$branchA/role-assignments';
+          final memberPath = '$root/branches/$branchA/members/$target/roles';
+          Future<dynamic> putRoles(
+            List<String> roles, {
+            int version = 1,
+            String? operation,
+          }) => call(
+            'PUT',
+            memberPath,
+            token: token,
+            body: {'roles': roles},
+            headers: {
+              'if-match': '$version',
+              'x-operation-id': operation ?? '49300000-0000-4000-a000-000000000001',
+            },
+          );
+
+          try {
+            final list = await call('GET', assignmentsPath, token: token);
+            expect(list.status, 200);
+            expect(list.body['can_manage'], isTrue);
+            expect(list.body['branch_id'], branchA);
+            final blank = (list.body['assignments'] as List)
+                .cast<Map<String, dynamic>>()
+                .singleWhere((row) => row['user_id'] == target);
+            expect(blank['roles'], isEmpty);
+            expect(blank['version'], 1);
+            expect(blank['disabled'], isFalse);
+            final defaultDenied = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named("SELECT hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage')"),
+                parameters: {'company': company, 'branch': branchA},
+              );
+            });
+            expect(defaultDenied.single[0], isFalse);
+            expect(
+              (list.body['roles'] as List).any(
+                (row) => row['role_code'] == 'test_approver',
+              ),
+              isTrue,
+            );
+
+            const operation = '49300000-0000-4000-a000-000000000001';
+            final assigned = await putRoles(['test_approver'], operation: operation);
+            expect(assigned.status, 200);
+            expect(assigned.body['roles'], ['test_approver']);
+            expect(assigned.body['version'], 2);
+            expect(assigned.body['branch_id'], branchA);
+            expect(assigned.body['user_id'], target);
+            final replay = await putRoles(['test_approver'], operation: operation);
+            expect(replay.status, 200);
+            expect(replay.body, assigned.body);
+            expect(
+              (await putRoles([], operation: operation)).status,
+              409,
+            );
+            expect(
+              (await putRoles(
+                [],
+                version: 1,
+                operation: '49300000-0000-4000-a000-000000000002',
+              )).status,
+              409,
+            );
+            final noOp = await putRoles(
+              ['test_approver'],
+              version: 2,
+              operation: '49300000-0000-4000-a000-000000000003',
+            );
+            expect(noOp.status, 200);
+            expect(noOp.body['version'], 2);
+            expect(
+              (await putRoles(
+                ['not_a_company_role'],
+                version: 2,
+                operation: '49300000-0000-4000-a000-000000000004',
+              )).status,
+              400,
+            );
+            expect(
+              (await call(
+                'PUT',
+                memberPath,
+                token: token,
+                body: {'roles': ['test_approver', 'test_approver']},
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49300000-0000-4000-a000-000000000005',
+                },
+              )).status,
+              400,
+            );
+
+            final branchBList = await call(
+              'GET',
+              '$root/branches/$branchB/role-assignments',
+              token: token,
+            );
+            expect(branchBList.status, 200);
+            final otherScope = (branchBList.body['assignments'] as List)
+                .cast<Map<String, dynamic>>()
+                .singleWhere((row) => row['user_id'] == target);
+            expect(otherScope['roles'], isEmpty);
+            expect(otherScope['version'], 1);
+
+            await owner.execute(
+              Sql.named('UPDATE hr.app_user SET disabled_at=now() WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': target},
+            );
+            final disabledScope = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named("SELECT hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage')"),
+                parameters: {'company': company, 'branch': branchA},
+              );
+            });
+            expect(disabledScope.single[0], isFalse);
+            await owner.execute(
+              Sql.named('UPDATE hr.app_user SET disabled_at=NULL WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': target},
+            );
+            final assignmentPreserved = await owner.execute(
+              Sql.named('''
+                SELECT role_code FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@member AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'member': target,
+              },
+            );
+            expect(assignmentPreserved.single.first, 'test_approver');
+            expect(
+              (await call(
+                'GET',
+                '/v1/companies/$otherCompany/branches/$branchA/role-assignments',
+                token: token,
+              )).status,
+              403,
+            );
+            expect(
+              (await call(
+                'GET',
+                '$root/branches/$archivedBranch/role-assignments',
+                token: token,
+              )).status,
+              404,
+            );
+
+            final scoped = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT hr.can_access(CAST(@company AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@other_branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),NULL::uuid,'employee.manage'),
+                    hr.can_access_branch(CAST(@other_company AS uuid),CAST(@branch AS uuid),'employee.manage'),
+                    hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'company.manage')
+                '''),
+                parameters: {
+                  'company': company,
+                  'other_company': otherCompany,
+                  'branch': branchA,
+                  'other_branch': branchB,
+                },
+              );
+            });
+            expect(scoped.single[0], isFalse);
+            expect(scoped.single[1], isTrue);
+            expect(scoped.single[2], isFalse);
+            expect(scoped.single[3], isFalse);
+            expect(scoped.single[4], isFalse);
+            expect(scoped.single[5], isFalse);
+
+            final targetLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'branch_target_$suffix',
+                'password': secret,
+              },
+            );
+            expect(targetLogin.status, 201);
+            final targetToken = targetLogin.body['token'] as String;
+            expect(
+              (await call(
+                'GET',
+                assignmentsPath,
+                token: targetToken,
+              )).status,
+              403,
+            );
+            expect(
+              (await call(
+                'PUT',
+                memberPath,
+                token: targetToken,
+                body: {'roles': ['test_approver', 'test_reader']},
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49300000-0000-4000-a000-000000000009',
+                },
+              )).status,
+              403,
+            );
+            final hiddenAssignment = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': target},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'member': target,
+                },
+              );
+            });
+            expect(hiddenAssignment.single[0], 0);
+
+            await owner.execute(
+              Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage'"),
+              parameters: {'company': company},
+            );
+            try {
+              expect((await call('GET', assignmentsPath, token: token)).status, 403);
+              expect(
+                (await putRoles(
+                  [],
+                  version: 2,
+                  operation: '49300000-0000-4000-a000-000000000007',
+                )).status,
+                403,
+              );
+            } finally {
+              await owner.execute(
+                Sql.named("INSERT INTO hr.role_permission(company_id,role_code,permission) VALUES(CAST(@company AS uuid),'test_reader','company.manage') ON CONFLICT DO NOTHING"),
+                parameters: {'company': company},
+              );
+            }
+
+            final revoked = await putRoles(
+              [],
+              version: 2,
+              operation: '49300000-0000-4000-a000-000000000008',
+            );
+            expect(revoked.status, 200);
+            expect(revoked.body['roles'], isEmpty);
+            expect(revoked.body['version'], 3);
+            final persisted = await owner.execute(
+              Sql.named('''
+                SELECT (SELECT version FROM hr.user_branch_role_version
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)),
+                  (SELECT count(*)::int FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@member AS uuid)),
+                  (SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@member AS uuid) AND action='branch.member.roles_changed'
+                    AND details->>'branch_id'=@branch)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'member': target,
+                'actor': id,
+              },
+            );
+            expect(persisted.single[0], 3);
+            expect(persisted.single[1], 0);
+            expect(persisted.single[2], 2);
+            final audit = await owner.execute(
+              Sql.named('''
+                SELECT details->'previous_roles',details->'new_roles',details->>'version'
+                FROM hr.audit_event WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid) AND resource_id=CAST(@member AS uuid)
+                  AND action='branch.member.roles_changed' AND details->>'branch_id'=@branch
+                ORDER BY occurred_at DESC LIMIT 1
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'member': target,
+                'branch': branchA,
+              },
+            );
+            expect(audit.single[0], ['test_approver']);
+            expect(audit.single[1], isEmpty);
+            expect(audit.single[2], '3');
+          } finally {
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('DELETE FROM hr.user_branch_role WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.user_branch_role_version WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named("DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid) AND resource_id=CAST(@member AS uuid) AND action='branch.member.roles_changed' AND details->>'branch_id' IN (@a,@b,@archived)"),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'member': target,
+                  'a': branchA,
+                  'b': branchB,
+                  'archived': archivedBranch,
+                },
+              );
+              await tx.execute(
+                Sql.named("DELETE FROM hr.operation_receipt WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid) AND operation_id::text LIKE '49300000-%'"),
+                parameters: {'company': company, 'actor': id},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.session WHERE user_id=CAST(@member AS uuid)'),
+                parameters: {'member': target},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.membership WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@member AS uuid)'),
+                parameters: {'company': company, 'member': target},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@member AS uuid)'),
+                parameters: {'member': target},
+              );
+              for (final branch in [branchA, branchB, archivedBranch]) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                  parameters: {'company': company, 'branch': branch},
+                );
+              }
+              if (!hadCompanyManage) {
+                await tx.execute(
+                  Sql.named("DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code='test_reader' AND permission='company.manage'"),
+                  parameters: {'company': company},
+                );
+              }
+            });
+          }
+        });
+      });
+
+      group('branch-scoped employee directory and receipts', () {
+        test(
+          'filters employees, scopes source and destination writes, and protects replay data',
+          () async {
+            final managerLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            final managerToken = managerLogin.body['token'] as String;
+            final company = firstId!;
+            final companyPath = '/v1/companies/$company';
+            final targetHash = (await owner.execute(
+              Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': id},
+            )).single.first as String;
+            final targetRow = await owner.execute(
+              Sql.named('INSERT INTO hr.app_user(username,password_hash) VALUES(@name,@hash) RETURNING id::text'),
+              parameters: {
+                'name': 'branch_scope_$suffix',
+                'hash': targetHash,
+              },
+            );
+            final branchActor = targetRow.single.first as String;
+            final branchACode = 'SA${suffix.substring(0, 8).toUpperCase()}';
+            final branchBCode = 'SB${suffix.substring(0, 8).toUpperCase()}';
+            final branches = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@a,'فرع نطاق ألف','Scope Branch Alpha','Succursale périmètre Alpha'),
+                  (CAST(@company AS uuid),@b,'فرع نطاق باء','Scope Branch Beta','Succursale périmètre Beta')
+                RETURNING id::text,code
+              '''),
+              parameters: {'company': company, 'a': branchACode, 'b': branchBCode},
+            );
+            final branchA = branches
+                .singleWhere((row) => row[1] == branchACode)
+                .first as String;
+            final branchB = branches
+                .singleWhere((row) => row[1] == branchBCode)
+                .first as String;
+            final readerRole = 'b8_scope_reader_$suffix';
+            final managerARole = 'b8_scope_manager_a_$suffix';
+            final managerBRole = 'b8_scope_manager_b_$suffix';
+            await owner.execute(
+              Sql.named('INSERT INTO hr.membership(company_id,user_id) VALUES(CAST(@company AS uuid),CAST(@member AS uuid))'),
+              parameters: {'company': company, 'member': branchActor},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@reader,'Scoped branch reader'),
+                  (CAST(@company AS uuid),@manager_a,'Scoped branch manager A'),
+                  (CAST(@company AS uuid),@manager_b,'Scoped branch manager B')
+              '''),
+              parameters: {
+                'company': company,
+                'reader': readerRole,
+                'manager_a': managerARole,
+                'manager_b': managerBRole,
+              },
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@reader,'employee.read'),
+                  (CAST(@company AS uuid),@reader,'branch.read'),
+                  (CAST(@company AS uuid),@manager_a,'employee.read'),
+                  (CAST(@company AS uuid),@manager_a,'employee.manage'),
+                  (CAST(@company AS uuid),@manager_a,'employee.read_sensitive'),
+                  (CAST(@company AS uuid),@manager_a,'branch.read'),
+                  (CAST(@company AS uuid),@manager_b,'employee.read'),
+                  (CAST(@company AS uuid),@manager_b,'employee.manage'),
+                  (CAST(@company AS uuid),@manager_b,'employee.read_sensitive'),
+                  (CAST(@company AS uuid),@manager_b,'branch.read')
+              '''),
+              parameters: {
+                'company': company,
+                'reader': readerRole,
+                'manager_a': managerARole,
+                'manager_b': managerBRole,
+              },
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch_a AS uuid),CAST(@actor AS uuid),@reader,CAST(@creator AS uuid)),
+                  (CAST(@company AS uuid),CAST(@branch_b AS uuid),CAST(@actor AS uuid),@manager_b,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch_a': branchA,
+                'branch_b': branchB,
+                'actor': branchActor,
+                'reader': readerRole,
+                'manager_b': managerBRole,
+                'creator': id,
+              },
+            );
+
+            final createdIds = <String>[];
+            final managedPayrollPolicyIds = <({String table, String id})>[];
+            final payrollOperationPrefix =
+                '49900000-0000-4000-8${suffix.substring(0, 3)}';
+            String payrollOperation(int serial) =>
+                '$payrollOperationPrefix-${serial.toString().padLeft(12, '0')}';
+            String? managedTitleId;
+            String? managedGradeId;
+            String? managedEmploymentTypeId;
+            Future<String> createEmployee({
+              required String employeeNo,
+              String? branch,
+              required String name,
+              required String operation,
+            }) async {
+              final result = await call(
+                'POST',
+                '$companyPath/employees',
+                token: managerToken,
+                body: {
+                  'employee_no': employeeNo,
+                  'hire_date': '2020-01-01',
+                  'branch_id': branch,
+                  'personal': {
+                    'name_ar': 'موظف نطاق اختبار',
+                    'name_en': name,
+                    'identity_number': 'private-$name',
+                  },
+                },
+                headers: {'x-operation-id': operation},
+              );
+              expect(result.status, 201, reason: '${result.body}');
+              final employee = result.body['employee'] as Map<String, dynamic>;
+              final employeeId = employee['id'] as String;
+              employeeIds.add(employeeId);
+              createdIds.add(employeeId);
+              return employeeId;
+            }
+
+            try {
+              final employeeNoA = 'SA${suffix.substring(0, 8).toUpperCase()}';
+              final employeeNoB = 'SB${suffix.substring(0, 8).toUpperCase()}';
+              final employeeNoNull = 'SN${suffix.substring(0, 8).toUpperCase()}';
+              final employeeA = await createEmployee(
+                employeeNo: employeeNoA,
+                branch: branchA,
+                name: 'Private Branch Alpha',
+                operation: '49400000-0000-4000-a000-000000000001',
+              );
+              final employeeB = await createEmployee(
+                employeeNo: employeeNoB,
+                branch: branchB,
+                name: 'Private Branch Beta',
+                operation: '49400000-0000-4000-a000-000000000002',
+              );
+              final companyOnlyEmployee = await createEmployee(
+                employeeNo: employeeNoNull,
+                name: 'Company Scope Only',
+                operation: '49400000-0000-4000-a000-000000000003',
+              );
+              final compensationEmployeeB = await createEmployee(
+                employeeNo: 'BC${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch compensation target',
+                operation: '49400000-0000-4000-a000-000000000004',
+              );
+              final promotionEmployeeB = await createEmployee(
+                employeeNo: 'BP${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch promotion target',
+                operation: '49400000-0000-4000-a000-000000000005',
+              );
+              final contractEmployeeB = await createEmployee(
+                employeeNo: 'BK${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch contract target',
+                operation: '49400000-0000-4000-a000-000000000006',
+              );
+              final contractApprovalEmployeeB = await createEmployee(
+                employeeNo: 'BV${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch contract approval target',
+                operation: '49400000-0000-4000-a000-000000000012',
+              );
+              final contractApprovalEmployeeA = await createEmployee(
+                employeeNo: 'VA${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchA,
+                name: 'Branch contract read-only target',
+                operation: '49400000-0000-4000-a000-000000000013',
+              );
+              final documentEmployeeB = await createEmployee(
+                employeeNo: 'BD${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch document target',
+                operation: '49400000-0000-4000-a000-000000000007',
+              );
+              final leaveEmployeeB = await createEmployee(
+                employeeNo: 'BL${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch leave target',
+                operation: '49400000-0000-4000-a000-000000000008',
+              );
+              final loanEmployeeB = await createEmployee(
+                employeeNo: 'BN${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch loan target',
+                operation: '49400000-0000-4000-a000-000000000009',
+              );
+              final assetEmployeeB = await createEmployee(
+                employeeNo: 'BA${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch asset target',
+                operation: '49400000-0000-4000-a000-00000000000a',
+              );
+              final performanceEmployeeB = await createEmployee(
+                employeeNo: 'BF${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch review target',
+                operation: '49400000-0000-4000-a000-00000000000b',
+              );
+              final trainingEmployeeB = await createEmployee(
+                employeeNo: 'BT${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch training target',
+                operation: '49400000-0000-4000-a000-00000000000c',
+              );
+              final disciplineEmployeeB = await createEmployee(
+                employeeNo: 'BX${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch discipline target',
+                operation: '49400000-0000-4000-a000-00000000000d',
+              );
+              final photoEmployeeB = await createEmployee(
+                employeeNo: 'BH${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch photo target',
+                operation: '49400000-0000-4000-a000-00000000000e',
+              );
+              final titleEmployeeB = await createEmployee(
+                employeeNo: 'BJ${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch title target',
+                operation: '49400000-0000-4000-a000-00000000000f',
+              );
+              final gradeEmployeeB = await createEmployee(
+                employeeNo: 'BG${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch grade target',
+                operation: '49400000-0000-4000-a000-000000000010',
+              );
+              final employmentEmployeeB = await createEmployee(
+                employeeNo: 'BE${suffix.substring(0, 8).toUpperCase()}',
+                branch: branchB,
+                name: 'Branch type target',
+                operation: '49400000-0000-4000-a000-000000000011',
+              );
+              final hiddenSchedulePayload = await cipher.encrypt(
+                {
+                  'name': 'Synthetic hidden branch schedule A',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                company: company,
+                employee: employeeA,
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee_work_schedule_change(
+                    company_id,employee_id,id,effective_from,payload_ciphertext,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+                    '49400000-0000-4000-a000-000000000021','2032-01-01',@payload,
+                    CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeA,
+                  'payload': hiddenSchedulePayload,
+                  'actor': id,
+                },
+              );
+              final branchLogin = await call(
+                'POST',
+                '/v1/session',
+                body: {
+                  'username': 'branch_scope_$suffix',
+                  'password': secret,
+                },
+              );
+              expect(branchLogin.status, 201);
+              final branchToken = branchLogin.body['token'] as String;
+              final employeesPath = '$companyPath/employees';
+              final branchList = await call(
+                'GET',
+                employeesPath,
+                token: branchToken,
+              );
+              expect(branchList.status, 200);
+              expect(branchList.body['can_manage'], isFalse);
+              expect(branchList.body['can_read_sensitive'], isFalse);
+              final rows = (branchList.body['employees'] as List)
+                  .cast<Map<String, dynamic>>();
+              expect(rows.map((row) => row['id']), containsAll([employeeA, employeeB]));
+              expect(rows.map((row) => row['id']), isNot(contains(companyOnlyEmployee)));
+              final rowA = rows.singleWhere((row) => row['id'] == employeeA);
+              final rowB = rows.singleWhere((row) => row['id'] == employeeB);
+              expect(rowA['can_manage'], isFalse);
+              expect(rowA['can_read_sensitive'], isFalse);
+              expect(rowA['personal'], isNull);
+              expect(rowB['can_manage'], isTrue);
+              expect(rowB['can_read_sensitive'], isTrue);
+              expect(rowB['personal']['identity_number'], 'private-Private Branch Beta');
+              final branchRows = (branchList.body['branches'] as List)
+                  .cast<Map<String, dynamic>>();
+              final branchRowA = branchRows.singleWhere(
+                (row) => row['id'] == branchA,
+              );
+              final branchRowB = branchRows.singleWhere(
+                (row) => row['id'] == branchB,
+              );
+              expect(branchRowA['can_manage_employees'], isFalse);
+              expect(branchRowA['can_read_sensitive'], isFalse);
+              expect(branchRowA['can_create_employee'], isFalse);
+              expect(branchRowB['can_manage_employees'], isTrue);
+              expect(branchRowB['can_read_sensitive'], isTrue);
+              expect(branchRowB['can_create_employee'], isTrue);
+              expect(
+                branchRows.map((row) => row['id']),
+                containsAll([branchA, branchB]),
+              );
+
+              final companyAttendancePath = '$companyPath/attendance';
+              final payrollPeriodsPath = '$companyPath/payroll/periods';
+              final companyOnlyReadPaths = [
+                '$companyPath/dashboard',
+                '$companyPath/work-schedules/calendar?from=2035-01-01&to=2035-01-31&page=1&page_size=20',
+                payrollPeriodsPath,
+                '$companyPath/payroll/nssf-deduction-policies',
+                '$companyAttendancePath/periods',
+                '$companyAttendancePath/holidays',
+                '$companyAttendancePath/night-window',
+              ];
+              for (final path in companyOnlyReadPaths) {
+                final companyRead = await call('GET', path, token: managerToken);
+                expect(companyRead.status, 200,
+                    reason: '$path: ${companyRead.body}');
+                final branchRead = await call('GET', path, token: branchToken);
+                expect(branchRead.status, 403,
+                    reason: '$path: ${branchRead.body}');
+                expect(branchRead.body['error'], 'forbidden');
+              }
+              final policyDate = DateTime.utc(2040, 1, 1).add(
+                Duration(
+                  days: int.parse(suffix.substring(0, 8), radix: 16) % 36525,
+                ),
+              );
+              final policyDateText = policyDate.toIso8601String().substring(
+                0,
+                10,
+              );
+              final policyMonthText =
+                  '${policyDate.year.toString().padLeft(4, '0')}-'
+                  '${policyDate.month.toString().padLeft(2, '0')}-01';
+              final payrollPolicyCases = <({
+                String readPath,
+                String writePath,
+                Map<String, dynamic> body,
+                String responseKey,
+                String table,
+              })>[
+                (
+                  readPath: '$companyPath/payroll/income-tax-policies',
+                  writePath: '$companyPath/payroll/income-tax-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'eligible_earning_codes': ['base_salary'],
+                    'exempt_earning_codes': <String>[],
+                    'annual_brackets': [
+                      {
+                        'annual_upper_bound_minor': 600000000,
+                        'rate_basis_points': 200,
+                      },
+                      {
+                        'annual_upper_bound_minor': null,
+                        'rate_basis_points': 400,
+                      },
+                    ],
+                    'annual_personal_deduction_lbp_minor': 0,
+                    'annual_spouse_deduction_lbp_minor': 0,
+                    'annual_child_deduction_lbp_minor': 0,
+                    'daily_deduction_per_worked_day_lbp_minor': 0,
+                    'legal_reference':
+                        'Synthetic branch scope tax policy $suffix',
+                    'legal_source_url': 'https://finance.gov.lb/',
+                    'legal_reviewed_on': policyDateText,
+                  },
+                  responseKey: 'policy',
+                  table: 'company_payroll_income_tax_policy',
+                ),
+                (
+                  readPath:
+                      '$companyPath/payroll/income-tax-fx-rates?tax_month=$policyMonthText',
+                  writePath: '$companyPath/payroll/income-tax-fx-rates',
+                  body: {
+                    'tax_month': policyMonthText,
+                    'currency': 'USD',
+                    'lbp_per_currency_unit_numerator': '89500',
+                    'lbp_per_currency_unit_denominator': '1',
+                    'rate_source_reference': 'Synthetic branch scope FX $suffix',
+                    'rate_source_url': 'https://www.bdl.gov.lb/',
+                    'reviewed_on': policyDateText,
+                  },
+                  responseKey: 'rate',
+                  table: 'company_payroll_tax_fx_rate',
+                ),
+                (
+                  readPath: '$companyPath/payroll/night-shift-allowance-policies',
+                  writePath: '$companyPath/payroll/night-shift-allowance-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'lbp_per_hour': '5.00',
+                    'usd_per_hour': '3.00',
+                  },
+                  responseKey: 'policy',
+                  table: 'company_night_shift_allowance_policy',
+                ),
+                (
+                  readPath: '$companyPath/payroll/absence-deduction-policies',
+                  writePath: '$companyPath/payroll/absence-deduction-policies',
+                  body: {
+                    'effective_from': policyDateText,
+                    'basis': 'calendar_day',
+                  },
+                  responseKey: 'policy',
+                  table: 'company_absence_deduction_policy',
+                ),
+                (
+                  readPath: '$companyPath/payroll/lateness-deduction-policies',
+                  writePath: '$companyPath/payroll/lateness-deduction-policies',
+                  body: {'effective_from': policyDateText},
+                  responseKey: 'policy',
+                  table: 'company_lateness_deduction_policy',
+                ),
+                (
+                  readPath:
+                      '$companyPath/payroll/early-departure-deduction-policies',
+                  writePath:
+                      '$companyPath/payroll/early-departure-deduction-policies',
+                  body: {'effective_from': policyDateText},
+                  responseKey: 'policy',
+                  table: 'company_early_departure_deduction_policy',
+                ),
+              ];
+              for (var i = 0; i < payrollPolicyCases.length; i++) {
+                final policyCase = payrollPolicyCases[i];
+                final managerPolicyRead = await call(
+                  'GET',
+                  policyCase.readPath,
+                  token: managerToken,
+                );
+                expect(
+                  managerPolicyRead.status,
+                  200,
+                  reason: '${policyCase.readPath}: ${managerPolicyRead.body}',
+                );
+                final branchPolicyRead = await call(
+                  'GET',
+                  policyCase.readPath,
+                  token: branchToken,
+                );
+                expect(
+                  branchPolicyRead.status,
+                  403,
+                  reason: '${policyCase.readPath}: ${branchPolicyRead.body}',
+                );
+                expect(branchPolicyRead.body['error'], 'forbidden');
+
+                final branchPolicyWrite = await call(
+                  'POST',
+                  policyCase.writePath,
+                  token: branchToken,
+                  body: policyCase.body,
+                  headers: {'x-operation-id': payrollOperation(i + 1)},
+                );
+                expect(
+                  branchPolicyWrite.status,
+                  403,
+                  reason: '${policyCase.writePath}: ${branchPolicyWrite.body}',
+                );
+                expect(branchPolicyWrite.body['error'], 'forbidden');
+
+                final managerPolicyWrite = await call(
+                  'POST',
+                  policyCase.writePath,
+                  token: managerToken,
+                  body: policyCase.body,
+                  headers: {'x-operation-id': payrollOperation(i + 101)},
+                );
+                expect(
+                  managerPolicyWrite.status,
+                  201,
+                  reason: '${policyCase.writePath}: ${managerPolicyWrite.body}',
+                );
+                final savedPolicy = managerPolicyWrite.body[
+                  policyCase.responseKey
+                ] as Map<String, dynamic>;
+                managedPayrollPolicyIds.add((
+                  table: policyCase.table,
+                  id: savedPolicy['id'] as String,
+                ));
+              }
+              final deniedPayrollPolicyReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id::text LIKE @operation_pattern
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation_pattern': '$payrollOperationPrefix-%',
+                },
+              );
+              expect(deniedPayrollPolicyReceipts.single.first, 0);
+              for (final path in [
+                '$companyPath/payroll/periods/$employeeA/runs',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/accounting-export',
+              ]) {
+                final denied = await call('GET', path, token: branchToken);
+                expect(denied.status, 403, reason: '$path: ${denied.body}');
+                expect(denied.body['error'], 'forbidden');
+              }
+              final branchPayrollPeriod = await call(
+                'POST',
+                payrollPeriodsPath,
+                token: branchToken,
+                body: {
+                  'name': 'Denied branch payroll period $suffix',
+                  'frequency': 'monthly',
+                  'starts_on': '2041-01-01',
+                  'ends_on': '2041-01-31',
+                },
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(branchPayrollPeriod.status, 403,
+                  reason: '${branchPayrollPeriod.body}');
+              final branchPayrollRun = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs',
+                token: branchToken,
+                body: const {},
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(branchPayrollRun.status, 403,
+                  reason: '${branchPayrollRun.body}');
+              final branchPayrollCalculation = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/calculate',
+                token: branchToken,
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(branchPayrollCalculation.status, 403,
+                  reason: '${branchPayrollCalculation.body}');
+              final branchPayrollAttendanceImport = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/attendance',
+                token: branchToken,
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(branchPayrollAttendanceImport.status, 403,
+                  reason: '${branchPayrollAttendanceImport.body}');
+              final branchAccountingExport = await call(
+                'POST',
+                '$companyPath/payroll/periods/$employeeA/runs/$employeeB/accounting-export',
+                token: branchToken,
+                body: const {},
+                headers: {
+                  'x-operation-id': '49700000-0000-4000-a000-000000000005',
+                },
+              );
+              expect(branchAccountingExport.status, 403,
+                  reason: '${branchAccountingExport.body}');
+              final companyOnlyAttendanceWrites = <({
+                String path,
+                Map<String, dynamic> body,
+                String operation,
+              })>[
+                (
+                  path: '$companyAttendancePath/periods',
+                  body: {
+                    'starts_on': '2041-02-01',
+                    'ends_on': '2041-02-28',
+                  },
+                  operation: '49700000-0000-4000-a000-000000000006',
+                ),
+                (
+                  path: '$companyAttendancePath/periods/$employeeA/events',
+                  body: {'event': 'submitted'},
+                  operation: '49700000-0000-4000-a000-000000000007',
+                ),
+                (
+                  path: '$companyAttendancePath/holidays',
+                  body: {
+                    'holiday_on': '2041-03-01',
+                    'name_en': 'Denied branch company holiday',
+                    'work_required': false,
+                  },
+                  operation: '49700000-0000-4000-a000-000000000008',
+                ),
+                (
+                  path: '$companyAttendancePath/night-window',
+                  body: {
+                    'effective_from': '2041-03-01',
+                    'start_time': '22:00',
+                    'end_time': '06:00',
+                  },
+                  operation: '49700000-0000-4000-a000-000000000009',
+                ),
+              ];
+              for (final write in companyOnlyAttendanceWrites) {
+                final denied = await call(
+                  'POST',
+                  write.path,
+                  token: branchToken,
+                  body: write.body,
+                  headers: {'x-operation-id': write.operation},
+                );
+                expect(denied.status, 403,
+                    reason: '${write.path}: ${denied.body}');
+                expect(denied.body['error'], 'forbidden');
+              }
+              final deniedCompanyOnlyReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id::text LIKE '49700000-%'
+                '''),
+                parameters: {'company': company, 'actor': branchActor},
+              );
+              expect(deniedCompanyOnlyReceipts.single.first, 0);
+
+              final schedulePathB = '$companyPath/employees/$employeeB/work-schedules';
+              final schedulePathA = '$companyPath/employees/$employeeA/work-schedules';
+              // Sensitive child routes need both branch management and
+              // sensitive-data access. The actor has those on B, but only
+              // employee.read on A, and no role on the company-only employee.
+              final childReadPaths = <String>[
+                '$companyPath/employees/$employeeB/compensation',
+                '$companyPath/employees/$employeeB/promotions',
+                '$companyPath/employees/$employeeB/contracts',
+                '$companyPath/employees/$employeeB/documents',
+                '$companyPath/employees/$employeeB/leaves',
+                '$companyPath/employees/$employeeB/loans',
+                '$companyPath/employees/$employeeB/assets',
+                '$companyPath/employees/$employeeB/performance',
+                '$companyPath/employees/$employeeB/training',
+                '$companyPath/employees/$employeeB/disciplinary',
+                '$companyPath/employees/$employeeB/photo',
+                schedulePathB,
+              ];
+              for (final visiblePath in childReadPaths) {
+                final result = await call('GET', visiblePath, token: branchToken);
+                expect(result.status, 200, reason: '$visiblePath: ${result.body}');
+              }
+              for (final readOnlyPath in [
+                '$companyPath/employees/$employeeB/history',
+                '$companyPath/employees/$employeeB/job-titles',
+                '$companyPath/employees/$employeeB/grades',
+                '$companyPath/employees/$employeeB/employment-types',
+              ]) {
+                final visiblePath = readOnlyPath.replaceFirst(
+                  '/$employeeB/',
+                  '/$employeeA/',
+                );
+                final result = await call('GET', visiblePath, token: branchToken);
+                expect(result.status, 200, reason: '$visiblePath: ${result.body}');
+              }
+              for (final hiddenPath in [
+                ...childReadPaths.map(
+                  (path) => path.replaceFirst('/$employeeB/', '/$employeeA/'),
+                ),
+                ...childReadPaths.map(
+                  (path) => path.replaceFirst('/$employeeB/', '/$companyOnlyEmployee/'),
+                ),
+                '/v1/companies/00000000-0000-4000-a000-000000000098/employees/$employeeB/compensation',
+              ]) {
+                final result = await call('GET', hiddenPath, token: branchToken);
+                expect(result.status, 403, reason: '$hiddenPath: ${result.body}');
+                expect(result.body['error'], 'forbidden');
+              }
+              final branchAHistory = await call(
+                'GET',
+                '$companyPath/employees/$employeeA/history',
+                token: branchToken,
+              );
+              expect(branchAHistory.status, 200);
+              expect(branchAHistory.body['history'], isNotEmpty);
+              final branchBHistory = await call(
+                'GET',
+                '$companyPath/employees/$employeeB/history',
+                token: branchToken,
+              );
+              expect(branchBHistory.status, 200);
+              expect(branchBHistory.body['history'], isNotEmpty);
+              final companyOnlyHistory = await call(
+                'GET',
+                '$companyPath/employees/$companyOnlyEmployee/history',
+                token: branchToken,
+              );
+              expect(companyOnlyHistory.status, 200);
+              expect(companyOnlyHistory.body['history'], isEmpty);
+              for (final companyCatalog in [
+                '$companyPath/job-titles',
+                '$companyPath/grades',
+                '$companyPath/employment-types',
+              ]) {
+                final branchCatalog = await call(
+                  'GET',
+                  companyCatalog,
+                  token: branchToken,
+                );
+                expect(branchCatalog.status, 403, reason: '$companyCatalog');
+                final companyCatalogRead = await call(
+                  'GET',
+                  companyCatalog,
+                  token: managerToken,
+                );
+                expect(companyCatalogRead.status, 200);
+              }
+              final managedTitle = await call(
+                'POST',
+                '$companyPath/job-titles',
+                token: managerToken,
+                body: {
+                  'code': 'W3T${suffix.substring(0, 8).toUpperCase()}',
+                  'name_ar': 'عنوان فرع اصطناعي',
+                  'name_en': 'Synthetic branch title',
+                  'name_fr': 'Titre de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(managedTitle.status, 201);
+              managedTitleId = managedTitle.body['job_title']['id'] as String;
+              final managedGrade = await call(
+                'POST',
+                '$companyPath/grades',
+                token: managerToken,
+                body: {
+                  'code': 'W3G${suffix.substring(0, 8).toUpperCase()}',
+                  'name_ar': 'درجة فرع اصطناعية',
+                  'name_en': 'Synthetic branch grade',
+                  'name_fr': 'Niveau de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(managedGrade.status, 201);
+              managedGradeId = managedGrade.body['grade']['id'] as String;
+              final managedEmploymentType = await call(
+                'POST',
+                '$companyPath/employment-types',
+                token: managerToken,
+                body: {
+                  'code': 'W3E${suffix.substring(0, 8).toUpperCase()}',
+                  'classification': 'full_time',
+                  'name_ar': 'نوع دوام فرعي اصطناعي',
+                  'name_en': 'Synthetic branch employment type',
+                  'name_fr': 'Type d’emploi de branche synthétique',
+                },
+                headers: {
+                  'x-operation-id': '49600000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(managedEmploymentType.status, 201);
+              managedEmploymentTypeId =
+                  managedEmploymentType.body['employment_type']['id'] as String;
+              Future<dynamic> assignMetadata({
+                required String employee,
+                required String route,
+                required String field,
+                required String value,
+                required String operation,
+              }) => call(
+                'POST',
+                '$companyPath/employees/$employee/$route',
+                token: branchToken,
+                body: {field: value, 'effective_from': '2035-01-01'},
+                headers: {'if-match': '1', 'x-operation-id': operation},
+              );
+              final titleAssignment = await assignMetadata(
+                employee: titleEmployeeB,
+                route: 'job-titles',
+                field: 'job_title_id',
+                value: managedTitleId!,
+                operation: '49610000-0000-4000-a000-000000000001',
+              );
+              expect(titleAssignment.status, 201, reason: '${titleAssignment.body}');
+              final gradeAssignment = await assignMetadata(
+                employee: gradeEmployeeB,
+                route: 'grades',
+                field: 'grade_id',
+                value: managedGradeId!,
+                operation: '49610000-0000-4000-a000-000000000002',
+              );
+              expect(gradeAssignment.status, 201, reason: '${gradeAssignment.body}');
+              final employmentAssignment = await assignMetadata(
+                employee: employmentEmployeeB,
+                route: 'employment-types',
+                field: 'employment_type_id',
+                value: managedEmploymentTypeId!,
+                operation: '49610000-0000-4000-a000-000000000003',
+              );
+              expect(employmentAssignment.status, 201,
+                  reason: '${employmentAssignment.body}');
+              for (final (route, employee, field, expectedId) in [
+                ('job-titles', titleEmployeeB, 'job_title_id', managedTitleId!),
+                ('grades', gradeEmployeeB, 'grade_id', managedGradeId!),
+                ('employment-types', employmentEmployeeB,
+                    'employment_type_id', managedEmploymentTypeId!),
+              ]) {
+                final history = await call(
+                  'GET',
+                  '$companyPath/employees/$employee/$route',
+                  token: branchToken,
+                );
+                expect(history.status, 200);
+                expect(history.body['assignments'], hasLength(1));
+                expect(history.body['assignments'].single[field], expectedId);
+              }
+              for (final (route, field, catalogId, operation) in [
+                ('job-titles', 'job_title_id', managedTitleId!,
+                    '49620000-0000-4000-a000-000000000001'),
+                ('grades', 'grade_id', managedGradeId!,
+                    '49620000-0000-4000-a000-000000000002'),
+                ('employment-types', 'employment_type_id', managedEmploymentTypeId!,
+                    '49620000-0000-4000-a000-000000000003'),
+              ]) {
+                final deniedAssignment = await assignMetadata(
+                  employee: employeeA,
+                  route: route,
+                  field: field,
+                  value: catalogId,
+                  operation: operation,
+                );
+                expect(deniedAssignment.status, 403,
+                    reason: '${deniedAssignment.body}');
+              }
+              var directGradeInsertDenied = false;
+              try {
+                await runtime.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                    parameters: {'actor': branchActor},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.employee_grade_assignment(
+                        id,company_id,employee_id,grade_id,grade_code,name_ar,
+                        name_en,name_fr,effective_from,employee_version,created_by)
+                      VALUES('49620000-0000-4000-a000-000000000004',
+                        CAST(@company AS uuid),CAST(@employee AS uuid),
+                        CAST(@grade AS uuid),@code,@name_ar,@name_en,@name_fr,
+                        DATE '2035-01-01',1,CAST(@actor AS uuid))
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'employee': employeeA,
+                      'grade': managedGradeId!,
+                      'code': managedGrade.body['grade']['code'],
+                      'name_ar': managedGrade.body['grade']['name_ar'],
+                      'name_en': managedGrade.body['grade']['name_en'],
+                      'name_fr': managedGrade.body['grade']['name_fr'],
+                      'actor': branchActor,
+                    },
+                  );
+                });
+              } on ServerException catch (error) {
+                expect(error.code, '42501');
+                directGradeInsertDenied = true;
+              }
+              expect(directGradeInsertDenied, isTrue);
+              Future<dynamic> branchWrite({
+                required String actorToken,
+                required String method,
+                required String employee,
+                required String route,
+                required Map<String, dynamic> body,
+                required String operation,
+              }) => call(
+                method,
+                '$companyPath/employees/$employee/$route',
+                token: actorToken,
+                body: body,
+                headers: {'if-match': '1', 'x-operation-id': operation},
+              );
+              const scopedSalary = {
+                'pay_basis': 'monthly',
+                'base_lbp': 150000000,
+                'base_usd': 300,
+                'transport_basis': 'monthly',
+                'transport_lbp': 0,
+                'transport_usd': 25,
+                'food_basis': 'monthly',
+                'food_lbp': 0,
+                'food_usd': 0,
+                'housing_basis': 'monthly',
+                'housing_lbp': 0,
+                'housing_usd': 0,
+                'responsibility_basis': 'monthly',
+                'responsibility_lbp': 0,
+                'responsibility_usd': 0,
+              };
+              const scopedCompensationBody = {
+                'effective_from': '2035-01-01',
+                'salary': scopedSalary,
+              };
+              const scopedPromotionBody = {
+                'effective_from': '2026-01-01',
+                'new_title': 'Synthetic branch promotion',
+                'reason': 'Synthetic branch-scoped promotion',
+              };
+              const scopedContractDetails = {
+                'position_title': 'Synthetic branch role',
+                'work_location': 'Beirut test office',
+                'salary_amount': '2500.00',
+                'salary_currency': 'USD',
+                'pay_frequency': 'monthly',
+                'allowances': <Map<String, String>>[],
+                'work_hours_per_week': 40,
+                'annual_leave_days': 15,
+                'work_schedule': 'Synthetic Monday-Friday schedule',
+                'terms': 'Synthetic confidential branch terms',
+                'additional_clauses': '',
+                'signed': false,
+              };
+              final scopedDocumentBody = {
+                'file_name': 'branch-synthetic.pdf',
+                'content_type': 'application/pdf',
+                'document_type': 'other',
+                'content_base64': base64Encode(
+                  utf8.encode('%PDF-1.4\nSynthetic branch document\n'),
+                ),
+              };
+              const scopedLeaveBody = {
+                'leave_type': 'annual',
+                'starts_on': '2035-02-01',
+                'ends_on': '2035-02-02',
+                'details': {'note': 'Synthetic branch leave'},
+              };
+              const scopedLoanBody = {
+                'loan_type': 'advance',
+                'currency': 'LBP',
+                'principal': '100.00',
+                'installment_count': 2,
+                'first_due_on': '2035-03-31',
+                'purpose': 'Synthetic branch loan',
+              };
+              const scopedAssetBody = {
+                'asset_type': 'equipment',
+                'assigned_on': '2035-04-01',
+                'details': {
+                  'name': 'Synthetic branch laptop',
+                  'asset_tag': 'BRANCH-ASSET-01',
+                  'serial_number': 'BRANCH-SERIAL-01',
+                  'model': 'Synthetic model',
+                  'note': 'Synthetic handover note',
+                },
+              };
+              const scopedPerformanceBody = {
+                'review_period': 'quarterly',
+                'period_start': '2035-04-01',
+                'period_end': '2035-06-30',
+                'overall_rating': 4,
+                'details': {
+                  'summary': 'Synthetic branch review',
+                  'strengths': 'Synthetic teamwork',
+                  'development_areas': 'Synthetic planning',
+                  'next_goals': 'Synthetic quarterly goal',
+                  'employee_comments': 'Synthetic review response',
+                },
+              };
+              const scopedTrainingBody = {
+                'training_type': 'internal',
+                'status': 'planned',
+                'starts_on': '2035-05-01',
+                'ends_on': '2035-05-02',
+                'duration_hours': 8,
+                'details': {
+                  'course_name': 'Synthetic branch training',
+                  'provider': 'Synthetic Training Office',
+                  'instructor': 'Synthetic Instructor',
+                  'certificate_reference': 'BRANCH-CERT-01',
+                  'result': 'Synthetic pass',
+                  'note': 'Synthetic course note',
+                },
+              };
+              const scopedDisciplinaryBody = {
+                'record_type': 'other',
+                'recorded_on': '2035-06-01',
+                'details': {
+                  'summary': 'Synthetic branch disciplinary record',
+                  'employee_response': 'Synthetic employee response',
+                  'management_notes': 'Synthetic management note',
+                  'action_recorded': 'Synthetic follow-up',
+                  'case_reference': 'BRANCH-CASE-01',
+                },
+              };
+              const scopedPhotoBody = {
+                'photo_version': 0,
+                'content_type': 'image/jpeg',
+                'content_base64': '/9j/U1lOVEj/2Q==',
+              };
+              final branchMutations = <({
+                String route,
+                String method,
+                String employee,
+                Map<String, dynamic> body,
+              })>[
+                (route: 'compensation', method: 'POST', employee: compensationEmployeeB,
+                  body: scopedCompensationBody),
+                (route: 'promotions', method: 'POST', employee: promotionEmployeeB,
+                  body: scopedPromotionBody),
+                (route: 'contracts', method: 'POST', employee: contractEmployeeB,
+                  body: {'contract_type': 'fixed_term', 'starts_on': '2035-01-01',
+                    'ends_on': '2035-12-31', 'details': scopedContractDetails}),
+                (route: 'documents', method: 'POST', employee: documentEmployeeB,
+                  body: scopedDocumentBody),
+                (route: 'leaves', method: 'POST', employee: leaveEmployeeB,
+                  body: scopedLeaveBody),
+                (route: 'loans', method: 'POST', employee: loanEmployeeB,
+                  body: scopedLoanBody),
+                (route: 'assets', method: 'POST', employee: assetEmployeeB,
+                  body: scopedAssetBody),
+                (route: 'performance', method: 'POST', employee: performanceEmployeeB,
+                  body: scopedPerformanceBody),
+                (route: 'training', method: 'POST', employee: trainingEmployeeB,
+                  body: scopedTrainingBody),
+                (route: 'disciplinary', method: 'POST', employee: disciplineEmployeeB,
+                  body: scopedDisciplinaryBody),
+                (route: 'photo', method: 'PUT', employee: photoEmployeeB,
+                  body: scopedPhotoBody),
+              ];
+              for (final (index, mutation) in branchMutations.indexed) {
+                final created = await branchWrite(
+                  actorToken: branchToken,
+                  method: mutation.method,
+                  employee: mutation.employee,
+                  route: mutation.route,
+                  body: mutation.body,
+                  operation: '49630000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+                );
+                expect(created.status, anyOf(200, 201),
+                    reason: '${mutation.route}: ${created.body}');
+                final denied = await branchWrite(
+                  actorToken: branchToken,
+                  method: mutation.method,
+                  employee: employeeA,
+                  route: mutation.route,
+                  body: mutation.body,
+                  operation: '49640000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+                );
+                expect(denied.status, 403,
+                    reason: '${mutation.route}: ${denied.body}');
+              }
+              final branchAScheduleDenied = await call(
+                'POST',
+                schedulePathA,
+                token: branchToken,
+                body: {
+                  'name': 'Synthetic denied branch A schedule',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'effective_from': '2032-01-01',
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49640000-0000-4000-a000-000000000012',
+                },
+              );
+              expect(branchAScheduleDenied.status, 403);
+              final approvalContract = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeB/contracts',
+                token: managerToken,
+                body: {
+                  'contract_type': 'fixed_term',
+                  'starts_on': '2035-01-01',
+                  'ends_on': '2035-12-31',
+                  'details': scopedContractDetails,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000001',
+                },
+              );
+              expect(approvalContract.status, 201,
+                  reason: '${approvalContract.body}');
+              final approvalContractId =
+                  approvalContract.body['contract']['id'] as String;
+              final approvalPath =
+                  '$companyPath/employees/$contractApprovalEmployeeB/contracts/$approvalContractId/approvals';
+              final submittedApproval = await call(
+                'POST',
+                approvalPath,
+                token: managerToken,
+                body: {'decision': 'submit'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000002',
+                },
+              );
+              expect(submittedApproval.status, 201);
+              final missingApprovalPermission = await call(
+                'POST',
+                approvalPath,
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000003',
+                },
+              );
+              expect(missingApprovalPermission.status, 403);
+              final branchAApprovalContract = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts',
+                token: managerToken,
+                body: {
+                  'contract_type': 'fixed_term',
+                  'starts_on': '2035-01-01',
+                  'ends_on': '2035-12-31',
+                  'details': scopedContractDetails,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000006',
+                },
+              );
+              expect(branchAApprovalContract.status, 201);
+              final branchAApprovalId =
+                  branchAApprovalContract.body['contract']['id'] as String;
+              final branchASubmission = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts/$branchAApprovalId/approvals',
+                token: managerToken,
+                body: {'decision': 'submit'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000007',
+                },
+              );
+              expect(branchASubmission.status, 201);
+              final branchADeniedApproval = await call(
+                'POST',
+                '$companyPath/employees/$contractApprovalEmployeeA/contracts/$branchAApprovalId/approvals',
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(branchADeniedApproval.status, 403);
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.contract.approve')
+                '''),
+                parameters: {'company': company, 'role': managerBRole},
+              );
+              final scopedApproval = await call(
+                'POST',
+                approvalPath,
+                token: branchToken,
+                body: {'decision': 'approve'},
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49650000-0000-4000-a000-000000000005',
+                },
+              );
+              expect(scopedApproval.status, 200,
+                  reason: '${scopedApproval.body}');
+              final visibleScheduleHistory = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(visibleScheduleHistory.status, 200);
+              expect(visibleScheduleHistory.body['changes'], isEmpty);
+              final hiddenScheduleHistory = await call(
+                'GET',
+                schedulePathA,
+                token: branchToken,
+              );
+              expect(hiddenScheduleHistory.status, 403);
+              expect(hiddenScheduleHistory.body['error'], 'forbidden');
+              final wrongCompanySchedule = await call(
+                'GET',
+                '/v1/companies/00000000-0000-4000-a000-000000000098/employees/$employeeB/work-schedules',
+                token: branchToken,
+              );
+              expect(wrongCompanySchedule.status, 403);
+              expect(wrongCompanySchedule.body['error'], 'forbidden');
+
+              final branchScheduleBody = {
+                'name': 'Synthetic branch scope schedule B',
+                'type': 'fixed',
+                'weekdays': [1, 2, 3, 4, 5],
+                'effective_from': '2032-01-01',
+                'start_time': '10:00',
+                'end_time': '18:00',
+                'ends_next_day': false,
+              };
+              final branchSchedule = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchSchedule.status, 201, reason: '${branchSchedule.body}');
+              expect(
+                branchSchedule.body['change']['effective_from'],
+                '2032-01-01',
+              );
+              final branchScheduleReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchScheduleReceipt.single[0], '{$branchB}');
+              expect(branchScheduleReceipt.single[1], isTrue);
+              final branchScheduleReplay = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(branchScheduleReplay.status, 201);
+              expect(branchScheduleReplay.body, branchSchedule.body);
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read_sensitive'
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': managerBRole,
+                },
+              );
+              final deniedScheduleReplay = await call(
+                'POST',
+                schedulePathB,
+                token: branchToken,
+                body: branchScheduleBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000018',
+                },
+              );
+              expect(deniedScheduleReplay.status, 403);
+              expect(deniedScheduleReplay.body['error'], 'forbidden');
+              final scheduleReceiptCountAfterDeniedReplay =
+                  await owner.execute(
+                    Sql.named('''
+                      SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'actor': branchActor,
+                      'operation': '49400000-0000-4000-a000-000000000018',
+                    },
+                  );
+              expect(scheduleReceiptCountAfterDeniedReplay.single.first, 1);
+              final scheduleRowsAfterDeniedReplay = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_work_schedule_change
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND effective_from=DATE '2032-01-01'
+                '''),
+                parameters: {'company': company, 'employee': employeeB},
+              );
+              expect(scheduleRowsAfterDeniedReplay.single.first, 1);
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': managerBRole,
+                },
+              );
+              final scheduleHistoryAfterWrite = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(scheduleHistoryAfterWrite.status, 200);
+              expect(
+                (scheduleHistoryAfterWrite.body['changes'] as List)
+                    .single['name'],
+                'Synthetic branch scope schedule B',
+              );
+
+              final branchGroupSchedule = await call(
+                'POST',
+                '$companyPath/work-schedules/assignments',
+                token: branchToken,
+                body: {
+                  'employee_ids': [employeeA, employeeB],
+                  'effective_from': '2033-01-01',
+                  'name': 'Synthetic branch denied group schedule',
+                  'type': 'fixed',
+                  'weekdays': [1, 2, 3, 4, 5],
+                  'start_time': '09:00',
+                  'end_time': '17:00',
+                  'ends_next_day': false,
+                },
+                headers: {
+                  'x-operation-id': '49400000-0000-4000-a000-000000000019',
+                },
+              );
+              expect(branchGroupSchedule.status, 403);
+              expect(branchGroupSchedule.body['error'], 'forbidden');
+              final branchScheduleSwap = await call(
+                'POST',
+                '$companyPath/work-schedules/swaps',
+                token: branchToken,
+                body: {
+                  'employee_ids': [employeeA, employeeB],
+                  'effective_from': '2033-01-01',
+                },
+                headers: {
+                  'x-operation-id': '49400000-0000-4000-a000-000000000020',
+                },
+              );
+              expect(branchScheduleSwap.status, 403);
+              expect(branchScheduleSwap.body['error'], 'forbidden');
+
+              final scheduleRlsRows = await runtime.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                  parameters: {'actor': branchActor},
+                );
+                return tx.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int FROM hr.employee_work_schedule_change
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@a AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_work_schedule_change
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@b AS uuid))
+                  '''),
+                  parameters: {'company': company, 'a': employeeA, 'b': employeeB},
+                );
+              });
+              expect(scheduleRlsRows.single[0], 0);
+              expect(scheduleRlsRows.single[1], 1);
+
+              final privateRows = await runtime.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                  parameters: {'actor': branchActor},
+                );
+                return tx.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int FROM hr.employee_private
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@a AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_private
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@b AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_history
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@a AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_history
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@b AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_private
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@null_employee AS uuid)),
+                      (SELECT count(*)::int FROM hr.employee_history
+                        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@null_employee AS uuid))
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'a': employeeA,
+                    'b': employeeB,
+                    'null_employee': companyOnlyEmployee,
+                  },
+                );
+              });
+              expect(privateRows.single[0], 0);
+              expect(privateRows.single[1], 1);
+              expect(privateRows.single[2], greaterThan(0));
+              expect(privateRows.single[3], greaterThan(0));
+              expect(privateRows.single[4], 0);
+              expect(privateRows.single[5], 0);
+
+              final transferPath = '$employeesPath/$employeeA/transfer';
+              Future<dynamic> transfer({
+                required String source,
+                required String destination,
+                required int version,
+                required String operation,
+                required String? actorToken,
+              }) => call(
+                'PATCH',
+                transferPath,
+                token: actorToken,
+                body: {
+                  'source_branch_id': source,
+                  'branch_id': destination,
+                  'organization_unit_id': null,
+                },
+                headers: {
+                  'if-match': '$version',
+                  'x-operation-id': operation,
+                },
+              );
+
+              final sourceDenied = await transfer(
+                source: branchA,
+                destination: branchB,
+                version: 1,
+                operation: '49400000-0000-4000-a000-000000000010',
+                actorToken: branchToken,
+              );
+              expect(sourceDenied.status, 403);
+              final destinationDenied = await call(
+                'PATCH',
+                '$employeesPath/$employeeB/transfer',
+                token: branchToken,
+                body: {
+                  'source_branch_id': branchB,
+                  'branch_id': branchA,
+                  'organization_unit_id': null,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000011',
+                },
+              );
+              expect(destinationDenied.status, 403);
+              final deniedState = await owner.execute(
+                Sql.named('''
+                  SELECT id::text,branch_id::text,version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id IN (CAST(@a AS uuid),CAST(@b AS uuid))
+                  ORDER BY id
+                '''),
+                parameters: {'company': company, 'a': employeeA, 'b': employeeB},
+              );
+              expect(deniedState, hasLength(2));
+              expect(deniedState.any((row) => row[1] == branchA && row[2] == 1), isTrue);
+              expect(deniedState.any((row) => row[1] == branchB && row[2] == 2), isTrue);
+
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'actor': branchActor,
+                  'role': managerARole,
+                  'creator': id,
+                },
+              );
+              final mismatch = await transfer(
+                source: branchB,
+                destination: branchB,
+                version: 1,
+                operation: '49400000-0000-4000-a000-000000000012',
+                actorToken: branchToken,
+              );
+              expect(mismatch.status, 409);
+              final mismatchState = await owner.execute(
+                Sql.named('SELECT branch_id::text,version FROM hr.employee WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)'),
+                parameters: {'company': company, 'id': employeeA},
+              );
+              expect(mismatchState.single[0], branchA);
+              expect(mismatchState.single[1], 1);
+
+              final update = await call(
+                'PUT',
+                '$employeesPath/$employeeA',
+                token: branchToken,
+                body: {
+                  'employee_no': employeeNoA,
+                  'hire_date': '2020-01-01',
+                  'source_branch_id': branchA,
+                  'branch_id': branchA,
+                  'organization_unit_id': null,
+                  'personal': {
+                    'name_ar': 'موظف نطاق اختبار',
+                    'name_en': 'Private Branch Alpha Updated',
+                    'identity_number': 'private-Private Branch Alpha',
+                  },
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000013',
+                },
+              );
+              expect(update.status, 200, reason: '${update.body}');
+              expect(update.body['employee']['version'], 2);
+              final sameBranchScope = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': '49400000-0000-4000-a000-000000000013',
+                },
+              );
+              expect(sameBranchScope.single.first, '{$branchA}');
+
+              final transferBody = {
+                'source_branch_id': branchA,
+                'branch_id': branchB,
+                'organization_unit_id': null,
+              };
+              const transferOperation = '49400000-0000-4000-a000-000000000014';
+              final moved = await call(
+                'PATCH',
+                transferPath,
+                token: branchToken,
+                body: transferBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': transferOperation,
+                },
+              );
+              expect(moved.status, 200, reason: '${moved.body}');
+              expect(moved.body['employee']['branch_id'], branchB);
+              expect(moved.body['employee']['version'], 3);
+              final transferReplay = await call(
+                'PATCH',
+                transferPath,
+                token: branchToken,
+                body: transferBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': transferOperation,
+                },
+              );
+              expect(transferReplay.status, 200);
+              expect(transferReplay.body, moved.body);
+              final sortedBranches = [branchA, branchB]..sort();
+              final receiptScope = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': transferOperation,
+                },
+              );
+              expect(
+                receiptScope.single.first,
+                '{${sortedBranches.join(',')}}',
+              );
+
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchB,
+                  'actor': branchActor,
+                },
+              );
+              final deniedReplay = await call(
+                'PATCH',
+                transferPath,
+                token: branchToken,
+                body: transferBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': transferOperation,
+                },
+              );
+              expect(deniedReplay.status, 403);
+              final movedState = await owner.execute(
+                Sql.named('''
+                  SELECT branch_id::text,version,
+                    (SELECT count(*)::int FROM hr.employee_history
+                      WHERE company_id=CAST(@company AS uuid) AND employee_id=e.id
+                        AND action='transferred'),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid) AND resource_id=e.id
+                        AND action='employee.transferred')
+                  FROM hr.employee e WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeA},
+              );
+              expect(movedState.single[0], branchB);
+              expect(movedState.single[1], 3);
+              expect(movedState.single[2], 1);
+              expect(movedState.single[3], 1);
+
+              final nullBranchDenied = await call(
+                'PATCH',
+                '$employeesPath/$companyOnlyEmployee/transfer',
+                token: branchToken,
+                body: {
+                  'source_branch_id': null,
+                  'branch_id': branchA,
+                  'organization_unit_id': null,
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000015',
+                },
+              );
+              expect(nullBranchDenied.status, 403);
+              final managerList = await call(
+                'GET',
+                '$companyPath/employees',
+                token: managerToken,
+              );
+              expect(managerList.status, 200);
+              expect(managerList.body['can_manage'], isTrue);
+              expect(
+                (managerList.body['employees'] as List)
+                    .any((row) => row['id'] == companyOnlyEmployee),
+                isTrue,
+              );
+              final nullBranchUpdated = await call(
+                'PUT',
+                '$companyPath/employees/$companyOnlyEmployee',
+                token: managerToken,
+                body: {
+                  'employee_no': employeeNoNull,
+                  'hire_date': '2020-01-01',
+                  'source_branch_id': null,
+                  'branch_id': null,
+                  'organization_unit_id': null,
+                  'personal': {
+                    'name_ar': 'موظف نطاق اختبار',
+                    'name_en': 'Company Scope Only Updated',
+                    'identity_number': 'private-Company Scope Only',
+                  },
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000016',
+                },
+              );
+              expect(nullBranchUpdated.status, 200, reason: '${nullBranchUpdated.body}');
+              final nullSchedulePath =
+                  '$companyPath/employees/$companyOnlyEmployee/work-schedules';
+              const nullScheduleBody = {
+                'name': 'Synthetic company-only employee schedule',
+                'type': 'fixed',
+                'weekdays': [1, 2, 3, 4, 5],
+                'effective_from': '2034-01-01',
+                'start_time': '09:00',
+                'end_time': '17:00',
+                'ends_next_day': false,
+              };
+              final branchNullSchedule = await call(
+                'POST',
+                nullSchedulePath,
+                token: branchToken,
+                body: nullScheduleBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000022',
+                },
+              );
+              expect(branchNullSchedule.status, 403);
+              expect(branchNullSchedule.body['error'], 'forbidden');
+              final managerNullSchedule = await call(
+                'POST',
+                nullSchedulePath,
+                token: managerToken,
+                body: nullScheduleBody,
+                headers: {
+                  'if-match': '2',
+                  'x-operation-id': '49400000-0000-4000-a000-000000000023',
+                },
+              );
+              expect(managerNullSchedule.status, 201, reason: '${managerNullSchedule.body}');
+              final managerNullScheduleReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids IS NULL,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': '49400000-0000-4000-a000-000000000023',
+                },
+              );
+              expect(managerNullScheduleReceipt.single[0], isTrue);
+              expect(managerNullScheduleReceipt.single[1], isTrue);
+              final nullReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id IN (CAST(@create AS uuid),CAST(@update AS uuid))
+                    AND scope_branch_ids IS NULL
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'create': '49400000-0000-4000-a000-000000000003',
+                  'update': '49400000-0000-4000-a000-000000000016',
+                },
+              );
+              expect(nullReceipts.single.first, 2);
+
+              final failedReceiptRows = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id IN (
+                      CAST(@denied_a AS uuid),CAST(@denied_b AS uuid),
+                      CAST(@mismatch AS uuid),CAST(@null_scope AS uuid),
+                      CAST(@group_schedule AS uuid),CAST(@schedule_swap AS uuid),
+                      CAST(@null_schedule AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'denied_a': '49400000-0000-4000-a000-000000000010',
+                  'denied_b': '49400000-0000-4000-a000-000000000011',
+                  'mismatch': '49400000-0000-4000-a000-000000000012',
+                  'null_scope': '49400000-0000-4000-a000-000000000015',
+                  'group_schedule': '49400000-0000-4000-a000-000000000019',
+                  'schedule_swap': '49400000-0000-4000-a000-000000000020',
+                  'null_schedule': '49400000-0000-4000-a000-000000000022',
+                },
+              );
+              expect(failedReceiptRows.single.first, 0);
+
+              final branchEmployeeNo =
+                  'BR${suffix.substring(0, 8).toUpperCase()}';
+              final branchEmployeeCreateBody = <String, dynamic>{
+                'employee_no': branchEmployeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branchB,
+                'personal': {
+                  'name_ar': 'موظف نطاق إنشاء',
+                  'name_en': 'Branch receipt create',
+                  'identity_number': 'receipt-create-$suffix',
+                },
+              };
+              const branchCreateOperation =
+                  '49800000-0000-4000-a000-000000000001';
+              final branchEmployeeCreate = await call(
+                'POST',
+                employeesPath,
+                token: branchToken,
+                body: branchEmployeeCreateBody,
+                headers: {'x-operation-id': branchCreateOperation},
+              );
+              expect(branchEmployeeCreate.status, 201,
+                  reason: '${branchEmployeeCreate.body}');
+              final branchReceiptEmployee =
+                  branchEmployeeCreate.body['employee']['id'] as String;
+              createdIds.add(branchReceiptEmployee);
+              employeeIds.add(branchReceiptEmployee);
+              final branchEmployeeUpdateBody = <String, dynamic>{
+                'employee_no': branchEmployeeNo,
+                'hire_date': '2030-01-01',
+                'source_branch_id': branchB,
+                'branch_id': branchB,
+                'organization_unit_id': null,
+                'personal': {
+                  'name_ar': 'موظف نطاق تحديث',
+                  'name_en': 'Branch receipt updated',
+                  'identity_number': 'receipt-updated-$suffix',
+                },
+              };
+              const branchUpdateOperation =
+                  '49800000-0000-4000-a000-000000000002';
+              final branchEmployeeUpdate = await call(
+                'PUT',
+                '$employeesPath/$branchReceiptEmployee',
+                token: branchToken,
+                body: branchEmployeeUpdateBody,
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': branchUpdateOperation,
+                },
+              );
+              expect(branchEmployeeUpdate.status, 200,
+                  reason: '${branchEmployeeUpdate.body}');
+              expect(branchEmployeeUpdate.body['employee']['version'], 2);
+              final successfulBranchEmployeeState = await owner.execute(
+                Sql.named('''
+                  SELECT e.version,
+                    (SELECT count(*)::int FROM hr.employee_history h
+                      WHERE h.company_id=e.company_id AND h.employee_id=e.id),
+                    (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                      FROM hr.employee_private p
+                      WHERE p.company_id=e.company_id AND p.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.audit_event a
+                      WHERE a.company_id=e.company_id AND a.resource_id=e.id),
+                    (SELECT count(*)::int FROM hr.operation_receipt r
+                      WHERE r.company_id=e.company_id AND r.user_id=CAST(@actor AS uuid)
+                        AND r.operation_id IN
+                          (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid)))
+                  FROM hr.employee e
+                  WHERE e.company_id=CAST(@company AS uuid)
+                    AND e.id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': branchReceiptEmployee,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(successfulBranchEmployeeState.single[0], 2);
+              expect(successfulBranchEmployeeState.single[4], 2);
+              final scopedEmployeeReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT scope_branch_ids::text,
+                    scope_permissions=ARRAY['employee.manage','employee.read_sensitive']::text[]
+                  FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id IN
+                      (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid))
+                  ORDER BY operation_id
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(scopedEmployeeReceipts, hasLength(2));
+              for (final receipt in scopedEmployeeReceipts) {
+                expect(receipt[0], '{$branchB}');
+                expect(receipt[1], isTrue);
+              }
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read_sensitive'
+                '''),
+                parameters: {'company': company, 'role': managerBRole},
+              );
+              try {
+                final createReplayWithoutSensitive = await call(
+                  'POST',
+                  employeesPath,
+                  token: branchToken,
+                  body: branchEmployeeCreateBody,
+                  headers: {'x-operation-id': branchCreateOperation},
+                );
+                expect(createReplayWithoutSensitive.status, 403,
+                    reason: '${createReplayWithoutSensitive.body}');
+                expect(createReplayWithoutSensitive.body['error'], 'forbidden');
+                final updateReplayWithoutSensitive = await call(
+                  'PUT',
+                  '$employeesPath/$branchReceiptEmployee',
+                  token: branchToken,
+                  body: branchEmployeeUpdateBody,
+                  headers: {
+                    'if-match': '1',
+                    'x-operation-id': branchUpdateOperation,
+                  },
+                );
+                expect(updateReplayWithoutSensitive.status, 403,
+                    reason: '${updateReplayWithoutSensitive.body}');
+                expect(updateReplayWithoutSensitive.body['error'], 'forbidden');
+              } finally {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': company, 'role': managerBRole},
+                );
+              }
+              final deniedReplayEmployeeState = await owner.execute(
+                Sql.named('''
+                  SELECT e.version,
+                    (SELECT count(*)::int FROM hr.employee_history h
+                      WHERE h.company_id=e.company_id AND h.employee_id=e.id),
+                    (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                      FROM hr.employee_private p
+                      WHERE p.company_id=e.company_id AND p.employee_id=e.id),
+                    (SELECT count(*)::int FROM hr.audit_event a
+                      WHERE a.company_id=e.company_id AND a.resource_id=e.id),
+                    (SELECT count(*)::int FROM hr.operation_receipt r
+                      WHERE r.company_id=e.company_id AND r.user_id=CAST(@actor AS uuid)
+                        AND r.operation_id IN
+                          (CAST(@create_operation AS uuid),CAST(@update_operation AS uuid)))
+                  FROM hr.employee e
+                  WHERE e.company_id=CAST(@company AS uuid)
+                    AND e.id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': branchReceiptEmployee,
+                  'actor': branchActor,
+                  'create_operation': branchCreateOperation,
+                  'update_operation': branchUpdateOperation,
+                },
+              );
+              expect(deniedReplayEmployeeState.single.toList(),
+                  successfulBranchEmployeeState.single.toList());
+              final branchEmployeeNoCount = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+                '''),
+                parameters: {'company': company, 'employee_no': branchEmployeeNo},
+              );
+              expect(branchEmployeeNoCount.single.first, 1);
+
+              await owner.execute(
+                Sql.named(
+                  'UPDATE hr.app_user SET disabled_at=clock_timestamp() WHERE id=CAST(@actor AS uuid)',
+                ),
+                parameters: {'actor': branchActor},
+              );
+              final disabledScheduleRead = await call(
+                'GET',
+                schedulePathB,
+                token: branchToken,
+              );
+              expect(disabledScheduleRead.status, 401);
+              expect(disabledScheduleRead.body['error'], 'unauthorized');
+              final disabledScheduleRows = await runtime.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                  parameters: {'actor': branchActor},
+                );
+                return tx.execute(
+                  Sql.named('''
+                    SELECT count(*)::int FROM hr.employee_work_schedule_change
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND employee_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employeeB},
+                );
+              });
+              expect(disabledScheduleRows.single.first, 0);
+            } finally {
+              await owner.runTx((tx) async {
+                for (final policy in managedPayrollPolicyIds) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.${policy.table}
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@id AS uuid)
+                    '''),
+                    parameters: {'company': company, 'id': policy.id},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND (details->>'policy_id'=@id OR details->>'rate_id'=@id)
+                    '''),
+                    parameters: {'company': company, 'id': policy.id},
+                  );
+                }
+                for (final employeeId in createdIds) {
+                  for (final table in [
+                    'employee_disciplinary_history',
+                    'employee_disciplinary_record',
+                    'employee_promotion',
+                    'employee_work_schedule_change',
+                    'employee_training_history',
+                    'employee_training_record',
+                    'employee_profile_photo',
+                    'employee_performance_history',
+                    'employee_performance_review',
+                    'employee_asset_history',
+                    'employee_asset',
+                    'employee_loan_history',
+                    'employee_loan',
+                    'employee_document_history',
+                    'employee_document',
+                    'employee_leave_history',
+                    'employee_leave',
+                    'employee_job_title_assignment',
+                    'employee_grade_assignment',
+                    'employee_employment_type_assignment',
+                    'employee_contract_revision',
+                    'employee_contract_approval_event',
+                    'employee_contract_history',
+                    'employee_contract',
+                    'employee_compensation',
+                    'employee_private_index',
+                    'employee_history',
+                    'employee_private',
+                  ]) {
+                    await tx.execute(
+                      Sql.named('''
+                        DELETE FROM hr.$table
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@employee AS uuid)
+                      '''),
+                      parameters: {'company': company, 'employee': employeeId},
+                    );
+                  }
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.employee WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)'),
+                    parameters: {'company': company, 'employee': employeeId},
+                  );
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)'),
+                    parameters: {'company': company, 'employee': employeeId},
+                  );
+                }
+                for (final catalog in [
+                  (table: 'job_title', id: managedTitleId),
+                  (table: 'employee_grade', id: managedGradeId),
+                  (table: 'employment_type', id: managedEmploymentTypeId),
+                ]) {
+                  if (catalog.id != null) {
+                    await tx.execute(
+                      Sql.named('DELETE FROM hr.${catalog.table} WHERE id=CAST(@id AS uuid)'),
+                      parameters: {'id': catalog.id},
+                    );
+                  }
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.operation_receipt
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND (operation_id::text LIKE '49400000-%'
+                        OR operation_id::text LIKE '496%'
+                        OR operation_id::text LIKE @payroll_operation_pattern)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'payroll_operation_pattern': '$payrollOperationPrefix-%',
+                  },
+                );
+                for (final employeeId in createdIds) {
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.audit_event WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)'),
+                    parameters: {'company': company, 'employee': employeeId},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.operation_receipt WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)'),
+                  parameters: {'company': company, 'actor': branchActor},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.user_branch_role WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)'),
+                  parameters: {'company': company, 'actor': branchActor},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.user_branch_role_version WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)'),
+                  parameters: {'company': company, 'actor': branchActor},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.session WHERE user_id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.membership WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)'),
+                  parameters: {'company': company, 'actor': branchActor},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code IN (@reader,@manager_a,@manager_b)'),
+                  parameters: {
+                    'company': company,
+                    'reader': readerRole,
+                    'manager_a': managerARole,
+                    'manager_b': managerBRole,
+                  },
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.company_role WHERE company_id=CAST(@company AS uuid) AND role_code IN (@reader,@manager_a,@manager_b)'),
+                  parameters: {
+                    'company': company,
+                    'reader': readerRole,
+                    'manager_a': managerARole,
+                    'manager_b': managerBRole,
+                  },
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+                for (final branch in [branchA, branchB]) {
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                    parameters: {'company': company, 'branch': branch},
+                  );
+                }
               });
             }
           },

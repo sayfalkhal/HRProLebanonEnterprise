@@ -31,18 +31,42 @@ final class Employees {
           hr.can_access(CAST(@company AS uuid),'employee.manage'),
           hr.can_access(CAST(@company AS uuid),'employee.read_sensitive'),
           hr.can_access(CAST(@company AS uuid),'branch.read')
-            OR hr.can_access(CAST(@company AS uuid),'branch.manage'),
+            OR hr.can_access(CAST(@company AS uuid),'branch.manage')
+            OR EXISTS (SELECT 1 FROM hr.branch b
+              WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+                AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.read')
+                  OR hr.can_access_branch(CAST(@company AS uuid),b.id,'branch.manage')
+                  OR hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.read')
+                  OR hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.manage'))),
           hr.can_access(CAST(@company AS uuid),'organization.read')
-            OR hr.can_access(CAST(@company AS uuid),'organization.manage')
+            OR hr.can_access(CAST(@company AS uuid),'organization.manage'),
+          EXISTS (SELECT 1 FROM hr.branch b
+            WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+              AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.read')
+                OR hr.can_access_branch(CAST(@company AS uuid),b.id,'employee.manage'))),
+          EXISTS (SELECT 1 FROM hr.branch b
+            WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+              AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.read')
+                OR hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.manage')))
       '''),
       parameters: {'company': company},
     );
-    if (access.single[0] != true) throw const OperationDenied();
+    if (access.single[0] != true && access.single[5] != true) {
+      throw const OperationDenied();
+    }
     final canReadSensitive = access.single[2] == true;
     final rows = await tx.execute(
       Sql.named('''
         SELECT e.id::text,e.company_id::text,e.employee_no,e.status,e.hire_date::text,
           e.branch_id::text,e.organization_unit_id::text,e.version,
+          CASE WHEN e.branch_id IS NULL THEN
+            hr.can_access(e.company_id,'employee.manage')
+          ELSE hr.can_access_branch(e.company_id,e.branch_id,'employee.manage') END
+            AS can_manage,
+          CASE WHEN e.branch_id IS NULL THEN
+            hr.can_access(e.company_id,'employee.read_sensitive')
+          ELSE hr.can_access_branch(e.company_id,e.branch_id,'employee.read_sensitive') END
+            AS can_read_sensitive,
           title_assignment.id::text AS job_title_assignment_id,
           title_assignment.job_title_id::text AS job_title_id,
           title_assignment.title_code AS job_title_code,
@@ -67,8 +91,8 @@ final class Employees {
           type_assignment.name_en AS employment_type_name_en,
           type_assignment.name_fr AS employment_type_name_fr,
           type_assignment.effective_from::text AS employment_type_effective_from,
-          type_assignment.employee_version AS employment_type_employee_version
-          ${canReadSensitive ? ',p.payload_ciphertext' : ''}
+          type_assignment.employee_version AS employment_type_employee_version,
+          p.payload_ciphertext
         FROM hr.employee e
         LEFT JOIN LATERAL (
           SELECT a.id,a.job_title_id,a.title_code,a.name_ar,a.name_en,a.name_fr,
@@ -94,8 +118,15 @@ final class Employees {
             AND a.effective_from<=CURRENT_DATE
           ORDER BY a.effective_from DESC,a.created_at DESC LIMIT 1
         ) type_assignment ON TRUE
-        ${canReadSensitive ? 'LEFT JOIN hr.employee_private p ON p.company_id=e.company_id AND p.employee_id=e.id' : ''}
+        LEFT JOIN hr.employee_private p ON p.company_id=e.company_id AND p.employee_id=e.id
         WHERE e.company_id=CAST(@company AS uuid) AND e.archived_at IS NULL
+          AND ((e.branch_id IS NULL AND (
+            hr.can_access(e.company_id,'employee.read')
+            OR hr.can_access(e.company_id,'employee.manage')
+          )) OR (e.branch_id IS NOT NULL AND (
+            hr.can_access_branch(e.company_id,e.branch_id,'employee.read')
+            OR hr.can_access_branch(e.company_id,e.branch_id,'employee.manage')
+          )))
         ORDER BY e.employee_no LIMIT 500
       '''),
       parameters: {'company': company},
@@ -186,15 +217,13 @@ final class Employees {
               'employee_version': assignedEmploymentTypeEmployeeVersion,
             };
       employee['personal'] = null;
-      if (canReadSensitive) {
-        final encrypted = employee.remove('payload_ciphertext');
-        if (encrypted != null) {
-          employee['personal'] = await cipher.decrypt(
-            encrypted as List<int>,
-            company: company,
-            employee: employee['id'] as String,
-          );
-        }
+      final encrypted = employee.remove('payload_ciphertext');
+      if (employee['can_read_sensitive'] == true && encrypted != null) {
+        employee['personal'] = await cipher.decrypt(
+          encrypted as List<int>,
+          company: company,
+          employee: employee['id'] as String,
+        );
       }
       items.add(employee);
     }
@@ -202,16 +231,28 @@ final class Employees {
     if (access.single[3] == true) {
       final branchRows = await tx.execute(
         Sql.named('''
-              SELECT id::text,code,name_ar,name_en,name_fr,version,false AS archived
+              SELECT id::text,code,name_ar,name_en,name_fr,version,false AS archived,
+                hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage')
+                  AS can_manage_employees,
+                hr.can_access_branch(CAST(@company AS uuid),id,'employee.read_sensitive')
+                  AS can_read_sensitive,
+                (hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage')
+                  AND hr.can_access_branch(CAST(@company AS uuid),id,'employee.read_sensitive'))
+                  AS can_create_employee
               FROM hr.branch WHERE company_id=CAST(@company AS uuid)
-                AND archived_at IS NULL ORDER BY code
+                AND archived_at IS NULL
+                AND (hr.can_access_branch(CAST(@company AS uuid),id,'branch.read')
+                  OR hr.can_access_branch(CAST(@company AS uuid),id,'branch.manage')
+                  OR hr.can_access_branch(CAST(@company AS uuid),id,'employee.read')
+                  OR hr.can_access_branch(CAST(@company AS uuid),id,'employee.manage'))
+              ORDER BY code
             '''),
         parameters: {'company': company},
       );
       branches.addAll(branchRows.map((row) => row.toColumnMap()));
     }
     final organizationUnits = <Map<String, dynamic>>[];
-    if (access.single[4] == true) {
+    if (access.single[4] == true || access.single[6] == true) {
       final unitRows = await tx.execute(
         Sql.named('''
               SELECT u.id::text,u.kind,u.code,u.name_ar,u.name_en,u.name_fr,u.version,
@@ -221,6 +262,13 @@ final class Employees {
               LEFT JOIN hr.organization_unit parent ON parent.id=u.parent_id
               LEFT JOIN hr.branch branch ON branch.id=u.branch_id
               WHERE u.company_id=CAST(@company AS uuid) AND u.archived_at IS NULL
+                AND ((u.branch_id IS NULL AND (
+                  hr.can_access(CAST(@company AS uuid),'organization.read')
+                  OR hr.can_access(CAST(@company AS uuid),'organization.manage')
+                )) OR (u.branch_id IS NOT NULL AND (
+                  hr.can_access_branch(CAST(@company AS uuid),u.branch_id,'organization.read')
+                  OR hr.can_access_branch(CAST(@company AS uuid),u.branch_id,'organization.manage')
+                )))
               ORDER BY u.code
             '''),
         parameters: {'company': company},
@@ -251,6 +299,8 @@ final class Employees {
     String? gradeEffectiveFrom,
     String? employmentType,
     String? employmentTypeEffectiveFrom,
+    Session? withinTransaction,
+    void Function()? onReplay,
   }) {
     final personalDigest = cipher.fingerprint(jsonEncode(personal));
     final canonical = jsonEncode([
@@ -273,12 +323,19 @@ final class Employees {
       operation: operation,
       permission: 'employee.manage',
       canonicalInput: canonical,
+      scopeBranches: branch == null ? null : [branch],
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      withinTransaction: withinTransaction,
+      onReplay: onReplay,
       mutate: (tx) async {
         final privateAllowed = await tx.execute(
-          Sql.named(
-            "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-          ),
-          parameters: {'company': company},
+          Sql.named('''
+            SELECT CASE WHEN CAST(@branch AS uuid) IS NULL
+              THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+              ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),
+                'employee.read_sensitive') END
+          '''),
+          parameters: {'company': company, 'branch': branch},
         );
         if (privateAllowed.single[0] != true) throw const OperationDenied();
         final employeeId = _uuidV4();
@@ -420,6 +477,7 @@ final class Employees {
     required int version,
     required String employeeNo,
     required String hireDate,
+    required String? expectedSourceBranch,
     required String? branch,
     required String? organizationUnit,
     required Map<String, dynamic> personal,
@@ -429,6 +487,8 @@ final class Employees {
     String? gradeEffectiveFrom,
     String? employmentType,
     String? employmentTypeEffectiveFrom,
+    Session? withinTransaction,
+    void Function()? onReplay,
   }) {
     final canonical = jsonEncode([
       'employee.update',
@@ -436,6 +496,7 @@ final class Employees {
       version,
       employeeNo,
       hireDate,
+      expectedSourceBranch,
       branch,
       organizationUnit,
       cipher.fingerprint(jsonEncode(personal)),
@@ -452,16 +513,13 @@ final class Employees {
       operation: operation,
       permission: 'employee.manage',
       canonicalInput: canonical,
+      scopeBranches: expectedSourceBranch == null || branch == null
+          ? null
+          : [expectedSourceBranch, branch],
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      withinTransaction: withinTransaction,
+      onReplay: onReplay,
       mutate: (tx) async {
-        final sensitiveAllowed = await tx.execute(
-          Sql.named(
-            "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-          ),
-          parameters: {'company': company},
-        );
-        if (sensitiveAllowed.single[0] != true) {
-          throw const OperationDenied();
-        }
         final previousRows = await tx.execute(
           Sql.named('''
             SELECT id::text,company_id::text,employee_no,status,hire_date::text,
@@ -473,6 +531,31 @@ final class Employees {
           parameters: {'id': employee, 'company': company, 'version': version},
         );
         if (previousRows.isEmpty) throw const OperationConflict();
+        final previous = previousRows.single.toColumnMap();
+        if (previous['branch_id'] != expectedSourceBranch) {
+          throw const OperationConflict();
+        }
+        final sensitiveAllowed = await tx.execute(
+          Sql.named('''
+            SELECT
+              CASE WHEN CAST(@source AS uuid) IS NULL
+                THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+                ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@source AS uuid),
+                  'employee.read_sensitive') END
+              AND CASE WHEN CAST(@target AS uuid) IS NULL
+                THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+                ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@target AS uuid),
+                  'employee.read_sensitive') END
+          '''),
+          parameters: {
+            'company': company,
+            'source': expectedSourceBranch,
+            'target': branch,
+          },
+        );
+        if (sensitiveAllowed.single[0] != true) {
+          throw const OperationDenied();
+        }
         final privateRows = await tx.execute(
           Sql.named('''
             SELECT payload_ciphertext FROM hr.employee_private
@@ -482,7 +565,6 @@ final class Employees {
           parameters: {'company': company, 'id': employee},
         );
         if (privateRows.isEmpty) throw const OperationConflict();
-        final previous = previousRows.single.toColumnMap();
         final oldPersonal = await cipher.decrypt(
           privateRows.single[0] as List<int>,
           company: company,
@@ -719,12 +801,355 @@ final class Employees {
     );
   }
 
+  Future<List<Map<String, dynamic>>> bulk({
+    required String actor,
+    required String company,
+    required List<int> sessionDigest,
+    required String mode,
+    required List<Map<String, dynamic>> rows,
+  }) => pool.runTx((tx) async {
+    await tx.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    await _actor(tx, actor);
+    final targets = <String?>[
+      for (final row in rows)
+        mode == 'update' ? row['employee_id'] as String : null,
+    ];
+    final destinations = <String?>[
+      for (final row in rows) row['branch_id'] as String?,
+    ];
+    final units = <String?>[
+      for (final row in rows) row['organization_unit_id'] as String?,
+    ];
+    final preflight = await tx.execute(
+      Sql.named('''
+        SELECT hr.l07_preflight_employee_batch(
+          CAST(@company AS uuid),CAST(@actor AS uuid),@session_digest,@mode,
+          CAST(@targets AS uuid[]),CAST(@branches AS uuid[]),CAST(@units AS uuid[]))
+      '''),
+      parameters: {
+        'company': company,
+        'actor': actor,
+        'session_digest': sessionDigest,
+        'mode': mode,
+        'targets': targets,
+        'branches': destinations,
+        'units': units,
+      },
+    );
+    if (preflight.single[0] != true) throw const OperationDenied();
+
+    final sourceBranches = <String?>[for (var i = 0; i < rows.length; i++) null];
+    if (mode == 'update') {
+      final employeeIds = targets.cast<String>();
+      final current = await tx.execute(
+        Sql.named('''
+          SELECT id::text,branch_id::text FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid) AND id=ANY(CAST(@employees AS uuid[]))
+          ORDER BY id
+        '''),
+        parameters: {'company': company, 'employees': employeeIds},
+      );
+      if (current.length != rows.length) throw const OperationDenied();
+      final byId = <String, String?>{
+        for (final row in current) row[0] as String: row[1] as String?,
+      };
+      for (var i = 0; i < rows.length; i++) {
+        final source = byId[employeeIds[i]];
+        if (!byId.containsKey(employeeIds[i])) throw const OperationDenied();
+        sourceBranches[i] = source;
+      }
+    }
+
+    final permissions = ['employee.manage', 'employee.read_sensitive'];
+    final canonicals = <String>[];
+    final receiptScopes = <List<String>?>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final personalDigest = cipher.fingerprint(
+        jsonEncode(row['personal'] as Map<String, dynamic>),
+      );
+      if (mode == 'create') {
+        canonicals.add(jsonEncode([
+          'employee.create',
+          row['employee_no'],
+          row['hire_date'],
+          row['branch_id'],
+          row['organization_unit_id'],
+          personalDigest,
+          row['job_title_id'],
+          row['job_title_effective_from'],
+          row['grade_id'],
+          row['grade_effective_from'],
+          row['employment_type_id'],
+          row['employment_type_effective_from'],
+        ]));
+        final branch = row['branch_id'] as String?;
+        receiptScopes.add(branch == null ? null : [branch]);
+      } else {
+        final source = sourceBranches[i];
+        final destination = row['branch_id'] as String?;
+        canonicals.add(jsonEncode([
+          'employee.update',
+          row['employee_id'],
+          row['expected_version'],
+          row['employee_no'],
+          row['hire_date'],
+          source,
+          destination,
+          row['organization_unit_id'],
+          personalDigest,
+          row['job_title_id'],
+          row['job_title_effective_from'],
+          row['grade_id'],
+          row['grade_effective_from'],
+          row['employment_type_id'],
+          row['employment_type_effective_from'],
+        ]));
+        receiptScopes.add(
+          source == null || destination == null ? null : [source, destination],
+        );
+      }
+    }
+    if (canonicals.any((value) => utf8.encode(value).length > 65536)) {
+      throw const FormatException('Bulk row exceeds the operation limit');
+    }
+
+    // Inspect every visible row receipt before opening any write savepoint.
+    final previouslyRecorded = <Map<String, dynamic>?>[];
+    for (var i = 0; i < rows.length; i++) {
+      previouslyRecorded.add(
+        await operations.readOutcomeInTransaction(
+          transaction: tx,
+          actor: actor,
+          company: company,
+          operation: rows[i]['operation_id'] as String,
+          permission: 'employee.manage',
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+        ),
+      );
+    }
+
+    final results = <Map<String, dynamic>>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final previous = previouslyRecorded[i];
+      if (previous != null) {
+        results.add(_bulkReplayResult(i, previous));
+        continue;
+      }
+
+      final savepoint = 'l07_row_$i';
+      await tx.execute('SAVEPOINT $savepoint');
+      var replayedConcurrently = false;
+      try {
+        final Map<String, dynamic> record;
+        if (mode == 'create') {
+          record = await create(
+            actor: actor,
+            company: company,
+            operation: row['operation_id'] as String,
+            employeeNo: row['employee_no'] as String?,
+            hireDate: row['hire_date'] as String,
+            branch: row['branch_id'] as String?,
+            organizationUnit: row['organization_unit_id'] as String?,
+            personal: row['personal'] as Map<String, dynamic>,
+            jobTitle: row['job_title_id'] as String?,
+            jobTitleEffectiveFrom: row['job_title_effective_from'] as String?,
+            grade: row['grade_id'] as String?,
+            gradeEffectiveFrom: row['grade_effective_from'] as String?,
+            employmentType: row['employment_type_id'] as String?,
+            employmentTypeEffectiveFrom:
+                row['employment_type_effective_from'] as String?,
+            withinTransaction: tx,
+            onReplay: () => replayedConcurrently = true,
+          );
+        } else {
+          record = await update(
+            actor: actor,
+            company: company,
+            employee: row['employee_id'] as String,
+            operation: row['operation_id'] as String,
+            version: row['expected_version'] as int,
+            employeeNo: row['employee_no'] as String,
+            hireDate: row['hire_date'] as String,
+            expectedSourceBranch: sourceBranches[i],
+            branch: row['branch_id'] as String?,
+            organizationUnit: row['organization_unit_id'] as String?,
+            personal: row['personal'] as Map<String, dynamic>,
+            jobTitle: row['job_title_id'] as String?,
+            jobTitleEffectiveFrom: row['job_title_effective_from'] as String?,
+            grade: row['grade_id'] as String?,
+            gradeEffectiveFrom: row['grade_effective_from'] as String?,
+            employmentType: row['employment_type_id'] as String?,
+            employmentTypeEffectiveFrom:
+                row['employment_type_effective_from'] as String?,
+            withinTransaction: tx,
+            onReplay: () => replayedConcurrently = true,
+          );
+        }
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        if (_isStoredBulkFailure(record)) {
+          results.add(_bulkReplayResult(i, record));
+        } else {
+          results.add({
+            'row_index': i,
+            'status': replayedConcurrently
+                ? 'replayed'
+                : (mode == 'create' ? 'created' : 'updated'),
+            'employee_id': record['id'],
+          });
+        }
+      } on OperationDenied {
+        rethrow;
+      } on OperationConflict catch (error) {
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        // A mismatched receipt is a whole-request conflict; row-version conflicts
+        // are partial outcomes only after the full authorization preflight.
+        final nowRecorded = await operations.readOutcomeInTransaction(
+          transaction: tx,
+          actor: actor,
+          company: company,
+          operation: row['operation_id'] as String,
+          permission: 'employee.manage',
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+        );
+        if (nowRecorded != null) throw error;
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: 'conflict',
+          error: 'employee_conflict',
+        ));
+      } on FormatException {
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: 'invalid',
+          error: 'invalid_employee',
+        ));
+      } on ServerException catch (error) {
+        final classified = _classifyBulkFailure(error);
+        if (classified == null) rethrow;
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: classified.$1,
+          error: classified.$2,
+        ));
+      }
+    }
+    final sessionStillValid = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+          SELECT 1 FROM hr.session
+          WHERE token_digest=@session_digest AND user_id=CAST(@actor AS uuid)
+            AND revoked_at IS NULL AND expires_at>clock_timestamp()
+        )
+      '''),
+      parameters: {'session_digest': sessionDigest, 'actor': actor},
+    );
+    if (sessionStillValid.single[0] != true) throw const OperationDenied();
+    return results;
+  });
+
+  Map<String, dynamic> _bulkReplayResult(
+    int index,
+    Map<String, dynamic> stored,
+  ) {
+    if (_isStoredBulkFailure(stored)) {
+      return {
+        'row_index': index,
+        'status': 'replayed',
+        'outcome': stored['_l07_outcome'],
+        'error': stored['error'],
+      };
+    }
+    return {
+      'row_index': index,
+      'status': 'replayed',
+      'employee_id': stored['id'],
+    };
+  }
+
+  bool _isStoredBulkFailure(Map<String, dynamic> response) =>
+      response['_l07_outcome'] == 'invalid' ||
+      response['_l07_outcome'] == 'conflict';
+
+  Future<Map<String, dynamic>> _recordBulkFailure(
+    Session tx, {
+    required String actor,
+    required String company,
+    required int rowIndex,
+    required String operation,
+    required String canonicalInput,
+    required List<String>? scopeBranches,
+    required List<String> scopePermissions,
+    required String outcome,
+    required String error,
+  }) async {
+    final stored = await operations.storeOutcomeInTransaction(
+      transaction: tx,
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      canonicalInput: canonicalInput,
+      scopeBranches: scopeBranches,
+      scopePermissions: scopePermissions,
+      response: {'_l07_outcome': outcome, 'error': error},
+    );
+    return stored.replayed
+        ? _bulkReplayResult(rowIndex, stored.result)
+        : {
+            'row_index': rowIndex,
+            'status': outcome,
+            'error': error,
+          };
+  }
+
+  (String, String)? _classifyBulkFailure(ServerException error) {
+    return switch (error.code) {
+      '23505' || 'P0409' => ('conflict', 'employee_conflict'),
+      '23514' || '22023' || '22P02' || '22007' =>
+        ('invalid', 'invalid_employee'),
+      _ => null,
+    };
+  }
+
   Future<Map<String, dynamic>> transfer({
     required String actor,
     required String company,
     required String employee,
     required String operation,
     required int version,
+    required String? expectedSourceBranch,
     required String? branch,
     required String? organizationUnit,
   }) => operations.apply(
@@ -736,9 +1161,13 @@ final class Employees {
       'employee.transfer',
       employee,
       version,
+      expectedSourceBranch,
       branch,
       organizationUnit,
     ]),
+    scopeBranches: expectedSourceBranch == null || branch == null
+        ? null
+        : [expectedSourceBranch, branch],
     mutate: (tx) async {
       final rows = await tx.execute(
         Sql.named('''
@@ -752,7 +1181,8 @@ final class Employees {
       );
       if (rows.isEmpty) throw const OperationConflict();
       final previous = rows.single.toColumnMap();
-      if (previous['status'] == 'terminated' ||
+      if (previous['branch_id'] != expectedSourceBranch ||
+          previous['status'] == 'terminated' ||
           (previous['branch_id'] == branch &&
               previous['organization_unit_id'] == organizationUnit)) {
         throw const OperationConflict();
@@ -806,6 +1236,8 @@ final class Employees {
     required String employee,
     required String operation,
     required int version,
+    required String? expectedSourceBranch,
+    required bool expectedSourceBranchProvided,
     required String status,
     required String? rehireDate,
   }) => operations.apply(
@@ -817,19 +1249,24 @@ final class Employees {
       'employee.status',
       employee,
       version,
+      expectedSourceBranch,
+      expectedSourceBranchProvided,
       status,
       rehireDate,
     ]),
+    scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
     mutate: (tx) async {
       final current = await tx.execute(
         Sql.named('''
-          SELECT status FROM hr.employee WHERE id=CAST(@id AS uuid)
+          SELECT status,branch_id::text FROM hr.employee WHERE id=CAST(@id AS uuid)
             AND company_id=CAST(@company AS uuid) AND version=@version AND archived_at IS NULL
           FOR UPDATE
         '''),
         parameters: {'id': employee, 'company': company, 'version': version},
       );
       if (current.isEmpty ||
+          (expectedSourceBranchProvided &&
+              current.single[1] != expectedSourceBranch) ||
           !{'active', 'suspended', 'terminated'}.contains(status)) {
         throw const OperationConflict();
       }
@@ -885,14 +1322,36 @@ final class Employees {
     required String employee,
     required String operation,
     required int version,
+    required String? expectedSourceBranch,
+    required bool expectedSourceBranchProvided,
   }) async {
     await operations.apply(
       actor: actor,
       company: company,
       operation: operation,
       permission: 'employee.manage',
-      canonicalInput: jsonEncode(['employee.archive', employee, version]),
+      canonicalInput: jsonEncode([
+        'employee.archive',
+        employee,
+        version,
+        expectedSourceBranch,
+        expectedSourceBranchProvided,
+      ]),
+      scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
       mutate: (tx) async {
+        final prior = await tx.execute(
+          Sql.named('''
+            SELECT branch_id::text FROM hr.employee
+            WHERE id=CAST(@id AS uuid) AND company_id=CAST(@company AS uuid)
+              AND version=@version AND archived_at IS NULL FOR UPDATE
+          '''),
+          parameters: {'id': employee, 'company': company, 'version': version},
+        );
+        if (prior.isEmpty ||
+            (expectedSourceBranchProvided &&
+                prior.single[0] != expectedSourceBranch)) {
+          throw const OperationConflict();
+        }
         final rows = await tx.execute(
           Sql.named('''
             UPDATE hr.employee SET archived_at=now(),version=version+1,updated_at=now()

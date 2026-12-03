@@ -68,6 +68,14 @@ class Company {
   String name(String locale) => names[locale] ?? names['en'] ?? code;
 }
 
+typedef AttendancePunchPage = ({
+  List<Map<String, dynamic>> events,
+  int limit,
+  int offset,
+  bool hasMore,
+  int? nextOffset,
+});
+
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
     required this.roleCode,
@@ -119,6 +127,39 @@ class CompanyMemberRoles {
       );
 }
 
+class BranchMemberRoleAssignment {
+  const BranchMemberRoleAssignment({
+    required this.userId,
+    required this.username,
+    required this.disabled,
+    required this.roles,
+    required this.version,
+  });
+
+  final String userId, username;
+  final bool disabled;
+  final List<String> roles;
+  final int version;
+
+  factory BranchMemberRoleAssignment.fromJson(Map<String, dynamic> row) =>
+      BranchMemberRoleAssignment(
+        userId: row['user_id'] as String,
+        username: row['username'] as String,
+        disabled: row['disabled'] as bool? ?? false,
+        roles: (row['roles'] as List).cast<String>(),
+        version: row['version'] as int,
+      );
+
+  BranchMemberRoleAssignment withRoles(List<String> nextRoles, int nextVersion) =>
+      BranchMemberRoleAssignment(
+        userId: userId,
+        username: username,
+        disabled: disabled,
+        roles: nextRoles,
+        version: nextVersion,
+      );
+}
+
 typedef CompanyRoleDirectoryResult = ({
   List<CompanyRoleDefinition> roles,
   bool canManage,
@@ -126,6 +167,13 @@ typedef CompanyRoleDirectoryResult = ({
 
 typedef CompanyMemberDirectoryResult = ({
   List<CompanyMemberRoles> members,
+  bool canManage,
+});
+
+typedef BranchRoleAssignmentsResult = ({
+  String branchId,
+  List<BranchMemberRoleAssignment> assignments,
+  List<CompanyRoleDefinition> roles,
   bool canManage,
 });
 
@@ -178,6 +226,8 @@ class EmployeeRecord {
     this.branchId,
     this.organizationUnitId,
     this.personal,
+    this.canManage = false,
+    this.canReadSensitive = false,
     this.jobTitleAssignment,
     this.gradeAssignment,
     this.employmentTypeAssignment,
@@ -186,6 +236,7 @@ class EmployeeRecord {
   final int version;
   final String? branchId, organizationUnitId;
   final Map<String, dynamic>? personal;
+  final bool canManage, canReadSensitive;
   final JobTitleAssignment? jobTitleAssignment;
   final GradeAssignment? gradeAssignment;
   final EmploymentTypeAssignment? employmentTypeAssignment;
@@ -199,6 +250,8 @@ class EmployeeRecord {
     branchId: row['branch_id'] as String?,
     organizationUnitId: row['organization_unit_id'] as String?,
     personal: row['personal'] as Map<String, dynamic>?,
+    canManage: row['can_manage'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
     jobTitleAssignment: row['job_title_assignment'] == null
         ? null
         : JobTitleAssignment.fromJson(
@@ -217,6 +270,53 @@ class EmployeeRecord {
             ),
           ),
   );
+}
+
+class EmployeeBatchRowResult {
+  const EmployeeBatchRowResult({
+    required this.rowIndex,
+    required this.status,
+    this.outcome,
+    this.employeeId,
+    this.errorCode,
+  });
+
+  final int rowIndex;
+  final String status;
+  final String? outcome;
+  final String? employeeId;
+  final String? errorCode;
+
+  String get effectiveStatus {
+    if (status == 'replayed' && outcome != null) return outcome!;
+    return switch (errorCode) {
+      'employee_conflict' => 'conflict',
+      'invalid_employee' => 'invalid',
+      _ => status,
+    };
+  }
+
+  factory EmployeeBatchRowResult.fromJson(Map<String, dynamic> json) {
+    final rowIndex = json['row_index'];
+    final status = json['status'];
+    final outcome = json['outcome'];
+    final employeeId = json['employee_id'];
+    final errorCode = json['error'];
+    if (rowIndex is! int ||
+        status is! String ||
+        (outcome != null && outcome is! String) ||
+        (employeeId != null && employeeId is! String) ||
+        (errorCode != null && errorCode is! String)) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    return EmployeeBatchRowResult(
+      rowIndex: rowIndex,
+      status: status,
+      outcome: outcome as String?,
+      employeeId: employeeId as String?,
+      errorCode: errorCode as String?,
+    );
+  }
 }
 
 class JobTitleRecord {
@@ -436,8 +536,24 @@ typedef EmployeeDirectoryResult = ({
   List<EmployeeRecord> items,
   List<BranchRecord> branches,
   List<OrganizationUnit> organizationUnits,
+  Map<String, EmployeeBranchCapabilities> branchCapabilities,
   bool canManage,
   bool canReadSensitive,
+});
+
+typedef EmployeeBranchCapabilities = ({
+  bool canManageEmployees,
+  bool canReadSensitive,
+  bool canCreateEmployee,
+});
+
+typedef AttendanceQueuePage = ({
+  List<Map<String, dynamic>> items,
+  int page,
+  int pageSize,
+  int total,
+  int totalPages,
+  String? branchId,
 });
 
 class CompanyDashboard {
@@ -505,21 +621,57 @@ class HostClient {
   final http.Client client;
   final bool allowLoopbackHttp;
 
-  Future<List<Map<String, dynamic>>> attendancePunches(
+  Future<AttendancePunchPage> attendancePunches(
     String token,
     String company, {
     required String from,
     required String to,
+    String? employeeId,
+    int limit = 10000,
+    int offset = 0,
   }) async {
+    if (limit < 1 || limit > 10000 || offset < 0 || offset > 100000) {
+      throw ArgumentError('Attendance punch pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/punches',
       token: token,
-      queryParameters: {'from': from, 'to': to},
+      queryParameters: {
+        'from': from,
+        'to': to,
+        'employee': ?employeeId,
+        'limit': '$limit',
+        'offset': '$offset',
+      },
     );
-    return (body['events'] as List)
+    final events = (body['events'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+    final responseLimit = body['limit'];
+    final responseOffset = body['offset'];
+    final hasMore = body['has_more'];
+    final rawNextOffset = body['next_offset'];
+    if (responseLimit != limit ||
+        responseOffset != offset ||
+        hasMore is! bool ||
+        (rawNextOffset != null && rawNextOffset is! int) ||
+        events.length > limit) {
+      throw const FormatException('Invalid attendance punch page.');
+    }
+    final nextOffset = rawNextOffset as int?;
+    if ((hasMore &&
+            (nextOffset != offset + events.length || events.isEmpty)) ||
+        (!hasMore && nextOffset != null)) {
+      throw const FormatException('Invalid attendance punch continuation.');
+    }
+    return (
+      events: events,
+      limit: limit,
+      offset: offset,
+      hasMore: hasMore,
+      nextOffset: nextOffset,
+    );
   }
 
   Future<Map<String, dynamic>> attendanceReport(
@@ -628,18 +780,33 @@ class HostClient {
     return Map<String, dynamic>.from(body['overtime'] as Map);
   }
 
-  Future<List<Map<String, dynamic>>> unmappedAttendanceEvents(
+  Future<AttendanceQueuePage> unmappedAttendanceEvents(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/unmapped',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['events'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['events'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<List<Map<String, dynamic>>> attendanceDevices(
@@ -981,18 +1148,33 @@ class HostClient {
           ))['result']
           as Map<String, dynamic>;
 
-  Future<List<Map<String, dynamic>>> attendanceCorrections(
+  Future<AttendanceQueuePage> attendanceCorrections(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/corrections',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['corrections'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['corrections'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<void> requestAttendanceCorrection(
@@ -1142,6 +1324,61 @@ class HostClient {
     );
   }
 
+  Future<BranchRoleAssignmentsResult> branchRoleAssignments(
+    String token,
+    String company,
+    String branch,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/branches/$branch/role-assignments',
+      token: token,
+    );
+    return (
+      branchId: body['branch_id'] as String,
+      assignments: (body['assignments'] as List)
+          .map(
+            (row) => BranchMemberRoleAssignment.fromJson(
+              row as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+      roles: (body['roles'] as List)
+          .map(
+            (row) => CompanyRoleDefinition.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<BranchMemberRoleAssignment> updateBranchMemberRoles(
+    String token,
+    String company,
+    String branch,
+    BranchMemberRoleAssignment member,
+    String operation,
+    List<String> roles,
+  ) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/branches/$branch/members/${member.userId}/roles',
+      token: token,
+      body: {'roles': roles},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${member.version}',
+      },
+    );
+    if (body['branch_id'] != branch || body['user_id'] != member.userId) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return member.withRoles(
+      (body['roles'] as List).cast<String>(),
+      body['version'] as int,
+    );
+  }
+
   Future<CompanyMemberRoles> updateCompanyMemberRoles(
     String token,
     String company,
@@ -1268,13 +1505,23 @@ class HostClient {
       '/v1/companies/$company/employees',
       token: token,
     );
+    final branchRows = (body['branches'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return (
       items: (body['employees'] as List)
           .map((row) => EmployeeRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
-      branches: (body['branches'] as List? ?? const [])
-          .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
+      branches: branchRows
+          .map(BranchRecord.fromJson)
           .toList(),
+      branchCapabilities: {
+        for (final row in branchRows)
+          row['id'] as String: (
+            canManageEmployees: row['can_manage_employees'] == true,
+            canReadSensitive: row['can_read_sensitive'] == true,
+            canCreateEmployee: row['can_create_employee'] == true,
+          ),
+      },
       organizationUnits: (body['organization_units'] as List? ?? const [])
           .map((row) => OrganizationUnit.fromJson(row as Map<String, dynamic>))
           .toList(),
@@ -1334,6 +1581,7 @@ class HostClient {
     EmployeeRecord employee,
     String operation,
     Map<String, Object?> fields, {
+    String? sourceBranchId,
     String? jobTitleId,
     String? jobTitleEffectiveFrom,
     String? gradeId,
@@ -1343,6 +1591,7 @@ class HostClient {
   }) async {
     final bodyFields = <String, Object?>{
       ...fields,
+      'source_branch_id': sourceBranchId ?? employee.branchId,
       if (jobTitleId != null) 'job_title_id': jobTitleId,
       if (jobTitleEffectiveFrom != null)
         'job_title_effective_from': jobTitleEffectiveFrom,
@@ -1363,6 +1612,81 @@ class HostClient {
     return EmployeeRecord.fromJson(
       Map<String, dynamic>.from(body['employee'] as Map),
     );
+  }
+
+  Future<List<EmployeeBatchRowResult>> batchEmployees(
+    String token,
+    String company, {
+    required String mode,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    if ((mode != 'create' && mode != 'update') ||
+        rows.isEmpty ||
+        rows.length > 500) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+    }
+    final operations = <String>{};
+    final targets = <String>{};
+    for (final row in rows) {
+      final operation = row['operation_id'];
+      if (operation is! String || !operations.add(operation)) {
+        throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+      }
+      if (mode == 'update') {
+        final employeeId = row['employee_id'];
+        if (employeeId is! String || !targets.add(employeeId)) {
+          throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+        }
+      }
+    }
+    final request = <String, Object?>{'mode': mode, 'rows': rows};
+    if (utf8.encode(jsonEncode(request)).length > 8 * 1024 * 1024) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_too_large');
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/bulk',
+      token: token,
+      body: request,
+    );
+    final rawResults = body['results'];
+    if (rawResults is! List || rawResults.length != rows.length) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    final results = <EmployeeBatchRowResult>[];
+    const statuses = {'created', 'updated', 'replayed', 'invalid', 'conflict'};
+    for (var index = 0; index < rawResults.length; index++) {
+      final raw = rawResults[index];
+      if (raw is! Map) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      final result = EmployeeBatchRowResult.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+      if (result.rowIndex != index || !statuses.contains(result.status)) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if (result.status == 'replayed') {
+        if ((result.outcome != null &&
+                !{'invalid', 'conflict'}.contains(result.outcome)) ||
+            (result.outcome == null && result.errorCode != null) ||
+            (result.outcome != null && result.employeeId != null)) {
+          throw const FormatException('employee_batch_result_invalid');
+        }
+      } else if (result.outcome != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'created' || result.status == 'updated') &&
+          result.errorCode != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'invalid' || result.status == 'conflict') &&
+          result.employeeId != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      results.add(result);
+    }
+    return results;
   }
 
   Future<JobTitleDirectoryResult> jobTitles(
@@ -1476,7 +1800,11 @@ class HostClient {
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/transfer',
       token: token,
-      body: {'branch_id': branchId, 'organization_unit_id': organizationUnitId},
+      body: {
+        'source_branch_id': employee.branchId,
+        'branch_id': branchId,
+        'organization_unit_id': organizationUnitId,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1487,13 +1815,18 @@ class HostClient {
     EmployeeRecord employee,
     String operation,
     String status, {
+    required String? sourceBranchId,
     String? rehireDate,
   }) async {
     await _request(
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/status',
       token: token,
-      body: {'status': status, 'hire_date': ?rehireDate},
+      body: {
+        'source_branch_id': sourceBranchId,
+        'status': status,
+        'hire_date': ?rehireDate,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1508,6 +1841,7 @@ class HostClient {
       'DELETE',
       '/v1/companies/$company/employees/${employee.id}',
       token: token,
+      body: {'source_branch_id': employee.branchId},
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1846,12 +2180,21 @@ class HostClient {
 
   Future<Map<String, dynamic>> employeeContractExpiries(
     String token,
-    String company,
-  ) async {
+    String company, {
+    int limit = 100,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > 500 || cursor?.isEmpty == true) {
+      throw ArgumentError('Contract expiry pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/contract-expiries',
       token: token,
+      queryParameters: {
+        'limit': '$limit',
+        if (cursor != null) 'cursor': cursor,
+      },
     );
     return Map<String, dynamic>.from(body);
   }
@@ -3267,6 +3610,18 @@ class HostClient {
       if (response.statusCode == 403) {
         throw const HostError(ApiFailure.forbidden);
       }
+      if (response.statusCode == 400) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'invalid_document'}) {
+            code = 'invalid_document';
+          }
+        } on FormatException {
+          // Preserve the existing generic failure for legacy 400 responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
+      }
       if (response.statusCode == 409) {
         String? code;
         ({String date, String start, String end})? overlap;
@@ -3289,6 +3644,18 @@ class HostClient {
           code: code,
           scheduleOverlap: overlap,
         );
+      }
+      if (response.statusCode == 413) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'organization_subtree_too_large'}) {
+            code = 'organization_subtree_too_large';
+          }
+        } on FormatException {
+          // Preserve the generic unavailable result for non-JSON responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
       }
       if (response.statusCode == 204) return const {};
       if (response.statusCode != 200 && response.statusCode != 201) {

@@ -7,18 +7,24 @@ class BranchRecord {
     required this.names,
     required this.version,
     required this.archived,
+    this.canReadAttendance = false,
+    this.canManageAttendance = false,
   });
   final String id;
   final String code;
   final Map<String, String> names;
   final int version;
   final bool archived;
+  final bool canReadAttendance;
+  final bool canManageAttendance;
 
   factory BranchRecord.fromJson(Map<String, dynamic> json) => BranchRecord(
     id: json['id'] as String,
     code: json['code'] as String,
     version: json['version'] as int,
     archived: json['archived'] as bool,
+    canReadAttendance: json['can_read_attendance'] == true,
+    canManageAttendance: json['can_manage_attendance'] == true,
     names: {
       for (final lang in ['ar', 'en', 'fr']) lang: json['name_$lang'] as String,
     },

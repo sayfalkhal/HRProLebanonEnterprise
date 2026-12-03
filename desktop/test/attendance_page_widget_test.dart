@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,34 @@ void main() {
     'en': 'Test company',
     'fr': 'Société test',
   });
+
+  Future<void> pumpAttendanceLocale(
+    WidgetTester tester,
+    http.Client client,
+    Locale locale,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AttendanceSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AttendancePage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('submits weekly-rest work hours for separate review', (
     tester,
@@ -392,6 +421,7 @@ void main() {
         ),
       ),
     );
+    expect(find.text('Loading attendance…'), findsOneWidget);
     await tester.pumpAndSettle();
 
     expect(find.text('Attendance'), findsOneWidget);
@@ -551,6 +581,426 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('SYNTH-001 · No branch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch attendance queues stay filtered and fail closed', (
+    tester,
+  ) async {
+    const branchA = 'branch-a';
+    const branchB = 'branch-b';
+    var failBranchBQueues = false;
+    var holdBranchAQueues = false;
+    var emptyBranchAQueues = false;
+    final pendingBranchAQueues = <String, Completer<http.Response>>{};
+    final queueReads = <(String path, String? branch)>[];
+    final reportReads = <String?>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode({
+            'employees': [
+              {
+                'id': 'employee-a',
+                'employee_no': 'SYNTH-A',
+                'status': 'active',
+                'hire_date': '2026-01-01',
+                'version': 1,
+                'branch_id': branchA,
+                'can_manage': true,
+                'can_read_sensitive': true,
+                'personal': {'name_ar': 'موظف فرع ألف'},
+              },
+              {
+                'id': 'employee-b',
+                'employee_no': 'SYNTH-B',
+                'status': 'active',
+                'hire_date': '2026-01-01',
+                'version': 1,
+                'branch_id': branchB,
+                'can_manage': true,
+                'can_read_sensitive': true,
+                'personal': {'name_ar': 'موظف فرع باء'},
+              },
+            ],
+            'branches': [],
+            'organization_units': [],
+            'can_manage': false,
+            'can_read_sensitive': false,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/branches') {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': branchA,
+                'company_id': 'company-id',
+                'code': 'AA-01',
+                'name_ar': 'فرع ألف',
+                'name_en': 'Alpha branch',
+                'name_fr': 'Branche Alpha',
+                'version': 1,
+                'archived': false,
+                'can_read_attendance': true,
+                'can_manage_attendance': true,
+              },
+              {
+                'id': branchB,
+                'company_id': 'company-id',
+                'code': 'AB-01',
+                'name_ar': 'فرع باء',
+                'name_en': 'Beta branch',
+                'name_fr': 'Branche Beta',
+                'version': 1,
+                'archived': false,
+                'can_read_attendance': true,
+                'can_manage_attendance': true,
+              },
+              {
+                'id': 'branch-hidden',
+                'company_id': 'company-id',
+                'code': 'AX-99',
+                'name_ar': 'فرع غير متاح',
+                'name_en': 'Hidden branch',
+                'name_fr': 'Branche masquée',
+                'version': 1,
+                'archived': false,
+                'can_read_attendance': false,
+                'can_manage_attendance': false,
+              },
+            ],
+            'can_manage': false,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/attendance/devices') {
+        return http.Response(
+          jsonEncode({'devices': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/attendance/unmapped') ||
+          path.endsWith('/attendance/corrections')) {
+        final branch = request.url.queryParameters['branch_id'];
+        queueReads.add((path, branch));
+        if (holdBranchAQueues && branch == branchA) {
+          final pending = Completer<http.Response>();
+          pendingBranchAQueues[path] = pending;
+          return pending.future;
+        }
+        if (failBranchBQueues && branch == branchB) {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final unmapped = path.endsWith('/attendance/unmapped');
+        final empty = emptyBranchAQueues && branch == branchA;
+        return http.Response(
+          jsonEncode({
+            if (unmapped)
+              'events': empty ? [] : [
+                {
+                  'id': 'event-$branch',
+                  'employee_id': null,
+                  'employee_no': null,
+                  'employee_code': 'QUEUE-${branch?.toUpperCase()}',
+                  'branch_id': branch,
+                  'employee_branch_id': null,
+                  'device_id': 'device-$branch',
+                  'source': 'device',
+                  'occurred_at': '2026-12-01T09:00:00.000Z',
+                  'direction': 'in',
+                  'can_assign': false,
+                }
+              ]
+            else
+              'corrections': empty ? [] : [
+                {
+                  'id': 'correction-$branch',
+                  'employee_id': 'employee-$branch',
+                  'employee_no': 'CORR-${branch?.toUpperCase()}',
+                  'employee_name': 'Synthetic correction employee',
+                  'previous_at': '2026-12-01T08:55:00.000Z',
+                  'proposed_at': '2026-12-01T09:00:00.000Z',
+                  'previous_direction': 'in',
+                  'proposed_direction': 'in',
+                  'reason': 'Synthetic correction reason',
+                  'status': 'pending',
+                  'can_decide': false,
+                }
+              ],
+            'branch_id': branch,
+            'page': request.url.queryParameters['page'] == '2' ? 2 : 1,
+            'page_size': 50,
+            'total': empty ? 0 : 51,
+            'total_pages': empty ? 0 : 2,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/attendance/punches') {
+        return http.Response(
+          jsonEncode({'events': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/attendance/overtime') {
+        return http.Response(
+          jsonEncode({'requests': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/attendance/reports') {
+        final branch = request.url.queryParameters['branch_id'];
+        reportReads.add(branch);
+        return http.Response(
+          jsonEncode({
+            'report': {
+              'from': '2026-11-01',
+              'to': '2026-11-30',
+              'timezone': 'Asia/Beirut',
+              'branch_id': branch,
+              'page': 1,
+              'page_size': 25,
+              'total_employees': 0,
+              'total_pages': 0,
+              'employees': [],
+              'page_totals': {'worked_minutes': 0},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'error': 'forbidden'}),
+        403,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    tester.view.physicalSize = const Size(1120, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AttendanceSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AttendancePage(company: company),
+        ),
+      ),
+    );
+    expect(find.text('Loading attendance…'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('attendance-unmapped-branch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('attendance-corrections-branch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('attendance-company-report-branch')), findsOneWidget);
+    expect(find.text('QUEUE-BRANCH-A'), findsOneWidget);
+    expect(find.textContaining('CORR-BRANCH-A'), findsOneWidget);
+    expect(find.text('QUEUE-BRANCH-A · In'), findsOneWidget);
+    expect(queueReads, contains(('/v1/companies/company-id/attendance/unmapped', branchA)));
+    expect(queueReads, contains(('/v1/companies/company-id/attendance/corrections', branchA)));
+
+    expect(find.text('51 · 1 / 2'), findsNWidgets(2));
+    expect(find.text('Previous page'), findsNWidgets(2));
+    expect(find.text('Next page'), findsNWidgets(2));
+    await pumpAttendanceLocale(tester, client, const Locale('ar'));
+    expect(find.text('QUEUE-BRANCH-A · دخول'), findsOneWidget);
+    expect(find.text('الصفحة السابقة'), findsNWidgets(2));
+    expect(find.text('الصفحة التالية'), findsNWidgets(2));
+    await pumpAttendanceLocale(tester, client, const Locale('fr'));
+    expect(find.text('QUEUE-BRANCH-A · Entrée'), findsOneWidget);
+    expect(find.text('Page précédente'), findsNWidgets(2));
+    expect(find.text('Page suivante'), findsNWidgets(2));
+    await pumpAttendanceLocale(tester, client, const Locale('en'));
+
+    final unmappedBranch = find.byKey(
+      const ValueKey('attendance-unmapped-branch'),
+    );
+    await tester.ensureVisible(unmappedBranch);
+    await tester.tap(unmappedBranch);
+    await tester.pumpAndSettle();
+    expect(find.text('AX-99'), findsNothing);
+    holdBranchAQueues = true;
+    await tester.ensureVisible(find.text('Next page').first);
+    await tester.tap(find.text('Next page').first);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+    expect(
+      tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Next page').first,
+      ).onPressed,
+      isNull,
+    );
+    expect(pendingBranchAQueues, hasLength(1));
+    pendingBranchAQueues.values.single.complete(
+      http.Response(
+        jsonEncode({
+          'events': [],
+          'page': 2,
+          'page_size': 50,
+          'total': 51,
+          'total_pages': 2,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    pendingBranchAQueues.clear();
+    holdBranchAQueues = false;
+    failBranchBQueues = true;
+    await tester.tap(find.text('AB-01').last);
+    await tester.pumpAndSettle();
+    expect(find.text('QUEUE-BRANCH-B'), findsNothing);
+    expect(
+      find.text('You do not have permission to manage attendance.'),
+      findsWidgets,
+    );
+    expect(
+      queueReads,
+      contains(('/v1/companies/company-id/attendance/unmapped', branchB)),
+    );
+
+    emptyBranchAQueues = true;
+    failBranchBQueues = false;
+    holdBranchAQueues = true;
+    await tester.tap(find.text('AA-01').last);
+    await tester.pump();
+    expect(find.text('Loading queue…'), findsNWidgets(2));
+    for (final entry in pendingBranchAQueues.entries) {
+      final body = entry.key.endsWith('/attendance/unmapped')
+          ? {'events': <Object>[], 'page': 1, 'page_size': 50, 'total': 0, 'total_pages': 0}
+          : {'corrections': <Object>[], 'page': 1, 'page_size': 50, 'total': 0, 'total_pages': 0};
+      entry.value.complete(
+        http.Response(
+          jsonEncode(body),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    pendingBranchAQueues.clear();
+    holdBranchAQueues = false;
+    expect(
+      find.text(
+        'No unmapped attendance movements are available to display for this branch.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'No attendance correction requests are available to display for this branch.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AttendanceSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AttendancePage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('لا توجد حركات حضور غير معيّنة متاحة للعرض لهذا الفرع.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('لا توجد طلبات تصحيح حضور متاحة للعرض لهذا الفرع.'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AttendanceSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('fr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const AttendancePage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Aucun mouvement de présence non associé n’est disponible pour cette succursale.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Aucune demande de correction de présence n’est disponible pour cette succursale.',
+      ),
+      findsOneWidget,
+    );
+
+    final reportBranch = find.byKey(
+      const ValueKey('attendance-company-report-branch'),
+    );
+    await tester.ensureVisible(reportBranch);
+    await tester.tap(reportBranch);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AB-01').last);
+    await tester.pumpAndSettle();
+    final calculate = find.text('Calculate company report');
+    await tester.ensureVisible(calculate);
+    await tester.tap(calculate);
+    await tester.pumpAndSettle();
+    expect(reportReads, contains(branchB));
     expect(tester.takeException(), isNull);
   });
 }

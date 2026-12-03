@@ -14,6 +14,34 @@ import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
 
+final _branchAttendanceAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final branches = await ref
+          .watch(hostProvider)
+          .listBranches(token, companyId);
+      return branches.items.any(
+        (branch) => !branch.archived && branch.canReadAttendance,
+      );
+    });
+
+final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
+    .family<bool, Company>((ref, company) async {
+      if (company.canReadOrganization) return true;
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+
+      // The endpoint rejects callers without company or active-branch
+      // organization access, and its unit rows are scoped by that permission.
+      // The branch list is filtered separately by branch RLS, so use the unit
+      // rows instead of guessing from dashboard aggregates or branch rows.
+      final directory = await ref
+          .watch(hostProvider)
+          .organizationUnits(token, company.id);
+      return directory.items.isNotEmpty;
+    });
+
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -30,6 +58,7 @@ class CompanyDashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = Localizations.localeOf(context).languageCode;
     final dashboard = ref.watch(dashboardProvider(company.id));
+    final branchAttendanceAccess = _branchAttendanceAccessProvider(company.id);
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -37,7 +66,10 @@ class CompanyDashboardPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: _text(context, 'تحديث', 'Refresh', 'Actualiser'),
-            onPressed: () => ref.invalidate(dashboardProvider(company.id)),
+            onPressed: () {
+              ref.invalidate(dashboardProvider(company.id));
+              ref.invalidate(branchAttendanceAccess);
+            },
             icon: const Icon(Icons.refresh),
           ),
           const SizedBox(width: 8),
@@ -67,11 +99,38 @@ class CompanyDashboardPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: () =>
-                          ref.invalidate(dashboardProvider(company.id)),
+                      onPressed: () {
+                        ref.invalidate(dashboardProvider(company.id));
+                        ref.invalidate(branchAttendanceAccess);
+                      },
                       icon: const Icon(Icons.refresh),
                       label: Text(
                         _text(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
+                      ),
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final branchCanReadAttendance = ref
+                            .watch(branchAttendanceAccess)
+                            .maybeWhen(
+                              data: (allowed) => allowed,
+                              orElse: () => false,
+                            );
+                        return branchCanReadAttendance
+                            ? _attendanceQuickAccessCard(context)
+                            : const SizedBox.shrink();
+                      },
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) => LayoutBuilder(
+                        builder: (context, constraints) => _organizationEntry(
+                          context,
+                          company,
+                          ref.watch(
+                            _organizationDirectoryAccessProvider(company),
+                          ),
+                          metricWidth: constraints.maxWidth,
+                        ),
                       ),
                     ),
                   ],
@@ -158,31 +217,26 @@ class CompanyDashboardPage extends ConsumerWidget {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
-                          if (summary.canReadEmployees)
-                            SizedBox(
-                              width: metricWidth,
-                              child: _QuickAccessCard(
-                                title: _text(
-                                  context,
-                                  'الحضور والانصراف',
-                                  'Attendance',
-                                  'Présences',
-                                ),
-                                detail: _text(
-                                  context,
-                                  'مراجعة الحركات واستيراد سجلات الحضور.',
-                                  'Review movements and import attendance logs.',
-                                  'Consulter les mouvements et importer les pointages.',
-                                ),
-                                icon: Icons.punch_clock_outlined,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        AttendancePage(company: company),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final branchCanReadAttendance = summary.canReadEmployees
+                                  ? false
+                                  : ref
+                                        .watch(branchAttendanceAccess)
+                                        .maybeWhen(
+                                          data: (allowed) => allowed,
+                                          orElse: () => false,
+                                        );
+                              if (!summary.canReadEmployees &&
+                                  !branchCanReadAttendance) {
+                                return const SizedBox.shrink();
+                              }
+                              return SizedBox(
+                                width: metricWidth,
+                                child: _attendanceQuickAccessCard(context),
+                              );
+                            },
+                          ),
                           if (company.canManage)
                             SizedBox(
                               width: metricWidth,
@@ -382,6 +436,17 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          if (!summary.canReadOrganization)
+                            Consumer(
+                              builder: (context, ref, _) => _organizationEntry(
+                                context,
+                                company,
+                                ref.watch(
+                                  _organizationDirectoryAccessProvider(company),
+                                ),
+                                metricWidth: metricWidth,
+                              ),
+                            ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
@@ -430,6 +495,28 @@ class CompanyDashboardPage extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _attendanceQuickAccessCard(BuildContext context) => _QuickAccessCard(
+    key: const ValueKey('dashboard-attendance-entry'),
+    title: _text(
+      context,
+      'الحضور والانصراف',
+      'Attendance',
+      'Présences',
+    ),
+    detail: _text(
+      context,
+      'مراجعة الحركات واستيراد سجلات الحضور.',
+      'Review movements and import attendance logs.',
+      'Consulter les mouvements et importer les pointages.',
+    ),
+    icon: Icons.punch_clock_outlined,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendancePage(company: company),
+      ),
+    ),
+  );
 
   List<_Metric> _metrics(BuildContext context, CompanyDashboard summary) {
     final metrics = <_Metric>[];
@@ -546,6 +633,40 @@ class CompanyDashboardPage extends ConsumerWidget {
   }
 }
 
+Widget _organizationEntry(
+  BuildContext context,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            title: _text(
+              context,
+              'الهيكل التنظيمي',
+              'Organization',
+              'Organisation',
+            ),
+            detail: _text(
+              context,
+              'الأقسام والفرق ومراكز التكلفة.',
+              'Departments, teams, and cost centers.',
+              'Services, équipes et centres de coûts.',
+            ),
+            icon: Icons.account_tree_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OrganizationDirectory(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
+
 class _Metric {
   const _Metric(this.title, this.value, this.detail, this.icon);
   final String title, value, detail;
@@ -587,6 +708,7 @@ class _MetricCard extends StatelessWidget {
 
 class _QuickAccessCard extends StatelessWidget {
   const _QuickAccessCard({
+    super.key,
     required this.title,
     required this.detail,
     required this.icon,

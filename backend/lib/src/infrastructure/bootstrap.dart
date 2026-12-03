@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:postgres/postgres.dart';
 
+import '../application/idempotent_operations.dart';
 import '../security/passwords.dart';
 import 'api.dart';
 
@@ -55,6 +56,14 @@ Future<void> bootstrapFirstAdministrator(Pool<void> pool) async {
               parameters: {'name': name, 'hash': hash},
             )).single[0]
             as String;
+    await IdempotentOperations.acquireAuthorizationGate(
+      tx,
+      AuthorizationGate(
+        company: company,
+        actorIds: [user],
+        mode: AuthorizationGateMode.exclusive,
+      ),
+    );
     await tx.execute(
       Sql.named('''
       INSERT INTO hr.company_role(company_id,role_code,title)

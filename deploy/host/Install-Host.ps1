@@ -142,6 +142,7 @@ try {
   Grant $settings $plan.apiService 'R'
   Grant $secrets $plan.apiService 'RX'
   Grant $plan.apiSettings.DatabasePasswordFile $plan.apiService 'R'
+  Grant $plan.apiSettings.FieldEncryptionKeyFile $plan.apiService 'R'
   Grant $tls $plan.apiService '(OI)(CI)RX'
   if (![Diagnostics.EventLog]::SourceExists('HRProLebanon.Api')) {
     New-EventLog -LogName Application -Source 'HRProLebanon.Api'

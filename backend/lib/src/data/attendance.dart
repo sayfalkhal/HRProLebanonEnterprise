@@ -117,14 +117,40 @@ final class Attendance {
     required String company,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
+    final canRead = await tx.execute(
+      Sql.named('''
+        SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          OR EXISTS (SELECT 1 FROM hr.branch b
+            WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
+              AND hr.attendance_branch_access(b.company_id,b.id,'employee.read_sensitive'))
+      '''),
+      parameters: {'company': company},
+    );
+    if (canRead.single[0] != true) throw const OperationDenied();
     final rows = await tx.execute(
       Sql.named('''
         SELECT d.id::text,d.name,d.manufacturer,d.model,d.serial_number,
           host(d.host)::text,d.port,d.branch_id::text,b.code,d.adapter_version,
           d.automatic_sync,d.last_sync_at::text,d.archived_at::text,
           d.created_at::text,d.connection_timeout_ms,test.outcome,
-          test.created_at::text
+          test.created_at::text,
+          CASE WHEN d.branch_id IS NULL THEN
+            hr.can_access(d.company_id,'employee.read_sensitive')
+              AND (hr.can_access(d.company_id,'employee.read')
+                OR hr.can_access(d.company_id,'employee.manage'))
+          ELSE hr.can_access_branch(d.company_id,d.branch_id,'employee.read_sensitive')
+            AND (hr.can_access_branch(d.company_id,d.branch_id,'employee.read')
+              OR hr.can_access_branch(d.company_id,d.branch_id,'employee.manage'))
+          END,
+          d.archived_at IS NULL AND CASE WHEN d.branch_id IS NULL THEN
+            hr.can_access(d.company_id,'employee.manage')
+              AND hr.can_access(d.company_id,'employee.read_sensitive')
+          ELSE EXISTS (SELECT 1 FROM hr.branch active_branch
+              WHERE active_branch.company_id=d.company_id
+                AND active_branch.id=d.branch_id AND active_branch.archived_at IS NULL)
+            AND hr.can_access_branch(d.company_id,d.branch_id,'employee.manage')
+            AND hr.can_access_branch(d.company_id,d.branch_id,'employee.read_sensitive')
+          END
         FROM hr.attendance_device d
         LEFT JOIN hr.branch b ON b.company_id=d.company_id AND b.id=d.branch_id
         LEFT JOIN LATERAL (
@@ -158,6 +184,8 @@ final class Attendance {
           'archived': row[12] != null,
           'created_at': row[13],
           'connection_timeout_ms': row[14],
+          'can_read_attendance': row[17] == true,
+          'can_manage_attendance': row[18] == true,
           'last_connection_test_at': row[16],
           'connection_status': row[5] == null
               ? 'not_configured'
@@ -178,7 +206,6 @@ final class Attendance {
     required String device,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
     final deviceRows = await tx.execute(
       Sql.named('''
         SELECT 1 FROM hr.attendance_device
@@ -244,6 +271,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeBranches: branch == null ? null : [branch],
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.device.create',
       name,
@@ -255,7 +285,6 @@ final class Attendance {
       branch,
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final id = _uuidV4();
       await tx.execute(
@@ -321,6 +350,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) => _resolveDeviceScope(tx, company, device),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.device.communication_settings',
       device,
@@ -329,7 +361,6 @@ final class Attendance {
       timeoutMilliseconds,
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       if ((host == null) != (port == null) ||
           timeoutMilliseconds < 500 ||
           timeoutMilliseconds > 15000 ||
@@ -388,9 +419,11 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) => _resolveDeviceScope(tx, company, device),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode(['attendance.device.test_connection', device]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       final rows = await tx.execute(
         Sql.named('''
           SELECT host(host)::text,port,connection_timeout_ms
@@ -486,7 +519,6 @@ final class Attendance {
     required String device,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
     final rows = await tx.execute(
       Sql.named('''
         SELECT DISTINCT ON (m.external_user_fingerprint)
@@ -536,6 +568,10 @@ final class Attendance {
       company: company,
       operation: operation,
       permission: 'employee.manage',
+      resolveScopeBranches: (tx) =>
+          _resolveDeviceEmployeeScope(tx, company, device, employee),
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      requireActiveBranches: true,
       canonicalInput: jsonEncode([
         'attendance.device.map_employee',
         device,
@@ -543,7 +579,6 @@ final class Attendance {
         employee,
       ]),
       mutate: (tx) async {
-        await _requireRead(tx, company);
         await lockAttendanceCompany(tx, company);
         final target = await tx.execute(
           Sql.named('''
@@ -1031,7 +1066,12 @@ final class Attendance {
         ),
         parameters: {'day': workDate},
       );
-      await _requireOpenPeriod(tx, company, localStart.single[0] as DateTime);
+      await _requireOpenPeriodForEmployee(
+        tx,
+        company,
+        employee,
+        localStart.single[0] as DateTime,
+      );
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -1076,22 +1116,34 @@ final class Attendance {
     },
   );
 
-  Future<List<Map<String, dynamic>>> list({
+  Future<Map<String, dynamic>> list({
     required String actor,
     required String company,
     required String from,
     required String to,
     String? employee,
+    int limit = 10000,
+    int offset = 0,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
+    if (employee == null) {
+      await _requireRead(tx, company);
+    } else {
+      await _requireEmployeeAccess(
+        tx,
+        company,
+        employee,
+        'employee.read_sensitive',
+      );
+    }
     final rows = await tx.execute(
       Sql.named('''
         SELECT p.id::text,COALESCE(assignment.employee_id,p.employee_id)::text,
-          e.employee_no,
+          e.employee_no,e.branch_id::text,
           p.occurred_at,p.direction,p.source,p.payload_ciphertext,
           p.created_at::text,latest.proposed_at,latest.proposed_direction,
-          assignment.employee_id IS NOT NULL,p.device_id::text
+          assignment.employee_id IS NOT NULL,p.device_id::text,
+          device.branch_id::text
         FROM hr.attendance_punch p
         LEFT JOIN LATERAL (
           SELECT a.employee_id
@@ -1101,6 +1153,8 @@ final class Attendance {
         ) assignment ON true
         LEFT JOIN hr.employee e ON e.company_id=p.company_id
           AND e.id=COALESCE(assignment.employee_id,p.employee_id)
+        LEFT JOIN hr.attendance_device device ON device.company_id=p.company_id
+          AND device.id=p.device_id
         LEFT JOIN LATERAL (
           SELECT c.proposed_at,c.proposed_direction
           FROM hr.attendance_correction c
@@ -1115,69 +1169,121 @@ final class Attendance {
           AND p.occurred_at < ((CAST(@to AS date)+1)::timestamp AT TIME ZONE 'Asia/Beirut')
           AND (CAST(@employee AS uuid) IS NULL OR
             COALESCE(assignment.employee_id,p.employee_id)=CAST(@employee AS uuid))
-        ORDER BY p.occurred_at,p.id LIMIT 10000
+        ORDER BY p.occurred_at,p.id
+        LIMIT CAST(@fetch_limit AS integer)
       '''),
       parameters: {
         'company': company,
         'from': from,
         'to': to,
         'employee': employee,
+        'fetch_limit': offset + limit + 1,
       },
     );
+    final hasMore = rows.length > offset + limit;
     final events = <Map<String, dynamic>>[];
     final seen = <String>{};
-    for (final row in rows) {
+    for (final row in rows.take(offset)) {
+      final meta = await cipher.decrypt(
+        row[7] as List<int>,
+        company: company,
+        employee: 'attendance:${row[0] as String}',
+      );
+      final occurredAt = (row[4] as DateTime).toUtc();
+      seen.add(
+        '${row[1] ?? meta['employee_code'] ?? '?'}:'
+        '${occurredAt.microsecondsSinceEpoch}:${row[5]}',
+      );
+    }
+    for (final row in rows.skip(offset).take(limit)) {
       final id = row[0] as String;
       final meta = await cipher.decrypt(
-        row[6] as List<int>,
+        row[7] as List<int>,
         company: company,
         employee: 'attendance:$id',
       );
-      final occurredAt = (row[3] as DateTime).toUtc();
-      final effectiveAt = (row[8] as DateTime?)?.toUtc() ?? occurredAt;
-      final effectiveDirection = row[9] as String? ?? row[4] as String;
+      final occurredAt = (row[4] as DateTime).toUtc();
+      final effectiveAt = (row[9] as DateTime?)?.toUtc() ?? occurredAt;
+      final effectiveDirection = row[10] as String? ?? row[5] as String;
       final dedupeKey =
           '${row[1] ?? meta['employee_code'] ?? '?'}:'
-          '${occurredAt.microsecondsSinceEpoch}:${row[4]}';
+          '${occurredAt.microsecondsSinceEpoch}:${row[5]}';
       final duplicate = !seen.add(dedupeKey);
       events.add({
         'id': id,
         'employee_id': row[1],
         'employee_no': row[2],
+        'employee_branch_id': row[3],
         'employee_code': meta['employee_code'],
         'occurred_at': effectiveAt.toIso8601String(),
         'direction': effectiveDirection,
         'original_occurred_at': occurredAt.toIso8601String(),
-        'original_direction': row[4],
-        'corrected': row[8] != null,
-        'assigned': row[10] == true,
-        'source': row[5],
-        'device_id': row[11],
+        'original_direction': row[5],
+        'corrected': row[9] != null,
+        'assigned': row[11] == true,
+        'source': row[6],
+        'device_id': row[12],
+        'branch_id': row[13],
         'duplicate': duplicate,
-        'created_at': row[7],
+        'created_at': row[8],
       });
     }
-    return events;
+    return {
+      'events': events,
+      'limit': limit,
+      'offset': offset,
+      'has_more': hasMore,
+      'next_offset': hasMore ? offset + events.length : null,
+    };
   });
 
-  Future<List<Map<String, dynamic>>> unmapped({
+  Future<Map<String, dynamic>> unmapped({
     required String actor,
     required String company,
+    String? branch,
+    int page = 1,
+    int pageSize = 50,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
-    final manage = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.manage')",
-      ),
-      parameters: {'company': company},
+    if (branch == null) {
+      await _requireRead(tx, company);
+    } else {
+      await _requireBranchAccess(tx, company, branch);
+    }
+    final parameters = {
+      'company': company,
+      'branch': branch,
+      'limit': pageSize,
+      'offset': (page - 1) * pageSize,
+    };
+    final countRows = await tx.execute(
+      Sql.named('''
+        SELECT count(*)
+        FROM hr.attendance_punch p
+        LEFT JOIN hr.attendance_device source_device
+          ON source_device.company_id=p.company_id AND source_device.id=p.device_id
+        LEFT JOIN LATERAL (
+          SELECT a.employee_id FROM hr.attendance_punch_assignment a
+          WHERE a.company_id=p.company_id AND a.punch_id=p.id
+          ORDER BY a.created_at DESC,a.id DESC LIMIT 1
+        ) assigned ON true
+        WHERE p.company_id=CAST(@company AS uuid)
+          AND p.employee_id IS NULL AND assigned.employee_id IS NULL
+          AND (CAST(@branch AS uuid) IS NULL OR source_device.branch_id=CAST(@branch AS uuid))
+      '''),
+      parameters: parameters,
     );
+    final total = countRows.single[0] as int;
     final rows = await tx.execute(
       Sql.named('''
         SELECT p.id::text,p.source,p.payload_ciphertext,
           COALESCE(c.proposed_at,p.occurred_at),
-          COALESCE(c.proposed_direction,p.direction),p.created_at::text
+          COALESCE(c.proposed_direction,p.direction),p.created_at::text,
+          source_device.branch_id::text,
+          hr.attendance_punch_has_access(p.company_id,p.id,'employee.manage')
         FROM hr.attendance_punch p
+        LEFT JOIN hr.attendance_device source_device
+          ON source_device.company_id=p.company_id AND source_device.id=p.device_id
         LEFT JOIN LATERAL (
           SELECT a.employee_id
           FROM hr.attendance_punch_assignment a
@@ -1195,9 +1301,11 @@ final class Attendance {
         ) c ON true
         WHERE p.company_id=CAST(@company AS uuid)
           AND p.employee_id IS NULL AND assigned.employee_id IS NULL
-        ORDER BY COALESCE(c.proposed_at,p.occurred_at) DESC,p.id DESC LIMIT 500
+          AND (CAST(@branch AS uuid) IS NULL OR source_device.branch_id=CAST(@branch AS uuid))
+        ORDER BY COALESCE(c.proposed_at,p.occurred_at) DESC,p.id DESC
+        LIMIT @limit OFFSET @offset
       '''),
-      parameters: {'company': company},
+      parameters: parameters,
     );
     final result = <Map<String, dynamic>>[];
     for (final row in rows) {
@@ -1214,10 +1322,18 @@ final class Attendance {
         'occurred_at': (row[3] as DateTime).toUtc().toIso8601String(),
         'direction': row[4],
         'created_at': row[5],
-        'can_assign': manage.single[0] == true,
+        'branch_id': row[6],
+        'can_assign': row[7] == true,
       });
     }
-    return result;
+    return {
+      'events': result,
+      'branch_id': branch,
+      'page': page,
+      'page_size': pageSize,
+      'total': total,
+      'total_pages': total == 0 ? 0 : (total + pageSize - 1) ~/ pageSize,
+    };
   });
 
   Future<Map<String, dynamic>> assignUnmapped({
@@ -1232,6 +1348,10 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) =>
+        _resolvePunchAssignmentScope(tx, company, punch, employee),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.punch.assign',
       punch,
@@ -1239,7 +1359,6 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final punchRows = await tx.execute(
         Sql.named('''
@@ -1511,28 +1630,24 @@ final class Attendance {
     String? branch,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
-    final branchAccess = await tx.execute(
-      Sql.named('''
-        SELECT hr.can_access(CAST(@company AS uuid),'branch.read')
-          OR hr.can_access(CAST(@company AS uuid),'branch.manage')
-      '''),
-      parameters: {'company': company},
-    );
-    final canReadBranches = branchAccess.single[0] == true;
+    var canReadBranches = false;
     if (branch != null) {
-      if (!canReadBranches) throw const OperationDenied();
-      final branchRows = await tx.execute(
-        Sql.named('''
-          SELECT EXISTS(
-            SELECT 1 FROM hr.branch
-            WHERE company_id=CAST(@company AS uuid)
-              AND id=CAST(@branch AS uuid) AND archived_at IS NULL
-          )
-        '''),
-        parameters: {'company': company, 'branch': branch},
+      await _requireBranchAccess(tx, company, branch);
+      await tx.execute(
+        Sql.named("SELECT set_config('hr.attendance_branch_id',@branch,true)"),
+        parameters: {'branch': branch},
       );
-      if (branchRows.single[0] != true) throw const OperationConflict();
+      canReadBranches = true;
+    } else {
+      await _requireRead(tx, company);
+      final branchAccess = await tx.execute(
+        Sql.named('''
+          SELECT hr.can_access(CAST(@company AS uuid),'branch.read')
+            OR hr.can_access(CAST(@company AS uuid),'branch.manage')
+        '''),
+        parameters: {'company': company},
+      );
+      canReadBranches = branchAccess.single[0] == true;
     }
     final countRows = await tx.execute(
       Sql.named('''
@@ -1623,16 +1738,28 @@ final class Attendance {
     required String to,
   }) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
+    await _requireEmployeeAccess(
+      tx,
+      company,
+      employee,
+      'employee.read_sensitive',
+    );
     final employeeRows = await tx.execute(
       Sql.named('''
-        SELECT employee_no FROM hr.employee
+        SELECT employee_no,branch_id::text FROM hr.employee
         WHERE company_id=CAST(@company AS uuid)
           AND id=CAST(@employee AS uuid) AND archived_at IS NULL
       '''),
       parameters: {'company': company, 'employee': employee},
     );
     if (employeeRows.isEmpty) throw const OperationConflict();
+    final employeeBranch = employeeRows.single[1] as String?;
+    if (employeeBranch != null) {
+      await tx.execute(
+        Sql.named("SELECT set_config('hr.attendance_branch_id',@branch,true)"),
+        parameters: {'branch': employeeBranch},
+      );
+    }
 
     final timelines = await readScheduleTimelines(
       tx,
@@ -2211,19 +2338,25 @@ final class Attendance {
     required String to,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
+    await _requireEmployeeAccess(
+      tx,
+      company,
+      employee,
+      'employee.read_sensitive',
+    );
     final allowed = await tx.execute(
       Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.manage')",
+        "SELECT hr.attendance_employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')",
       ),
-      parameters: {'company': company},
+      parameters: {'company': company, 'employee': employee},
     );
     final rows = await tx.execute(
       Sql.named('''
         SELECT r.id::text,r.employee_id::text,e.employee_no,r.work_date::text,
           r.potential_minutes,r.requested_minutes,r.reason_ciphertext,
           r.requested_by::text,r.created_at::text,d.decision,d.approved_minutes,
-          d.reason_ciphertext,d.decided_by::text,d.created_at::text
+          d.reason_ciphertext,d.decided_by::text,d.created_at::text,
+          e.branch_id::text
         FROM hr.attendance_overtime_request r
         JOIN hr.employee e ON e.company_id=r.company_id AND e.id=r.employee_id
         LEFT JOIN hr.attendance_overtime_decision d
@@ -2264,6 +2397,7 @@ final class Attendance {
         'id': id,
         'employee_id': row[1],
         'employee_no': row[2],
+        'branch_id': row[14],
         'work_date': row[3],
         'potential_minutes': row[4],
         'requested_minutes': requestedMinutes,
@@ -2304,6 +2438,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.overtime.request',
       employee,
@@ -2312,7 +2449,6 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final report = await _report(
         tx,
@@ -2340,7 +2476,12 @@ final class Attendance {
         ),
         parameters: {'day': workDate},
       );
-      await _requireOpenPeriod(tx, company, localStart.single[0] as DateTime);
+      await _requireOpenPeriodForEmployee(
+        tx,
+        company,
+        employee,
+        localStart.single[0] as DateTime,
+      );
       final duplicate = await tx.execute(
         Sql.named('''
           SELECT EXISTS(
@@ -2421,6 +2562,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) => _resolveOvertimeScope(tx, company, request),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.overtime.decide',
       request,
@@ -2429,7 +2573,6 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final requests = await tx.execute(
         Sql.named('''
@@ -2460,7 +2603,12 @@ final class Attendance {
         ),
         parameters: {'day': workDate},
       );
-      await _requireOpenPeriod(tx, company, localStart.single[0] as DateTime);
+      await _requireOpenPeriodForEmployee(
+        tx,
+        company,
+        employee,
+        localStart.single[0] as DateTime,
+      );
       String? weightedApprovedMinutes;
       if (decision == 'approved') {
         final report = await _report(
@@ -2538,35 +2686,76 @@ final class Attendance {
     },
   );
 
-  Future<List<Map<String, dynamic>>> corrections({
+  Future<Map<String, dynamic>> corrections({
     required String actor,
     required String company,
+    String? branch,
+    int page = 1,
+    int pageSize = 50,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
-    final allowed = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.manage')",
-      ),
-      parameters: {'company': company},
+    if (branch == null) {
+      await _requireRead(tx, company);
+    } else {
+      await _requireBranchAccess(tx, company, branch);
+    }
+    final parameters = {
+      'company': company,
+      'branch': branch,
+      'limit': pageSize,
+      'offset': (page - 1) * pageSize,
+    };
+    final countRows = await tx.execute(
+      Sql.named('''
+        SELECT count(*)
+        FROM hr.attendance_correction c
+        JOIN hr.attendance_punch p
+          ON p.company_id=c.company_id AND p.id=c.punch_id
+        LEFT JOIN LATERAL (
+          SELECT a.employee_id FROM hr.attendance_punch_assignment a
+          WHERE a.company_id=p.company_id AND a.punch_id=p.id
+          ORDER BY a.created_at DESC,a.id DESC LIMIT 1
+        ) assignment ON true
+        LEFT JOIN hr.employee e ON e.company_id=p.company_id
+          AND e.id=COALESCE(assignment.employee_id,p.employee_id)
+        LEFT JOIN hr.attendance_device source_device
+          ON source_device.company_id=p.company_id AND source_device.id=p.device_id
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND (CAST(@branch AS uuid) IS NULL OR e.branch_id=CAST(@branch AS uuid)
+            OR source_device.branch_id=CAST(@branch AS uuid))
+      '''),
+      parameters: parameters,
     );
+    final total = countRows.single[0] as int;
     final rows = await tx.execute(
       Sql.named('''
         SELECT c.id::text,c.punch_id::text,c.proposed_at,c.proposed_direction,
           c.reason_ciphertext,c.requested_by::text,c.created_at::text,
-          p.employee_id::text,e.employee_no,p.occurred_at,p.direction,
-          d.decision,d.reason_ciphertext
+          COALESCE(assignment.employee_id,p.employee_id)::text,e.employee_no,
+          p.occurred_at,p.direction,d.decision,d.reason_ciphertext,
+          e.branch_id::text,source_device.branch_id::text,
+          hr.attendance_punch_has_access(p.company_id,p.id,'employee.manage')
         FROM hr.attendance_correction c
         JOIN hr.attendance_punch p
           ON p.company_id=c.company_id AND p.id=c.punch_id
+        LEFT JOIN LATERAL (
+          SELECT a.employee_id FROM hr.attendance_punch_assignment a
+          WHERE a.company_id=p.company_id AND a.punch_id=p.id
+          ORDER BY a.created_at DESC,a.id DESC LIMIT 1
+        ) assignment ON true
         LEFT JOIN hr.employee e
-          ON e.company_id=p.company_id AND e.id=p.employee_id
+          ON e.company_id=p.company_id
+            AND e.id=COALESCE(assignment.employee_id,p.employee_id)
+        LEFT JOIN hr.attendance_device source_device
+          ON source_device.company_id=p.company_id AND source_device.id=p.device_id
         LEFT JOIN hr.attendance_correction_decision d
           ON d.company_id=c.company_id AND d.correction_id=c.id
         WHERE c.company_id=CAST(@company AS uuid)
-        ORDER BY c.created_at DESC,c.id DESC LIMIT 500
+          AND (CAST(@branch AS uuid) IS NULL OR e.branch_id=CAST(@branch AS uuid)
+            OR source_device.branch_id=CAST(@branch AS uuid))
+        ORDER BY c.created_at DESC,c.id DESC LIMIT @limit OFFSET @offset
       '''),
-      parameters: {'company': company},
+      parameters: parameters,
     );
     final result = <Map<String, dynamic>>[];
     for (final row in rows) {
@@ -2588,6 +2777,9 @@ final class Attendance {
         'punch_id': row[1],
         'employee_id': row[7],
         'employee_no': row[8],
+        'employee_branch_id': row[13],
+        'device_branch_id': row[14],
+        'branch_id': row[13] ?? row[14],
         'previous_at': (row[9] as DateTime).toUtc().toIso8601String(),
         'previous_direction': row[10],
         'proposed_at': (row[2] as DateTime).toUtc().toIso8601String(),
@@ -2596,11 +2788,17 @@ final class Attendance {
         'status': row[11] ?? 'pending',
         'decision_reason': decisionReason['reason'] ?? '',
         'created_at': row[6],
-        'can_decide':
-            allowed.single[0] == true && row[5] != actor && row[11] == null,
+        'can_decide': row[15] == true && row[5] != actor && row[11] == null,
       });
     }
-    return result;
+    return {
+      'corrections': result,
+      'branch_id': branch,
+      'page': page,
+      'page_size': pageSize,
+      'total': total,
+      'total_pages': total == 0 ? 0 : (total + pageSize - 1) ~/ pageSize,
+    };
   });
 
   Future<Map<String, dynamic>> requestCorrection({
@@ -2616,6 +2814,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) => _resolvePunchScope(tx, company, punch),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.correction.request',
       punch,
@@ -2624,7 +2825,6 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final rows = await tx.execute(
         Sql.named('''
@@ -2660,8 +2860,9 @@ final class Attendance {
       final oldAt = (rows.single[3] as DateTime?) ?? rows.single[0] as DateTime;
       final oldDirection =
           rows.single[4] as String? ?? rows.single[1] as String;
-      await _requireOpenPeriod(tx, company, oldAt);
-      await _requireOpenPeriod(tx, company, proposedAt);
+      final punchBranches = await _resolvePunchScope(tx, company, punch);
+      await _requireOpenPeriodForBranches(tx, company, oldAt, punchBranches);
+      await _requireOpenPeriodForBranches(tx, company, proposedAt, punchBranches);
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -2717,6 +2918,10 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) =>
+        _resolveCorrectionScope(tx, company, correction),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.correction.decide',
       correction,
@@ -2724,11 +2929,10 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final rows = await tx.execute(
         Sql.named('''
-          SELECT c.requested_by::text,c.proposed_at,p.occurred_at
+          SELECT c.requested_by::text,c.proposed_at,p.occurred_at,c.punch_id::text
           FROM hr.attendance_correction c
           JOIN hr.attendance_punch p
             ON p.company_id=c.company_id AND p.id=c.punch_id
@@ -2749,8 +2953,23 @@ final class Attendance {
         parameters: {'company': company, 'correction': correction},
       );
       if (existing.isNotEmpty) throw const OperationConflict();
-      await _requireOpenPeriod(tx, company, rows.single[1] as DateTime);
-      await _requireOpenPeriod(tx, company, rows.single[2] as DateTime);
+      final punchBranches = await _resolvePunchScope(
+        tx,
+        company,
+        rows.single[3] as String,
+      );
+      await _requireOpenPeriodForBranches(
+        tx,
+        company,
+        rows.single[1] as DateTime,
+        punchBranches,
+      );
+      await _requireOpenPeriodForBranches(
+        tx,
+        company,
+        rows.single[2] as DateTime,
+        punchBranches,
+      );
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -3011,6 +3230,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.manual',
       employee,
@@ -3019,9 +3241,8 @@ final class Attendance {
       cipher.fingerprint(reason),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
-      await _requireOpenPeriod(tx, company, occurredAt);
+      await _requireOpenPeriodForEmployee(tx, company, employee, occurredAt);
       final id = _uuidV4();
       final payload = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -3079,6 +3300,9 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) =>
+        _preflightCompanyImportScope(tx, company, records),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'attendance.import',
       source,
@@ -3190,6 +3414,10 @@ final class Attendance {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    resolveScopeBranches: (tx) =>
+        _resolveDeviceImportScope(tx, company, device, records),
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'attendance.device_import',
       device,
@@ -3208,17 +3436,17 @@ final class Attendance {
           .toList(),
     ]),
     mutate: (tx) async {
-      await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
       final activeDevice = await tx.execute(
         Sql.named('''
-          SELECT 1 FROM hr.attendance_device
+          SELECT branch_id::text FROM hr.attendance_device
           WHERE company_id=CAST(@company AS uuid)
             AND id=CAST(@device AS uuid) AND archived_at IS NULL
         '''),
         parameters: {'company': company, 'device': device},
       );
       if (activeDevice.isEmpty) throw const OperationConflict();
+      final deviceBranch = activeDevice.single[0] as String?;
 
       var duplicateCount = 0;
       var unmappedCount = 0;
@@ -3230,8 +3458,6 @@ final class Attendance {
         final occurredAt = record['occurred_at'] as DateTime;
         final direction = record['direction'] as String;
         final sourceKey = (record['source_key'] as String? ?? '').trim();
-        await _requireOpenPeriod(tx, company, occurredAt);
-
         final mapping = await tx.execute(
           Sql.named('''
             SELECT employee_id::text
@@ -3250,6 +3476,24 @@ final class Attendance {
           },
         );
         final employee = mapping.isEmpty ? null : mapping.single[0] as String;
+        List<String>? periodBranches;
+        if (employee == null) {
+          periodBranches = deviceBranch == null ? null : [deviceBranch];
+        } else {
+          final employeeBranchRows = await tx.execute(
+            Sql.named('''
+              SELECT branch_id::text FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          if (employeeBranchRows.isEmpty) throw const OperationConflict();
+          final employeeBranch = employeeBranchRows.single[0] as String?;
+          periodBranches = deviceBranch == null || employeeBranch == null
+              ? null
+              : [deviceBranch, employeeBranch];
+        }
+        await _requireOpenPeriodForBranches(tx, company, occurredAt, periodBranches);
         final movementCode =
             employee ??
             cipher.fingerprint('$company:$device:$externalUserCode');
@@ -3415,12 +3659,441 @@ final class Attendance {
     if (rows.single[0] == true) throw const OperationConflict();
   }
 
+  Future<void> _requireOpenPeriodForEmployee(
+    Session tx,
+    String company,
+    String employee,
+    DateTime at,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (rows.isEmpty) throw const OperationConflict();
+    final branch = rows.single[0] as String?;
+    await _requireOpenPeriodForBranches(
+      tx,
+      company,
+      at,
+      branch == null ? null : [branch],
+    );
+  }
+
+  Future<void> _requireOpenPeriodForBranches(
+    Session tx,
+    String company,
+    DateTime at,
+    List<String>? branches,
+  ) async {
+    final normalized = branches == null
+        ? null
+        : (branches.map((branch) => branch.toLowerCase()).toSet().toList()..sort());
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_period_is_open(CAST(@company AS uuid),
+          CAST(@branches AS uuid[]),@at)
+      '''),
+      parameters: {'company': company, 'branches': normalized, 'at': at.toUtc()},
+    );
+    if (rows.single[0] != true) throw const OperationConflict();
+  }
+
   Future<void> _requireRead(Session tx, String company) async {
     final rows = await tx.execute(
       Sql.named("""
         SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
       """),
       parameters: {'company': company},
+    );
+    if (rows.single[0] != true) throw const OperationDenied();
+  }
+
+  Future<List<String>?> _resolveEmployeeScope(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.manage','employee.read_sensitive']::text[])
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    final branch = rows.single[0] as String?;
+    return branch == null ? null : [branch];
+  }
+
+  Future<List<String>?> _resolveDeviceScope(
+    Session tx,
+    String company,
+    String device,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.attendance_device
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@device AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'device': device},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    final branch = rows.single[0] as String?;
+    return branch == null ? null : [branch];
+  }
+
+  Future<List<String>?> _resolveDeviceEmployeeScope(
+    Session tx,
+    String company,
+    String device,
+    String employee,
+  ) async {
+    final deviceRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.attendance_device
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@device AS uuid)
+          AND archived_at IS NULL FOR UPDATE
+      '''),
+      parameters: {'company': company, 'device': device},
+    );
+    if (deviceRows.isEmpty) throw const OperationDenied();
+    final employeeRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.manage','employee.read_sensitive']::text[])
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (employeeRows.isEmpty) throw const OperationDenied();
+    final deviceBranch = deviceRows.single[0] as String?;
+    final employeeBranch = employeeRows.single[0] as String?;
+    if (deviceBranch != null) await _requireWriteBranch(tx, company, deviceBranch);
+    if (employeeBranch != null) {
+      await _requireWriteBranch(tx, company, employeeBranch);
+    }
+    if (deviceBranch != null && employeeBranch != null &&
+        deviceBranch != employeeBranch) {
+      final companyAllowed = await tx.execute(
+        Sql.named('''
+          SELECT hr.can_access(CAST(@company AS uuid),'employee.manage')
+            AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+        '''),
+        parameters: {'company': company},
+      );
+      if (companyAllowed.single[0] != true) throw const OperationConflict();
+    }
+    if (deviceBranch == null || employeeBranch == null) return null;
+    return [deviceBranch, employeeBranch];
+  }
+
+  Future<List<String>?> _resolvePunchScope(
+    Session tx,
+    String company,
+    String punch,
+  ) async {
+    final lockedPunch = await tx.execute(
+      Sql.named('''
+        SELECT id FROM hr.attendance_punch
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@punch AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'punch': punch},
+    );
+    if (lockedPunch.isEmpty) throw const OperationDenied();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,employee_branch_id::text,device_id::text,
+          device_branch_id::text
+        FROM hr.attendance_punch_scope(CAST(@company AS uuid),CAST(@punch AS uuid))
+      '''),
+      parameters: {'company': company, 'punch': punch},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    final employee = rows.single[0] as String?;
+    String? employeeBranch = rows.single[1] as String?;
+    if (employee != null) {
+      final locked = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage','employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (locked.isEmpty) throw const OperationDenied();
+      employeeBranch = locked.single[0] as String?;
+    }
+    final device = rows.single[2] as String?;
+    String? deviceBranch = rows.single[3] as String?;
+    if (device != null) {
+      final lockedDevice = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.attendance_device
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@device AS uuid)
+          FOR UPDATE
+        '''),
+        parameters: {'company': company, 'device': device},
+      );
+      if (lockedDevice.isEmpty) throw const OperationDenied();
+      deviceBranch = lockedDevice.single[0] as String?;
+    }
+    if (employeeBranch != null) await _requireWriteBranch(tx, company, employeeBranch);
+    if (deviceBranch != null) await _requireWriteBranch(tx, company, deviceBranch);
+    if (employeeBranch != null && deviceBranch != null &&
+        employeeBranch != deviceBranch &&
+        !await _hasCompanyAttendanceAccess(tx, company)) {
+      throw const OperationConflict();
+    }
+    if (employee != null && employeeBranch == null) return null;
+    if (employeeBranch == null && deviceBranch == null) return null;
+    return [if (employeeBranch != null) employeeBranch,
+      if (deviceBranch != null) deviceBranch];
+  }
+
+  Future<List<String>?> _resolvePunchAssignmentScope(
+    Session tx,
+    String company,
+    String punch,
+    String employee,
+  ) async {
+    final sourceBranches = await _resolvePunchScope(tx, company, punch);
+    final targetRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.manage','employee.read_sensitive']::text[])
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (targetRows.isEmpty) throw const OperationDenied();
+    final source = await tx.execute(
+      Sql.named('''
+        SELECT device_branch_id::text FROM hr.attendance_punch_scope(
+          CAST(@company AS uuid),CAST(@punch AS uuid))
+      '''),
+      parameters: {'company': company, 'punch': punch},
+    );
+    if (source.isEmpty) throw const OperationDenied();
+    final deviceBranch = source.single[0] as String?;
+    final employeeBranch = targetRows.single[0] as String?;
+    if (deviceBranch != null) await _requireWriteBranch(tx, company, deviceBranch);
+    if (employeeBranch != null) {
+      await _requireWriteBranch(tx, company, employeeBranch);
+    }
+    if (deviceBranch == null || employeeBranch == null) return null;
+    if (deviceBranch != employeeBranch) {
+      final companyAllowed = await _hasCompanyAttendanceAccess(tx, company);
+      if (!companyAllowed) throw const OperationConflict();
+    }
+    return [...?sourceBranches, employeeBranch];
+  }
+
+  Future<List<String>?> _resolveDeviceImportScope(
+    Session tx,
+    String company,
+    String device,
+    List<Map<String, dynamic>> records,
+  ) async {
+    await lockAttendanceCompany(tx, company);
+    final deviceRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.attendance_device
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@device AS uuid)
+          AND archived_at IS NULL FOR UPDATE
+      '''),
+      parameters: {'company': company, 'device': device},
+    );
+    if (deviceRows.isEmpty) throw const OperationDenied();
+    final deviceBranch = deviceRows.single[0] as String?;
+    final branches = <String>{};
+    if (deviceBranch != null) branches.add(deviceBranch);
+    var companyOnly = deviceBranch == null;
+    for (final record in records) {
+      final code = (record['external_user_code'] as String).trim();
+      final mapping = await tx.execute(
+        Sql.named('''
+          SELECT mapped,employee_id::text FROM hr.attendance_device_mapping_target(
+            CAST(@company AS uuid),CAST(@device AS uuid),@fingerprint)
+        '''),
+        parameters: {
+          'company': company,
+          'device': device,
+          'fingerprint': cipher.fingerprintBytes('$company:$device:$code'),
+        },
+      );
+      if (mapping.isEmpty) continue;
+      final employee = mapping.single[1] as String?;
+      if (employee == null) throw const OperationDenied();
+      final employeeRows = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage','employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (employeeRows.isEmpty) throw const OperationDenied();
+      final employeeBranch = employeeRows.single[0] as String?;
+      if (employeeBranch == null || deviceBranch == null) {
+        companyOnly = true;
+      } else {
+        await _requireWriteBranch(tx, company, employeeBranch);
+        branches.add(employeeBranch);
+        if (employeeBranch != deviceBranch &&
+            !await _hasCompanyAttendanceAccess(tx, company)) {
+          throw const OperationConflict();
+        }
+      }
+    }
+    if (deviceBranch != null) await _requireWriteBranch(tx, company, deviceBranch);
+    return companyOnly ? null : branches.toList();
+  }
+
+  Future<List<String>?> _preflightCompanyImportScope(
+    Session tx,
+    String company,
+    List<Map<String, dynamic>> records,
+  ) async {
+    await lockAttendanceCompany(tx, company);
+    final checked = <String>{};
+    for (final record in records) {
+      final employee = record['employee_id'] as String?;
+      if (employee == null || !checked.add(employee)) continue;
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage','employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (rows.isEmpty) throw const OperationDenied();
+      final branch = rows.single[0] as String?;
+      if (branch != null) {
+        final active = await tx.execute(
+          Sql.named('''
+            SELECT hr.attendance_branch_is_active(CAST(@company AS uuid),
+              CAST(@branch AS uuid))
+          '''),
+          parameters: {'company': company, 'branch': branch},
+        );
+        if (active.single[0] != true) throw const OperationConflict();
+      }
+    }
+    return null;
+  }
+
+  Future<bool> _hasCompanyAttendanceAccess(Session tx, String company) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.can_access(CAST(@company AS uuid),'employee.manage')
+          AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+      '''),
+      parameters: {'company': company},
+    );
+    return rows.single[0] == true;
+  }
+
+  Future<List<String>?> _resolveCorrectionScope(
+    Session tx,
+    String company,
+    String correction,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT punch_id::text FROM hr.attendance_correction
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@correction AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'correction': correction},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    return _resolvePunchScope(tx, company, rows.single[0] as String);
+  }
+
+  Future<List<String>?> _resolveOvertimeScope(
+    Session tx,
+    String company,
+    String request,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text FROM hr.attendance_overtime_request
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'request': request},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    return _resolveEmployeeScope(tx, company, rows.single[0] as String);
+  }
+
+  Future<void> _requireEmployeeAccess(
+    Session tx,
+    String company,
+    String employee,
+    String permission,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_employee_has_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),@permission)
+      '''),
+      parameters: {'company': company, 'employee': employee, 'permission': permission},
+    );
+    if (rows.single[0] != true) throw const OperationDenied();
+  }
+
+  Future<void> _requireBranchAccess(
+    Session tx,
+    String company,
+    String branch,
+  ) async {
+    final branchRows = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_branch_is_active(CAST(@company AS uuid),
+          CAST(@branch AS uuid))
+      '''),
+      parameters: {'company': company, 'branch': branch},
+    );
+    if (branchRows.single[0] != true) throw const OperationConflict();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_branch_read_access(CAST(@company AS uuid),
+          CAST(@branch AS uuid))
+      '''),
+      parameters: {'company': company, 'branch': branch},
+    );
+    if (rows.single[0] != true) throw const OperationDenied();
+  }
+
+  Future<void> _requireWriteBranch(
+    Session tx,
+    String company,
+    String branch,
+  ) async {
+    final active = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_branch_is_active(CAST(@company AS uuid),
+          CAST(@branch AS uuid))
+      '''),
+      parameters: {'company': company, 'branch': branch},
+    );
+    if (active.single[0] != true) throw const OperationConflict();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.attendance_branch_write_access(CAST(@company AS uuid),
+          CAST(@branch AS uuid),'employee.manage')
+          AND hr.attendance_branch_write_access(CAST(@company AS uuid),
+            CAST(@branch AS uuid),'employee.read_sensitive')
+      '''),
+      parameters: {'company': company, 'branch': branch},
     );
     if (rows.single[0] != true) throw const OperationDenied();
   }

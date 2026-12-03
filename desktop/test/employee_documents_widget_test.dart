@@ -17,19 +17,145 @@ class _DocumentSession extends SessionController {
 }
 
 class _FakeDocumentFiles implements EmployeeDocumentFiles {
-  _FakeDocumentFiles({this.selected});
+  _FakeDocumentFiles({this.selected, this.saveFailure});
   final PickedEmployeeDocument? selected;
+  final Object? saveFailure;
   String? savedName;
   List<int>? savedBytes;
+  var saveAttempts = 0;
 
   @override
   Future<PickedEmployeeDocument?> pick() async => selected;
 
   @override
   Future<void> save(String suggestedName, List<int> bytes) async {
+    saveAttempts++;
+    if (saveFailure != null) throw saveFailure!;
     savedName = suggestedName;
     savedBytes = bytes;
   }
+}
+
+http.Response _json(Object value, int status) => http.Response(
+  jsonEncode(value),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+Map<String, dynamic> _employeesResponse() => {
+  'employees': [
+    {
+      'id': 'employee-id',
+      'employee_no': 'EMP-TEST',
+      'status': 'active',
+      'hire_date': '2024-01-01',
+      'version': 5,
+      'branch_id': null,
+      'organization_unit_id': null,
+      'personal': null,
+      'can_manage': true,
+      'can_read_sensitive': true,
+    },
+  ],
+  'branches': [],
+  'organization_units': [],
+  'can_manage': true,
+  'can_read_sensitive': true,
+};
+
+Map<String, dynamic> _documentsResponse({required int fileSize}) => {
+  'documents': [
+    {
+      'id': 'document-id',
+      'expires_on': '2030-06-30',
+      'version': 1,
+      'created_at': '2026-11-30T12:00:00Z',
+      'metadata': {
+        'file_name': 'synthetic-id.pdf',
+        'content_type': 'application/pdf',
+        'document_type': 'national_id',
+        'note': 'Synthetic note',
+        'file_size': fileSize,
+      },
+    },
+  ],
+};
+
+Future<void> _pumpDocumentPage(
+  WidgetTester tester, {
+  required Company company,
+  required http.Client client,
+  required EmployeeDocumentFiles files,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_DocumentSession.new),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://server200:8788'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+        employeeDocumentFilesProvider.overrideWithValue(files),
+      ],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: EmployeeDocumentsPage(company: company),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpUploadDialog(
+  WidgetTester tester, {
+  required Company company,
+  required EmployeeRecord employee,
+  required http.Client client,
+  required EmployeeDocumentFiles files,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_DocumentSession.new),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://server200:8788'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+        employeeDocumentFilesProvider.overrideWithValue(files),
+      ],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () => showDialog<bool>(
+                  context: context,
+                  builder: (_) => EmployeeDocumentDialog(
+                    company: company,
+                    employee: employee,
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -258,6 +384,319 @@ void main() {
       find.text('There are no active documents for this employee.'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('document access and actions follow the selected employee', (
+    tester,
+  ) async {
+    final documentReads = <String>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode({
+            'employees': [
+              {
+                'id': 'branch-a-employee',
+                'employee_no': 'EMP-A',
+                'status': 'active',
+                'hire_date': '2024-01-01',
+                'version': 2,
+                'branch_id': 'branch-a',
+                'personal': null,
+                'can_manage': false,
+                'can_read_sensitive': false,
+              },
+              {
+                'id': 'branch-b-employee',
+                'employee_no': 'EMP-B',
+                'status': 'active',
+                'hire_date': '2024-01-02',
+                'version': 3,
+                'branch_id': 'branch-b',
+                'personal': {'first_name': 'Visible', 'last_name': 'Person'},
+                'can_manage': true,
+                'can_read_sensitive': true,
+              },
+            ],
+            'branches': [
+              {
+                'id': 'branch-a',
+                'can_manage_employees': false,
+                'can_read_sensitive': false,
+              },
+              {
+                'id': 'branch-b',
+                'can_manage_employees': true,
+                'can_read_sensitive': true,
+              },
+            ],
+            'can_manage': false,
+            'can_read_sensitive': false,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/documents')) {
+        final employeeId = request.url.path.split('/')[5];
+        documentReads.add(employeeId);
+        return http.Response(
+          jsonEncode({
+            'documents': [
+              {
+                'id': 'document-$employeeId',
+                'expires_on': '2030-06-30',
+                'version': 1,
+                'created_at': '2026-11-30T12:00:00Z',
+                'metadata': {
+                  'file_name': 'visible-employee.pdf',
+                  'content_type': 'application/pdf',
+                  'document_type': 'national_id',
+                  'note': 'Synthetic scoped document',
+                  'file_size': 20,
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DocumentSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+          employeeDocumentFilesProvider.overrideWithValue(_FakeDocumentFiles()),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeDocumentsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(documentReads, isEmpty);
+    expect(find.text('Sensitive-data permission is required to view documents.'), findsOneWidget);
+    expect(find.text('visible-employee.pdf'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add document'),
+      ).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byType(DropdownButtonFormField<EmployeeRecord>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-B').last);
+    await tester.pumpAndSettle();
+    expect(documentReads, ['branch-b-employee']);
+    expect(find.text('visible-employee.pdf'), findsOneWidget);
+    expect(find.byTooltip('Download'), findsOneWidget);
+    expect(find.byTooltip('Archive'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add document'),
+      ).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(find.byType(DropdownButtonFormField<EmployeeRecord>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-A').last);
+    await tester.pumpAndSettle();
+    expect(documentReads, ['branch-b-employee']);
+    expect(find.text('Sensitive-data permission is required to view documents.'), findsOneWidget);
+    expect(find.text('visible-employee.pdf'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add document'),
+      ).onPressed,
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows upload authorization and conflict errors once', (
+    tester,
+  ) async {
+    final bytes = utf8.encode('%PDF-1.4\nSynthetic upload failure fixture\n');
+    final outcomes = <http.Response>[
+      _json({'error': 'unauthorized'}, 401),
+      _json({'error': 'forbidden'}, 403),
+      _json({'error': 'invalid_document'}, 400),
+      _json({'error': 'employee_conflict'}, 409),
+    ];
+    var mutationAttempts = 0;
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/employees/employee-id/documents',
+      );
+      expect(request.headers['if-match'], '5');
+      mutationAttempts++;
+      return outcomes[mutationAttempts - 1];
+    });
+    addTearDown(client.close);
+    final files = _FakeDocumentFiles(
+      selected: PickedEmployeeDocument(
+        name: 'synthetic-id.pdf',
+        contentType: 'application/pdf',
+        bytes: bytes,
+      ),
+    );
+    await _pumpUploadDialog(
+      tester,
+      company: company,
+      employee: employee,
+      client: client,
+      files: files,
+    );
+    await tester.tap(find.text('Choose PDF or image'));
+    await tester.pumpAndSettle();
+
+    const messages = [
+      'Your session has ended. Sign in again.',
+      'You do not have permission for this action.',
+      'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.',
+      'The employee record changed. Reopen it before uploading.',
+    ];
+    for (var index = 0; index < messages.length; index++) {
+      await tester.tap(find.text('Save document'));
+      await tester.pumpAndSettle();
+      expect(mutationAttempts, index + 1);
+      expect(find.text(messages[index]), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reports local save failure separately from download', (
+    tester,
+  ) async {
+    final bytes = utf8.encode('%PDF-1.4\nSynthetic download fixture\n');
+    var contentRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return _json(_employeesResponse(), 200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/documents')) {
+        return _json(_documentsResponse(fileSize: bytes.length), 200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/content')) {
+        contentRequests++;
+        return _json({
+          'document': {
+            'file_name': 'synthetic-id.pdf',
+            'content_type': 'application/pdf',
+            'content_base64': base64Encode(bytes),
+          },
+        }, 200);
+      }
+      return _json({'error': 'unexpected_request'}, 500);
+    });
+    addTearDown(client.close);
+    final files = _FakeDocumentFiles(
+      saveFailure: StateError('synthetic save failure'),
+    );
+    await _pumpDocumentPage(
+      tester,
+      company: company,
+      client: client,
+      files: files,
+    );
+
+    expect(find.text('synthetic-id.pdf'), findsOneWidget);
+    await tester.tap(find.byTooltip('Download'));
+    await tester.pumpAndSettle();
+
+    expect(contentRequests, 1);
+    expect(files.saveAttempts, 1);
+    expect(files.savedName, isNull);
+    expect(
+      find.text(
+        'Could not save the document to the selected location. Choose another location and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Could not download the document. Check the connection and try again.',
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('archive failures make one request and keep the row visible', (
+    tester,
+  ) async {
+    final bytes = utf8.encode('%PDF-1.4\nSynthetic archive fixture\n');
+    final failures = <http.Response>[
+      _json({'error': 'employee_conflict'}, 409),
+      _json({'error': 'forbidden'}, 403),
+    ];
+    var employeeReads = 0;
+    var documentReads = 0;
+    var archiveAttempts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        employeeReads++;
+        return _json(_employeesResponse(), 200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/documents')) {
+        documentReads++;
+        return _json(_documentsResponse(fileSize: bytes.length), 200);
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/documents/document-id/archive')) {
+        archiveAttempts++;
+        return failures[archiveAttempts - 1];
+      }
+      return _json({'error': 'unexpected_request'}, 500);
+    });
+    addTearDown(client.close);
+    await _pumpDocumentPage(
+      tester,
+      company: company,
+      client: client,
+      files: _FakeDocumentFiles(),
+    );
+    expect(find.text('synthetic-id.pdf'), findsOneWidget);
+
+    const failureMessages = [
+      'The document changed and was not archived. It remains in the list; refresh before trying again.',
+      'You do not have permission to archive this document. It remains in the list.',
+    ];
+    for (var index = 0; index < failureMessages.length; index++) {
+      await tester.tap(find.byTooltip('Archive'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archive').last);
+      await tester.pumpAndSettle();
+
+      expect(archiveAttempts, index + 1);
+      expect(employeeReads, 1);
+      expect(documentReads, 1);
+      expect(find.text('synthetic-id.pdf'), findsOneWidget);
+      expect(find.text(failureMessages[index]), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 }

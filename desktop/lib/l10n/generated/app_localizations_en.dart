@@ -154,6 +154,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The code is in use or the branch has changed. Refresh and try again.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'This branch has active employees assigned. Reassign them before archiving the branch.';
+
+  @override
   String get addCompany => 'Create company';
 
   @override
@@ -266,6 +270,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get organizationConflict =>
       'The code is already used, the parent changed, or active child units need attention. Refresh and try again.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'This unit has active employees assigned. Reassign them before archiving the unit.';
+
+  @override
+  String get organizationMoveSubtreeTitle => 'Move organization subtree';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'This moves this unit and all its descendants to the selected branch. '
+      'Employees will not move. Transfer eligible current assignments through '
+      'Employee Directory → Transfer (F16). Ask an authorized administrator '
+      'how to resolve any former employee’s current unit link before continuing.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'Move subtree';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'Current employee assignments remain in this subtree. Transfer eligible '
+      'employees through Employee Directory → Transfer (F16). Ask an authorized '
+      'administrator how to resolve former employee links, then refresh and try '
+      'again. The move does not change employee assignments.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'The organization tree changed or the move conflicts with its structure. '
+      'Refresh the directory and try again.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'This organization subtree is too large to move in one request. '
+      'Contact your administrator.';
 
   @override
   String get dailyOvertimeMinimum => 'Minimum daily overtime';
@@ -441,6 +479,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'Loading attendance…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'Loading queue…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'No unmapped attendance movements are available to display for this branch.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'No attendance correction requests are available to display for this branch.';
+
+  @override
+  String get attendancePreviousPage =>
+      'Previous page';
+
+  @override
+  String get attendanceNextPage =>
+      'Next page';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap =>
       'The proposed schedule overlaps another shift.';
 
@@ -453,4 +520,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'Shift overlap with $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'Could not load employee documents. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'Could not upload the document. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'Could not download the document. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'Could not save the document to the selected location. Choose another location and try again.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'Could not archive the document. It remains in the list; retry when the connection is available.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'The document record changed. Refresh the list before trying again.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'The employee record changed. Reopen it before uploading.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'The document changed and was not archived. It remains in the list; refresh before trying again.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'You do not have permission to archive this document. It remains in the list.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'Could not read the selected file. Choose it again or check file access.';
+
+  @override
+  String get contractExpiryUpcoming => 'Upcoming contract expiries';
+
+  @override
+  String get contractExpiryLoadMore => 'Load more';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'Could not load contract expiry alerts. Refresh or try loading more again.';
 }

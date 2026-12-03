@@ -25,10 +25,18 @@ class CompanyAccessPage extends ConsumerStatefulWidget {
 class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
   List<CompanyRoleDefinition> _roles = const [];
   List<CompanyMemberRoles> _members = const [];
+  List<BranchRecord> _branches = const [];
+  List<CompanyRoleDefinition> _branchRoles = const [];
+  List<BranchMemberRoleAssignment> _branchAssignments = const [];
   final Set<String> _saving = {};
+  final Set<String> _branchSaving = {};
+  String? _selectedBranchId;
   bool _canManage = false;
   bool _loading = true;
+  bool _branchLoading = false;
+  bool _branchCanManage = false;
   Object? _error;
+  Object? _branchError;
 
   @override
   void initState() {
@@ -41,6 +49,10 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
       setState(() {
         _loading = true;
         _error = null;
+        _branchError = null;
+        _branchAssignments = const [];
+        _branchRoles = const [];
+        _branchCanManage = false;
       });
     }
     final token = ref.read(sessionProvider);
@@ -72,6 +84,137 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    if (mounted && _error == null && _canManage) {
+      await _loadBranches(token);
+    } else if (mounted) {
+      setState(() {
+        _branches = const [];
+        _selectedBranchId = null;
+        _branchLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadBranches(String token) async {
+    if (mounted) {
+      setState(() {
+        _branchLoading = true;
+        _branchError = null;
+        _branchAssignments = const [];
+        _branchRoles = const [];
+        _branchCanManage = false;
+      });
+    }
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .listBranches(token, widget.company.id);
+      final active = result.items.where((branch) => !branch.archived).toList();
+      final selected = active.any((branch) => branch.id == _selectedBranchId)
+          ? _selectedBranchId
+          : active.isEmpty
+          ? null
+          : active.first.id;
+      if (!mounted) return;
+      setState(() {
+        _branches = active;
+        _selectedBranchId = selected;
+        _branchLoading = false;
+      });
+      if (selected != null) await _loadBranchAssignments(token, selected);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _branches = const [];
+          _selectedBranchId = null;
+          _branchLoading = false;
+          _branchCanManage = false;
+          _branchAssignments = const [];
+          _branchRoles = const [];
+          _branchError = error;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadBranchAssignments(String token, String branchId) async {
+    if (!mounted ||
+        !_canManage ||
+        !_branches.any((branch) => branch.id == branchId)) {
+      return;
+    }
+    setState(() {
+      _branchLoading = true;
+      _branchError = null;
+      _branchAssignments = const [];
+      _branchRoles = const [];
+      _branchCanManage = false;
+    });
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .branchRoleAssignments(token, widget.company.id, branchId);
+      if (result.branchId != branchId) {
+        throw const HostError(ApiFailure.unavailable);
+      }
+      final byUser = {
+        for (final assignment in result.assignments)
+          assignment.userId: assignment,
+      };
+      final assignments = [
+        for (final member in _members)
+          byUser[member.userId] ??
+              BranchMemberRoleAssignment(
+                userId: member.userId,
+                username: member.username,
+                disabled: member.disabled,
+                roles: const [],
+                version: 1,
+              ),
+      ];
+      if (!mounted || _selectedBranchId != branchId) return;
+      setState(() {
+        _branchAssignments = assignments;
+        _branchRoles = result.roles;
+        _branchCanManage = result.canManage;
+      });
+    } catch (error) {
+      if (mounted && _selectedBranchId == branchId) {
+        setState(() {
+          _branchAssignments = const [];
+          _branchRoles = const [];
+          _branchCanManage = false;
+          _branchError = error;
+        });
+      }
+    } finally {
+      if (mounted && _selectedBranchId == branchId) {
+        setState(() => _branchLoading = false);
+      }
+    }
+  }
+
+  Future<void> _selectBranch(String? branchId) async {
+    if (branchId == null || !_branches.any((branch) => branch.id == branchId)) {
+      return;
+    }
+    setState(() {
+      _selectedBranchId = branchId;
+      _branchLoading = true;
+      _branchError = null;
+      _branchAssignments = const [];
+      _branchRoles = const [];
+      _branchCanManage = false;
+    });
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() {
+        _branchLoading = false;
+        _branchError = const HostError(ApiFailure.unauthorized);
+      });
+      return;
+    }
+    await _loadBranchAssignments(token, branchId);
   }
 
   String _errorText(Object error) {
@@ -167,6 +310,105 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
     }
   }
 
+  Future<void> _editBranchRoles(BranchMemberRoleAssignment member) async {
+    final branchId = _selectedBranchId;
+    if (!_canManage ||
+        !_branchCanManage ||
+        branchId == null ||
+        member.disabled ||
+        _branchSaving.contains(member.userId)) {
+      return;
+    }
+    final roles = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _BranchRoleEditor(
+        member: member,
+        roles: _branchRoles,
+      ),
+    );
+    if (roles == null || !mounted || _selectedBranchId != branchId) return;
+    final sortedRoles = [...roles]..sort();
+    final currentRoles = [...member.roles]..sort();
+    if (_sameRoles(sortedRoles, currentRoles)) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() {
+        _branchAssignments = const [];
+        _branchCanManage = false;
+        _branchError = const HostError(ApiFailure.unauthorized);
+      });
+      return;
+    }
+    setState(() => _branchSaving.add(member.userId));
+    try {
+      final updated = await ref
+          .read(hostProvider)
+          .updateBranchMemberRoles(
+            token,
+            widget.company.id,
+            branchId,
+            member,
+            newOperationId(),
+            sortedRoles,
+          );
+      if (!mounted || _selectedBranchId != branchId) return;
+      setState(() {
+        _branchAssignments = [
+          for (final row in _branchAssignments)
+            if (row.userId == member.userId) updated else row,
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _accessText(
+              context,
+              'تم حفظ أدوار الفرع.',
+              'Branch roles saved.',
+              'Les rôles de la succursale ont été enregistrés.',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted && _selectedBranchId == branchId) {
+        setState(() {
+          _branchAssignments = const [];
+          _branchRoles = const [];
+          _branchCanManage = false;
+          _branchError = error;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_branchSaveError(error))),
+        );
+        if (error is HostError && error.reason == ApiFailure.conflict) {
+          await _loadBranchAssignments(token, branchId);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _branchSaving.remove(member.userId));
+    }
+  }
+
+  String _branchSaveError(Object error) {
+    if (error case HostError(reason: ApiFailure.conflict)) {
+      return _accessText(
+        context,
+        'تغيّرت أدوار العضو في هذا الفرع. حدّث القائمة ثم أعد المحاولة.',
+        'This member’s roles for this branch changed. Refresh and try again.',
+        'Les rôles de ce membre dans cette succursale ont changé. Actualisez puis réessayez.',
+      );
+    }
+    return _errorText(error);
+  }
+
+  String _branchRoleTitle(String code) {
+    for (final role in _branchRoles) {
+      if (role.roleCode == code) return role.title;
+    }
+    return code;
+  }
+
   bool _sameRoles(List<String> left, List<String> right) {
     if (left.length != right.length) return false;
     for (var index = 0; index < left.length; index++) {
@@ -180,6 +422,236 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
       if (role.roleCode == code) return role.title;
     }
     return code;
+  }
+
+  Widget _branchAccessSection(String locale) {
+    if (!_canManage) return const SizedBox.shrink();
+    final selectedBranch = _branches.where(
+      (branch) => branch.id == _selectedBranchId,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 32),
+        Text(
+          _accessText(
+            context,
+            'صلاحيات الفروع',
+            'Branch-specific access',
+            'Accès par succursale',
+          ),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Text(
+          _accessText(
+            context,
+            'تنطبق أدوار هذا القسم على الفرع المختار فقط، ولا تغيّر أدوار الشركة أعلاه.',
+            'Roles here apply only to the selected branch and do not change company roles above.',
+            'Ces rôles s’appliquent uniquement à la succursale choisie et ne modifient pas les rôles de l’entreprise.',
+          ),
+        ),
+        if (_branchError != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _errorText(_branchError!),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          TextButton.icon(
+            key: const ValueKey('branch-access-retry'),
+            onPressed: _branchLoading
+                ? null
+                : () async {
+                    final token = ref.read(sessionProvider);
+                    if (token == null) {
+                      setState(
+                        () => _branchError =
+                            const HostError(ApiFailure.unauthorized),
+                      );
+                      return;
+                    }
+                    if (_branches.isEmpty) {
+                      await _loadBranches(token);
+                    } else if (_selectedBranchId != null) {
+                      await _loadBranchAssignments(
+                        token,
+                        _selectedBranchId!,
+                      );
+                    }
+                  },
+            icon: const Icon(Icons.refresh),
+            label: Text(AppLocalizations.of(context)!.retry),
+          ),
+        ] else if (_branches.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              _accessText(
+                context,
+                'لا توجد فروع نشطة لإدارة صلاحياتها.',
+                'There are no active branches to manage.',
+                'Aucune succursale active à gérer.',
+              ),
+            ),
+          )
+        else ...[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: const ValueKey('branch-access-branch-selector'),
+            initialValue: selectedBranch.isEmpty ? null : _selectedBranchId,
+            decoration: InputDecoration(
+              labelText: _accessText(
+                context,
+                'الفرع',
+                'Branch',
+                'Succursale',
+              ),
+            ),
+            items: [
+              for (final branch in _branches)
+                DropdownMenuItem(
+                  value: branch.id,
+                  child: Text(
+                    '${branch.names[locale] ?? branch.names['en'] ?? branch.code} · ${branch.code}',
+                  ),
+                ),
+            ],
+            onChanged: _branchLoading ? null : _selectBranch,
+          ),
+          if (_branchLoading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_branchError == null && _selectedBranchId != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _accessText(
+                context,
+                'الأدوار المتاحة في هذا الفرع',
+                'Roles available for this branch',
+                'Rôles disponibles dans cette succursale',
+              ),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            for (final role in _branchRoles)
+              Card(
+                key: ValueKey('branch-access-role-summary-${role.roleCode}'),
+                child: ExpansionTile(
+                  title: Text(role.title),
+                  subtitle: Text(
+                    role.roleCode,
+                    textDirection: TextDirection.ltr,
+                  ),
+                  children: [
+                    for (final permission in role.permissions)
+                      ListTile(
+                        dense: true,
+                        title: Text(
+                          permission,
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              _accessText(
+                context,
+                'أعضاء الفرع',
+                'Branch members',
+                'Membres de la succursale',
+              ),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            for (final member in _branchAssignments)
+              Card(
+                key: ValueKey('branch-access-member-${member.userId}'),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.person_outline),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              member.username,
+                              textDirection: TextDirection.ltr,
+                            ),
+                          ),
+                          if (member.disabled)
+                            Chip(
+                              label: Text(
+                                _accessText(
+                                  context,
+                                  'معطّل',
+                                  'Disabled',
+                                  'Désactivé',
+                                ),
+                              ),
+                            ),
+                          if (_branchCanManage && !member.disabled)
+                            TextButton.icon(
+                              key: ValueKey(
+                                'branch-access-edit-roles-${member.userId}',
+                              ),
+                              onPressed: _branchSaving.contains(member.userId)
+                                  ? null
+                                  : () => _editBranchRoles(member),
+                              icon: _branchSaving.contains(member.userId)
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.edit_outlined),
+                              label: Text(
+                                _accessText(
+                                  context,
+                                  'تعديل أدوار الفرع',
+                                  'Edit branch roles',
+                                  'Modifier les rôles de la succursale',
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: member.roles.isEmpty
+                            ? [
+                                Chip(
+                                  label: Text(
+                                    _accessText(
+                                      context,
+                                      'بلا أدوار في هذا الفرع',
+                                      'No roles for this branch',
+                                      'Aucun rôle pour cette succursale',
+                                    ),
+                                  ),
+                                ),
+                              ]
+                            : [
+                                for (final code in member.roles)
+                                  Chip(
+                                    label: Text(_branchRoleTitle(code)),
+                                  ),
+                              ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ],
+    );
   }
 
   @override
@@ -383,6 +855,7 @@ class _CompanyAccessPageState extends ConsumerState<CompanyAccessPage> {
                         ),
                       ),
                     ),
+                  _branchAccessSection(locale),
                 ],
               ),
             ),
@@ -452,6 +925,74 @@ class _CompanyRoleEditorState extends State<_CompanyRoleEditor> {
           key: const ValueKey('company-access-save-roles'),
           onPressed: () => Navigator.pop(context, _selected.toList()..sort()),
           child: Text(s.save),
+        ),
+      ],
+    );
+  }
+}
+
+class _BranchRoleEditor extends StatefulWidget {
+  const _BranchRoleEditor({required this.member, required this.roles});
+
+  final BranchMemberRoleAssignment member;
+  final List<CompanyRoleDefinition> roles;
+
+  @override
+  State<_BranchRoleEditor> createState() => _BranchRoleEditorState();
+}
+
+class _BranchRoleEditorState extends State<_BranchRoleEditor> {
+  late final Set<String> _selected = {...widget.member.roles};
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(
+        _accessText(
+          context,
+          'أدوار الفرع لـ ${widget.member.username}',
+          'Branch roles for ${widget.member.username}',
+          'Rôles de succursale pour ${widget.member.username}',
+        ),
+      ),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final role in widget.roles)
+                CheckboxListTile(
+                  key: ValueKey('branch-access-role-${role.roleCode}'),
+                  value: _selected.contains(role.roleCode),
+                  title: Text(role.title),
+                  subtitle: Text(
+                    '${role.roleCode} · ${role.permissions.join(', ')}',
+                    textDirection: TextDirection.ltr,
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (checked) => setState(() {
+                    if (checked == true) {
+                      _selected.add(role.roleCode);
+                    } else {
+                      _selected.remove(role.roleCode);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('branch-access-save-roles'),
+          onPressed: () => Navigator.pop(context, _selected.toList()..sort()),
+          child: Text(strings.save),
         ),
       ],
     );

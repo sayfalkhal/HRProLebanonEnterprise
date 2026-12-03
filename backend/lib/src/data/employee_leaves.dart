@@ -20,7 +20,7 @@ final class EmployeeLeaves {
     required String employee,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,leave_type,starts_on::text,ends_on::text,status,version,
@@ -388,6 +388,8 @@ final class EmployeeLeaves {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.leave.request',
       employee,
@@ -398,7 +400,7 @@ final class EmployeeLeaves {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
           SELECT id FROM hr.employee
@@ -498,6 +500,8 @@ final class EmployeeLeaves {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.leave.status',
       employee,
@@ -506,7 +510,7 @@ final class EmployeeLeaves {
       status,
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT leave_type,starts_on::text,ends_on::text,status,version,
@@ -581,12 +585,16 @@ final class EmployeeLeaves {
     );
   }
 
-  Future<void> _requireSensitive(Session tx, String company) async {
+  Future<void> _requireSensitive(
+    Session tx,
+    String company, [
+    String? employee,
+  ]) async {
     final rows = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
+      Sql.named(employee == null
+          ? "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"
+          : "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')"),
+      parameters: {'company': company, if (employee != null) 'employee': employee},
     );
     if (rows.single[0] != true) throw const OperationDenied();
   }

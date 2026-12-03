@@ -22,9 +22,9 @@ final class EmployeeContracts {
     await _actor(tx, actor);
     final permitted = await tx.execute(
       Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+        "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
       ),
-      parameters: {'company': company},
+      parameters: {'company': company, 'employee': employee},
     );
     if (permitted.single[0] != true) throw const OperationDenied();
     final rows = await tx.execute(
@@ -42,7 +42,7 @@ final class EmployeeContracts {
             WHEN approval.event_type='rejected' THEN 'rejected'
             ELSE 'draft'
           END AS approval_status,
-          (hr.can_access(CAST(@company AS uuid),'employee.contract.approve')
+          (hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.contract.approve')
             AND c.created_by IS DISTINCT FROM hr.actor_id()
             AND approval.event_type='submitted'
             AND approval.actor_id IS DISTINCT FROM hr.actor_id()
@@ -124,9 +124,9 @@ final class EmployeeContracts {
     await _actor(tx, actor);
     final permitted = await tx.execute(
       Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+        "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
       ),
-      parameters: {'company': company},
+      parameters: {'company': company, 'employee': employee},
     );
     if (permitted.single[0] != true) throw const OperationDenied();
     final rows = await tx.execute(
@@ -188,6 +188,8 @@ final class EmployeeContracts {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.contract.create',
       employee,
@@ -201,9 +203,9 @@ final class EmployeeContracts {
     mutate: (tx) async {
       final privateAccess = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (privateAccess.single[0] != true) throw const OperationDenied();
       final employeeRows = await tx.execute(
@@ -365,6 +367,8 @@ final class EmployeeContracts {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.contract.renew',
       employee,
@@ -379,9 +383,9 @@ final class EmployeeContracts {
     mutate: (tx) async {
       final privateAccess = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (privateAccess.single[0] != true) throw const OperationDenied();
       final employees = await tx.execute(
@@ -547,6 +551,8 @@ final class EmployeeContracts {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.contract.revision',
       employee,
@@ -560,9 +566,9 @@ final class EmployeeContracts {
     mutate: (tx) async {
       final permitted = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (permitted.single[0] != true) throw const OperationDenied();
       final contracts = await tx.execute(
@@ -742,6 +748,8 @@ final class EmployeeContracts {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.contract.status',
       employee,
@@ -752,9 +760,9 @@ final class EmployeeContracts {
     mutate: (tx) async {
       final permitted = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (permitted.single[0] != true) throw const OperationDenied();
       final rows = await tx.execute(
@@ -887,6 +895,8 @@ final class EmployeeContracts {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.contract.approval.submit',
       employee,
@@ -896,9 +906,9 @@ final class EmployeeContracts {
     mutate: (tx) async {
       final privateAccess = await tx.execute(
         Sql.named(
-          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+          "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
         ),
-        parameters: {'company': company},
+        parameters: {'company': company, 'employee': employee},
       );
       if (privateAccess.single[0] != true) throw const OperationDenied();
       await tx.execute(
@@ -990,6 +1000,8 @@ final class EmployeeContracts {
       company: company,
       operation: operation,
       permission: 'employee.contract.approve',
+      scopeEmployee: employee,
+      scopePermissions: ['employee.contract.approve', 'employee.read_sensitive'],
       canonicalInput: jsonEncode([
         'employee.contract.approval.decision',
         employee,
@@ -1001,9 +1013,9 @@ final class EmployeeContracts {
       mutate: (tx) async {
         final privateAccess = await tx.execute(
           Sql.named(
-            "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+            "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')",
           ),
-          parameters: {'company': company},
+          parameters: {'company': company, 'employee': employee},
         );
         if (privateAccess.single[0] != true) throw const OperationDenied();
         await tx.execute(

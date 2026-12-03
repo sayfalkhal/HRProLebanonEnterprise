@@ -154,6 +154,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'الرمز مستخدم أو تغيّر الفرع منذ فتحه. حدّث القائمة ثم حاول مجدداً.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'ما زال هناك موظفون نشطون معيّنون لهذا الفرع. انقلهم إلى فرع آخر قبل أرشفة الفرع.';
+
+  @override
   String get addCompany => 'إنشاء شركة';
 
   @override
@@ -265,6 +269,40 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get organizationConflict =>
       'الرمز مستخدم أو تغيّر الأب، أو بعد في وحدات تابعة فعّالة. حدّث الصفحة وتحقّق من الهيكل.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'ما زال هناك موظفون نشطون معيّنون لهذه الوحدة التنظيمية. انقلهم إلى وحدة أخرى قبل أرشفتها.';
+
+  @override
+  String get organizationMoveSubtreeTitle => 'نقل الشجرة التنظيمية';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'سيؤدي هذا إلى نقل هذه الوحدة وكل الوحدات التابعة لها إلى الفرع المحدد. '
+      'لن ينتقل الموظفون معها. انقل التعيينات الحالية المؤهلة عبر دليل الموظفين '
+      '← نقل الموظف (F16). اسأل مديراً مخولاً عن كيفية معالجة أي ارتباط وحدة '
+      'حالي لموظف سابق قبل المتابعة.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'نقل الشجرة';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'ما زالت في هذه الشجرة تعيينات حالية لموظفين. انقل الموظفين المؤهلين عبر '
+      'دليل الموظفين ← نقل الموظف (F16). اسأل مديراً مخولاً عن كيفية معالجة '
+      'ارتباطات الوحدات الحالية للموظفين السابقين، ثم حدّث الدليل وحاول مجدداً. '
+      'النقل لا يغيّر تعيينات الموظفين.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'تغيّر الهيكل التنظيمي أو تعارض النقل مع بنيته الحالية. حدّث الدليل ثم '
+      'حاول مجدداً.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'هذه الشجرة التنظيمية أكبر من الحد المسموح لنقلها في طلب واحد. تواصل مع '
+      'مدير النظام.';
 
   @override
   String get dailyOvertimeMinimum => 'الحد الأدنى للإضافي اليومي';
@@ -441,6 +479,35 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'جارٍ تحميل الحضور…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'جارٍ تحميل قائمة الانتظار…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'لا توجد حركات حضور غير معيّنة متاحة للعرض لهذا الفرع.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'لا توجد طلبات تصحيح حضور متاحة للعرض لهذا الفرع.';
+
+  @override
+  String get attendancePreviousPage =>
+      'الصفحة السابقة';
+
+  @override
+  String get attendanceNextPage =>
+      'الصفحة التالية';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap => 'يتداخل الدوام المقترح مع مناوبة أخرى.';
 
   @override
@@ -452,4 +519,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'تداخل مناوبات مع $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'تعذّر تحميل وثائق الموظفين. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'تعذّر رفع الوثيقة. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'تعذّر تنزيل الوثيقة. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'تعذّر حفظ الوثيقة في المكان المحدد. اختر مكاناً آخر وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'تعذّرت أرشفة الوثيقة. ستبقى في القائمة؛ حاول مجدداً عند توفر الاتصال.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'تغيّر سجل الوثيقة. حدّث القائمة قبل المحاولة مجدداً.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'تغيّر ملف الموظف. أعد فتحه قبل رفع الوثيقة.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'تغيّرت الوثيقة ولم تُؤرشف. ستبقى في القائمة؛ حدّثها قبل المحاولة مجدداً.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'ليس لديك صلاحية لأرشفة هذه الوثيقة. ستبقى في القائمة.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'لا يمكن رفع هذا الملف. اختر PDF أو JPG أو PNG صالحاً بحجم لا يتجاوز 10 MB.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه.';
+
+  @override
+  String get contractExpiryUpcoming => 'العقود القادمة على الانتهاء';
+
+  @override
+  String get contractExpiryLoadMore => 'تحميل المزيد';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً.';
 }

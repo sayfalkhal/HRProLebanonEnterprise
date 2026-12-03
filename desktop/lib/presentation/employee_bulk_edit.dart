@@ -43,9 +43,10 @@ class _EmployeeBulkEditDialogState
   var _succeeded = 0;
   var _conflicts = 0;
   var _failed = 0;
-  var _notSent = 0;
   String? _error;
+  String? _batchError;
   final Map<String, String> _results = {};
+  final Map<String, String> _operationIds = {};
 
   @override
   void dispose() {
@@ -100,10 +101,21 @@ class _EmployeeBulkEditDialogState
       setState(() {});
       return;
     }
+    if (widget.employees.length > 500) {
+      setState(() {
+        _batchError = _bulkText(
+          context,
+          'الحد الأقصى 500 موظف في الدفعة. حدّد عدداً أقل.',
+          'The batch limit is 500 employees. Select fewer employees.',
+          'Le lot est limité à 500 salariés. Sélectionnez-en moins.',
+        );
+      });
+      return;
+    }
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
-        _error = _bulkText(
+        _batchError = _bulkText(
           context,
           'انتهت الجلسة. سجّل الدخول مجدداً.',
           'Your session ended. Sign in again.',
@@ -113,87 +125,79 @@ class _EmployeeBulkEditDialogState
       return;
     }
     final changes = _changes();
+    for (final employee in widget.employees) {
+      _operationIds.putIfAbsent(employee.id, newOperationId);
+    }
     setState(() {
       _applying = true;
       _error = null;
+      _batchError = null;
       _succeeded = 0;
       _conflicts = 0;
       _failed = 0;
-      _notSent = 0;
       _results.clear();
     });
-    var cursor = 0;
-    var stop = false;
-
-    Future<void> worker() async {
-      while (!stop) {
-        if (cursor >= widget.employees.length) return;
-        final employee = widget.employees[cursor++];
-        final personal = Map<String, dynamic>.from(
-          employee.personal ?? const <String, dynamic>{},
-        )..addAll(changes);
-        final fields = <String, Object?>{
-          'employee_no': employee.employeeNo,
-          'hire_date': employee.hireDate,
-          'branch_id': employee.branchId,
-          'organization_unit_id': employee.organizationUnitId,
-          'personal': personal,
-        };
-        try {
-          await ref
-              .read(hostProvider)
-              .updateEmployee(
-                token,
-                widget.company.id,
-                employee,
-                newOperationId(),
-                fields,
-              );
-          if (!mounted) return;
-          setState(() {
-            _results[employee.id] = 'updated';
+    try {
+      final rows = [
+        for (final employee in widget.employees)
+          <String, Object?>{
+            'operation_id': _operationIds[employee.id]!,
+            'employee_id': employee.id,
+            'expected_version': employee.version,
+            'employee_no': employee.employeeNo,
+            'hire_date': employee.hireDate,
+            'branch_id': employee.branchId,
+            'organization_unit_id': employee.organizationUnitId,
+            'personal': Map<String, dynamic>.from(
+              employee.personal ?? const <String, dynamic>{},
+            )..addAll(changes),
+          },
+      ];
+      final results = await ref
+          .read(hostProvider)
+          .batchEmployees(
+            token,
+            widget.company.id,
+            mode: 'update',
+            rows: rows,
+          );
+      if (!mounted) return;
+      setState(() {
+        for (final result in results) {
+          final employee = widget.employees[result.rowIndex];
+          final outcome = result.effectiveStatus;
+          _results[employee.id] = outcome;
+          if (outcome == 'updated' || outcome == 'replayed') {
             _succeeded++;
-          });
-        } catch (error) {
-          if (!mounted) return;
-          final reason = error is HostError ? error.reason : null;
-          final result = switch (reason) {
-            ApiFailure.conflict => 'conflict',
-            ApiFailure.forbidden => 'permission',
-            _ => 'failed',
-          };
-          setState(() {
-            _results[employee.id] = result;
-            if (result == 'conflict') {
-              _conflicts++;
-            } else {
-              _failed++;
-            }
-          });
-          if ({
-            ApiFailure.unavailable,
-            ApiFailure.unauthorized,
-            ApiFailure.rateLimited,
-            ApiFailure.forbidden,
-          }.contains(reason)) {
-            stop = true;
+          } else if (outcome == 'conflict') {
+            _conflicts++;
+          } else {
+            _failed++;
           }
         }
-      }
+        _applying = false;
+        _complete = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _batchError = error is HostError && error.code == 'batch_too_large'
+            ? _bulkText(
+                context,
+                'حجم الدفعة أكبر من الحد المسموح. حدّد موظفين أقل.',
+                'The batch exceeds the request size limit. Select fewer employees.',
+                'Le lot dépasse la taille autorisée. Sélectionnez moins de salariés.',
+              )
+            : _bulkText(
+                context,
+                'تعذّر تنفيذ الدفعة. لم تُعرض تفاصيل الموظفين؛ يمكنك إعادة المحاولة.',
+                'The batch could not be completed. Employee details are unavailable; you can retry.',
+                'Le traitement du lot a échoué. Les détails des salariés sont indisponibles ; vous pouvez réessayer.',
+              );
+        _applying = false;
+        _complete = false;
+      });
     }
-
-    await Future.wait(List.generate(3, (_) => worker()));
-    if (!mounted) return;
-    setState(() {
-      for (final employee in widget.employees) {
-        if (!_results.containsKey(employee.id)) {
-          _results[employee.id] = 'not_sent';
-          _notSent++;
-        }
-      }
-      _applying = false;
-      _complete = true;
-    });
   }
 
   String _fieldLabel(String key) => switch (key) {
@@ -249,23 +253,23 @@ class _EmployeeBulkEditDialogState
 
   String _resultLabel(String result) => switch (result) {
     'updated' => _bulkText(context, 'تم التعديل', 'Updated', 'Modifié'),
+    'replayed' => _bulkText(
+      context,
+      'تم تأكيد التعديل السابق',
+      'Previous update confirmed',
+      'Modification précédente confirmée',
+    ),
     'conflict' => _bulkText(
       context,
       'تغيّرت بيانات الموظف؛ لم يُعدّل',
       'Record changed; not updated',
       'Dossier modifié; non mis à jour',
     ),
-    'permission' => _bulkText(
+    'invalid' => _bulkText(
       context,
-      'لا توجد صلاحية؛ توقّف التنفيذ',
-      'Access denied; processing stopped',
-      'Accès refusé; traitement arrêté',
-    ),
-    'not_sent' => _bulkText(
-      context,
-      'لم يُرسل بعد توقّف التنفيذ',
-      'Not sent after processing stopped',
-      'Non envoyé après l’arrêt',
+      'بيانات الموظف غير صالحة للتعديل',
+      'Employee data is not valid for this update',
+      'Les données du salarié ne sont pas valides pour cette modification',
     ),
     _ => _bulkText(context, 'تعذّر التعديل', 'Update failed', 'Échec'),
   };
@@ -430,15 +434,23 @@ class _EmployeeBulkEditDialogState
                   : entry.value.toString(),
             ),
           ),
+        if (_batchError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              _batchError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         if (!_complete)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
               _bulkText(
                 context,
-                'سيُحفظ كل موظف على حدة؛ عند التعارض أو انقطاع الاتصال قد تنجح بعض التعديلات فقط.',
-                'Each employee is saved separately. A conflict or connection loss may leave a partial result.',
-                'Chaque salarié est enregistré séparément. Un conflit ou une coupure peut produire un résultat partiel.',
+                'يتحقق الخادم من صلاحية كل الموظفين قبل أي تعديل. رفض الصلاحية أو النطاق يتركهم دون تغيير؛ وتظهر نتائج الصفوف لأخطاء التحقق وتعارض الإصدار فقط.',
+                'The server checks access for every employee before writing. An access or scope rejection leaves all unchanged; row results cover validation errors and version conflicts only.',
+                'Le serveur vérifie les droits de tous les salariés avant toute écriture. Un refus d’accès ou de périmètre ne modifie aucun dossier ; les résultats par ligne concernent uniquement les validations et conflits de version.',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -448,9 +460,9 @@ class _EmployeeBulkEditDialogState
           Text(
             _bulkText(
               context,
-              'تم تعديل $_succeeded · تعارض $_conflicts · فشل $_failed · لم يُرسل $_notSent',
-              'Updated $_succeeded · conflicts $_conflicts · failed $_failed · not sent $_notSent',
-              'Modifiés $_succeeded · conflits $_conflicts · échecs $_failed · non envoyés $_notSent',
+              'تم تعديل $_succeeded · تعارض $_conflicts · بيانات غير صالحة $_failed',
+              'Updated $_succeeded · conflicts $_conflicts · invalid $_failed',
+              'Modifiés $_succeeded · conflits $_conflicts · invalides $_failed',
             ),
             key: const ValueKey('bulk-edit-results-summary'),
           ),
@@ -460,7 +472,8 @@ class _EmployeeBulkEditDialogState
               title: Text(employee.employeeNo),
               subtitle: Text(_resultLabel(_results[employee.id] ?? 'failed')),
               leading: Icon(
-                _results[employee.id] == 'updated'
+                _results[employee.id] == 'updated' ||
+                        _results[employee.id] == 'replayed'
                     ? Icons.check_circle_outline
                     : Icons.info_outline,
               ),
@@ -495,6 +508,8 @@ class _EmployeeBulkEditDialogState
               setState(() {
                 _reviewing = false;
                 _error = null;
+                _batchError = null;
+                _operationIds.clear();
               });
             } else {
               Navigator.pop(context, false);

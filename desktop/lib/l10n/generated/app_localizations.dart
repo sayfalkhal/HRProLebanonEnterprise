@@ -382,6 +382,12 @@ abstract class AppLocalizations {
   /// **'The code is in use or the branch has changed. Refresh and try again.'**
   String get branchConflict;
 
+  /// No description provided for @branchHasActiveEmployees.
+  ///
+  /// In en, this message translates to:
+  /// **'This branch has active employees assigned. Reassign them before archiving the branch.'**
+  String get branchHasActiveEmployees;
+
   /// No description provided for @addCompany.
   ///
   /// In en, this message translates to:
@@ -597,6 +603,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The code is already used, the parent changed, or active child units need attention. Refresh and try again.'**
   String get organizationConflict;
+
+  /// No description provided for @organizationUnitHasActiveEmployees.
+  ///
+  /// In en, this message translates to:
+  /// **'This unit has active employees assigned. Reassign them before archiving the unit.'**
+  String get organizationUnitHasActiveEmployees;
+
+  /// No description provided for @organizationMoveSubtreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move organization subtree'**
+  String get organizationMoveSubtreeTitle;
+
+  /// No description provided for @organizationMoveSubtreeConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This moves this unit and all its descendants to the selected branch. Employees will not move. Transfer eligible current assignments through Employee Directory → Transfer (F16). Ask an authorized administrator how to resolve any former employee’s current unit link before continuing.'**
+  String get organizationMoveSubtreeConfirmation;
+
+  /// No description provided for @organizationMoveSubtreeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move subtree'**
+  String get organizationMoveSubtreeAction;
+
+  /// No description provided for @organizationSubtreeHasCurrentAssignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Current employee assignments remain in this subtree. Transfer eligible employees through Employee Directory → Transfer (F16). Ask an authorized administrator how to resolve former employee links, then refresh and try again. The move does not change employee assignments.'**
+  String get organizationSubtreeHasCurrentAssignments;
+
+  /// No description provided for @organizationRefreshAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'The organization tree changed or the move conflicts with its structure. Refresh the directory and try again.'**
+  String get organizationRefreshAndRetry;
+
+  /// No description provided for @organizationSubtreeTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This organization subtree is too large to move in one request. Contact your administrator.'**
+  String get organizationSubtreeTooLarge;
 
   /// No description provided for @dailyOvertimeMinimum.
   ///
@@ -904,6 +952,20 @@ abstract class AppLocalizations {
   /// **'Page {page}'**
   String workCalendarPage(int page);
 
+  String get attendanceInitialLoading;
+
+  String get attendanceQueueLoading;
+
+  String get unmappedQueueEmpty;
+
+  String get correctionQueueEmpty;
+
+  String get attendancePreviousPage;
+
+  String get attendanceNextPage;
+
+  String attendanceQueuePage(int total, int page, int pages);
+
   /// No description provided for @workScheduleOverlap.
   ///
   /// In en, this message translates to:
@@ -921,6 +983,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shift overlap with {dates}'**
   String workCalendarOverlap(String dates);
+
+  /// No description provided for @employeeDocumentListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load employee documents. Check the connection and try again.'**
+  String get employeeDocumentListFailed;
+
+  /// No description provided for @employeeDocumentUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not upload the document. Check the connection and try again.'**
+  String get employeeDocumentUploadFailed;
+
+  /// No description provided for @employeeDocumentDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the document. Check the connection and try again.'**
+  String get employeeDocumentDownloadFailed;
+
+  /// No description provided for @employeeDocumentSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the document to the selected location. Choose another location and try again.'**
+  String get employeeDocumentSaveFailed;
+
+  /// No description provided for @employeeDocumentArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not archive the document. It remains in the list; retry when the connection is available.'**
+  String get employeeDocumentArchiveFailed;
+
+  /// No description provided for @employeeDocumentConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The document record changed. Refresh the list before trying again.'**
+  String get employeeDocumentConflict;
+
+  /// No description provided for @employeeDocumentUploadConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The employee record changed. Reopen it before uploading.'**
+  String get employeeDocumentUploadConflict;
+
+  /// No description provided for @employeeDocumentArchiveConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The document changed and was not archived. It remains in the list; refresh before trying again.'**
+  String get employeeDocumentArchiveConflict;
+
+  /// No description provided for @employeeDocumentArchiveDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to archive this document. It remains in the list.'**
+  String get employeeDocumentArchiveDenied;
+
+  /// No description provided for @employeeDocumentInvalidUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.'**
+  String get employeeDocumentInvalidUpload;
+
+  /// No description provided for @employeeDocumentFileOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the selected file. Choose it again or check file access.'**
+  String get employeeDocumentFileOpenFailed;
+
+  /// No description provided for @contractExpiryUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming contract expiries'**
+  String get contractExpiryUpcoming;
+
+  /// No description provided for @contractExpiryLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get contractExpiryLoadMore;
+
+  /// No description provided for @contractExpiryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load contract expiry alerts. Refresh or try loading more again.'**
+  String get contractExpiryLoadFailed;
 }
 
 class _AppLocalizationsDelegate
