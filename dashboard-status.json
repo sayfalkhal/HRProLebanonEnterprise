@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:14:00Z",
+  "updatedAt": "2026-12-03T09:16:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F45 backend #229; F48 backend/QA #240 and desktop inventory underway; F47 awaits #238",
+  "currentSubphase": "Phase 3 F48 QA #240; F49 backend/UI inventories underway; F47 and F48 scopes await owner decisions #238/#242",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8; B008 integrated via PR #239",
-  "summary": "PR #239 integrated reviewed B008 changes into development@9ded0ac; tests/build/analyze/format were not run and functional acceptance remains 0. F45 QA #231 and F46 QA #235 inventories are reviewed/closed; W1 continues F45 backend #229. W2 continues F48 desktop inventory; W3 begins F48 QA inventory on #240. Manager F48 backend inventory is on #240. F47 awaits owner decision #238. Main unchanged; protection request #234 open. Code readiness 9/66; acceptance 0/66; test gate locked; model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W1 F45 backend #229 and F48 desktop/QA inventories #240; track owner decisions #203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238. Continue development only; main untouched. No tests/build/analyze.",
+  "summary": "PR #239 integrated reviewed B008 changes into development@9ded0ac; tests/build/analyze/format were not run, acceptance 0. F45 backend/UI/QA inventories #229/#230/#231 reviewed complete; owner decisions #228/#232 remain open. F46 inventories #233/#235 reviewed complete; scope awaits #236. F47 UI inventory #237 reviewed complete; scope awaits #238. F48 backend #240 and UI #241 inventories reviewed; QA-source inventory continues on #240, owner report scope #242 opened. W1/W2 assigned independent F49 backend/UI inventories; findings issues pending. Main unchanged; #234 protection issue open. Code readiness 9/66; acceptance 0/66; test gate locked.",
+  "next": "Complete W3 F48 QA inventory on #240; review W1/W2 F49 backend/UI inventories when posted. Track owner decisions #203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242. Only dependent F48 shared-report scope is blocked; continue independent work. Main untouched; no tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 F45 backend #229 and F48 UI/QA inventories; track owner decisions #234/#238",
-      "updatedAt": "2026-12-03T09:14:00Z"
+      "task": "Review W3 F48 QA inventory #240; supervise W1/W2 F49 backend/UI inventories; track owner decisions #234/#238/#242",
+      "updatedAt": "2026-12-03T09:16:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F45 performance-review backend inventory #229; no edits/checks",
-      "updatedAt": "2026-12-03T09:14:00Z"
+      "task": "Read-only F49 employee self-service backend inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:16:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F48 reports/work summaries desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:14:00Z"
+      "task": "Read-only F49 employee self-service desktop inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:16:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Read-only F48 report test-source inventory, comment on #240; no execution/setup",
-      "updatedAt": "2026-12-03T09:14:00Z"
+      "updatedAt": "2026-12-03T09:16:00Z"
     }
   ],
   "items": [
@@ -1762,11 +1762,11 @@
     },
     {
       "id": "P3-W1-F45-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F45 performance-review backend inventory",
+      "status": "done",
+      "name": "F45 backend inventory reviewed; individual review record exists, managed cycle/scoring awaits #232",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/229",
-      "updatedAt": "2026-12-03T09:11:00Z"
+      "updatedAt": "2026-12-03T09:16:00Z"
     },
     {
       "id": "P3-W2-F45-DESKTOP-INVENTORY",
@@ -1834,10 +1834,11 @@
     },
     {
       "id": "P3-W2-F48-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F48 desktop reports/work summaries inventory; findings issue pending",
+      "status": "done",
+      "name": "F48 desktop inventory reviewed; existing feature-local reports/exports, shared contract awaits #242",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:12:00Z"
+      "updatedAt": "2026-12-03T09:16:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/241"
     },
     {
       "id": "P3-B008-DEV-INTEGRATION",
@@ -1862,6 +1863,28 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/240",
       "updatedAt": "2026-12-03T09:14:00Z"
+    },
+    {
+      "id": "P3-F48-REPORT-SCOPE",
+      "status": "blocked",
+      "name": "Required reports, filters, permissions, export formats and data-matching expectations await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/242",
+      "updatedAt": "2026-12-03T09:16:00Z"
+    },
+    {
+      "id": "P3-W1-F49-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F49 self-service backend inventory; findings issue pending",
+      "worker": "W1",
+      "updatedAt": "2026-12-03T09:16:00Z"
+    },
+    {
+      "id": "P3-W2-F49-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F49 self-service desktop inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:16:00Z"
     }
   ],
   "blockers": [
@@ -1889,7 +1912,8 @@
     "F45 plan requires review cycles/self-evaluation/reviewer/feedback, but only a narrative/rating record exists; owner decision #232 is needed for scope, reviewer roles, score meaning and visibility.",
     "F46 catalog/shared sessions/attendance/outcomes/follow-up exceed current individual training records; await scope decision #236.",
     "B000: public GitHub metadata reports main `protected:false`; detailed rules endpoint denied with HTTP 403. No main merge/push will be made; protection request tracked in #234.",
-    "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred."
+    "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred.",
+    "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct."
   ],
   "events": [
     {
@@ -2703,6 +2727,10 @@
     {
       "at": "2026-12-03T09:14:00Z",
       "message": "Reviewed/closed W3 F46 QA inventory #235; it confirms current source covers only individual employee training records. W3 starts F48 report QA inventory as a comment on #240; W1 F45 backend #229 and W2 F48 desktop inventory continue."
+    },
+    {
+      "at": "2026-12-03T09:16:00Z",
+      "message": "Reviewed/closed F45 backend #229 and F48 desktop #241. Opened owner decision #242 for report inventory/filter/permissions/export/data-matching scope; W3 continues QA-source inventory on #240. W1/W2 reassigned to independent F49 backend/UI inventories; tests remain NOT RUN."
     }
   ]
 }
