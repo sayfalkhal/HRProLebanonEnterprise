@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:07:00Z",
+  "updatedAt": "2026-12-03T07:08:03Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 archived employee organization-link correction; API/UI integrated, API tests pending",
+  "currentSubphase": "Phase 2 F03 correction tests; concurrent Phase 3 F23 desktop and Phase 5 T01 design work",
   "currentBatch": "batch/B008@f605a6602997e7714d40b320d911ab846c5cfe5b",
-  "summary": "F03 archived-link API/UI and desktop test source are integrated to B008@f605a66; W3 is writing backend API tests, all NOT RUN. W2 completed the F23 read-only UI inventory and now implements its bounded desktop correction fix and widget-test source; W1 inventories the independent F23 backend. Code readiness remains 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
-  "next": "Review W3 F03 API-test PR and W2 F23 desktop PR, continue W1 F23 backend inventory, then promote complete reviewed B008 work to development. Keep main unchanged; no tests/build/analyze/format/check/setup.",
+  "summary": "F03 archived-link API/UI and desktop test source are integrated into B008@f605a66; W3 writes API test source, NOT RUN. W2 implements the approved F23 desktop gap from #145. W1 completed the F23 backend inventory, opened owner decision #144 for the cross-period close boundary, and now drafts the separate owner-approved T01 key-lifecycle contract from #101. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
+  "next": "Wait for owner decision #144 while W2 continues the independent F23 UI slice; review W1 T01 design before assigning implementation; statically review W3 F03 tests, then integrate complete correction work into development. Keep main unchanged; no tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 F03 API tests; assign W2 READY F23 desktop slice #145; monitor W1 F23 backend inventory",
-      "updatedAt": "2026-12-03T07:07:00Z"
+      "task": "Track owner decision #144; review W1 T01 lifecycle contract before implementation assignment; review W2 F23 UI/W3 F03 tests",
+      "updatedAt": "2026-12-03T07:08:03Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only Phase 3 F23 attendance correction backend inventory; no edits/checks",
-      "updatedAt": "2026-12-03T07:07:00Z"
+      "task": "Draft T01 versioned-key format/store/rotation/recovery contract on #101 per owner decision #78; implementation awaits M review",
+      "updatedAt": "2026-12-03T07:08:03Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement assigned READY Phase 3 F23 desktop correction localization, fail-closed decisions and widget-test source from #145",
-      "updatedAt": "2026-12-03T07:07:00Z"
+      "task": "Implement bounded F23 desktop correction improvements and widget-test source from READY issue #145; NOT RUN",
+      "updatedAt": "2026-12-03T07:08:03Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F03 correction API tests from B008@f605a66; include nullable branch and race/rollback cases; NOT RUN",
-      "updatedAt": "2026-12-03T07:07:00Z"
+      "task": "Write F03 correction API test source from B008@f605a66; sync/cover all contract cases; NOT RUN",
+      "updatedAt": "2026-12-03T07:08:03Z"
     }
   ],
   "items": [
@@ -986,8 +986,8 @@
     },
     {
       "id": "P5-T01-KEY-LIFECYCLE",
-      "status": "ready",
-      "name": "Owner approved versioned keys, legacy decode, resumable rotation and recovery design #101",
+      "status": "in_progress",
+      "name": "W1 drafts versioned-key format/store/rotation/recovery contract per approved #78; no implementation before M review",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/101"
     },
@@ -1224,8 +1224,8 @@
     },
     {
       "id": "P3-W1-F23-ATTENDANCE-CORRECTION-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only backend inventory of F23 request/decision/audit/closed-period behavior; no tests/checks",
+      "status": "done",
+      "name": "Read-only F23 backend inventory complete; core workflow exists, closure gap logged in owner decision #144",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/blob/main/docs/DEVELOPMENT_PLAN.md#L80"
     },
@@ -1242,12 +1242,20 @@
       "name": "Implement localized correction directions, nullable decision actions, safe conflict copy and widget-test source; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/145"
+    },
+    {
+      "id": "P3-W1-F23-CROSS-PERIOD-CLOSE-BOUNDARY",
+      "status": "blocked",
+      "name": "Cross-period correction close/decision boundary awaits owner choice; no dependent W2 UI/W3 F03 work paused",
+      "worker": "M/W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/144"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "F03 archived-link correction is integrated to B008; W3 backend correction test source and final static cross-layer review remain before integration into development. Tests stay NOT RUN.",
-    "No worker is waiting idle: W1 F23 backend inventory, W2 F23 desktop implementation/tests, and W3 F03 backend test source are active on separate files."
+    "F23 cross-period attendance corrections expose a closed-period boundary gap; owner decision requested in #144. Only that backend correction/close slice is blocked; independent W2 UI work proceeds.",
+    "F03 correction is integrated to B008; W3 API test source and final static cross-layer review remain before development integration. Tests stay NOT RUN. W1 T01 implementation waits only for M review of the contract.",
+    "No worker is waiting idle: W1 drafts T01 design, W2 implements F23 UI/tests, W3 writes F03 API tests."
   ],
   "events": [
     {
@@ -1901,6 +1909,10 @@
     {
       "at": "2026-12-03T07:07:00Z",
       "message": "W2 completed read-only F23 desktop inventory and posted #145. M confirmed the scoped task is READY from the approved plan/API: localize direction labels, nullable can_decide callbacks, generic conflict copy, plus widget-test source. W2 is assigned only attendance_page.dart and attendance_page_widget_test.dart from B008@f605a66. W1 continues separate F23 backend inventory; W3 writes F03 API tests. No tests/checks/build/analyze/setup. Code readiness 8/66, functional acceptance 0/66."
+    },
+    {
+      "at": "2026-12-03T07:08:03Z",
+      "message": "W1 completed the read-only F23 backend audit and opened owner decision #144 for cross-period closure: block both source/proposed periods while pending and check original/current-effective/proposed instants at decision. Only this bounded F23 server slice is blocked. W2 proceeds with independent READY F23 desktop work from #145. W1 moves to the independent owner-approved #101 T01 design contract before implementation. W3 continues F03 API test source. No tests/checks/build/analyze/setup; code readiness 8/66, acceptance 0/66."
     }
   ]
 }
