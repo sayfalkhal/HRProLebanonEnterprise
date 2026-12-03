@@ -289,7 +289,12 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
   }
 
   Future<void> _save() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    if (!widget.data.canManage) {
+      setState(() => _problem = const HostError(ApiFailure.forbidden));
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() => _problem = const HostError(ApiFailure.unauthorized));
