@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:13:14Z",
+  "updatedAt": "2026-12-03T08:15:31Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F34 widget test source #190; F35 backend inventory #192; F23 API test source #160 active; custom-cycle decision #191",
-  "currentBatch": "batch/B008@86012ce44b5cfd1d89e0f2f1fb0e6bb9b506166c; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "W2 writes F34 stale-source/retry widget test source #190; W1 inventories F35 payment/payslip/accounting backend #192; W3 writes F23 API test source #160 and F26 #174 is queued. F34 inventory #187/#189 is complete; custom cycle arithmetic/overlap awaits owner #191. F33 formula scope #188 and F32 added component scope #186 await owner, along with #179 F31, #181 F29, #171 F28, #175 F26 and #164 F25. Code readiness 9/66; functional acceptance 0/66; test gate locked; all written tests NOT RUN.",
-  "next": "Review source-only handoffs #190/#160 and F35 inventory #192; start F26 #174 after #160. Apply owner decisions to only dependent slices; continue defined Phase 3 cycles and unrelated work. Keep tests/checks NOT RUN and main unchanged.",
+  "currentSubphase": "Phase 3 F35 backend/desktop inventories #192/#194; F23 API test source #160 active; F34 custom-cycle decision #191; F26 #174 queued",
+  "currentBatch": "batch/B008@8caf0a4125d5b316d10def379dd05f62551ce34e; development@253072a491b691f36a420a7404174dd818388f73",
+  "summary": "PR #193 added F34 stale-source/retry widget test source to B008; NOT RUN. W1/W2 inventory F35 backend/desktop behavior #192/#194; W3 writes F23 API test source #160, then F26 #174. F34 inventory is complete; custom calculation/overlap awaits #191. F33 #188 and F32 #186 scope questions remain with owner, along with #179 F31, #181 F29, #171 F28, #175 F26, and #164 F25. Code readiness remains 9/66; acceptance 0/66; test gate locked.",
+  "next": "Review F23 source handoff #160 and F35 inventories #192/#194, then start F26 #174. Apply owner decisions only to dependent work; continue independent Phase 3 items. Keep checks/tests NOT RUN and main unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F23 #160, F34 #190, and F35 inventory #192; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191",
-      "updatedAt": "2026-12-03T08:13:14Z"
+      "task": "Review F23 #160 and F35 inventories #192/#194; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191",
+      "updatedAt": "2026-12-03T08:15:31Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F35 payslip/payment/accounting backend inventory #192; no edits/checks",
-      "updatedAt": "2026-12-03T08:13:14Z"
+      "updatedAt": "2026-12-03T08:15:31Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write F34 stale-source/linked-retry widget test source #190; NOT RUN",
-      "updatedAt": "2026-12-03T08:13:14Z"
+      "task": "Read-only F35 payslip/payment/accounting desktop inventory #194; no edits/checks",
+      "updatedAt": "2026-12-03T08:15:31Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F23 cross-period correction API test source #160 on B008@86012ce; F26 #174 queued; NOT RUN",
-      "updatedAt": "2026-12-03T08:13:14Z"
+      "task": "Write F23 cross-period correction API test source #160 on B008@8caf0a4; F26 #174 queued; NOT RUN",
+      "updatedAt": "2026-12-03T08:15:31Z"
     }
   ],
   "items": [
@@ -1497,10 +1497,10 @@
     },
     {
       "id": "P3-W2-F34-STALE-RETRY-TESTS",
-      "status": "in_progress",
-      "name": "Write synthetic changed-source/retry desktop widget test source; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #193 F34 changed-source/retry widget test source merged to B008@8caf0a; NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/190"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/193"
     },
     {
       "id": "P3-F34-OWNER-DECISION",
@@ -1515,6 +1515,13 @@
       "name": "Read-only F35 payslip/payment/accounting backend inventory; no checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/192"
+    },
+    {
+      "id": "P3-W2-F35-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F35 payslip/payment/accounting desktop inventory; no checks",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/194"
     }
   ],
   "blockers": [
@@ -2256,6 +2263,10 @@
     {
       "at": "2026-12-03T08:13:14Z",
       "message": "Reviewed W1 F34 backend and W2 desktop inventories #189/#187. Custom periods can be created but are not calculable; period overlaps are not prevented. Opened owner decision #191; defined cycle/lifecycle work and independent tasks continue. Closed inventories; W2 is writing F34 stale-source/linked-retry widget test source #190. Assigned W1 the independent F35 backend inventory #192; W3 continues F23 API test source #160 with #174 queued. Refs main@a363987, development@253072a, B008@86012ce. No tests/checks/setup; code readiness 9/66, acceptance 0/66, gate locked."
+    },
+    {
+      "at": "2026-12-03T08:15:31Z",
+      "message": "PR #193 passed static review and merged to batch/B008@8caf0a4; it adds only F34 widget test source for French changed-source issue, post-calculation hidden controls, and linked retry behavior. Tests remain NOT RUN. Closed #190. W1 #192 and W2 #194 are on disjoint F35 backend/desktop inventories; W3 continues F23 test source #160 and F26 #174 remains queued. Verified main@a363987 and development@253072a unchanged. Code readiness 9/66; acceptance 0/66; test gate locked; no checks/setup."
     }
   ]
 }
