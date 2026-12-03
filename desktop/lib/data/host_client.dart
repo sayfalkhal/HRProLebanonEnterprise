@@ -553,7 +553,8 @@ class EmployeeOrganizationLinkCorrectionCandidate {
     required this.organizationUnitNames,
   });
 
-  final String employeeId, employeeNo, branchId, organizationUnitId;
+  final String employeeId, employeeNo, organizationUnitId;
+  final String? branchId;
   final String organizationUnitCode;
   final int employeeVersion;
   final Map<String, String> organizationUnitNames;
@@ -569,7 +570,7 @@ class EmployeeOrganizationLinkCorrectionCandidate {
     employeeId: row['employee_id'] as String,
     employeeNo: row['employee_no'] as String,
     employeeVersion: row['employee_version'] as int,
-    branchId: row['branch_id'] as String,
+    branchId: row['branch_id'] as String?,
     organizationUnitId: row['organization_unit_id'] as String,
     organizationUnitCode: row['organization_unit_code'] as String,
     organizationUnitNames: {

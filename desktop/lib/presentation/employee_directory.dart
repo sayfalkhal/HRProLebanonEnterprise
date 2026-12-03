@@ -96,23 +96,44 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     }
   }
 
+  String _correctionBranchLabel(
+    EmployeeDirectoryResult directory,
+    String? branchId,
+    String locale,
+  ) {
+    if (branchId == null) {
+      return _t(
+        context,
+        'على مستوى الشركة · بلا فرع',
+        'Company-level · no branch',
+        'Niveau société · sans succursale',
+      );
+    }
+    final branch = directory.branches
+        .where((branch) => branch.id == branchId)
+        .firstOrNull;
+    return branch == null
+        ? branchId
+        : '${branch.names[locale] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+  }
+
   Future<void> _correctOrganizationLink(
     EmployeeOrganizationLinkCorrectionCandidate candidate,
     EmployeeDirectoryResult directory,
   ) async {
     if (_busy || !directory.canCorrectOrganizationLink) return;
-    final branch = directory.branches
-        .where((branch) => branch.id == candidate.branchId)
-        .firstOrNull;
-    final branchName = branch == null
-        ? candidate.branchId
-        : '${branch.names[Localizations.localeOf(context).languageCode] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+    final locale = Localizations.localeOf(context).languageCode;
+    final branchName = _correctionBranchLabel(
+      directory,
+      candidate.branchId,
+      locale,
+    );
     final reason = await showDialog<String>(
       context: context,
       builder: (_) => _OrganizationLinkCorrectionDialog(
         candidate: candidate,
         branchName: branchName,
-        locale: Localizations.localeOf(context).languageCode,
+        locale: locale,
       ),
     );
     if (reason == null || !mounted) return;
@@ -1423,12 +1444,11 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             for (final candidate in _correctionCandidates)
               Builder(
                 builder: (context) {
-                  final branch = directory.branches
-                      .where((branch) => branch.id == candidate.branchId)
-                      .firstOrNull;
-                  final branchName = branch == null
-                      ? candidate.branchId
-                      : '${branch.names[locale] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+                  final branchName = _correctionBranchLabel(
+                    directory,
+                    candidate.branchId,
+                    locale,
+                  );
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
