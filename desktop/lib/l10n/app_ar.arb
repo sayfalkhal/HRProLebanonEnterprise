@@ -138,5 +138,16 @@
   "workCalendarPage": "الصفحة {page}",
   "workScheduleOverlap": "يتداخل الدوام المقترح مع مناوبة أخرى.",
   "workScheduleOverlapAt": "تداخل مناوبات بتاريخ {date} من {startTime} إلى {endTime}.",
-  "workCalendarOverlap": "تداخل مناوبات مع {dates}"
+  "workCalendarOverlap": "تداخل مناوبات مع {dates}",
+  "employeeDocumentListFailed": "تعذّر تحميل وثائق الموظفين. تحقّق من الاتصال وحاول مجدداً.",
+  "employeeDocumentUploadFailed": "تعذّر رفع الوثيقة. تحقّق من الاتصال وحاول مجدداً.",
+  "employeeDocumentDownloadFailed": "تعذّر تنزيل الوثيقة. تحقّق من الاتصال وحاول مجدداً.",
+  "employeeDocumentSaveFailed": "تعذّر حفظ الوثيقة في المكان المحدد. اختر مكاناً آخر وحاول مجدداً.",
+  "employeeDocumentArchiveFailed": "تعذّرت أرشفة الوثيقة. ستبقى في القائمة؛ حاول مجدداً عند توفر الاتصال.",
+  "employeeDocumentConflict": "تغيّر سجل الوثيقة. حدّث القائمة قبل المحاولة مجدداً.",
+  "employeeDocumentUploadConflict": "تغيّر ملف الموظف. أعد فتحه قبل رفع الوثيقة.",
+  "employeeDocumentArchiveConflict": "تغيّرت الوثيقة ولم تُؤرشف. ستبقى في القائمة؛ حدّثها قبل المحاولة مجدداً.",
+  "employeeDocumentArchiveDenied": "ليس لديك صلاحية لأرشفة هذه الوثيقة. ستبقى في القائمة.",
+  "employeeDocumentInvalidUpload": "لا يمكن رفع هذا الملف. اختر PDF أو JPG أو PNG صالحاً بحجم لا يتجاوز 10 MB.",
+  "employeeDocumentFileOpenFailed": "تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه."
 }

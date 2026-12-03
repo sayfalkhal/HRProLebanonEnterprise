@@ -461,4 +461,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'Shift overlap with $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'Could not load employee documents. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'Could not upload the document. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'Could not download the document. Check the connection and try again.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'Could not save the document to the selected location. Choose another location and try again.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'Could not archive the document. It remains in the list; retry when the connection is available.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'The document record changed. Refresh the list before trying again.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'The employee record changed. Reopen it before uploading.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'The document changed and was not archived. It remains in the list; refresh before trying again.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'You do not have permission to archive this document. It remains in the list.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'Could not read the selected file. Choose it again or check file access.';
 }

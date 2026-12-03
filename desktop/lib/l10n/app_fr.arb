@@ -138,5 +138,16 @@
   "workCalendarPage": "Page {page}",
   "workScheduleOverlap": "L’horaire proposé chevauche un autre service.",
   "workScheduleOverlapAt": "Chevauchement le {date} de {startTime} à {endTime}.",
-  "workCalendarOverlap": "Chevauchement avec le {dates}"
+  "workCalendarOverlap": "Chevauchement avec le {dates}",
+  "employeeDocumentListFailed": "Impossible de charger les documents du personnel. Vérifiez la connexion et réessayez.",
+  "employeeDocumentUploadFailed": "Impossible de téléverser le document. Vérifiez la connexion et réessayez.",
+  "employeeDocumentDownloadFailed": "Impossible de télécharger le document. Vérifiez la connexion et réessayez.",
+  "employeeDocumentSaveFailed": "Impossible d’enregistrer le document à l’emplacement choisi. Choisissez un autre emplacement et réessayez.",
+  "employeeDocumentArchiveFailed": "Impossible d’archiver le document. Il reste dans la liste ; réessayez lorsque la connexion sera disponible.",
+  "employeeDocumentConflict": "Le document a changé. Actualisez la liste avant de réessayer.",
+  "employeeDocumentUploadConflict": "Le dossier du salarié a changé. Rouvrez-le avant le téléversement.",
+  "employeeDocumentArchiveConflict": "Le document a changé et n’a pas été archivé. Il reste dans la liste ; actualisez avant de réessayer.",
+  "employeeDocumentArchiveDenied": "Vous n’avez pas le droit d’archiver ce document. Il reste dans la liste.",
+  "employeeDocumentInvalidUpload": "Ce fichier ne peut pas être téléversé. Choisissez un PDF, JPG ou PNG valide de 10 Mo maximum.",
+  "employeeDocumentFileOpenFailed": "Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès."
 }

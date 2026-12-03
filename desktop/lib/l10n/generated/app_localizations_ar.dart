@@ -460,4 +460,48 @@ class AppLocalizationsAr extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'تداخل مناوبات مع $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'تعذّر تحميل وثائق الموظفين. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'تعذّر رفع الوثيقة. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'تعذّر تنزيل الوثيقة. تحقّق من الاتصال وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'تعذّر حفظ الوثيقة في المكان المحدد. اختر مكاناً آخر وحاول مجدداً.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'تعذّرت أرشفة الوثيقة. ستبقى في القائمة؛ حاول مجدداً عند توفر الاتصال.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'تغيّر سجل الوثيقة. حدّث القائمة قبل المحاولة مجدداً.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'تغيّر ملف الموظف. أعد فتحه قبل رفع الوثيقة.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'تغيّرت الوثيقة ولم تُؤرشف. ستبقى في القائمة؛ حدّثها قبل المحاولة مجدداً.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'ليس لديك صلاحية لأرشفة هذه الوثيقة. ستبقى في القائمة.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'لا يمكن رفع هذا الملف. اختر PDF أو JPG أو PNG صالحاً بحجم لا يتجاوز 10 MB.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه.';
 }

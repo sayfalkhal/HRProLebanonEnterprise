@@ -470,4 +470,48 @@ class AppLocalizationsFr extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'Chevauchement avec le $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'Impossible de charger les documents du personnel. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'Impossible de téléverser le document. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'Impossible de télécharger le document. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'Impossible d’enregistrer le document à l’emplacement choisi. Choisissez un autre emplacement et réessayez.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'Impossible d’archiver le document. Il reste dans la liste ; réessayez lorsque la connexion sera disponible.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'Le document a changé. Actualisez la liste avant de réessayer.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'Le dossier du salarié a changé. Rouvrez-le avant le téléversement.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'Le document a changé et n’a pas été archivé. Il reste dans la liste ; actualisez avant de réessayer.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'Vous n’avez pas le droit d’archiver ce document. Il reste dans la liste.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'Ce fichier ne peut pas être téléversé. Choisissez un PDF, JPG ou PNG valide de 10 Mo maximum.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès.';
 }
