@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:04:00Z",
+  "updatedAt": "2026-12-03T12:06:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
-  "currentBatch": "batch/B009@e2581afa72830c4b718381894dffd4774deae567; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #308 backend implementation and migration were statically reviewed, corrected for timezone-independent date validation, and merged into B009 at e2581af. PR #309 API test sources/runtime grants and PR #310 desktop/source tests remain open for review. Static review flagged that W2 CSV formula protection omits leading LF whitespace; W2 is reviewing a correction with synthetic source coverage. No changes to development or main. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
-  "next": "Resolve W2's newline-prefix CSV safety finding; finish static review of PRs #309/#310 and integrate accepted changes into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "currentBatch": "batch/B009@f92ceae8036c7146fccf7c1d1d457d537c2fb82c; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "F38 backend, desktop catalog/enrollment UI, API and widget test sources, and least-privilege runtime grants are statically reviewed and merged into B009 at f92ceae. Source coverage is written but remains NOT RUN. F38 is code-ready, not functionally accepted. Code readiness is 10/66 (15.2%); functional acceptance remains 0/66. Development and main are unchanged; test gate locked.",
+  "next": "Continue with independent Phase 3 work and the plan’s remaining approved tasks; preserve blockers only for their dependent work. Keep all tests NOT RUN until the owner authorizes the test gate. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "PR #308 merged into B009; final review of PRs #309/#310 underway; no tests.",
-      "updatedAt": "2026-12-03T12:04:00Z"
+      "task": "Reviewed and integrated F38 PRs #308/#309/#310 to B009; source test coverage written, NOT RUN; continuing project work.",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #308 at 00b1923 merged into B009 e2581af; tests/checks NOT RUN.",
-      "updatedAt": "2026-12-03T12:04:00Z"
+      "task": "F38 backend/migration merged in #308; date validation timezone-independent; tests/checks NOT RUN.",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #310 open at b6420bc; manager review requested LF-prefixed formula protection and source assertion; NOT RUN",
-      "updatedAt": "2026-12-03T12:04:00Z"
+      "task": "F38 desktop catalog/enrollment UI and CSV safety widget sources merged in #310; tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
-      "updatedAt": "2026-12-03T12:04:00Z"
+      "task": "F38 synthetic API regression sources and runtime grants merged in #309; tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:06:00Z"
     }
   ],
   "items": [
@@ -301,7 +301,7 @@
       "id": "F38",
       "name": "مزايا الموظفين والتأمين",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F39",
@@ -1752,6 +1752,30 @@
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/303",
       "updatedAt": "2026-12-03T11:09:46Z"
+    },
+    {
+      "id": "P3-W1-F38-BACKEND",
+      "status": "code_ready",
+      "name": "F38 API and additive migration statically reviewed and merged in PR #308; tests NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/308",
+      "updatedAt": "2026-12-03T12:06:00Z"
+    },
+    {
+      "id": "P3-W2-F38-DESKTOP",
+      "status": "code_ready",
+      "name": "F38 catalog/enrollment desktop UI and CSV widget test sources merged in PR #310; tests NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/310",
+      "updatedAt": "2026-12-03T12:06:00Z"
+    },
+    {
+      "id": "P3-W3-F38-API-TESTS",
+      "status": "code_ready",
+      "name": "F38 synthetic API regression sources and minimum runtime grants merged in PR #309; tests NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/309",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "P3-W1-F39-BACKEND-INVENTORY",
@@ -3521,6 +3545,10 @@
     {
       "at": "2026-12-03T12:04:00Z",
       "message": "Static review of W2 PR #310 found its CSV formula-prefix guard does not include leading LF whitespace. W2 was asked to review and add a newline-prefixed formula source assertion if confirmed. PR #308 is merged to B009; #309/#310 remain open. Tests NOT RUN; readiness 9/66; acceptance 0/66; development/main unchanged."
+    },
+    {
+      "at": "2026-12-03T12:06:00Z",
+      "message": "W2 corrected the CSV LF-prefix injection case and added a synthetic saved-file assertion in #310. Manager reviewed/merged PRs #309 (API regression sources/runtime grants) and #310 (desktop implementation/widget sources) into B009@f92ceae. Together with #308, F38 source code and tests are complete and marked code_ready; test runs remain NOT RUN, functional acceptance 0/66. Development/main unchanged."
     }
   ]
 }
