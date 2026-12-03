@@ -87,18 +87,33 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   EmployeeRecord? _selected;
   List<Map<String, dynamic>> _contracts = [];
   List<Map<String, dynamic>> _expiringContracts = [];
+  Map<String, EmployeeBranchCapabilities> _branchCapabilities = {};
   int _noticeDays = 30;
   bool _noticeDaysVisible = false;
   bool _expiryHasMore = false;
-  int? _expiryNextOffset;
+  String? _expiryNextCursor;
   int _expiryRequestGeneration = 0;
   bool _loading = true;
   bool _expiryLoading = false;
   bool _savingExpiryWindow = false;
   bool _canManage = false;
   bool _canReadSensitive = false;
+  bool _expiryAccessConfirmed = false;
+  bool _expiryAccessDenied = false;
   String? _error;
   String? _expiryError;
+
+  bool get _canRequestExpiryAlerts =>
+      _canReadSensitive ||
+      _branchCapabilities.values.any((capabilities) =>
+          capabilities.canReadSensitive);
+
+  bool get _showExpiryAlertCard =>
+      !_expiryAccessDenied &&
+      (_canReadSensitive ||
+          _expiryAccessConfirmed ||
+          _expiryLoading ||
+          (_expiryError != null && _canRequestExpiryAlerts));
 
   bool get _selectedCanReadSensitive =>
       _selected?.canReadSensitive == true;
@@ -117,11 +132,14 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       setState(() {
         _employees = [];
         _selected = null;
+        _branchCapabilities = {};
         _contracts = [];
         _expiringContracts = [];
         _noticeDaysVisible = false;
         _expiryHasMore = false;
-        _expiryNextOffset = null;
+        _expiryNextCursor = null;
+        _expiryAccessConfirmed = false;
+        _expiryAccessDenied = false;
         _expiryError = null;
         _expiryLoading = false;
         _canManage = false;
@@ -143,6 +161,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       if (!mounted) return;
       setState(() {
         _employees = directory.items;
+        _branchCapabilities = directory.branchCapabilities;
         _selected = directory.items.isEmpty ? null : directory.items.first;
         _canManage = directory.canManage;
         _canReadSensitive = directory.canReadSensitive;
@@ -180,11 +199,14 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       setState(() {
         _employees = [];
         _selected = null;
+        _branchCapabilities = {};
         _contracts = [];
         _expiringContracts = [];
         _noticeDaysVisible = false;
         _expiryHasMore = false;
-        _expiryNextOffset = null;
+        _expiryNextCursor = null;
+        _expiryAccessConfirmed = false;
+        _expiryAccessDenied = false;
         _expiryError = null;
         _expiryLoading = false;
         _canManage = false;
@@ -216,6 +238,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       selected ??= directory.items.isEmpty ? null : directory.items.first;
       setState(() {
         _employees = directory.items;
+        _branchCapabilities = directory.branchCapabilities;
         _selected = selected;
         _canManage = directory.canManage;
         _canReadSensitive = directory.canReadSensitive;
@@ -287,13 +310,15 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   Future<void> _loadExpiryAlerts({bool append = false}) async {
     final token = ref.read(sessionProvider);
     if (!mounted) return;
-    if (token == null || !_canReadSensitive) {
+    if (token == null || !_canRequestExpiryAlerts) {
       _expiryRequestGeneration++;
       setState(() {
         _expiringContracts = [];
         _noticeDaysVisible = false;
         _expiryHasMore = false;
-        _expiryNextOffset = null;
+        _expiryNextCursor = null;
+        _expiryAccessConfirmed = false;
+        _expiryAccessDenied = false;
         _expiryError = null;
         _expiryLoading = false;
       });
@@ -304,20 +329,21 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
             _savingExpiryWindow ||
             _expiryLoading ||
             !_expiryHasMore ||
-            _expiryNextOffset == null)) {
+            _expiryNextCursor == null)) {
       return;
     }
     final generation = ++_expiryRequestGeneration;
     const limit = 100;
-    final offset = append ? _expiryNextOffset! : 0;
+    final cursor = append ? _expiryNextCursor! : null;
     setState(() {
       _expiryLoading = true;
       _expiryError = null;
       if (!append) {
+        _expiryAccessDenied = false;
         _expiringContracts = [];
         _noticeDaysVisible = false;
         _expiryHasMore = false;
-        _expiryNextOffset = null;
+        _expiryNextCursor = null;
       }
     });
     try {
@@ -327,7 +353,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
             token,
             widget.company.id,
             limit: limit,
-            offset: offset,
+            cursor: cursor,
           );
       if (!mounted ||
           generation != _expiryRequestGeneration ||
@@ -338,37 +364,55 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
       final hasMore = result['has_more'] as bool;
-      final nextOffset = result['next_offset'] as int?;
-      if (hasMore && (nextOffset == null || nextOffset <= offset)) {
+      final nextCursor = result['next_cursor'];
+      if (nextCursor != null &&
+          (nextCursor is! String || nextCursor.isEmpty)) {
         throw const FormatException('Invalid contract expiry continuation.');
       }
-      final noticeDaysVisible = result['notice_days_visible'] as bool;
+      if (hasMore && (nextCursor == null || nextCursor == cursor)) {
+        throw const FormatException('Invalid contract expiry continuation.');
+      }
+      if (!hasMore && nextCursor != null) {
+        throw const FormatException('Invalid contract expiry continuation.');
+      }
+      final rawNoticeDaysVisible = result['notice_days_visible'];
+      if (rawNoticeDaysVisible is! bool) {
+        throw const FormatException('Invalid visible contract notice window.');
+      }
+      final noticeDaysVisible =
+          _canReadSensitive && rawNoticeDaysVisible;
       final noticeDays = result['notice_days'];
       if (noticeDaysVisible && noticeDays is! int) {
         throw const FormatException('Invalid visible contract notice window.');
       }
       setState(() {
+        _expiryAccessConfirmed = true;
+        _expiryAccessDenied = false;
         _noticeDaysVisible = noticeDaysVisible;
         if (noticeDaysVisible) _noticeDays = noticeDays as int;
         _expiringContracts = append
             ? [..._expiringContracts, ...rows]
             : rows;
         _expiryHasMore = hasMore;
-        _expiryNextOffset = hasMore ? nextOffset : null;
+        _expiryNextCursor = hasMore ? nextCursor as String : null;
       });
-    } catch (_) {
+    } catch (error) {
       if (mounted &&
           generation == _expiryRequestGeneration &&
           token == ref.read(sessionProvider)) {
+        final denied =
+            error is HostError && error.reason == ApiFailure.forbidden;
         setState(() {
-          _expiryError = AppLocalizations.of(
-            context,
-          )!.contractExpiryLoadFailed;
-          if (!append) {
+          _expiryError = AppLocalizations.of(context)!.contractExpiryLoadFailed;
+          if (denied || !append) {
             _expiringContracts = [];
             _noticeDaysVisible = false;
             _expiryHasMore = false;
-            _expiryNextOffset = null;
+            _expiryNextCursor = null;
+          }
+          if (denied) {
+            _expiryAccessConfirmed = false;
+            _expiryAccessDenied = true;
           }
         });
       }
@@ -995,7 +1039,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 16),
-              if (_canReadSensitive)
+              if (_showExpiryAlertCard)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
