@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:16:56Z",
+  "updatedAt": "2026-12-03T05:19:51Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree-transfer contract + Phase 3 F21 pagination closeout",
   "currentBatch": "batch/B008@8db263374b33e098f423b7684dfc051f7969b530",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Review amended F21 test PR #129, integrate reviewed work into B008, and review W1 #100 contract; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:16:56Z"
+      "updatedAt": "2026-12-03T05:19:51Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Define F03 atomic organization-subtree transfer API/transaction contract in #100; contract only, await M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:16:56Z"
+      "updatedAt": "2026-12-03T05:19:51Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "F21 desktop paging PR #128 merged; wait for M approval of W1 #100 contract before F03 UI implementation; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:16:56Z"
+      "task": "F21 desktop paging PR #128 merged; waiting for the W1 #100 F03 API/transaction contract before UI implementation; OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:19:51Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Amend F21 pagination tests PR #129 for duplicate-marker behavior across a page boundary; written tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:16:56Z"
+      "updatedAt": "2026-12-03T05:19:51Z"
     }
   ],
   "items": [
@@ -1643,6 +1643,10 @@
     {
       "at": "2026-12-03T05:16:56Z",
       "message": "دمج المدير PR #128 بعد مراجعة ساكنة إلى batch/B008@8db2633؛ PR #127 للخادم مدمج أيضاً، والاختبارات NOT RUN. أغلق #105 و#126 كتسليمين code-ready. بقي PR #129 مفتوحاً لاستكمال تأكيد duplicate عبر حد الصفحة حسب قرار المالك. كُلّف W1 بعقد F03 فقط في #100، وW2 ينتظر المراجعة، وW3 يستكمل الاختبار المكتوب. L01 أصبح code-ready: 8/66 (12.1%)، القبول الوظيفي 0/66. #103 وحده ينتظر قرار المالك."
+    },
+    {
+      "at": "2026-12-03T05:19:51Z",
+      "message": "أُغلقت #65 بعد دمج PR #71/#75 كتسليم code-ready واختبارات NOT RUN، وأُغلق تدقيق #62 بعد ربط نتائجه. أُغلقت #102 بعد PRs #113/#115 لتسليم T01 redaction code-ready؛ لا اعتماد وظيفي. W2 ينتظر عقد F03، W1 وW3 مستمران. #103 وحده ما زال ينتظر قرار المالك."
     }
   ]
 }
