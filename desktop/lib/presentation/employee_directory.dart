@@ -56,6 +56,116 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   var _query = '';
   var _busy = false;
   final Set<String> _selectedEmployeeIds = {};
+  var _correctionLoading = false;
+  var _correctionLoaded = false;
+  var _correctionInitialRequested = false;
+  List<EmployeeOrganizationLinkCorrectionCandidate> _correctionCandidates = [];
+  String? _correctionNextCursor;
+  Object? _correctionError;
+
+  Future<void> _loadOrganizationLinkCorrections({String? cursor}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    setState(() {
+      _correctionLoading = true;
+      _correctionError = null;
+      if (cursor == null) {
+        _correctionCandidates = [];
+        _correctionNextCursor = null;
+      }
+    });
+    try {
+      final page = await ref
+          .read(hostProvider)
+          .employeeOrganizationLinkCorrections(
+            token,
+            widget.company.id,
+            cursor: cursor,
+          );
+      if (!mounted) return;
+      setState(() {
+        _correctionCandidates = [..._correctionCandidates, ...page.items];
+        _correctionNextCursor = page.nextCursor;
+        _correctionLoaded = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _correctionError = error);
+    } finally {
+      if (mounted) setState(() => _correctionLoading = false);
+    }
+  }
+
+  Future<void> _correctOrganizationLink(
+    EmployeeOrganizationLinkCorrectionCandidate candidate,
+    EmployeeDirectoryResult directory,
+  ) async {
+    if (_busy || !directory.canCorrectOrganizationLink) return;
+    final branch = directory.branches
+        .where((branch) => branch.id == candidate.branchId)
+        .firstOrNull;
+    final branchName = branch == null
+        ? candidate.branchId
+        : '${branch.names[Localizations.localeOf(context).languageCode] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _OrganizationLinkCorrectionDialog(
+        candidate: candidate,
+        branchName: branchName,
+        locale: Localizations.localeOf(context).languageCode,
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(hostProvider)
+          .correctEmployeeOrganizationLink(
+            token,
+            widget.company.id,
+            candidate,
+            newOperationId(),
+            reason.trim(),
+          );
+      if (!mounted) return;
+      ref.invalidate(employeesProvider(widget.company.id));
+      await _loadOrganizationLinkCorrections();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'تم تصحيح رابط الوحدة التنظيمية وتحديث القائمة.',
+              'The organization unit link was corrected and the list refreshed.',
+              'Le lien avec l’unité organisationnelle a été corrigé et la liste actualisée.',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is HostError &&
+              error.reason == ApiFailure.forbidden
+          ? AppLocalizations.of(context)!.accessDenied
+          : error is HostError && error.reason == ApiFailure.conflict
+          ? _t(
+              context,
+              'تغيّرت بيانات الموظف أو لم يعد مؤهلاً. حدّث القائمة وحاول مجدداً.',
+              'The employee changed or is no longer eligible. Refresh the list and try again.',
+              'Le dossier a changé ou n’est plus admissible. Actualisez la liste puis réessayez.',
+            )
+          : AppLocalizations.of(context)!.serverUnavailable;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      await _loadOrganizationLinkCorrections();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _create() async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
@@ -1233,6 +1343,146 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     }
   }
 
+  Widget _organizationLinkCorrectionPanel(
+    EmployeeDirectoryResult directory,
+    String locale,
+  ) {
+    if (!_correctionInitialRequested) {
+      _correctionInitialRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_correctionLoaded && !_correctionLoading) {
+          _loadOrganizationLinkCorrections();
+        }
+      });
+    }
+    final s = AppLocalizations.of(context)!;
+    return Card(
+      key: const ValueKey('employee-organization-link-corrections'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _t(
+                context,
+                'تصحيح روابط الوحدات للموظفين المؤرشفين',
+                'Archived employee unit link corrections',
+                'Correction des liens d’unité des salariés archivés',
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _t(
+                context,
+                'تظهر هنا السجلات المؤهلة فقط. يبقى الموظف مؤرشفاً ومنتهي الخدمة بعد تصحيح الرابط.',
+                'Only eligible records appear here. Employees remain archived and terminated after the link is corrected.',
+                'Seuls les dossiers admissibles sont affichés. Le salarié reste archivé et sorti après la correction du lien.',
+              ),
+            ),
+            if (_correctionLoading && _correctionCandidates.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_correctionError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _correctionError is HostError &&
+                        (_correctionError as HostError).reason ==
+                            ApiFailure.forbidden
+                    ? s.accessDenied
+                    : s.serverUnavailable,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: _correctionLoading
+                      ? null
+                      : () => _loadOrganizationLinkCorrections(),
+                  child: Text(s.retry),
+                ),
+              ),
+            ],
+            if (!_correctionLoading &&
+                _correctionError == null &&
+                _correctionLoaded &&
+                _correctionCandidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _t(
+                    context,
+                    'لا توجد روابط مؤهلة للتصحيح.',
+                    'No eligible links need correction.',
+                    'Aucun lien admissible ne nécessite de correction.',
+                  ),
+                ),
+              ),
+            for (final candidate in _correctionCandidates)
+              Builder(
+                builder: (context) {
+                  final branch = directory.branches
+                      .where((branch) => branch.id == candidate.branchId)
+                      .firstOrNull;
+                  final branchName = branch == null
+                      ? candidate.branchId
+                      : '${branch.names[locale] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${_t(context, 'الرقم الوظيفي', 'Employee number', 'Matricule')} ${candidate.employeeNo}',
+                    ),
+                    subtitle: Text(
+                      '$branchName\n${candidate.organizationUnitName(locale)} · ${candidate.organizationUnitCode}',
+                    ),
+                    isThreeLine: true,
+                    trailing: OutlinedButton(
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                _correctOrganizationLink(candidate, directory),
+                      child: Text(
+                        _t(
+                          context,
+                          'تصحيح الرابط',
+                          'Correct link',
+                          'Corriger le lien',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (_correctionLoading && _correctionCandidates.isNotEmpty)
+              const LinearProgressIndicator(),
+            if (_correctionNextCursor != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _correctionLoading || _busy
+                      ? null
+                      : () => _loadOrganizationLinkCorrections(
+                          cursor: _correctionNextCursor,
+                        ),
+                  icon: const Icon(Icons.expand_more),
+                  label: Text(
+                    _t(
+                      context,
+                      'تحميل المزيد',
+                      'Load more',
+                      'Afficher la suite',
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
@@ -1256,7 +1506,13 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
           ),
           IconButton(
             tooltip: s.refresh,
-            onPressed: () => ref.invalidate(provider),
+            onPressed: () {
+              ref.invalidate(provider);
+              final directory = ref.read(provider).value;
+              if (directory?.canCorrectOrganizationLink == true) {
+                _loadOrganizationLinkCorrections();
+              }
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -1373,6 +1629,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                   ),
                 ),
               ),
+              if (result.value case final data?
+                  when data.canCorrectOrganizationLink)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
+                  sliver: SliverToBoxAdapter(
+                    child: _organizationLinkCorrectionPanel(data, locale),
+                  ),
+                ),
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
                 sliver: result.when(
@@ -2008,6 +2272,127 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _OrganizationLinkCorrectionDialog extends StatefulWidget {
+  const _OrganizationLinkCorrectionDialog({
+    required this.candidate,
+    required this.branchName,
+    required this.locale,
+  });
+
+  final EmployeeOrganizationLinkCorrectionCandidate candidate;
+  final String branchName, locale;
+
+  @override
+  State<_OrganizationLinkCorrectionDialog> createState() =>
+      _OrganizationLinkCorrectionDialogState();
+}
+
+class _OrganizationLinkCorrectionDialogState
+    extends State<_OrganizationLinkCorrectionDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  int get _reasonBytes => utf8.encode(_reason.text.trim()).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = widget.candidate;
+    final reasonValid = _reasonBytes >= 1 && _reasonBytes <= 500;
+    final branchUnit = widget.locale == 'ar'
+        ? 'الفرع'
+        : widget.locale == 'fr'
+        ? 'Succursale'
+        : 'Branch';
+    return AlertDialog(
+      title: Text(
+        _t(
+          context,
+          'تصحيح رابط الوحدة التنظيمية',
+          'Correct organization unit link',
+          'Corriger le lien de l’unité organisationnelle',
+        ),
+      ),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${_t(context, 'الرقم الوظيفي', 'Employee number', 'Matricule')} ${candidate.employeeNo}',
+              ),
+              const SizedBox(height: 4),
+              Text('$branchUnit: ${widget.branchName}'),
+              Text(
+                '${_t(context, 'الوحدة الحالية', 'Current unit', 'Unité actuelle')}: ${candidate.organizationUnitName(widget.locale)} · ${candidate.organizationUnitCode}',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _t(
+                  context,
+                  'سيُمسح رابط الوحدة الحالية فقط. سيبقى الموظف منتهي الخدمة ومؤرشفاً في الشركة والفرع نفسيهما. تبقى بقية بياناته وسجلاته السابقة كما هي، ويُسجّل هذا الإجراء في السجل والتدقيق. هذا الإجراء لا ينقل الموظف.',
+                  'Only the current unit link will be cleared. The employee remains terminated and archived in the same company and branch. Other fields and prior records remain unchanged, and this action is recorded in history and audit. This does not transfer the employee.',
+                  'Seul le lien avec l’unité actuelle sera supprimé. Le salarié reste sorti et archivé dans la même société et la même succursale. Les autres données et les dossiers antérieurs restent inchangés; l’action est inscrite dans l’historique et l’audit. Cette action ne transfère pas le salarié.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reason,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 5,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: _t(
+                    context,
+                    'سبب التصحيح',
+                    'Reason for correction',
+                    'Motif de la correction',
+                  ),
+                  helperText: _t(
+                    context,
+                    'مطلوب؛ من 1 إلى 500 بايت UTF-8 بعد إزالة المسافات الطرفية.',
+                    'Required; 1 to 500 UTF-8 bytes after trimming.',
+                    'Obligatoire; de 1 à 500 octets UTF-8 après suppression des espaces externes.',
+                  ),
+                  errorText: _reasonBytes > 500
+                      ? _t(
+                          context,
+                          'يجب ألا يتجاوز السبب 500 بايت UTF-8.',
+                          'The reason must be no more than 500 UTF-8 bytes.',
+                          'Le motif ne doit pas dépasser 500 octets UTF-8.',
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(_t(context, 'إلغاء', 'Cancel', 'Annuler')),
+        ),
+        FilledButton(
+          onPressed: reasonValid
+              ? () => Navigator.pop(context, _reason.text.trim())
+              : null,
+          child: Text(
+            _t(context, 'تأكيد التصحيح', 'Confirm correction', 'Confirmer la correction'),
+          ),
+        ),
+      ],
     );
   }
 }
