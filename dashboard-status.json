@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T13:14:00Z",
+  "updatedAt": "2026-12-03T13:17:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #318 remains in development at fed677f; main unchanged at a3639873. F27/F38 and F26 validation sources are code-ready; tests NOT RUN. F26 applicability remains in progress. W2 PR #321 received manager static review after the effective-date fix; review result is recorded in a comment because GitHub prevents formal approval of a PR authored under the same owner account. Integration waits for W1 backend and W3 source-test handoffs. W1 is aligning F26 snapshot roster with all same-company employee rows present at close (including suspended/archived) without changing payroll/report populations. Category mapping alone remains awaiting #175. Code readiness 11/66 (16.7%); functional acceptance 0/66; test gate locked.",
+  "summary": "PR #318 remains in development at fed677f; main unchanged at a3639873. F27/F38 and F26 validation sources are code-ready; tests NOT RUN. F26 applicability remains in progress. W2 PR #321 is corrected and manager-statically reviewed; W2 is idle pending integration. W1 implemented the all-employee F26 close roster, event marker, helper and branch-history changes; manager static review requested fail-closed behavior when a marked close lacks an expected holiday row and removal of an unused SQL binding. W3 is completing independent API/widget sources while coordinating snapshot-population assertions. Category mapping alone remains awaiting #175. Code readiness 11/66 (16.7%); functional acceptance 0/66; test gate locked.",
   "next": "Statically review the separate F26 backend, desktop and source-test PRs after handoff; continue approved independent work. Keep category rules paused pending #175, preserve other owner blockers, and leave all tests NOT RUN until the owner authorizes the final gate.",
   "testGate": "locked",
   "phases": [
@@ -46,23 +46,23 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #311 and W3 #320 handoffs; static review of corrected PR #321 recorded; preserve test gate and main boundary.",
-      "updatedAt": "2026-12-03T13:14:00Z"
+      "task": "Review final W1 #311 and W3 #320 handoffs; W2 PR #321 static review passed; keep test gate and main boundary.",
+      "updatedAt": "2026-12-03T13:17:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Complete F26 backend/migration; separate close snapshot roster includes all same-company employee rows at close regardless of lifecycle/archive, without broadening payroll/report processing. Tests NOT RUN.",
-      "updatedAt": "2026-12-03T13:11:00Z"
+      "task": "Resolve final static-review points in F26 snapshots: missing expected holiday row on marked close must fail generically; remove unused branch-history query binding. Tests NOT RUN.",
+      "updatedAt": "2026-12-03T13:15:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "F26 UI PR #321 corrected and manager statically reviewed; awaiting complete backend/test-source slice for integration. Tests NOT RUN.",
+      "status": "idle",
+      "task": "Completed corrected F26 UI PR #321; manager static review recorded; awaiting full-slice integration. Tests NOT RUN.",
       "updatedAt": "2026-12-03T13:10:56Z"
     },
     {
@@ -70,7 +70,7 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Complete F26 API/widget written source cases, including snapshot population/completeness and UI date boundaries; execution NOT RUN.",
+      "task": "Complete F26 written API/widget sources; add hidden-helper, snapshot integrity/population and UI effective-date assertions. Execution NOT RUN.",
       "updatedAt": "2026-12-03T13:12:00Z"
     }
   ],
@@ -1540,10 +1540,10 @@
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
       "status": "in_progress",
-      "name": "Branch/direct-employee applicability implementation in progress; W1 #311 is aligning F26-only snapshot roster with leave-calendar employee visibility; W2 PR #321 statically reviewed; W3 #320 sources in progress; category mapping only awaits #175; tests NOT RUN.",
+      "name": "F26 branch/direct-employee applicability in progress; W1 implemented approved roster/helper/history design and is addressing final snapshot fail-closed review; W2 PR #321 statically reviewed; W3 #320 source tests in progress; category mapping only awaits #175; tests NOT RUN.",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
-      "updatedAt": "2026-12-03T13:14:00Z"
+      "updatedAt": "2026-12-03T13:17:00Z"
     },
     {
       "id": "P3-W1-F29-BACKEND-INVENTORY",
@@ -2440,26 +2440,26 @@
     {
       "id": "P3-W1-F26-APPLICABILITY-IMPLEMENTATION",
       "status": "in_progress",
-      "name": "Implement F26 API/migration and approved consumers; align separate F26 close snapshot roster to all same-company employee rows present at close regardless of status/archive, without changing payroll/report populations. Address approved history/helper/completeness review; tests NOT RUN.",
+      "name": "W1 implemented F26 backend/migration, event version and all-employee close roster. Static review requests generic conflict if a marked close lacks an expected holiday snapshot plus removal of an unused query binding; tests NOT RUN.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
-      "updatedAt": "2026-12-03T13:14:00Z"
+      "updatedAt": "2026-12-03T13:17:00Z"
     },
     {
       "id": "P3-W2-F26-APPLICABILITY-DESKTOP",
       "status": "in_progress",
-      "name": "F26 scoped UI PR #321 corrected and manager statically reviewed; integration awaits W1 backend and W3 written source-test handoffs. Tests NOT RUN.",
+      "name": "PR #321 corrected and manager statically reviewed; worker handoff complete. Integration awaits W1 backend and W3 written source-test handoffs. Tests NOT RUN.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-03T13:14:00Z"
+      "updatedAt": "2026-12-03T13:17:00Z"
     },
     {
       "id": "P3-W3-F26-APPLICABILITY-TEST-SOURCES",
       "status": "in_progress",
-      "name": "F26 synthetic API/widget sources in progress: hidden branch-helper, snapshot completeness/legacy fallback, employee population and UI date boundaries; tests NOT RUN.",
+      "name": "W3 is completing independent F26 API/widget source cases and coordinating exact snapshot population assertions; tests NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-03T13:14:00Z"
+      "updatedAt": "2026-12-03T13:17:00Z"
     },
     {
       "id": "P3-W2-F50-MOBILE-INVENTORY",
@@ -3597,6 +3597,10 @@
     {
       "at": "2026-12-03T13:14:00Z",
       "message": "W2 corrected PR #321 effective-date default/upper bound; manager static review passed and was recorded as a PR comment (formal GitHub approval unavailable because PR is authored by the same owner account). No merge yet pending W1/W3 F26 handoffs. W1 source review found leave-calendar employee queries have no status/archive filter; manager directed a separate complete F26-only snapshot roster without broadening payroll/report processing. Test gate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-03T13:17:00Z",
+      "message": "W2 completed the corrected UI handoff and manager static review passed; W2 is idle. W1 has implemented the approved F26 all-employee close roster, version marker/helper and branch-history handling; manager requested generic conflict for missing expected holidays on marked closes and removal of an unused SQL binding. W3 continues independent source cases. No tests/checks run; test gate locked; main unchanged."
     }
   ]
 }
