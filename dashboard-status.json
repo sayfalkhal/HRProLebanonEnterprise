@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:52:00Z",
+  "updatedAt": "2026-12-03T11:53:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. Static review of W2 catalog form and W3 API fixtures found a contract mismatch: contribution minor units were sent as strings, while the backend requires JSON integers. W2 and W3 are correcting UI serialization and synthetic request fixtures before handoff. W1 PR #308 remains under review with branch-context and revision security fixes. W2 CSV export, catalog/enrollment UI and most widget source coverage are in progress; W3 covers branch-only operations, privacy, replay and lifecycle. No F38 PR is approved or merged. Tests NOT RUN; readiness 9/66 (13.6%); acceptance 0/66; main/development unchanged; gate locked.",
-  "next": "Re-review integer contribution serialization/fixtures alongside W1 #308, W2 #305 and W3 #306 final source handoffs; integrate only reviewed code with written tests into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W2 reports the contribution form now sends validated bounded JSON integers, matching #307; W3 is correcting its API request fixtures. Static review of W1 PR #308 found a plan archive/reactivate defect: status updates increment plan.version, but catalog/_plan currently join snapshots at that same number, so no snapshot row exists and the status transaction rolls back. W1 is decoupling optimistic row version from immutable definition snapshot, with W3 adding route coverage. PR #308 remains open and unapproved; no F38 code merged. Tests NOT RUN; readiness 9/66 (13.6%); acceptance 0/66; main/development unchanged; test gate locked.",
+  "next": "Re-review W1 plan status/snapshot fix and PR #308, W2 #305 form/CSV tests, and W3 #306 API tests/grants; only merge reviewed sources into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review found contribution minor-unit string/integer mismatch in W2 UI and W3 fixtures; fixes requested before handoff; no tests.",
-      "updatedAt": "2026-12-03T11:52:00Z"
+      "task": "Reviewing integer contribution correction and W1 plan status/snapshot defect; W1/W3 rework requested; no tests.",
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #308 updated: locked employee branch context on employee operations and explicit branch context on export; static review pending; NOT RUN",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "task": "Correcting plan status version/snapshot lookup in PR #308; branch-context, revision RLS and trigger fixes remain under review; NOT RUN",
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Correcting plan contribution minor-unit serialization/validation to send integers; safe CSV and catalog UI source tests in progress; NOT RUN",
-      "updatedAt": "2026-12-03T11:52:00Z"
+      "task": "Plan minor units validated and serialized as bounded integers; completing CSV/catalog/widget source coverage; NOT RUN",
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Correcting synthetic API minor-unit fixtures to integer inputs; branch/replay/privacy/catalog route source coverage; NOT RUN",
-      "updatedAt": "2026-12-03T11:52:00Z"
+      "task": "API request fixtures using integer minor units; adding plan archive/reactivate API coverage after W1 snapshot fix; NOT RUN",
+      "updatedAt": "2026-12-03T11:53:00Z"
     }
   ],
   "items": [
@@ -2392,26 +2392,26 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "PR #308 open; locked employee branch context set on employee operations and explicit active branch context on export; latest static review pending; NOT RUN",
+      "name": "PR #308 static review blocker: plan status version increments but plan/snapshot joins assume equal values; W1 decoupling concurrency version from immutable definition snapshot; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "Static review found plan contribution fields serialized as strings; W2 is aligning UI validation/serialization with JSON integer contract; CSV/catalog widget source tests continue; NOT RUN",
+      "name": "Contribution form now validates bounds and serializes JSON integer minor units; CSV/catalog/widget source coverage completing; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:52:00Z"
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "Static review found minor-unit request fixtures use strings; W3 is changing API fixtures to integers; branch/replay/privacy and catalog status source cases continue; NOT RUN",
+      "name": "Correcting minor-unit request fixtures to integers; adding plan archive/reactivate API cases after W1 snapshot fix; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:52:00Z"
+      "updatedAt": "2026-12-03T11:53:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3489,6 +3489,10 @@
     {
       "at": "2026-12-03T11:52:00Z",
       "message": "Manager source review found plan contribution minor-unit fields sent as strings in W2 editor and W3 API request fixtures, contradicting #307 and W1 `_minor` integer parsing. W2 is correcting UI parse/bounds and W3 is changing request fixtures to integers. No tests run, no PR merged, readiness unchanged."
+    },
+    {
+      "at": "2026-12-03T11:53:00Z",
+      "message": "W2 reports contribution minor units now serialize as bounded JSON integers. Static review found plan status changes increment the row version while catalog/_plan still require an equal plan snapshot version, causing status mutations to roll back and plans to disappear from catalog. W1 is correcting snapshot lookup; W3 is adding archive/reactivate coverage. No F38 merge; tests NOT RUN."
     }
   ]
 }
