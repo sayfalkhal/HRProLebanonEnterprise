@@ -46,6 +46,7 @@ final class IdempotentOperations {
     String? scopeEmployee,
     List<String>? scopePermissions,
     List<String>? scopeAnyPermissions,
+    bool setBenefitBranchContext = false,
     Future<List<String>?> Function(Session transaction)? resolveScopeBranches,
     bool requireActiveBranches = false,
     AuthorizationGate? authorizationGate,
@@ -148,6 +149,12 @@ final class IdempotentOperations {
         if (resolved.isEmpty) throw const OperationDenied();
         final branch = resolved.single[0] as String?;
         resolvedScopes = branch == null ? null : [branch.toLowerCase()];
+        if (setBenefitBranchContext) {
+          await transaction.execute(
+            Sql.named("SELECT set_config('hr.benefit_branch_id',@branch,true)"),
+            parameters: {'branch': branch ?? ''},
+          );
+        }
         if (normalizedAnyPermissions != null) {
           final anyAllowed = await transaction.execute(
             Sql.named(resolvedScopes == null

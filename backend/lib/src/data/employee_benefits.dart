@@ -865,6 +865,7 @@ final class EmployeeBenefits {
     scopeEmployee: employee,
     scopePermissions: ['benefit.enroll', 'employee.read_sensitive'],
     scopeAnyPermissions: ['employee.read', 'employee.manage'],
+    setBenefitBranchContext: true,
     canonicalInput: jsonEncode([
       'employee.benefit_enrollment.request',
       employee,
@@ -1126,6 +1127,7 @@ final class EmployeeBenefits {
     scopeEmployee: employee,
     scopePermissions: ['benefit.review', 'employee.read_sensitive'],
     scopeAnyPermissions: ['employee.read', 'employee.manage'],
+    setBenefitBranchContext: true,
     canonicalInput: jsonEncode([
       'employee.benefit_enrollment.status',
       employee,
@@ -1261,6 +1263,7 @@ final class EmployeeBenefits {
     scopeEmployee: employee,
     scopePermissions: ['benefit.review', 'employee.read_sensitive'],
     scopeAnyPermissions: ['employee.read', 'employee.manage'],
+    setBenefitBranchContext: true,
     canonicalInput: jsonEncode([
       'employee.benefit_enrollment.revise',
       employee,
@@ -1627,6 +1630,10 @@ final class EmployeeBenefits {
       );
       if (active.single.first != true) throw const OperationDenied();
     }
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.benefit_branch_id',@branch,true)"),
+      parameters: {'branch': branch ?? ''},
+    );
     final capability = await tx.execute(
       Sql.named(branch == null
           ? '''
@@ -1714,9 +1721,22 @@ final class EmployeeBenefits {
     String employee,
     String permission,
   ) async {
+    final employeeRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (employeeRows.isEmpty) throw const OperationDenied();
     if (!await _employeeAccess(tx, company, employee, permission)) {
       throw const OperationDenied();
     }
+    await tx.execute(
+      Sql.named("SELECT set_config('hr.benefit_branch_id',@branch,true)"),
+      parameters: {'branch': (employeeRows.single.first as String?) ?? ''},
+    );
   }
 
   Future<void> _actor(Session tx, String actor) async {
