@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:27:50Z",
+  "updatedAt": "2026-12-03T03:31:11Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@998d3bbef5d1472fcae906478ef55800cb658086",
-  "summary": "Owner resumed execution. W1 completed the approved L07 #94 implementation and opened static review PR #114 against batch/B008 at 998d3bb (head 38c2e59); tests NOT RUN. Manager review has verified the positional unit branch authorization correction and is reviewing remaining touched files. W3's test-only PR #113 for #102/#77 is merged to B008 at 998d3bb; tests NOT RUN. W2's read-only UI prep #100/#104 is complete and awaits reviewed backend contracts. Code readiness 7/66 (10.6%); functional acceptance 0/66; test gate locked.",
+  "currentBatch": "batch/B008@4d73decfca1c7dce6bbb44d6a095fb4bd0be6618",
+  "summary": "W1's L07 #94 PR #114 was statically reviewed and merged to B008 at 4d73dec; API, auth gates, migration 096 and deployment grants are integrated. Tests remain NOT RUN; W3 is writing the deferred deterministic concurrent-revocation test for #95. W1 has moved to production audit redaction #102/#77 using a new additive migration; test-only PR #113 is already integrated. W2's read-only #100/#104 prep is complete; UI waits on backend contracts. Readiness remains 7/66 (10.6%), acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review PR #114; coordinate W3 #95 concurrency follow-up and W2 backend contracts",
-      "updatedAt": "2026-12-03T03:27:50Z"
+      "task": "Coordinate #95 concurrency test and review W1 #102; prepare backend contracts for W2 #100/#104",
+      "updatedAt": "2026-12-03T03:31:11Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #114 open for manager review: L07 #94 bulk employee API and auth gates",
-      "updatedAt": "2026-12-03T03:27:50Z"
+      "task": "Implement approved company audit redaction #102/#77 in additive migration; #94 merged",
+      "updatedAt": "2026-12-03T03:31:11Z"
     },
     {
       "id": "W2",
@@ -69,9 +69,9 @@
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "PR #113 #102 audit-redaction coverage merged; awaiting next assignment; tests NOT RUN",
-      "updatedAt": "2026-12-03T03:27:50Z"
+      "status": "active",
+      "task": "Write deterministic concurrent scope-revocation coverage for merged #94 under #95; NOT RUN",
+      "updatedAt": "2026-12-03T03:31:11Z"
     }
   ],
   "items": [
@@ -938,7 +938,7 @@
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
       "status": "in_progress",
-      "name": "PR #111 merged; branch/update API coverage written; concurrent-revocation case waits on #94 code review; NOT RUN",
+      "name": "PR #111 coverage merged; W3 writing deferred deterministic concurrent-revocation follow-up; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
@@ -980,7 +980,7 @@
     {
       "id": "P5-T01-AUDIT-REDACTION",
       "status": "in_progress",
-      "name": "W3 writing synthetic redaction/allowlist/isolation coverage for approved #77 option 2; NOT RUN",
+      "name": "PR #113 audit-redaction coverage merged; W1 implementing approved allowlist/default redaction #77 via additive migration; tests NOT RUN",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/102"
     },
@@ -1025,6 +1025,13 @@
       "name": "PR #113 synthetic audit redaction/isolation coverage merged into B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/113"
+    },
+    {
+      "id": "P2-W1-L07-BULK-API",
+      "status": "code_ready",
+      "name": "PR #114 L07 batch API/auth gate/migration 096 merged to B008; API/UI tests written in #111/#112; concurrent revocation test pending; NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/114"
     }
   ],
   "blockers": [
@@ -1498,6 +1505,10 @@
     {
       "at": "2026-12-03T03:27:50Z",
       "message": "أنهى W1 التنفيذ الساكن لـ#94، أعاد الفرع إلى batch/B008@998d3bb، وفتح PR #114 عند الرأس 38c2e59. التعديلات تشمل migration 096 وAPI الدفعي ومنح runtime وترتيب أقفال الكتّاب؛ لا اختبارات أو بناء أو إعداد للاختبار. مراجعة المدير مستمرة. PR #113 بقي مدموجاً كاختبارات مكتوبة فقط."
+    },
+    {
+      "at": "2026-12-03T03:31:11Z",
+      "message": "مراجعة المدير الساكنة لـ#94 اكتملت؛ دُمج PR #114 إلى batch/B008 عند 4d73dec. أُسند إلى W3 اختبار التزامن المؤجل #95 باستخدام أقفال ومزامنة حتمية بلا test hook، وإلى W1 تنفيذ التنقيح المعتمد #102/#77 بإضافة migration جديدة. W2 يبقى منتظراً عقود #100/#104. main وdevelopment بلا تغيير؛ الاختبارات NOT RUN."
     }
   ]
 }
