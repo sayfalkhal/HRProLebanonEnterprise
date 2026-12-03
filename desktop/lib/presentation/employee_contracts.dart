@@ -7,6 +7,7 @@ import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/contract_printouts.dart';
 import '../data/host_client.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'employee_documents.dart';
 import 'employee_contract_templates.dart';
 
@@ -87,12 +88,17 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   List<Map<String, dynamic>> _contracts = [];
   List<Map<String, dynamic>> _expiringContracts = [];
   int _noticeDays = 30;
+  bool _noticeDaysVisible = false;
+  bool _expiryHasMore = false;
+  int? _expiryNextOffset;
+  int _expiryRequestGeneration = 0;
   bool _loading = true;
   bool _expiryLoading = false;
   bool _savingExpiryWindow = false;
   bool _canManage = false;
   bool _canReadSensitive = false;
   String? _error;
+  String? _expiryError;
 
   bool get _selectedCanReadSensitive =>
       _selected?.canReadSensitive == true;
@@ -104,6 +110,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   }
 
   Future<void> _loadEmployees() async {
+    _expiryRequestGeneration++;
     final token = ref.read(sessionProvider);
     if (token == null) {
       if (!mounted) return;
@@ -112,6 +119,11 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         _selected = null;
         _contracts = [];
         _expiringContracts = [];
+        _noticeDaysVisible = false;
+        _expiryHasMore = false;
+        _expiryNextOffset = null;
+        _expiryError = null;
+        _expiryLoading = false;
         _canManage = false;
         _canReadSensitive = false;
         _loading = false;
@@ -122,6 +134,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     setState(() {
       _loading = true;
       _error = null;
+      _expiryLoading = false;
     });
     try {
       final directory = await ref
@@ -159,6 +172,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   }
 
   Future<void> _refreshSelectedEmployee() async {
+    _expiryRequestGeneration++;
     final previous = _selected;
     final token = ref.read(sessionProvider);
     if (token == null) {
@@ -168,12 +182,24 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         _selected = null;
         _contracts = [];
         _expiringContracts = [];
+        _noticeDaysVisible = false;
+        _expiryHasMore = false;
+        _expiryNextOffset = null;
+        _expiryError = null;
+        _expiryLoading = false;
         _canManage = false;
         _canReadSensitive = false;
         _loading = false;
         _error = null;
       });
       return;
+    }
+    if (mounted) {
+      setState(() {
+        _expiryLoading = false;
+        _loading = true;
+        _error = null;
+      });
     }
     try {
       final directory = await ref
@@ -258,30 +284,111 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     }
   }
 
-  Future<void> _loadExpiryAlerts() async {
+  Future<void> _loadExpiryAlerts({bool append = false}) async {
     final token = ref.read(sessionProvider);
-    if (!mounted || token == null || !_canReadSensitive) return;
-    setState(() => _expiryLoading = true);
+    if (!mounted) return;
+    if (token == null || !_canReadSensitive) {
+      _expiryRequestGeneration++;
+      setState(() {
+        _expiringContracts = [];
+        _noticeDaysVisible = false;
+        _expiryHasMore = false;
+        _expiryNextOffset = null;
+        _expiryError = null;
+        _expiryLoading = false;
+      });
+      return;
+    }
+    if (append &&
+        (_loading ||
+            _savingExpiryWindow ||
+            _expiryLoading ||
+            !_expiryHasMore ||
+            _expiryNextOffset == null)) {
+      return;
+    }
+    final generation = ++_expiryRequestGeneration;
+    const limit = 100;
+    final offset = append ? _expiryNextOffset! : 0;
+    setState(() {
+      _expiryLoading = true;
+      _expiryError = null;
+      if (!append) {
+        _expiringContracts = [];
+        _noticeDaysVisible = false;
+        _expiryHasMore = false;
+        _expiryNextOffset = null;
+      }
+    });
     try {
       final result = await ref
           .read(hostProvider)
-          .employeeContractExpiries(token, widget.company.id);
-      if (!mounted) return;
+          .employeeContractExpiries(
+            token,
+            widget.company.id,
+            limit: limit,
+            offset: offset,
+          );
+      if (!mounted ||
+          generation != _expiryRequestGeneration ||
+          token != ref.read(sessionProvider)) {
+        return;
+      }
+      final rows = (result['contracts'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final hasMore = result['has_more'] as bool;
+      final nextOffset = result['next_offset'] as int?;
+      if (hasMore && (nextOffset == null || nextOffset <= offset)) {
+        throw const FormatException('Invalid contract expiry continuation.');
+      }
+      final noticeDaysVisible = result['notice_days_visible'] as bool;
+      final noticeDays = result['notice_days'];
+      if (noticeDaysVisible && noticeDays is! int) {
+        throw const FormatException('Invalid visible contract notice window.');
+      }
       setState(() {
-        _noticeDays = result['notice_days'] as int? ?? 30;
-        _expiringContracts = (result['contracts'] as List? ?? const [])
-            .map((row) => Map<String, dynamic>.from(row as Map))
-            .toList();
+        _noticeDaysVisible = noticeDaysVisible;
+        if (noticeDaysVisible) _noticeDays = noticeDays as int;
+        _expiringContracts = append
+            ? [..._expiringContracts, ...rows]
+            : rows;
+        _expiryHasMore = hasMore;
+        _expiryNextOffset = hasMore ? nextOffset : null;
       });
     } catch (_) {
-      if (mounted) setState(() => _expiringContracts = []);
+      if (mounted &&
+          generation == _expiryRequestGeneration &&
+          token == ref.read(sessionProvider)) {
+        setState(() {
+          _expiryError = AppLocalizations.of(
+            context,
+          )!.contractExpiryLoadFailed;
+          if (!append) {
+            _expiringContracts = [];
+            _noticeDaysVisible = false;
+            _expiryHasMore = false;
+            _expiryNextOffset = null;
+          }
+        });
+      }
     } finally {
-      if (mounted) setState(() => _expiryLoading = false);
+      if (mounted && generation == _expiryRequestGeneration) {
+        setState(() => _expiryLoading = false);
+      }
     }
   }
 
+  Future<void> _loadMoreExpiryAlerts() =>
+      _loadExpiryAlerts(append: true);
+
   Future<void> _editExpiryWindow() async {
-    if (!_canManage || !_canReadSensitive || _savingExpiryWindow) return;
+    if (!_canManage ||
+        !_canReadSensitive ||
+        !_noticeDaysVisible ||
+        _savingExpiryWindow) {
+      return;
+    }
     final days = await showDialog<int>(
       context: context,
       builder: (_) => _ContractExpiryWindowDialog(initialDays: _noticeDays),
@@ -901,16 +1008,20 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                _contractText(
-                                  context,
-                                  'العقود التي تنتهي خلال $_noticeDays يوماً',
-                                  'Contracts ending within $_noticeDays days',
-                                  'Contrats expirant dans $_noticeDays jours',
-                                ),
+                                _noticeDaysVisible
+                                    ? _contractText(
+                                        context,
+                                        'العقود التي تنتهي خلال $_noticeDays يوماً',
+                                        'Contracts ending within $_noticeDays days',
+                                        'Contrats expirant dans $_noticeDays jours',
+                                      )
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.contractExpiryUpcoming,
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
-                            if (_canManage)
+                            if (_canManage && _noticeDaysVisible)
                               IconButton(
                                 tooltip: _contractText(
                                   context,
@@ -926,8 +1037,18 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                           ],
                         ),
                         if (_expiryLoading)
-                          const LinearProgressIndicator()
-                        else if (_expiringContracts.isEmpty)
+                          const LinearProgressIndicator(),
+                        if (_expiryError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              _expiryError!,
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                        if (!_expiryLoading &&
+                            _expiryError == null &&
+                            _expiringContracts.isEmpty)
                           Text(
                             _contractText(
                               context,
@@ -935,45 +1056,61 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                               'No signed fixed-term contracts are within this window.',
                               'Aucun contrat signé à durée déterminée dans ce délai.',
                             ),
-                          )
-                        else
-                          for (final alert in _expiringContracts)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.event_available_outlined,
-                              ),
-                              title: Text(
-                                '${alert['employee_no']} · ${alert['ends_on']}',
-                              ),
-                              subtitle: Text(
-                                _contractText(
-                                  context,
-                                  'متبقي ${alert['days_remaining']} يوم',
-                                  '${alert['days_remaining']} days remaining',
-                                  '${alert['days_remaining']} jours restants',
-                                ),
-                              ),
-                              onTap: () {
-                                final employeeId = alert['employee_id'];
-                                EmployeeRecord? target;
-                                for (final row in _employees) {
-                                  if (row.id == employeeId) {
-                                    target = row;
-                                    break;
-                                  }
-                                }
-                                if (target != null) {
-                                  setState(() {
-                                    _selected = target;
-                                    _contracts = [];
-                                    _error = null;
-                                    _loading = true;
-                                  });
-                                  _loadContracts(target);
-                                }
-                              },
+                          ),
+                        for (final alert in _expiringContracts)
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.event_available_outlined,
                             ),
+                            title: Text(
+                              '${alert['employee_no']} · ${alert['ends_on']}',
+                            ),
+                            subtitle: Text(
+                              _contractText(
+                                context,
+                                'متبقي ${alert['days_remaining']} يوم',
+                                '${alert['days_remaining']} days remaining',
+                                '${alert['days_remaining']} jours restants',
+                              ),
+                            ),
+                            onTap: () {
+                              final employeeId = alert['employee_id'];
+                              EmployeeRecord? target;
+                              for (final row in _employees) {
+                                if (row.id == employeeId) {
+                                  target = row;
+                                  break;
+                                }
+                              }
+                              if (target != null) {
+                                setState(() {
+                                  _selected = target;
+                                  _contracts = [];
+                                  _error = null;
+                                  _loading = true;
+                                });
+                                _loadContracts(target);
+                              }
+                            },
+                          ),
+                        if (_expiryHasMore)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: _loading ||
+                                      _savingExpiryWindow ||
+                                      _expiryLoading
+                                  ? null
+                                  : _loadMoreExpiryAlerts,
+                              icon: const Icon(Icons.expand_more),
+                              label: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.contractExpiryLoadMore,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

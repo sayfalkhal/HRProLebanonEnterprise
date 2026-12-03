@@ -999,6 +999,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read the selected file. Choose it again or check file access.'**
   String get employeeDocumentFileOpenFailed;
+
+  /// No description provided for @contractExpiryUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming contract expiries'**
+  String get contractExpiryUpcoming;
+
+  /// No description provided for @contractExpiryLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get contractExpiryLoadMore;
+
+  /// No description provided for @contractExpiryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load contract expiry alerts. Refresh or try loading more again.'**
+  String get contractExpiryLoadFailed;
 }
 
 class _AppLocalizationsDelegate

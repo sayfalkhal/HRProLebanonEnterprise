@@ -154,5 +154,8 @@
   "employeeDocumentArchiveConflict": "The document changed and was not archived. It remains in the list; refresh before trying again.",
   "employeeDocumentArchiveDenied": "You do not have permission to archive this document. It remains in the list.",
   "employeeDocumentInvalidUpload": "This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.",
-  "employeeDocumentFileOpenFailed": "Could not read the selected file. Choose it again or check file access."
+  "employeeDocumentFileOpenFailed": "Could not read the selected file. Choose it again or check file access.",
+  "contractExpiryUpcoming": "Upcoming contract expiries",
+  "contractExpiryLoadMore": "Load more",
+  "contractExpiryLoadFailed": "Could not load contract expiry alerts. Refresh or try loading more again."
 }
