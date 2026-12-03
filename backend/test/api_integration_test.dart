@@ -3661,7 +3661,12 @@ void main() {
           expect(scheduleReplay.body, schedule.body);
           final scheduleHistory = await call('GET', schedulePath, token: token);
           expect(scheduleHistory.status, 200);
+          expect(scheduleHistory.body.keys.toSet(), {
+            'changes',
+            'next_cursor',
+          });
           expect(scheduleHistory.body['changes'], hasLength(1));
+          expect(scheduleHistory.body['next_cursor'], isNull);
           expect(
             scheduleHistory.body['changes'].single['name'],
             scheduleBody['name'],
@@ -24734,8 +24739,465 @@ void main() {
             employeeIds.removeWhere(localEmployeeIds.contains);
             extraBranchIds.removeWhere(localBranchIds.contains);
           }
+        },
+      );
+      test('work schedule history paginates recurring and one-day records with bound cursors', () async {
+        final login = await call(
+          'POST',
+          '/v1/session',
+          body: {'username': user, 'password': secret},
+        );
+        expect(login.status, 201);
+        var token = login.body['token'] as String;
+        final company = firstId!;
+        final employeePath = '/v1/companies/$company/employees';
+        final prefix = randomBytes(3)
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join()
+            .substring(0, 5);
+        final employeeNos = <String>['F24A$prefix', 'F24B$prefix'];
+        final employees = <String>[];
+        for (var index = 0; index < employeeNos.length; index++) {
+          final created = await call(
+            'POST',
+            employeePath,
+            token: token,
+            body: {
+              'employee_no': employeeNos[index],
+              'hire_date': '2030-01-01',
+              'personal': {
+                'name_ar': 'موظف اصطناعي',
+                'name_en': 'Synthetic schedule cursor employee $index',
+              },
+            },
+            headers: {
+              'x-operation-id':
+                  'f24$prefix-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+            },
+          );
+          expect(created.status, 201, reason: '${created.body}');
+          final employee = created.body['employee']['id'] as String;
+          employees.add(employee);
+          employeeIds.add(employee);
+        }
+        final employee = employees.first;
+        final recurringPath = '$employeePath/$employee/work-schedules';
+        final oneDayPath = '$recurringPath/one-day';
+        final encrypted = await cipher.encrypt(
+          {
+            'name': 'Synthetic pagination fixture',
+            'type': 'fixed',
+            'weekdays': [1, 2, 3, 4, 5],
+            'start_time': '09:00',
+            'end_time': '17:00',
+            'ends_next_day': false,
+            'break_policy': 'unpaid',
+            'grace_minutes': 0,
+            'reason': 'Synthetic history pagination fixture',
+          },
+          company: company,
+          employee: employee,
+        );
+        for (final (kind, idPrefix) in [('recurring', 'f24$prefix'), ('one_day', 'f25$prefix')]) {
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.employee_work_schedule_change(
+                company_id,employee_id,id,effective_from,payload_ciphertext,
+                created_by,override_kind,created_at)
+              SELECT CAST(@company AS uuid),CAST(@employee AS uuid),
+                (@id_prefix||'-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,
+                DATE '2025-01-01'+((n-1)/6)::int,@payload,
+                CAST(@actor AS uuid),@override,
+                TIMESTAMPTZ '2026-01-01 00:00:00+00'
+                  + ((n-1)/3)::int*INTERVAL '1 hour'
+              FROM generate_series(1,105) AS series(n)
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'id_prefix': idPrefix,
+              'payload': encrypted,
+              'actor': id,
+              'override': kind == 'one_day' ? 'work' : null,
+            },
+          );
+        }
 
+        Future<({int status, dynamic body})> page(
+          String path, {
+          int? limit,
+          String? cursor,
+          String? session,
+          String? rawQuery,
+        }) {
+          final query = rawQuery ?? [
+            if (limit != null) 'limit=$limit',
+            if (cursor != null) 'cursor=${Uri.encodeQueryComponent(cursor)}',
+          ].join('&');
+          return call(
+            'GET',
+            query.isEmpty ? path : '$path?$query',
+            token: session ?? token,
+          );
+        }
 
+        Future<List<Map<String, dynamic>>> walk(String path, int limit) async {
+          final output = <Map<String, dynamic>>[];
+          var response = await page(path, limit: limit);
+          expect(response.status, 200, reason: '${response.body}');
+          expect(response.body.keys.toSet(), {'changes', 'next_cursor'});
+          var changes = (response.body['changes'] as List)
+              .cast<Map<String, dynamic>>();
+          expect(changes, hasLength(limit));
+          output.addAll(changes);
+          var cursor = response.body['next_cursor'] as String?;
+          var count = 0;
+          while (cursor != null) {
+            response = await page(path, limit: limit, cursor: cursor);
+            expect(response.status, 200, reason: '${response.body}');
+            expect(response.body.keys.toSet(), {'changes', 'next_cursor'});
+            changes = (response.body['changes'] as List)
+                .cast<Map<String, dynamic>>();
+            output.addAll(changes);
+            cursor = response.body['next_cursor'] as String?;
+            count++;
+            expect(count, lessThan(30));
+          }
+          expect(output, hasLength(105));
+          expect(output.map((row) => row['id']).toSet(), hasLength(105));
+          return output;
+        }
+
+        Future<List<String>> expectedIds(bool oneDay) async {
+          final rows = await owner.execute(
+            Sql.named('''
+              SELECT id::text FROM hr.employee_work_schedule_change
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND (override_kind IS NOT NULL)=@one_day
+                AND id::text LIKE @id_prefix||'%'
+              ORDER BY effective_from DESC,created_at DESC,id DESC
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'one_day': oneDay,
+              'id_prefix': oneDay ? 'f25$prefix-' : 'f24$prefix-',
+            },
+          );
+          return rows.map((row) => row[0] as String).toList();
+        }
+
+        final secondCompany = (await owner.execute(
+          Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+        )).single[0] as String;
+        final secondCompanyRole = 'f24_reader_$prefix';
+        final secondCompanyEmployee = 'f26$prefix-0000-4000-a000-000000000001';
+        final hadSecondCompanyMembership = (await owner.execute(
+          Sql.named('''
+            SELECT EXISTS(SELECT 1 FROM hr.membership
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid))
+          '''),
+          parameters: {'company': secondCompany, 'actor': id},
+        )).single[0] == true;
+        try {
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.company_role(company_id,role_code,title)
+            VALUES(CAST(@company AS uuid),@role,'Synthetic F24 schedule reader')
+          '''),
+          parameters: {'company': secondCompany, 'role': secondCompanyRole},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.role_permission(company_id,role_code,permission)
+            VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+          '''),
+          parameters: {'company': secondCompany, 'role': secondCompanyRole},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.membership(company_id,user_id)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            ON CONFLICT DO NOTHING
+          '''),
+          parameters: {'company': secondCompany, 'actor': id},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+          '''),
+          parameters: {
+            'company': secondCompany,
+            'actor': id,
+            'role': secondCompanyRole,
+          },
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.employee(company_id,id,employee_no,hire_date,status)
+            VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@number,
+              '2030-01-01','active')
+          '''),
+          parameters: {
+            'company': secondCompany,
+            'employee': secondCompanyEmployee,
+            'number': 'F24B$prefix',
+          },
+        );
+
+        for (final (path, oneDay) in [(recurringPath, false), (oneDayPath, true)]) {
+          final defaultPage = await page(path);
+          expect(defaultPage.status, 200);
+          expect(defaultPage.body.keys.toSet(), {'changes', 'next_cursor'});
+          expect((defaultPage.body['changes'] as List), hasLength(100));
+          expect(defaultPage.body['next_cursor'], isA<String>());
+          final all = await walk(path, 7);
+          expect(all.map((row) => row['id']).toList(), await expectedIds(oneDay));
+          for (final row in all) {
+            expect(row['name'], 'Synthetic pagination fixture');
+            expect(row['reason'], 'Synthetic history pagination fixture');
+            expect(jsonEncode(row), isNot(contains('payload_ciphertext')));
+            if (oneDay) {
+              expect(row['override_kind'], 'work');
+            } else {
+              expect(row.containsKey('override_kind'), isFalse);
+            }
+          }
+          final oneRow = await page(path, limit: 1);
+          expect(oneRow.status, 200);
+          expect(oneRow.body['changes'], hasLength(1));
+          expect(oneRow.body['next_cursor'], isA<String>());
+          for (final query in [
+            'limit=0',
+            'limit=101',
+            'limit=abc',
+            'limit=1&limit=1',
+            'offset=0',
+            'total=true',
+            'cursor=x&cursor=y',
+          ]) {
+            final invalid = await page(path, rawQuery: query);
+            expect(invalid.status, 400, reason: query);
+            expect(invalid.body, {'error': 'invalid_schedule_history_query'});
+          }
+          final malformed = await page(path, rawQuery: 'cursor=bad%2A');
+          expect(malformed.status, 400);
+          expect(malformed.body, {'error': 'invalid_schedule_history_query'});
+          final oversized = await page(
+            path,
+            rawQuery: 'cursor=${List<String>.filled(4097, 'A').join()}',
+          );
+          expect(oversized.status, 400);
+          expect(oversized.body, {'error': 'invalid_schedule_history_query'});
+
+          final first = await page(path, limit: 7);
+          final cursor = first.body['next_cursor'] as String;
+          final insertedBeforeCursor = 'f27$prefix-0000-4000-a000-000000000001';
+          final insertedAfterCursor = 'f28$prefix-0000-4000-a000-000000000001';
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.employee_work_schedule_change(
+                company_id,employee_id,id,effective_from,payload_ciphertext,
+                created_by,override_kind,created_at)
+              VALUES
+                (CAST(@company AS uuid),CAST(@employee AS uuid),
+                  CAST(@newer AS uuid),DATE '2030-01-01',@payload,
+                  CAST(@actor AS uuid),@override,TIMESTAMPTZ '2030-01-01 00:00:00+00'),
+                (CAST(@company AS uuid),CAST(@employee AS uuid),
+                  CAST(@older AS uuid),DATE '2020-01-01',@payload,
+                  CAST(@actor AS uuid),@override,TIMESTAMPTZ '2020-01-01 00:00:00+00')
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'newer': insertedBeforeCursor,
+              'older': insertedAfterCursor,
+              'payload': encrypted,
+              'actor': id,
+              'override': oneDay ? 'work' : null,
+            },
+          );
+          final replayedContinuation = await page(path, limit: 7, cursor: cursor);
+          final repeatedContinuation = await page(path, limit: 7, cursor: cursor);
+          expect(replayedContinuation.status, 200);
+          expect(repeatedContinuation.body, replayedContinuation.body);
+          final continuationIds = <String>[];
+          var liveCursor = cursor;
+          var livePages = 0;
+          while (true) {
+            final livePage = await page(path, limit: 7, cursor: liveCursor);
+            expect(livePage.status, 200);
+            final liveRows = (livePage.body['changes'] as List)
+                .cast<Map<String, dynamic>>();
+            continuationIds.addAll(liveRows.map((row) => row['id'] as String));
+            final next = livePage.body['next_cursor'] as String?;
+            if (next == null) break;
+            liveCursor = next;
+            livePages++;
+            expect(livePages, lessThan(30));
+          }
+          expect(continuationIds, contains(insertedAfterCursor));
+          expect(continuationIds, isNot(contains(insertedBeforeCursor)));
+          final tampered = '${cursor.startsWith('A') ? 'B' : 'A'}${cursor.substring(1)}';
+          final invalidCursors = [
+            (cursor: tampered, limit: 7, path: path, session: token),
+            (cursor: cursor, limit: 6, path: path, session: token),
+            (cursor: cursor, limit: 7, path: oneDay ? recurringPath : oneDayPath, session: token),
+            (cursor: cursor, limit: 7, path: path, session: await loginApprover()),
+          ];
+          for (final invalidCursor in invalidCursors) {
+            final rejected = await page(
+              invalidCursor.path,
+              limit: invalidCursor.limit,
+              cursor: invalidCursor.cursor,
+              session: invalidCursor.session,
+            );
+            expect(rejected.status, 400);
+            expect(rejected.body, {'error': 'invalid_schedule_history_query'});
+          }
+          final employeeMismatchPath =
+              '/v1/companies/$company/employees/${employees.last}/work-schedules${oneDay ? '/one-day' : ''}';
+          final employeeMismatch = await page(
+            employeeMismatchPath,
+            limit: 7,
+            cursor: cursor,
+          );
+          expect(employeeMismatch.status, 400);
+          expect(employeeMismatch.body, {'error': 'invalid_schedule_history_query'});
+          final companyMismatch = await page(
+            '/v1/companies/$secondCompany/employees/$secondCompanyEmployee/work-schedules${oneDay ? '/one-day' : ''}',
+            limit: 7,
+            cursor: cursor,
+          );
+          expect(companyMismatch.status, 400);
+          expect(companyMismatch.body, {'error': 'invalid_schedule_history_query'});
+
+          final payload = <String, dynamic>{
+            'v': 1,
+            'actor': id!.toLowerCase(),
+            'company': company.toLowerCase(),
+            'employee': employee.toLowerCase(),
+            'history_kind': oneDay ? 'one_day' : 'recurring',
+            'limit': 7,
+            'effective_from': '2025-01-01',
+            'created_at': '2026-01-01T00:00:00.000Z',
+            'id': first.body['changes'].last['id'],
+            'expires_at': DateTime.now().toUtc()
+                .subtract(const Duration(minutes: 1)).millisecondsSinceEpoch,
+          };
+          final expired = base64Url
+              .encode(await cipher.encrypt(payload, company: company, employee: employee))
+              .replaceAll('=', '');
+          final expiredResponse = await page(path, limit: 7, cursor: expired);
+          expect(expiredResponse.status, 400);
+          expect(expiredResponse.body, {'error': 'invalid_schedule_history_query'});
+
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.read_sensitive'
+            '''),
+            parameters: {'company': company},
+          );
+          try {
+            final deniedContinuation = await page(
+              path,
+              limit: 7,
+              cursor: cursor,
+              session: token,
+            );
+            expect(deniedContinuation.status, 403);
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company},
+            );
+          }
+          final loggedOut = await call(
+            'DELETE',
+            '/v1/session',
+            token: token,
+          );
+          expect(loggedOut.status, 204);
+          final expiredSessionContinuation = await page(
+            path,
+            limit: 7,
+            cursor: cursor,
+            session: token,
+          );
+          expect(expiredSessionContinuation.status, 401);
+          final relogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(relogin.status, 201);
+          token = relogin.body['token'] as String;
+        }
+        } finally {
+        await owner.execute(
+          Sql.named('''
+            DELETE FROM hr.employee_work_schedule_change
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+          '''),
+          parameters: {'company': secondCompany, 'employee': secondCompanyEmployee},
+        );
+        await owner.execute(
+          Sql.named('''
+            DELETE FROM hr.employee
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@employee AS uuid)
+          '''),
+          parameters: {'company': secondCompany, 'employee': secondCompanyEmployee},
+        );
+        await owner.execute(
+          Sql.named('''
+            DELETE FROM hr.user_company_role
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid) AND role_code=@role
+          '''),
+          parameters: {
+            'company': secondCompany,
+            'actor': id,
+            'role': secondCompanyRole,
+          },
+        );
+        await owner.execute(
+          Sql.named('''
+            DELETE FROM hr.role_permission
+            WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+          '''),
+          parameters: {'company': secondCompany, 'role': secondCompanyRole},
+        );
+        await owner.execute(
+          Sql.named('''
+            DELETE FROM hr.company_role
+            WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+          '''),
+          parameters: {'company': secondCompany, 'role': secondCompanyRole},
+        );
+        if (!hadSecondCompanyMembership) {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.membership
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+            '''),
+            parameters: {'company': secondCompany, 'actor': id},
+          );
+        }
+        }
+      });
     },
   );
 }
