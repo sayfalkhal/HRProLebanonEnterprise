@@ -1170,21 +1170,32 @@ final class Attendance {
           AND (CAST(@employee AS uuid) IS NULL OR
             COALESCE(assignment.employee_id,p.employee_id)=CAST(@employee AS uuid))
         ORDER BY p.occurred_at,p.id
-        LIMIT CAST(@limit AS integer) OFFSET CAST(@offset AS integer)
+        LIMIT CAST(@fetch_limit AS integer)
       '''),
       parameters: {
         'company': company,
         'from': from,
         'to': to,
         'employee': employee,
-        'limit': limit + 1,
-        'offset': offset,
+        'fetch_limit': offset + limit + 1,
       },
     );
-    final hasMore = rows.length > limit;
+    final hasMore = rows.length > offset + limit;
     final events = <Map<String, dynamic>>[];
     final seen = <String>{};
-    for (final row in rows.take(limit)) {
+    for (final row in rows.take(offset)) {
+      final meta = await cipher.decrypt(
+        row[7] as List<int>,
+        company: company,
+        employee: 'attendance:${row[0] as String}',
+      );
+      final occurredAt = (row[4] as DateTime).toUtc();
+      seen.add(
+        '${row[1] ?? meta['employee_code'] ?? '?'}:'
+        '${occurredAt.microsecondsSinceEpoch}:${row[5]}',
+      );
+    }
+    for (final row in rows.skip(offset).take(limit)) {
       final id = row[0] as String;
       final meta = await cipher.decrypt(
         row[7] as List<int>,
