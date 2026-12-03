@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:47:00Z",
+  "updatedAt": "2026-12-03T02:50:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
-  "summary": "RESUMED after owner instruction. B008 now includes reviewed PR #108 attendance queue loading/empty states and localized paging UI; tests NOT RUN. W1 is preparing revocation-safe L07 lock design for #94; W2 continues L07 UI #96; W3 is writing L07 tests #95 and starting F21 UI tests #98, all NOT RUN. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review W1's exact concurrent-revocation lock design on #94 before backend edits; statically review #96/#95/#98 handoffs as they arrive. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
+  "summary": "RESUMED after owner instruction. B008@78c8592 includes reviewed PR #108; tests NOT RUN. W1 posted L07 revocation-safe lock design #94; M is reviewing RLS/database-role feasibility before any source edits. W2 implements #96 within the re-based desktop ownership files. W3 writes #95 and #98; all tests NOT RUN. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Resolve #94 lock-helper access under RLS before backend edits; statically review #96/#95/#98 handoffs. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 concurrency-safe design; merged #108 to B008; coordinate #95/#96/#98",
-      "updatedAt": "2026-12-03T02:47:00Z"
+      "task": "Review #94 RLS/database-role lock-helper feasibility; coordinate active #95/#96/#98 work",
+      "updatedAt": "2026-12-03T02:50:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Prepare revocation-safe lock/recheck design before source edits; Issue #94",
-      "updatedAt": "2026-12-03T02:44:00Z"
+      "task": "Clarify #94 lock design permissions under RLS before source edits",
+      "updatedAt": "2026-12-03T02:50:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "L07 desktop UI #96; branch rebased onto B008 78c8592 before edits",
-      "updatedAt": "2026-12-03T02:47:00Z"
+      "task": "Implement L07 desktop UI #96 in assigned files on B008@78c8592",
+      "updatedAt": "2026-12-03T02:50:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write contract-independent L07 tests #95 and F21 UI tests #98; all NOT RUN",
-      "updatedAt": "2026-12-03T02:44:00Z"
+      "task": "Write L07 API tests #95 and F21 UI tests #98; NOT RUN",
+      "updatedAt": "2026-12-03T02:50:00Z"
     }
   ],
   "items": [
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "Option 2 contract semantics reviewed; backend edits await W1 concurrency-safe lock design #94",
+      "name": "Lock design posted; M reviews exact database-role/RLS feasibility before source edits",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -938,14 +938,14 @@
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
       "status": "in_progress",
-      "name": "Writing contract-independent API tests; revocation concurrency cases await reviewed lock design; tests NOT RUN",
+      "name": "Authoring contract-independent API cases; revocation cases await reviewed helper; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
     {
       "id": "P2-W2-L07-BATCH-UI",
       "status": "in_progress",
-      "name": "Wire shape reviewed; branch rebased to B008@78c8592; implementation #96 underway",
+      "name": "Implementing approved L07 desktop flow in assigned UI/HostClient files; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -973,7 +973,7 @@
     {
       "id": "P3-W3-F21-QUEUE-TESTS",
       "status": "in_progress",
-      "name": "Writing widget tests after #108 handoff; tests NOT RUN",
+      "name": "Authoring widget coverage after #108 handoff; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98"
     },
@@ -1436,6 +1436,10 @@
     {
       "at": "2026-12-03T02:47:00Z",
       "message": "تحقق W2 من فرع #96 وأعاد تأسيسه على رأس B008 الحالي 78c8592 قبل بدء تعديلات المصدر؛ لا تعارضات ولا تعديلات مصدر حتى الآن. نطاق الواجهة يبقى منفصلاً عن PR #108 المدموج."
+    },
+    {
+      "at": "2026-12-03T02:50:00Z",
+      "message": "نشر W1 تصميم قفل L07 التفصيلي على #94 دون تعديل المصدر. مراجعة المدير وجدت حاجة لتأكيد صلاحيات القراءة تحت RLS ودور قاعدة البيانات قبل اعتماد التنفيذ؛ العمل backend فقط ينتظر هذا التفصيل. W2 بدأ #96 في الملفات المخصصة وعلى B008 الحالي، وW3 يكتب #95/#98؛ لا اختبارات منفذة."
     }
   ]
 }
