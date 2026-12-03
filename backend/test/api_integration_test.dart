@@ -26308,10 +26308,12 @@ void main() {
           '''),
           parameters: {'company': company, 'holiday': openHoliday},
         );
-        expect(
-          base64Encode(openReviewCiphertext.single[0] as List<int>),
-          isNot(contains(openReason)),
+        final rawReviewCiphertext = utf8.decode(
+          openReviewCiphertext.single[0] as List<int>,
+          allowMalformed: true,
         );
+        expect(rawReviewCiphertext, startsWith('HRP\u0001'));
+        expect(rawReviewCiphertext, isNot(contains(openReason)));
 
         final managerHash = (await owner.execute(
           Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
