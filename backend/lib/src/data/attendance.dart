@@ -1116,12 +1116,14 @@ final class Attendance {
     },
   );
 
-  Future<List<Map<String, dynamic>>> list({
+  Future<Map<String, dynamic>> list({
     required String actor,
     required String company,
     required String from,
     required String to,
     String? employee,
+    int limit = 10000,
+    int offset = 0,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
     if (employee == null) {
@@ -1167,18 +1169,22 @@ final class Attendance {
           AND p.occurred_at < ((CAST(@to AS date)+1)::timestamp AT TIME ZONE 'Asia/Beirut')
           AND (CAST(@employee AS uuid) IS NULL OR
             COALESCE(assignment.employee_id,p.employee_id)=CAST(@employee AS uuid))
-        ORDER BY p.occurred_at,p.id LIMIT 10000
+        ORDER BY p.occurred_at,p.id
+        LIMIT CAST(@limit AS integer) OFFSET CAST(@offset AS integer)
       '''),
       parameters: {
         'company': company,
         'from': from,
         'to': to,
         'employee': employee,
+        'limit': limit + 1,
+        'offset': offset,
       },
     );
+    final hasMore = rows.length > limit;
     final events = <Map<String, dynamic>>[];
     final seen = <String>{};
-    for (final row in rows) {
+    for (final row in rows.take(limit)) {
       final id = row[0] as String;
       final meta = await cipher.decrypt(
         row[7] as List<int>,
@@ -1211,7 +1217,13 @@ final class Attendance {
         'created_at': row[8],
       });
     }
-    return events;
+    return {
+      'events': events,
+      'limit': limit,
+      'offset': offset,
+      'has_more': hasMore,
+      'next_offset': hasMore ? offset + events.length : null,
+    };
   });
 
   Future<Map<String, dynamic>> unmapped({

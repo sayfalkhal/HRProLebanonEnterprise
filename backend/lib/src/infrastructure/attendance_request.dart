@@ -502,24 +502,61 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'punches' &&
           request.method == 'GET') {
-        final query = request.uri.queryParameters;
-        final from = _date(query['from'], 'from');
-        final to = _date(query['to'], 'to');
+        final query = request.uri.queryParametersAll;
+        const allowedQueryParameters = {
+          'from',
+          'to',
+          'employee',
+          'limit',
+          'offset',
+        };
+        if (query.keys.any((key) => !allowedQueryParameters.contains(key))) {
+          throw const FormatException('Unsupported attendance query parameter');
+        }
+        String? queryValue(String name) {
+          final values = query[name];
+          if (values == null) return null;
+          if (values.length != 1) {
+            throw FormatException('Repeated attendance query parameter: $name');
+          }
+          return values.single;
+        }
+
+        final from = _date(queryValue('from'), 'from');
+        final to = _date(queryValue('to'), 'to');
         if (to.compareTo(from) < 0 ||
             DateTime.parse(to).difference(DateTime.parse(from)).inDays > 62) {
           throw const FormatException('Invalid attendance range');
         }
-        final employee = query['employee'];
+        final employee = queryValue('employee');
         if (employee != null) _uuid(employee);
-        jsonReply(request.response, 200, {
-          'events': await attendance.list(
+        final limit = _nonNegativeQueryInteger(
+          queryValue('limit'),
+          'limit',
+          fallback: 10000,
+          minimum: 1,
+          maximum: 10000,
+        );
+        final offset = _nonNegativeQueryInteger(
+          queryValue('offset'),
+          'offset',
+          fallback: 0,
+          minimum: 0,
+          maximum: 100000,
+        );
+        jsonReply(
+          request.response,
+          200,
+          await attendance.list(
             actor: actor,
             company: company,
             from: from,
             to: to,
             employee: employee,
+            limit: limit,
+            offset: offset,
           ),
-        });
+        );
         return true;
       }
       if (segments.length == 1 &&
@@ -911,6 +948,24 @@ final class AttendanceRequest {
     if (value == null) return fallback;
     final parsed = value is String ? int.tryParse(value) : null;
     if (parsed == null || parsed < 1 || parsed > maximum) {
+      throw FormatException('Invalid $name');
+    }
+    return parsed;
+  }
+
+  int _nonNegativeQueryInteger(
+    String? value,
+    String name, {
+    required int fallback,
+    required int minimum,
+    required int maximum,
+  }) {
+    if (value == null) return fallback;
+    if (!RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(value)) {
+      throw FormatException('Invalid $name');
+    }
+    final parsed = int.tryParse(value);
+    if (parsed == null || parsed < minimum || parsed > maximum) {
       throw FormatException('Invalid $name');
     }
     return parsed;
