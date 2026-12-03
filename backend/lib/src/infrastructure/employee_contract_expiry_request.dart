@@ -30,7 +30,7 @@ final class EmployeeContractExpiryRequest {
     }
     try {
       if (request.method == 'GET') {
-        late final ({int limit, int offset}) pagination;
+        late final ({int limit, Map<String, dynamic>? cursor}) pagination;
         try {
           pagination = _pagination(request.uri);
         } on FormatException {
@@ -47,8 +47,9 @@ final class EmployeeContractExpiryRequest {
           await expiries.list(
             actor: actor,
             company: company,
+            sessionDigest: store.sessionDigestForToken(token!),
             limit: pagination.limit,
-            offset: pagination.offset,
+            cursor: pagination.cursor,
           ),
         );
         return true;
@@ -73,6 +74,8 @@ final class EmployeeContractExpiryRequest {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case '42501':
+          jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
         case '23514' || '22023' || '22P02' || '22007':
@@ -84,11 +87,11 @@ final class EmployeeContractExpiryRequest {
     return true;
   }
 
-  ({int limit, int offset}) _pagination(Uri uri) {
-    const defaults = {'limit': 100, 'offset': 0};
-    const maximumOffset = 100000;
+  ({int limit, Map<String, dynamic>? cursor}) _pagination(Uri uri) {
+    const defaults = {'limit': 100};
     final parameters = uri.queryParametersAll;
-    if (parameters.keys.any((key) => !defaults.containsKey(key))) {
+    if (parameters.keys.any((key) =>
+        !defaults.containsKey(key) && key != 'cursor')) {
       throw const FormatException(
         'Unsupported contract expiry query parameter',
       );
@@ -101,19 +104,31 @@ final class EmployeeContractExpiryRequest {
         throw FormatException('Invalid contract expiry $name');
       }
       final value = int.tryParse(values.single);
-      final maximum = name == 'offset' ? maximumOffset : 500;
-      if (value == null || value < 0 || value > maximum) {
+      if (value == null || value < 1 || value > 500) {
         throw FormatException('Invalid contract expiry $name');
       }
       return value;
     }
 
     final limit = read('limit');
-    final offset = read('offset');
-    if (limit < 1 || limit > 500) {
-      throw const FormatException('Invalid contract expiry limit');
+    final cursorValues = parameters['cursor'];
+    if (cursorValues == null) return (limit: limit, cursor: null);
+    if (cursorValues.length != 1 || cursorValues.single.isEmpty ||
+        cursorValues.single.length > 2048 ||
+        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(cursorValues.single)) {
+      throw const FormatException('Invalid contract expiry cursor');
     }
-    return (limit: limit, offset: offset);
+    try {
+      final decoded = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(cursorValues.single))),
+      );
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Invalid contract expiry cursor');
+      }
+      return (limit: limit, cursor: decoded);
+    } on FormatException {
+      throw const FormatException('Invalid contract expiry cursor');
+    }
   }
 
   Future<Map<String, dynamic>> _body(HttpRequest request) async {

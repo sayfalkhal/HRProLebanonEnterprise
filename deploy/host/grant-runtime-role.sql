@@ -7,6 +7,7 @@ GRANT EXECUTE ON FUNCTION hr.l07_lock_authz_scope(uuid,uuid[],text),
   hr.l07_preflight_employee_batch(uuid,uuid,bytea,text,uuid[],uuid[],uuid[]) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.delete_payroll_employee_calculation(uuid,uuid,uuid[]) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.write_company(text,uuid,integer,uuid,jsonb) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.contract_expiry_alert_page(uuid,bytea,integer,jsonb) TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE(revoked_at) ON hr.session TO hrpro_api;
 GRANT INSERT ON hr.audit_event TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE(response) ON hr.operation_receipt TO hrpro_api;
