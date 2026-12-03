@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:57:00Z",
+  "updatedAt": "2026-12-03T10:00:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
-  "currentBatch": "batch/B009@7c6df614b376406dc53b383bdc313f80759908f9; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Test-only PRs #260 (L02), #261 (L04), #267 (L05) and #270 (L01) plus migration PR #268 (L04 history policy) are manager-reviewed and merged to B009@7c6df61. Tests remain NOT RUN. W1 writes L04 RLS regression tests #269; W2 inventories L06 desktop; W3 inventories L06 QA/test sources. Owner retention #103, legal-policy #203, and F49/F50 scope #246/#248 remain open. Development/main unchanged; code readiness 9/66, functional acceptance 0.",
-  "next": "Review W1 L04 RLS test-source PR and W2/W3 L06 inventories; continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
+  "currentBatch": "batch/B009@a7013ed927698678152db86d9426f1c36e318db5; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "PRs #260/#261/#267/#268/#270/#272 were reviewed and merged into B009@a7013ed; they add NOT RUN test sources and additive migration 101 for L04 document-history event scope. Security review #264 closed as a latent defense-in-depth gap, not a confirmed external exploit. W1/W2/W3 now work on parallel L06 backend/UI/QA inventories (#271 UI; other findings pending). Owner decisions #103/#181/#195/#203/#234/#238/#242/#246/#248 remain open. Main/development unchanged; code readiness 9/66, functional acceptance 0.",
+  "next": "Review W1/W2/W3 L06 inventories and continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L04 RLS tests #269 and W2/W3 L06 UI/QA inventories",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "task": "Review W1/W2/W3 L06 backend/UI/QA inventories; keep main/development unchanged pending integration policy",
+      "updatedAt": "2026-12-03T10:00:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Write L04 document-history authorization regression sources #269; no execution",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "task": "Read-only L06 disciplinary-record backend inventory; findings issue pending",
+      "updatedAt": "2026-12-03T10:00:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "task": "Read-only L06 disciplinary-record desktop inventory #271",
+      "updatedAt": "2026-12-03T10:00:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "updatedAt": "2026-12-03T10:00:00Z"
     }
   ],
   "items": [
@@ -2047,11 +2047,11 @@
     },
     {
       "id": "P2-W1-L04-HISTORY-SECURITY-REVIEW",
-      "status": "in_progress",
-      "name": "Migration 101 merged to B009; regression source task #269 in progress; latent defense-in-depth gap, not confirmed exploit",
+      "status": "done",
+      "name": "L04 latent history-integrity gap hardened by migration 101 and source regression PR #272; no external exploit confirmed",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/264",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "updatedAt": "2026-12-03T10:00:00Z"
     },
     {
       "id": "P2-W2-L05-TEST-SOURCES",
@@ -2063,25 +2063,33 @@
     },
     {
       "id": "P2-W1-L04-HISTORY-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write sensitive-read download/history and RLS denial regression sources only; no execution",
+      "status": "done",
+      "name": "Sensitive-only download history and RLS denial source tests merged in PR #272; NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/269",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/272",
+      "updatedAt": "2026-12-03T10:00:00Z"
     },
     {
       "id": "P2-W2-L06-DESKTOP-INVENTORY",
       "status": "in_progress",
-      "name": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
+      "name": "Read-only L06 disciplinary-record desktop inventory #271",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "updatedAt": "2026-12-03T10:00:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/271"
     },
     {
       "id": "P2-W3-L06-QA-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
       "worker": "W3",
-      "updatedAt": "2026-12-03T09:57:00Z"
+      "updatedAt": "2026-12-03T10:00:00Z"
+    },
+    {
+      "id": "P2-W1-L06-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L06 disciplinary-record backend inventory; findings issue pending",
+      "worker": "W1",
+      "updatedAt": "2026-12-03T10:00:00Z"
     }
   ],
   "blockers": [
@@ -3002,6 +3010,10 @@
     {
       "at": "2026-12-03T09:57:00Z",
       "message": "Reviewed/merged PR #270 L01 widget test sources into B009@7c6df61; tests NOT RUN. W3 starts L06 QA-source inventory alongside W2 L06 UI. W1 continues L04 RLS regression test source #269."
+    },
+    {
+      "at": "2026-12-03T10:00:00Z",
+      "message": "Merged PR #272 L04 RLS regression sources into B009@a7013ed; migration 101 PR #268 was already integrated. Closed security review #264 as latent defense-in-depth gap, not a confirmed external exploit. W1/W2/W3 now run parallel read-only L06 backend/UI/QA inventories."
     }
   ]
 }
