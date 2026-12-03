@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:28:45Z",
+  "updatedAt": "2026-12-03T07:34:23Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F24: schedule history pagination contract, read-only editor fix, and widget coverage",
-  "currentBatch": "development@253072a491b691f36a420a7404174dd818388f73 (B008@d0ad39cc7524c6c4ca84e7d221778e258f914c87)",
-  "summary": "F03 correction and F06 regression sources are integrated in development@253072a, with tests NOT RUN. Phase 3 F24 inventory found a silent 100-row schedule-history cap and read-only editor controls that remain locally editable; independent contract/UI/widget tasks #153/#154/#155 are active. F23 cross-period boundary #144 and T01 operator authorization #148 await owner decisions. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
-  "next": "Review W1’s F24 history-pagination contract before backend implementation; statically review W2/W3 read-only-editor changes. Add contract-independent F24 API coverage after file handoff. Revisit #144/#148 on owner reply. No test execution or main merge.",
+  "currentSubphase": "Phase 3 F23 cross-period backend implementation #159; F24 schedule history/UI follow-ups; F25 desktop inventory",
+  "currentBatch": "batch/B008@d216e5dc4d146d91c856ee67205e7c8b3ed06815; development@253072a491b691f36a420a7404174dd818388f73",
+  "summary": "F03 correction and F06 regression test sources are integrated in development@253072a, still NOT RUN. Owner approved F23 cross-period protection (#144) and T01 local Windows maintenance operator (#148). W1 implements F23 backend #159; W2 has F24 editor PR #158 in B008 and audits F25 #162; W3 writes F24 widget/API test source #155/#157 (NOT RUN). Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
+  "next": "Review W1 F23 transaction/period guards and W3 F24 test PRs; integrate reviewed F24 UI+tests and F23 backend+tests into development. W1 then returns to F24 history pagination #156 and T01 contract refinement #161. Keep main unchanged and tests NOT RUN.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F24 history-pagination contract #153 and UI/test handoffs #154/#155; track owner decisions #144/#148",
-      "updatedAt": "2026-12-03T07:28:45Z"
+      "task": "Apply owner approvals #144/#148; review F23 implementation and F24 PRs; track F25 inventory #162",
+      "updatedAt": "2026-12-03T07:34:23Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Draft F24 schedule-history keyset-pagination contract for M review in #153; no code/checks",
-      "updatedAt": "2026-12-03T07:28:45Z"
+      "task": "Implement owner-approved F23 cross-period period-close guard in #159; attendance.dart only, no tests/checks",
+      "updatedAt": "2026-12-03T07:34:23Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F24 read-only schedule editor affordance fix in #154; production file only, no checks",
-      "updatedAt": "2026-12-03T07:28:45Z"
+      "task": "Read-only F25 shift request/assignment desktop inventory in #162",
+      "updatedAt": "2026-12-03T07:34:23Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F24 read-only schedule editor widget-test source in #155; NOT RUN",
-      "updatedAt": "2026-12-03T07:28:45Z"
+      "task": "F24 read-only schedule widget tests #155 and schedule history API test source #157; NOT RUN",
+      "updatedAt": "2026-12-03T07:34:23Z"
     }
   ],
   "items": [
@@ -1245,10 +1245,10 @@
     },
     {
       "id": "P3-W1-F23-CROSS-PERIOD-CLOSE-BOUNDARY",
-      "status": "blocked",
-      "name": "Cross-period correction close/decision boundary awaits owner decision #144; only this backend slice is blocked",
+      "status": "in_progress",
+      "name": "Owner approved option 1 in #144; W1 implements raw/current-effective/proposed period protection under shared company lock",
       "worker": "M/W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/144"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/159"
     },
     {
       "id": "P5-W1-T01-KEY-LIFECYCLE-DESIGN",
@@ -1259,8 +1259,8 @@
     },
     {
       "id": "P5-W1-T01-AUTHORIZATION",
-      "status": "blocked",
-      "name": "Installation-level rotation operator and audit boundary awaits owner decision #148; no source changes",
+      "status": "in_progress",
+      "name": "Owner approved local interactive Windows admin boundary in #148; precise reauthentication contract refinement #161 before implementation",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/148"
     },
@@ -1287,17 +1287,17 @@
     },
     {
       "id": "P3-W1-F24-HISTORY-CONTRACT",
-      "status": "in_progress",
-      "name": "Design backward-compatible bounded schedule-history keyset pagination for M review; no edits",
+      "status": "done",
+      "name": "Keyset pagination contract approved by M in #153; implementation queued in #156",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/153"
     },
     {
       "id": "P3-W2-F24-READONLY-EDITOR",
-      "status": "in_progress",
-      "name": "Gate all schedule-editor mutation affordances when canManage is false; no tests in production PR",
+      "status": "code_ready",
+      "name": "PR #158 statically reviewed and merged to B008@d216e5d; widget coverage pending, NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/154"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/158"
     },
     {
       "id": "P3-W3-F24-READONLY-EDITOR-TESTS",
@@ -1305,14 +1305,38 @@
       "name": "Write synthetic widget regression for read-only schedule editor affordances; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/155"
+    },
+    {
+      "id": "P3-W1-F24-HISTORY-IMPLEMENTATION",
+      "status": "ready",
+      "name": "Approved design; implementation ready after W1 completes higher-priority F23 boundary #159",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/156"
+    },
+    {
+      "id": "P3-W3-F23-CROSS-PERIOD-TESTS",
+      "status": "ready",
+      "name": "Owner-approved F23 cross-period API test source queued after W3 releases api_integration_test.dart from #157",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/160"
+    },
+    {
+      "id": "P5-W1-T01-AUTHZ-DESIGN-REFINEMENT",
+      "status": "ready",
+      "name": "Owner decision #148 applied; detailed fresh Windows identity check/local command contract in #161, M review before implementation",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/161"
+    },
+    {
+      "id": "P3-W2-F25-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only shift-request/assignment desktop inventory; no edits/checks",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/162"
     }
   ],
   "blockers": [
-    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "F23 cross-period attendance correction close/decision boundary awaits owner decision #144; only that backend slice and dependencies are paused.",
-    "T01 key lifecycle begin/resume/rollback authorization principal and audit boundary awaits owner decision #148; no T01 operation-surface implementation or real rotation is authorized.",
-    "F23 cross-period attendance correction close/decision boundary awaits owner decision #144; only that backend slice and dependencies are paused.",
-    "T01 key lifecycle begin/resume/rollback authorization principal and audit boundary awaits owner decision #148; no T01 operation-surface implementation or real rotation is authorized."
+    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues."
   ],
   "events": [
     {
@@ -1986,6 +2010,10 @@
     {
       "at": "2026-12-03T07:28:45Z",
       "message": "Reviewed F24 inventories #150/#151/#152. W1 found employee schedule history silently limited to 100; opened design-only contract #153. W2 found local mutation affordances still active in read-only schedule-editor mode; assigned production-only fix #154 and W3 widget-test source #155 with disjoint files. Closed inventory issues after handoff. No source edits/checks/tests. Code readiness 9/66, acceptance 0/66; test gate locked."
+    },
+    {
+      "at": "2026-12-03T07:34:23Z",
+      "message": "Owner decisions #144 and #148 arrived and were applied: F23 cross-period corrections remain allowed in open periods while blocking close of original/current-effective/proposed periods under lockAttendanceCompany; T01 uses only interactive local Windows administrator, no remote/unattended operation, with fresh identity verification to be concretized before implementation. W1 assigned F23 backend #159 and later F24 history #156/T01 contract #161. W3 F23 test task #160 is queued until #157 releases the shared API integration test file. PR #158 F24 read-only editor affordances statically reviewed and merged to B008@d216e5d; W2 starts independent F25 inventory #162. No tests/checks. Code readiness 9/66, acceptance 0/66; test gate locked."
     }
   ]
 }
