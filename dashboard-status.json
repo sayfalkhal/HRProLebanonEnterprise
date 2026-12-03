@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:11:02Z",
+  "updatedAt": "2026-12-03T11:13:18Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution resumed after the owner lifted the rate-limit pause. PR #304 (F39 self-approval test source) and PR #302 guard are merged into B009@8db07bb; tests remain NOT RUN. Owner decisions #207 (F38) and #209 (F39) are applied. F38 contract #303 is approved; W1 #307 backend, W2 #305 desktop, and W3 #306 API-test sources are active. Code readiness remains 9/66 (13.6%); functional acceptance 0/66. Main/development unchanged. L06 PDF field-extraction strategy awaits owner choice in #283; F39 full-paid-run proof awaits #300; T01 passwordless/recovery scope awaits #290. Test gate locked. Model status for M/W1/W2/W3: OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121.",
+  "summary": "Execution resumed after the owner lifted the rate-limit pause. PR #304 (F39 self-approval test source) and PR #302 guard are merged into B009@8db07bb; tests remain NOT RUN. Owner decisions #207 (F38) and #209 (F39) are applied. F38 contract #303 is approved; W1 #307 backend, W2 #305 desktop, and W3 #306 API-test sources and runtime grants are active; W1 confirmed the approved pending→active and active→ended transitions. Code readiness remains 9/66 (13.6%); functional acceptance 0/66. Main/development unchanged. L06 PDF field-extraction strategy awaits owner choice in #283; F39 full-paid-run proof awaits #300; T01 passwordless/recovery scope awaits #290. Test gate locked. Model status for M/W1/W2/W3: OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121.",
   "next": "Review F38 implementation and API test handoffs #307/#305/#306 as reports arrive; keep main/development unchanged. Resolve only affected blockers: L06 parser strategy #283, F39 payment proof #300, T01 scope #290. Continue independent phase work; no test execution.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F38 benefits catalog/enrollment backend #307; migration 102 reserved; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "task": "F38 benefits catalog/enrollment backend #307; migration 102 reserved; API shapes confirmed; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:13:18Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 benefits desktop client/UI and widget-test sources #305; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "task": "F38 benefits desktop client/UI and widget-test sources #305; isolated branch active; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:13:18Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 backend API regression test sources #306; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "task": "F38 API regression sources and least-privilege runtime grants #306; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
+      "updatedAt": "2026-12-03T11:13:18Z"
     }
   ],
   "items": [
@@ -2392,10 +2392,10 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "Implement F38 benefits catalog/enrollment backend; additive migration 102; tests NOT RUN",
+      "name": "Implement F38 benefits catalog/enrollment backend; additive migration 102; API contract confirmation posted; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "updatedAt": "2026-12-03T11:13:18Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
@@ -2403,15 +2403,15 @@
       "name": "Implement F38 benefits desktop client/UI/localization and widget-test sources; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "updatedAt": "2026-12-03T11:13:18Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "Write F38 backend API regression test sources after W1 confirms shapes; NOT RUN",
+      "name": "Write F38 backend API regression sources and add scoped runtime grants after W1 signature confirmation; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "updatedAt": "2026-12-03T11:13:18Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -2428,6 +2428,14 @@
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/290",
       "updatedAt": "2026-12-03T11:11:02Z"
+    },
+    {
+      "id": "P3-W3-F38-RUNTIME-GRANTS",
+      "status": "in_progress",
+      "name": "Add least-privilege runtime grants for F38 schema/API after W1 confirms signatures; no checks",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
+      "updatedAt": "2026-12-03T11:13:18Z"
     }
   ],
   "blockers": [
@@ -3421,6 +3429,10 @@
     {
       "at": "2026-12-03T11:11:02Z",
       "message": "Resumed after owner lifted the rate-limit pause. M reviewed/merged PR #304 into batch/B009@8db07bb; tests NOT RUN. Applied owner decisions #207/#209. Approved F38 contract #303 and started W1 #307 backend, W2 #305 desktop, W3 #306 test-source work. L06 parser/seam decision #283 awaits owner. Main/development unchanged; test gate locked."
+    },
+    {
+      "at": "2026-12-03T11:13:18Z",
+      "message": "W1 finalized the F38 request/response and transition contract on #307; manager narrowed status transitions to pending→active and active→ended. W3 owns only API tests plus deploy/host/grant-runtime-role.sql for least-privilege runtime grants after W1 signatures stabilize. W2 was directed to its assigned isolated branch. No tests run."
     }
   ]
 }
