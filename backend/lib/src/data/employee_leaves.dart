@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
 import '../security/field_cipher.dart';
+import 'schedule_timeline.dart';
 
 final class EmployeeLeaves {
   EmployeeLeaves(this.pool, this.cipher)
@@ -228,6 +229,49 @@ final class EmployeeLeaves {
       '''),
       parameters: {'company': company, 'starts': startsOn, 'ends': endsOn},
     );
+    final eventEmployeeIds = events
+        .map((row) => row[1] as String)
+        .toSet()
+        .toList(growable: false);
+    final holidayApplicabilityByEmployee = <Map<String, dynamic>>[];
+    if (eventEmployeeIds.isNotEmpty && holidayRows.isNotEmpty) {
+      final decisionsByEmployee = await readScheduleHolidaysByEmployee(
+        tx,
+        company: company,
+        employees: eventEmployeeIds,
+        from: startsOn,
+        to: endsOn,
+      );
+      final visibleHolidayIds = {
+        for (final row in holidayRows) row[0] as String,
+      };
+      for (final employee in eventEmployeeIds) {
+        final employeeDecisions = decisionsByEmployee[employee] ?? const {};
+        for (final dateEntry in employeeDecisions.entries) {
+          for (final holiday in dateEntry.value.values) {
+            if (holiday is! Map<String, dynamic> ||
+                !visibleHolidayIds.contains(holiday['id'])) {
+              continue;
+            }
+            holidayApplicabilityByEmployee.add({
+              'employee_id': employee,
+              'holiday_id': holiday['id'],
+              'holiday_on': dateEntry.key,
+              'holiday_scope': holiday['holiday_scope'],
+              'base_applicability': holiday['base_applicability_status'],
+              'applicability': holiday['applicability_status'],
+              'applicability_source': holiday['applicability_source'],
+              'rule_id': holiday['applicability_rule_id'],
+              'rule_effective_from':
+                  holiday['applicability_effective_from'],
+              'branch_id_at_snapshot':
+                  holiday['holiday_branch_id_snapshot'],
+              'work_required': holiday['work_required'],
+            });
+          }
+        }
+      }
+    }
     return {
       'days': [
         for (final row in dailyCounts)
@@ -262,6 +306,7 @@ final class EmployeeLeaves {
                 : row[8] ?? 'review_required',
           },
       ],
+      'holiday_applicability_by_employee': holidayApplicabilityByEmployee,
       'page': boundedPage,
       'page_size': pageSize,
       'total': total,

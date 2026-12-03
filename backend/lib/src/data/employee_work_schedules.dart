@@ -89,9 +89,10 @@ final class EmployeeWorkSchedules {
         from: scheduleDateKey(adjacentFrom),
         to: scheduleDateKey(adjacentTo),
       );
-      final holidays = await readScheduleHolidays(
+      final holidaysByEmployee = await readScheduleHolidaysByEmployee(
         tx,
         company: company,
+        employees: [for (final row in rows) row[0] as String],
         from: scheduleDateKey(adjacentFrom),
         to: scheduleDateKey(adjacentTo),
       );
@@ -106,6 +107,8 @@ final class EmployeeWorkSchedules {
       final entries = <Map<String, dynamic>>[];
       for (final row in rows) {
         final employee = row[0] as String;
+        final holidays =
+            holidaysByEmployee[employee] ?? <String, Map<String, dynamic>>{};
         final hireDate = row[2] as String;
         final timeline = timelines[employee]!;
         final conflicts = <String, List<String>>{};
@@ -196,6 +199,11 @@ final class EmployeeWorkSchedules {
     Map<String, dynamic>? holiday,
   ) {
     if (date.compareTo(hireDate) < 0) return {'status': 'no_schedule'};
+    final companyHoliday = holiday?['company_holiday'];
+    if (companyHoliday is Map &&
+        companyHoliday['applicability_status'] == 'not_applicable') {
+      holiday = Map<String, dynamic>.from(holiday!)..remove('company_holiday');
+    }
     holiday = applicableHolidayOnDate(holiday);
     final workday = isScheduledWorkday(schedule, weekday);
     final holidayWork = holidayRequiresWork(schedule, holiday);
