@@ -60,8 +60,8 @@ void main() {
     var approvedLegalDeductionImported = false;
     var calculationDone = false;
     var recalculationDone = false;
-    var correctionRequested = false;
-    var correctionApproved = false;
+    final corrections = <Map<String, dynamic>>[];
+    var failFirstCorrectionDecision = true;
     var correctiveRunCreated = false;
     var runStatus = 'draft';
     final transitions = <Map<String, dynamic>>[];
@@ -383,25 +383,7 @@ void main() {
                   : [],
               'issues': [],
               'transitions': transitions,
-              'corrections': correctionRequested
-                  ? [
-                      {
-                        'id': 'synthetic-correction-id',
-                        'requested_by': 'synthetic-user-id',
-                        'status': correctionApproved ? 'approved' : 'pending',
-                        'decided_by': correctionApproved
-                            ? 'synthetic-approver-id'
-                            : null,
-                        'decided_at': correctionApproved
-                            ? '2026-12-01T12:05:00Z'
-                            : null,
-                        'corrective_run_id': correctionApproved
-                            ? 'synthetic-corrective-run-id'
-                            : null,
-                        'reason': 'Synthetic reason to correct locked payroll',
-                      },
-                    ]
-                  : [],
+              'corrections': corrections,
               'attendance': attendanceImported
                   ? [
                       {
@@ -639,32 +621,53 @@ void main() {
         expect(request.headers['x-operation-id'], isNotEmpty);
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['reason'], 'Synthetic reason to correct locked payroll');
-        correctionRequested = true;
+        final correction = <String, dynamic>{
+          'id': 'synthetic-correction-${corrections.length + 1}',
+          'run_id': 'synthetic-run-id',
+          'requested_by': 'synthetic-user-id',
+          'status': 'pending',
+          'decided_by': null,
+          'decided_at': null,
+          'corrective_run_id': null,
+          'reason': body['reason'],
+        };
+        corrections.add(correction);
         return http.Response(
-          jsonEncode({
-            'correction': {
-              'id': 'synthetic-correction-id',
-              'run_id': 'synthetic-run-id',
-              'status': 'pending',
-            },
-          }),
+          jsonEncode({'correction': correction}),
           201,
         );
       }
       if (request.url.path.endsWith('/decision') && request.method == 'POST') {
         expect(request.headers['x-operation-id'], isNotEmpty);
-        expect(jsonDecode(request.body)['decision'], 'approved');
-        correctionApproved = true;
-        correctiveRunCreated = true;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final correctionId = request.url.path.split('/').lastWhere(
+          (segment) => segment.startsWith('synthetic-correction-'),
+        );
+        expect(
+          ['approved', 'rejected'],
+          contains(body['decision']),
+        );
+        if (body['decision'] == 'rejected' &&
+            failFirstCorrectionDecision) {
+          failFirstCorrectionDecision = false;
+          return http.Response(
+            jsonEncode({'error': 'synthetic-private-decision-detail'}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final correction = corrections.singleWhere(
+          (item) => item['id'] == correctionId,
+        );
+        correction['status'] = body['decision'];
+        correction['decided_by'] = 'synthetic-approver-id';
+        correction['decided_at'] = '2026-12-01T12:05:00Z';
+        if (body['decision'] == 'approved') {
+          correction['corrective_run_id'] = 'synthetic-corrective-run-id';
+          correctiveRunCreated = true;
+        }
         return http.Response(
-          jsonEncode({
-            'correction': {
-              'id': 'synthetic-correction-id',
-              'run_id': 'synthetic-run-id',
-              'status': 'approved',
-              'corrective_run_id': 'synthetic-corrective-run-id',
-            },
-          }),
+          jsonEncode({'correction': correction}),
           200,
         );
       }
@@ -1262,20 +1265,81 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('payroll-correction-submit')));
     await tester.pumpAndSettle();
-    expect(correctionRequested, isTrue);
+    expect(corrections, hasLength(1));
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+      findsNothing,
+    );
     expect(
       find.byKey(
-        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+        const ValueKey('payroll-correction-request-synthetic-run-id'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byKey(
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
       ),
       findsOneWidget,
     );
     await tester.tap(
       find.byKey(
-        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(correctionApproved, isTrue);
+    expect(
+      find.text(
+        'Could not decide the correction. A separate approver from the requester is required.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Correction request: Pending'), findsOneWidget);
+    expect(find.text('Run 2'), findsNothing);
+    expect(find.text('synthetic-private-decision-detail'), findsNothing);
+
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(corrections.single['status'], 'rejected');
+    expect(
+      find.text('Correction request: Rejected'),
+      findsOneWidget,
+    );
+    expect(find.text('Run 2'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-request-synthetic-run-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-correction-reason')),
+      'Synthetic reason to correct locked payroll',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-correction-submit')));
+    await tester.pumpAndSettle();
+    expect(corrections, hasLength(2));
+    expect(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-2'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-2'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(correctiveRunCreated, isTrue);
     expect(find.text('Run 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
