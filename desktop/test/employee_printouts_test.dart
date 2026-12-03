@@ -100,7 +100,7 @@ void main() {
   });
 
   test(
-    'includes the supported HR record sections in the employee file',
+    'emits a larger PDF when synthetic HR record sections are supplied',
     () async {
       final basic = await EmployeePrintouts.employeeFile(
         company: company,
@@ -210,6 +210,8 @@ void main() {
               'details': {'course_name': 'Synthetic safety training'},
             },
           ],
+          // EmployeePrintBundle.history below is general employee history;
+          // the disciplinary event history route is not part of this bundle.
           disciplinary: [
             {
               'record_type': 'conduct',
@@ -230,6 +232,14 @@ void main() {
       );
       expect(String.fromCharCodes(complete.take(5)), '%PDF-');
       expect(complete.length, greaterThan(basic.length + 1000));
+
+      // `employeeFile` returns serialized bytes only. This test has no PDF
+      // text-extraction dependency, so the signature/length checks above do
+      // not prove which disciplinary fields are visible in the rendered PDF.
+      // Raw byte substring assertions would not reliably inspect PDF text.
+      // The production section also excludes `closure_note` from its field
+      // list; that contract needs a parser or renderer test seam for a
+      // field-level assertion.
 
       const documentWithoutContent = EmployeePrintBundle(
         documents: [
