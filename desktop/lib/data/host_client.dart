@@ -870,12 +870,21 @@ class HostClient {
 
   Future<List<Map<String, dynamic>>> attendanceHolidays(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    String? employeeId,
+  }) async {
+    if (branchId != null && employeeId != null) {
+      throw ArgumentError('Choose one holiday applicability context.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/holidays',
       token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+        if (employeeId != null) 'employee_id': employeeId,
+      },
     );
     return (body['holidays'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
@@ -973,6 +982,36 @@ class HostClient {
       },
     );
     return Map<String, dynamic>.from(body['review'] as Map);
+  }
+
+  Future<Map<String, dynamic>> createAttendanceHolidayApplicabilityRule(
+    String token,
+    String company,
+    String holidayId,
+    String operation, {
+    String? branchId,
+    String? employeeId,
+    required String effectiveFrom,
+    required String applicability,
+    required String reason,
+  }) async {
+    if ((branchId == null) == (employeeId == null)) {
+      throw ArgumentError('Choose exactly one holiday applicability target.');
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/attendance/holidays/$holidayId/applicability-rules',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        if (branchId != null) 'branch_id': branchId,
+        if (employeeId != null) 'employee_id': employeeId,
+        'effective_from': effectiveFrom,
+        'applicability': applicability,
+        'reason': reason,
+      },
+    );
+    return Map<String, dynamic>.from(body['rule'] as Map);
   }
 
   Future<Map<String, dynamic>> importAttendancePublicHolidayCalendar(
