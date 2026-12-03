@@ -1725,7 +1725,7 @@ final class EmployeeBenefits {
       Sql.named('''
         SELECT branch_id::text FROM hr.employee
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-        FOR UPDATE
+        FOR SHARE
       '''),
       parameters: {'company': company, 'employee': employee},
     );
