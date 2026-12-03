@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:35:05Z",
+  "updatedAt": "2026-12-03T05:35:42Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer UI/backend design; archived-link subcase awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F03 subtree-move UI using existing company-level can_manage gate; archived-link case blocked by #130; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:28:56Z"
+      "task": "Implement F03 subtree-move UI using existing company-level canManage write gate; no branch-only move affordance; #130 remains pending",
+      "updatedAt": "2026-12-03T05:35:42Z"
     },
     {
       "id": "W3",
@@ -1692,6 +1692,10 @@
     {
       "at": "2026-12-03T05:35:05Z",
       "message": "في مراجعة تصميم F03 اكتشف المدير أن IdempotentOperations يرفض canonical input فوق 64 KiB، بينما خريطة 10,000 تابع أكبر من ذلك. تقرر تضمين hash حتمي للخريطة في مدخل الإيصال مع إبقاء الحد العام، وإبقاء صلاحية كتابة الهيكل على مستوى الشركة فقط وفق RLS الحالية. طُلب تعديل تصميم W1 وخطة W3، وأُبلغ W2 بعدم توسيع صلاحيات branch-only. لا شيفرة/اختبارات جديدة لهذا التصحيح؛ التغطية NOT RUN."
+    },
+    {
+      "at": "2026-12-03T05:35:42Z",
+      "message": "W2 أكد إبقاء `data.canManage` بوابة كتابة الشركة الحالية وإضافة حارس صريح لمسار النقل بين الفروع دون إظهار صلاحية branch-only. #130 ما زال بلا رد من المالك. الاختبارات NOT RUN."
     }
   ]
 }
