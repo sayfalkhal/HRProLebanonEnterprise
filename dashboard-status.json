@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T04:09:00Z",
+  "updatedAt": "2026-12-03T04:56:54Z",
   "currentPhase": 2,
-  "currentSubphase": "Paused — mandatory runtime model verification (#121)",
-  "currentBatch": "batch/B008@0e193b23af2d38bd533faa6db4357255e961c6e0",
-  "summary": "PAUSED — model verification required by AGENTS.md. The owner previously confirmed Luna 6 High, but the current runtime model cannot be verified from available session metadata. PRs #118/#119/#120 remain open and unmerged on B008. Code readiness remains 7/66 (10.6%), functional acceptance 0/66; tests NOT RUN and gate locked.",
-  "next": "Await owner/platform resolution on #121: expose reliable Luna 6 High + High confirmation for M/W1/W2/W3, or explicitly approve an alternative. Resume from the saved PRs and worker assignments without repeating work. Legal retention remains separately deferred in #103.",
+  "currentSubphase": "L01 widget/replay coverage + F21 pagination contract",
+  "currentBatch": "batch/B008@07826ccbcc3539d91a8cabc5d94a00af3b6e7548",
+  "summary": "Owner decision #121 resolved; required Luna 6 High / High remains. Runtime metadata is unavailable, recorded OWNER-CONFIRMED / RUNTIME UNVERIFIED. PRs #119/#118/#120 merged into B008@07826cc; written tests remain NOT RUN. Documentation-only policy PR #122 merged to main@a363987. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
+  "next": "Review W1's F21 punch-history pagination contract in #107; complete L01 desktop widget tests in #86 and L07 replay UI tests in #123. Continue independent B008 tasks; do not run tests/build/analyze or prepare a test environment. Legal retention remains blocked by owner decision #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -45,33 +45,33 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "blocked",
-      "task": "BLOCKED by #121: cannot verify actual runtime model before reviewing/merging PRs #118/#119/#120",
-      "updatedAt": "2026-12-03T04:09:00Z"
+      "status": "active",
+      "task": "Owner decision #121 applied; review #107 contract and coordinate #86/#123; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T04:56:54Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "blocked",
-      "task": "BLOCKED by #121; #104 backend PR #119 is preserved and awaiting manager review",
-      "updatedAt": "2026-12-03T04:09:00Z"
+      "status": "active",
+      "task": "Read-only Phase 3 F21 punch-history pagination contract in #107; launched gpt-6-luna / High; no implementation before M approval",
+      "updatedAt": "2026-12-03T04:56:54Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "blocked",
-      "task": "BLOCKED by #121; #104 desktop PR #118 is preserved and awaiting manager review",
-      "updatedAt": "2026-12-03T04:09:00Z"
+      "status": "active",
+      "task": "Write NOT RUN branch-scope contract expiry widget coverage in #86 only; launched gpt-6-luna / High",
+      "updatedAt": "2026-12-03T04:56:54Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "blocked",
-      "task": "BLOCKED by #121; #76/#104 test PR #120 is preserved, tests NOT RUN; #117 UI coverage not yet handed off",
-      "updatedAt": "2026-12-03T04:09:00Z"
+      "status": "active",
+      "task": "Write NOT RUN replayed invalid/conflict UI coverage in #123 only; launched gpt-6-luna / High",
+      "updatedAt": "2026-12-03T04:56:54Z"
     }
   ],
   "items": [
@@ -860,8 +860,8 @@
     },
     {
       "id": "P2-L01-BRANCH-EXPIRY",
-      "status": "ready",
-      "name": "W2 read-only UI prep complete; UI implementation waits for W1-reviewed security contract",
+      "status": "code_ready",
+      "name": "PRs #118/#119/#120 merged to B008; backend/API tests written NOT RUN; desktop widget tests #86 remain",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     },
@@ -909,8 +909,8 @@
     },
     {
       "id": "P2-W2-L01-EXPIRY-UI-TESTS",
-      "status": "blocked",
-      "name": "UI test coverage paused pending runtime model verification (#121); NOT RUN",
+      "status": "in_progress",
+      "name": "Write updated L01 desktop paging and branch-scope widget coverage; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/86"
     },
@@ -1056,29 +1056,49 @@
     },
     {
       "id": "P2-W1-L01-BRANCH-EXPIRY-API",
-      "status": "blocked",
-      "name": "PR #119 preserved; manager review blocked pending runtime model verification (#121); NOT RUN",
+      "status": "code_ready",
+      "name": "PR #119 backend branch-scoped expiry API merged to B008@07826cc; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/119"
     },
     {
       "id": "P2-W2-L01-BRANCH-EXPIRY-UI",
-      "status": "blocked",
-      "name": "PR #118 preserved; manager review blocked pending runtime model verification (#121); NOT RUN",
+      "status": "code_ready",
+      "name": "PR #118 desktop branch-scoped expiry UI merged to B008@07826cc; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/118"
     },
     {
       "id": "P2-W3-L01-BRANCH-EXPIRY-TESTS",
-      "status": "blocked",
-      "name": "PR #120 preserved; manager review blocked pending runtime model verification (#121); tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #120 API cursor/branch-scope regression coverage merged to B008@07826cc; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76"
+    },
+    {
+      "id": "P3-W1-F21-PUNCH-PAGING-CONTRACT",
+      "status": "in_progress",
+      "name": "Read-only backend pagination contract proposal; no code until M review",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107"
+    },
+    {
+      "id": "P2-W3-L07-REPLAY-UI-TESTS",
+      "status": "in_progress",
+      "name": "Write replayed invalid/conflict desktop regression tests; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/123"
+    },
+    {
+      "id": "OWNER-MODEL-POLICY-DOCS",
+      "status": "code_ready",
+      "name": "Owner-approved model metadata exception documented; docs-only PR #122 merged to main@a363987",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/122"
     }
   ],
   "blockers": [
-    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "Runtime model for M/W1/W2/W3 cannot be verified from available session metadata; owner decision requested in #121. No alternative model selected. Project work paused pending resolution."
+    "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues."
   ],
   "events": [
     {
@@ -1600,6 +1620,10 @@
     {
       "at": "2026-12-03T04:09:00Z",
       "message": "أوقف المدير العمل قبل الدمج وفق شرط AGENTS.md للتحقق من Luna 6 High وHigh في بيانات الجلسة الفعلية. فُتح طلب المالك #121؛ PRs #118/#119/#120 محفوظة على B008 دون دمج. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T04:56:54Z",
+      "message": "طُبق قرار المالك #121: Luna 6 High/High يظل إلزامياً، ويُسجل OWNER-CONFIRMED / RUNTIME UNVERIFIED عند غياب metadata. دُمج PR #119 ثم #118 ثم #120 في B008@07826cc؛ جميع الاختبارات NOT RUN. دُمجت وثائق السياسة فقط في main عبر PR #122 عند a363987، وأُعيد تكليف W1/W2/W3 بمهام متباعدة الملفات."
     }
   ]
 }
