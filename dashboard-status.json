@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:42:22Z",
+  "updatedAt": "2026-12-03T03:43:23Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
-  "summary": "B008@60fbc8 includes reviewed #94, #102/#77 and written tests NOT RUN. W2's static review found that the desktop treats replayed failed rows as successes; W2 is fixing that production UI behavior in a focused change. W3 is completing test-only concurrency PR #116. W1's #104/#69 backend contract is under manager review. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
+  "currentBatch": "batch/B008@7ebb0dd03a90ac608558c3faf6ebf21425802f4d",
+  "summary": "B008@7ebb0dd includes reviewed #94 bulk API, #102/#77 audit redaction and written regression coverage; tests NOT RUN. W3's deterministic #95 revocation race test PR #116 is merged and issue #95 closed as code-ready handoff. W1 is implementing #104/#69 after contract review. W2 is fixing the L07 UI's handling of replayed failed rows; W3 will write its test after handoff. Readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #104 API contract; coordinate #95 concurrency and W2 #105 UI prep",
-      "updatedAt": "2026-12-03T03:34:35Z"
+      "task": "Review W1 #104 implementation contract/migration; coordinate W2 replay fix and W3 test follow-up",
+      "updatedAt": "2026-12-03T03:43:23Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Draft backend/security contract for branch-scoped contract alerts #104/#69; await manager review before implementation",
-      "updatedAt": "2026-12-03T03:34:35Z"
+      "task": "Implement reviewed #104 branch-scoped expiry API/page using session digest/shared gate and cursor contract",
+      "updatedAt": "2026-12-03T03:43:23Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix L07 replayed-failure interpretation in desktop batch/import result UI; write production-only changes",
-      "updatedAt": "2026-12-03T03:42:22Z"
+      "task": "Fix L07 UI replayed invalid/conflict outcomes counted as success; production-only PR",
+      "updatedAt": "2026-12-03T03:43:23Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "PR #116 test-only concurrency coverage open; manager requested cleanup hardening before review; tests NOT RUN",
-      "updatedAt": "2026-12-03T03:38:15Z"
+      "status": "waiting",
+      "task": "PR #116 concurrent-revocation coverage merged; await W2 replay-fix handoff for separate widget/API regression tests",
+      "updatedAt": "2026-12-03T03:43:23Z"
     }
   ],
   "items": [
@@ -937,8 +937,8 @@
     },
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
-      "status": "in_progress",
-      "name": "PR #111 API coverage merged; W3 writes deterministic concurrent-revocation follow-up; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #111/#116 API coverage merged; concurrent-revocation case included; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
@@ -1039,6 +1039,13 @@
       "name": "Fix replayed invalid/conflict row outcomes counted as success; production UI only, NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
+    },
+    {
+      "id": "P2-W3-L07-REVOKE-RACE",
+      "status": "code_ready",
+      "name": "PR #116 deterministic branch-role revocation race coverage merged to B008; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/116"
     }
   ],
   "blockers": [
@@ -1540,6 +1547,10 @@
     {
       "at": "2026-12-03T03:42:22Z",
       "message": "في مراجعة التوافق #96، وجد W2 أن واجهة L07 تعد فشل الصف المعاد replay نجاحاً لأن API يعيد outcome منفصل. أُسند إصلاح الإنتاج على ملفات desktop فقط إلى W2؛ الاختبارات ستبقى لفرع W3 منفصل وNOT RUN."
+    },
+    {
+      "at": "2026-12-03T03:43:23Z",
+      "message": "دُمج PR #116 لاختبار تزامن سحب صلاحية الفرع إلى B008 عند 7ebb0dd وأُغلق #95 بعد اكتمال التغطية المكتوبة. لا اختبارات مشغلة. W1 بدأ تنفيذ #104 بعد تحديث العقد، W2 يعالج نتائج replay الفاشلة في الواجهة، وW3 ينتظر تسليم W2 لكتابة اختبار منفصل."
     }
   ]
 }
