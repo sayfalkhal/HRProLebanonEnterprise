@@ -152,5 +152,14 @@
   "employeeDocumentFileOpenFailed": "تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه.",
   "contractExpiryUpcoming": "العقود القادمة على الانتهاء",
   "contractExpiryLoadMore": "تحميل المزيد",
-  "contractExpiryLoadFailed": "تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً."
+  "contractExpiryLoadFailed": "تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً.",
+  "attendanceInitialLoading": "جارٍ تحميل الحضور…",
+  "attendanceQueueLoading": "جارٍ تحميل قائمة الانتظار…",
+  "unmappedQueueEmpty": "لا توجد حركات حضور غير معيّنة متاحة للعرض لهذا الفرع.",
+  "correctionQueueEmpty": "لا توجد طلبات تصحيح حضور متاحة للعرض لهذا الفرع.",
+  "attendancePreviousPage": "الصفحة السابقة",
+  "attendanceNextPage": "الصفحة التالية",
+  "attendanceQueuePage": "{total} · {page} / {pages}",
+  "@attendanceQueuePage": {"placeholders":{"total":{"type":"int"},"page":{"type":"int"},"pages":{"type":"int"}}}
 }
+

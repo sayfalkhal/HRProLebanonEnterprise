@@ -458,6 +458,35 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'Chargement des présences…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'Chargement de la file…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'Aucun mouvement de présence non associé n’est disponible pour cette succursale.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'Aucune demande de correction de présence n’est disponible pour cette succursale.';
+
+  @override
+  String get attendancePreviousPage =>
+      'Page précédente';
+
+  @override
+  String get attendanceNextPage =>
+      'Page suivante';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap =>
       'L’horaire proposé chevauche un autre service.';
 

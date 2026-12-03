@@ -449,6 +449,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'Loading attendance…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'Loading queue…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'No unmapped attendance movements are available to display for this branch.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'No attendance correction requests are available to display for this branch.';
+
+  @override
+  String get attendancePreviousPage =>
+      'Previous page';
+
+  @override
+  String get attendanceNextPage =>
+      'Next page';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap =>
       'The proposed schedule overlaps another shift.';
 

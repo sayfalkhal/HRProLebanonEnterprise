@@ -449,6 +449,35 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'جارٍ تحميل الحضور…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'جارٍ تحميل قائمة الانتظار…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'لا توجد حركات حضور غير معيّنة متاحة للعرض لهذا الفرع.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'لا توجد طلبات تصحيح حضور متاحة للعرض لهذا الفرع.';
+
+  @override
+  String get attendancePreviousPage =>
+      'الصفحة السابقة';
+
+  @override
+  String get attendanceNextPage =>
+      'الصفحة التالية';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap => 'يتداخل الدوام المقترح مع مناوبة أخرى.';
 
   @override

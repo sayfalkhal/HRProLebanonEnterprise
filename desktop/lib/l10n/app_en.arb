@@ -157,5 +157,14 @@
   "employeeDocumentFileOpenFailed": "Could not read the selected file. Choose it again or check file access.",
   "contractExpiryUpcoming": "Upcoming contract expiries",
   "contractExpiryLoadMore": "Load more",
-  "contractExpiryLoadFailed": "Could not load contract expiry alerts. Refresh or try loading more again."
+  "contractExpiryLoadFailed": "Could not load contract expiry alerts. Refresh or try loading more again.",
+  "attendanceInitialLoading": "Loading attendance…",
+  "attendanceQueueLoading": "Loading queue…",
+  "unmappedQueueEmpty": "No unmapped attendance movements are available to display for this branch.",
+  "correctionQueueEmpty": "No attendance correction requests are available to display for this branch.",
+  "attendancePreviousPage": "Previous page",
+  "attendanceNextPage": "Next page",
+  "attendanceQueuePage": "{total} · {page} / {pages}",
+  "@attendanceQueuePage": {"placeholders":{"total":{"type":"int"},"page":{"type":"int"},"pages":{"type":"int"}}}
 }
+
