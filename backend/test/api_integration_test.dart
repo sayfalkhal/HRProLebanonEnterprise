@@ -33,6 +33,7 @@ void main() {
       final cipher = FieldCipher(List<int>.filled(32, 17));
       final employeeIds = <String>[];
       final extraBranchIds = <String>[];
+      final extraForeignBranchIds = <(String company, String branch)>[];
       String? id;
       String? approverId;
       String? lastApproverSession;
@@ -245,6 +246,15 @@ void main() {
               await tx.execute(
                 Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
                 parameters: {'company': firstId, 'branch': branchId},
+              );
+            }
+            for (final entry in extraForeignBranchIds) {
+              await tx.execute(
+                Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+                parameters: {
+                  'company': entry.company,
+                  'branch': entry.branch,
+                },
               );
             }
             await tx.execute(
@@ -618,6 +628,564 @@ void main() {
             parameters: {'id': id},
           );
           expect(events.map((row) => row[0]), ['auth.login', 'auth.logout']);
+        },
+      );
+
+      Map<String, dynamic> bulkCreateRow({
+        required String operationId,
+        required String employeeNo,
+        String? branchId,
+      }) => {
+        'operation_id': operationId,
+        'employee_no': employeeNo,
+        'hire_date': '2026-01-15',
+        if (branchId != null) 'branch_id': branchId,
+        'personal': {'name_ar': 'موظف اصطناعي'},
+      };
+
+      test(
+        'bulk employee authorization preflight rejects a mixed-scope request without writes or scope disclosure',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final foreignCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final foreignBranch = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع اختبار خارجي','Synthetic foreign branch','Succursale externe')
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': foreignCompany,
+              'code': 'XB${suffix.substring(0, 10).toUpperCase()}',
+            },
+          )).single.first as String;
+          extraForeignBranchIds.add((foreignCompany, foreignBranch));
+          const operationPrefix = '46100000-0000-4000-a000-';
+          final operationPattern = '$operationPrefix%';
+          final marker = 'BM${suffix.substring(0, 10).toUpperCase()}';
+          final auditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND action='employee.created'
+            '''),
+            parameters: {'company': firstId, 'actor': id},
+          );
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000001',
+                  employeeNo: '${marker}01',
+                ),
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000002',
+                  employeeNo: '${marker}02',
+                  branchId: foreignBranch,
+                ),
+              ],
+            },
+          );
+
+          expect(response.status, 403);
+          expect(response.body, {'error': 'forbidden'});
+          expect(jsonEncode(response.body), isNot(contains(foreignBranch)));
+          expect(jsonEncode(response.body), isNot(contains('row_index')));
+          final noEmployees = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid) AND employee_no LIKE @pattern
+            '''),
+            parameters: {'company': firstId, 'pattern': '$marker%'},
+          );
+          expect(noEmployees.single.first, 0);
+          final noHistory = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_history
+              WHERE company_id=CAST(@company AS uuid) AND action='created'
+                AND employee_id IN (
+                  SELECT id FROM hr.employee WHERE employee_no LIKE @pattern
+                )
+            '''),
+            parameters: {'company': firstId, 'pattern': '$marker%'},
+          );
+          expect(noHistory.single.first, 0);
+          final auditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND action='employee.created'
+            '''),
+            parameters: {'company': firstId, 'actor': id},
+          );
+          expect(auditAfter.single.first, auditBefore.single.first);
+          final noReceipts = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                AND operation_id::text LIKE @pattern
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'pattern': operationPattern,
+            },
+          );
+          expect(noReceipts.single.first, 0);
+        },
+      );
+
+      test(
+        'bulk employee authorization preflight rejects a same-company out-of-branch row without writes',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final branches = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@branch_a,'فرع نطاق ألف','Bulk Scope A','Périmètre A'),
+                (CAST(@company AS uuid),@branch_b,'فرع نطاق باء','Bulk Scope B','Périmètre B')
+              RETURNING id::text,code
+            '''),
+            parameters: {
+              'company': firstId,
+              'branch_a': 'BSA${suffix.substring(0, 8).toUpperCase()}',
+              'branch_b': 'BSB${suffix.substring(0, 8).toUpperCase()}',
+            },
+          );
+          final branchA = branches[0][0] as String;
+          final branchB = branches[1][0] as String;
+          extraBranchIds.addAll([branchA, branchB]);
+          final role = 'bulk_scope_$suffix';
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                DELETE FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic bulk branch scope')
+              '''),
+              parameters: {'company': firstId, 'role': role},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                  (CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': firstId, 'role': role},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),CAST(@actor AS uuid),@role,CAST(@actor AS uuid))
+              '''),
+              parameters: {
+                'company': firstId,
+                'branch': branchA,
+                'actor': id,
+                'role': role,
+              },
+            );
+          });
+
+          try {
+            const operationPrefix = '46400000-0000-4000-a000-';
+            final marker = 'BS${suffix.substring(0, 10).toUpperCase()}';
+            final auditBefore = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                  AND action='employee.created'
+              '''),
+              parameters: {'company': firstId, 'actor': id},
+            );
+            final response = await call(
+              'POST',
+              '/v1/companies/$firstId/employees/bulk',
+              token: token,
+              body: {
+                'mode': 'create',
+                'rows': [
+                  bulkCreateRow(
+                    operationId: '${operationPrefix}000000000001',
+                    employeeNo: '${marker}01',
+                    branchId: branchA,
+                  ),
+                  bulkCreateRow(
+                    operationId: '${operationPrefix}000000000002',
+                    employeeNo: '${marker}02',
+                    branchId: branchB,
+                  ),
+                ],
+              },
+            );
+            expect(response.status, 403);
+            expect(response.body, {'error': 'forbidden'});
+            expect(jsonEncode(response.body), isNot(contains(branchB)));
+            final effects = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*) FROM hr.employee
+                   WHERE company_id=CAST(@company AS uuid) AND employee_no LIKE @pattern)::int,
+                  (SELECT count(*) FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND operation_id::text LIKE @operation_pattern)::int,
+                  (SELECT count(*) FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND action='employee.created')::int
+              '''),
+              parameters: {
+                'company': firstId,
+                'actor': id,
+                'pattern': '$marker%',
+                'operation_pattern': '$operationPrefix%',
+              },
+            );
+            expect(effects.single.toList(), [0, 0, auditBefore.single.first]);
+          } finally {
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'actor': id, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': firstId, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_reader')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': firstId, 'actor': id},
+              );
+            });
+          }
+        },
+      );
+
+      test(
+        'bulk employee update preserves request order and returns a stale-version conflict without changing that row',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final employeeNos = [
+            'BUA${suffix.substring(0, 8).toUpperCase()}',
+            'BUB${suffix.substring(0, 8).toUpperCase()}',
+          ];
+          final employeeRecords = <Map<String, dynamic>>[];
+          for (var index = 0; index < employeeNos.length; index++) {
+            final created = await call(
+              'POST',
+              '/v1/companies/$firstId/employees',
+              token: token,
+              body: {
+                'employee_no': employeeNos[index],
+                'hire_date': '2026-01-15',
+                'personal': {'name_ar': 'موظف تحديث اصطناعي $index'},
+              },
+              headers: {
+                'x-operation-id': '46500000-0000-4000-a000-${(index + 1).toString().padLeft(12, '0')}',
+              },
+            );
+            expect(created.status, 201);
+            final employee = created.body['employee'] as Map<String, dynamic>;
+            employeeIds.add(employee['id'] as String);
+            employeeRecords.add(employee);
+          }
+          const operationPrefix = '46600000-0000-4000-a000-';
+          final rows = [
+            {
+              'operation_id': '${operationPrefix}000000000001',
+              'employee_id': employeeRecords[0]['id'],
+              'expected_version': employeeRecords[0]['version'],
+              'employee_no': employeeNos[0],
+              'hire_date': '2026-01-15',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'personal': {'name_ar': 'موظف محدّث اصطناعي'},
+            },
+            {
+              'operation_id': '${operationPrefix}000000000002',
+              'employee_id': employeeRecords[1]['id'],
+              'expected_version': 0,
+              'employee_no': employeeNos[1],
+              'hire_date': '2026-01-15',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'personal': {'name_ar': 'موظف قديم الإصدار اصطناعي'},
+            },
+          ];
+          expect(rows.every((row) => !row.containsKey('source_branch_id')), isTrue);
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {'mode': 'update', 'rows': rows},
+          );
+          expect(response.status, 200);
+          final results = response.body['results'] as List;
+          expect(results, hasLength(2));
+          expect(results.map((row) => row['row_index']), [0, 1]);
+          expect(results.map((row) => row['status']), ['updated', 'conflict']);
+          expect(results.every((row) => !row.containsKey('personal')), isTrue);
+
+          final state = await owner.execute(
+            Sql.named('''
+              SELECT e.id::text,e.version,p.payload_ciphertext IS NOT NULL
+              FROM hr.employee e
+              LEFT JOIN hr.employee_private p
+                ON p.company_id=e.company_id AND p.employee_id=e.id
+              WHERE e.company_id=CAST(@company AS uuid)
+                AND e.id=ANY(ARRAY[CAST(@first AS uuid),CAST(@second AS uuid)])
+              ORDER BY e.employee_no
+            '''),
+            parameters: {
+              'company': firstId,
+              'first': employeeRecords[0]['id'],
+              'second': employeeRecords[1]['id'],
+            },
+          );
+          expect(state.map((row) => row[1]), [2, 1]);
+          expect(state.map((row) => row[2]), [true, true]);
+          final effects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='updated')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.updated')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id::text LIKE @operation_pattern)::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeRecords[0]['id'],
+              'operation_pattern': '$operationPrefix%',
+            },
+          );
+          expect(effects.single.toList(), [1, 1, 2]);
+          final staleEffects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='updated')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.updated')::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeRecords[1]['id'],
+            },
+          );
+          expect(staleEffects.single.toList(), [0, 0]);
+        },
+      );
+
+      test(
+        'bulk employee create keeps row results bounded and exact retries do not duplicate history or audit',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          const operationId = '46200000-0000-4000-a000-000000000001';
+          final employeeNo = 'BR${suffix.substring(0, 10).toUpperCase()}';
+          final requestBody = {
+            'mode': 'create',
+            'rows': [
+              bulkCreateRow(
+                operationId: operationId,
+                employeeNo: employeeNo,
+              ),
+            ],
+          };
+
+          final created = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: requestBody,
+          );
+          expect(created.status, 200);
+          expect(created.body.keys, ['results']);
+          final results = created.body['results'] as List;
+          expect(results, hasLength(1));
+          final result = results.single as Map<String, dynamic>;
+          expect(result['row_index'], 0);
+          expect(result['status'], 'created');
+          final employeeId = result['employee_id'] as String;
+          employeeIds.add(employeeId);
+          expect(result.keys, containsAll(['row_index', 'status', 'employee_id']));
+          expect(result.keys, isNot(contains('personal')));
+          expect(jsonEncode(created.body), isNot(contains('موظف اصطناعي')));
+
+          final replay = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: requestBody,
+          );
+          expect(replay.status, 200);
+          final replayResult = (replay.body['results'] as List).single;
+          expect(replayResult['status'], 'replayed');
+          expect(replayResult['employee_id'], employeeId);
+
+          final changedPayload = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: operationId,
+                  employeeNo: '${employeeNo}X',
+                ),
+              ],
+            },
+          );
+          expect(changedPayload.status, 409);
+          expect(changedPayload.body, {'error': 'conflict'});
+
+          final effectCounts = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee
+                 WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid))::int,
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='created')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND resource_id=CAST(@employee AS uuid) AND action='employee.created')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'actor': id,
+              'employee': employeeId,
+              'operation': operationId,
+            },
+          );
+          expect(effectCounts.single.toList(), [1, 1, 1, 1]);
+        },
+      );
+
+      test(
+        'bulk employee create permits a business conflict row after full authorization preflight',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          const operationPrefix = '46300000-0000-4000-a000-';
+          final employeeNo = 'BC${suffix.substring(0, 10).toUpperCase()}';
+          final response = await call(
+            'POST',
+            '/v1/companies/$firstId/employees/bulk',
+            token: token,
+            body: {
+              'mode': 'create',
+              'rows': [
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000001',
+                  employeeNo: employeeNo,
+                ),
+                bulkCreateRow(
+                  operationId: '${operationPrefix}000000000002',
+                  employeeNo: employeeNo,
+                ),
+              ],
+            },
+          );
+          expect(response.status, 200);
+          final results = response.body['results'] as List;
+          expect(results, hasLength(2));
+          expect(results[0]['status'], 'created');
+          expect(results[1]['status'], anyOf('invalid', 'conflict'));
+          expect(results[0].keys, isNot(contains('personal')));
+          expect(results[1].keys, isNot(contains('personal')));
+          final employeeId = results[0]['employee_id'] as String;
+          employeeIds.add(employeeId);
+          final counts = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*) FROM hr.employee
+                 WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no)::int,
+                (SELECT count(*) FROM hr.employee_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                   AND action='created')::int,
+                (SELECT count(*) FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)
+                   AND action='employee.created')::int,
+                (SELECT count(*) FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                   AND operation_id::text LIKE @operation_pattern)::int
+            '''),
+            parameters: {
+              'company': firstId,
+              'employee_no': employeeNo,
+              'employee': employeeId,
+              'actor': id,
+              'operation_pattern': '$operationPrefix%',
+            },
+          );
+          expect(counts.single.toList(), [1, 1, 1, 2]);
         },
       );
 
