@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:06:36Z",
+  "updatedAt": "2026-12-03T05:16:56Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 L01 closeout + Phase 3 F21 paging; T01 independent work",
-  "currentBatch": "batch/B008@3df21bd96c3f7e25b3b6c16852eb7f4ab25995cb",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@3df21bd includes #118/#119/#120/#124/#125; tests are written and NOT RUN. W1 is implementing bounded F21 paging with full-range duplicate semantics preserved across page boundaries. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
-  "next": "Review W1 #126's cursor/offset implementation and same-snapshot duplicate-prefix handling; W2 #105 preserves server duplicate flags; W3 #106 adds cross-page duplicate coverage. Continue independent B008 tasks; no tests/build/analyze/setup. Legal retention remains deferred in #103.",
+  "currentSubphase": "Phase 2 F03 subtree-transfer contract + Phase 3 F21 pagination closeout",
+  "currentBatch": "batch/B008@8db263374b33e098f423b7684dfc051f7969b530",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8db2633 includes the reviewed F21 API and desktop paging (PRs #127/#128); API tests PR #129 is open pending an explicit duplicate-marker page-boundary assertion. L01 coding scope is code-ready with tests written NOT RUN. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
+  "next": "W3 amends #106/#129 with a synthetic duplicate-key group spanning a page boundary and asserts server duplicate flags against the ordered full-range result; M reviews and merges to B008. W1 defines the F03 subtree-transfer API/transaction contract in #100 for M review; W2 waits on that approved contract. Continue independent T01 work. No tests/build/analyze/format/check/test setup. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #126 API implementation and PRs; coordinate W2 #105/W3 #106; required model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:04:14Z"
+      "task": "Review amended F21 test PR #129, integrate reviewed work into B008, and review W1 #100 contract; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:16:56Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #126 bounded pagination; manager requires same-snapshot authorized-prefix dedupe to preserve duplicate flags across pages",
-      "updatedAt": "2026-12-03T05:06:36Z"
+      "task": "Define F03 atomic organization-subtree transfer API/transaction contract in #100; contract only, await M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:16:56Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Implement F21 punch-history paging in #105; owns HostClient and AttendancePage only; model assigned gpt-6-luna / High",
-      "updatedAt": "2026-12-03T05:04:14Z"
+      "status": "waiting",
+      "task": "F21 desktop paging PR #128 merged; wait for M approval of W1 #100 contract before F03 UI implementation; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:16:56Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F21 API pagination and branch-isolation tests in #106; owns backend integration test file only; NOT RUN; model assigned gpt-6-luna / High",
-      "updatedAt": "2026-12-03T05:04:14Z"
+      "task": "Amend F21 pagination tests PR #129 for duplicate-marker behavior across a page boundary; written tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:16:56Z"
     }
   ],
   "items": [
@@ -379,7 +379,7 @@
       "id": "L01",
       "name": "العقود",
       "baseline": "A",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "L02",
@@ -861,7 +861,7 @@
     {
       "id": "P2-L01-BRANCH-EXPIRY",
       "status": "code_ready",
-      "name": "PRs #118/#119/#120/#125 merged to B008; API and widget tests written NOT RUN; broader L01 remains in progress",
+      "name": "PRs #118/#119/#120/#125 merged to B008; approved L01 coding scope complete, tests NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     },
@@ -994,23 +994,23 @@
     {
       "id": "P3-W1-F21-PUNCH-PAGING-CONTRACT",
       "status": "done",
-      "name": "W1 contract approved by M; implementation moved to #126",
+      "name": "W1 contract approved by M; implementation PR #127 merged",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107"
     },
     {
       "id": "P3-W2-F21-PUNCH-PAGING",
-      "status": "in_progress",
-      "name": "Implement desktop punch-history paging after approved #107/#126 contract",
+      "status": "code_ready",
+      "name": "PR #128 desktop paging merged to B008; server order/duplicate flags preserved; tests NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/105"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/128"
     },
     {
       "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
       "status": "in_progress",
-      "name": "Test cursor/offset boundaries and duplicate groups crossing page boundaries; NOT RUN",
+      "name": "PR #129 pagination tests; add explicit duplicate-key group across page boundary and assert flags; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/106"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/129"
     },
     {
       "id": "P2-W3-L07-DESKTOP-TESTS",
@@ -1084,10 +1084,10 @@
     },
     {
       "id": "P3-W1-F21-PUNCH-PAGING-API",
-      "status": "in_progress",
-      "name": "Implement bounded pagination and preserve full-range duplicate flags across pages; no migration expected",
+      "status": "code_ready",
+      "name": "PR #127 API pagination merged to B008; duplicate flags preserved across pages; tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/126"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/127"
     },
     {
       "id": "P2-W3-L01-BRANCH-EXPIRY-API-TESTS",
@@ -1095,6 +1095,13 @@
       "name": "PR #120 cursor/branch-scope API tests merged; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/120"
+    },
+    {
+      "id": "P2-W1-F03-SUBTREE-TRANSFER-CONTRACT",
+      "status": "in_progress",
+      "name": "W1 contract-only task: define atomic F03 subtree-transfer API/transaction for manager review",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     }
   ],
   "blockers": [
@@ -1632,6 +1639,10 @@
     {
       "at": "2026-12-03T05:06:36Z",
       "message": "أكد W1 مشكلة ظهور duplicate عبر حدود الصفحات. وجّه المدير بالحفاظ على دلالته عبر قراءة prefix مصرح به ومحدود ضمن snapshot واحد؛ قبل W1 ذلك وأزال caveat. أضيفت حالة اختبار للمجموعة العابرة للصفحات في #106، وطُلب من W2 تمرير القيمة كما يرسلها الخادم."
+    },
+    {
+      "at": "2026-12-03T05:16:56Z",
+      "message": "دمج المدير PR #128 بعد مراجعة ساكنة إلى batch/B008@8db2633؛ PR #127 للخادم مدمج أيضاً، والاختبارات NOT RUN. أغلق #105 و#126 كتسليمين code-ready. بقي PR #129 مفتوحاً لاستكمال تأكيد duplicate عبر حد الصفحة حسب قرار المالك. كُلّف W1 بعقد F03 فقط في #100، وW2 ينتظر المراجعة، وW3 يستكمل الاختبار المكتوب. L01 أصبح code-ready: 8/66 (12.1%)، القبول الوظيفي 0/66. #103 وحده ينتظر قرار المالك."
     }
   ]
 }
