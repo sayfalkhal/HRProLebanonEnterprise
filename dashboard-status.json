@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:40:00Z",
-  "currentPhase": 4,
-  "currentSubphase": "F50",
-  "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Reviewed L02 backend/UI inventories #254/#251; structural NSSF policy/calculation plumbing exists, while legal source/rates/eligibility remain open under #203. W3 continues L02 QA and W1 moved to L03 backend inventory, complementing W2 L03 UI #253 (completed). W2 continues L04 document UI inventory; #103 retention remains open. F49/F50 decisions #246/#248 and related #181/#195 remain open. Main unchanged; tests NOT RUN; code readiness 9/66; acceptance 0.",
-  "next": "Complete W1 L03 backend, W3 L02 QA, W2 L04 UI inventories; review evidence and continue independent tasks. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
+  "updatedAt": "2026-12-03T09:42:00Z",
+  "currentPhase": 2,
+  "currentSubphase": "L04",
+  "currentBatch": "batch/B009@9ded0ac2558c82b437c782a58d24856683391fdd; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "Created batch/B009 from development@9ded0ac. W2 is writing synthetic L04 document widget tests in #257; W3 is writing L02 NSSF authorization/replay API tests in #258. Only assigned test-source files may change; all tests/build/analyze/format/codegen/setup remain NOT RUN. W1 continues L03 backend inventory; L02 QA inventory #255 and L03 UI #253 are complete, owner decision #203 remains open. L04 retention remains governed by #103. F49/F50 owner decisions #246/#248 and related #181/#195 remain open. Code readiness 9/66; functional acceptance 0.",
+  "next": "Review W2/W3 source-only changes and PRs into batch/B009; continue W1 L03 backend and any independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L03 backend, W3 L02 QA and W2 L04 UI inventories; track #103/#181/#195/#203/#234/#248",
-      "updatedAt": "2026-12-03T09:40:00Z"
+      "task": "Review W2 L04 test sources #257 and W3 L02 test sources #258; continue W1 L03 backend inventory",
+      "updatedAt": "2026-12-03T09:42:00Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only L03 multi-currency backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:40:00Z"
+      "updatedAt": "2026-12-03T09:42:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L04 document UI inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:40:00Z"
+      "task": "Write synthetic L04 desktop document test sources, issue #257; no execution",
+      "updatedAt": "2026-12-03T09:42:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only L02 NSSF QA/test-source inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:40:00Z"
+      "task": "Write synthetic L02 NSSF authorization/replay API test sources, issue #258; no execution",
+      "updatedAt": "2026-12-03T09:42:00Z"
     }
   ],
   "items": [
@@ -1948,7 +1948,7 @@
       "status": "done",
       "name": "L01 backend inventory reviewed; core workflow, encrypted signed files and branch-aware controls documented",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:33:00Z",
+      "updatedAt": "2026-12-03T09:42:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/250"
     },
     {
@@ -1964,7 +1964,7 @@
       "status": "done",
       "name": "L02 desktop inventory reviewed; legal policy values remain subject to #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:33:00Z",
+      "updatedAt": "2026-12-03T09:42:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/251"
     },
     {
@@ -1988,15 +1988,16 @@
       "status": "done",
       "name": "L03 UI inventory reviewed; currencies separated, FX rules await #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:40:00Z",
+      "updatedAt": "2026-12-03T09:42:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/253"
     },
     {
       "id": "P3-W3-L02-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L02 NSSF QA/test-source inventory; findings issue pending",
+      "status": "done",
+      "name": "L02 QA inventory reviewed; independent authorization/replay tests assigned in #258, legal-value tests remain blocked by #203",
       "worker": "W3",
-      "updatedAt": "2026-12-03T09:38:00Z"
+      "updatedAt": "2026-12-03T09:42:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/255"
     },
     {
       "id": "P2-W2-L04-DESKTOP-INVENTORY",
@@ -2010,7 +2011,23 @@
       "status": "in_progress",
       "name": "Read-only L03 multi-currency backend inventory; findings issue pending",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:40:00Z"
+      "updatedAt": "2026-12-03T09:42:00Z"
+    },
+    {
+      "id": "P2-W2-L04-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic L04 document widget tests only; no execution",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/257",
+      "updatedAt": "2026-12-03T09:42:00Z"
+    },
+    {
+      "id": "P3-W3-L02-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic NSSF authorization/replay API tests only; no execution",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/258",
+      "updatedAt": "2026-12-03T09:42:00Z"
     }
   ],
   "blockers": [
@@ -2907,6 +2924,10 @@
     {
       "at": "2026-12-03T09:40:00Z",
       "message": "Reviewed/closed W1 L02 backend #254 and W2 L03 UI #253. NSSF/FX legal sources remain blocked by #203. W1 begins L03 backend inventory; W2 continues L04 UI; W3 continues L02 QA."
+    },
+    {
+      "at": "2026-12-03T09:42:00Z",
+      "message": "Created batch/B009 from development@9ded0ac. Assigned W2 L04 document widget test sources #257 and W3 L02 NSSF authorization/replay API test sources #258; no checks/tests will run. W1 continues L03 backend inventory."
     }
   ]
 }
