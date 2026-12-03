@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:19:51Z",
+  "updatedAt": "2026-12-03T05:21:25Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 subtree-transfer contract + Phase 3 F21 pagination closeout",
-  "currentBatch": "batch/B008@8db263374b33e098f423b7684dfc051f7969b530",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8db2633 includes the reviewed F21 API and desktop paging (PRs #127/#128); API tests PR #129 is open pending an explicit duplicate-marker page-boundary assertion. L01 coding scope is code-ready with tests written NOT RUN. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
-  "next": "W3 amends #106/#129 with a synthetic duplicate-key group spanning a page boundary and asserts server duplicate flags against the ordered full-range result; M reviews and merges to B008. W1 defines the F03 subtree-transfer API/transaction contract in #100 for M review; W2 waits on that approved contract. Continue independent T01 work. No tests/build/analyze/format/check/test setup. Legal retention remains deferred in #103.",
+  "currentSubphase": "Phase 2 F03 subtree-transfer contract + Phase 3 F21 paging handoff",
+  "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging, and written API pagination tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
+  "next": "W1 defines the approved F03 subtree-transfer API/transaction contract in #100 for M review; W2 starts UI work only after approval. F21 pagination is code-ready with written tests NOT RUN; broader F21 remains in progress. Continue independent work. No tests/build/analyze/format/check/test setup. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review amended F21 test PR #129, integrate reviewed work into B008, and review W1 #100 contract; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:19:51Z"
+      "task": "Review W1 #100 F03 API/transaction contract, assign W2 implementation after approval, and integrate reviewed work; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:21:25Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Define F03 atomic organization-subtree transfer API/transaction contract in #100; contract only, await M review; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:19:51Z"
+      "updatedAt": "2026-12-03T05:21:25Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "F21 desktop paging PR #128 merged; waiting for the W1 #100 F03 API/transaction contract before UI implementation; OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:19:51Z"
+      "task": "F21 desktop paging PR #128 merged; await M approval of W1 #100 contract before F03 UI implementation; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:21:25Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "Amend F21 pagination tests PR #129 for duplicate-marker behavior across a page boundary; written tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:19:51Z"
+      "status": "waiting",
+      "task": "F21 API pagination coverage PR #129 merged to B008; tests NOT RUN; waiting for next independent QA assignment; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:21:25Z"
     }
   ],
   "items": [
@@ -1007,8 +1007,8 @@
     },
     {
       "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
-      "status": "in_progress",
-      "name": "PR #129 pagination tests; add explicit duplicate-key group across page boundary and assert flags; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #129 duplicate-marker page-boundary and pagination/branch tests merged to B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/129"
     },
@@ -1647,6 +1647,10 @@
     {
       "at": "2026-12-03T05:19:51Z",
       "message": "أُغلقت #65 بعد دمج PR #71/#75 كتسليم code-ready واختبارات NOT RUN، وأُغلق تدقيق #62 بعد ربط نتائجه. أُغلقت #102 بعد PRs #113/#115 لتسليم T01 redaction code-ready؛ لا اعتماد وظيفي. W2 ينتظر عقد F03، W1 وW3 مستمران. #103 وحده ما زال ينتظر قرار المالك."
+    },
+    {
+      "at": "2026-12-03T05:21:25Z",
+      "message": "مراجعة المدير الساكنة ودمج PR #129 لاختبارات F21 API إلى batch/B008@8364565؛ أضافت المجموعة الاصطناعية العابرة للصفحات وتطابق duplicate flags مع النتيجة المرتبة كاملة. أُغلق #106 كتغطية مكتوبة code-ready، والاختبارات NOT RUN. #127/#128/#129 الآن مدمجة في B008؛ F21 الأوسع ما زالت in_progress. main/development لم يتغيرا."
     }
   ]
 }
