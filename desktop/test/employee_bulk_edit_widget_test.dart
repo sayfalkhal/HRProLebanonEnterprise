@@ -29,6 +29,7 @@ void main() {
   });
   const idA = '10000000-0000-4000-a000-000000000001';
   const idB = '10000000-0000-4000-a000-000000000002';
+  const idC = '10000000-0000-4000-a000-000000000003';
 
   testWidgets(
     'bulk edit previews, preserves existing fields, and reports conflicts',
@@ -220,13 +221,13 @@ void main() {
     },
   );
 
-  testWidgets('bulk edit renders only authorized invalid and conflict outcomes', (
+  testWidgets('replayed bulk failures stay failed with safe localized copy', (
     tester,
   ) async {
     final records = [
-      for (var index = 0; index < 2; index++)
+      for (var index = 0; index < 3; index++)
         {
-          'id': index == 0 ? idA : idB,
+          'id': [idA, idB, idC][index],
           'company_id': company.id,
           'employee_no': 'SAFE-UPDATE-0$index',
           'status': 'active',
@@ -262,13 +263,22 @@ void main() {
         'results': [
           {
             'row_index': 0,
-            'status': 'invalid',
-            'error': 'RAW_PRIVATE_RESPONSE_MARKER',
+            'status': 'replayed',
+            'outcome': 'invalid',
+            'error': 'invalid_employee',
+            'details': 'RAW_PRIVATE_RESPONSE_MARKER',
           },
           {
             'row_index': 1,
-            'status': 'conflict',
-            'error': 'RAW_PRIVATE_RESPONSE_MARKER',
+            'status': 'replayed',
+            'outcome': 'conflict',
+            'error': 'employee_conflict',
+            'details': 'RAW_PRIVATE_RESPONSE_MARKER',
+          },
+          {
+            'row_index': 2,
+            'status': 'replayed',
+            'employee_id': idC,
           },
         ],
       }, 200);
@@ -301,7 +311,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('employee-select-$idA')));
     await tester.tap(find.byKey(const ValueKey('employee-select-$idB')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit selected (2)'));
+    await tester.tap(find.byKey(const ValueKey('employee-select-$idC')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit selected (3)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bulk-job-title-checkbox')));
     await tester.pumpAndSettle();
@@ -315,9 +327,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requests, hasLength(1));
-    expect(find.text('Updated 0 · conflicts 1 · invalid 1'), findsOneWidget);
+    expect(find.text('Updated 1 · conflicts 1 · invalid 1'), findsOneWidget);
     expect(find.text('Employee data is not valid for this update'), findsOneWidget);
     expect(find.text('Record changed; not updated'), findsOneWidget);
+    expect(find.text('Previous update confirmed'), findsOneWidget);
+    expect(find.text('invalid_employee'), findsNothing);
+    expect(find.text('employee_conflict'), findsNothing);
+    expect(find.text('replayed'), findsNothing);
     expect(find.text('RAW_PRIVATE_RESPONSE_MARKER'), findsNothing);
   });
 
