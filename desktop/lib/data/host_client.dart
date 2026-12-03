@@ -3615,6 +3615,291 @@ class HostClient {
     return (body['history'] as List).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> employeeBenefitsCatalog(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/benefits/catalog',
+    token: token,
+    queryParameters: {
+      if (branchId != null) 'branch_id': branchId,
+    },
+  );
+
+  Future<Map<String, dynamic>> createBenefitProvider(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/providers',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> updateBenefitProvider(
+    String token,
+    String company,
+    String providerId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/providers/$providerId',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitProviderStatus(
+    String token,
+    String company,
+    String providerId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/providers/$providerId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> createBenefitCoverageCategory(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/coverage-categories',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> updateBenefitCoverageCategory(
+    String token,
+    String company,
+    String categoryId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/coverage-categories/$categoryId',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitCoverageCategoryStatus(
+    String token,
+    String company,
+    String categoryId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/coverage-categories/$categoryId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> createBenefitPlan(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/plans',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> createBenefitPlanVersion(
+    String token,
+    String company,
+    String planId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/plans/$planId/versions',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitPlanStatus(
+    String token,
+    String company,
+    String planId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/plans/$planId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> employeeBenefits(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/benefits',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> employeeBenefitHistory(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/history',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> requestEmployeeBenefit(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation, {
+    required String planId,
+    required String effectiveFrom,
+    required int employeeVersion,
+    List<Map<String, String>> dependents = const [],
+    List<String> documentIds = const [],
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/benefits',
+    token: token,
+    body: {
+      'plan_id': planId,
+      'effective_from': effectiveFrom,
+      if (dependents.isNotEmpty) 'dependents': dependents,
+      if (documentIds.isNotEmpty) 'document_ids': documentIds,
+    },
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$employeeVersion',
+    },
+  );
+
+  Future<Map<String, dynamic>> reviseEmployeeBenefit(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String operation, {
+    required String planId,
+    required String effectiveFrom,
+    required int enrollmentVersion,
+    List<Map<String, String>> dependents = const [],
+    List<String> documentIds = const [],
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/revisions',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$enrollmentVersion',
+    },
+    body: {
+      'plan_id': planId,
+      'effective_from': effectiveFrom,
+      if (dependents.isNotEmpty) 'dependents': dependents,
+      if (documentIds.isNotEmpty) 'document_ids': documentIds,
+    },
+  );
+
+  Future<Map<String, dynamic>> downloadEmployeeBenefitDocument(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String documentId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/documents/$documentId/download',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['document'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setEmployeeBenefitStatus(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String operation, {
+    required String status,
+    required String effectiveOn,
+    required String reason,
+    required int enrollmentVersion,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/status',
+    token: token,
+    body: {'status': status, 'effective_on': effectiveOn, 'reason': reason},
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$enrollmentVersion',
+    },
+  );
+
+  Future<Map<String, dynamic>> exportEmployeeBenefits(
+    String token,
+    String company, {
+    required String asOf,
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/benefits/enrollments/export',
+    token: token,
+    queryParameters: {
+      'as_of': asOf,
+      if (branchId != null) 'branch_id': branchId,
+    },
+  );
+
   Future<void> signOut(String token) async =>
       _request('DELETE', '/v1/session', token: token);
 
