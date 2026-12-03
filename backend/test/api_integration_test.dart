@@ -4418,9 +4418,9 @@ void main() {
           expect(defaultPaginationPage.body['notice_days'], 14);
           expect(defaultPaginationPage.body['notice_days_visible'], true);
           expect(defaultPaginationPage.body['limit'], 100);
-          expect(defaultPaginationPage.body['offset'], 0);
           expect(defaultPaginationPage.body['has_more'], false);
-          expect(defaultPaginationPage.body['next_offset'], isNull);
+          expect(defaultPaginationPage.body['next_cursor'], isNull);
+          expect(defaultPaginationPage.body, isNot(contains('offset')));
           expect(defaultPaginationPage.body, isNot(contains('total')));
           final defaultContracts =
               (defaultPaginationPage.body['contracts'] as List)
@@ -4450,30 +4450,34 @@ void main() {
           );
 
           final pagedContracts = <Map<String, dynamic>>[];
-          var pageOffset = 0;
+          String? pageCursor;
           while (true) {
+            final cursorQuery = pageCursor == null
+                ? ''
+                : '&cursor=${Uri.encodeQueryComponent(pageCursor)}';
             final page = await call(
               'GET',
-              '$expiryPath?limit=2&offset=$pageOffset',
+              '$expiryPath?limit=2$cursorQuery',
               token: token,
             );
             expect(page.status, 200);
             expect(page.body['limit'], 2);
-            expect(page.body['offset'], pageOffset);
             expect(page.body, isNot(contains('total')));
+            expect(page.body, isNot(contains('offset')));
             final rows = (page.body['contracts'] as List)
                 .cast<Map<String, dynamic>>();
             expect(rows, isNotEmpty);
             pagedContracts.addAll(rows);
-            final expectedHasMore =
-                pageOffset + rows.length < defaultContracts.length;
+            final expectedHasMore = pagedContracts.length < defaultContracts.length;
             expect(page.body['has_more'], expectedHasMore);
-            final expectedNextOffset = expectedHasMore
-                ? pageOffset + rows.length
-                : null;
-            expect(page.body['next_offset'], expectedNextOffset);
-            if (!expectedHasMore) break;
-            pageOffset = expectedNextOffset!;
+            final nextCursor = page.body['next_cursor'] as String?;
+            if (expectedHasMore) {
+              expect(nextCursor, isNotEmpty);
+            } else {
+              expect(nextCursor, isNull);
+              break;
+            }
+            pageCursor = nextCursor;
           }
           expect(
             pagedContracts.map((row) => row['contract_id']).toList(),
@@ -4486,25 +4490,24 @@ void main() {
 
           final maximumPage = await call(
             'GET',
-            '$expiryPath?limit=500&offset=100000',
+            '$expiryPath?limit=500',
             token: token,
           );
           expect(maximumPage.status, 200);
           expect(maximumPage.body['limit'], 500);
-          expect(maximumPage.body['offset'], 100000);
-          expect(maximumPage.body['contracts'], isEmpty);
           expect(maximumPage.body['has_more'], false);
-          expect(maximumPage.body['next_offset'], isNull);
+          expect(maximumPage.body['next_cursor'], isNull);
+          expect(maximumPage.body['contracts'], hasLength(defaultContracts.length));
 
           for (final invalidQuery in [
             '?limit=0',
             '?limit=501',
             '?limit=invalid',
-            '?offset=-1',
-            '?offset=100001',
-            '?offset=invalid',
             '?limit=1&limit=2',
-            '?offset=0&offset=1',
+            '?cursor=not-a-valid-cursor',
+            '?cursor=first&cursor=second',
+            '?limit=1&cursor=first&cursor=second',
+            '?offset=0',
             '?page=1',
             '?branch_id=00000000-0000-4000-a000-000000000001',
           ]) {
@@ -4532,7 +4535,7 @@ void main() {
           try {
             final unauthorizedPage = await call(
               'GET',
-              '$expiryPath?limit=2&offset=0',
+              '$expiryPath?limit=2',
               token: token,
             );
             expect(unauthorizedPage.status, 403);
@@ -4653,6 +4656,558 @@ void main() {
                         row['id'] == renewedContract.body['contract']['id'],
                   );
           expect(linkedRenewal['renewal_of'], revisionContractId);
+        },
+      );
+      test(
+        'contract expiry cursor pages preserve company access and isolate active branch scope',
+        () async {
+          final company = firstId!;
+          final expiryPath = '/v1/companies/$company/contract-expiries';
+          final branchActorName = 'expiry_cursor_$suffix';
+          final branchRole = 'expiry_cursor_role_$suffix';
+          final branchCodes = [
+            'ECA${suffix.substring(0, 8).toUpperCase()}',
+            'ECB${suffix.substring(0, 8).toUpperCase()}',
+            'ECC${suffix.substring(0, 8).toUpperCase()}',
+            'ECD${suffix.substring(0, 8).toUpperCase()}',
+          ];
+          final employeeNos = [
+            for (final suffixLetter in ['A', 'X', 'B', 'C', 'Y'])
+              'CUR${suffix.substring(0, 8).toUpperCase()}$suffixLetter',
+          ];
+          final employeeKeys = [
+            for (var index = 0; index < 5; index++)
+              '4e000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}',
+          ];
+          final contractKeys = [
+            for (var index = 0; index < 5; index++)
+              '4f000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}',
+          ];
+          final priorSettings = await owner.execute(
+            Sql.named('''
+              SELECT notice_days,updated_by::text FROM hr.contract_expiry_settings
+              WHERE company_id=CAST(@company AS uuid)
+            '''),
+            parameters: {'company': company},
+          );
+          final priorSetting = priorSettings.isEmpty
+              ? null
+              : (
+                  days: priorSettings.single[0] as int,
+                  updatedBy: priorSettings.single[1] as String,
+                );
+          final branchIds = <String>[];
+          final branchesByCode = <String, String>{};
+          String? branchActor;
+
+          try {
+            final branchRows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr,archived_at)
+                VALUES(CAST(@company AS uuid),@code_a,'فرع تنبيه ألف','Expiry Branch A','Succursale alerte A',NULL),
+                  (CAST(@company AS uuid),@code_b,'فرع تنبيه باء','Expiry Branch B','Succursale alerte B',NULL),
+                  (CAST(@company AS uuid),@code_c,'فرع تنبيه جيم','Expiry Branch C','Succursale alerte C',NULL),
+                  (CAST(@company AS uuid),@code_d,'فرع تنبيه دال','Expiry Branch D','Succursale alerte D',now())
+                RETURNING id::text,code
+              '''),
+              parameters: {
+                'company': company,
+                'code_a': branchCodes[0],
+                'code_b': branchCodes[1],
+                'code_c': branchCodes[2],
+                'code_d': branchCodes[3],
+              },
+            );
+            for (final row in branchRows) {
+              branchesByCode[row[1] as String] = row[0] as String;
+              branchIds.add(row[0] as String);
+            }
+            extraBranchIds.addAll(branchIds);
+            final branchA = branchesByCode[branchCodes[0]]!;
+            final branchB = branchesByCode[branchCodes[1]]!;
+            final branchC = branchesByCode[branchCodes[2]]!;
+            final branchD = branchesByCode[branchCodes[3]]!;
+            final actorHash = (await owner.execute(
+              Sql.named(
+                'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+              ),
+              parameters: {'id': id},
+            )).single.first as String;
+            branchActor = (await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': branchActorName,
+                'hash': actorHash,
+              },
+            )).single.first as String;
+
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic expiry branch reader')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActor},
+              );
+              for (final branch in [branchA, branchB, branchD]) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.user_branch_role(
+                      company_id,branch_id,user_id,role_code,created_by)
+                    VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                      CAST(@actor AS uuid),@role,CAST(@created_by AS uuid))
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'branch': branch,
+                    'actor': branchActor,
+                    'role': branchRole,
+                    'created_by': id,
+                  },
+                );
+              }
+            });
+
+            final assignedBranches = [branchA, branchC, branchB, branchB, branchD];
+            final endDays = [1, 2, 3, 4, 5];
+            for (var index = 0; index < employeeKeys.length; index++) {
+              final employee = employeeKeys[index];
+              final encrypted = await cipher.encrypt(
+                {
+                  'position_title': 'Synthetic expiry cursor employee $index',
+                  'salary_amount': '1000.00',
+                  'salary_currency': 'USD',
+                  'pay_frequency': 'monthly',
+                  'allowances': <Map<String, dynamic>>[],
+                },
+                company: company,
+                employee: employee,
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee(
+                    company_id,id,employee_no,hire_date,status,branch_id)
+                  VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@number,
+                    '2026-01-01','active',CAST(@branch AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employee,
+                  'number': employeeNos[index],
+                  'branch': assignedBranches[index],
+                },
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.employee_contract(
+                    id,company_id,employee_id,contract_type,starts_on,ends_on,
+                    status,payload_ciphertext,created_by)
+                  VALUES(CAST(@contract AS uuid),CAST(@company AS uuid),
+                    CAST(@employee AS uuid),'fixed_term',
+                    (now() AT TIME ZONE 'Asia/Beirut')::date-1,
+                    (now() AT TIME ZONE 'Asia/Beirut')::date+CAST(@days AS integer),
+                    'signed',@payload,CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'contract': contractKeys[index],
+                  'company': company,
+                  'employee': employee,
+                  'days': endDays[index],
+                  'payload': encrypted,
+                  'actor': id,
+                },
+              );
+            }
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.contract_expiry_settings(company_id,notice_days,updated_by)
+                VALUES(CAST(@company AS uuid),14,CAST(@actor AS uuid))
+                ON CONFLICT(company_id) DO UPDATE
+                  SET notice_days=EXCLUDED.notice_days,
+                    updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+
+            final companyLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(companyLogin.status, 201);
+            final companyToken = companyLogin.body['token'] as String;
+            final companyPage = await call(
+              'GET',
+              '$expiryPath?limit=500',
+              token: companyToken,
+            );
+            expect(companyPage.status, 200);
+            expect(companyPage.body['notice_days'], 14);
+            expect(companyPage.body['notice_days_visible'], isTrue);
+            expect(companyPage.body['limit'], 500);
+            expect(companyPage.body['has_more'], isFalse);
+            expect(companyPage.body['next_cursor'], isNull);
+            expect(companyPage.body, isNot(contains('total')));
+            expect(companyPage.body, isNot(contains('count')));
+            final companyRows = (companyPage.body['contracts'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(
+              companyRows.map((row) => row['employee_id']).toSet(),
+              containsAll(employeeKeys),
+            );
+            for (final row in companyRows.where(
+              (row) => employeeKeys.contains(row['employee_id']),
+            )) {
+              expect(row.keys.toSet(), {
+                'employee_id',
+                'employee_no',
+                'contract_id',
+                'contract_type',
+                'ends_on',
+                'days_remaining',
+              });
+            }
+
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(branchLogin.status, 201);
+            final branchToken = branchLogin.body['token'] as String;
+            Future<({int status, dynamic body})> branchPage({
+              String? cursor,
+            }) => call(
+              'GET',
+              '$expiryPath?limit=1${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}',
+              token: branchToken,
+            );
+            void expectBranchOnlyEnvelope(dynamic body) {
+              expect(
+                body.keys.toSet(),
+                {
+                  'contracts',
+                  'limit',
+                  'has_more',
+                  'next_cursor',
+                  'notice_days_visible',
+                },
+              );
+              expect(body['notice_days_visible'], isFalse);
+              expect(body, isNot(contains('notice_days')));
+              expect(body, isNot(contains('total')));
+              expect(body, isNot(contains('count')));
+              final serialized = jsonEncode(body);
+              for (final branch in branchIds) {
+                expect(serialized, isNot(contains(branch)));
+              }
+              for (final row in (body['contracts'] as List)
+                  .cast<Map<String, dynamic>>()) {
+                expect(row.keys.toSet(), {
+                  'employee_id',
+                  'employee_no',
+                  'contract_id',
+                  'contract_type',
+                  'ends_on',
+                  'days_remaining',
+                });
+              }
+            }
+
+            final firstBranchPage = await branchPage();
+            expect(firstBranchPage.status, 200);
+            expectBranchOnlyEnvelope(firstBranchPage.body);
+            expect(firstBranchPage.body['limit'], 1);
+            expect(firstBranchPage.body['has_more'], isTrue);
+            final firstCursor = firstBranchPage.body['next_cursor'] as String;
+            final firstScopedRow =
+                (firstBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(firstScopedRow['employee_id'], employeeKeys[0]);
+            expect(firstScopedRow['employee_no'], employeeNos[0]);
+            expect(firstScopedRow.keys.toSet(), {
+              'employee_id',
+              'employee_no',
+              'contract_id',
+              'contract_type',
+              'ends_on',
+              'days_remaining',
+            });
+            final firstJson = jsonEncode(firstBranchPage.body);
+            for (final branch in branchIds) {
+              expect(firstJson, isNot(contains(branch)));
+            }
+            expect(firstJson, isNot(contains(employeeNos[1])));
+            expect(firstJson, isNot(contains(contractKeys[1])));
+            expect(firstJson, isNot(contains(employeeNos[4])));
+            expect(firstJson, isNot(contains(contractKeys[4])));
+
+            final secondBranchPage = await branchPage(cursor: firstCursor);
+            expect(secondBranchPage.status, 200);
+            expectBranchOnlyEnvelope(secondBranchPage.body);
+            expect(secondBranchPage.body['has_more'], isTrue);
+            final secondCursor = secondBranchPage.body['next_cursor'] as String;
+            final secondScopedRow =
+                (secondBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(secondScopedRow['employee_id'], employeeKeys[2]);
+            expect(secondScopedRow['employee_no'], employeeNos[2]);
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(employeeNos[1])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(contractKeys[1])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(employeeNos[4])));
+            expect(jsonEncode(secondBranchPage.body), isNot(contains(contractKeys[4])));
+
+            final thirdBranchPage = await branchPage(cursor: secondCursor);
+            expect(thirdBranchPage.status, 200);
+            expectBranchOnlyEnvelope(thirdBranchPage.body);
+            expect(thirdBranchPage.body['has_more'], isFalse);
+            expect(thirdBranchPage.body['next_cursor'], isNull);
+            final thirdScopedRow =
+                (thirdBranchPage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(thirdScopedRow['employee_id'], employeeKeys[3]);
+            expect(thirdScopedRow['employee_no'], employeeNos[3]);
+            expect(jsonEncode(thirdBranchPage.body), isNot(contains(employeeNos[4])));
+            expect(jsonEncode(thirdBranchPage.body), isNot(contains(contractKeys[4])));
+
+            for (final invalidQuery in [
+              '?limit=0',
+              '?limit=501',
+              '?limit=abc',
+              '?cursor=not-a-valid-cursor',
+              '?cursor=one&cursor=two',
+              '?limit=1&limit=2',
+              '?offset=0',
+              '?branch_id=${branchIds.first}',
+              '?unknown=value',
+            ]) {
+              final invalid = await call(
+                'GET',
+                '$expiryPath$invalidQuery',
+                token: branchToken,
+              );
+              expect(invalid.status, 400, reason: invalidQuery);
+              expect(
+                invalid.body,
+                {'error': 'invalid_contract_expiry_query'},
+                reason: invalidQuery,
+              );
+            }
+
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'branch': branchA, 'actor': branchActor},
+            );
+            final staleScopePage = await branchPage(cursor: firstCursor);
+            expect(staleScopePage.status, 403);
+            expect(staleScopePage.body, {'error': 'forbidden'});
+            expect(jsonEncode(staleScopePage.body), isNot(contains(branchA)));
+            final narrowedScopePage = await branchPage();
+            expect(narrowedScopePage.status, 200);
+            expectBranchOnlyEnvelope(narrowedScopePage.body);
+            final narrowedRow =
+                (narrowedScopePage.body['contracts'] as List).single
+                    as Map<String, dynamic>;
+            expect(narrowedRow['employee_id'], employeeKeys[2]);
+            expect(jsonEncode(narrowedScopePage.body), isNot(contains(branchB)));
+
+            final settingsCursor = narrowedScopePage.body['next_cursor'] as String;
+            await owner.execute(
+              Sql.named('''
+                UPDATE hr.contract_expiry_settings
+                SET notice_days=15,updated_at=updated_at+interval '1 second'
+                WHERE company_id=CAST(@company AS uuid)
+              '''),
+              parameters: {'company': company},
+            );
+            final staleSettingsPage = await branchPage(cursor: settingsCursor);
+            expect(staleSettingsPage.status, 403);
+            expect(staleSettingsPage.body, {'error': 'forbidden'});
+            final refreshedPage = await branchPage();
+            expect(refreshedPage.status, 200);
+            expectBranchOnlyEnvelope(refreshedPage.body);
+
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'branch': branchB, 'actor': branchActor},
+            );
+            final noScopePage = await branchPage();
+            expect(noScopePage.status, 403);
+            expect(noScopePage.body, {'error': 'forbidden'});
+            expect(jsonEncode(noScopePage.body), isNot(contains(branchC)));
+
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(
+                  company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@created_by AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchB,
+                'actor': branchActor,
+                'role': branchRole,
+                'created_by': id,
+              },
+            );
+            final newSessionLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(newSessionLogin.status, 201);
+            final newBranchToken = newSessionLogin.body['token'] as String;
+            final sessionPage = await call(
+              'GET',
+              '$expiryPath?limit=1',
+              token: newBranchToken,
+            );
+            expect(sessionPage.status, 200);
+            expectBranchOnlyEnvelope(sessionPage.body);
+            final sessionCursor = sessionPage.body['next_cursor'] as String;
+            expect(
+              (await call('DELETE', '/v1/session', token: newBranchToken)).status,
+              204,
+            );
+            final revokedSessionPage = await call(
+              'GET',
+              '$expiryPath?limit=1&cursor=${Uri.encodeQueryComponent(sessionCursor)}',
+              token: newBranchToken,
+            );
+            expect(revokedSessionPage.status, 401);
+            expect(revokedSessionPage.body, {'error': 'unauthorized'});
+          } finally {
+            await owner.runTx((tx) async {
+              for (final employee in employeeKeys) {
+                for (final table in [
+                  'employee_contract',
+                  'employee_private_index',
+                  'employee_private',
+                  'employee_history',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              if (branchActor != null) {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role',
+                  'user_branch_role_version',
+                  'user_company_role',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                    parameters: {'actor': branchActor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              if (priorSetting == null) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.contract_expiry_settings
+                    WHERE company_id=CAST(@company AS uuid)
+                  '''),
+                  parameters: {'company': company},
+                );
+              } else {
+                await tx.execute(
+                  Sql.named('''
+                    UPDATE hr.contract_expiry_settings
+                    SET notice_days=@days,updated_by=CAST(@updated_by AS uuid),
+                      updated_at=clock_timestamp()
+                    WHERE company_id=CAST(@company AS uuid)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'days': priorSetting.days,
+                    'updated_by': priorSetting.updatedBy,
+                  },
+                );
+              }
+              if (branchIds.isNotEmpty) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.branch
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=ANY(CAST(@branches AS uuid[]))
+                  '''),
+                  parameters: {'company': company, 'branches': branchIds},
+                );
+              }
+            });
+            extraBranchIds.removeWhere(branchIds.contains);
+          }
         },
       );
       test(
