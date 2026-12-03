@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:40:00Z",
+  "updatedAt": "2026-12-03T12:44:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F26 holiday applicability UI in #319 against approved #311 contract. Preserve company holiday workflows and AR/EN/FR/RTL. Tests NOT RUN.",
-      "updatedAt": "2026-12-03T12:40:00Z"
+      "task": "Implement F26 scoped holiday UI under #319 using existing canManageEmployees + canReadSensitive gates; no new permission/API fields. Tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:44:00Z"
     },
     {
       "id": "W3",
@@ -2448,10 +2448,10 @@
     {
       "id": "P3-W2-F26-APPLICABILITY-DESKTOP",
       "status": "in_progress",
-      "name": "Implement scoped F26 applicability selector/history and rule form; preserve company holiday UI and locales; tests NOT RUN.",
+      "name": "Implement scoped F26 applicability UI using existing manager + sensitive-read capabilities; preserve company holiday UI; tests NOT RUN.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/319",
-      "updatedAt": "2026-12-03T12:40:00Z"
+      "updatedAt": "2026-12-03T12:44:00Z"
     },
     {
       "id": "P3-W3-F26-APPLICABILITY-TEST-SOURCES",
@@ -3573,6 +3573,10 @@
     {
       "at": "2026-12-03T12:40:00Z",
       "message": "PR #318 merged reviewed B009@41c106c into development at fed677f; main unchanged. Merge cleanup removed batch/B009, so M restored that branch to the exact reviewed SHA (no history rewrite). F50 inventories #316/#317 posted and completed. Approved F26 contract #311; assigned W1 backend #311, W2 UI #319, W3 test sources #320. F27 moved to code_ready; code readiness 11/66 (16.7%), acceptance 0/66; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T12:44:00Z",
+      "message": "W2 identified that read-only branch capability is not surfaced in the current desktop DTO. Manager scoped #319 to existing canManageEmployees + canReadSensitive flags; no new capability/API field or file ownership. Current company holiday behavior remains unchanged; server authorization remains authoritative."
     }
   ]
 }
