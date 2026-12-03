@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:53:00Z",
+  "updatedAt": "2026-12-03T08:56:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F43 backend/UI/test-source inventories #223/#222/#221 active; F42 workflow decision #220 open",
+  "currentSubphase": "Phase 3 F44 backend/UI/test-source inventories #225/#226/#227 active; F43 travel scope #224 open",
   "currentBatch": "batch/B008@ecf44dfdba5a7cecf54be6a1955867bb56e3d7a0; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F37 permission UI + widget source PR #215 merged to B008@ecf44df; tests NOT RUN. F40/F41 inventories reviewed; owner decisions #212/#216 remain open. F42 backend/UI/test-source inventories #217/#218/#219 reviewed/closed and owner decision #220 opened; no claims model exists. W1/W2/W3 independently inventory F43 backend/UI/test-source coverage #223/#222/#221. F37/F38/F39 decisions #203/#207/#209 remain open. Main/development unchanged. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W1/W2/W3 F43 inventories #223/#222/#221; continue F43 only within defined scope. Track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209/#212/#216/#220. No tests/checks/build/analyze; no untested functional changes to main.",
+  "summary": "F37 permission UI + widget source PR #215 merged into B008@ecf44df; tests NOT RUN. F42 backend/UI/QA inventories #217/#218/#219 reviewed/closed; owner decision #220 open for claim lifecycle and settlement. F43 backend/UI/QA inventories #221/#222/#223 reviewed/closed; owner decision #224 open for travel scope. W1/W2/W3 now inventory F44 backend/UI/test-source #225/#226/#227. F40/F41 owner decisions #212/#216 and F37/F38/F39 #203/#207/#209 remain open. Main/development unchanged. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review W1/W2/W3 F44 inventories #225/#226/#227; open only policy decisions supported by evidence and proceed to the next independent items. Track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209/#212/#216/#220/#224. No tests/checks/build/analyze or untested main changes.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review completed F42 inventories #217/#218/#219; oversee F43 backend/UI/QA inventories #221/#222/#223; track open owner decisions",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "task": "Review F43 inventories and owner scope #224; oversee F44 backend/UI/QA source inventories #225/#226/#227; track other owner decisions",
+      "updatedAt": "2026-12-03T08:56:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F43 travel backend inventory #223; no edits/checks",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "task": "Read-only F44 goals/KPI backend inventory #225; no edits/checks",
+      "updatedAt": "2026-12-03T08:56:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F43 travel desktop inventory #222; no edits/checks",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "task": "Read-only F44 goals/KPI desktop inventory #226; no edits/checks",
+      "updatedAt": "2026-12-03T08:56:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only F43 travel test-source coverage inventory #221; no edits/checks",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "task": "Read-only F44 goals/KPI test-source coverage inventory #227; no execution/setup",
+      "updatedAt": "2026-12-03T08:56:00Z"
     }
   ],
   "items": [
@@ -331,13 +331,13 @@
       "id": "F43",
       "name": "السفر",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "blocked"
     },
     {
       "id": "F44",
       "name": "الأهداف وKPI",
       "baseline": "N",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F45",
@@ -1698,27 +1698,59 @@
     },
     {
       "id": "P3-W1-F43-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only travel backend inventory; no legal/policy assumptions",
+      "status": "done",
+      "name": "F43 backend inventory found no travel-specific model/routes/costs/tests",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/223",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "updatedAt": "2026-12-03T08:56:00Z"
     },
     {
       "id": "P3-W2-F43-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only travel desktop inventory; no edits/checks",
+      "status": "done",
+      "name": "F43 desktop inventory found no travel UI/client route or test source",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/222",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "updatedAt": "2026-12-03T08:56:00Z"
     },
     {
       "id": "P3-W3-F43-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only travel test-source coverage inventory; no test execution/setup",
+      "status": "done",
+      "name": "F43 QA inventory found no travel-specific test sources",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/221",
-      "updatedAt": "2026-12-03T08:53:00Z"
+      "updatedAt": "2026-12-03T08:56:00Z"
+    },
+    {
+      "id": "P3-F43-TRAVEL-SCOPE",
+      "status": "blocked",
+      "name": "Travel request, approval, costs, payments and F42 linkage scope await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
+      "updatedAt": "2026-12-03T08:56:00Z"
+    },
+    {
+      "id": "P3-W1-F44-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only goals/KPI backend inventory; no inferred scoring rules",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/225",
+      "updatedAt": "2026-12-03T08:56:00Z"
+    },
+    {
+      "id": "P3-W2-F44-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only goals/KPI desktop inventory; no edits/checks",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/226",
+      "updatedAt": "2026-12-03T08:56:00Z"
+    },
+    {
+      "id": "P3-W3-F44-QA-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only goals/KPI test-source inventory; no execution/setup",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/227",
+      "updatedAt": "2026-12-03T08:56:00Z"
     }
   ],
   "blockers": [
@@ -1740,7 +1772,8 @@
     "F40 correction of partially or fully paid payroll runs, settlement deltas/refunds and export reconciliation await owner decision #212; current locked-unpaid correction path remains separate.",
     "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38/NSSF, loans and post-payment correction dependencies remain under #207/#209/#212.",
     "F41 requires owner-approved Lebanese EOS legal source/formula, service-history and eligibility contract, offsets and settlement scope (#216); related F38/loan/payment-policy decisions #207/#209/#212 remain open.",
-    "F42 has no claims API/model; approved requester/reviewer scope, receipt privacy/retention, amounts/currency, transitions, payment/payroll linkage and accounting export await owner decision #220. Independent F43 work continues."
+    "F42 has no claims API/model; approved requester/reviewer scope, receipt privacy/retention, amounts/currency, transitions, payment/payroll linkage and accounting export await owner decision #220. Independent F43 work continues.",
+    "F43 has no travel model; request/reviewer scope, trip data, costs, currency, advances, settlement and accounting linkage await owner decision #224 (F42 dependency #220)."
   ],
   "events": [
     {
@@ -2518,6 +2551,10 @@
     {
       "at": "2026-12-03T08:53:00Z",
       "message": "Reviewed/closed F42 backend/UI/QA-source inventories #217/#218/#219. Opened owner decision #220 for claims lifecycle, access, receipt privacy, currency, payment and export. Reassigned W1/W2/W3 to independent F43 backend/UI/test-source inventories #223/#222/#221. F37 UI PR #215 remains merged to B008@ecf44df; no tests/checks."
+    },
+    {
+      "at": "2026-12-03T08:56:00Z",
+      "message": "Reviewed and closed F43 backend/UI/QA-source inventories #221/#222/#223; opened owner decision #224 for travel lifecycle and cost/payment scope. Assigned W1/W2/W3 parallel F44 backend/UI/test-source inventories #225/#226/#227. F42 owner issue #220 remains open. No tests/checks."
     }
   ]
 }
