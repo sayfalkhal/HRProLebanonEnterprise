@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:54:00Z",
+  "updatedAt": "2026-12-03T02:57:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
-  "summary": "RESUMED after owner instruction. B008@78c8592 includes reviewed PR #108; tests NOT RUN. W2 handed off draft PR #109 for L07 desktop batch integration; static review pending and backend #94 remains gated on RLS/DB-role design clarification. W1 is preparing that clarification. W3 writes API tests #95 and attendance UI tests #98, then L07 desktop tests #110; all NOT RUN. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review PR #109 statically against #94; resolve #94 helper permissions under RLS before any backend source edits. Review W3 #95/#98/#110 test-only handoffs without running them. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
+  "summary": "RESUMED after owner instruction. B008@78c8592 includes reviewed PR #108; tests NOT RUN. W1's RLS-preserving lock design is approved and scoped #94 backend implementation is authorized. W2's #109 production UI passed static review, but remains draft pending #110 test coverage and the #94 endpoint. W3 handed off #111: #98 widget tests are statically acceptable; #95 needs same-company branch-scope denial and batch update/version-conflict cases. All tests NOT RUN. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review W1's migration/helper signatures and backend implementation as they arrive. Review W3's #111 amendments and #110 desktop UI tests; pair #109 only after written coverage review. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review PR #109; resolve #94 lock-helper access design; coordinate W3 tests",
-      "updatedAt": "2026-12-03T02:54:00Z"
+      "task": "Review W1 #94 backend implementation; review #111 test amendments and coordinate #109/#110",
+      "updatedAt": "2026-12-03T02:57:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Clarify #94 database role/RLS lock-helper plan before source edits",
-      "updatedAt": "2026-12-03T02:54:00Z"
+      "task": "Implement approved #94 B008 server batch path and authorization gates",
+      "updatedAt": "2026-12-03T02:57:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "Handed off L07 desktop PR #109 at f39b5bb; awaiting static review",
-      "updatedAt": "2026-12-03T02:54:00Z"
+      "task": "PR #109 static review clear; awaiting #110 written UI coverage and #94 endpoint",
+      "updatedAt": "2026-12-03T02:57:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write #95 API tests, #98 attendance UI tests, then #110 employee batch UI tests; NOT RUN",
-      "updatedAt": "2026-12-03T02:54:00Z"
+      "task": "Amend #111 with branch/update API cases, then write #110 UI tests; all NOT RUN",
+      "updatedAt": "2026-12-03T02:57:00Z"
     }
   ],
   "items": [
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "Lock design posted; M reviews exact database-role/RLS feasibility before source edits",
+      "name": "RLS-safe design accepted; W1 implementing #94 in B008 under manager review",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -938,14 +938,14 @@
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
       "status": "in_progress",
-      "name": "Authoring contract-independent API cases; revocation cases await reviewed helper; tests NOT RUN",
+      "name": "PR #111 submitted; amend with same-company branch denial and update/version-conflict cases; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
     {
       "id": "P2-W2-L07-BATCH-UI",
       "status": "in_progress",
-      "name": "Draft PR #109 handed off at f39b5bb; static review pending; tests NOT RUN",
+      "name": "PR #109 production UI passed static review; awaiting #110 test coverage and #94 endpoint",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -973,7 +973,7 @@
     {
       "id": "P3-W3-F21-QUEUE-TESTS",
       "status": "in_progress",
-      "name": "Authoring attendance widget coverage after #108 handoff; tests NOT RUN",
+      "name": "PR #111 attendance widget cases statically acceptable; awaiting integration; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98"
     },
@@ -1014,8 +1014,8 @@
     },
     {
       "id": "P2-W3-L07-DESKTOP-TESTS",
-      "name": "Queued: write import/bulk-edit UI regression coverage after #109 review; NOT RUN",
-      "status": "ready",
+      "name": "W3 implementing #110 import/bulk-edit widget regression coverage; NOT RUN",
+      "status": "in_progress",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/110"
     }
@@ -1451,6 +1451,10 @@
     {
       "at": "2026-12-03T02:54:00Z",
       "message": "سلّم W2 تنفيذ L07 بفتح draft PR #109 على B008 الحالي عند f39b5bb؛ أُحيل للمراجعة الساكنة والاختبارات NOT RUN. فُتح #110 لتغطية واجهتي الاستيراد والتعديل الجماعي. W2 ينتظر المراجعة، W3 يتابع #95/#98 ثم #110، وW1 يوضح صلاحيات قفل #94 تحت RLS."
+    },
+    {
+      "at": "2026-12-03T02:57:00Z",
+      "message": "اعتمد المدير تصميم قفل #94 بعد توضيح RLS وأدوار قاعدة البيانات، وأذن لـW1 بالتنفيذ الإضافي داخل B008 فقط. راجع المدير #109 ساكناً ولم يجد عيباً في كود الواجهة؛ يبقى draft حتى كتابة ومراجعة اختبارات #110 واعتماد endpoint. سلّم W3 PR #111: مراجعة #98 مقبولة ساكناً، وطلب المدير استكمال تغطية صلاحية فرع داخل الشركة وmode=update/version conflict في #95. كل الاختبارات NOT RUN."
     }
   ]
 }
