@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:48:30Z",
+  "updatedAt": "2026-12-03T08:50:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F42 backend/UI/test-source inventories #218/#217/#219 active; F37 permission UI PR #215 merged to B008",
+  "currentSubphase": "Phase 3 F42 backend/UI/test-source inventories #218/#217/#219 active; F41 policy decision #216 open",
   "currentBatch": "batch/B008@ecf44dfdba5a7cecf54be6a1955867bb56e3d7a0; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F37 permission-gated UI and synthetic widget source PR #215 merged into B008@ecf44df after static review; tests NOT RUN. F40 backend/UI inventories #210/#211 and F41 backend/UI inventories #213/#214 reviewed/closed; owner decisions #212 and #216 capture post-payment corrections and EOS policy/settlement. Owner decisions #203/#207/#209 remain open. W1/W2/W3 independently inventory F42 backend/UI/test-source coverage #218/#217/#219. Main/development unchanged. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W1/W2/W3 F42 inventories #218/#217/#219 and decide owner questions; continue F42 only within approved scope. Track decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209/#212/#216. Review next independent phase tasks after handoff. No tests/checks; no untested feature changes to main.",
+  "summary": "F37 permission-gated settings UI and synthetic widget source PR #215 merged into B008@ecf44df; tests NOT RUN. F40 backend/UI and F41 backend/UI inventories reviewed and closed; owner decisions #212 (post-payment payroll correction/reconciliation) and #216 (end-of-service formula/eligibility/history/settlement) are open. W1/W2/W3 independently inventory F42 backend/UI/test-source #218/#217/#219. F37/F38/F39 owner decisions #203/#207/#209 remain open. Main/development unchanged. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review W1/W2/W3 F42 inventories #218/#217/#219; resolve only their owner-dependent scopes and continue independent Phase 3 work. Track decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209/#212/#216. No tests/checks/build/analyze; no untested changes to main.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review completed F40/F41 inventories and F37 PR #215; oversee parallel F42 inventories #217/#218/#219; track open owner decisions",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "task": "Review F42 backend/UI/QA inventories #217/#218/#219 and track Phase 3 owner decisions #203/#207/#209/#212/#216",
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F42 expense claims backend inventory #218; no edits/checks",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only F42 expense claims desktop inventory #217; no edits/checks",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Read-only F42 expense claims test-source coverage inventory #219; no edits/checks",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     }
   ],
   "items": [
@@ -1642,27 +1642,27 @@
     },
     {
       "id": "P3-W1-F41-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only end-of-service compensation backend inventory; no legal assumptions or checks",
+      "status": "done",
+      "name": "F41 backend inventory found no EOS formula/payout; termination and salary history are separate",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/213",
-      "updatedAt": "2026-12-03T08:43:00Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "P3-M-F41-DESKTOP-INVENTORY",
       "status": "done",
-      "name": "Manager desktop inventory: employee/contract termination exists, no F41-specific calculation or payout path",
+      "name": "Manager F41 desktop inventory: termination affordances exist; no EOS estimate/settlement UI",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/214",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "P3-F41-OWNER-POLICY",
       "status": "blocked",
-      "name": "Lebanese end-of-service legal source/formula, service history, offsets and settlement scope await owner decision",
+      "name": "Owner approval needed for EOS law/source, eligibility, service history, wage basis, offsets and settlement scope",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "P3-W1-F42-BACKEND-INVENTORY",
@@ -1670,7 +1670,7 @@
       "name": "Read-only expense claims backend inventory; no edits/checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/218",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "P3-W2-F42-DESKTOP-INVENTORY",
@@ -1678,7 +1678,7 @@
       "name": "Read-only expense claims desktop inventory; no edits/checks",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/217",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     },
     {
       "id": "P3-W3-F42-QA-INVENTORY",
@@ -1686,7 +1686,7 @@
       "name": "Read-only F42 test-source coverage inventory; no execution/setup",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/219",
-      "updatedAt": "2026-12-03T08:48:30Z"
+      "updatedAt": "2026-12-03T08:50:00Z"
     }
   ],
   "blockers": [
@@ -1706,7 +1706,8 @@
     "F38 benefits/insurance product scope and coverage/enrollment/payroll contract await owner decision #207; independent work continues.",
     "F39 payroll-to-loan settlement, duplicate prevention and approval policy await owner decision #209; dependent loan ledger changes are blocked.",
     "F40 correction of partially or fully paid payroll runs, settlement deltas/refunds and export reconciliation await owner decision #212; current locked-unpaid correction path remains separate.",
-    "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38/NSSF, loans and post-payment correction dependencies remain under #207/#209/#212."
+    "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38/NSSF, loans and post-payment correction dependencies remain under #207/#209/#212.",
+    "F41 requires owner-approved Lebanese EOS legal source/formula, service-history and eligibility contract, offsets and settlement scope (#216); related F38/loan/payment-policy decisions #207/#209/#212 remain open."
   ],
   "events": [
     {
@@ -2476,6 +2477,10 @@
     {
       "at": "2026-12-03T08:48:30Z",
       "message": "Manager reviewed/closed F41 backend inventory #213 and F40 desktop inventory #211; added owner decision #216 for F41 legal/data/settlement contract. PR #215 F37 desktop permission UI + test source merged into B008@ecf44df; tests NOT RUN. W1/W2/W3 assigned independent F42 backend/UI/QA-source inventories #218/#217/#219. main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T08:50:00Z",
+      "message": "Closed and reviewed F41 backend inventory #213 and F40 desktop inventory #211; owner decision #216 opened for F41 legal/data/settlement scope. Assigned parallel F42 inventories: W1 backend #218, W2 desktop #217, W3 test-source coverage #219. F37 PR #215 remains merged to B008@ecf44df with test status NOT RUN. Main/development unchanged."
     }
   ]
 }
