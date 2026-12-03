@@ -2734,16 +2734,91 @@ void main() {
             isFalse,
           );
           final documentId = document.body['document']['id'] as String;
-          final downloadedDocument = await call(
-            'GET',
-            '$documentPath/$documentId/content',
-            token: token,
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.manage'
+            '''),
+            parameters: {'company': firstId},
           );
-          expect(downloadedDocument.status, 200);
-          expect(
-            downloadedDocument.body['document']['content_base64'],
-            encodedPdf,
-          );
+          try {
+            final downloadedDocument = await call(
+              'GET',
+              '$documentPath/$documentId/content',
+              token: token,
+            );
+            expect(downloadedDocument.status, 200);
+            expect(
+              downloadedDocument.body['document']['content_base64'],
+              encodedPdf,
+            );
+
+            final downloadAudit = await owner.execute(
+              Sql.named('''
+                SELECT action,details::text FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND resource_id=CAST(@employee AS uuid)
+                  AND action='employee.document_downloaded'
+              '''),
+              parameters: {
+                'company': firstId,
+                'actor': id,
+                'employee': automaticEmployeeId,
+              },
+            );
+            expect(downloadAudit, hasLength(1));
+            expect(downloadAudit.single[0], 'employee.document_downloaded');
+            expect(
+              jsonDecode(downloadAudit.single[1] as String)['changed_fields'],
+              ['document.content'],
+            );
+
+            for (final action in ['uploaded', 'archived']) {
+              var deniedByRls = false;
+              try {
+                await runtime.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                    parameters: {'actor': id},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.employee_document_history(
+                        company_id,employee_id,document_id,user_id,action,version)
+                      VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+                        CAST(@document AS uuid),CAST(@actor AS uuid),@action,1)
+                    '''),
+                    parameters: {
+                      'company': firstId,
+                      'employee': automaticEmployeeId,
+                      'document': documentId,
+                      'actor': id,
+                      'action': action,
+                    },
+                  );
+                });
+              } on ServerException catch (error) {
+                expect(error.code, '42501');
+                deniedByRls = true;
+              }
+              expect(
+                deniedByRls,
+                isTrue,
+                reason: '$action requires employee.manage',
+              );
+            }
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','employee.manage')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': firstId},
+            );
+          }
           final encryptedDocument = await owner.execute(
             Sql.named('''
               SELECT payload_ciphertext FROM hr.employee_document
