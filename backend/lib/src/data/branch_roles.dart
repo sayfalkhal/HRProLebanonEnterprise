@@ -55,6 +55,7 @@ final class BranchRoles {
         LEFT JOIN hr.user_branch_role ubr
           ON ubr.company_id=m.company_id AND ubr.branch_id=CAST(@branch AS uuid)
           AND ubr.user_id=m.user_id
+          AND ubr.role_code<>'organization_link_corrector'
           AND NOT EXISTS (
             SELECT 1 FROM hr.role_permission correction_permission
             WHERE correction_permission.company_id=ubr.company_id
@@ -76,6 +77,7 @@ final class BranchRoles {
         LEFT JOIN hr.role_permission p
           ON p.company_id=r.company_id AND p.role_code=r.role_code
         WHERE r.company_id=CAST(@company AS uuid)
+          AND r.role_code<>'organization_link_corrector'
           AND NOT EXISTS (
             SELECT 1 FROM hr.role_permission correction_permission
             WHERE correction_permission.company_id=r.company_id
@@ -166,6 +168,7 @@ final class BranchRoles {
         Sql.named('''
           SELECT role.role_code FROM hr.company_role role
           WHERE role.company_id=CAST(@company AS uuid)
+            AND role.role_code<>'organization_link_corrector'
             AND NOT EXISTS (
               SELECT 1 FROM hr.role_permission correction_permission
               WHERE correction_permission.company_id=role.company_id

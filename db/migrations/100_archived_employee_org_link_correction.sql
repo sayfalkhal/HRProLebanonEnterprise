@@ -55,7 +55,7 @@ FOR EACH ROW EXECUTE FUNCTION hr.seed_organization_link_correction_role();
 CREATE FUNCTION hr.reject_branch_organization_link_correction_role()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
 BEGIN
-  IF EXISTS(
+  IF NEW.role_code='organization_link_corrector' OR EXISTS(
     SELECT 1 FROM hr.role_permission rp
     WHERE rp.company_id=NEW.company_id AND rp.role_code=NEW.role_code
       AND rp.permission='employee.organization_link.correct'
@@ -69,8 +69,27 @@ $$;
 REVOKE ALL ON FUNCTION hr.reject_branch_organization_link_correction_role() FROM PUBLIC;
 
 CREATE TRIGGER branch_role_excludes_organization_link_correction
-BEFORE INSERT OR UPDATE OF role_code ON hr.user_branch_role
+BEFORE INSERT OR UPDATE OF company_id,role_code ON hr.user_branch_role
 FOR EACH ROW EXECUTE FUNCTION hr.reject_branch_organization_link_correction_role();
+
+CREATE FUNCTION hr.guard_organization_link_correction_permission()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF (NEW.permission='employee.organization_link.correct'
+      AND NEW.role_code<>'organization_link_corrector')
+    OR (NEW.role_code='organization_link_corrector'
+      AND NEW.permission<>'employee.organization_link.correct') THEN
+    RAISE EXCEPTION 'organization-link correction permission is reserved'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.guard_organization_link_correction_permission() FROM PUBLIC;
+
+CREATE TRIGGER organization_link_correction_permission_guard
+BEFORE INSERT OR UPDATE OF company_id,role_code,permission ON hr.role_permission
+FOR EACH ROW EXECUTE FUNCTION hr.guard_organization_link_correction_permission();
 
 ALTER TABLE hr.employee_history
   DROP CONSTRAINT employee_history_action_check;
