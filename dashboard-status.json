@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:42:00Z",
+  "updatedAt": "2026-12-03T09:45:00Z",
   "currentPhase": 2,
-  "currentSubphase": "L04",
-  "currentBatch": "batch/B009@9ded0ac2558c82b437c782a58d24856683391fdd; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Created batch/B009 from development@9ded0ac. W2 is writing synthetic L04 document widget tests in #257; W3 is writing L02 NSSF authorization/replay API tests in #258. Only assigned test-source files may change; all tests/build/analyze/format/codegen/setup remain NOT RUN. W1 continues L03 backend inventory; L02 QA inventory #255 and L03 UI #253 are complete, owner decision #203 remains open. L04 retention remains governed by #103. F49/F50 owner decisions #246/#248 and related #181/#195 remain open. Code readiness 9/66; functional acceptance 0.",
-  "next": "Review W2/W3 source-only changes and PRs into batch/B009; continue W1 L03 backend and any independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
+  "currentSubphase": "L01",
+  "currentBatch": "batch/B009@a6b60fbc0f5075fc31af8165d65e1b93684184c8; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "PR #260 (L02 API authorization/replay tests) and #261 (L04 document widget tests) were manager-reviewed and merged into B009@a6b60fb; tests remain NOT RUN. W3 is writing L01 contract widget tests #263. W2 inventories L05 UI; W1 performs the read-only L04 history-integrity security review #264. L02 legal policy remains blocked by #203; L04 retention by #103. F49/F50 scopes await #246/#248 and related #181/#195. Main/development unchanged; code readiness 9/66; functional acceptance 0.",
+  "next": "Review W3 L01 test-source PR, W2 L05 UI inventory, and W1 L04 security assessment. Track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. Continue without test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W2 L04 test sources #257 and W3 L02 test sources #258; continue W1 L03 backend inventory",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "task": "Review W3 L01 test sources #263, W2 L05 UI inventory, W1 L04 security review #264",
+      "updatedAt": "2026-12-03T09:45:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only L03 multi-currency backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "task": "Read-only L04 document-history INSERT policy security review #264",
+      "updatedAt": "2026-12-03T09:45:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write synthetic L04 desktop document test sources, issue #257; no execution",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "task": "Read-only L05 employee asset custody desktop inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:45:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write synthetic L02 NSSF authorization/replay API test sources, issue #258; no execution",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "task": "Write L01 contract rejection/termination/attachment failure widget tests only, #263; NOT RUN",
+      "updatedAt": "2026-12-03T09:45:00Z"
     }
   ],
   "items": [
@@ -2015,19 +2015,42 @@
     },
     {
       "id": "P2-W2-L04-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write synthetic L04 document widget tests only; no execution",
+      "status": "done",
+      "name": "L04 invalid upload, failed download and Arabic RTL widget tests merged in PR #261; NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/257",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/261",
+      "updatedAt": "2026-12-03T09:45:00Z"
     },
     {
       "id": "P3-W3-L02-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write synthetic NSSF authorization/replay API tests only; no execution",
+      "status": "done",
+      "name": "L02 NSSF branch-only POST denial/no-write and synthetic same-operation replay tests merged in PR #260; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/258",
-      "updatedAt": "2026-12-03T09:42:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/260",
+      "updatedAt": "2026-12-03T09:45:00Z"
+    },
+    {
+      "id": "P2-W3-L01-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic L01 contract rejection/termination/attachment failure widget tests only; no execution",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/263",
+      "updatedAt": "2026-12-03T09:45:00Z"
+    },
+    {
+      "id": "P2-W2-L05-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L05 employee asset custody desktop inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:45:00Z"
+    },
+    {
+      "id": "P2-W1-L04-HISTORY-SECURITY-REVIEW",
+      "status": "in_progress",
+      "name": "Read-only review of L04 document-history INSERT integrity; not a confirmed exploit",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/264",
+      "updatedAt": "2026-12-03T09:45:00Z"
     }
   ],
   "blockers": [
@@ -2928,6 +2951,10 @@
     {
       "at": "2026-12-03T09:42:00Z",
       "message": "Created batch/B009 from development@9ded0ac. Assigned W2 L04 document widget test sources #257 and W3 L02 NSSF authorization/replay API test sources #258; no checks/tests will run. W1 continues L03 backend inventory."
+    },
+    {
+      "at": "2026-12-03T09:45:00Z",
+      "message": "Manager reviewed/merged test-only PR #261 to B009@a6b60fb; PR #260 is also merged. Opened bounded L04 history-integrity security review #264; no exploit claim or destructive change. W3 starts L01 widget test-source work #263; W2 L05 UI and W1 #264 continue."
     }
   ]
 }
