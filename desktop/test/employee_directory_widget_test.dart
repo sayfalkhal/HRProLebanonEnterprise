@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/data/windows_file_dialog.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/employee_directory.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,16 @@ import 'package:http/testing.dart';
 class _SignedIn extends SessionController {
   @override
   String? build() => 'employee-test-session';
+}
+
+class _PrintFileRecorder implements EmployeePrintFiles {
+  var saveCalls = 0;
+
+  @override
+  Future<bool> saveAndOpen(String suggestedName, List<int> bytes) async {
+    saveCalls++;
+    return true;
+  }
 }
 
 http.Response _json(Object value, int code) => http.Response.bytes(
@@ -72,10 +83,16 @@ void main() {
     'fr': 'Société test',
   });
 
-  Widget app(HostClient client, Locale locale) => ProviderScope(
+  Widget app(
+    HostClient client,
+    Locale locale, {
+    EmployeePrintFiles? printFiles,
+  }) => ProviderScope(
     overrides: [
       sessionProvider.overrideWith(_SignedIn.new),
       hostProvider.overrideWithValue(client),
+      if (printFiles != null)
+        employeePrintFilesProvider.overrideWithValue(printFiles),
     ],
     child: MaterialApp(
       locale: locale,
@@ -90,6 +107,7 @@ void main() {
     MockClient client, {
     Locale locale = const Locale('en'),
     Size size = const Size(1024, 768),
+    EmployeePrintFiles? printFiles,
   }) async {
     addTearDown(client.close);
     await tester.binding.setSurfaceSize(size);
@@ -102,6 +120,7 @@ void main() {
           allowLoopbackHttp: false,
         ),
         locale,
+        printFiles: printFiles,
       ),
     );
     await tester.pumpAndSettle();
@@ -729,6 +748,7 @@ void main() {
     expect(find.text('Edit profile'), findsNothing);
     expect(find.text('History'), findsNothing);
     expect(find.text('Transfer employee'), findsNothing);
+    expect(find.text('Print employee file'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
@@ -738,6 +758,9 @@ void main() {
     expect(find.text('History'), findsOneWidget);
     expect(find.text('Transfer employee'), findsOneWidget);
     expect(find.text('Compensation'), findsOneWidget);
+    expect(find.text('Print employee file'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
@@ -1313,6 +1336,79 @@ void main() {
     );
     expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
     expect(submissions, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('disciplinary load failure aborts employee PDF save and open', (
+    tester,
+  ) async {
+    const employeeId = 'synthetic-print-employee';
+    const employeeNo = 'SYN-PRINT-001';
+    var disciplinaryReads = 0;
+    final files = _PrintFileRecorder();
+    final client = MockClient((request) async {
+      expect(request.headers['authorization'], 'Bearer employee-test-session');
+      final path = request.url.path;
+      if (path == '/v1/companies/company-id/employees') {
+        return _json({
+          'employees': [
+            {
+              'id': employeeId,
+              'company_id': company.id,
+              'employee_no': employeeNo,
+              'status': 'active',
+              'hire_date': '2021-01-10',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'version': 1,
+              'personal': {'name_en': 'Synthetic Print Employee'},
+              'can_manage': false,
+              'can_read_sensitive': true,
+            },
+          ],
+          'branches': <Map<String, dynamic>>[],
+          'organization_units': <Map<String, dynamic>>[],
+          'can_manage': false,
+          'can_read_sensitive': true,
+        }, 200);
+      }
+      if (path.endsWith('/disciplinary')) {
+        disciplinaryReads++;
+        return _json({'error': 'synthetic_forbidden'}, 403);
+      }
+      if (path.endsWith('/compensation')) return _json({'history': []}, 200);
+      if (path.endsWith('/promotions')) return _json({'promotions': []}, 200);
+      if (path.endsWith('/work-schedules')) return _json({'changes': []}, 200);
+      if (path.endsWith('/contracts')) return _json({'contracts': []}, 200);
+      if (path.endsWith('/documents')) return _json({'documents': []}, 200);
+      if (path.endsWith('/leaves')) return _json({'leaves': []}, 200);
+      if (path.endsWith('/loans')) return _json({'loans': []}, 200);
+      if (path.endsWith('/assets')) return _json({'assets': []}, 200);
+      if (path.endsWith('/performance')) return _json({'reviews': []}, 200);
+      if (path.endsWith('/training')) return _json({'training': []}, 200);
+      if (path.endsWith('/history')) return _json({'history': []}, 200);
+      fail('Unexpected employee print request: ${request.method} $path');
+    });
+
+    await open(tester, client, printFiles: files);
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    final printFile = find.text('Print employee file');
+    expect(printFile, findsOneWidget);
+    await tester.tap(printFile);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('A PDF will include the employee profile'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(disciplinaryReads, 1);
+    expect(files.saveCalls, 0);
+    expect(
+      find.text('You cannot read all employee records; no PDF was created.'),
+      findsOneWidget,
+    );
+    expect(find.text('synthetic_forbidden'), findsNothing);
+    expect(find.text(employeeNo), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
