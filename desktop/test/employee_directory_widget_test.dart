@@ -21,6 +21,50 @@ http.Response _json(Object value, int code) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+const _correctionBranchId = '10000000-0000-4000-a000-000000000081';
+const _correctionUnitId = '20000000-0000-4000-a000-000000000082';
+
+Map<String, dynamic> _correctionCandidate({
+  required String id,
+  required String employeeNo,
+  required int version,
+  String? branchId = _correctionBranchId,
+}) => {
+  'employee_id': id,
+  'employee_no': employeeNo,
+  'employee_version': version,
+  'branch_id': branchId,
+  'organization_unit_id': _correctionUnitId,
+  'organization_unit_code': 'HR',
+  'organization_unit_name_ar': 'الموارد البشرية',
+  'organization_unit_name_en': 'People Operations',
+  'organization_unit_name_fr': 'Ressources humaines',
+};
+
+Map<String, dynamic> _employeeDirectoryResponse({
+  required bool canCorrect,
+}) => {
+  'employees': <Map<String, dynamic>>[],
+  'branches': [
+    {
+      'id': _correctionBranchId,
+      'code': 'NORTH',
+      'name_ar': 'فرع الشمال',
+      'name_en': 'North branch',
+      'name_fr': 'Succursale Nord',
+      'version': 1,
+      'archived': false,
+      'can_manage_employees': false,
+      'can_read_sensitive': false,
+      'can_create_employee': false,
+    },
+  ],
+  'organization_units': <Map<String, dynamic>>[],
+  'can_manage': false,
+  'can_read_sensitive': false,
+  'can_correct_organization_link': canCorrect,
+};
+
 void main() {
   const company = Company('company-id', 'LB01', {
     'ar': 'شركة الاختبار',
@@ -989,6 +1033,286 @@ void main() {
     await tester.pumpAndSettle();
     expect(paths.where((path) => path.endsWith('/documents')), hasLength(1));
     expect(find.text('synthetic-contract.pdf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('correction panel requires the dedicated capability', (
+    tester,
+  ) async {
+    var correctionListRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        correctionListRequests++;
+        return _json({'corrections': [], 'next_cursor': null}, 200);
+      }
+      expect(request.url.path, '/v1/companies/company-id/employees');
+      return _json(_employeeDirectoryResponse(canCorrect: false), 200);
+    });
+    await open(tester, client);
+
+    expect(
+      find.byKey(const ValueKey('employee-organization-link-corrections')),
+      findsNothing,
+    );
+    expect(correctionListRequests, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('capability panel shows only minimal eligible candidate data', (
+    tester,
+  ) async {
+    var correctionListRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        correctionListRequests++;
+        expect(request.url.queryParameters['limit'], '50');
+        expect(request.url.queryParameters['cursor'], isNull);
+        return _json({
+          'corrections': [
+            {
+              ..._correctionCandidate(
+                id: '30000000-0000-4000-a000-000000000083',
+                employeeNo: 'SAFE-ARCH-0001',
+                version: 9,
+              ),
+              'personal': {'name_en': 'RAW_PRIVATE_EMPLOYEE_MARKER'},
+            },
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(
+      find.byKey(const ValueKey('employee-organization-link-corrections')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    expect(find.textContaining('North branch · NORTH'), findsOneWidget);
+    expect(find.textContaining('People Operations · HR'), findsOneWidget);
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+    expect(correctionListRequests, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company-level candidate shows localized no-branch label', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000088',
+              employeeNo: 'SAFE-COMPANY-0001',
+              version: 3,
+              branchId: null,
+            ),
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('Company-level · no branch'), findsOneWidget);
+    await tester.tap(find.text('Correct link'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Company-level · no branch'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('SAFE-COMPANY-0001'), findsWidgets);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('correction list pages and refresh restarts at the first page', (
+    tester,
+  ) async {
+    final cursors = <String?>[];
+    var pageOneCalls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        final cursor = request.url.queryParameters['cursor'];
+        cursors.add(cursor);
+        if (cursor == 'opaque-page-two') {
+          return _json({
+            'corrections': [
+              _correctionCandidate(
+                id: '30000000-0000-4000-a000-000000000085',
+                employeeNo: 'SAFE-ARCH-0002',
+                version: 5,
+              ),
+            ],
+            'next_cursor': null,
+          }, 200);
+        }
+        pageOneCalls++;
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000084',
+              employeeNo: 'SAFE-ARCH-0001',
+              version: 4,
+            ),
+          ],
+          'next_cursor': pageOneCalls == 1 ? 'opaque-page-two' : null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SAFE-ARCH-0002'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(cursors, [null, 'opaque-page-two', null]);
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    expect(find.textContaining('SAFE-ARCH-0002'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reason validates UTF-8 bytes and submits versioned request', (
+    tester,
+  ) async {
+    Map<String, dynamic>? submitted;
+    Map<String, String>? submitHeaders;
+    var corrected = false;
+    var pageOneCalls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        pageOneCalls++;
+        return _json({
+          'corrections': corrected
+              ? <Map<String, dynamic>>[]
+              : [
+                  _correctionCandidate(
+                    id: '30000000-0000-4000-a000-000000000086',
+                    employeeNo: 'SAFE-ARCH-0003',
+                    version: 12,
+                  ),
+                ],
+          'next_cursor': null,
+        }, 200);
+      }
+      if (request.method == 'POST') {
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/' +
+              '30000000-0000-4000-a000-000000000086/organization-link-correction',
+        );
+        submitted = jsonDecode(request.body) as Map<String, dynamic>;
+        submitHeaders = request.headers;
+        corrected = true;
+        return _json({'message': 'corrected'}, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    await tester.tap(find.text('Correct link'));
+    await tester.pumpAndSettle();
+    final reasonField = find.byType(TextField).last;
+    final confirm = find.widgetWithText(FilledButton, 'Confirm correction');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(reasonField, 'é' * 251);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    final validReason = 'é' * 250;
+    await tester.enterText(reasonField, validReason);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(submitted, {'reason': validReason});
+    expect(submitHeaders?['if-match'], '12');
+    expect(
+      submitHeaders?['x-operation-id'],
+      matches(RegExp(r'^[0-9a-f-]{36}$')),
+    );
+    expect(pageOneCalls, 2);
+    expect(find.textContaining('SAFE-ARCH-0003'), findsNothing);
+    expect(
+      find.text(
+        'The organization unit link was corrected and the list refreshed.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('conflict and denial show generic correction feedback', (
+    tester,
+  ) async {
+    var submissions = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000087',
+              employeeNo: 'SAFE-ARCH-0004',
+              version: 6,
+            ),
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      if (request.method == 'POST') {
+        submissions++;
+        return _json({
+          'error': submissions == 1 ? 'conflict' : 'forbidden',
+          'private_marker': 'RAW_PRIVATE_EMPLOYEE_MARKER',
+        }, submissions == 1 ? 409 : 403);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    Future<void> submitReason() async {
+      await tester.tap(find.text('Correct link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Verified correction reason',
+      );
+      await tester.tap(find.text('Confirm correction'));
+      await tester.pumpAndSettle();
+    }
+
+    await submitReason();
+    expect(
+      find.text(
+        'The employee changed or is no longer eligible. Refresh the list and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await submitReason();
+    expect(
+      find.text('You do not have permission for this action.'),
+      findsOneWidget,
+    );
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+    expect(submissions, 2);
     expect(tester.takeException(), isNull);
   });
 }
