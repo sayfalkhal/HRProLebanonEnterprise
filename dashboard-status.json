@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:45:00Z",
+  "updatedAt": "2026-12-03T09:47:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01",
   "currentBatch": "batch/B009@a6b60fbc0f5075fc31af8165d65e1b93684184c8; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #260 (L02 API authorization/replay tests) and #261 (L04 document widget tests) were manager-reviewed and merged into B009@a6b60fb; tests remain NOT RUN. W3 is writing L01 contract widget tests #263. W2 inventories L05 UI; W1 performs the read-only L04 history-integrity security review #264. L02 legal policy remains blocked by #203; L04 retention by #103. F49/F50 scopes await #246/#248 and related #181/#195. Main/development unchanged; code readiness 9/66; functional acceptance 0.",
-  "next": "Review W3 L01 test-source PR, W2 L05 UI inventory, and W1 L04 security assessment. Track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. Continue without test execution.",
+  "summary": "PR #260 (L02 API authorization/replay) and PR #261 (L04 document failure/RTL) are merged into B009@a6b60fb; both test sources remain NOT RUN. W3 writes L01 contract UI tests #263; W2 writes L05 asset custody UI tests #266. W1 reviews L04 document-history RLS integrity #264. L05 custody is distinct from F47 fleet and no offboarding behavior is assumed. Legal/owner blockers: #103/#181/#195/#203/#234/#238/#242/#246/#248. Main/development unchanged; code readiness 9/66; acceptance 0.",
+  "next": "Review W2/W3 test-only PRs and W1 #264 security assessment. Continue independent work; track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 L01 test sources #263, W2 L05 UI inventory, W1 L04 security review #264",
-      "updatedAt": "2026-12-03T09:45:00Z"
+      "task": "Review W3 L01 tests #263, W2 L05 tests #266 and W1 L04 security assessment #264",
+      "updatedAt": "2026-12-03T09:47:00Z"
     },
     {
       "id": "W1",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L05 employee asset custody desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:45:00Z"
+      "task": "Write synthetic L05 employee asset custody widget test sources, #266; NOT RUN",
+      "updatedAt": "2026-12-03T09:47:00Z"
     },
     {
       "id": "W3",
@@ -2035,14 +2035,15 @@
       "name": "Write synthetic L01 contract rejection/termination/attachment failure widget tests only; no execution",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/263",
-      "updatedAt": "2026-12-03T09:45:00Z"
+      "updatedAt": "2026-12-03T09:47:00Z"
     },
     {
       "id": "P2-W2-L05-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L05 employee asset custody desktop inventory; findings issue pending",
+      "status": "done",
+      "name": "L05 UI inventory reviewed; employee custody separate from F47 fleet; no offboarding linkage inferred",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:45:00Z"
+      "updatedAt": "2026-12-03T09:47:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/265"
     },
     {
       "id": "P2-W1-L04-HISTORY-SECURITY-REVIEW",
@@ -2050,7 +2051,15 @@
       "name": "Read-only review of L04 document-history INSERT integrity; not a confirmed exploit",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/264",
-      "updatedAt": "2026-12-03T09:45:00Z"
+      "updatedAt": "2026-12-03T09:47:00Z"
+    },
+    {
+      "id": "P2-W2-L05-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic L05 asset return/lost/damaged/history/permission widget tests only; no execution",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/266",
+      "updatedAt": "2026-12-03T09:47:00Z"
     }
   ],
   "blockers": [
@@ -2955,6 +2964,10 @@
     {
       "at": "2026-12-03T09:45:00Z",
       "message": "Manager reviewed/merged test-only PR #261 to B009@a6b60fb; PR #260 is also merged. Opened bounded L04 history-integrity security review #264; no exploit claim or destructive change. W3 starts L01 widget test-source work #263; W2 L05 UI and W1 #264 continue."
+    },
+    {
+      "at": "2026-12-03T09:47:00Z",
+      "message": "Reviewed/closed W2 L05 UI inventory #265; it distinguishes employee assets from F47 fleet and identifies status/history test gaps. Assigned W2 L05 widget test-source task #266; W3 L01 test source #263 and W1 L04 security review #264 continue."
     }
   ]
 }
