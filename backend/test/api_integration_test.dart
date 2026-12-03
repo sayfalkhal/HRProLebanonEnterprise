@@ -27360,6 +27360,2182 @@ void main() {
           );
         });
       });
+
+      group('F38 benefits catalog and enrollment', () {
+        test(
+          'pins versions, separates requester and reviewer, and redacts sensitive benefit data',
+          () async {
+            final company = firstId!;
+            final companyPath = '/v1/companies/$company';
+            final branchSuffix = suffix.substring(0, 8).toUpperCase();
+            final requesterRole = 'benefit_req_$suffix';
+            final selfReviewerRole = 'benefit_self_rev_$suffix';
+            final reviewerRole = 'benefit_rev_$suffix';
+            final branchRole = 'benefit_branch_$suffix';
+            final branchEnrollerRole = 'benefit_branch_enroll_$suffix';
+            var operationCounter = 0;
+            String operation() =>
+                '${suffix.substring(0, 8)}-0000-4000-a000-${(++operationCounter).toString().padLeft(12, '0')}';
+
+            String? employeeA;
+            String? employeeB;
+            String? employeeWithoutBranch;
+            String? branchA;
+            String? branchB;
+            String? archivedBranch;
+            String? providerId;
+            String? categoryId;
+            String? planId;
+            String? enrollmentId;
+            String? documentId;
+            String? unlinkedDocumentId;
+            String? branchActorId;
+            String? branchEnrollerId;
+            final branchActorUsername = 'benefit_branch_$suffix';
+            final branchEnrollerUsername = 'benefit_enroller_$suffix';
+            final documentBytes = utf8.encode(
+              '%PDF-1.4\nSynthetic linked benefit document\n',
+            );
+            final documentBase64 = base64Encode(documentBytes);
+            final unlinkedDocumentBase64 = base64Encode(
+              utf8.encode('%PDF-1.4\nSynthetic unlinked document\n'),
+            );
+
+            final managerLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(managerLogin.status, 201);
+            final requesterToken = managerLogin.body['token'] as String;
+            Future<void> setReaderPermission(String permission, bool enabled) async {
+              if (enabled) {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),'test_reader',@permission)
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': company, 'permission': permission},
+                );
+              } else {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND role_code='test_reader' AND permission=@permission
+                  '''),
+                  parameters: {'company': company, 'permission': permission},
+                );
+              }
+            }
+
+            try {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic benefit requester')
+                '''),
+                parameters: {'company': company, 'role': requesterRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'benefit.catalog.manage'),
+                    (CAST(@company AS uuid),@role,'benefit.enroll')
+                '''),
+                parameters: {'company': company, 'role': requesterRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'role': requesterRole,
+                },
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic self-review role')
+                '''),
+                parameters: {'company': company, 'role': selfReviewerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'benefit.review')
+                '''),
+                parameters: {'company': company, 'role': selfReviewerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic benefit reviewer')
+                '''),
+                parameters: {'company': company, 'role': reviewerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'benefit.review'),
+                    (CAST(@company AS uuid),@role,'benefit.export'),
+                    (CAST(@company AS uuid),@role,'employee.manage'),
+                    (CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': reviewerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': approverId,
+                  'role': reviewerRole,
+                },
+              );
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_company_role
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND role_code='test_approver'
+                '''),
+                parameters: {'company': company, 'actor': approverId},
+              );
+
+              final branchAResponse = await call(
+                'POST',
+                '$companyPath/branches',
+                token: requesterToken,
+                body: {
+                  'code': 'F38A$branchSuffix',
+                  'name_ar': 'فرع مزايا ألف',
+                  'name_en': 'Synthetic Benefits Branch A',
+                  'name_fr': 'Succursale synthétique A',
+                },
+                headers: {'x-operation-id': operation()},
+              );
+              expect(branchAResponse.status, 201,
+                  reason: '${branchAResponse.body}');
+              branchA = branchAResponse.body['branch']['id'] as String;
+              extraBranchIds.add(branchA!);
+              final branchBResponse = await call(
+                'POST',
+                '$companyPath/branches',
+                token: requesterToken,
+                body: {
+                  'code': 'F38B$branchSuffix',
+                  'name_ar': 'فرع مزايا باء',
+                  'name_en': 'Synthetic Benefits Branch B',
+                  'name_fr': 'Succursale synthétique B',
+                },
+                headers: {'x-operation-id': operation()},
+              );
+              expect(branchBResponse.status, 201,
+                  reason: '${branchBResponse.body}');
+              branchB = branchBResponse.body['branch']['id'] as String;
+              extraBranchIds.add(branchB!);
+              archivedBranch = (await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.branch(
+                    company_id,code,name_ar,name_en,name_fr,archived_at)
+                  VALUES(CAST(@company AS uuid),@code,'فرع مؤرشف',
+                    'Archived Benefits Branch','Succursale archivées',now())
+                  RETURNING id::text
+                '''),
+                parameters: {
+                  'company': company,
+                  'code': 'F38X$branchSuffix',
+                },
+              )).single.first as String;
+              extraBranchIds.add(archivedBranch!);
+
+              Future<String> createEmployee(String employeeNo, String? branch) async {
+                final response = await call(
+                  'POST',
+                  '$companyPath/employees',
+                  token: requesterToken,
+                  body: {
+                    'employee_no': employeeNo,
+                    'hire_date': '2030-01-01',
+                    'branch_id': branch,
+                    'personal': {'name_ar': 'موظف مزايا اصطناعي'},
+                  },
+                  headers: {'x-operation-id': operation()},
+                );
+                expect(response.status, 201, reason: '${response.body}');
+                final created = response.body['employee']['id'] as String;
+                employeeIds.add(created);
+                return created;
+              }
+
+              employeeA = await createEmployee('F38A$branchSuffix', branchA);
+              employeeB = await createEmployee('F38B$branchSuffix', branchB);
+              employeeWithoutBranch = await createEmployee(
+                'F38N$branchSuffix',
+                null,
+              );
+
+              Future<List<dynamic>> payrollAndNssfSnapshot() async {
+                final rows = await owner.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int FROM hr.payroll_run_line
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id IN (CAST(@employee_a AS uuid),
+                            CAST(@employee_b AS uuid),
+                            CAST(@employee_n AS uuid))),
+                      (SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.id),
+                          '[]'::jsonb)::text
+                        FROM hr.company_nssf_deduction_policy p
+                        WHERE company_id=CAST(@company AS uuid)),
+                      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                          'id',e.id,'version',e.version,
+                          'private_payload',encode(p.payload_ciphertext,'base64'))
+                          ORDER BY e.id),'[]'::jsonb)::text
+                        FROM hr.employee e LEFT JOIN hr.employee_private p
+                          ON p.company_id=e.company_id AND p.employee_id=e.id
+                        WHERE e.company_id=CAST(@company AS uuid)
+                          AND e.id IN (CAST(@employee_a AS uuid),
+                            CAST(@employee_b AS uuid),
+                            CAST(@employee_n AS uuid)))
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'employee_a': employeeA,
+                    'employee_b': employeeB,
+                    'employee_n': employeeWithoutBranch,
+                  },
+                );
+                return rows.single.toList();
+              }
+
+              final providerBody = {
+                'code': 'F38P$branchSuffix',
+                'name_ar': 'مزود اصطناعي',
+                'name_en': 'Synthetic Provider',
+                'name_fr': 'Fournisseur synthétique',
+              };
+              final providerOperation = operation();
+              final providerResponse = await call(
+                'POST',
+                '$companyPath/benefits/providers',
+                token: requesterToken,
+                body: providerBody,
+                headers: {'x-operation-id': providerOperation},
+              );
+              expect(providerResponse.status, 201,
+                  reason: '${providerResponse.body}');
+              providerId = providerResponse.body['provider']['id'] as String;
+              final providerReplay = await call(
+                'POST',
+                '$companyPath/benefits/providers',
+                token: requesterToken,
+                body: providerBody,
+                headers: {'x-operation-id': providerOperation},
+              );
+              expect(providerReplay.status, 201,
+                  reason: '${providerReplay.body}');
+              expect(providerReplay.body, providerResponse.body);
+
+              final providerEdit = await call(
+                'PATCH',
+                '$companyPath/benefits/providers/$providerId',
+                token: requesterToken,
+                body: {
+                  'code': providerBody['code'],
+                  'name_ar': 'مزود محدث',
+                  'name_en': 'Updated Synthetic Provider',
+                  'name_fr': 'Fournisseur synthétique mis à jour',
+                },
+                headers: {'x-operation-id': operation(), 'if-match': '1'},
+              );
+              expect(providerEdit.status, 200,
+                  reason: '${providerEdit.body}');
+              expect(providerEdit.body['provider']['version'], 2);
+              expect(providerEdit.body['provider']['name_ar'], 'مزود محدث');
+              expect(providerEdit.body['provider']['name_en'],
+                  'Updated Synthetic Provider');
+              expect(providerEdit.body['provider']['name_fr'],
+                  'Fournisseur synthétique mis à jour');
+              final staleProviderEditOperation = operation();
+              final staleProviderEdit = await call(
+                'PATCH',
+                '$companyPath/benefits/providers/$providerId',
+                token: requesterToken,
+                body: {
+                  'code': providerBody['code'],
+                  'name_ar': 'اسم قديم مرفوض',
+                  'name_en': 'Stale Provider Name',
+                  'name_fr': 'Nom périmé',
+                },
+                headers: {
+                  'x-operation-id': staleProviderEditOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(staleProviderEdit.status, 409);
+              expect(staleProviderEdit.body, {'error': 'benefit_conflict'});
+              final staleProviderState = await owner.execute(
+                Sql.named('''
+                  SELECT p.version,p.status,p.name_en,
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=p.id
+                        AND action='benefit.provider_updated')
+                  FROM hr.benefit_provider p
+                  WHERE p.company_id=CAST(@company AS uuid)
+                    AND p.id=CAST(@provider AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': staleProviderEditOperation,
+                  'provider': providerId,
+                },
+              );
+              expect(staleProviderState.single.toList(), [
+                2,
+                'active',
+                'Updated Synthetic Provider',
+                0,
+                1,
+              ]);
+              final providerArchived = await call(
+                'PATCH',
+                '$companyPath/benefits/providers/$providerId/status',
+                token: requesterToken,
+                body: {'status': 'archived'},
+                headers: {'x-operation-id': operation(), 'if-match': '2'},
+              );
+              expect(providerArchived.status, 200,
+                  reason: '${providerArchived.body}');
+              expect(providerArchived.body['provider']['status'], 'archived');
+              expect(providerArchived.body['provider']['version'], 3);
+              final providerReactivated = await call(
+                'PATCH',
+                '$companyPath/benefits/providers/$providerId/status',
+                token: requesterToken,
+                body: {'status': 'active'},
+                headers: {'x-operation-id': operation(), 'if-match': '3'},
+              );
+              expect(providerReactivated.status, 200,
+                  reason: '${providerReactivated.body}');
+              expect(providerReactivated.body['provider']['status'], 'active');
+              expect(providerReactivated.body['provider']['version'], 4);
+
+              final categoryResponse = await call(
+                'POST',
+                '$companyPath/benefits/coverage-categories',
+                token: requesterToken,
+                body: {
+                  'code': 'F38C$branchSuffix',
+                  'name_ar': 'فئة اصطناعية',
+                  'name_en': 'Synthetic Category',
+                  'name_fr': 'Catégorie synthétique',
+                },
+                headers: {'x-operation-id': operation()},
+              );
+              expect(categoryResponse.status, 201,
+                  reason: '${categoryResponse.body}');
+              categoryId =
+                  categoryResponse.body['coverage_category']['id'] as String;
+
+              final categoryEdit = await call(
+                'PATCH',
+                '$companyPath/benefits/coverage-categories/$categoryId',
+                token: requesterToken,
+                body: {
+                  'code': 'F38C$branchSuffix',
+                  'name_ar': 'فئة محدثة',
+                  'name_en': 'Updated Synthetic Category',
+                  'name_fr': 'Catégorie synthétique mise à jour',
+                },
+                headers: {'x-operation-id': operation(), 'if-match': '1'},
+              );
+              expect(categoryEdit.status, 200,
+                  reason: '${categoryEdit.body}');
+              expect(categoryEdit.body['coverage_category']['version'], 2);
+              expect(categoryEdit.body['coverage_category']['name_ar'],
+                  'فئة محدثة');
+              expect(categoryEdit.body['coverage_category']['name_en'],
+                  'Updated Synthetic Category');
+              expect(categoryEdit.body['coverage_category']['name_fr'],
+                  'Catégorie synthétique mise à jour');
+              final staleCategoryEditOperation = operation();
+              final staleCategoryEdit = await call(
+                'PATCH',
+                '$companyPath/benefits/coverage-categories/$categoryId',
+                token: requesterToken,
+                body: {
+                  'code': 'F38C$branchSuffix',
+                  'name_ar': 'فئة قديمة مرفوضة',
+                  'name_en': 'Stale Category Name',
+                  'name_fr': 'Catégorie périmée',
+                },
+                headers: {
+                  'x-operation-id': staleCategoryEditOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(staleCategoryEdit.status, 409);
+              expect(staleCategoryEdit.body, {'error': 'benefit_conflict'});
+              final staleCategoryState = await owner.execute(
+                Sql.named('''
+                  SELECT c.version,c.status,c.name_en,
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=c.id
+                        AND action='benefit.coverage_category_updated')
+                  FROM hr.benefit_coverage_category c
+                  WHERE c.company_id=CAST(@company AS uuid)
+                    AND c.id=CAST(@category AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': staleCategoryEditOperation,
+                  'category': categoryId,
+                },
+              );
+              expect(staleCategoryState.single.toList(), [
+                2,
+                'active',
+                'Updated Synthetic Category',
+                0,
+                1,
+              ]);
+              final categoryArchived = await call(
+                'PATCH',
+                '$companyPath/benefits/coverage-categories/$categoryId/status',
+                token: requesterToken,
+                body: {'status': 'archived'},
+                headers: {'x-operation-id': operation(), 'if-match': '2'},
+              );
+              expect(categoryArchived.status, 200,
+                  reason: '${categoryArchived.body}');
+              expect(categoryArchived.body['coverage_category']['status'],
+                  'archived');
+              expect(categoryArchived.body['coverage_category']['version'], 3);
+              final categoryReactivated = await call(
+                'PATCH',
+                '$companyPath/benefits/coverage-categories/$categoryId/status',
+                token: requesterToken,
+                body: {'status': 'active'},
+                headers: {'x-operation-id': operation(), 'if-match': '3'},
+              );
+              expect(categoryReactivated.status, 200,
+                  reason: '${categoryReactivated.body}');
+              expect(categoryReactivated.body['coverage_category']['status'],
+                  'active');
+              expect(categoryReactivated.body['coverage_category']['version'],
+                  4);
+
+              Map<String, Object?> planVersionFields(String effectiveFrom, String label) => {
+                    'provider_id': providerId,
+                    'coverage_category_id': categoryId,
+                    'name_ar': 'خطة $label',
+                    'name_en': 'Synthetic $label Plan',
+                    'name_fr': 'Régime synthétique $label',
+                    'effective_from': effectiveFrom,
+                    'effective_to': null,
+                    'dependents_required': false,
+                    'employee_contribution_minor': 1250,
+                    'employer_contribution_minor': 3750,
+                    'currency': 'USD',
+                  };
+              final planResponse = await call(
+                'POST',
+                '$companyPath/benefits/plans',
+                token: requesterToken,
+                body: {
+                  'code': 'F38L$branchSuffix',
+                  ...planVersionFields('2035-01-01', 'Initial'),
+                },
+                headers: {'x-operation-id': operation()},
+              );
+              expect(planResponse.status, 201,
+                  reason: '${planResponse.body}');
+              planId = planResponse.body['plan']['id'] as String;
+              expect(planResponse.body['plan']['version'], 1);
+              expect(
+                planResponse.body['plan']['employee_contribution_minor'],
+                '1250',
+              );
+              final versionResponse = await call(
+                'POST',
+                '$companyPath/benefits/plans/$planId/versions',
+                token: requesterToken,
+                body: planVersionFields('2036-01-01', 'Revised'),
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '1',
+                },
+              );
+              expect(versionResponse.status, 201,
+                  reason: '${versionResponse.body}');
+              expect(versionResponse.body['plan']['version'], 2);
+              expect(versionResponse.body['plan']['name_en'],
+                  'Synthetic Revised Plan');
+              final stalePlanVersionOperation = operation();
+              final stalePlanVersion = await call(
+                'POST',
+                '$companyPath/benefits/plans/$planId/versions',
+                token: requesterToken,
+                body: planVersionFields('2037-01-01', 'Stale Write'),
+                headers: {
+                  'x-operation-id': stalePlanVersionOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(stalePlanVersion.status, 409);
+              expect(stalePlanVersion.body, {'error': 'benefit_conflict'});
+              final versionState = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.benefit_plan_version
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND plan_id=CAST(@plan AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@plan AS uuid)
+                        AND action='benefit.plan_version_created'),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'plan': planId,
+                  'actor': id,
+                  'operation': stalePlanVersionOperation,
+                },
+              );
+              expect(versionState.single.toList(), [2, 1, 0]);
+
+              final stalePlanStatusOperation = operation();
+              final stalePlanStatus = await call(
+                'PATCH',
+                '$companyPath/benefits/plans/$planId/status',
+                token: requesterToken,
+                body: {'status': 'archived'},
+                headers: {
+                  'x-operation-id': stalePlanStatusOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(stalePlanStatus.status, 409);
+              expect(stalePlanStatus.body, {'error': 'benefit_conflict'});
+              final stalePlanStatusState = await owner.execute(
+                Sql.named('''
+                  SELECT p.status,p.version,
+                    (SELECT count(*)::int FROM hr.benefit_plan_version pv
+                      WHERE pv.company_id=p.company_id AND pv.plan_id=p.id),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=p.id
+                        AND action='benefit.plan_status_changed')
+                  FROM hr.benefit_plan p
+                  WHERE p.company_id=CAST(@company AS uuid)
+                    AND p.id=CAST(@plan AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': stalePlanStatusOperation,
+                  'plan': planId,
+                },
+              );
+              expect(stalePlanStatusState.single.toList(), [
+                'active',
+                2,
+                2,
+                0,
+                0,
+              ]);
+              final planArchived = await call(
+                'PATCH',
+                '$companyPath/benefits/plans/$planId/status',
+                token: requesterToken,
+                body: {'status': 'archived'},
+                headers: {'x-operation-id': operation(), 'if-match': '2'},
+              );
+              expect(planArchived.status, 200,
+                  reason: '${planArchived.body}');
+              expect(planArchived.body['plan']['status'], 'archived');
+              expect(planArchived.body['plan']['version'], 3);
+              expect(planArchived.body['plan']['plan_version'], 2);
+              final archivedPlanCatalog = await call(
+                'GET',
+                '$companyPath/benefits/catalog',
+                token: requesterToken,
+              );
+              expect(archivedPlanCatalog.status, 200,
+                  reason: '${archivedPlanCatalog.body}');
+              final archivedCatalogPlan =
+                  (archivedPlanCatalog.body['plans'] as List)
+                      .cast<Map<String, dynamic>>()
+                      .singleWhere((row) => row['id'] == planId);
+              expect(archivedCatalogPlan['status'], 'archived');
+              expect(archivedCatalogPlan['version'], 3);
+              expect(archivedCatalogPlan['plan_version'], 2);
+              final planReactivated = await call(
+                'PATCH',
+                '$companyPath/benefits/plans/$planId/status',
+                token: requesterToken,
+                body: {'status': 'active'},
+                headers: {'x-operation-id': operation(), 'if-match': '3'},
+              );
+              expect(planReactivated.status, 200,
+                  reason: '${planReactivated.body}');
+              expect(planReactivated.body['plan']['status'], 'active');
+              expect(planReactivated.body['plan']['version'], 4);
+              expect(planReactivated.body['plan']['plan_version'], 2);
+
+              final catalog = await call(
+                'GET',
+                '$companyPath/benefits/catalog',
+                token: requesterToken,
+              );
+              expect(catalog.status, 200, reason: '${catalog.body}');
+              expect(catalog.body['can_manage_catalog'], isTrue);
+              expect(catalog.body['can_enroll'], isTrue);
+              expect(catalog.body['can_review'], isFalse);
+              expect(catalog.body['can_export'], isFalse);
+              expect(catalog.body['can_export_company'], isFalse);
+              expect(catalog.body['can_export_branch'], isFalse);
+              final catalogPlan = (catalog.body['plans'] as List)
+                  .cast<Map<String, dynamic>>()
+                  .singleWhere((row) => row['id'] == planId);
+              expect(catalogPlan['name_en'], 'Synthetic Revised Plan');
+              expect(catalogPlan['version'], 4);
+              expect(catalogPlan['plan_version'], 2);
+
+              final createdEmployeeVersion = (await owner.execute(
+                Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeA},
+              )).single.first as int;
+              final documentResponse = await call(
+                'POST',
+                '$companyPath/employees/$employeeA/documents',
+                token: requesterToken,
+                body: {
+                  'file_name': 'synthetic-benefit.pdf',
+                  'content_type': 'application/pdf',
+                  'document_type': 'other',
+                  'expires_on': '2038-01-01',
+                  'note': 'Synthetic linked benefit document',
+                  'content_base64': documentBase64,
+                },
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '$createdEmployeeVersion',
+                },
+              );
+              expect(documentResponse.status, 201,
+                  reason: '${documentResponse.body}');
+              documentId = documentResponse.body['document']['id'] as String;
+              final employeeVersionAfterLinkedDocument =
+                  (await owner.execute(
+                    Sql.named('''
+                      SELECT version FROM hr.employee
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employeeA},
+                  )).single.first as int;
+              final unlinkedDocumentResponse = await call(
+                'POST',
+                '$companyPath/employees/$employeeA/documents',
+                token: requesterToken,
+                body: {
+                  'file_name': 'synthetic-unlinked.pdf',
+                  'content_type': 'application/pdf',
+                  'document_type': 'other',
+                  'expires_on': '2038-01-01',
+                  'note': 'Synthetic unlinked document',
+                  'content_base64': unlinkedDocumentBase64,
+                },
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '$employeeVersionAfterLinkedDocument',
+                },
+              );
+              expect(unlinkedDocumentResponse.status, 201,
+                  reason: '${unlinkedDocumentResponse.body}');
+              unlinkedDocumentId =
+                  unlinkedDocumentResponse.body['document']['id'] as String;
+
+              const dependentName = 'Synthetic Benefit Dependent';
+              const dependentRelationship = 'synthetic relationship';
+              final enrollmentBody = {
+                'plan_id': planId,
+                'effective_from': '2035-06-01',
+                'dependents': [
+                  {
+                    'name': dependentName,
+                    'relationship': dependentRelationship,
+                  },
+                ],
+                'document_ids': [documentId],
+              };
+              final enrollmentOperation = operation();
+              final employeeVersionAfterDocument = (await owner.execute(
+                Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeA},
+              )).single.first as int;
+              final payrollAndNssfBefore = await payrollAndNssfSnapshot();
+              final enrollmentPath =
+                  '$companyPath/employees/$employeeA/benefits';
+              await setReaderPermission('employee.manage', false);
+              final enrollmentResponse = await call(
+                'POST',
+                enrollmentPath,
+                token: requesterToken,
+                body: enrollmentBody,
+                headers: {
+                  'x-operation-id': enrollmentOperation,
+                  'if-match': '$employeeVersionAfterDocument',
+                },
+              );
+              expect(enrollmentResponse.status, 201,
+                  reason: '${enrollmentResponse.body}');
+              final enrollment = enrollmentResponse.body['enrollment']
+                  as Map<String, dynamic>;
+              enrollmentId = enrollment['id'] as String;
+              expect(enrollment['status'], 'pending');
+              expect(enrollment['plan_version'], 1);
+              expect(enrollment.containsKey('dependents'), isFalse);
+              expect(enrollment.containsKey('documents'), isFalse);
+              expect(enrollment.toString(), isNot(contains(dependentName)));
+              final enrollmentReplay = await call(
+                'POST',
+                enrollmentPath,
+                token: requesterToken,
+                body: enrollmentBody,
+                headers: {
+                  'x-operation-id': enrollmentOperation,
+                  'if-match': '$employeeVersionAfterDocument',
+                },
+              );
+              expect(enrollmentReplay.status, 201,
+                  reason: '${enrollmentReplay.body}');
+              expect(enrollmentReplay.body, enrollmentResponse.body);
+              await setReaderPermission('employee.manage', true);
+
+              await setReaderPermission('employee.read', false);
+              await setReaderPermission('employee.manage', false);
+              final replayWithoutEmployeeRowAccess = await call(
+                'POST',
+                enrollmentPath,
+                token: requesterToken,
+                body: enrollmentBody,
+                headers: {
+                  'x-operation-id': enrollmentOperation,
+                  'if-match': '$employeeVersionAfterDocument',
+                },
+              );
+              expect(replayWithoutEmployeeRowAccess.status, 403);
+              expect(replayWithoutEmployeeRowAccess.body, {'error': 'forbidden'});
+              await setReaderPermission('employee.read', true);
+              await setReaderPermission('employee.manage', true);
+
+              await setReaderPermission('employee.read_sensitive', false);
+              final replayWithoutSensitiveRead = await call(
+                'POST',
+                enrollmentPath,
+                token: requesterToken,
+                body: enrollmentBody,
+                headers: {
+                  'x-operation-id': enrollmentOperation,
+                  'if-match': '$employeeVersionAfterDocument',
+                },
+              );
+              expect(replayWithoutSensitiveRead.status, 403);
+              expect(replayWithoutSensitiveRead.body, {'error': 'forbidden'});
+              await setReaderPermission('employee.read_sensitive', true);
+              final enrollmentReplayGateState = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.employee_benefit_enrollment
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.employee_benefit_enrollment_history
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                        AND enrollment_id=CAST(@enrollment AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@enrollment AS uuid)
+                        AND action='employee.benefit_enrollment_requested')
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': enrollmentOperation,
+                  'employee': employeeA,
+                  'enrollment': enrollmentId,
+                },
+              );
+              expect(enrollmentReplayGateState.single.toList(), [1, 1, 1, 1]);
+
+              final requesterList = await call('GET', enrollmentPath,
+                  token: requesterToken);
+              expect(requesterList.status, 200,
+                  reason: '${requesterList.body}');
+              expect(requesterList.body['can_review'], isFalse);
+              final requesterEnrollment =
+                  (requesterList.body['enrollments'] as List).single
+                      as Map<String, dynamic>;
+              expect(requesterEnrollment['status'], 'pending');
+              expect(requesterEnrollment['plan_version'], 1);
+              expect(requesterEnrollment.containsKey('dependents'), isFalse);
+              expect(requesterEnrollment.containsKey('documents'), isFalse);
+              expect(requesterList.body.toString(),
+                  isNot(contains(dependentName)));
+              expect(requesterList.body.toString(),
+                  isNot(contains(documentBase64)));
+              final deniedDownloadWithoutReview = await call(
+                'GET',
+                '$enrollmentPath/$enrollmentId/documents/$documentId/download',
+                token: requesterToken,
+              );
+              expect(deniedDownloadWithoutReview.status, 403);
+              expect(deniedDownloadWithoutReview.body, {'error': 'forbidden'});
+
+              final reviewerLogin = await call(
+                'POST',
+                '/v1/session',
+                body: {'username': approverUser, 'password': secret},
+              );
+              expect(reviewerLogin.status, 201);
+              final reviewerToken = reviewerLogin.body['token'] as String;
+              final reviewerCatalog = await call(
+                'GET',
+                '$companyPath/benefits/catalog',
+                token: reviewerToken,
+              );
+              expect(reviewerCatalog.status, 200,
+                  reason: '${reviewerCatalog.body}');
+              expect(reviewerCatalog.body['can_export'], isTrue);
+              expect(reviewerCatalog.body['can_export_company'], isTrue);
+              final reviewerList = await call(
+                'GET',
+                enrollmentPath,
+                token: reviewerToken,
+              );
+              expect(reviewerList.status, 200,
+                  reason: '${reviewerList.body}');
+              final reviewerEnrollment =
+                  (reviewerList.body['enrollments'] as List).single
+                      as Map<String, dynamic>;
+              expect(reviewerEnrollment['dependents'], [
+                {
+                  'name': dependentName,
+                  'relationship': dependentRelationship,
+                },
+              ]);
+              final listedDocument =
+                  (reviewerEnrollment['documents'] as List).single
+                      as Map<String, dynamic>;
+              expect(listedDocument['id'], documentId);
+              expect(listedDocument['metadata'], isNot(contains('content_base64')));
+              expect(listedDocument.toString(),
+                  isNot(contains(documentBase64)));
+
+              final historyPath = '$enrollmentPath/$enrollmentId/history';
+              final initialHistory = await call(
+                'GET',
+                historyPath,
+                token: reviewerToken,
+              );
+              expect(initialHistory.status, 200,
+                  reason: '${initialHistory.body}');
+              expect(initialHistory.body['history'], hasLength(1));
+              expect(initialHistory.body.toString(),
+                  isNot(contains(dependentName)));
+              expect(initialHistory.body.toString(),
+                  isNot(contains(documentBase64)));
+              final requesterHistory = await call(
+                'GET',
+                historyPath,
+                token: requesterToken,
+              );
+              expect(requesterHistory.status, 200,
+                  reason: '${requesterHistory.body}');
+              expect(requesterHistory.body['history'], hasLength(1));
+              expect(
+                (requesterHistory.body['history'] as List).single
+                    .containsKey('details'),
+                isFalse,
+              );
+              expect(requesterHistory.body.toString(),
+                  isNot(contains(dependentName)));
+
+              final sensitiveRows = await owner.execute(
+                Sql.named('''
+                  SELECT payload_ciphertext
+                  FROM hr.employee_benefit_enrollment_dependents
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND enrollment_id=CAST(@enrollment AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeA,
+                  'enrollment': enrollmentId,
+                },
+              );
+              expect(sensitiveRows, hasLength(1));
+              expect(
+                utf8.decode(
+                  sensitiveRows.single.first as List<int>,
+                  allowMalformed: true,
+                ),
+                isNot(contains(dependentName)),
+              );
+
+              Future<List<int>> lifecycleCounts() async {
+                final rows = await owner.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int
+                        FROM hr.employee_benefit_enrollment
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@employee AS uuid)
+                          AND id=CAST(@enrollment AS uuid)),
+                      (SELECT count(*)::int
+                        FROM hr.employee_benefit_enrollment_revision
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@employee AS uuid)
+                          AND enrollment_id=CAST(@enrollment AS uuid)),
+                      (SELECT count(*)::int
+                        FROM hr.employee_benefit_enrollment_history
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND employee_id=CAST(@employee AS uuid)
+                          AND enrollment_id=CAST(@enrollment AS uuid)),
+                      (SELECT count(*)::int FROM hr.audit_event
+                        WHERE company_id=CAST(@company AS uuid)
+                          AND resource_id=CAST(@enrollment AS uuid)
+                          AND action LIKE 'employee.benefit_enrollment_%')
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'employee': employeeA,
+                    'enrollment': enrollmentId,
+                  },
+                );
+                return rows.single.toList().cast<int>();
+              }
+
+              final pendingCounts = await lifecycleCounts();
+              expect(pendingCounts, [1, 1, 1, 1]);
+              final changedEnrollmentReplay = await call(
+                'POST',
+                enrollmentPath,
+                token: requesterToken,
+                body: {
+                  ...enrollmentBody,
+                  'effective_from': '2035-06-02',
+                },
+                headers: {
+                  'x-operation-id': enrollmentOperation,
+                  'if-match': '$employeeVersionAfterDocument',
+                },
+              );
+              expect(changedEnrollmentReplay.status, 409);
+              expect(changedEnrollmentReplay.body,
+                  {'error': 'employee_conflict'});
+              expect(await lifecycleCounts(), pendingCounts);
+              final changedReplayReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': enrollmentOperation,
+                },
+              );
+              expect(changedReplayReceipt.single.first, 1);
+              final afterChangedReplay = await call(
+                'GET',
+                enrollmentPath,
+                token: reviewerToken,
+              );
+              expect(afterChangedReplay.status, 200);
+              expect(afterChangedReplay.body['enrollments'], hasLength(1));
+              expect(afterChangedReplay.body['enrollments'].single['id'],
+                  enrollmentId);
+              expect(
+                afterChangedReplay.body['enrollments'].single['plan_name_en'],
+                'Synthetic Initial Plan',
+              );
+              expect(
+                afterChangedReplay.body['enrollments'].single['provider_name_en'],
+                'Updated Synthetic Provider',
+              );
+              expect(
+                afterChangedReplay.body['enrollments'].single['effective_from'],
+                '2035-06-01',
+              );
+
+              final concurrentEmployeeBVersion = (await owner.execute(
+                Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeB},
+              )).single.first as int;
+              final concurrentEnrollmentBody = {
+                'plan_id': planId,
+                'effective_from': '2035-07-01',
+              };
+              final concurrentEnrollmentOperation = operation();
+              final concurrentRequests = await Future.wait([
+                call(
+                  'POST',
+                  '$companyPath/employees/$employeeB/benefits',
+                  token: requesterToken,
+                  body: concurrentEnrollmentBody,
+                  headers: {
+                    'x-operation-id': concurrentEnrollmentOperation,
+                    'if-match': '$concurrentEmployeeBVersion',
+                  },
+                ),
+                call(
+                  'POST',
+                  '$companyPath/employees/$employeeB/benefits',
+                  token: requesterToken,
+                  body: concurrentEnrollmentBody,
+                  headers: {
+                    'x-operation-id': concurrentEnrollmentOperation,
+                    'if-match': '$concurrentEmployeeBVersion',
+                  },
+                ),
+              ]);
+              expect(concurrentRequests.map((response) => response.status),
+                  everyElement(201));
+              expect(concurrentRequests[0].body, concurrentRequests[1].body);
+              final concurrentEnrollmentId =
+                  concurrentRequests.first.body['enrollment']['id'] as String;
+              final concurrentState = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.employee_benefit_enrollment
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.employee_benefit_enrollment_history
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                        AND enrollment_id=CAST(@enrollment AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@enrollment AS uuid)
+                        AND action='employee.benefit_enrollment_requested')
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeB,
+                  'enrollment': concurrentEnrollmentId,
+                },
+              );
+              expect(concurrentState.single.toList(), [1, 1, 1]);
+              final selfReviewOperation = operation();
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'role': selfReviewerRole,
+                },
+              );
+              final selfReview = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: requesterToken,
+                body: {
+                  'status': 'active',
+                  'effective_on': '2035-06-01',
+                  'reason': 'Synthetic requester self-review denial',
+                },
+                headers: {
+                  'x-operation-id': selfReviewOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(selfReview.status, 409);
+              expect(selfReview.body, {'error': 'employee_conflict'});
+              expect(await lifecycleCounts(), pendingCounts);
+              final selfReviewReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': selfReviewOperation,
+                },
+              );
+              expect(selfReviewReceipts.single.first, 0);
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_company_role
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid) AND role_code=@role
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'role': selfReviewerRole,
+                },
+              );
+
+              final pendingEndOperation = operation();
+              final pendingEnd = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: reviewerToken,
+                body: {
+                  'status': 'ended',
+                  'effective_on': '2035-07-01',
+                  'reason': 'Synthetic pending end must be rejected',
+                },
+                headers: {
+                  'x-operation-id': pendingEndOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(pendingEnd.status, 409);
+              expect(pendingEnd.body, {'error': 'employee_conflict'});
+              expect(await lifecycleCounts(), pendingCounts);
+              final pendingEndReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': approverId,
+                  'operation': pendingEndOperation,
+                },
+              );
+              expect(pendingEndReceipts.single.first, 0);
+
+              final activationOperation = operation();
+              final activationBody = {
+                'status': 'active',
+                'effective_on': '2035-06-01',
+                'reason': 'Synthetic authorized activation',
+              };
+              final activated = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: reviewerToken,
+                body: activationBody,
+                headers: {
+                  'x-operation-id': activationOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(activated.status, 200,
+                  reason: '${activated.body}');
+              expect(activated.body['enrollment']['status'], 'active');
+              expect(activated.body['enrollment']['version'], 2);
+              final activationReplay = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: reviewerToken,
+                body: activationBody,
+                headers: {
+                  'x-operation-id': activationOperation,
+                  'if-match': '1',
+                },
+              );
+              expect(activationReplay.status, 200,
+                  reason: '${activationReplay.body}');
+              expect(activationReplay.body, activated.body);
+
+              const revisedDependentName = 'Synthetic Revised Dependent';
+              const revisedDependentRelationship = 'revised relationship';
+              final revisionBody = {
+                'plan_id': planId,
+                'effective_from': '2036-02-01',
+                'dependents': [
+                  {
+                    'name': revisedDependentName,
+                    'relationship': revisedDependentRelationship,
+                  },
+                ],
+                'document_ids': [documentId],
+              };
+              final revisionOperation = operation();
+              final revisionPath =
+                  '$enrollmentPath/$enrollmentId/revisions';
+              final revision = await call(
+                'POST',
+                revisionPath,
+                token: reviewerToken,
+                body: revisionBody,
+                headers: {
+                  'x-operation-id': revisionOperation,
+                  'if-match': '2',
+                },
+              );
+              expect(revision.status, 201, reason: '${revision.body}');
+              expect(revision.body['enrollment']['status'], 'active');
+              expect(revision.body['enrollment']['version'], 3);
+              expect(revision.body['enrollment']['dependents'], [
+                {
+                  'name': revisedDependentName,
+                  'relationship': revisedDependentRelationship,
+                },
+              ]);
+              expect(revision.body['enrollment']['documents'], hasLength(1));
+              expect(revision.body.toString(),
+                  isNot(contains(documentBase64)));
+              final revisionReplay = await call(
+                'POST',
+                revisionPath,
+                token: reviewerToken,
+                body: revisionBody,
+                headers: {
+                  'x-operation-id': revisionOperation,
+                  'if-match': '2',
+                },
+              );
+              expect(revisionReplay.status, 201,
+                  reason: '${revisionReplay.body}');
+              expect(revisionReplay.body, revision.body);
+              final changedRevisionReplay = await call(
+                'POST',
+                revisionPath,
+                token: reviewerToken,
+                body: {
+                  ...revisionBody,
+                  'effective_from': '2036-02-02',
+                },
+                headers: {
+                  'x-operation-id': revisionOperation,
+                  'if-match': '2',
+                },
+              );
+              expect(changedRevisionReplay.status, 409);
+              expect(changedRevisionReplay.body,
+                  {'error': 'employee_conflict'});
+              final revisedCounts = await lifecycleCounts();
+              expect(revisedCounts, [1, 2, 3, 3]);
+              await expectLater(
+                runtime.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                    parameters: {'actor': approverId},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      UPDATE hr.employee_benefit_enrollment
+                      SET version=version+1,updated_at=now()
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                        AND id=CAST(@enrollment AS uuid)
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'employee': employeeA,
+                      'enrollment': enrollmentId,
+                    },
+                  );
+                }),
+                throwsA(
+                  isA<ServerException>().having(
+                    (error) => error.code,
+                    'code',
+                    'P0409',
+                  ),
+                ),
+              );
+              expect(await lifecycleCounts(), revisedCounts);
+              final currentRevisedList = await call(
+                'GET',
+                enrollmentPath,
+                token: reviewerToken,
+              );
+              expect(currentRevisedList.status, 200,
+                  reason: '${currentRevisedList.body}');
+              final currentRevisedEnrollment =
+                  (currentRevisedList.body['enrollments'] as List).single
+                      as Map<String, dynamic>;
+              expect(currentRevisedEnrollment['plan_version'], 2);
+              expect(currentRevisedEnrollment['plan_name_en'],
+                  'Synthetic Revised Plan');
+              expect(currentRevisedEnrollment['effective_from'],
+                  '2036-02-01');
+              expect(currentRevisedEnrollment['dependents'], [
+                {
+                  'name': revisedDependentName,
+                  'relationship': revisedDependentRelationship,
+                },
+              ]);
+              final dependentVersions = await owner.execute(
+                Sql.named('''
+                  SELECT payload_ciphertext
+                  FROM hr.employee_benefit_enrollment_dependents
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND enrollment_id=CAST(@enrollment AS uuid)
+                  ORDER BY revision_no
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeA,
+                  'enrollment': enrollmentId,
+                },
+              );
+              expect(dependentVersions, hasLength(2));
+              for (final row in dependentVersions) {
+                final raw = utf8.decode(
+                  row.first as List<int>,
+                  allowMalformed: true,
+                );
+                expect(raw, isNot(contains(dependentName)));
+                expect(raw, isNot(contains(revisedDependentName)));
+              }
+
+              final staleEndOperation = operation();
+              final staleEnd = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: reviewerToken,
+                body: {
+                  'status': 'ended',
+                  'effective_on': '2036-03-01',
+                  'reason': 'Synthetic stale end denial',
+                },
+                headers: {
+                  'x-operation-id': staleEndOperation,
+                  'if-match': '2',
+                },
+              );
+              expect(staleEnd.status, 409);
+              expect(staleEnd.body, {'error': 'employee_conflict'});
+              final activeCounts = await lifecycleCounts();
+              expect(activeCounts, revisedCounts);
+              final staleEndReceipt = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': approverId,
+                  'operation': staleEndOperation,
+                },
+              );
+              expect(staleEndReceipt.single.first, 0);
+
+              final ending = await call(
+                'PATCH',
+                '$enrollmentPath/$enrollmentId/status',
+                token: reviewerToken,
+                body: {
+                  'status': 'ended',
+                  'effective_on': '2036-03-01',
+                  'reason': 'Synthetic authorized end',
+                },
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '3',
+                },
+              );
+              expect(ending.status, 200, reason: '${ending.body}');
+              expect(ending.body['enrollment']['status'], 'ended');
+              expect(ending.body['enrollment']['version'], 4);
+              final history = await call(
+                'GET',
+                historyPath,
+                token: reviewerToken,
+              );
+              expect(history.status, 200, reason: '${history.body}');
+              expect(history.body['history'], hasLength(4));
+              expect(history.body.toString(), isNot(contains(dependentName)));
+              expect(history.body.toString(), isNot(contains(documentBase64)));
+              final historyRows = (history.body['history'] as List)
+                  .cast<Map<String, dynamic>>();
+              expect(historyRows.map((row) => row['action']), [
+                'ended',
+                'revised',
+                'activated',
+                'requested',
+              ]);
+              expect(historyRows[0]['actor_id'], approverId);
+              expect(historyRows[1]['actor_id'], approverId);
+              expect(historyRows[2]['actor_id'], approverId);
+              expect(historyRows[3]['actor_id'], id);
+              expect(historyRows.map((row) => row['effective_on']), [
+                '2036-03-01',
+                '2036-02-01',
+                '2035-06-01',
+                '2035-06-01',
+              ]);
+              final auditDetails = await owner.execute(
+                Sql.named('''
+                  SELECT details::text FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND resource_id=CAST(@enrollment AS uuid)
+                    AND action LIKE 'employee.benefit_enrollment_%'
+                '''),
+                parameters: {'company': company, 'enrollment': enrollmentId},
+              );
+              expect(auditDetails, hasLength(4));
+              expect(auditDetails.toString(), isNot(contains(dependentName)));
+              expect(auditDetails.toString(),
+                  isNot(contains(revisedDependentName)));
+              expect(auditDetails.toString(), isNot(contains(documentBase64)));
+
+              final linkedDownload = await call(
+                'GET',
+                '$enrollmentPath/$enrollmentId/documents/$documentId/download',
+                token: reviewerToken,
+              );
+              expect(linkedDownload.status, 200,
+                  reason: '${linkedDownload.body}');
+              expect(
+                linkedDownload.body['document']['content_base64'],
+                documentBase64,
+              );
+              final unlinkedDownload = await call(
+                'GET',
+                '$enrollmentPath/$enrollmentId/documents/$unlinkedDocumentId/download',
+                token: reviewerToken,
+              );
+              expect(unlinkedDownload.status, 409);
+              expect(unlinkedDownload.body, {'error': 'employee_conflict'});
+              expect(unlinkedDownload.body.toString(),
+                  isNot(contains(unlinkedDocumentBase64)));
+              final unlinkedDownloadEffects = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.employee_document_history
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                        AND document_id=CAST(@document AS uuid)
+                        AND action='downloaded'),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@document AS uuid)
+                        AND action='employee.benefit_document_downloaded')
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeA,
+                  'document': unlinkedDocumentId,
+                },
+              );
+              expect(unlinkedDownloadEffects.single.toList(), [0, 0]);
+              final downloadAudit = await owner.execute(
+                Sql.named('''
+                  SELECT details::text FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@document AS uuid)
+                    AND action='employee.benefit_document_downloaded'
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': approverId,
+                  'document': documentId,
+                },
+              );
+              expect(downloadAudit, hasLength(1));
+              expect(downloadAudit.toString(),
+                  isNot(contains(documentBase64)));
+              expect(downloadAudit.toString(), isNot(contains(dependentName)));
+              final deniedDownload = await call(
+                'GET',
+                '$enrollmentPath/$enrollmentId/documents/$documentId/download',
+                token: requesterToken,
+              );
+              expect(deniedDownload.status, 403);
+              expect(deniedDownload.body, {'error': 'forbidden'});
+
+              final companyExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-02-15',
+                token: reviewerToken,
+              );
+              expect(companyExport.status, 200,
+                  reason: '${companyExport.body}');
+              final exportRows =
+                  (companyExport.body['enrollments'] as List)
+                      .cast<Map<String, dynamic>>();
+              final exportedEnrollment =
+                  exportRows.singleWhere((row) => row['id'] == enrollmentId);
+              expect(exportedEnrollment.containsKey('dependents'), isFalse);
+              expect(exportedEnrollment.containsKey('documents'), isFalse);
+              expect(exportedEnrollment['plan_version'], 2);
+              expect(companyExport.body.toString(),
+                  isNot(contains(dependentName)));
+              expect(companyExport.body.toString(),
+                  isNot(contains(documentBase64)));
+              final requesterExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-02-15',
+                token: requesterToken,
+              );
+              expect(requesterExport.status, 403);
+              expect(requesterExport.body, {'error': 'forbidden'});
+
+              final branchActorHash = (await owner.execute(
+                Sql.named('''
+                  SELECT password_hash FROM hr.app_user
+                  WHERE id=CAST(@id AS uuid)
+                '''),
+                parameters: {'id': id},
+              )).single.first as String;
+              branchActorId = (await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@username,@hash) RETURNING id::text
+                '''),
+                parameters: {
+                  'username': branchActorUsername,
+                  'hash': branchActorHash,
+                },
+              )).single.first as String;
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActorId},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic branch benefit role')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'benefit.review'),
+                    (CAST(@company AS uuid),@role,'benefit.export'),
+                    (CAST(@company AS uuid),@role,'employee.read'),
+                    (CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'actor': branchActorId,
+                  'role': branchRole,
+                  'creator': id,
+                },
+              );
+              branchEnrollerId = (await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@username,@hash) RETURNING id::text
+                '''),
+                parameters: {
+                  'username': branchEnrollerUsername,
+                  'hash': branchActorHash,
+                },
+              )).single.first as String;
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchEnrollerId},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic branch enroller role')
+                '''),
+                parameters: {'company': company, 'role': branchEnrollerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'benefit.enroll'),
+                    (CAST(@company AS uuid),@role,'employee.read'),
+                    (CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': branchEnrollerRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'actor': branchEnrollerId,
+                  'role': branchEnrollerRole,
+                  'creator': id,
+                },
+              );
+              final branchActorLogin = await call(
+                'POST',
+                '/v1/session',
+                body: {'username': branchActorUsername, 'password': secret},
+              );
+              expect(branchActorLogin.status, 201,
+                  reason: '${branchActorLogin.body}');
+              final branchToken = branchActorLogin.body['token'] as String;
+              expect(await Store(runtime).sessionUser(branchToken),
+                  branchActorId);
+              final branchEnrollerLogin = await call(
+                'POST',
+                '/v1/session',
+                body: {
+                  'username': branchEnrollerUsername,
+                  'password': secret,
+                },
+              );
+              expect(branchEnrollerLogin.status, 201,
+                  reason: '${branchEnrollerLogin.body}');
+              final branchEnrollerToken =
+                  branchEnrollerLogin.body['token'] as String;
+              expect(await Store(runtime).sessionUser(branchEnrollerToken),
+                  branchEnrollerId);
+
+              final branchEnrollmentOperation = operation();
+              final branchEnrollmentVersion = (await owner.execute(
+                Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeA},
+              )).single.first as int;
+              final branchEnrollment = await call(
+                'POST',
+                '$companyPath/employees/$employeeA/benefits',
+                token: branchEnrollerToken,
+                body: {
+                  'plan_id': planId,
+                  'effective_from': '2036-04-01',
+                },
+                headers: {
+                  'x-operation-id': branchEnrollmentOperation,
+                  'if-match': '$branchEnrollmentVersion',
+                },
+              );
+              expect(branchEnrollment.status, 201,
+                  reason: '${branchEnrollment.body}');
+              final branchEnrollmentRow =
+                  branchEnrollment.body['enrollment'] as Map<String, dynamic>;
+              final branchEnrollmentId = branchEnrollmentRow['id'] as String;
+              expect(branchEnrollmentRow['status'], 'pending');
+              expect(branchEnrollmentRow['plan_version'], 2);
+              expect(branchEnrollmentRow.containsKey('dependents'), isFalse);
+              expect(branchEnrollmentRow.containsKey('documents'), isFalse);
+              final branchActivation = await call(
+                'PATCH',
+                '$companyPath/employees/$employeeA/benefits/$branchEnrollmentId/status',
+                token: branchToken,
+                body: {
+                  'status': 'active',
+                  'effective_on': '2036-04-01',
+                  'reason': 'Synthetic branch-only review',
+                },
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '1',
+                },
+              );
+              expect(branchActivation.status, 200,
+                  reason: '${branchActivation.body}');
+              expect(branchActivation.body['enrollment']['status'], 'active');
+              final branchRevision = await call(
+                'POST',
+                '$companyPath/employees/$employeeA/benefits/$branchEnrollmentId/revisions',
+                token: branchToken,
+                body: {
+                  'plan_id': planId,
+                  'effective_from': '2036-05-01',
+                },
+                headers: {
+                  'x-operation-id': operation(),
+                  'if-match': '2',
+                },
+              );
+              expect(branchRevision.status, 201,
+                  reason: '${branchRevision.body}');
+              expect(branchRevision.body['enrollment']['version'], 3);
+
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read_sensitive'
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              final missingSensitiveRead = await call(
+                'GET',
+                '$companyPath/employees/$employeeA/benefits',
+                token: branchToken,
+              );
+              expect(missingSensitiveRead.status, 403);
+              expect(missingSensitiveRead.body, {'error': 'forbidden'});
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code=@role AND permission='employee.read'
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              final missingEmployeeRowRead = await call(
+                'GET',
+                '$companyPath/employees/$employeeA/benefits',
+                token: branchToken,
+              );
+              expect(missingEmployeeRowRead.status, 403);
+              expect(missingEmployeeRowRead.body, {'error': 'forbidden'});
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              final branchAList = await call(
+                'GET',
+                '$companyPath/employees/$employeeA/benefits',
+                token: branchToken,
+              );
+              expect(branchAList.status, 200,
+                  reason: '${branchAList.body}');
+              expect(branchAList.body['enrollments'], hasLength(2));
+              final branchVisibleEnrollments =
+                  (branchAList.body['enrollments'] as List)
+                      .cast<Map<String, dynamic>>();
+              expect(
+                branchVisibleEnrollments.map((row) => row['id']),
+                containsAll([enrollmentId, branchEnrollmentId]),
+              );
+              final branchVisibleRevision = branchVisibleEnrollments
+                  .singleWhere((row) => row['id'] == branchEnrollmentId);
+              expect(branchVisibleRevision['status'], 'active');
+              expect(branchVisibleRevision['plan_version'], 2);
+              expect(branchVisibleRevision['effective_from'], '2036-05-01');
+              final branchCatalog = await call(
+                'GET',
+                '$companyPath/benefits/catalog?branch_id=$branchA',
+                token: branchToken,
+              );
+              expect(branchCatalog.status, 200,
+                  reason: '${branchCatalog.body}');
+              expect(branchCatalog.body['can_review'], isTrue);
+              expect(branchCatalog.body['can_export_company'], isFalse);
+              expect(branchCatalog.body['can_export_branch'], isTrue);
+              final branchCatalogWriteOperation = operation();
+              final branchCatalogWrite = await call(
+                'POST',
+                '$companyPath/benefits/providers',
+                token: branchToken,
+                body: {
+                  'code': 'F38D$branchSuffix',
+                  'name_ar': 'مزود فرع مرفوض',
+                  'name_en': 'Denied Branch Provider',
+                  'name_fr': 'Fournisseur refusé',
+                },
+                headers: {'x-operation-id': branchCatalogWriteOperation},
+              );
+              expect(branchCatalogWrite.status, 403);
+              expect(branchCatalogWrite.body, {'error': 'forbidden'});
+              final deniedBranchProviderCount = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.benefit_provider
+                  WHERE company_id=CAST(@company AS uuid) AND code=@code
+                '''),
+                parameters: {
+                  'company': company,
+                  'code': 'F38D$branchSuffix',
+                },
+              );
+              expect(deniedBranchProviderCount.single.first, 0);
+              final deniedBranchProviderEffects = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='benefit.provider_created')
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActorId,
+                  'operation': branchCatalogWriteOperation,
+                },
+              );
+              expect(deniedBranchProviderEffects.single.toList(), [0, 0]);
+              final wrongBranchEnrollmentOperation = operation();
+              final employeeBVersion = (await owner.execute(
+                Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeB},
+              )).single.first as int;
+              final employeeBEnrollmentCountBefore = (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_benefit_enrollment
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': employeeB},
+              )).single.first as int;
+              final wrongBranchEnrollment = await call(
+                'POST',
+                '$companyPath/employees/$employeeB/benefits',
+                token: branchEnrollerToken,
+                body: {
+                  'plan_id': planId,
+                  'effective_from': '2036-06-01',
+                },
+                headers: {
+                  'x-operation-id': wrongBranchEnrollmentOperation,
+                  'if-match': '$employeeBVersion',
+                },
+              );
+              expect(wrongBranchEnrollment.status, 403);
+              expect(wrongBranchEnrollment.body, {'error': 'forbidden'});
+              final wrongBranchEnrollmentEffects = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.employee_benefit_enrollment
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='employee.benefit_enrollment_requested')
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employeeB,
+                  'actor': branchEnrollerId,
+                  'operation': wrongBranchEnrollmentOperation,
+                },
+              );
+              expect(
+                wrongBranchEnrollmentEffects.single.toList(),
+                [employeeBEnrollmentCountBefore, 0, 1],
+              );
+              final branchBList = await call(
+                'GET',
+                '$companyPath/employees/$employeeB/benefits',
+                token: branchToken,
+              );
+              expect(branchBList.status, 403);
+              expect(branchBList.body, {'error': 'forbidden'});
+              final companyLevelList = await call(
+                'GET',
+                '$companyPath/employees/$employeeWithoutBranch/benefits',
+                token: branchToken,
+              );
+              expect(companyLevelList.status, 403);
+              expect(companyLevelList.body, {'error': 'forbidden'});
+
+              final branchExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-05-15&branch_id=$branchA',
+                token: branchToken,
+              );
+              expect(branchExport.status, 200,
+                  reason: '${branchExport.body}');
+              final branchRows =
+                  (branchExport.body['enrollments'] as List)
+                      .cast<Map<String, dynamic>>();
+              expect(branchRows.map((row) => row['employee_id']),
+                  contains(employeeA));
+              expect(branchRows.map((row) => row['id']),
+                  contains(branchEnrollmentId));
+              expect(branchRows.any((row) => row['employee_id'] == employeeB),
+                  isFalse);
+              final branchWideExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-02-15',
+                token: branchToken,
+              );
+              expect(branchWideExport.status, 403);
+              expect(branchWideExport.body, {'error': 'forbidden'});
+              final wrongBranchExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-05-15&branch_id=$branchB',
+                token: branchToken,
+              );
+              expect(wrongBranchExport.status, 403);
+              expect(wrongBranchExport.body, {'error': 'forbidden'});
+              final archivedBranchExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-05-15&branch_id=$archivedBranch',
+                token: branchToken,
+              );
+              expect(archivedBranchExport.status, 403);
+              expect(archivedBranchExport.body, {'error': 'forbidden'});
+              final companyArchivedBranchCatalog = await call(
+                'GET',
+                '$companyPath/benefits/catalog?branch_id=$archivedBranch',
+                token: reviewerToken,
+              );
+              expect(companyArchivedBranchCatalog.status, 403);
+              expect(companyArchivedBranchCatalog.body,
+                  {'error': 'forbidden'});
+              final companyArchivedBranchExport = await call(
+                'GET',
+                '$companyPath/benefits/enrollments/export?as_of=2036-05-15&branch_id=$archivedBranch',
+                token: reviewerToken,
+              );
+              expect(companyArchivedBranchExport.status, 403);
+              expect(companyArchivedBranchExport.body,
+                  {'error': 'forbidden'});
+
+              final otherCompany = (await owner.execute(
+                Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+              )).single.first as String;
+              final crossCompanyList = await call(
+                'GET',
+                '/v1/companies/$otherCompany/employees/$employeeA/benefits',
+                token: reviewerToken,
+              );
+              expect(crossCompanyList.status, 403);
+              expect(crossCompanyList.body, {'error': 'forbidden'});
+              final crossCompanyExport = await call(
+                'GET',
+                '/v1/companies/$otherCompany/benefits/enrollments/export?as_of=2036-02-15',
+                token: reviewerToken,
+              );
+              expect(crossCompanyExport.status, 403);
+              expect(crossCompanyExport.body, {'error': 'forbidden'});
+
+              final payrollAndNssfAfter = await payrollAndNssfSnapshot();
+              expect(
+                payrollAndNssfAfter,
+                payrollAndNssfBefore,
+              );
+            } finally {
+              await setReaderPermission('employee.read', true);
+              await setReaderPermission('employee.manage', true);
+              await setReaderPermission('employee.read_sensitive', true);
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_approver')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': company, 'actor': approverId},
+              );
+              for (final employee in [employeeA, employeeB]) {
+                if (employee == null) continue;
+                for (final table in [
+                  'employee_benefit_enrollment_history',
+                  'employee_benefit_enrollment_document',
+                  'employee_benefit_enrollment_dependents',
+                  'employee_benefit_enrollment_revision',
+                  'employee_benefit_enrollment',
+                ]) {
+                  await owner.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'employee': employee,
+                    },
+                  );
+                }
+              }
+              if (planId != null) {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.benefit_plan_version
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND plan_id=CAST(@plan AS uuid)
+                  '''),
+                  parameters: {'company': company, 'plan': planId},
+                );
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.benefit_plan
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@plan AS uuid)
+                  '''),
+                  parameters: {'company': company, 'plan': planId},
+                );
+              }
+              if (categoryId != null) {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.benefit_coverage_category
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@category AS uuid)
+                  '''),
+                  parameters: {'company': company, 'category': categoryId},
+                );
+              }
+              if (providerId != null) {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.benefit_provider
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@provider AS uuid)
+                  '''),
+                  parameters: {'company': company, 'provider': providerId},
+                );
+              }
+              if (branchActorId != null) {
+                for (final table in [
+                  'user_branch_role',
+                  'user_branch_role_version',
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'membership',
+                ]) {
+                  await owner.execute(
+                    Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                    parameters: {'actor': branchActorId},
+                  );
+                }
+                await owner.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActorId},
+                );
+              }
+              if (branchEnrollerId != null) {
+                for (final table in [
+                  'user_branch_role',
+                  'user_branch_role_version',
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'membership',
+                ]) {
+                  await owner.execute(
+                    Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                    parameters: {'actor': branchEnrollerId},
+                  );
+                }
+                await owner.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchEnrollerId},
+                );
+              }
+              for (final role in [
+                requesterRole,
+                selfReviewerRole,
+                reviewerRole,
+                branchRole,
+                branchEnrollerRole,
+              ]) {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.user_company_role
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': role},
+                );
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': role},
+                );
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.company_role
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': role},
+                );
+              }
+            }
+          },
+        );
+      });
     },
   );
 }

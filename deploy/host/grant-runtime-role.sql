@@ -134,3 +134,22 @@ GRANT EXECUTE ON FUNCTION hr.attendance_device_employee_write_access(uuid,uuid,u
 GRANT EXECUTE ON FUNCTION hr.attendance_device_mapping_target(uuid,uuid,bytea) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_report_config_access(uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_period_is_open(uuid,uuid[],timestamptz) TO hrpro_api;
+-- F38 benefits: catalog writes are company-scoped; enrollment state is
+-- versioned, while revisions, dependent payloads, links, and history append.
+GRANT SELECT, INSERT ON hr.benefit_provider,
+  hr.benefit_coverage_category, hr.benefit_plan TO hrpro_api;
+GRANT UPDATE(code,name_ar,name_en,name_fr,status,version,updated_at)
+  ON hr.benefit_provider, hr.benefit_coverage_category TO hrpro_api;
+GRANT UPDATE(status,version,updated_at) ON hr.benefit_plan TO hrpro_api;
+GRANT SELECT, INSERT ON hr.benefit_plan_version TO hrpro_api;
+GRANT SELECT, INSERT, UPDATE(status,version,ended_on,updated_at)
+  ON hr.employee_benefit_enrollment TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_benefit_enrollment_revision,
+  hr.employee_benefit_enrollment_dependents,
+  hr.employee_benefit_enrollment_document,
+  hr.employee_benefit_enrollment_history TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE
+  hr.employee_benefit_enrollment_history_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.benefit_employee_has_access(uuid,uuid,text),
+  hr.benefit_catalog_access(uuid) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.guard_employee_benefit_enrollment() TO hrpro_api;
