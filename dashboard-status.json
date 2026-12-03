@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:03:00Z",
+  "updatedAt": "2026-12-03T12:04:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@e2581afa72830c4b718381894dffd4774deae567; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #308 backend implementation and migration were statically reviewed, corrected for timezone-independent date validation, and merged into B009 at e2581af. W2 PR #310 and W3 PR #309 are submitted against B009; their UI/API test sources and W3 grants await final review. No changes to development or main. Tests remain NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
-  "next": "Finish static review of PRs #309 and #310 after B009 advanced to e2581af; resolve any cross-layer findings and integrate reviewed work into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "summary": "PR #308 backend implementation and migration were statically reviewed, corrected for timezone-independent date validation, and merged into B009 at e2581af. PR #309 API test sources/runtime grants and PR #310 desktop/source tests remain open for review. Static review flagged that W2 CSV formula protection omits leading LF whitespace; W2 is reviewing a correction with synthetic source coverage. No changes to development or main. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
+  "next": "Resolve W2's newline-prefix CSV safety finding; finish static review of PRs #309/#310 and integrate accepted changes into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "PR #308 merged into B009; final review of PRs #309/#310 underway; no tests.",
-      "updatedAt": "2026-12-03T12:03:00Z"
+      "updatedAt": "2026-12-03T12:04:00Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "PR #308 at 00b1923 merged into B009 e2581af; tests/checks NOT RUN.",
-      "updatedAt": "2026-12-03T12:03:00Z"
+      "updatedAt": "2026-12-03T12:04:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #310 open at b6420bc; F38 catalog/enrollment UI and CSV widget sources submitted; NOT RUN",
-      "updatedAt": "2026-12-03T12:03:00Z"
+      "task": "PR #310 open at b6420bc; manager review requested LF-prefixed formula protection and source assertion; NOT RUN",
+      "updatedAt": "2026-12-03T12:04:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
-      "updatedAt": "2026-12-03T12:03:00Z"
+      "updatedAt": "2026-12-03T12:04:00Z"
     }
   ],
   "items": [
@@ -3517,6 +3517,10 @@
     {
       "at": "2026-12-03T12:03:00Z",
       "message": "Manager statically reviewed and merged PR #308 to batch/B009 at e2581af, including migration 102, benefit API, employee permission scopes, and timezone-independent date validation. PRs #309 and #310 remain open for static review. B009 advanced; development and main remain unchanged. Tests NOT RUN; code readiness 9/66; acceptance 0/66."
+    },
+    {
+      "at": "2026-12-03T12:04:00Z",
+      "message": "Static review of W2 PR #310 found its CSV formula-prefix guard does not include leading LF whitespace. W2 was asked to review and add a newline-prefixed formula source assertion if confirmed. PR #308 is merged to B009; #309/#310 remain open. Tests NOT RUN; readiness 9/66; acceptance 0/66; development/main unchanged."
     }
   ]
 }
