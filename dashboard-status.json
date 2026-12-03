@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:13:00Z",
+  "updatedAt": "2026-12-03T03:15:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@4032adfe0ea945b952cc1ff042eb70f0d78de9f8",
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 server implementation; coordinate #102 tests and #104 contract",
-      "updatedAt": "2026-12-03T03:13:00Z"
+      "task": "Review #94 backend; coordinate independent #100 UI prep and #102 tests",
+      "updatedAt": "2026-12-03T03:15:00Z"
     },
     {
       "id": "W1",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "Completed #104 read-only UI prep; await W1 contract; #109 UI integrated",
-      "updatedAt": "2026-12-03T03:13:00Z"
+      "status": "active",
+      "task": "Read-only F03 subtree-transfer UI prep #100 while W1 contract is pending",
+      "updatedAt": "2026-12-03T03:15:00Z"
     },
     {
       "id": "W3",
@@ -783,8 +783,8 @@
     },
     {
       "id": "P2-F03-CROSS-BRANCH-TRANSFER",
-      "status": "ready",
-      "name": "Owner approved employees-first F16 transfer and atomic empty-subtree move; contract/implementation issue #100",
+      "status": "in_progress",
+      "name": "W2 read-only UI prep for #100; implementation waits for W1-reviewed contract",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     },
@@ -1475,6 +1475,10 @@
     {
       "at": "2026-12-03T03:13:00Z",
       "message": "דּוּמגו PR #109 (واجهة L07) ו-#112 (اختبارات الواجهة المكتوبة) في batch/B008 عند 4032adfe بعد المراجعة الساكنة؛ الاختبارات NOT RUN والواجهة تنتظر endpoint #94 وظيفياً. أغلق #96 و#110 بعد التسليم. أكمل W2 تدقيق UI القراءة فقط لـ#104 وترك أسئلة W1؛ بدأ W3 كتابة اختبارات تنقيح سجلات التدقيق #102 حسب قرار #77. لم يتغير main أو development."
+    },
+    {
+      "at": "2026-12-03T03:15:00Z",
+      "message": "أُسند إلى W2 تحضير واجهة F03 للقراءة فقط في #100 أثناء عمل W1 على #94. يراجع تكامل شجرة الوحدات مع تحويل F16 ورسالة منع النقل عند وجود أي روابط موظفين حالية، دون تعديل المصدر أو اختبارات حتى اعتماد عقد W1."
     }
   ]
 }
