@@ -2842,6 +2842,7 @@ final class Attendance {
           ) current ON true
           WHERE p.company_id=CAST(@company AS uuid)
             AND p.id=CAST(@punch AS uuid)
+          FOR UPDATE OF p
         '''),
         parameters: {'company': company, 'punch': punch},
       );
@@ -2861,8 +2862,12 @@ final class Attendance {
       final oldDirection =
           rows.single[4] as String? ?? rows.single[1] as String;
       final punchBranches = await _resolvePunchScope(tx, company, punch);
-      await _requireOpenPeriodForBranches(tx, company, oldAt, punchBranches);
-      await _requireOpenPeriodForBranches(tx, company, proposedAt, punchBranches);
+      await _requireOpenPeriodsForBranches(
+        tx,
+        company,
+        [rows.single[0] as DateTime, oldAt, proposedAt],
+        punchBranches,
+      );
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -2932,12 +2937,23 @@ final class Attendance {
       await lockAttendanceCompany(tx, company);
       final rows = await tx.execute(
         Sql.named('''
-          SELECT c.requested_by::text,c.proposed_at,p.occurred_at,c.punch_id::text
+          SELECT c.requested_by::text,c.proposed_at,p.occurred_at,
+            c.punch_id::text,current.proposed_at
           FROM hr.attendance_correction c
           JOIN hr.attendance_punch p
             ON p.company_id=c.company_id AND p.id=c.punch_id
+          LEFT JOIN LATERAL (
+            SELECT c2.proposed_at
+            FROM hr.attendance_correction c2
+            JOIN hr.attendance_correction_decision d2
+              ON d2.company_id=c2.company_id AND d2.correction_id=c2.id
+            WHERE c2.company_id=p.company_id AND c2.punch_id=p.id
+              AND d2.decision='approved'
+            ORDER BY d2.created_at DESC,d2.id DESC LIMIT 1
+          ) current ON true
           WHERE c.company_id=CAST(@company AS uuid)
             AND c.id=CAST(@correction AS uuid)
+          FOR UPDATE OF c,p
         '''),
         parameters: {'company': company, 'correction': correction},
       );
@@ -2958,16 +2974,12 @@ final class Attendance {
         company,
         rows.single[3] as String,
       );
-      await _requireOpenPeriodForBranches(
+      final originalAt = rows.single[2] as DateTime;
+      final currentAt = (rows.single[4] as DateTime?) ?? originalAt;
+      await _requireOpenPeriodsForBranches(
         tx,
         company,
-        rows.single[1] as DateTime,
-        punchBranches,
-      );
-      await _requireOpenPeriodForBranches(
-        tx,
-        company,
-        rows.single[2] as DateTime,
+        [originalAt, currentAt, rows.single[1] as DateTime],
         punchBranches,
       );
       final id = _uuidV4();
@@ -3166,9 +3178,26 @@ final class Attendance {
                 ON ap.company_id=c.company_id AND ap.id=CAST(@period AS uuid)
               LEFT JOIN hr.attendance_correction_decision d
                 ON d.company_id=c.company_id AND d.correction_id=c.id
+              LEFT JOIN LATERAL (
+                SELECT c2.proposed_at
+                FROM hr.attendance_correction c2
+                JOIN hr.attendance_correction_decision d2
+                  ON d2.company_id=c2.company_id AND d2.correction_id=c2.id
+                WHERE c2.company_id=p.company_id AND c2.punch_id=p.id
+                  AND d2.decision='approved'
+                ORDER BY d2.created_at DESC,d2.id DESC LIMIT 1
+              ) current ON true
               WHERE c.company_id=CAST(@company AS uuid) AND d.id IS NULL
-                AND p.occurred_at >= (ap.starts_on::timestamp AT TIME ZONE 'Asia/Beirut')
-                AND p.occurred_at < ((ap.ends_on+1)::timestamp AT TIME ZONE 'Asia/Beirut'))
+                AND (
+                  (p.occurred_at >= (ap.starts_on::timestamp AT TIME ZONE 'Asia/Beirut')
+                    AND p.occurred_at < ((ap.ends_on+1)::timestamp AT TIME ZONE 'Asia/Beirut'))
+                  OR (COALESCE(current.proposed_at,p.occurred_at) >=
+                    (ap.starts_on::timestamp AT TIME ZONE 'Asia/Beirut')
+                    AND COALESCE(current.proposed_at,p.occurred_at) <
+                    ((ap.ends_on+1)::timestamp AT TIME ZONE 'Asia/Beirut'))
+                  OR (c.proposed_at >= (ap.starts_on::timestamp AT TIME ZONE 'Asia/Beirut')
+                    AND c.proposed_at < ((ap.ends_on+1)::timestamp AT TIME ZONE 'Asia/Beirut'))
+                ))
             OR EXISTS(
               SELECT 1 FROM hr.attendance_overtime_request r
               JOIN hr.attendance_period ap
@@ -3699,6 +3728,17 @@ final class Attendance {
       parameters: {'company': company, 'branches': normalized, 'at': at.toUtc()},
     );
     if (rows.single[0] != true) throw const OperationConflict();
+  }
+
+  Future<void> _requireOpenPeriodsForBranches(
+    Session tx,
+    String company,
+    Iterable<DateTime> timestamps,
+    List<String>? branches,
+  ) async {
+    for (final at in timestamps.map((timestamp) => timestamp.toUtc()).toSet()) {
+      await _requireOpenPeriodForBranches(tx, company, at, branches);
+    }
   }
 
   Future<void> _requireRead(Session tx, String company) async {
