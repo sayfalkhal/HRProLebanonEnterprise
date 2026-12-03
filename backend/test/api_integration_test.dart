@@ -4987,11 +4987,16 @@ void main() {
             expect(jsonEncode(thirdBranchPage.body), isNot(contains(employeeNos[4])));
             expect(jsonEncode(thirdBranchPage.body), isNot(contains(contractKeys[4])));
 
+            final malformedShapeCursor = base64Url
+                .encode(utf8.encode(jsonEncode({'v': 1})))
+                .replaceAll('=', '');
             for (final invalidQuery in [
               '?limit=0',
               '?limit=501',
               '?limit=abc',
               '?cursor=not-a-valid-cursor',
+              '?cursor=${Uri.encodeQueryComponent(malformedShapeCursor)}',
+              '?cursor=',
               '?cursor=one&cursor=two',
               '?limit=1&limit=2',
               '?offset=0',
