@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:05:00Z",
+  "updatedAt": "2026-12-03T03:07:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@abf3b643bcfb5b66910e34434f94d9344d9b86ea",
-  "summary": "RESUMED after owner instruction. B008 includes reviewed PR #108 and test-only PR #111 at abf3b643; all tests NOT RUN. W1 implements approved #94 gates/preflight. W2's #109 production UI passed static review but stays draft pending #110 UI tests and backend. W3's #95 branch-scope/update coverage and #98 attendance widget coverage are merged as written tests; concurrent-revocation coverage awaits static review of #94. W3 is writing #110. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review W1's #94 migration, helper and transaction implementation; then authorize/hold the concurrency test update based on evidence. Review W3 #110 and integrate with #109 once backend and written tests are complete. Continue the independent queued phase work; L04 legal retention remains deferred in #103.",
+  "summary": "RESUMED after owner instruction. B008@abf3b643 includes reviewed #108 UI and test-only #111; all tests NOT RUN. W1 implements approved L07 #94 gates/preflight. W2's #109 client passed static review but stays draft pending #110 tests and backend; W2 is doing read-only UI prep for L01 branch expiry #104 while W1's contract is pending. W3 writes #110. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review #94 implementation, including helper privileges and writers; review W3 #110 and integrate #109 only after the backend and written coverage are complete. Review W2's read-only #104 findings, then wait for W1's backend contract before UI edits. Continue queued F03/L01/T01 and F21 work; legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 implementation and manage #109/#110 integration; no test execution",
-      "updatedAt": "2026-12-03T03:05:00Z"
+      "task": "Review #94 implementation; manage #109/#110 and #104 contract sequence",
+      "updatedAt": "2026-12-03T03:07:00Z"
     },
     {
       "id": "W1",
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "PR #109 passed static review; awaiting #94 backend and #110 tests",
-      "updatedAt": "2026-12-03T03:05:00Z"
+      "status": "active",
+      "task": "Read-only desktop UI prep for #104 while #109 awaits #94/#110",
+      "updatedAt": "2026-12-03T03:07:00Z"
     },
     {
       "id": "W3",
@@ -860,8 +860,8 @@
     },
     {
       "id": "P2-L01-BRANCH-EXPIRY",
-      "status": "ready",
-      "name": "Owner approved active-branch-only alerts; backend security contract and tests tracked in #104",
+      "status": "in_progress",
+      "name": "W2 read-only UI/API prep; implementation waits for W1 reviewed security contract; tests NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     },
@@ -945,7 +945,7 @@
     {
       "id": "P2-W2-L07-BATCH-UI",
       "status": "in_progress",
-      "name": "PR #109 static review passed; draft pending #110 written tests and #94 backend",
+      "name": "PR #109 static review passed; waiting for #94 backend and #110 tests",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -1467,6 +1467,10 @@
     {
       "at": "2026-12-03T03:05:00Z",
       "message": "دُمج PR #111 بعد مراجعة ساكنة في batch/B008 عند abf3b643؛ اختبارات #95 API و#98 واجهة الحضور أصبحت مكتوبة فقط وNOT RUN. أُغلق #98، وبقي #95 مفتوحاً لإضافة اختبار تزامن سحب الصلاحية بعد مراجعة تنفيذ #94. PR #109 اجتاز مراجعة كود الواجهة لكنه يبقى draft حتى #110 واكتمال endpoint. W3 بدأ #110 على رأس B008 الجديد."
+    },
+    {
+      "at": "2026-12-03T03:07:00Z",
+      "message": "أُسند إلى W2 تدقيق واجهة قراءة فقط لـ#104 أثناء انتظار عقد W1 الأمني؛ يحدد الملفات وسلوك النطاق والترقيم والرسائل دون تعديل المصدر. PR #109 لا يزال draft حتى اكتمال #94 و#110."
     }
   ]
 }
