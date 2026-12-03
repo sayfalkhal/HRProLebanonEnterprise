@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:54:00Z",
+  "updatedAt": "2026-12-03T11:57:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 updated PR #308 to 2595db0: plan.version is now the If-Match concurrency token; plan_version names the immutable definition snapshot. Status changes advance the concurrency token only, while new definitions advance both; manager review continues. W2 reports strict date/currency/integer validation and integer minor-unit serialization in the catalog form. W3 is adding archive/reactivate API source cases and corrected integer request fixtures. PR #308 remains open; no F38 merge. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
-  "next": "Review PR #308 snapshot/version fix and W2 #305 form/CSV source; complete W3 #306 API catalog-status and branch cases, then integrate only reviewed code with written tests into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W1 PR #308 is at 2595db0; static review confirms plan.version is the If-Match concurrency token and plan_version identifies the immutable definition snapshot, with archive/reactivate preserving the snapshot. W3 opened PR #309 with synthetic API regression sources and minimum runtime grants; manager review pending. W2 confirms strict calendar/date-range, currency and integer validation plus CSV formula protection and malformed/mismatched response cases; desktop handoff remains in progress. Neither F38 PR is merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
+  "next": "Complete W2 #305 handoff and review PRs #308/#309 plus desktop source before integrating any reviewed code into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing PR #308 at 2595db0 for snapshot/concurrency semantics; reviewing W2 input validation and pending W3 status tests; no tests.",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "task": "Reviewing W1 PR #308 and W3 PR #309; W2 source review pending final handoff; no tests.",
+      "updatedAt": "2026-12-03T11:57:00Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "PR #308 updated at 2595db0: plan.version concurrency vs plan_version immutable snapshot; no tests/checks; manager review pending",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "updatedAt": "2026-12-03T11:57:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Catalog form now validates strict calendar dates, date ranges, uppercase currency and bounded integer minor units; CSV/catalog widget sources completing; NOT RUN",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "task": "Catalog form strict date/date-range, uppercase currency and bounded integer validation; formula-safe CSV and malformed/mismatched response sources; PR handoff pending; NOT RUN",
+      "updatedAt": "2026-12-03T11:57:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 API tests updating minor-unit request fixtures to integers and adding plan archive/reactivate; branch/replay/privacy cases; NOT RUN",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
+      "updatedAt": "2026-12-03T11:57:00Z"
     }
   ],
   "items": [
@@ -3497,6 +3497,10 @@
     {
       "at": "2026-12-03T11:54:00Z",
       "message": "W1 updated PR #308 at 2595db0: plan.version is the optimistic concurrency token, plan_version is the immutable definition snapshot; status changes advance only the token and new definitions advance both. W2 reports strict date/range, uppercase currency and bounded integer contribution serialization. W3 is updating fixtures and adding status route coverage. All tests NOT RUN; PR remains unmerged."
+    },
+    {
+      "at": "2026-12-03T11:57:00Z",
+      "message": "W3 opened PR #309 against B009 at 7011c53 with synthetic F38 API regression sources and approved minimum runtime grants; manager review pending. W2 confirms strict calendar date handling, formula-prefix CSV protection, and malformed/mismatched export tests; desktop handoff remains in progress. W1 PR #308 remains open. No F38 code merged; readiness stays 9/66, functional acceptance 0/66; tests NOT RUN; main/development unchanged."
     }
   ]
 }
