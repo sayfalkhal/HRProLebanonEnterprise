@@ -4701,6 +4701,50 @@ void main() {
           );
           expect(edited.body['company']['tax_number'], '00030');
           expect(edited.body['company']['version'], 2);
+          const syntheticUnknownAuditValue =
+              'SYNTH-UNKNOWN-AUDIT-VALUE-DO-NOT-STORE';
+          final unknownAuditDetails = await runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            await tx.execute('SAVEPOINT company_audit_unknown_default');
+            await tx.execute(
+              Sql.named('''
+                SELECT hr.write_company(
+                  'edit',CAST(@company AS uuid),2,CAST(@operation AS uuid),
+                  CAST(@fields AS jsonb)
+                )
+              '''),
+              parameters: {
+                'company': newCompanyId,
+                'operation': '32490000-0000-4000-a000-000000000006',
+                'fields': jsonEncode({
+                  ...fields,
+                  'tax_number': 'SYNTH-TAX-AUDIT-VALUE',
+                  'currency': 'LBP',
+                  'unknown_audit_field': syntheticUnknownAuditValue,
+                }),
+              },
+            );
+            final detail = await tx.execute(
+              Sql.named('''
+                SELECT details::text FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND resource_id=CAST(@company AS uuid)
+                  AND action='company.edit'
+                ORDER BY id DESC LIMIT 1
+              '''),
+              parameters: {'company': newCompanyId, 'actor': id},
+            );
+            await tx.execute(
+              'ROLLBACK TO SAVEPOINT company_audit_unknown_default',
+            );
+            return detail.single.first as String;
+          });
+          expect(unknownAuditDetails, isNot(contains(syntheticUnknownAuditValue)));
+          expect(unknownAuditDetails, isNot(contains('SYNTH-TAX-AUDIT-VALUE')));
           const archive = {
             'x-operation-id': '32490000-0000-4000-a000-000000000003',
             'if-match': '2',
@@ -4726,6 +4770,83 @@ void main() {
             (await call('DELETE', path, token: token, headers: archive)).body,
             archived.body,
           );
+
+          final auditRows = await owner.execute(
+            Sql.named('''
+              SELECT id,action,company_id::text,user_id::text,resource_id::text,
+                occurred_at::text,details::text,
+                details->'previous'->>'tax_number',
+                details->'new'->>'tax_number'
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action IN ('company.create','company.edit','company.archive')
+              ORDER BY id
+            '''),
+            parameters: {'company': newCompanyId, 'actor': id},
+          );
+          expect(auditRows.map((row) => row[1]), [
+            'company.create',
+            'company.edit',
+            'company.archive',
+          ]);
+          const sensitiveAuditValues = [
+            '00024',
+            '00030',
+            '0011',
+            'B-001',
+            'عنوان اصطناعي',
+            '+961 00 000000',
+          ];
+          const safeSnapshotKeys = {
+            'code',
+            'name_ar',
+            'name_en',
+            'name_fr',
+            'currency',
+          };
+          for (final row in auditRows) {
+            expect(row[2], newCompanyId);
+            expect(row[3], id);
+            expect(row[4], newCompanyId);
+            expect(row[5], isNotNull);
+            final detailsText = row[6] as String;
+            for (final value in sensitiveAuditValues) {
+              expect(detailsText, isNot(contains(value)));
+            }
+            final details =
+                jsonDecode(detailsText) as Map<String, dynamic>;
+            for (final snapshotKey in ['previous', 'new']) {
+              final snapshot = details[snapshotKey];
+              if (snapshot is! Map) continue;
+              for (final entry in snapshot.entries) {
+                if (safeSnapshotKeys.contains(entry.key)) continue;
+                expect(
+                  entry.value,
+                  anyOf(isNull, '[REDACTED]', '[redacted]'),
+                  reason: 'Non-allowlisted snapshot value must be redacted',
+                );
+              }
+            }
+          }
+          final editedAuditDetails = auditRows[1][6] as String;
+          expect(editedAuditDetails, contains('tax_number'));
+          expect(editedAuditDetails, contains('currency'));
+          expect(editedAuditDetails, contains('Profile test'));
+          expect(editedAuditDetails, contains('LBP'));
+          expect(auditRows[1][7], anyOf(isNull, '[REDACTED]', '[redacted]'));
+          expect(auditRows[1][8], anyOf(isNull, '[REDACTED]', '[redacted]'));
+
+          final crossTenantAudit = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE resource_id=CAST(@company AS uuid)
+                AND company_id<>CAST(@company AS uuid)
+            '''),
+            parameters: {'company': newCompanyId},
+          );
+          expect(crossTenantAudit.single.first, 0);
           expect(
             (await call('GET', '$path/branches', token: token)).status,
             403,
@@ -4737,18 +4858,6 @@ void main() {
             ),
             isEmpty,
           );
-          final history = await owner.execute(
-            Sql.named(
-              'SELECT action,details->\'previous\'->>\'tax_number\' FROM hr.audit_event WHERE company_id=CAST(@id AS uuid) ORDER BY id',
-            ),
-            parameters: {'id': newCompanyId},
-          );
-          expect(history.map((r) => r[0]), [
-            'company.create',
-            'company.edit',
-            'company.archive',
-          ]);
-          expect(history.last[1], '00030');
         },
       );
 
