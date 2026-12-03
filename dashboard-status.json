@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:24:07Z",
+  "updatedAt": "2026-12-03T00:34:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "B008",
-  "summary": "batch/B008@3dad380: L04 error UI and widget tests are code-ready (NOT RUN); L07 parser/preview tests are code-ready (NOT RUN). L01 pagination API is merged; desktop and API tests continue. W1 completed a T01 audit and checks logging/key flow. Decisions #57/#66/#67/#69/#77/#78 isolate transfer, retention, bulk semantics, branch alerts, company audit fields and key lifecycle.",
-  "next": "Review W2 L01 paging PR and W3 API tests; review W1 logging inventory; continue independent work while owner decisions remain scoped.",
+  "currentBatch": "batch/B008@4749e1417756ef419ac6c673daf1f7d1f8a4dbbd",
+  "summary": "batch/B008@4749e1: PR #81 API pagination tests and PR #82 desktop pagination are statically reviewed and merged; tests remain NOT RUN. W2 is writing desktop widget coverage (#86). W1 opened narrow field-key ACL fix PR #84 after T01 review; W3 is writing T01 denial and installer coverage (#80/#85). Owner decisions #57/#66/#67/#69/#77/#78 remain scoped.",
+  "next": "Review W1 PR #84 and W3 coverage #85; review W2 widget tests #86 and W3 T01 denial tests #80. Continue independent Phase 2 work; no tests or checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review L01 desktop/API test handoffs and T01 logging inventory; no checks",
-      "updatedAt": "2026-12-03T00:24:07Z"
+      "task": "Review PR #84; coordinate W2 #86 and W3 #80/#85; publish status; no checks",
+      "updatedAt": "2026-12-03T00:34:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only T01 sensitive logging/key-flow inventory, Issue #79",
-      "updatedAt": "2026-12-03T00:24:07Z"
+      "task": "Implement narrow API service read ACL for FieldEncryptionKeyFile; PR #84, Issue #83",
+      "updatedAt": "2026-12-03T00:34:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Rebased L01 desktop paging branch onto current B008@3dad380; PR pending, Issue #73",
-      "updatedAt": "2026-12-03T00:24:07Z"
+      "task": "Write L01 desktop pagination widget tests only; Issue #86",
+      "updatedAt": "2026-12-03T00:34:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "L01 pagination API written tests only; NOT RUN; Issue #76",
-      "updatedAt": "2026-12-03T00:24:07Z"
+      "task": "Write T01 audit RLS denial tests #80 and host ACL regression coverage #85; NOT RUN",
+      "updatedAt": "2026-12-03T00:34:00Z"
     }
   ],
   "items": [
@@ -825,10 +825,10 @@
     },
     {
       "id": "P2-W1-L01-EXPIRY-API",
-      "status": "in_progress",
-      "name": "PR #72 bounded company-only pagination merged; tests written pending, branch-only scope #69",
-      "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64"
+      "status": "code_ready",
+      "name": "API pagination PR #72 and NOT RUN contract tests PR #81 reviewed and merged into batch/B008; branch-only alerts still await #69",
+      "worker": "W1/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/81"
     },
     {
       "id": "P2-W2-L04-DOCUMENT-ERRORS",
@@ -868,9 +868,9 @@
     {
       "id": "P2-W2-L01-EXPIRY-UI",
       "status": "in_progress",
-      "name": "Rebased desktop paging implementation onto 3dad380; PR pending",
+      "name": "Desktop paging PR #82 merged at 4749e14; dedicated widget coverage is being written, NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/73"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/82"
     },
     {
       "id": "P2-W3-L04-ERROR-TESTS",
@@ -888,24 +888,45 @@
     },
     {
       "id": "P2-W3-L01-EXPIRY-TESTS",
-      "status": "in_progress",
-      "name": "Write pagination API tests for limit/offset/cursor/error bounds; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #81 pagination API coverage merged at 0e90558; written tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/81"
     },
     {
       "id": "P5-W1-T01-LOGGING-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only API logging and encryption-key flow inventory; no secret values",
+      "status": "done",
+      "name": "Read-only logging/key-flow audit completed; narrow installer ACL correction tracked in #83; policy #77/#78 unchanged",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/79"
     },
     {
       "id": "P5-W3-T01-DENIAL-TESTS",
-      "status": "ready",
-      "name": "Write denied audit UPDATE/DELETE/actor/company RLS tests after #76; NOT RUN",
+      "status": "in_progress",
+      "name": "Write audit UPDATE/DELETE/actor/company RLS denial tests; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/80"
+    },
+    {
+      "id": "P2-W2-L01-EXPIRY-UI-TESTS",
+      "status": "in_progress",
+      "name": "Write desktop pagination widget coverage; NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/86"
+    },
+    {
+      "id": "P5-W1-T01-KEY-ACL-FIX",
+      "status": "in_progress",
+      "name": "Add read access only for exact FieldEncryptionKeyFile; PR #84 open, tests NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/84"
+    },
+    {
+      "id": "P5-W3-T01-HOST-ACL-TESTS",
+      "status": "in_progress",
+      "name": "Write host field-key ACL regression coverage in a separate test file; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/85"
     }
   ],
   "blockers": [
@@ -1308,6 +1329,10 @@
     {
       "at": "2026-12-03T00:24:07Z",
       "message": "اكتمل تدقيق W1 الساكن لـT01 في #74: صلاحيات audit_event تمنع التعديل/الحذف، مع نقاط قرار لحقول الشركة الحساسة ودورة مفتاح التشفير (#77/#78). بدأ W1 تدقيق السجلات وتدفق الأسرار في #79. جُهّز اختبار W3 لـT01 بعد اكتمال #76. أعيد تأسيس فرع W2 على الرأس الحالي 3dad380. لا اختبارات أو فحوص."
+    },
+    {
+      "at": "2026-12-03T00:34:00Z",
+      "message": "بعد مراجعة ساكنة دُمج PR #81 لاختبارات API وPR #82 لترقيم صفحات واجهة العقود في batch/B008؛ الاختبارات NOT RUN. بدأ W2 اختبارات الواجهة #86. أكمل W1 تدقيق T01 وفتح PR #84 لإصلاح ACL ضيق، وبدأ W3 تغطية T01 في #80/#85. testGate ما زالت locked؛ main/development دون تغيير."
     }
   ]
 }
