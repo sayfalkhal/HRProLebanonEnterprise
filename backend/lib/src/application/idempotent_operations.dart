@@ -45,6 +45,7 @@ final class IdempotentOperations {
     List<String>? scopeBranches,
     String? scopeEmployee,
     List<String>? scopePermissions,
+    List<String>? scopeAnyPermissions,
     Future<List<String>?> Function(Session transaction)? resolveScopeBranches,
     bool requireActiveBranches = false,
     AuthorizationGate? authorizationGate,
@@ -72,6 +73,9 @@ final class IdempotentOperations {
     final normalizedPermissions = scopePermissions == null
         ? null
         : (scopePermissions.toSet().toList()..sort());
+    final normalizedAnyPermissions = scopeAnyPermissions == null
+        ? null
+        : (scopeAnyPermissions.toSet().toList()..sort());
     if (normalizedPermissions != null &&
         (normalizedPermissions.isEmpty ||
             normalizedPermissions.length > 8 ||
@@ -83,6 +87,13 @@ final class IdempotentOperations {
     if (scopeEmployee != null &&
         (scopeBranches != null || normalizedPermissions == null)) {
       throw ArgumentError('Employee operation scope is invalid.');
+    }
+    if (scopeAnyPermissions != null &&
+        (scopeEmployee == null || normalizedAnyPermissions!.isEmpty ||
+            normalizedAnyPermissions.length > 8 ||
+            normalizedAnyPermissions.any((value) =>
+                value.isEmpty || value.length > 128))) {
+      throw ArgumentError('Employee any-of permission scope is invalid.');
     }
     if (resolveScopeBranches != null &&
         (scopeBranches != null || scopeEmployee != null ||
@@ -137,6 +148,27 @@ final class IdempotentOperations {
         if (resolved.isEmpty) throw const OperationDenied();
         final branch = resolved.single[0] as String?;
         resolvedScopes = branch == null ? null : [branch.toLowerCase()];
+        if (normalizedAnyPermissions != null) {
+          final anyAllowed = await transaction.execute(
+            Sql.named(resolvedScopes == null
+                ? '''
+                    SELECT COALESCE(bool_or(hr.can_access(
+                      CAST(@company AS uuid),permission)),false)
+                    FROM unnest(CAST(@permissions AS text[])) AS scope(permission)
+                  '''
+                : '''
+                    SELECT COALESCE(bool_or(hr.can_access_branch(
+                      CAST(@company AS uuid),CAST(@branch AS uuid),permission)),false)
+                    FROM unnest(CAST(@permissions AS text[])) AS scope(permission)
+                  '''),
+            parameters: {
+              'company': company,
+              'branch': resolvedScopes?.single,
+              'permissions': normalizedAnyPermissions,
+            },
+          );
+          if (anyAllowed.single[0] != true) throw const OperationDenied();
+        }
       }
       if (requireActiveBranches && resolvedScopes != null) {
         final active = await transaction.execute(
@@ -178,7 +210,14 @@ final class IdempotentOperations {
       }
 
       final digestInput = scopeEmployee != null
-          ? jsonEncode([canonicalInput, resolvedScopes, normalizedPermissions])
+          ? normalizedAnyPermissions == null
+                ? jsonEncode([canonicalInput, resolvedScopes, normalizedPermissions])
+                : jsonEncode([
+                    canonicalInput,
+                    resolvedScopes,
+                    normalizedPermissions,
+                    normalizedAnyPermissions,
+                  ])
           : normalizedPermissions == null && resolvedScopes != null
           ? jsonEncode([canonicalInput, resolvedScopes])
           : normalizedScopes == null && normalizedPermissions == null
