@@ -70,7 +70,7 @@ final class EmployeeBenefits {
     );
     final plans = await tx.execute(
       Sql.named('''
-        SELECT p.id::text,p.code,p.status,p.version,
+        SELECT p.id::text,p.code,p.status,p.version,pv.version AS plan_version,
           pv.provider_id::text,pv.provider_name_ar,pv.provider_name_en,
           pv.provider_name_fr,pv.coverage_category_id::text,
           pv.coverage_category_name_ar,pv.coverage_category_name_en,
@@ -79,9 +79,11 @@ final class EmployeeBenefits {
           pv.dependents_required,pv.employee_contribution_minor::text,
           pv.employer_contribution_minor::text,pv.currency
         FROM hr.benefit_plan p
-        JOIN hr.benefit_plan_version pv
-          ON pv.company_id=p.company_id AND pv.plan_id=p.id
-            AND pv.version=p.version
+        JOIN LATERAL (
+          SELECT candidate.* FROM hr.benefit_plan_version candidate
+          WHERE candidate.company_id=p.company_id AND candidate.plan_id=p.id
+          ORDER BY candidate.version DESC LIMIT 1
+        ) pv ON true
         WHERE p.company_id=CAST(@company AS uuid)
         ORDER BY p.status,p.code
       '''),
@@ -492,7 +494,11 @@ final class EmployeeBenefits {
     mutate: (tx) async {
       final previous = await tx.execute(
         Sql.named('''
-          SELECT version,status FROM hr.benefit_plan
+          SELECT p.version,p.status,COALESCE((
+            SELECT max(pv.version) FROM hr.benefit_plan_version pv
+            WHERE pv.company_id=p.company_id AND pv.plan_id=p.id
+          ),0) AS plan_version
+          FROM hr.benefit_plan p
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
             AND version=@version
           FOR UPDATE
@@ -517,7 +523,7 @@ final class EmployeeBenefits {
         actor: actor,
         company: company,
         plan: plan,
-        version: version + 1,
+        version: (previous.single[2] as int) + 1,
         provider: provider,
         category: category,
         fields: fields,
@@ -686,7 +692,7 @@ final class EmployeeBenefits {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT p.id::text,p.code,p.status,p.version,
+        SELECT p.id::text,p.code,p.status,p.version,pv.version AS plan_version,
           pv.provider_id::text,pv.provider_name_ar,pv.provider_name_en,
           pv.provider_name_fr,pv.coverage_category_id::text,
           pv.coverage_category_name_ar,pv.coverage_category_name_en,
@@ -695,8 +701,11 @@ final class EmployeeBenefits {
           pv.dependents_required,pv.employee_contribution_minor::text,
           pv.employer_contribution_minor::text,pv.currency
         FROM hr.benefit_plan p
-        JOIN hr.benefit_plan_version pv ON pv.company_id=p.company_id
-          AND pv.plan_id=p.id AND pv.version=p.version
+        JOIN LATERAL (
+          SELECT candidate.* FROM hr.benefit_plan_version candidate
+          WHERE candidate.company_id=p.company_id AND candidate.plan_id=p.id
+          ORDER BY candidate.version DESC LIMIT 1
+        ) pv ON true
         WHERE p.company_id=CAST(@company AS uuid) AND p.id=CAST(@plan AS uuid)
       '''),
       parameters: {'company': company, 'plan': plan},
