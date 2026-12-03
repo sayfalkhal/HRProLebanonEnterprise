@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:23:41Z",
+  "updatedAt": "2026-12-03T03:27:50Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@998d3bbef5d1472fcae906478ef55800cb658086",
-  "summary": "Owner resumed execution. W3's test-only PR #113 for approved audit redaction decision #77 was statically reviewed and merged to B008 at 998d3bb; tests NOT RUN. W1 continues #94 after manager review required adding each unit's actual branch to the sorted lock and employee permission preflight; unit/destination mismatch remains row-local. W2's read-only UI prep #100/#104 is complete and awaits reviewed backend contracts. Code readiness remains 7/66 (10.6%); functional acceptance 0/66; test gate locked.",
+  "summary": "Owner resumed execution. W1 completed the approved L07 #94 implementation and opened static review PR #114 against batch/B008 at 998d3bb (head 38c2e59); tests NOT RUN. Manager review has verified the positional unit branch authorization correction and is reviewing remaining touched files. W3's test-only PR #113 for #102/#77 is merged to B008 at 998d3bb; tests NOT RUN. W2's read-only UI prep #100/#104 is complete and awaits reviewed backend contracts. Code readiness 7/66 (10.6%); functional acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #94 fix; coordinate W2 contracts and next B008 work",
-      "updatedAt": "2026-12-03T03:23:41Z"
+      "task": "Static review PR #114; coordinate W3 #95 concurrency follow-up and W2 backend contracts",
+      "updatedAt": "2026-12-03T03:27:50Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Fix #94 preflight to authorize each actual unit branch; then commit and open review PR",
-      "updatedAt": "2026-12-03T03:23:41Z"
+      "task": "PR #114 open for manager review: L07 #94 bulk employee API and auth gates",
+      "updatedAt": "2026-12-03T03:27:50Z"
     },
     {
       "id": "W2",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "idle",
-      "task": "Test-only #102/owner decision #77 coverage merged as PR #113 to B008; tests NOT RUN",
-      "updatedAt": "2026-12-03T03:23:41Z"
+      "task": "PR #113 #102 audit-redaction coverage merged; awaiting next assignment; tests NOT RUN",
+      "updatedAt": "2026-12-03T03:27:50Z"
     }
   ],
   "items": [
@@ -1494,6 +1494,10 @@
     {
       "at": "2026-12-03T03:23:41Z",
       "message": "مراجعة ساكنة ودمج PR #113 لاختبارات تنقيح audit المعتمدة (#77) إلى B008 عند 998d3bb؛ التغييرات اختبارية فقط والاختبارات NOT RUN. W3 أصبح idle بعد التسليم. أبلغ المدير W1 بفجوة تفويض فرع الوحدة الفعلي، فأكد W1 إضافة فروع الوحدات إلى الأقفال وفحص employee.manage/read_sensitive؛ التغيير غير ملتزم بعد. ما زال W2 ينتظر عقود #94."
+    },
+    {
+      "at": "2026-12-03T03:27:50Z",
+      "message": "أنهى W1 التنفيذ الساكن لـ#94، أعاد الفرع إلى batch/B008@998d3bb، وفتح PR #114 عند الرأس 38c2e59. التعديلات تشمل migration 096 وAPI الدفعي ومنح runtime وترتيب أقفال الكتّاب؛ لا اختبارات أو بناء أو إعداد للاختبار. مراجعة المدير مستمرة. PR #113 بقي مدموجاً كاختبارات مكتوبة فقط."
     }
   ]
 }
