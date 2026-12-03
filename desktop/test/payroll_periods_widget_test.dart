@@ -741,6 +741,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nssf-policy-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tax-policy-brackets')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tax-fx-ratio')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('nssf-policy-employer-rate')),
       findsOneWidget,
@@ -762,6 +764,17 @@ void main() {
           .controller!
           .text,
       isEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nssf-policy-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('nssf-policy-save')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Enter currency, rate, dates, an HTTPS legal source, and eligible earning codes.',
+      ),
+      findsOneWidget,
     );
     await tester.ensureVisible(
       find.byKey(const ValueKey('absence-policy-effective-date')),
@@ -2014,6 +2027,135 @@ void main() {
     expect(savedExport.savedBytes, accountingBytes);
     expect(find.text('Accounting CSV saved.'), findsOneWidget);
     expect(find.text('Exported to accounting'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps payroll policy history read-only for non-managers', (
+    tester,
+  ) async {
+    const readOnlyCompany = Company('company-id', 'LB01', {
+      'ar': 'شركة اختبار',
+      'en': 'Test company',
+      'fr': 'Société test',
+    });
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/payroll/nssf-deduction-policies')) {
+        return http.Response(
+          jsonEncode({
+            'policies': [
+              {
+                'effective_from': '2026-01-01',
+                'currency': 'LBP',
+                'employee_rate_basis_points': 100,
+                'employer_rate_basis_points': null,
+                'wage_base_cap_minor': null,
+                'legal_reference': 'SYNTHETIC_NSSF_HISTORY_REF',
+                'legal_reviewed_on': '2026-01-02',
+                'eligible_earning_codes': ['base_salary'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-policies')) {
+        return http.Response(
+          jsonEncode({
+            'policies': [
+              {
+                'effective_from': '2026-01-01',
+                'legal_reference': 'SYNTHETIC_TAX_HISTORY_REF',
+                'eligible_earning_codes': ['base_salary'],
+                'exempt_earning_codes': ['synthetic_exempt_code'],
+                'piecework_rate_basis_points': null,
+                'legal_reviewed_on': '2026-01-02',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-fx-rates')) {
+        return http.Response(
+          jsonEncode({
+            'rates': [
+              {
+                'tax_month': '2026-01-01',
+                'currency': 'USD',
+                'lbp_per_currency_unit_numerator': 89500,
+                'lbp_per_currency_unit_denominator': 1,
+                'rate_source_reference': 'SYNTHETIC_FX_HISTORY_REF',
+                'reviewed_on': '2026-01-02',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/periods')) {
+        return http.Response(
+          jsonEncode({'periods': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-policies') ||
+          path.endsWith('/payroll/nssf-deduction-policies') ||
+          path.endsWith('/payroll/night-shift-allowance-policies') ||
+          path.endsWith('/payroll/absence-deduction-policies') ||
+          path.endsWith('/payroll/lateness-deduction-policies') ||
+          path.endsWith('/payroll/early-departure-deduction-policies')) {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: readOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final key in [
+      'nssf-policy-effective-date',
+      'nssf-policy-rate',
+      'nssf-policy-save',
+      'tax-policy-effective-date',
+      'tax-policy-brackets',
+      'tax-policy-save',
+      'tax-fx-month',
+      'tax-fx-ratio',
+      'tax-fx-save',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
+    expect(find.textContaining('SYNTHETIC_NSSF_HISTORY_REF'), findsOneWidget);
+    expect(find.textContaining('SYNTHETIC_TAX_HISTORY_REF'), findsOneWidget);
+    expect(find.textContaining('SYNTHETIC_FX_HISTORY_REF'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
