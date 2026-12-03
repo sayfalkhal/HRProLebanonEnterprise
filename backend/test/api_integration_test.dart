@@ -19717,6 +19717,113 @@ void main() {
               final policyMonthText =
                   '${policyDate.year.toString().padLeft(4, '0')}-'
                   '${policyDate.month.toString().padLeft(2, '0')}-01';
+              final nssfWritePath =
+                  '$companyPath/payroll/nssf-deduction-policies';
+              final nssfWriteBody = {
+                'effective_from': policyDateText,
+                'currency': 'USD',
+                'employee_rate_basis_points': 1234,
+                'employer_rate_basis_points': 567,
+                'wage_base_cap': '432.10',
+                'eligible_earning_codes': ['base_salary'],
+                'legal_reference': 'Synthetic NSSF plumbing $suffix',
+                'legal_source_url': 'https://synthetic.example.invalid/policy',
+                'legal_reviewed_on': policyDateText,
+              };
+              final nssfPolicyCountBeforeDenial = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int
+                  FROM hr.company_nssf_deduction_policy
+                  WHERE company_id=CAST(@company AS uuid)
+                '''),
+                parameters: {'company': company},
+              );
+              final branchNssfWrite = await call(
+                'POST',
+                nssfWritePath,
+                token: branchToken,
+                body: nssfWriteBody,
+                headers: {'x-operation-id': payrollOperation(1)},
+              );
+              expect(branchNssfWrite.status, 403,
+                  reason: '${branchNssfWrite.body}');
+              expect(branchNssfWrite.body, {'error': 'forbidden'});
+              final nssfPolicyCountAfterDenial = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int
+                  FROM hr.company_nssf_deduction_policy
+                  WHERE company_id=CAST(@company AS uuid)
+                '''),
+                parameters: {'company': company},
+              );
+              expect(
+                nssfPolicyCountAfterDenial.single.first,
+                nssfPolicyCountBeforeDenial.single.first,
+              );
+              final branchNssfReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': payrollOperation(1),
+                },
+              );
+              expect(branchNssfReceipts.single.first, 0);
+
+              final nssfOperation = payrollOperation(202);
+              final nssfWrite = await call(
+                'POST',
+                nssfWritePath,
+                token: managerToken,
+                body: nssfWriteBody,
+                headers: {'x-operation-id': nssfOperation},
+              );
+              expect(nssfWrite.status, 201,
+                  reason: '${nssfWrite.body}');
+              final nssfReplay = await call(
+                'POST',
+                nssfWritePath,
+                token: managerToken,
+                body: nssfWriteBody,
+                headers: {'x-operation-id': nssfOperation},
+              );
+              expect(nssfReplay.status, 201,
+                  reason: '${nssfReplay.body}');
+              expect(nssfReplay.body, nssfWrite.body);
+              final nssfListAfterReplay = await call(
+                'GET',
+                nssfWritePath,
+                token: managerToken,
+              );
+              expect(nssfListAfterReplay.status, 200);
+              final matchingNssfPolicies =
+                  (nssfListAfterReplay.body['policies'] as List)
+                      .cast<Map<String, dynamic>>()
+                      .where(
+                        (policy) => policy['id'] ==
+                            nssfWrite.body['policy']['id'],
+                      )
+                      .toList();
+              expect(matchingNssfPolicies, hasLength(1));
+              final nssfReceipts = await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id,
+                  'operation': nssfOperation,
+                },
+              );
+              expect(nssfReceipts.single.first, 1);
               final payrollPolicyCases = <({
                 String readPath,
                 String writePath,
