@@ -86,6 +86,7 @@ Future<void> _pumpDocumentPage(
   required Company company,
   required http.Client client,
   required EmployeeDocumentFiles files,
+  Locale locale = const Locale('en'),
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -101,7 +102,7 @@ Future<void> _pumpDocumentPage(
         employeeDocumentFilesProvider.overrideWithValue(files),
       ],
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: EmployeeDocumentsPage(company: company),
@@ -255,6 +256,75 @@ void main() {
     expect(sent?['note'], 'Synthetic note');
     expect(sent?['content_base64'], base64Encode(bytes));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejects invalid file type, magic bytes and size before upload', (
+    tester,
+  ) async {
+    final invalidFiles = [
+      (
+        label: 'unsupported file type',
+        file: PickedEmployeeDocument(
+          name: 'synthetic-note.txt',
+          contentType: 'text/plain',
+          bytes: utf8.encode('Synthetic text document'),
+        ),
+      ),
+      (
+        label: 'invalid PDF magic bytes',
+        file: PickedEmployeeDocument(
+          name: 'synthetic-id.pdf',
+          contentType: 'application/pdf',
+          bytes: utf8.encode('Not a PDF'),
+        ),
+      ),
+      (
+        label: 'file larger than the upload limit',
+        file: PickedEmployeeDocument(
+          name: 'synthetic-large.pdf',
+          contentType: 'application/pdf',
+          bytes: [
+            0x25,
+            0x50,
+            0x44,
+            0x46,
+            0x2d,
+            ...List<int>.filled(10 * 1024 * 1024 - 4, 0),
+          ],
+        ),
+      ),
+    ];
+
+    for (final invalid in invalidFiles) {
+      var mutationAttempts = 0;
+      final client = MockClient((request) async {
+        mutationAttempts++;
+        return _json({'error': 'unexpected_mutation'}, 500);
+      });
+      addTearDown(client.close);
+      await _pumpUploadDialog(
+        tester,
+        company: company,
+        employee: employee,
+        client: client,
+        files: _FakeDocumentFiles(selected: invalid.file),
+      );
+      await tester.tap(find.text('Choose PDF or image'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save document'));
+      await tester.pumpAndSettle();
+
+      expect(mutationAttempts, 0, reason: invalid.label);
+      expect(
+        find.text(
+          'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.',
+        ),
+        findsOneWidget,
+        reason: invalid.label,
+      );
+      expect(tester.takeException(), isNull, reason: invalid.label);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('downloads a document and archives it with confirmation', (
@@ -641,6 +711,101 @@ void main() {
       ),
       findsNothing,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('download authorization and transport failures keep the row', (
+    tester,
+  ) async {
+    final bytes = utf8.encode('%PDF-1.4\nSynthetic download failure fixture\n');
+    for (final failure in ['authorization', 'transport']) {
+      var contentRequests = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/companies/company-id/employees') {
+          return _json(_employeesResponse(), 200);
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/documents')) {
+          return _json(_documentsResponse(fileSize: bytes.length), 200);
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/content')) {
+          contentRequests++;
+          if (failure == 'authorization') {
+            return _json({'error': 'forbidden'}, 403);
+          }
+          throw const http.ClientException('synthetic transport failure');
+        }
+        return _json({'error': 'unexpected_request'}, 500);
+      });
+      addTearDown(client.close);
+      final files = _FakeDocumentFiles();
+      await _pumpDocumentPage(
+        tester,
+        company: company,
+        client: client,
+        files: files,
+      );
+
+      expect(find.text('synthetic-id.pdf'), findsOneWidget);
+      await tester.tap(find.byTooltip('Download'));
+      await tester.pumpAndSettle();
+
+      expect(contentRequests, 1, reason: failure);
+      expect(files.saveAttempts, 0, reason: failure);
+      expect(files.savedBytes, isNull, reason: failure);
+      expect(find.text('synthetic-id.pdf'), findsOneWidget, reason: failure);
+      expect(
+        find.text(
+          failure == 'authorization'
+              ? 'You do not have permission for this action.'
+              : 'Could not download the document. Check the connection and try again.',
+        ),
+        findsOneWidget,
+        reason: failure,
+      );
+      expect(tester.takeException(), isNull, reason: failure);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('localizes download denial and uses RTL in Arabic', (tester) async {
+    final bytes = utf8.encode('%PDF-1.4\nSynthetic Arabic fixture\n');
+    var contentRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return _json(_employeesResponse(), 200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/documents')) {
+        return _json(_documentsResponse(fileSize: bytes.length), 200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/content')) {
+        contentRequests++;
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'unexpected_request'}, 500);
+    });
+    addTearDown(client.close);
+    final files = _FakeDocumentFiles();
+    await _pumpDocumentPage(
+      tester,
+      company: company,
+      client: client,
+      files: files,
+      locale: const Locale('ar'),
+    );
+
+    final title = find.text('وثائق الموظفين');
+    expect(title, findsOneWidget);
+    expect(Directionality.of(tester.element(title)), TextDirection.rtl);
+    expect(find.text('synthetic-id.pdf'), findsOneWidget);
+    await tester.tap(find.byTooltip('تنزيل'));
+    await tester.pumpAndSettle();
+
+    expect(contentRequests, 1);
+    expect(files.saveAttempts, 0);
+    expect(find.text('synthetic-id.pdf'), findsOneWidget);
+    expect(find.text('ليس لديك صلاحية لهذا الإجراء.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
