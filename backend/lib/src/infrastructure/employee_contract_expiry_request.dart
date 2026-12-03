@@ -86,7 +86,7 @@ final class EmployeeContractExpiryRequest {
 
   ({int limit, int offset}) _pagination(Uri uri) {
     const defaults = {'limit': 100, 'offset': 0};
-    const maximumOffset = 9223372036854775307;
+    const maximumOffset = 100000;
     final parameters = uri.queryParametersAll;
     if (parameters.keys.any((key) => !defaults.containsKey(key))) {
       throw const FormatException(
