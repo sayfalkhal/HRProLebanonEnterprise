@@ -802,6 +802,9 @@ final class Attendance {
       final baseStatus = publicReference
           ? (row[12] as String? ?? 'review_required')
           : 'applicable';
+      final employeeBranch = employee == null
+          ? null
+          : await _employeeBranch(tx, company, employee);
       final resolved = branch != null
           ? _resolveBranchHolidayRules(rules, branch, baseStatus)
           : employee == null
@@ -835,8 +838,9 @@ final class Attendance {
         'applicability_rule_id': resolved['applicability_rule_id'],
         'applicability_effective_from':
             resolved['applicability_effective_from'],
-        'holiday_branch_id_snapshot': employee == null ? branch :
-            (resolvedEmployeeHolidays![row[1] as String]?[row[6] == 'company' ? 'company_holiday' : 'public_reference'] as Map?)?['holiday_branch_id_snapshot'],
+        'holiday_branch_id_snapshot': employee == null
+            ? branch
+            : employeeBranch,
         'applicability_rule_history': rules,
         'applicability_review_reason': reviewReason?['reason'],
         'applicability_reviewed_by': row[14],
