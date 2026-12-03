@@ -35,13 +35,13 @@ Map<String, dynamic> _expiryResponse({
   bool noticeDaysVisible = true,
   required List<Map<String, dynamic>> contracts,
   bool hasMore = false,
-  int? nextOffset,
+  String? nextCursor,
 }) => {
   'notice_days': noticeDaysVisible ? noticeDays : null,
   'notice_days_visible': noticeDaysVisible,
   'contracts': contracts,
   'has_more': hasMore,
-  'next_offset': nextOffset,
+  'next_cursor': nextCursor,
 };
 
 Map<String, dynamic> _contractsTestEmployeeDirectoryResponse() => {
@@ -1007,7 +1007,7 @@ void main() {
                 },
               ],
               'has_more': false,
-              'next_offset': null,
+              'next_cursor': null,
             }),
             200,
             headers: {'content-type': 'application/json'},
@@ -1101,8 +1101,8 @@ void main() {
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
         expect(request.url.queryParameters['limit'], '100');
-        final offset = request.url.queryParameters['offset'];
-        if (offset == '0') {
+        final cursor = request.url.queryParameters['cursor'];
+        if (cursor == null) {
           firstPageReads++;
           return http.Response(
             jsonEncode(
@@ -1118,14 +1118,14 @@ void main() {
                   },
                 ],
                 hasMore: true,
-                nextOffset: 1,
+                nextCursor: 'page-two-cursor',
               ),
             ),
             200,
             headers: {'content-type': 'application/json'},
           );
         }
-        expect(offset, '1');
+        expect(cursor, 'page-two-cursor');
         nextPageReads++;
         return nextPage.future;
       }
@@ -1196,6 +1196,246 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'branch-only expiry access uses generic heading and hides notice settings',
+    (tester) async {
+      var contractReads = 0;
+      var expiryReads = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/companies/company-id/employees') {
+          return http.Response(
+            jsonEncode({
+              'employees': [
+                {
+                  'id': 'branch-employee',
+                  'employee_no': 'EMP-BRANCH',
+                  'status': 'active',
+                  'hire_date': '2024-01-01',
+                  'version': 1,
+                  'branch_id': 'branch-a',
+                  'can_read_sensitive': false,
+                  'personal': null,
+                },
+              ],
+              'branches': [
+                {
+                  'id': 'branch-a',
+                  'name': 'Branch A',
+                  'can_manage_employees': false,
+                  'can_read_sensitive': true,
+                },
+              ],
+              'organization_units': [],
+              'can_manage': false,
+              'can_read_sensitive': false,
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path.endsWith('/employees/branch-employee/contracts')) {
+          contractReads++;
+          return http.Response(jsonEncode({'contracts': []}), 200);
+        }
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/companies/company-id/contract-expiries') {
+          expiryReads++;
+          final cursor = request.url.queryParameters['cursor'];
+          if (cursor == null) {
+            return http.Response(
+              jsonEncode(
+                _expiryResponse(
+                  noticeDays: null,
+                  noticeDaysVisible: false,
+                  contracts: [
+                    {
+                      'employee_id': 'branch-employee',
+                      'employee_no': 'EMP-BRANCH-1',
+                      'contract_id': 'branch-contract-1',
+                      'contract_type': 'fixed_term',
+                      'ends_on': '2026-12-21',
+                      'days_remaining': 21,
+                    },
+                  ],
+                  hasMore: true,
+                  nextCursor: 'branch-cursor-2',
+                ),
+              ),
+              200,
+            );
+          }
+          expect(cursor, 'branch-cursor-2');
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                noticeDays: null,
+                noticeDaysVisible: false,
+                contracts: [
+                  {
+                    'employee_id': 'branch-employee',
+                    'employee_no': 'EMP-BRANCH-2',
+                    'contract_id': 'branch-contract-2',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2027-01-15',
+                    'days_remaining': 46,
+                  },
+                ],
+              ),
+            ),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_ContractSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const EmployeeContractsPage(company: company),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Upcoming contract expiries'), findsOneWidget);
+      expect(find.text('EMP-BRANCH-1 · 2026-12-21'), findsOneWidget);
+      expect(find.byTooltip('Change notice window'), findsNothing);
+      expect(find.byKey(const ValueKey('contract-expiry-notice-days')), findsNothing);
+      expect(find.text('Contracts ending within 30 days'), findsNothing);
+      expect(contractReads, 0);
+      expect(expiryReads, 1);
+
+      await tester.ensureVisible(find.text('Load more'));
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+      expect(find.text('EMP-BRANCH-1 · 2026-12-21'), findsOneWidget);
+      expect(find.text('EMP-BRANCH-2 · 2027-01-15'), findsOneWidget);
+      expect(expiryReads, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a generic expiry 403 clears rows and continuation state', (
+    tester,
+  ) async {
+    final requestedCursors = <String?>[];
+    var firstPageReads = 0;
+    final client = MockClient((request) async {
+      if (request.headers['authorization'] != 'Bearer contract-test-session') {
+        return http.Response('{}', 401);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractsTestEmployeeDirectoryResponse()),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/employees/employee-id/contracts')) {
+        return http.Response(jsonEncode({'contracts': []}), 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        final cursor = request.url.queryParameters['cursor'];
+        requestedCursors.add(cursor);
+        if (cursor == null && firstPageReads++ == 0) {
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                contracts: [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'EMP-BEFORE-403',
+                    'contract_id': 'synthetic-before-403',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2026-12-21',
+                    'days_remaining': 21,
+                  },
+                ],
+                hasMore: true,
+                nextCursor: 'forbidden-page-cursor',
+              ),
+            ),
+            200,
+          );
+        }
+        if (cursor == 'forbidden-page-cursor') return http.Response('{}', 403);
+        return http.Response(
+          jsonEncode(
+            _expiryResponse(
+              contracts: [
+                {
+                  'employee_id': 'employee-id',
+                  'employee_no': 'EMP-AFTER-REFRESH',
+                  'contract_id': 'synthetic-after-refresh',
+                  'contract_type': 'fixed_term',
+                  'ends_on': '2027-01-15',
+                  'days_remaining': 46,
+                },
+              ],
+            ),
+          ),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ContractSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('EMP-BEFORE-403 · 2026-12-21'), findsOneWidget);
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('EMP-BEFORE-403 · 2026-12-21'), findsNothing);
+    expect(find.text('Upcoming contract expiries'), findsNothing);
+    expect(find.text('Load more'), findsNothing);
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(requestedCursors, [null, 'forbidden-page-cursor', null]);
+    expect(find.text('EMP-BEFORE-403 · 2026-12-21'), findsNothing);
+    expect(find.text('EMP-AFTER-REFRESH · 2027-01-15'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('keeps expiry rows after next-page failure and retries on demand', (
     tester,
   ) async {
@@ -1217,7 +1457,7 @@ void main() {
       }
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
-        if (request.url.queryParameters['offset'] == '0') {
+        if (request.url.queryParameters['cursor'] == null) {
           return http.Response(
             jsonEncode(
               _expiryResponse(
@@ -1232,13 +1472,13 @@ void main() {
                   },
                 ],
                 hasMore: true,
-                nextOffset: 1,
+                nextCursor: 'retry-cursor',
               ),
             ),
             200,
           );
         }
-        expect(request.url.queryParameters['offset'], '1');
+        expect(request.url.queryParameters['cursor'], 'retry-cursor');
         nextPageReads++;
         if (nextPageReads == 1) return http.Response('{}', 503);
         return http.Response(
@@ -1321,7 +1561,7 @@ void main() {
       }
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
-        if (request.url.queryParameters['offset'] == '0') {
+        if (request.url.queryParameters['cursor'] == null) {
           return http.Response(
             jsonEncode(
               _expiryResponse(
@@ -1329,7 +1569,7 @@ void main() {
                 noticeDaysVisible: false,
                 contracts: [],
                 hasMore: true,
-                nextOffset: 1,
+                nextCursor: 'arabic-cursor',
               ),
             ),
             200,
@@ -1396,8 +1636,8 @@ void main() {
       }
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
-        final offset = request.url.queryParameters['offset'];
-        if (authorization == 'Bearer session-one' && offset == '0') {
+        final cursor = request.url.queryParameters['cursor'];
+        if (authorization == 'Bearer session-one' && cursor == null) {
           return http.Response(
             jsonEncode(
               _expiryResponse(
@@ -1412,16 +1652,17 @@ void main() {
                   },
                 ],
                 hasMore: true,
-                nextOffset: 1,
+                nextCursor: 'old-session-cursor',
               ),
             ),
             200,
           );
         }
-        if (authorization == 'Bearer session-one' && offset == '1') {
+        if (authorization == 'Bearer session-one' &&
+            cursor == 'old-session-cursor') {
           return oldNextPage.future;
         }
-        if (authorization == 'Bearer session-two' && offset == '0') {
+        if (authorization == 'Bearer session-two' && cursor == null) {
           return http.Response(
             jsonEncode(
               _expiryResponse(
