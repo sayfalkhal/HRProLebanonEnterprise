@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:22:00Z",
-  "currentPhase": 3,
-  "currentSubphase": "F49",
+  "updatedAt": "2026-12-03T09:25:00Z",
+  "currentPhase": 4,
+  "currentSubphase": "F50",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B008 integrated into development via PR #239; main unchanged. F45, F46 and F48 inventories are complete; their respective owner-scope decisions remain open (#228/#232, #236, #242). F47 inventory complete; vehicle scope awaits #238. F49 backend #243 and UI #244 inventories are reviewed complete; QA inventory continues. F49 identity, leave-request and payslip dependencies #181/#195 remain unresolved. W1/W2 now work on read-only F50 backend/UI inventories. Tests/build/analyze/format not run; code readiness 9/66; acceptance 0; test gate locked.",
-  "next": "Complete W3 F49 QA inventory on #243; review W1/W2 F50 backend/UI inventories. Track owner decisions #181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242. Continue independent work; no tests/build/analyze.",
+  "summary": "Continued independent work into Phase 4 while earlier dependencies remain open. F49 backend/UI/QA inventories #243/#244 are complete; self-service identity binding awaits #246 and related leave/payslip rules #181/#195. F50 backend #245 and UI #247 inventories are reviewed; QA-source inventory continues, while platform/notification scope awaits #248. W2 began Phase 2 L01 UI inventory. F47/F48 scope decisions #238/#242 remain open. Main unchanged. Tests/build/analyze/format NOT RUN; code readiness 9/66; functional acceptance 0; test gate locked.",
+  "next": "Complete W3 F50 QA inventory on #245 and W2 L01 UI inventory; review findings and continue other independent Phase 4 work. Track owner decisions #181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -27,7 +27,7 @@
     {
       "id": 4,
       "name": "الوظائف الإدارية الناقصة",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "id": 5,
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 F49 QA inventory #243 and W1/W2 F50 backend/UI inventories; track owner decisions #181/#195/#234/#242",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "task": "Review W3 F50 QA inventory #245 and W2 L01 UI inventory; track owner decisions #181/#195/#234/#238/#242/#246/#248",
+      "updatedAt": "2026-12-03T09:25:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F50 mobile/notifications backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "task": "Read-only F50 mobile/notifications backend inventory #245; awaiting manager review/QA source",
+      "updatedAt": "2026-12-03T09:25:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F50 mobile/notifications desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "task": "Read-only L01 contract UI inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:25:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only F49 self-service QA/test-source inventory; comment on #243",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "task": "Read-only F50 mobile/notifications QA/test-source inventory; comment on #245",
+      "updatedAt": "2026-12-03T09:25:00Z"
     }
   ],
   "items": [
@@ -1890,25 +1890,50 @@
     },
     {
       "id": "P3-W3-F49-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F49 self-service QA/test-source inventory; comment on #243",
+      "status": "done",
+      "name": "F49 QA inventory reviewed; no self-bound identity or self-service request/payslip tests exist",
       "worker": "W3",
-      "updatedAt": "2026-12-03T09:22:00Z",
+      "updatedAt": "2026-12-03T09:25:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/243"
     },
     {
       "id": "P3-W1-F50-BACKEND-INVENTORY",
       "status": "in_progress",
-      "name": "Read-only F50 mobile/notifications backend inventory; findings issue pending",
+      "name": "F50 backend inventory posted #245; manager review and QA-source inventory ongoing",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "updatedAt": "2026-12-03T09:25:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/245"
     },
     {
       "id": "P3-W2-F50-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F50 mobile/notifications desktop inventory; findings issue pending",
+      "status": "done",
+      "name": "F50 desktop inventory reviewed: Windows-only client; no mobile delivery/consent UI; scope awaits #248",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:22:00Z"
+      "updatedAt": "2026-12-03T09:25:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/247"
+    },
+    {
+      "id": "P4-W2-L01-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L01 contract desktop inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:25:00Z"
+    },
+    {
+      "id": "P4-F49-IDENTITY-BINDING",
+      "status": "blocked",
+      "name": "Authoritative tenant-safe employee account binding and lifecycle await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/246",
+      "updatedAt": "2026-12-03T09:25:00Z"
+    },
+    {
+      "id": "P4-F50-PLATFORM-NOTIFICATIONS",
+      "status": "blocked",
+      "name": "Mobile technology, notification products/channels, consent, access and data minimization await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/248",
+      "updatedAt": "2026-12-03T09:25:00Z"
     }
   ],
   "blockers": [
@@ -1937,7 +1962,9 @@
     "F46 catalog/shared sessions/attendance/outcomes/follow-up exceed current individual training records; await scope decision #236.",
     "B000: public GitHub metadata reports main `protected:false`; detailed rules endpoint denied with HTTP 403. No main merge/push will be made; protection request tracked in #234.",
     "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred.",
-    "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct."
+    "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct.",
+    "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
+    "F50 phone platform and notification catalog/channel/consent/delivery scope require owner approval #248; no technology or provider selected."
   ],
   "events": [
     {
@@ -2767,6 +2794,10 @@
     {
       "at": "2026-12-03T09:22:00Z",
       "message": "Reviewed/closed W2 F49 UI inventory #244. It confirms generic sign-in and manager-facing leave/payslip UI with no employee identity/self-service surface. W2 moved to F50 desktop inventory; W1 F50 backend and W3 F49 QA inventories continue."
+    },
+    {
+      "at": "2026-12-03T09:25:00Z",
+      "message": "Reviewed W2 F50 UI inventory #247 and opened owner decision #248 for mobile technology and notification scope. F49 combined inventories #243/#244 complete; W3 QA source #243 was reviewed and closed; opened identity-binding decision #246. W2 begins L01 UI inventory; W1/W3 continue F50 backend/QA."
     }
   ]
 }
