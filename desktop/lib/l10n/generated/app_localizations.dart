@@ -916,6 +916,20 @@ abstract class AppLocalizations {
   /// **'Page {page}'**
   String workCalendarPage(int page);
 
+  String get attendanceInitialLoading;
+
+  String get attendanceQueueLoading;
+
+  String get unmappedQueueEmpty;
+
+  String get correctionQueueEmpty;
+
+  String get attendancePreviousPage;
+
+  String get attendanceNextPage;
+
+  String attendanceQueuePage(int total, int page, int pages);
+
   /// No description provided for @workScheduleOverlap.
   ///
   /// In en, this message translates to:

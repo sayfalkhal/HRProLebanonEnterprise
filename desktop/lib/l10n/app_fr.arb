@@ -152,5 +152,14 @@
   "employeeDocumentFileOpenFailed": "Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès.",
   "contractExpiryUpcoming": "Contrats arrivant prochainement à échéance",
   "contractExpiryLoadMore": "Charger la suite",
-  "contractExpiryLoadFailed": "Impossible de charger les alertes d’expiration des contrats. Actualisez ou réessayez de charger la suite."
+  "contractExpiryLoadFailed": "Impossible de charger les alertes d’expiration des contrats. Actualisez ou réessayez de charger la suite.",
+  "attendanceInitialLoading": "Chargement des présences…",
+  "attendanceQueueLoading": "Chargement de la file…",
+  "unmappedQueueEmpty": "Aucun mouvement de présence non associé n’est disponible pour cette succursale.",
+  "correctionQueueEmpty": "Aucune demande de correction de présence n’est disponible pour cette succursale.",
+  "attendancePreviousPage": "Page précédente",
+  "attendanceNextPage": "Page suivante",
+  "attendanceQueuePage": "{total} · {page} / {pages}",
+  "@attendanceQueuePage": {"placeholders":{"total":{"type":"int"},"page":{"type":"int"},"pages":{"type":"int"}}}
 }
+

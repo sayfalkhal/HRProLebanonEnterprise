@@ -58,6 +58,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String? _loadingDeviceLogsFor;
   List<Map<String, dynamic>> _unmapped = [];
   List<Map<String, dynamic>> _corrections = [];
+  var _unmappedLoading = true;
+  var _correctionsLoading = true;
+  var _unmappedLoaded = false;
+  var _correctionsLoaded = false;
   String? _unmappedBranchId;
   String? _correctionsBranchId;
   var _unmappedPage = 1;
@@ -161,8 +165,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
 
   Future<void> _loadUnmapped({int page = 1}) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) setState(() => _unmappedLoading = false);
+      return;
+    }
     final branchId = _unmappedBranchId;
+    setState(() {
+      _unmappedLoading = true;
+      _unmappedLoaded = false;
+    });
     try {
       final result = await ref
           .read(hostProvider)
@@ -180,6 +191,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _unmappedPage = result.page;
           _unmappedTotal = result.total;
           _unmappedTotalPages = result.totalPages;
+          _unmappedLoaded = true;
         });
       }
     } catch (error) {
@@ -190,13 +202,26 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           context,
         ).showSnackBar(SnackBar(content: Text(_errorText(error))));
       }
+    } finally {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _unmappedBranchId) {
+        setState(() => _unmappedLoading = false);
+      }
     }
   }
 
   Future<void> _loadCorrections({int page = 1}) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) setState(() => _correctionsLoading = false);
+      return;
+    }
     final branchId = _correctionsBranchId;
+    setState(() {
+      _correctionsLoading = true;
+      _correctionsLoaded = false;
+    });
     try {
       final result = await ref
           .read(hostProvider)
@@ -214,13 +239,22 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _correctionsPage = result.page;
           _correctionsTotal = result.total;
           _correctionsTotalPages = result.totalPages;
+          _correctionsLoaded = true;
         });
       }
     } catch (error) {
-      if (mounted && ref.read(sessionProvider) == token) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    } finally {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
+        setState(() => _correctionsLoading = false);
       }
     }
   }
@@ -258,6 +292,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _nightWindows = [];
           _unmapped = [];
           _corrections = [];
+          _unmappedLoaded = false;
+          _correctionsLoaded = false;
           _unmappedBranchId = null;
           _correctionsBranchId = null;
           _unmappedTotal = 0;
@@ -282,6 +318,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _canReadSensitive = false;
           _error = null;
           _loading = false;
+          _unmappedLoading = false;
+          _correctionsLoading = false;
         });
       }
       return;
@@ -297,6 +335,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _nightWindows = [];
       _unmapped = [];
       _corrections = [];
+      _unmappedLoading = true;
+      _correctionsLoading = true;
+      _unmappedLoaded = false;
+      _correctionsLoaded = false;
       _unmappedPage = 1;
       _correctionsPage = 1;
       _unmappedTotal = 0;
@@ -407,10 +449,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _unmappedPage = unmapped.page;
           _unmappedTotal = unmapped.total;
           _unmappedTotalPages = unmapped.totalPages;
+          _unmappedLoaded = true;
           _corrections = corrections.items.where(_eventCanRead).toList();
           _correctionsPage = corrections.page;
           _correctionsTotal = corrections.total;
           _correctionsTotalPages = corrections.totalPages;
+          _correctionsLoaded = true;
           _periods = periods;
         });
       }
@@ -434,7 +478,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       }
     } finally {
       if (mounted && ref.read(sessionProvider) == token) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _unmappedLoading = false;
+          _correctionsLoading = false;
+        });
       }
     }
   }
@@ -2933,6 +2981,25 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     );
   }
 
+  Widget _attendanceQueueStatus(String label, {bool loading = false}) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          if (loading) ...[
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(child: Text(label)),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     ref.listen(sessionProvider, (previous, next) {
@@ -2987,6 +3054,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
+                  if (_loading) ...[
+                    const SizedBox(height: 10),
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppLocalizations.of(context)!.attendanceInitialLoading,
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     _attendanceText(
@@ -4078,6 +4153,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                 ? null
                                 : value;
                             _unmapped = [];
+                            _unmappedLoading = true;
+                            _unmappedLoaded = false;
                             _unmappedPage = 1;
                             _unmappedTotal = 0;
                             _unmappedTotalPages = 0;
@@ -4085,6 +4162,19 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           _loadUnmapped();
                         },
                       ),
+                    if (_unmappedLoading && _unmapped.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.attendanceQueueLoading,
+                        loading: true,
+                      ),
+                    if (!_unmappedLoading &&
+                        _unmappedLoaded &&
+                        _unmapped.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.unmappedQueueEmpty,
+                      ),
+                    if (_unmappedLoading && _unmapped.isNotEmpty)
+                      const LinearProgressIndicator(),
                     if (_unmapped.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -4131,18 +4221,36 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         Wrap(
                           spacing: 8,
                           children: [
-                            Text('$_unmappedTotal · $_unmappedPage / $_unmappedTotalPages'),
-                            OutlinedButton(
-                              onPressed: _unmappedPage <= 1
-                                  ? null
-                                  : () => _loadUnmapped(page: _unmappedPage - 1),
-                              child: const Text('Previous'),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.attendanceQueuePage(
+                                _unmappedTotal,
+                                _unmappedPage,
+                                _unmappedTotalPages,
+                              ),
                             ),
                             OutlinedButton(
-                              onPressed: _unmappedPage >= _unmappedTotalPages
+                              onPressed:
+                                  _unmappedLoading || _unmappedPage <= 1
+                                  ? null
+                                  : () => _loadUnmapped(page: _unmappedPage - 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendancePreviousPage,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: _unmappedLoading ||
+                                      _unmappedPage >= _unmappedTotalPages
                                   ? null
                                   : () => _loadUnmapped(page: _unmappedPage + 1),
-                              child: const Text('Next'),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendanceNextPage,
+                              ),
                             ),
                           ],
                         ),
@@ -4166,6 +4274,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                 ? null
                                 : value;
                             _corrections = [];
+                            _correctionsLoading = true;
+                            _correctionsLoaded = false;
                             _correctionsPage = 1;
                             _correctionsTotal = 0;
                             _correctionsTotalPages = 0;
@@ -4173,6 +4283,19 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           _loadCorrections();
                         },
                       ),
+                    if (_correctionsLoading && _corrections.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.attendanceQueueLoading,
+                        loading: true,
+                      ),
+                    if (!_correctionsLoading &&
+                        _correctionsLoaded &&
+                        _corrections.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.correctionQueueEmpty,
+                      ),
+                    if (_correctionsLoading && _corrections.isNotEmpty)
+                      const LinearProgressIndicator(),
                     if (_corrections.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -4240,18 +4363,36 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         Wrap(
                           spacing: 8,
                           children: [
-                            Text('$_correctionsTotal · $_correctionsPage / $_correctionsTotalPages'),
-                            OutlinedButton(
-                              onPressed: _correctionsPage <= 1
-                                  ? null
-                                  : () => _loadCorrections(page: _correctionsPage - 1),
-                              child: const Text('Previous'),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.attendanceQueuePage(
+                                _correctionsTotal,
+                                _correctionsPage,
+                                _correctionsTotalPages,
+                              ),
                             ),
                             OutlinedButton(
-                              onPressed: _correctionsPage >= _correctionsTotalPages
+                              onPressed:
+                                  _correctionsLoading || _correctionsPage <= 1
+                                  ? null
+                                  : () => _loadCorrections(page: _correctionsPage - 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendancePreviousPage,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: _correctionsLoading ||
+                                      _correctionsPage >= _correctionsTotalPages
                                   ? null
                                   : () => _loadCorrections(page: _correctionsPage + 1),
-                              child: const Text('Next'),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendanceNextPage,
+                              ),
                             ),
                           ],
                         ),
