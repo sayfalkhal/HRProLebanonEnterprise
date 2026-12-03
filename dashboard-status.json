@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:47:57Z",
+  "updatedAt": "2026-12-03T07:50:13Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F24 history API tests; F23 cross-period tests queued; F26 applicability review; F28 balances inventory",
+  "currentSubphase": "Phase 3 F24 history API tests; F23 tests queued; F26/F29 inventories; F28 awaits owner policy #171",
   "currentBatch": "batch/B008@ff41a0c5b69a8a4d2a1a3612cf8b12b6c700e73d; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "F23 backend and F24 schedule history/editor code are reviewed in B008@ff41a0c; F24 history API tests #157 are in progress and F23 tests #160 are queued. F26 has a backend/desktop applicability review active; F27 is assessed with a company-scoped effective-dated policy editor and one existing widget test. W2 now inventories F28 balances #170. F25 request workflow awaits owner #164. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked; no tests run.",
-  "next": "Finish F24 API test source #157, then F23 cross-period test source #160; review both. Complete F26/F28 inventories and schedule missing F27 coverage. Revisit F25 owner decision #164; keep main unchanged and all tests NOT RUN.",
+  "summary": "F23 backend and F24 schedule history/editor changes are reviewed in B008@ff41a0c; F24 tests #157 are active and F23 tests #160 are queued. F26 applicability and F29 request inventories are active. F28 has no balance model/API; accrual/carryover/settlement policy awaits owner decision #171. F25 employee request workflow awaits owner decision #164. Code readiness 9/66 (13.6%); functional acceptance 0/66; tests NOT RUN; gate locked.",
+  "next": "Complete F24 and F23 written API test sources, review and integrate. Finish F26/F29 inventories. Resume F28 after #171 and F25 after #164. Continue T01 detailed local reauthentication design #161; no tests/checks or main merge.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F24/F23 source handoffs and F26/F28 audits; track owner decision #164",
-      "updatedAt": "2026-12-03T07:47:57Z"
+      "task": "Review F24/F23 test sources and F26/F29 inventories; track owner decisions #164/#171 and T01 #161",
+      "updatedAt": "2026-12-03T07:50:13Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F26 holiday applicability backend inventory #169; no edits/checks",
-      "updatedAt": "2026-12-03T07:47:57Z"
+      "updatedAt": "2026-12-03T07:50:13Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F28 leave balance desktop inventory #170; no legal accrual assumptions",
-      "updatedAt": "2026-12-03T07:47:57Z"
+      "task": "Read-only F29 leave request desktop inventory #172; separate F28 owner policy dependencies",
+      "updatedAt": "2026-12-03T07:50:13Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F24 recurring/one-day schedule-history pagination API test source #157; NOT RUN",
-      "updatedAt": "2026-12-03T07:47:57Z"
+      "task": "Write F24 schedule-history pagination API test source #157; NOT RUN",
+      "updatedAt": "2026-12-03T07:50:13Z"
     }
   ],
   "items": [
@@ -241,13 +241,13 @@
       "id": "F28",
       "name": "أرصدة الإجازات",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "blocked"
     },
     {
       "id": "F29",
       "name": "طلبات الإجازات",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F30",
@@ -1364,8 +1364,8 @@
     },
     {
       "id": "P3-W2-F28-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only balance/accrual/carryover/limits/settlement desktop inventory; no legal assumptions",
+      "status": "done",
+      "name": "F28 desktop inventory found no balance model/API/UI; owner decision #171 opened",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/170"
     },
@@ -1375,11 +1375,26 @@
       "name": "Existing F27 policy widget test is limited to save/reload; coverage of validation/errors/locales remains pending W3 capacity",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/167"
+    },
+    {
+      "id": "P3-F28-OWNER-POLICY",
+      "status": "blocked",
+      "name": "No accrual/carryover/limits/settlement contract exists; awaiting owner decision #171",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171"
+    },
+    {
+      "id": "P3-W2-F29-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only leave request/reviewer/calendar/conflict inventory; F28-dependent behavior separated",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/172"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected."
+    "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected.",
+    "F28 accrual, carryover, balance limits, and settlement have no approved data/policy contract; awaiting owner decision #171. F28-dependent balance-consuming paths are blocked; independent F29 inventory continues."
   ],
   "events": [
     {
@@ -2077,6 +2092,10 @@
     {
       "at": "2026-12-03T07:47:57Z",
       "message": "W2 F27 desktop inventory reviewed: company-scoped effective-dated paid/unpaid policy editor exists with fixed types; no custom type CRUD or legal defaults inferred. Existing widget coverage is narrow, all tests NOT RUN. Closed #167 and assigned independent F28 desktop inventory #170. W1 continues F26 backend applicability review #169; W3 continues F24 history API test source #157. F25 employee request workflow remains awaiting owner #164."
+    },
+    {
+      "at": "2026-12-03T07:50:13Z",
+      "message": "W2 F28 inventory #170 reviewed: no dedicated balance model/API/UI found; F27 pay policy is not accrual ledger and F29 request flows do not define balances. Opened owner decision #171 for entitlement, accrual, carryover, limits, adjustments, and F20/F41 settlement rules; closed inventory and assigned independent F29 UI inventory #172. No legal values or employee balances assumed; no tests/checks."
     }
   ]
 }
