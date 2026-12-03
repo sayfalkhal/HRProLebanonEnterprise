@@ -19,6 +19,10 @@ final class WorkScheduleNotAssigned implements Exception {
   const WorkScheduleNotAssigned();
 }
 
+final class InvalidScheduleHistoryQuery implements Exception {
+  const InvalidScheduleHistoryQuery();
+}
+
 final class EmployeeWorkSchedules {
   EmployeeWorkSchedules(this.pool, this.cipher)
     : operations = IdempotentOperations(pool);
@@ -224,12 +228,17 @@ final class EmployeeWorkSchedules {
     };
   }
 
-  Future<List<Map<String, dynamic>>> history({
+  Future<Map<String, dynamic>> history({
     required String actor,
     required String company,
     required String employee,
     bool oneDay = false,
+    int limit = 100,
+    String? cursor,
   }) => pool.runTx((tx) async {
+    if (limit < 1 || limit > 100) {
+      throw const InvalidScheduleHistoryQuery();
+    }
     await _actor(tx, actor);
     final permitted = await tx.execute(
       Sql.named(
@@ -238,6 +247,14 @@ final class EmployeeWorkSchedules {
       parameters: {'company': company, 'employee': employee},
     );
     if (permitted.single[0] != true) throw const OperationDenied();
+    final decodedCursor = await _decodeHistoryCursor(
+      cursor,
+      actor: actor,
+      company: company,
+      employee: employee,
+      oneDay: oneDay,
+      limit: limit,
+    );
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,effective_from::text,payload_ciphertext,created_at::text,
@@ -246,12 +263,28 @@ final class EmployeeWorkSchedules {
         WHERE company_id=CAST(@company AS uuid)
           AND employee_id=CAST(@employee AS uuid)
           AND (override_kind IS NOT NULL)=@one_day
-        ORDER BY effective_from DESC,created_at DESC,id DESC LIMIT 100
+          AND (NOT @has_cursor OR
+            (effective_from,created_at,id) <
+              (CAST(@cursor_effective_from AS date),
+               CAST(@cursor_created_at AS timestamptz),
+               CAST(@cursor_id AS uuid)))
+        ORDER BY effective_from DESC,created_at DESC,id DESC LIMIT @limit
       '''),
-      parameters: {'company': company, 'employee': employee, 'one_day': oneDay},
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'one_day': oneDay,
+        'has_cursor': decodedCursor != null,
+        'cursor_effective_from': decodedCursor?['effective_from'],
+        'cursor_created_at': decodedCursor?['created_at'],
+        'cursor_id': decodedCursor?['id'],
+        'limit': limit + 1,
+      },
     );
+    final hasMore = rows.length > limit;
+    final pageRows = rows.take(limit).toList();
     final result = <Map<String, dynamic>>[];
-    for (final row in rows) {
+    for (final row in pageRows) {
       result.add({
         'id': row[0],
         'effective_from': row[1],
@@ -264,8 +297,111 @@ final class EmployeeWorkSchedules {
         if (row[4] != null) 'override_kind': row[4],
       });
     }
-    return result;
+    final nextCursor = hasMore
+        ? await _encodeHistoryCursor(
+            actor: actor,
+            company: company,
+            employee: employee,
+            oneDay: oneDay,
+            limit: limit,
+            lastEffectiveFrom: pageRows.last[1] as String,
+            lastCreatedAt: pageRows.last[3] as String,
+            lastId: pageRows.last[0] as String,
+          )
+        : null;
+    return {'changes': result, 'next_cursor': nextCursor};
   });
+
+  Future<String> _encodeHistoryCursor({
+    required String actor,
+    required String company,
+    required String employee,
+    required bool oneDay,
+    required int limit,
+    required String lastEffectiveFrom,
+    required String lastCreatedAt,
+    required String lastId,
+  }) async {
+    final expiresAt = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 15))
+        .millisecondsSinceEpoch;
+    final ciphertext = await cipher.encrypt(
+      {
+        'v': 1,
+        'actor': actor.toLowerCase(),
+        'company': company.toLowerCase(),
+        'employee': employee.toLowerCase(),
+        'history_kind': oneDay ? 'one_day' : 'recurring',
+        'limit': limit,
+        'effective_from': lastEffectiveFrom,
+        'created_at': lastCreatedAt,
+        'id': lastId,
+        'expires_at': expiresAt,
+      },
+      company: company,
+      employee: employee,
+    );
+    return base64Url.encode(ciphertext).replaceAll('=', '');
+  }
+
+  Future<Map<String, dynamic>?> _decodeHistoryCursor(
+    String? token, {
+    required String actor,
+    required String company,
+    required String employee,
+    required bool oneDay,
+    required int limit,
+  }) async {
+    if (token == null) return null;
+    try {
+      if (token.isEmpty ||
+          token.length > 4096 ||
+          !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(token)) {
+        throw const FormatException('Invalid schedule history cursor');
+      }
+      final decoded = await cipher.decrypt(
+        base64Url.decode(base64Url.normalize(token)),
+        company: company,
+        employee: employee,
+      );
+      if (decoded.length != 10 ||
+          decoded['v'] != 1 ||
+          decoded['actor'] != actor.toLowerCase() ||
+          decoded['company'] != company.toLowerCase() ||
+          decoded['employee'] != employee.toLowerCase() ||
+          decoded['history_kind'] != (oneDay ? 'one_day' : 'recurring') ||
+          decoded['limit'] != limit ||
+          decoded['effective_from'] is! String ||
+          decoded['created_at'] is! String ||
+          decoded['id'] is! String ||
+          decoded['expires_at'] is! int) {
+        throw const FormatException('Invalid schedule history cursor');
+      }
+      final effectiveFrom = decoded['effective_from'] as String;
+      final createdAt = decoded['created_at'] as String;
+      final id = decoded['id'] as String;
+      final expiresAt = decoded['expires_at'] as int;
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(effectiveFrom) ||
+          DateTime.tryParse(effectiveFrom)?.toIso8601String().substring(0, 10) !=
+              effectiveFrom ||
+          DateTime.tryParse(createdAt) == null ||
+          !RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+          ).hasMatch(id)) {
+        throw const FormatException('Invalid schedule history cursor');
+      }
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      if (expiresAt <= now ||
+          expiresAt >
+              now + const Duration(minutes: 15).inMilliseconds + 1000) {
+        throw const FormatException('Invalid schedule history cursor');
+      }
+      return decoded;
+    } on Object {
+      throw const InvalidScheduleHistoryQuery();
+    }
+  }
 
   Future<Map<String, dynamic>> change({
     required String actor,
