@@ -16203,6 +16203,33 @@ void main() {
                 DateTime.parse(occurredAt).toUtc(),
               ));
             }
+            final duplicateKeyPunchIds = <String>{};
+            for (var index = 0; index < 4; index++) {
+              const occurredAt = '2035-12-11T12:00:00+03:00';
+              final duplicatePunch = await call(
+                'POST',
+                '$attendancePath/punches',
+                token: managerToken,
+                body: {
+                  'employee_id': employeeA,
+                  'occurred_at': occurredAt,
+                  'direction': 'in',
+                  'reason': 'Synthetic duplicate-key pagination fixture',
+                },
+                headers: {
+                  'x-operation-id':
+                      '49620000-0000-4000-a000-${index.toString().padLeft(12, '0')}',
+                },
+              );
+              expect(duplicatePunch.status, 201,
+                  reason: '${duplicatePunch.body}');
+              final punchId = duplicatePunch.body['event']['id'] as String;
+              duplicateKeyPunchIds.add(punchId);
+              manualPagePunches.add((
+                punchId,
+                DateTime.parse(occurredAt).toUtc(),
+              ));
+            }
 
             final devicePagePunchRows = await owner.execute(
               Sql.named('''
@@ -16256,15 +16283,30 @@ void main() {
                     .map((event) => event['id'] as String)
                     .toList();
             expect(defaultPunchIds, expectedPunchIds);
-            expect(defaultPunchIds, hasLength(5));
+            expect(defaultPunchIds, hasLength(9));
+            final fullDuplicateFlags = {
+              for (final event
+                  in companyDefaultPunches.body['events'] as List)
+                event['id'] as String: event['duplicate'] as bool,
+            };
+            final orderedDuplicateKeyPunchIds = expectedPunchIds
+                .where(duplicateKeyPunchIds.contains)
+                .toList();
+            expect(orderedDuplicateKeyPunchIds, hasLength(4));
+            expect(
+              orderedDuplicateKeyPunchIds
+                  .map((punchId) => fullDuplicateFlags[punchId])
+                  .toList(),
+              [false, true, true, true],
+            );
 
             final exactLimitPunches = await call(
               'GET',
-              '$attendancePath/punches$pageQuery&limit=5&offset=0',
+              '$attendancePath/punches$pageQuery&limit=9&offset=0',
               token: managerToken,
             );
             expect(exactLimitPunches.status, 200);
-            expect(exactLimitPunches.body['events'], hasLength(5));
+            expect(exactLimitPunches.body['events'], hasLength(9));
             expect(exactLimitPunches.body['has_more'], isFalse);
             expect(exactLimitPunches.body['next_offset'], isNull);
 
@@ -16288,46 +16330,69 @@ void main() {
             expect(maximumOffsetPunches.body['has_more'], isFalse);
             expect(maximumOffsetPunches.body['next_offset'], isNull);
 
-            final firstPunchPage = await call(
-              'GET',
-              '$attendancePath/punches$pageQuery&limit=2&offset=0',
-              token: managerToken,
-            );
-            expect(firstPunchPage.status, 200);
-            expect(firstPunchPage.body['events'], hasLength(2));
-            expect(firstPunchPage.body['limit'], 2);
-            expect(firstPunchPage.body['offset'], 0);
-            expect(firstPunchPage.body['has_more'], isTrue);
-            expect(firstPunchPage.body['next_offset'], 2);
-            final secondPunchPage = await call(
-              'GET',
-              '$attendancePath/punches$pageQuery&limit=2&offset=2',
-              token: managerToken,
-            );
-            expect(secondPunchPage.status, 200);
-            expect(secondPunchPage.body['events'], hasLength(2));
-            expect(secondPunchPage.body['has_more'], isTrue);
-            expect(secondPunchPage.body['next_offset'], 4);
-            final finalPunchPage = await call(
-              'GET',
-              '$attendancePath/punches$pageQuery&limit=2&offset=4',
-              token: managerToken,
-            );
-            expect(finalPunchPage.status, 200);
-            expect(finalPunchPage.body['events'], hasLength(1));
-            expect(finalPunchPage.body['has_more'], isFalse);
-            expect(finalPunchPage.body['next_offset'], isNull);
-            final pagedPunchIds = [
-              for (final page in [
-                firstPunchPage,
-                secondPunchPage,
-                finalPunchPage,
-              ])
-                for (final event in page.body['events'] as List)
-                  event['id'] as String,
-            ];
+            final pagedPunchIds = <String>[];
+            for (var offset = 0; offset < expectedPunchIds.length; offset += 2) {
+              final page = await call(
+                'GET',
+                '$attendancePath/punches$pageQuery&limit=2&offset=$offset',
+                token: managerToken,
+              );
+              expect(page.status, 200);
+              final pageEvents = page.body['events'] as List;
+              final expectedPageLength = expectedPunchIds.length - offset < 2
+                  ? expectedPunchIds.length - offset
+                  : 2;
+              expect(pageEvents, hasLength(expectedPageLength));
+              final nextOffset = offset + expectedPageLength;
+              final hasMore = nextOffset < expectedPunchIds.length;
+              expect(page.body['has_more'], hasMore);
+              if (hasMore) {
+                expect(page.body['next_offset'], nextOffset);
+              } else {
+                expect(page.body['next_offset'], isNull);
+              }
+              pagedPunchIds.addAll(
+                pageEvents.map((event) => event['id'] as String),
+              );
+            }
             expect(pagedPunchIds, expectedPunchIds);
             expect(pagedPunchIds.toSet(), hasLength(pagedPunchIds.length));
+
+            final duplicateBoundaryFirstPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=6&offset=0',
+              token: managerToken,
+            );
+            final duplicateBoundarySecondPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=6&offset=6',
+              token: managerToken,
+            );
+            expect(duplicateBoundaryFirstPage.status, 200);
+            expect(duplicateBoundarySecondPage.status, 200);
+            final duplicateBoundaryFirstEvents =
+                duplicateBoundaryFirstPage.body['events'] as List;
+            final duplicateBoundarySecondEvents =
+                duplicateBoundarySecondPage.body['events'] as List;
+            expect(duplicateBoundaryFirstEvents, hasLength(6));
+            expect(duplicateBoundarySecondEvents, hasLength(3));
+            expect(
+              duplicateBoundaryFirstEvents.last['id'],
+              orderedDuplicateKeyPunchIds.first,
+            );
+            expect(
+              duplicateBoundarySecondEvents.first['id'],
+              orderedDuplicateKeyPunchIds[1],
+            );
+            for (final pageEvent in [
+              ...duplicateBoundaryFirstEvents,
+              ...duplicateBoundarySecondEvents,
+            ]) {
+              expect(
+                pageEvent['duplicate'],
+                fullDuplicateFlags[pageEvent['id']],
+              );
+            }
 
             final companyEmployeePunches = await call(
               'GET',
@@ -16335,7 +16400,7 @@ void main() {
               token: managerToken,
             );
             expect(companyEmployeePunches.status, 200);
-            expect(companyEmployeePunches.body['events'], hasLength(5));
+            expect(companyEmployeePunches.body['events'], hasLength(9));
             final branchEmployeePunches = await call(
               'GET',
               '$attendancePath/punches$pageQuery&employee=$employeeA&limit=10',
@@ -16349,7 +16414,7 @@ void main() {
                     .toList();
             final branchADevicePunchId = devicePagePunchRows
                 .singleWhere((row) => row[0] == branchAPageSource)[1] as String;
-            expect(branchPunchIds, hasLength(4));
+            expect(branchPunchIds, hasLength(8));
             expect(
               branchPunchIds,
               containsAll([
