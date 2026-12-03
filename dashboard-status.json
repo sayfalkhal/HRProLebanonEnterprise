@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:56:07Z",
+  "updatedAt": "2026-12-03T05:59:30Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review W1/W3 F03 handoffs when submitted; integrate W1/W3 plus held W2 PR #131 into B008; track #130/#103",
-      "updatedAt": "2026-12-03T05:52:57Z"
+      "task": "Review W1 DB race correction and W3 PR #132 cleanup fix; integrate reviewed F03 API/tests/UI into B008 only; track #130/#103",
+      "updatedAt": "2026-12-03T05:59:30Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F03 API/request/migration 099 implementation on assigned branch; parser/bounds, canonical map digest, locking/recheck and deferred guard in manual source review; no checks",
-      "updatedAt": "2026-12-03T05:52:57Z"
+      "task": "F03 implementation: resolving employee-assignment snapshot race with narrow post-lock DB boolean helper in migration 099; manual review only, no checks",
+      "updatedAt": "2026-12-03T05:59:30Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "waiting",
       "task": "F03 desktop PR #131 passed static review; hold merge until W1 backend and W3 tests are reviewed into B008; no branch-only writes",
-      "updatedAt": "2026-12-03T05:52:57Z"
+      "updatedAt": "2026-12-03T05:59:30Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "PR #132 static review found synthetic unit tree cleanup ordering risk; W3 correcting leaf-first cleanup on assigned test file. Tests NOT RUN; one diff --check disclosed",
-      "updatedAt": "2026-12-03T05:56:07Z"
+      "task": "Correct PR #132 synthetic unit cleanup to delete leaf-first before branch teardown; tests NOT RUN; one diff --check disclosed",
+      "updatedAt": "2026-12-03T05:59:30Z"
     }
   ],
   "items": [
@@ -1134,14 +1134,14 @@
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
       "status": "in_progress",
-      "name": "W1 implementation checkpoint: approved API bounds, map digest, locks/recheck and deferred guard in authorized files; manual source review, no checks",
+      "name": "W1 static review caught possible stale snapshot in assignment check; implementing narrowly scoped post-lock DB helper in migration 099; no checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
       "status": "in_progress",
-      "name": "PR #132 submitted; manager static review requested leaf-first synthetic unit cleanup before merge; tests NOT RUN; one diff --check disclosed",
+      "name": "PR #132 cleanup review follow-up in progress; leaf-first synthetic unit removal requested before merge; tests NOT RUN; one diff --check disclosed",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132"
     }
@@ -1726,6 +1726,10 @@
     {
       "at": "2026-12-03T05:56:07Z",
       "message": "سلّم W3 PR #132 لتغطية F03 على ملف الاختبارات فقط. في المراجعة الساكنة لاحظ المدير أن suite teardown يحذف الفروع قبل الوحدات التنظيمية التابعة، مع قيد أب/طفل ذاتي؛ قد يفشل التنظيف أو يترك بيانات اصطناعية. طلب المدير تنظيف الشجرة من الأوراق أولاً داخل finally قبل إزالة الفروع، مع وضع إنشاء الشجرة داخل نطاق التنظيف. W3 يصحح؛ لم تُشغّل الاختبارات، ويظل إفصاح git diff --check مرة واحدة مدوناً."
+    },
+    {
+      "at": "2026-12-03T05:59:30Z",
+      "message": "في المراجعة المصدرية قبل تسليم W1، ظهر احتمال أن يقرأ فحص رابط الموظف لقطة قديمة بعد انتظار قفل FOR UPDATE. اعتمد المدير ضمن نفس التفويض فحصاً boolean ضيقاً مملوكاً لقاعدة البيانات بعد الأقفال وقبل التحديث، على نمط migration 098 وبصلاحية قراءة عمودين فقط، مع منع PUBLIC وعدم كشف تفاصيل؛ يبقى فحص trigger دفاعاً إضافياً. W1 ينفذ ذلك في migration 099 فقط. بالتوازي W3 يصلح ترتيب تنظيف الوحدات قبل الفروع في PR #132. لا اختبارات أو build/analyze/check/setup."
     }
   ]
 }
