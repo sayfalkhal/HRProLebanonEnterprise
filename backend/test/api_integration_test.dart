@@ -3313,6 +3313,186 @@ void main() {
                 .single['days_remaining'],
             7,
           );
+
+          final paginationContractIds = <String>[];
+          for (var index = 0; index < 3; index++) {
+            final paginationContractId =
+                '4f000000-0000-4000-a000-${suffix.substring(0, 11)}${index + 1}';
+            paginationContractIds.add(paginationContractId);
+            final payload = await cipher.encrypt(
+              {
+                'position_title': 'Synthetic pagination contract $index',
+                'salary_amount': '1000.00',
+                'salary_currency': 'USD',
+                'pay_frequency': 'monthly',
+                'allowances': [],
+              },
+              company: firstId!,
+              employee: automaticEmployeeId,
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.employee_contract(
+                  id,company_id,employee_id,contract_type,starts_on,ends_on,
+                  status,payload_ciphertext,created_by
+                ) VALUES(
+                  CAST(@contract AS uuid),CAST(@company AS uuid),
+                  CAST(@employee AS uuid),'fixed_term',
+                  (now() AT TIME ZONE 'Asia/Beirut')::date-1,
+                  (now() AT TIME ZONE 'Asia/Beirut')::date+CAST(@days AS integer),
+                  'signed',@payload,CAST(@actor AS uuid)
+                )
+              '''),
+              parameters: {
+                'contract': paginationContractId,
+                'company': firstId,
+                'employee': automaticEmployeeId,
+                'days': index + 1,
+                'payload': payload,
+                'actor': id,
+              },
+            );
+          }
+
+          final defaultPaginationPage = await call(
+            'GET',
+            expiryPath,
+            token: token,
+          );
+          expect(defaultPaginationPage.status, 200);
+          expect(defaultPaginationPage.body['notice_days'], 14);
+          expect(defaultPaginationPage.body['notice_days_visible'], true);
+          expect(defaultPaginationPage.body['limit'], 100);
+          expect(defaultPaginationPage.body['offset'], 0);
+          expect(defaultPaginationPage.body['has_more'], false);
+          expect(defaultPaginationPage.body['next_offset'], isNull);
+          expect(defaultPaginationPage.body, isNot(contains('total')));
+          final defaultContracts =
+              (defaultPaginationPage.body['contracts'] as List)
+                  .cast<Map<String, dynamic>>();
+          expect(defaultContracts, hasLength(greaterThanOrEqualTo(3)));
+          for (final row in defaultContracts) {
+            expect(row.keys.toSet(), {
+              'employee_id',
+              'employee_no',
+              'contract_id',
+              'contract_type',
+              'ends_on',
+              'days_remaining',
+            });
+            expect(row['employee_id'], automaticEmployeeId);
+            expect(row['employee_no'], startsWith('EMP-'));
+            expect(row['contract_type'], 'fixed_term');
+            expect(row['ends_on'], isA<String>());
+            expect(row['days_remaining'], isA<int>());
+          }
+          expect(
+            defaultContracts
+                .map((row) => row['contract_id'])
+                .toSet()
+                .intersection(paginationContractIds.toSet()),
+            paginationContractIds.toSet(),
+          );
+
+          final pagedContracts = <Map<String, dynamic>>[];
+          var pageOffset = 0;
+          while (true) {
+            final page = await call(
+              'GET',
+              '$expiryPath?limit=2&offset=$pageOffset',
+              token: token,
+            );
+            expect(page.status, 200);
+            expect(page.body['limit'], 2);
+            expect(page.body['offset'], pageOffset);
+            expect(page.body, isNot(contains('total')));
+            final rows = (page.body['contracts'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(rows, isNotEmpty);
+            pagedContracts.addAll(rows);
+            final expectedHasMore =
+                pageOffset + rows.length < defaultContracts.length;
+            expect(page.body['has_more'], expectedHasMore);
+            final expectedNextOffset = expectedHasMore
+                ? pageOffset + rows.length
+                : null;
+            expect(page.body['next_offset'], expectedNextOffset);
+            if (!expectedHasMore) break;
+            pageOffset = expectedNextOffset!;
+          }
+          expect(
+            pagedContracts.map((row) => row['contract_id']).toList(),
+            defaultContracts.map((row) => row['contract_id']).toList(),
+          );
+          expect(
+            pagedContracts.map((row) => row['contract_id']).toSet(),
+            hasLength(pagedContracts.length),
+          );
+
+          final maximumPage = await call(
+            'GET',
+            '$expiryPath?limit=500&offset=100000',
+            token: token,
+          );
+          expect(maximumPage.status, 200);
+          expect(maximumPage.body['limit'], 500);
+          expect(maximumPage.body['offset'], 100000);
+          expect(maximumPage.body['contracts'], isEmpty);
+          expect(maximumPage.body['has_more'], false);
+          expect(maximumPage.body['next_offset'], isNull);
+
+          for (final invalidQuery in [
+            '?limit=0',
+            '?limit=501',
+            '?limit=invalid',
+            '?offset=-1',
+            '?offset=100001',
+            '?offset=invalid',
+            '?limit=1&limit=2',
+            '?offset=0&offset=1',
+            '?page=1',
+            '?branch_id=00000000-0000-4000-a000-000000000001',
+          ]) {
+            final invalidPage = await call(
+              'GET',
+              '$expiryPath$invalidQuery',
+              token: token,
+            );
+            expect(invalidPage.status, 400, reason: invalidQuery);
+            expect(
+              invalidPage.body['error'],
+              'invalid_contract_expiry_query',
+              reason: invalidQuery,
+            );
+          }
+
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.read_sensitive'
+            '''),
+            parameters: {'company': firstId},
+          );
+          try {
+            final unauthorizedPage = await call(
+              'GET',
+              '$expiryPath?limit=2&offset=0',
+              token: token,
+            );
+            expect(unauthorizedPage.status, 403);
+            expect(unauthorizedPage.body['error'], 'forbidden');
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': firstId},
+            );
+          }
+
           final signedFileBytes = utf8.encode('%PDF-synthetic-contract');
           final signedFileBody = {
             'file_name': 'signed-contract.pdf',
