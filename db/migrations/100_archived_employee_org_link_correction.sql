@@ -14,6 +14,9 @@ BEGIN
     SELECT 1 FROM hr.role_permission
     WHERE permission='employee.organization_link.correct'
       AND role_code<>'organization_link_corrector'
+  ) OR EXISTS (
+    SELECT 1 FROM hr.permission_grant
+    WHERE permission='employee.organization_link.correct'
   ) THEN
     RAISE EXCEPTION 'reserved organization-link correction role is already in use';
   END IF;
