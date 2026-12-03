@@ -26746,6 +26746,291 @@ void main() {
         );
         expect(foreignAuditAfter.single[0], foreignAuditBefore.single[0]);
       });
+
+      test(
+        'employee.read_sensitive-only user can read disciplinary history but cannot mutate it',
+        () async {
+          final company = firstId!;
+          final manager = id!;
+          final managerToken = await Store(runtime).createSession(manager);
+          final employeeNo = 'L06${suffix.substring(0, 10).toUpperCase()}';
+          final employeePath = '/v1/companies/$company/employees';
+          final createdEmployee = await call(
+            'POST',
+            employeePath,
+            token: managerToken,
+            body: {
+              'employee_no': employeeNo,
+              'hire_date': '2035-01-01',
+              'personal': {'name_ar': 'Synthetic L06 read-only target'},
+            },
+            headers: {
+              'x-operation-id': '27800000-0000-4000-a000-000000000001',
+            },
+          );
+          expect(createdEmployee.status, 201, reason: '${createdEmployee.body}');
+          final employee = createdEmployee.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final disciplinaryPath = '$employeePath/$employee/disciplinary';
+          const details = {
+            'summary': 'Synthetic restricted disciplinary summary',
+            'employee_response': 'Synthetic response for read-only coverage',
+            'management_notes': 'Synthetic internal note',
+            'action_recorded': 'Synthetic follow-up only',
+            'case_reference': 'SYNTH-L06-RO',
+          };
+          final recorded = await call(
+            'POST',
+            disciplinaryPath,
+            token: managerToken,
+            body: {
+              'record_type': 'other',
+              'recorded_on': '2035-02-01',
+              'details': details,
+            },
+            headers: {
+              'x-operation-id': '27800000-0000-4000-a000-000000000002',
+              'if-match': '1',
+            },
+          );
+          expect(recorded.status, 201, reason: '${recorded.body}');
+          final record = recorded.body['record']['id'] as String;
+
+          final managerHash = (await owner.execute(
+            Sql.named(
+              'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+            ),
+            parameters: {'id': manager},
+          )).single[0] as String;
+          final roleSuffix = suffix.toLowerCase();
+          final readerUsername = 'l06_reader_$roleSuffix';
+          final readerRole = 'l06_reader_$roleSuffix';
+          final readerRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {'username': readerUsername, 'hash': managerHash},
+          );
+          final reader = readerRow.single[0] as String;
+          try {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': reader},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic L06 sensitive reader')
+              '''),
+              parameters: {'company': company, 'role': readerRole},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': company, 'role': readerRole},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': reader,
+                'role': readerRole,
+              },
+            );
+            final readOnlyPermissions = await owner.execute(
+              Sql.named('''
+                SELECT permission FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                ORDER BY permission
+              '''),
+              parameters: {'company': company, 'role': readerRole},
+            );
+            expect(
+              readOnlyPermissions.map((row) => row[0]),
+              ['employee.read_sensitive'],
+            );
+            final readerLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': readerUsername, 'password': secret},
+            );
+            expect(readerLogin.status, 201);
+            final readerToken = readerLogin.body['token'] as String;
+
+            final listed = await call(
+              'GET',
+              disciplinaryPath,
+              token: readerToken,
+            );
+            expect(listed.status, 200, reason: '${listed.body}');
+            expect(listed.body['records'], hasLength(1));
+            expect(listed.body['records'].single['id'], record);
+            expect(
+              listed.body['records'].single['details']['summary'],
+              details['summary'],
+            );
+            final history = await call(
+              'GET',
+              '$disciplinaryPath/$record/history',
+              token: readerToken,
+            );
+            expect(history.status, 200, reason: '${history.body}');
+            expect(history.body['history'], hasLength(1));
+            expect(history.body['history'].single['action'], 'recorded');
+            expect(
+              history.body['history'].single['details']['record_type'],
+              'other',
+            );
+
+            Future<List<int>> sideEffectCounts() async {
+              final counts = await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.employee_disciplinary_record
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.employee_disciplinary_history
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                        AND record_id=CAST(@record AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@employee AS uuid)
+                        AND action IN ('employee.disciplinary_recorded',
+                          'employee.disciplinary_record_closed'))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employee,
+                  'record': record,
+                },
+              );
+              return counts.single.toList().cast<int>();
+            }
+
+            final beforeDeniedMutations = await sideEffectCounts();
+            final deniedCreateOperation =
+                '27800000-0000-4000-a000-000000000003';
+            final deniedCreate = await call(
+              'POST',
+              disciplinaryPath,
+              token: readerToken,
+              body: {
+                'record_type': 'other',
+                'recorded_on': '2035-02-02',
+                'details': {'summary': 'Synthetic denied creation'},
+              },
+              headers: {
+                'x-operation-id': deniedCreateOperation,
+                'if-match': '1',
+              },
+            );
+            expect(deniedCreate.status, 403);
+            expect(deniedCreate.body, {'error': 'forbidden'});
+            final deniedCloseOperation =
+                '27800000-0000-4000-a000-000000000004';
+            final deniedClose = await call(
+              'PATCH',
+              '$disciplinaryPath/$record/status',
+              token: readerToken,
+              body: {
+                'status': 'closed',
+                'note': 'Synthetic denied closure',
+              },
+              headers: {
+                'x-operation-id': deniedCloseOperation,
+                'if-match': '1',
+              },
+            );
+            expect(deniedClose.status, 403);
+            expect(deniedClose.body, {'error': 'forbidden'});
+
+            expect(await sideEffectCounts(), beforeDeniedMutations);
+            final recordState = await owner.execute(
+              Sql.named('''
+                SELECT status,version FROM hr.employee_disciplinary_record
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                  AND id=CAST(@record AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employee,
+                'record': record,
+              },
+            );
+            expect(recordState.single.toList(), ['open', 1]);
+            final deniedReceipts = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@reader AS uuid)
+                  AND operation_id IN (CAST(@create AS uuid),CAST(@close AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'reader': reader,
+                'create': deniedCreateOperation,
+                'close': deniedCloseOperation,
+              },
+            );
+            expect(deniedReceipts.single[0], 0);
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@reader AS uuid) AND role_code=@role
+              '''),
+              parameters: {
+                'company': company,
+                'reader': reader,
+                'role': readerRole,
+              },
+            );
+            for (final table in [
+              'operation_receipt',
+              'audit_event',
+              'session',
+              'membership',
+            ]) {
+              await owner.execute(
+                Sql.named(
+                  'DELETE FROM hr.$table WHERE user_id=CAST(@reader AS uuid)',
+                ),
+                parameters: {'reader': reader},
+              );
+            }
+            await owner.execute(
+              Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@reader AS uuid)'),
+              parameters: {'reader': reader},
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              '''),
+              parameters: {'company': company, 'role': readerRole},
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.company_role
+                WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              '''),
+              parameters: {'company': company, 'role': readerRole},
+            );
+          }
+        },
+      );
     },
   );
 }
