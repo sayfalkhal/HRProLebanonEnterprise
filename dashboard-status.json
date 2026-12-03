@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:34:00Z",
+  "updatedAt": "2026-12-03T00:38:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@4749e1417756ef419ac6c673daf1f7d1f8a4dbbd",
-  "summary": "batch/B008@4749e1: PR #81 API pagination tests and PR #82 desktop pagination are statically reviewed and merged; tests remain NOT RUN. W2 is writing desktop widget coverage (#86). W1 opened narrow field-key ACL fix PR #84 after T01 review; W3 is writing T01 denial and installer coverage (#80/#85). Owner decisions #57/#66/#67/#69/#77/#78 remain scoped.",
-  "next": "Review W1 PR #84 and W3 coverage #85; review W2 widget tests #86 and W3 T01 denial tests #80. Continue independent Phase 2 work; no tests or checks.",
+  "currentBatch": "batch/B008@2734afa0c287869cae77c921d6a2a9c1ab24de81",
+  "summary": "batch/B008@2734afa: L01 API and desktop pagination are merged with API regression coverage; tests NOT RUN. T01 audit denial coverage PR #87 is merged; installer key ACL PR #84 and static coverage PR #88 are under review. W2 is writing L01 widget coverage #86. Owner decisions #57/#66/#67/#69/#77/#78 remain scoped.",
+  "next": "Review the W1 field-key ACL change and W3 static coverage, then continue with W2 L01 widget tests #86. Keep test gate locked and no checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review PR #84; coordinate W2 #86 and W3 #80/#85; publish status; no checks",
-      "updatedAt": "2026-12-03T00:34:00Z"
+      "task": "Review PRs #84/#88; coordinate W2 #86; publish batch status; no checks",
+      "updatedAt": "2026-12-03T00:38:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement narrow API service read ACL for FieldEncryptionKeyFile; PR #84, Issue #83",
-      "updatedAt": "2026-12-03T00:34:00Z"
+      "task": "Field-key ACL correction in PR #84; Issue #83",
+      "updatedAt": "2026-12-03T00:38:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Write L01 desktop pagination widget tests only; Issue #86",
-      "updatedAt": "2026-12-03T00:34:00Z"
+      "updatedAt": "2026-12-03T00:38:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "Write T01 audit RLS denial tests #80 and host ACL regression coverage #85; NOT RUN",
-      "updatedAt": "2026-12-03T00:34:00Z"
+      "status": "idle",
+      "task": "PR #87 denial tests merged; PR #88 static installer coverage handed off, NOT RUN",
+      "updatedAt": "2026-12-03T00:38:00Z"
     }
   ],
   "items": [
@@ -902,10 +902,10 @@
     },
     {
       "id": "P5-W3-T01-DENIAL-TESTS",
-      "status": "in_progress",
-      "name": "Write audit UPDATE/DELETE/actor/company RLS denial tests; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #87 audit immutability and actor/company denial tests merged at 2734afa; written NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/80"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/87"
     },
     {
       "id": "P2-W2-L01-EXPIRY-UI-TESTS",
@@ -924,9 +924,9 @@
     {
       "id": "P5-W3-T01-HOST-ACL-TESTS",
       "status": "in_progress",
-      "name": "Write host field-key ACL regression coverage in a separate test file; NOT RUN",
+      "name": "Static PowerShell AST regression coverage PR #88 open; does not verify effective Windows ACLs; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/85"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/88"
     }
   ],
   "blockers": [
@@ -1333,6 +1333,10 @@
     {
       "at": "2026-12-03T00:34:00Z",
       "message": "بعد مراجعة ساكنة دُمج PR #81 لاختبارات API وPR #82 لترقيم صفحات واجهة العقود في batch/B008؛ الاختبارات NOT RUN. بدأ W2 اختبارات الواجهة #86. أكمل W1 تدقيق T01 وفتح PR #84 لإصلاح ACL ضيق، وبدأ W3 تغطية T01 في #80/#85. testGate ما زالت locked؛ main/development دون تغيير."
+    },
+    {
+      "at": "2026-12-03T00:38:00Z",
+      "message": "دُمج PR #87 لاختبارات منع تعديل/حذف سجل التدقيق والتحقق من هوية الفاعل والشركة في batch/B008 عند 2734afa بعد مراجعة ساكنة؛ الاختبارات NOT RUN. PR #84 لإصلاح ACL المفتاح وPR #88 لتغطيته الساكنة بانتظار المراجعة. W3 سلّم #87/#88 وأصبح متاحاً؛ W2 يكتب اختبارات واجهة L01 #86."
     }
   ]
 }
