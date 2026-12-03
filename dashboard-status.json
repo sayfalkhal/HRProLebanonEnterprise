@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:53:22Z",
+  "updatedAt": "2026-12-03T05:56:07Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F03 API/transaction tests written; NOT RUN. Worker disclosed one accidental git diff --check whitespace command during review; no tests/build/analyze ran, command checks halted",
-      "updatedAt": "2026-12-03T05:53:22Z"
+      "task": "PR #132 static review found synthetic unit tree cleanup ordering risk; W3 correcting leaf-first cleanup on assigned test file. Tests NOT RUN; one diff --check disclosed",
+      "updatedAt": "2026-12-03T05:56:07Z"
     }
   ],
   "items": [
@@ -1141,9 +1141,9 @@
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
       "status": "in_progress",
-      "name": "W3 wrote approved API/transaction scenarios including bounds, replay, assignments and races; static edge review; tests NOT RUN",
+      "name": "PR #132 submitted; manager static review requested leaf-first synthetic unit cleanup before merge; tests NOT RUN; one diff --check disclosed",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132"
     }
   ],
   "blockers": [
@@ -1722,6 +1722,10 @@
     {
       "at": "2026-12-03T05:53:22Z",
       "message": "إفصاح W3: شُغّل git diff --check مرة واحدة بالخطأ أثناء مراجعة diff؛ لم تُشغّل اختبارات أو build/analyze. أوقف المدير كل أوامر الفحص وطلب توثيق الأمر في PR handoff. لا إعادة للأمر ولا تغيير في حالة الاختبارات؛ جميع الاختبارات مكتوبة وNOT RUN."
+    },
+    {
+      "at": "2026-12-03T05:56:07Z",
+      "message": "سلّم W3 PR #132 لتغطية F03 على ملف الاختبارات فقط. في المراجعة الساكنة لاحظ المدير أن suite teardown يحذف الفروع قبل الوحدات التنظيمية التابعة، مع قيد أب/طفل ذاتي؛ قد يفشل التنظيف أو يترك بيانات اصطناعية. طلب المدير تنظيف الشجرة من الأوراق أولاً داخل finally قبل إزالة الفروع، مع وضع إنشاء الشجرة داخل نطاق التنظيف. W3 يصحح؛ لم تُشغّل الاختبارات، ويظل إفصاح git diff --check مرة واحدة مدوناً."
     }
   ]
 }
