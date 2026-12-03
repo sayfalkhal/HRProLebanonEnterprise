@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:08:03Z",
+  "updatedAt": "2026-12-03T07:12:06Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 correction tests; concurrent Phase 3 F23 desktop and Phase 5 T01 design work",
   "currentBatch": "batch/B008@f605a6602997e7714d40b320d911ab846c5cfe5b",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Track owner decision #144; review W1 T01 lifecycle contract before implementation assignment; review W2 F23 UI/W3 F03 tests",
-      "updatedAt": "2026-12-03T07:08:03Z"
+      "updatedAt": "2026-12-03T07:12:06Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Draft T01 versioned-key format/store/rotation/recovery contract on #101 per owner decision #78; implementation awaits M review",
-      "updatedAt": "2026-12-03T07:08:03Z"
+      "updatedAt": "2026-12-03T07:12:06Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement bounded F23 desktop correction improvements and widget-test source from READY issue #145; NOT RUN",
-      "updatedAt": "2026-12-03T07:08:03Z"
+      "task": "F23 desktop changes underway: localized direction labels, nullable can_decide actions, generic conflicts; writing widget-test source, NOT RUN",
+      "updatedAt": "2026-12-03T07:12:06Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F03 correction API test source from B008@f605a66; sync/cover all contract cases; NOT RUN",
-      "updatedAt": "2026-12-03T07:08:03Z"
+      "task": "F03 correction API test source covers null branch, incompatible placement, duplicate/replay, subtree move race and rollback; manual cleanup review; NOT RUN",
+      "updatedAt": "2026-12-03T07:12:06Z"
     }
   ],
   "items": [
@@ -1913,6 +1913,10 @@
     {
       "at": "2026-12-03T07:08:03Z",
       "message": "W1 completed the read-only F23 backend audit and opened owner decision #144 for cross-period closure: block both source/proposed periods while pending and check original/current-effective/proposed instants at decision. Only this bounded F23 server slice is blocked. W2 proceeds with independent READY F23 desktop work from #145. W1 moves to the independent owner-approved #101 T01 design contract before implementation. W3 continues F03 API test source. No tests/checks/build/analyze/setup; code readiness 8/66, acceptance 0/66."
+    },
+    {
+      "at": "2026-12-03T07:12:06Z",
+      "message": "W2 reports source-only changes in the assigned F23 desktop slice: reuses localized direction labels, makes reviewer callbacks nullable/fail-closed, and maps correction request/decision conflicts to generic localized feedback; widget-test source is being added. W3 reports F03 API-test source covers null-branch eligibility, incompatible placement denial, duplicate/correction-vs-subtree race, and history/audit rollback; manual review/cleanup only. No tests/checks/build/analyze/format/setup."
     }
   ]
 }
