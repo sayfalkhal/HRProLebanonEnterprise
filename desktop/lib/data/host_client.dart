@@ -539,6 +539,50 @@ typedef EmployeeDirectoryResult = ({
   Map<String, EmployeeBranchCapabilities> branchCapabilities,
   bool canManage,
   bool canReadSensitive,
+  bool canCorrectOrganizationLink,
+});
+
+class EmployeeOrganizationLinkCorrectionCandidate {
+  const EmployeeOrganizationLinkCorrectionCandidate({
+    required this.employeeId,
+    required this.employeeNo,
+    required this.employeeVersion,
+    required this.branchId,
+    required this.organizationUnitId,
+    required this.organizationUnitCode,
+    required this.organizationUnitNames,
+  });
+
+  final String employeeId, employeeNo, branchId, organizationUnitId;
+  final String organizationUnitCode;
+  final int employeeVersion;
+  final Map<String, String> organizationUnitNames;
+
+  String organizationUnitName(String locale) =>
+      organizationUnitNames[locale] ??
+      organizationUnitNames['en'] ??
+      organizationUnitCode;
+
+  factory EmployeeOrganizationLinkCorrectionCandidate.fromJson(
+    Map<String, dynamic> row,
+  ) => EmployeeOrganizationLinkCorrectionCandidate(
+    employeeId: row['employee_id'] as String,
+    employeeNo: row['employee_no'] as String,
+    employeeVersion: row['employee_version'] as int,
+    branchId: row['branch_id'] as String,
+    organizationUnitId: row['organization_unit_id'] as String,
+    organizationUnitCode: row['organization_unit_code'] as String,
+    organizationUnitNames: {
+      for (final lang in ['ar', 'en', 'fr'])
+        if (row['organization_unit_name_$lang'] is String)
+          lang: row['organization_unit_name_$lang'] as String,
+    },
+  );
+}
+
+typedef EmployeeOrganizationLinkCorrectionPage = ({
+  List<EmployeeOrganizationLinkCorrectionCandidate> items,
+  String? nextCursor,
 });
 
 typedef EmployeeBranchCapabilities = ({
@@ -1527,6 +1571,56 @@ class HostClient {
           .toList(),
       canManage: body['can_manage'] == true,
       canReadSensitive: body['can_read_sensitive'] == true,
+      canCorrectOrganizationLink:
+          body['can_correct_organization_link'] == true,
+    );
+  }
+
+  Future<EmployeeOrganizationLinkCorrectionPage>
+  employeeOrganizationLinkCorrections(
+    String token,
+    String company, {
+    String? cursor,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/organization-link-corrections',
+      token: token,
+      queryParameters: {'limit': '50', 'cursor': ?cursor},
+    );
+    final items = (body['corrections'] as List)
+        .map(
+          (row) => EmployeeOrganizationLinkCorrectionCandidate.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
+    final nextCursor = body['next_cursor'];
+    if (nextCursor != null && (nextCursor is! String || nextCursor.isEmpty)) {
+      throw const FormatException('Invalid correction cursor.');
+    }
+    if (items.length > 50 || (nextCursor != null && items.isEmpty)) {
+      throw const FormatException('Invalid correction page.');
+    }
+    return (items: items, nextCursor: nextCursor as String?);
+  }
+
+  Future<void> correctEmployeeOrganizationLink(
+    String token,
+    String company,
+    EmployeeOrganizationLinkCorrectionCandidate candidate,
+    String operation,
+    String reason,
+  ) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/employees/${candidate.employeeId}/organization-link-correction',
+      token: token,
+      body: {'reason': reason},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${candidate.employeeVersion}',
+      },
     );
   }
 
