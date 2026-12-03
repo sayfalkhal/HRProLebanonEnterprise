@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:20:13Z",
+  "updatedAt": "2026-12-03T06:22:13Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
-  "currentBatch": "batch/B008@f20deb254e803c6d024509056b3e0a31a81ccd26",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. PR #134 backend subtree move is merged to batch/B008@f20deb2; overall code readiness remains 8/66 (12.1%), functional acceptance 0/66; test gate locked. Owner-approved #130 correction contract is being finalized separately; no automatic unlink.",
-  "next": "Re-evaluate PR #132 tests and held PR #131 desktop against B008@f20deb2; integrate only after clean static review. W1/W2/W3 continue independent contract work on #136/#52. No tests/build/analyze/format/check/setup.",
+  "currentBatch": "batch/B008@2f975da737523b530b491308892ebfd4d80fd706",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. PR #134 backend and PR #132 written tests are integrated into batch/B008@2f975da; overall code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. Owner-approved #130 correction is tracked separately in #136.",
+  "next": "Recheck and merge held PR #131 desktop against B008@2f975da; then freeze the correction contract after W1/W3 review and start separate implementation. W3 starts independent F06 tests #137 from current B008. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged reviewed PR #134 to batch/B008@f20deb2; recheck/merge PR #132 and held #131; finalize #136 contract; apply #133",
-      "updatedAt": "2026-12-03T06:20:13Z"
+      "task": "Merged reviewed PR #132 to B008@2f975da; recheck/merge held #131; finalize #136 contract; track #137 and apply #133",
+      "updatedAt": "2026-12-03T06:22:13Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #134 backend slice merged to B008; read-only review of #136 correction role/RLS/lock feasibility",
-      "updatedAt": "2026-12-03T06:20:13Z"
+      "task": "Read-only review of #136 correction role/RLS/lock feasibility; PR #134 integrated to B008",
+      "updatedAt": "2026-12-03T06:22:13Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Design-only #136 correction panel/cursor/copy; no source edits; PR #131 remains held for dependency integration",
-      "updatedAt": "2026-12-03T06:20:13Z"
+      "status": "waiting",
+      "task": "Correction UI design proposal delivered in #136; implementation waits for final API contract and PR #131 integration; no overlapping desktop edits",
+      "updatedAt": "2026-12-03T06:22:13Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Independent read-only F06 coverage audit #52; PR #132 subtree tests static review passed, NOT RUN",
-      "updatedAt": "2026-12-03T06:20:13Z"
+      "task": "Implement test-only F06 coverage #137 on current B008@2f975da; F03 API tests merged in #132 and remain NOT RUN; prior diff-check disclosure recorded",
+      "updatedAt": "2026-12-03T06:22:13Z"
     }
   ],
   "items": [
@@ -1113,7 +1113,7 @@
     {
       "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
       "status": "in_progress",
-      "name": "PR #131 static review passed; still held until backend/tests integrate; recheck against B008@f20deb2",
+      "name": "PR #131 static review passed; recheck/merge on B008@2f975da before correction UI work",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/131"
     },
@@ -1140,8 +1140,8 @@
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
-      "status": "in_progress",
-      "name": "PR #132 static review passed at 9339cac; mergeability recheck against B008@f20deb2 pending; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #132 synthetic API tests merged to B008@2f975da; tests NOT RUN; one diff --check disclosed",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132"
     },
@@ -1154,8 +1154,8 @@
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI-DESIGN",
-      "status": "in_progress",
-      "name": "W2 design-only panel/list/reason/capability proposal delivered on #136; M review pending",
+      "status": "done",
+      "name": "W2 proposed capability-gated cursor panel, reason/confirmation, fields and AR/EN/FR copy on #136",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
@@ -1169,22 +1169,29 @@
     {
       "id": "P2-W3-F03-ARCHIVED-LINK-TEST-MATRIX",
       "status": "done",
-      "name": "W3 read-only correction test matrix and privacy/cursor addendum delivered on #136",
+      "name": "W3 reviewed correction acceptance, list privacy/pagination, capability and concurrency matrix on #136",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
     {
       "id": "P2-W3-F06-COVERAGE-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only F06 create/update/status/transfer/private/history acceptance audit at current B008",
+      "status": "done",
+      "name": "W3 read-only F06 audit delivered on #52; identified six incremental written-test gaps",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
+    },
+    {
+      "id": "P2-W3-F06-REGRESSION-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic tests for branch-scoped status/archive, permission boundaries, replay, no-disclosure and history; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/137"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "PR #134 awaits manager review of migration 099’s narrow SECURITY DEFINER update for archived descendants under unchanged RLS; PR #132 awaits review of its test-local cleanup fix.",
-    "PR #132 and held PR #131 need mergeability/static recheck against the advanced B008 head f20deb2 before integration."
+    "PR #131 desktop remains held pending B008 recheck; the separate #136 correction implementation awaits final contract and integration dependencies."
   ],
   "events": [
     {
@@ -1782,6 +1789,10 @@
     {
       "at": "2026-12-03T06:20:13Z",
       "message": "دمج المدير PR #134 بعد المراجعة الساكنة إلى batch/B008 عند f20deb254e803c6d024509056b3e0a31a81ccd26؛ شمل backend والطلب وmigration 099، وبقي NOT RUN. main@a363987 وdevelopment@53f273b دون تغيير. PR #132 واجتيازه الساكن مسجل لكنه يحتاج إعادة تقييم mergeability بعد تقدم B008؛ PR #131 يبقى معلقاً حتى التكامل. W1/W2 يتابعان عقد #136، وW3 بدأ تدقيق F06 المستقل #52 وفق توجيه #133. النسب لم تتغير: 8/66 (12.1%) code readiness، والاعتماد الوظيفي 0/66."
+    },
+    {
+      "at": "2026-12-03T06:22:13Z",
+      "message": "دمج المدير PR #132 بعد المراجعة إلى batch/B008 عند 2f975da737523b530b491308892ebfd4d80fd706؛ اختبارات API مكتوبة وNOT RUN، مع إفصاح diff --check العرضي محفوظ. main@a363987 وdevelopment@53f273b دون تغيير. W3 أكمل تدقيق F06 #52 ثم كُلّف بكتابة الاختبارات المستقلة #137 من B008 الحالي؛ لا تشغيل لها. W2 سلّم تصميم واجهة التصحيح في #136 وينتظر عقد API النهائي ودمج #131 لتجنب تداخل الملفات. PR #131 يحتاج إعادة مراجعة على B008@2f975da."
     }
   ]
 }
