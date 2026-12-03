@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:08:52Z",
+  "updatedAt": "2026-12-03T08:10:40Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F34 backend/desktop inventories #189/#187; F23 API test source #160 active; F26 #174 queued",
+  "currentSubphase": "Phase 3 F34 backend inventory #189 and widget test source #190; F23 API test source #160 active; F26 #174 queued",
   "currentBatch": "batch/B008@86012ce44b5cfd1d89e0f2f1fb0e6bb9b506166c; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "PR #183 F24 history API test source is in B008, NOT RUN; W3 is writing F23 test source #160 and F26 #174 is queued. F33 backend/desktop inventories #185/#184 found no structure/formula engine; owner decision #188 is open. W1/W2 are now doing separate F34 backend/desktop inventories #189/#187. F32 inventories #180/#182 are complete; owner decisions #186 (F32 additional component scope), #179 (F31 policy), #181 (F29 workflow), #171 (F28 balances), #175 (F26 applicability), and #164 (F25 shifts) remain open. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
-  "next": "Review #160 test-source handoff, then start #174; review F34 cycle/calculation inventories #187/#189; apply owner answers without disturbing independent work. Keep tests/checks NOT RUN and main unchanged.",
+  "summary": "W1 inventories F34 backend period/run behavior #189; W2 writes F34 stale-source/retry widget test source #190; W3 writes F23 API test source #160, with F26 #174 queued. F24 API test source PR #183 is merged to B008 and NOT RUN. F34 desktop inventory #187 is complete. F33 formula scope awaits owner #188; F32 additional component scope #186, F31 #179, F29 #181, F28 #171, F26 #175 and F25 #164 also await owner. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
+  "next": "Review W1 F34 backend findings and source-only PRs #190/#160, then sequence #174; continue independent Phase 3 work and apply owner replies. Do not run checks/tests or change main.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F23 #160 and queued test sources; review F34 inventories #187/#189; track owner decisions #164/#171/#175/#179/#181/#186/#188",
-      "updatedAt": "2026-12-03T08:08:52Z"
+      "task": "Review F23 #160 and F34 #190 sources; review F34 backend inventory #189; track owner decisions #164/#171/#175/#179/#181/#186/#188",
+      "updatedAt": "2026-12-03T08:10:40Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F34 payroll cycles/calculation backend inventory #189; no edits/checks",
-      "updatedAt": "2026-12-03T08:08:52Z"
+      "updatedAt": "2026-12-03T08:10:40Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F34 payroll cycles/calculation desktop inventory #187; no edits/checks",
-      "updatedAt": "2026-12-03T08:08:52Z"
+      "task": "Write F34 stale-source/linked-retry widget test source #190; NOT RUN",
+      "updatedAt": "2026-12-03T08:10:40Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Write F23 cross-period correction API test source #160 on B008@86012ce; F26 #174 queued; NOT RUN",
-      "updatedAt": "2026-12-03T08:08:52Z"
+      "updatedAt": "2026-12-03T08:10:40Z"
     }
   ],
   "items": [
@@ -1490,10 +1490,17 @@
     },
     {
       "id": "P3-W2-F34-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F34 payroll cycles/calculation desktop inventory; no checks",
+      "status": "done",
+      "name": "F34 desktop inventory reviewed; narrow changed-source/retry widget coverage assigned in #190",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/187"
+    },
+    {
+      "id": "P3-W2-F34-STALE-RETRY-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic changed-source/retry desktop widget test source; NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/190"
     }
   ],
   "blockers": [
@@ -2226,6 +2233,10 @@
     {
       "at": "2026-12-03T08:08:52Z",
       "message": "W2 and W1 completed F33 desktop/backend inventories #184/#185 and M opened owner decision #188 for additional structures/formula scope; no formula language or legal/tax values inferred. Closed both inventories. Assigned independent F34 desktop/backend inventories to W2 #187 and W1 #189. W3 continues F23 test-source #160 after PR #183 merged to B008@86012ce; F26 #174 queued. Current main@a363987, development@253072a unchanged; code readiness 9/66, acceptance 0/66, test gate locked; no tests/checks/setup."
+    },
+    {
+      "at": "2026-12-03T08:10:40Z",
+      "message": "Reviewed W2 F34 desktop inventory #187: period/run creation, 28-to-27, pay-basis handling, calculation/review/lock, linked retry and locked correction are present; coverage is narrow for stale-source and retry affordances. Closed inventory and assigned test-source-only widget slice #190 to W2. W1 continues F34 backend inventory #189; W3 continues F23 API test source #160, F26 #174 queued. No tests/checks/setup. Current refs main@a363987, development@253072a, B008@86012ce; code readiness 9/66, acceptance 0/66, gate locked."
     }
   ]
 }
