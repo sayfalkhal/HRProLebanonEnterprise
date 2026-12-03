@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:36:00Z",
+  "updatedAt": "2026-12-03T02:44:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@ec35a98ba18a3a8a3faac9813ec04e46b16fcf5d",
-  "summary": "RESUMED after owner instruction. Decisions #57/#66/#69/#77/#78 are recorded and linked to implementation issues; #67 option 2 remains active. B008@ec35a98 contains reviewed L01, T01 and L07 work, tests NOT RUN. W1 works #94, W2 works #97, W3 test plans #95/#98 await contracts/handoff. F21 punch pagination follow-ups are queued in #107/#105/#106. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review W1 L07 contract #94 and W2 attendance UI #97. W3 plans are posted for #95/#98. Then sequence the queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
+  "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
+  "summary": "RESUMED after owner instruction. B008 now includes reviewed PR #108 attendance queue loading/empty states and localized paging UI; tests NOT RUN. W1 is preparing revocation-safe L07 lock design for #94; W2 continues L07 UI #96; W3 is writing L07 tests #95 and starting F21 UI tests #98, all NOT RUN. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review W1's exact concurrent-revocation lock design on #94 before backend edits; statically review #96/#95/#98 handoffs as they arrive. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 contract, apply new owner decisions, coordinate W1/W2/W3",
-      "updatedAt": "2026-12-03T02:35:00Z"
+      "task": "Review #94 concurrency-safe design; merged #108 to B008; coordinate #95/#96/#98",
+      "updatedAt": "2026-12-03T02:44:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Propose L07 server batch authorization contract; Issue #94",
-      "updatedAt": "2026-12-03T02:35:00Z"
+      "task": "Prepare revocation-safe lock/recheck design before source edits; Issue #94",
+      "updatedAt": "2026-12-03T02:44:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F21 attendance queue UI localization/loading states; Issue #97",
-      "updatedAt": "2026-12-03T02:35:00Z"
+      "task": "Proceed with L07 desktop UI #96 against reviewed wire semantics; keep #108 integrated",
+      "updatedAt": "2026-12-03T02:44:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "waiting",
-      "task": "Plans posted for #95/#98; waiting for #94 contract and #97 UI handoff; tests NOT RUN",
-      "updatedAt": "2026-12-03T02:35:00Z"
+      "status": "active",
+      "task": "Write contract-independent L07 tests #95 and F21 UI tests #98; all NOT RUN",
+      "updatedAt": "2026-12-03T02:44:00Z"
     }
   ],
   "items": [
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "Owner approved option 2; W1 posts server/API transaction contract before implementation in #94",
+      "name": "Option 2 contract semantics reviewed; backend edits await W1 concurrency-safe lock design #94",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -937,15 +937,15 @@
     },
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
-      "status": "ready",
-      "name": "Scenario plan posted; wait for manager-reviewed #94 contract before authoring tests, NOT RUN",
+      "status": "in_progress",
+      "name": "Writing contract-independent API tests; revocation concurrency cases await reviewed lock design; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
     {
       "id": "P2-W2-L07-BATCH-UI",
-      "status": "ready",
-      "name": "Desktop integration waits for manager-reviewed #94 contract",
+      "status": "in_progress",
+      "name": "Wire shape reviewed; W2 proceeding with desktop integration #96",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -965,15 +965,15 @@
     },
     {
       "id": "P3-W2-F21-QUEUE-UI",
-      "status": "in_progress",
-      "name": "Implement localized loading/empty/direction/pager UI only; #97",
+      "status": "code_ready",
+      "name": "PR #108 statically reviewed and merged into B008@78c8592; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/97"
     },
     {
       "id": "P3-W3-F21-QUEUE-TESTS",
-      "status": "ready",
-      "name": "Test plan posted; wait for W2 #97 UI handoff; NOT RUN",
+      "status": "in_progress",
+      "name": "Writing widget tests after #108 handoff; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98"
     },
@@ -1428,6 +1428,10 @@
     {
       "at": "2026-12-03T02:36:00Z",
       "message": "بعد استئناف الهدف، اكتمل جرد F21 للقراءة فقط في #90/#92. فتح W1/W2/W3 مهاماً تالية مستقلة لترقيم سجل الحضور (#107/#105/#106) بعد مراجعة العقد ونطاق F07، من دون تعديل النطاق أو تشغيل فحوص. تبقى L07 contract #94 وF21 UI #97 العملين الجاريين."
+    },
+    {
+      "at": "2026-12-03T02:44:00Z",
+      "message": "دُمج PR #108 بعد المراجعة الساكنة في batch/B008 عند 78c8592؛ أضاف حالات التحميل/الفراغ وترجمة ترقيم قوائم الحضور. الاختبارات والفحوص NOT RUN؛ لم يتغير main أو development. W2 انتقل إلى #96، وW3 بدأ كتابة اختبارات #95/#98، وW1 يجهّز تصميم قفل يمنع سحب الصلاحيات بالتزامن قبل أي تعديل backend."
     }
   ]
 }
