@@ -17,6 +17,7 @@ final class EmployeeContractExpiries {
     int limit = 100,
     Map<String, dynamic>? cursor,
   }) => pool.runTx((tx) async {
+    await tx.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await _actor(tx, actor);
     final rows = await tx.execute(
       Sql.named('''
