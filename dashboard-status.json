@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:18:00Z",
+  "updatedAt": "2026-12-03T03:23:41Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@4032adfe0ea945b952cc1ff042eb70f0d78de9f8",
-  "summary": "RESUMED after owner instruction. B008@4032adfe includes reviewed #108, #111, #109, and #112; tests NOT RUN. W1 implements approved L07 #94 gates/endpoint; manager static review flagged alignment with existing employee/unit placement semantics for correction, with other work continuing. W2 completed read-only UI prep for #104 and #100; both desktop implementations await W1 contracts. W3 writes #102 audit-redaction tests. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "currentBatch": "batch/B008@998d3bbef5d1472fcae906478ef55800cb658086",
+  "summary": "Owner resumed execution. W3's test-only PR #113 for approved audit redaction decision #77 was statically reviewed and merged to B008 at 998d3bb; tests NOT RUN. W1 continues #94 after manager review required adding each unit's actual branch to the sorted lock and employee permission preflight; unit/destination mismatch remains row-local. W2's read-only UI prep #100/#104 is complete and awaits reviewed backend contracts. Code readiness remains 7/66 (10.6%); functional acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 implementation and unit semantics; coordinate #102 tests and deferred UI contracts",
-      "updatedAt": "2026-12-03T03:18:00Z"
+      "task": "Review W1 #94 fix; coordinate W2 contracts and next B008 work",
+      "updatedAt": "2026-12-03T03:23:41Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #94; align batch preflight with current employee/unit placement semantics",
-      "updatedAt": "2026-12-03T03:18:00Z"
+      "task": "Fix #94 preflight to authorize each actual unit branch; then commit and open review PR",
+      "updatedAt": "2026-12-03T03:23:41Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "Read-only UI prep #104 and #100 complete; await W1 contracts before implementation",
+      "task": "Read-only UI prep #100/#104 complete; await reviewed backend contracts",
       "updatedAt": "2026-12-03T03:18:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "Write T01 audit-redaction coverage #102; tests NOT RUN",
-      "updatedAt": "2026-12-03T03:18:00Z"
+      "status": "idle",
+      "task": "Test-only #102/owner decision #77 coverage merged as PR #113 to B008; tests NOT RUN",
+      "updatedAt": "2026-12-03T03:23:41Z"
     }
   ],
   "items": [
@@ -1018,6 +1018,13 @@
       "status": "code_ready",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/110"
+    },
+    {
+      "id": "P5-W3-T01-AUDIT-REDACTION-TESTS",
+      "status": "code_ready",
+      "name": "PR #113 synthetic audit redaction/isolation coverage merged into B008; tests NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/113"
     }
   ],
   "blockers": [
@@ -1483,6 +1490,10 @@
     {
       "at": "2026-12-03T03:18:00Z",
       "message": "أكمل W2 التحضير UI للقراءة فقط في #100 و#104 وأرسل أسئلة العقد إلى W1؛ لا مصدر أو اختبارات تغيّرت، وتنتظر الواجهتان عقوداً أمنية مراجعة. في مراجعة 096 الساكنة، وجد المدير فرقاً عن `hr.guard_employee_placement`: الوحدات ذات نطاق الشركة مسموحة للموظفين ذوي الفرع، وعدم تطابق الوحدة/الفرع هو خطأ placement قائم لكل صف؛ طُلب من W1 الحفاظ على هذا السلوك وعدم إضافة صلاحية organization جديدة. تستمر بقية #94."
+    },
+    {
+      "at": "2026-12-03T03:23:41Z",
+      "message": "مراجعة ساكنة ودمج PR #113 لاختبارات تنقيح audit المعتمدة (#77) إلى B008 عند 998d3bb؛ التغييرات اختبارية فقط والاختبارات NOT RUN. W3 أصبح idle بعد التسليم. أبلغ المدير W1 بفجوة تفويض فرع الوحدة الفعلي، فأكد W1 إضافة فروع الوحدات إلى الأقفال وفحص employee.manage/read_sensitive؛ التغيير غير ملتزم بعد. ما زال W2 ينتظر عقود #94."
     }
   ]
 }
