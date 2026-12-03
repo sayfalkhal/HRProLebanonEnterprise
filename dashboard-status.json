@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T13:19:00Z",
+  "updatedAt": "2026-12-03T17:19:10Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #318 remains in development at fed677f; main unchanged at a3639873. F27/F38 and F26 validation sources are code-ready; tests NOT RUN. F26 applicability remains in progress. W1 posted the finalized snapshot roster/fallback contract on #311 and applied the manager static fixes; PR handoff is pending. W2 PR #321 is corrected and manager-statically reviewed; integration waits for W1 and W3 PRs. W3 continues independent F26 API/widget source cases and is coordinating snapshot assertions. Category mapping alone remains awaiting #175. Code readiness 11/66 (16.7%); functional acceptance 0/66; test gate locked.",
-  "next": "Statically review the separate F26 backend, desktop and source-test PRs after handoff; continue approved independent work. Keep category rules paused pending #175, preserve other owner blockers, and leave all tests NOT RUN until the owner authorizes the final gate.",
+  "summary": "استلام المدير الجديد وفق #323 موثق بالتعليق 7386297118. main@a363987؛ استئناف B009. #321 و#322 مفتوحان وتحت HOLD لإصلاح مراجعة F26. فروع W1/W2 موجودة، ومصادر اختبارات W3 الخاصة بـF26 لم تُرفع بعد. Luna: OWNER-CONFIRMED / RUNTIME UNVERIFIED. تقدم التسليم 11/66 (16.7%)، القبول الوظيفي 0/66، الاختبارات NOT RUN.",
+  "next": "إصلاح الملاحظات المصدرية على #321/#322 وكتابة اختبارات F26 على فرع W3 مستقل. مراجعة متقاطعة قبل التكامل إلى batch/development. لا اختبارات حتى إذن المالك بعد اكتمال المراحل الست.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 F26 PR and W3 #320 handoff; W2 PR #321 static review passed; keep test gate locked and main unchanged.",
-      "updatedAt": "2026-12-03T13:19:00Z"
+      "task": "استلام #323 وتنسيق مراجعات F26؛ الاختبارات NOT RUN؛ main دون تغيير.",
+      "updatedAt": "2026-12-03T17:19:10Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Finalize/submit F26 backend PR after posting exact roster/fallback contract #311 and applying manager static fixes. Tests NOT RUN.",
-      "updatedAt": "2026-12-03T13:18:59Z"
+      "task": "إصلاح مراجعات #322: helper استحقاق العطلة والرواتب، فرع اللقطة عند review_required، عقد applicability_status. لا اختبارات.",
+      "updatedAt": "2026-12-03T17:19:10Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "Completed corrected F26 UI PR #321; manager static review recorded; awaiting full-slice integration. Tests NOT RUN.",
-      "updatedAt": "2026-12-03T13:10:56Z"
+      "status": "active",
+      "task": "إصلاح #321: مواءمة قراءة applicability_status وإعادة استخدام operation ID لمحاولة الشبكة الملتبسة. لا اختبارات.",
+      "updatedAt": "2026-12-03T17:19:10Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Complete F26 written API/widget source cases; cover exact close-roster/fallback, hidden-helper, snapshot integrity and UI effective-date boundaries. Execution NOT RUN.",
-      "updatedAt": "2026-12-03T13:17:45Z"
+      "task": "كتابة مصادر تغطية F26 على فرع مستقل، حسب #320 وملاحظتي #321/#322. لا تنفيذ للاختبارات.",
+      "updatedAt": "2026-12-03T17:19:10Z"
     }
   ],
   "items": [
@@ -2476,6 +2476,30 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/317",
       "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "B009-F26-W1-REVIEW-FIX",
+      "status": "in_progress",
+      "name": "إصلاح مراجعة API/التقويم واللقطة وفق #322؛ اختبارات NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
+      "updatedAt": "2026-12-03T17:19:10Z"
+    },
+    {
+      "id": "B009-F26-W2-REVIEW-FIX",
+      "status": "in_progress",
+      "name": "إصلاح عقد GET وإعادة المحاولة وفق #321؛ اختبارات NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
+      "updatedAt": "2026-12-03T17:19:10Z"
+    },
+    {
+      "id": "B009-F26-W3-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "استعادة/كتابة حالات F26 من #320 و#321 و#322؛ NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
+      "updatedAt": "2026-12-03T17:19:10Z"
     }
   ],
   "blockers": [
@@ -2510,6 +2534,10 @@
     "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
   "events": [
+    {
+      "at": "2026-12-03T17:19:10Z",
+      "message": "استلم M المشروع وفق #323 على main@a363987، وتحقق من refs B009/development وقرارات المالك. وزّع إصلاحات مراجعة F26 على W1/W2 ومصادر التغطية على W3. PR #321/#322 HOLD؛ الاختبارات NOT RUN. لا تغيير في نسب 11/66 و0/66."
+    },
     {
       "at": "2026-12-02T23:12:41Z",
       "message": "دُمج PR #54 إلى batch/B008 عند eb4a4d4: create/update employee receipts تعيد التحقق من employee.manage + employee.read_sensitive قبل replay. لم تُشغّل فحوص. مراجعة PR #53 كشفت أن /dashboard يرفض branch-only المستخدم قبل ظهور البطاقة؛ طلب M من W2 عرض مدخل minimal عند رفض الملخص فقط إذا كان فرع active يسمح بالحضور، وW3 يضيف widget لهذا المسار."
