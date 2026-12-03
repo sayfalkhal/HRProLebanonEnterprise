@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:01:00Z",
+  "updatedAt": "2026-12-03T12:03:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
-  "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 corrected the timezone-sensitive API date parser in PR #308 at 00b1923 using UTC calendar components and invalid-date round-trip rejection. W2 PR #310 and W3 PR #309 source handoffs are complete; all three F38 PRs remain open for final manager review and integration. Tests remain NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked.",
-  "next": "Finish cross-layer static review of PRs #308/#309/#310 and integrate only accepted changes into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "currentBatch": "batch/B009@e2581afa72830c4b718381894dffd4774deae567; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "PR #308 backend implementation and migration were statically reviewed, corrected for timezone-independent date validation, and merged into B009 at e2581af. W2 PR #310 and W3 PR #309 are submitted against B009; their UI/API test sources and W3 grants await final review. No changes to development or main. Tests remain NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
+  "next": "Finish static review of PRs #309 and #310 after B009 advanced to e2581af; resolve any cross-layer findings and integrate reviewed work into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing PRs #308, #309 and #310; date parser finding corrected in W1 commit 00b1923; no tests.",
-      "updatedAt": "2026-12-03T12:01:00Z"
+      "task": "PR #308 merged into B009; final review of PRs #309/#310 underway; no tests.",
+      "updatedAt": "2026-12-03T12:03:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #308 updated at 00b1923 to make date validation timezone-independent; final manager review pending; tests/checks NOT RUN.",
-      "updatedAt": "2026-12-03T12:01:00Z"
+      "task": "PR #308 at 00b1923 merged into B009 e2581af; tests/checks NOT RUN.",
+      "updatedAt": "2026-12-03T12:03:00Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "PR #310 open at b6420bc; F38 catalog/enrollment UI and CSV widget sources submitted; NOT RUN",
-      "updatedAt": "2026-12-03T12:01:00Z"
+      "updatedAt": "2026-12-03T12:03:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
-      "updatedAt": "2026-12-03T12:01:00Z"
+      "updatedAt": "2026-12-03T12:03:00Z"
     }
   ],
   "items": [
@@ -3513,6 +3513,10 @@
     {
       "at": "2026-12-03T12:01:00Z",
       "message": "W1 updated PR #308 at 00b1923; _dateValue now uses UTC date components and round-trip validation, rejecting normalized invalid dates without local timezone conversion. Static review of that finding is resolved; overall review of PRs #308/#309/#310 continues. No code merged; readiness 9/66; acceptance 0/66; tests NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T12:03:00Z",
+      "message": "Manager statically reviewed and merged PR #308 to batch/B009 at e2581af, including migration 102, benefit API, employee permission scopes, and timezone-independent date validation. PRs #309 and #310 remain open for static review. B009 advanced; development and main remain unchanged. Tests NOT RUN; code readiness 9/66; acceptance 0/66."
     }
   ]
 }
