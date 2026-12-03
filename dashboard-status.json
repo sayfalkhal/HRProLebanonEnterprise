@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:38:48Z",
+  "updatedAt": "2026-12-03T03:42:22Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
-  "summary": "B008@60fbc8 includes reviewed #94 bulk API/gates and #102/#77 audit redaction; written tests NOT RUN. W3 is revising test-only PR #116 cleanup for concurrent revocation. W1 is drafting backend contract #104/#69. W2 completed #105 prep and is now statically checking #109/#112 UI compatibility against the merged API; #100/#104 UI still waits on contracts. Readiness 7/66 (10.6%), acceptance 0/66; gate locked.",
+  "summary": "B008@60fbc8 includes reviewed #94, #102/#77 and written tests NOT RUN. W2's static review found that the desktop treats replayed failed rows as successes; W2 is fixing that production UI behavior in a focused change. W3 is completing test-only concurrency PR #116. W1's #104/#69 backend contract is under manager review. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only compatibility review of merged L07 desktop batch UI #109/#112 against #94 API contract",
-      "updatedAt": "2026-12-03T03:38:48Z"
+      "task": "Fix L07 replayed-failure interpretation in desktop batch/import result UI; write production-only changes",
+      "updatedAt": "2026-12-03T03:42:22Z"
     },
     {
       "id": "W3",
@@ -1032,6 +1032,13 @@
       "name": "PR #114 L07 batch API/auth gate/migration 096 merged to B008; API/UI tests written in #111/#112; concurrent revocation test pending; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/114"
+    },
+    {
+      "id": "P2-W2-L07-REPLAY-OUTCOMES",
+      "status": "in_progress",
+      "name": "Fix replayed invalid/conflict row outcomes counted as success; production UI only, NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     }
   ],
   "blockers": [
@@ -1529,6 +1536,10 @@
     {
       "at": "2026-12-03T03:38:48Z",
       "message": "أُسند إلى W2 مراجعة ساكنة لتوافق واجهة L07 المدمجة #109/#112 مع endpoint #94 المدمج؛ مراجعة أسماء الحقول والنتائج والأخطاء والإعادة وخصوصية البيانات، دون تعديل أو اختبار. انتهى تحضير #105 القرائي."
+    },
+    {
+      "at": "2026-12-03T03:42:22Z",
+      "message": "في مراجعة التوافق #96، وجد W2 أن واجهة L07 تعد فشل الصف المعاد replay نجاحاً لأن API يعيد outcome منفصل. أُسند إصلاح الإنتاج على ملفات desktop فقط إلى W2؛ الاختبارات ستبقى لفرع W3 منفصل وNOT RUN."
     }
   ]
 }
