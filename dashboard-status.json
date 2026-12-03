@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:44:00Z",
+  "updatedAt": "2026-12-03T02:47:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Review #94 concurrency-safe design; merged #108 to B008; coordinate #95/#96/#98",
-      "updatedAt": "2026-12-03T02:44:00Z"
+      "updatedAt": "2026-12-03T02:47:00Z"
     },
     {
       "id": "W1",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Proceed with L07 desktop UI #96 against reviewed wire semantics; keep #108 integrated",
-      "updatedAt": "2026-12-03T02:44:00Z"
+      "task": "L07 desktop UI #96; branch rebased onto B008 78c8592 before edits",
+      "updatedAt": "2026-12-03T02:47:00Z"
     },
     {
       "id": "W3",
@@ -945,7 +945,7 @@
     {
       "id": "P2-W2-L07-BATCH-UI",
       "status": "in_progress",
-      "name": "Wire shape reviewed; W2 proceeding with desktop integration #96",
+      "name": "Wire shape reviewed; branch rebased to B008@78c8592; implementation #96 underway",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -1432,6 +1432,10 @@
     {
       "at": "2026-12-03T02:44:00Z",
       "message": "دُمج PR #108 بعد المراجعة الساكنة في batch/B008 عند 78c8592؛ أضاف حالات التحميل/الفراغ وترجمة ترقيم قوائم الحضور. الاختبارات والفحوص NOT RUN؛ لم يتغير main أو development. W2 انتقل إلى #96، وW3 بدأ كتابة اختبارات #95/#98، وW1 يجهّز تصميم قفل يمنع سحب الصلاحيات بالتزامن قبل أي تعديل backend."
+    },
+    {
+      "at": "2026-12-03T02:47:00Z",
+      "message": "تحقق W2 من فرع #96 وأعاد تأسيسه على رأس B008 الحالي 78c8592 قبل بدء تعديلات المصدر؛ لا تعارضات ولا تعديلات مصدر حتى الآن. نطاق الواجهة يبقى منفصلاً عن PR #108 المدموج."
     }
   ]
 }
