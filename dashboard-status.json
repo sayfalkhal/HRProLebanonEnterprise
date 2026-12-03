@@ -54,7 +54,6 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #308 updated at 2595db0: plan.version concurrency vs plan_version immutable snapshot; no tests/checks; manager review pending",
       "task": "PR #308 updated at 00b1923 to make date validation timezone-independent; final manager review pending; tests/checks NOT RUN.",
       "updatedAt": "2026-12-03T12:01:00Z"
     },
