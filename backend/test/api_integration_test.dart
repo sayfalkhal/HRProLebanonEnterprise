@@ -6051,12 +6051,14 @@ void main() {
               '/v1/companies/$company/organization-units';
           final branchPath = '/v1/companies/$company/branches';
           final employeePath = '/v1/companies/$company/employees';
-          final prefix = suffix.substring(0, 10).toUpperCase();
+          final prefix = randomBytes(8)
+              .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+              .join()
+              .toUpperCase();
           var operationIndex = 0;
           var branchIndex = 0;
           var unitIndex = 0;
           var employeeIndex = 0;
-          final createdEmployeeIds = <String>[];
           String operationId() =>
               '82000000-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
           String? branchActorId;
@@ -6142,7 +6144,6 @@ void main() {
             expect(response.status, 201, reason: '${response.body}');
             final employee = response.body['employee']['id'] as String;
             employeeIds.add(employee);
-            createdEmployeeIds.add(employee);
             return employee;
           }
 
@@ -6296,7 +6297,7 @@ void main() {
               VALUES(@username,@hash) RETURNING id::text
             '''),
             parameters: {
-              'username': 'org_branch_$suffix',
+              'username': 'org_branch_$prefix',
               'hash': branchActorPasswordHash,
             },
           );
@@ -6525,7 +6526,7 @@ void main() {
               'POST',
               '/v1/session',
               body: {
-                'username': 'org_branch_$suffix',
+                'username': 'org_branch_$prefix',
                 'password': secret,
               },
             );
@@ -7037,7 +7038,16 @@ void main() {
             // Release employee links first, then delete every synthetic unit
             // leaf-first. This runs even when branch/unit setup fails midway.
             await owner.runTx((tx) async {
-              for (final employee in createdEmployeeIds) {
+              final scopedEmployees = await tx.execute(
+                Sql.named('''
+                  SELECT id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_no LIKE @pattern
+                '''),
+                parameters: {'company': company, 'pattern': 'E%$prefix'},
+              );
+              for (final row in scopedEmployees) {
+                final employee = row.first as String;
                 for (final table in [
                   'employee_disciplinary_history',
                   'employee_disciplinary_record',
@@ -7110,7 +7120,7 @@ void main() {
                 '''),
                 parameters: {
                   'company': company,
-                  'pattern': '%${suffix.substring(0, 10).toUpperCase()}',
+                  'pattern': '%$prefix',
                 },
               );
               for (final row in scopedUnits) {
@@ -7139,7 +7149,7 @@ void main() {
                 '''),
                 parameters: {
                   'company': company,
-                  'pattern': 'B%${suffix.substring(0, 10).toUpperCase()}',
+                  'pattern': 'B%$prefix',
                 },
               );
             });
