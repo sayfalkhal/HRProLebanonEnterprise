@@ -32,11 +32,13 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
   EmployeeWorkbookPreview? _preview;
   String? _workbookName;
   String? _fileError;
+  String? _batchError;
   final _rowResults = <int, String>{};
+  final _rowErrorCodes = <int, String>{};
+  final _operationIds = <int, String>{};
   var _loading = false;
   var _importing = false;
   var _complete = false;
-  var _finished = 0;
   var _succeeded = 0;
   var _failed = 0;
 
@@ -45,11 +47,13 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
     setState(() {
       _loading = true;
       _fileError = null;
+      _batchError = null;
       _preview = null;
       _workbookName = null;
       _rowResults.clear();
+      _rowErrorCodes.clear();
+      _operationIds.clear();
       _complete = false;
-      _finished = 0;
       _succeeded = 0;
       _failed = 0;
     });
@@ -135,74 +139,72 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
         if (preview.rows[index].isValid) index,
     ];
     if (validRows.isEmpty) return;
-    final operations = {for (final index in validRows) index: newOperationId()};
+    for (final index in validRows) {
+      _operationIds.putIfAbsent(index, newOperationId);
+    }
     setState(() {
       _importing = true;
-      _finished = 0;
+      _batchError = null;
       _succeeded = 0;
       _failed = 0;
       _rowResults.clear();
+      _rowErrorCodes.clear();
     });
-    var cursor = 0;
-    var stop = false;
-
-    Future<void> worker() async {
-      while (!stop) {
-        if (cursor >= validRows.length) return;
-        final rowIndex = validRows[cursor++];
-        final row = preview.rows[rowIndex];
-        try {
-          await ref
-              .read(hostProvider)
-              .createEmployee(
-                token,
-                widget.company.id,
-                operations[rowIndex]!,
-                row.fields,
-              );
-          if (!mounted) return;
-          setState(() {
-            _rowResults[rowIndex] = 'success';
+    try {
+      final requestRows = [
+        for (final index in validRows)
+          <String, Object?>{
+            'operation_id': _operationIds[index]!,
+            ...preview.rows[index].fields,
+          },
+      ];
+      final results = await ref
+          .read(hostProvider)
+          .batchEmployees(
+            token,
+            widget.company.id,
+            mode: 'create',
+            rows: requestRows,
+          );
+      if (!mounted) return;
+      setState(() {
+        for (final result in results) {
+          final rowIndex = validRows[result.rowIndex];
+          final succeeded =
+              result.status == 'created' || result.status == 'replayed';
+          _rowResults[rowIndex] = succeeded ? 'success' : result.status;
+          if (result.errorCode != null) {
+            _rowErrorCodes[rowIndex] = result.errorCode!;
+          }
+          if (succeeded) {
             _succeeded++;
-            _finished++;
-          });
-        } catch (error) {
-          if (!mounted) return;
-          final reason = error is HostError ? error.reason : null;
-          setState(() {
-            _rowResults[rowIndex] = reason == ApiFailure.conflict
-                ? 'duplicate_server'
-                : reason == ApiFailure.forbidden
-                ? 'permission'
-                : 'failed';
+          } else {
             _failed++;
-            _finished++;
-          });
-          if ({
-            ApiFailure.unavailable,
-            ApiFailure.unauthorized,
-            ApiFailure.rateLimited,
-            ApiFailure.forbidden,
-          }.contains(reason)) {
-            stop = true;
           }
         }
-      }
+        _importing = false;
+        _complete = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _batchError = error is HostError && error.code == 'batch_too_large'
+            ? _importLabel(
+                context,
+                'حجم طلب الاستيراد أكبر من الحد المسموح. اختر ملفاً أصغر.',
+                'The import request exceeds the size limit. Choose a smaller workbook.',
+                'La demande dépasse la taille autorisée. Choisissez un classeur plus petit.',
+              )
+            : _importLabel(
+                context,
+                'تعذّر تنفيذ الدفعة. لم تُعرض تفاصيل الصفوف؛ يمكنك إعادة المحاولة.',
+                'The batch could not be completed. Row details are unavailable; you can retry.',
+                'Le traitement du lot a échoué. Les détails des lignes sont indisponibles ; vous pouvez réessayer.',
+              );
+        _importing = false;
+        _complete = false;
+      });
     }
-
-    await Future.wait(List.generate(3, (_) => worker()));
-    if (!mounted) return;
-    setState(() {
-      for (final index in validRows) {
-        if (!_rowResults.containsKey(index)) {
-          _rowResults[index] = 'not_sent';
-          _failed++;
-          _finished++;
-        }
-      }
-      _importing = false;
-      _complete = true;
-    });
   }
 
   String _rowError(String? code) => switch (code) {
@@ -295,6 +297,18 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
       'الرقم أو البريد مستخدم مسبقاً',
       'Number or email already exists',
       'Matricule ou e-mail déjà utilisé',
+    ),
+    'conflict' => _importLabel(
+      context,
+      'تعارضت بيانات الصف مع سجل موجود',
+      'This row conflicts with existing employee data',
+      'Cette ligne entre en conflit avec des données de salarié existantes',
+    ),
+    'invalid' => _importLabel(
+      context,
+      'بيانات الصف غير صالحة',
+      'The row data is invalid',
+      'Les données de la ligne sont invalides',
     ),
     'not_sent' => _importLabel(
       context,
@@ -389,17 +403,24 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
+            if (_batchError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _batchError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
             if (_importing) ...[
               const SizedBox(height: 8),
               LinearProgressIndicator(
-                value: validRows == 0 ? null : _finished / validRows,
+                value: null,
               ),
               Text(
                 _importLabel(
                   context,
-                  'تمت معالجة $_finished من $validRows صفوف صالحة.',
-                  'Processed $_finished of $validRows valid rows.',
-                  '$_finished lignes valides traitées sur $validRows.',
+                  'جارٍ إرسال $validRows صفاً صالحاً ضمن دفعة واحدة.',
+                  'Submitting $validRows valid rows as one batch.',
+                  'Envoi de $validRows lignes valides en un seul lot.',
                 ),
               ),
             ],
@@ -433,11 +454,12 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
                         final result = _rowResults[index];
                         final error =
                             row.errorCode ??
-                            (result == null
-                                ? null
-                                : result == 'success'
-                                ? null
-                                : result);
+                            (result == 'conflict'
+                                ? 'conflict'
+                                : _rowErrorCodes[index] ??
+                                      (result == null || result == 'success'
+                                          ? null
+                                          : result));
                         final subtitle = [
                           if (row.employeeNo.isNotEmpty) row.employeeNo,
                           row.hireDate,
@@ -510,9 +532,15 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
           label: Text(
             _importLabel(
               context,
-              'استيراد $validRows صفوف صالحة',
-              'Import $validRows valid rows',
-              'Importer $validRows lignes valides',
+              _batchError == null
+                  ? 'استيراد $validRows صفوف صالحة'
+                  : 'إعادة محاولة الدفعة',
+              _batchError == null
+                  ? 'Import $validRows valid rows'
+                  : 'Retry batch',
+              _batchError == null
+                  ? 'Importer $validRows lignes valides'
+                  : 'Réessayer le lot',
             ),
           ),
         ),

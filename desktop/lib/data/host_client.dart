@@ -264,6 +264,39 @@ class EmployeeRecord {
   );
 }
 
+class EmployeeBatchRowResult {
+  const EmployeeBatchRowResult({
+    required this.rowIndex,
+    required this.status,
+    this.employeeId,
+    this.errorCode,
+  });
+
+  final int rowIndex;
+  final String status;
+  final String? employeeId;
+  final String? errorCode;
+
+  factory EmployeeBatchRowResult.fromJson(Map<String, dynamic> json) {
+    final rowIndex = json['row_index'];
+    final status = json['status'];
+    final employeeId = json['employee_id'];
+    final errorCode = json['error'];
+    if (rowIndex is! int ||
+        status is! String ||
+        (employeeId != null && employeeId is! String) ||
+        (errorCode != null && errorCode is! String)) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    return EmployeeBatchRowResult(
+      rowIndex: rowIndex,
+      status: status,
+      employeeId: employeeId as String?,
+      errorCode: errorCode as String?,
+    );
+  }
+}
+
 class JobTitleRecord {
   const JobTitleRecord({
     required this.id,
@@ -1526,6 +1559,63 @@ class HostClient {
     return EmployeeRecord.fromJson(
       Map<String, dynamic>.from(body['employee'] as Map),
     );
+  }
+
+  Future<List<EmployeeBatchRowResult>> batchEmployees(
+    String token,
+    String company, {
+    required String mode,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    if ((mode != 'create' && mode != 'update') ||
+        rows.isEmpty ||
+        rows.length > 500) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+    }
+    final operations = <String>{};
+    final targets = <String>{};
+    for (final row in rows) {
+      final operation = row['operation_id'];
+      if (operation is! String || !operations.add(operation)) {
+        throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+      }
+      if (mode == 'update') {
+        final employeeId = row['employee_id'];
+        if (employeeId is! String || !targets.add(employeeId)) {
+          throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+        }
+      }
+    }
+    final request = <String, Object?>{'mode': mode, 'rows': rows};
+    if (utf8.encode(jsonEncode(request)).length > 8 * 1024 * 1024) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_too_large');
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/bulk',
+      token: token,
+      body: request,
+    );
+    final rawResults = body['results'];
+    if (rawResults is! List || rawResults.length != rows.length) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    final results = <EmployeeBatchRowResult>[];
+    const statuses = {'created', 'updated', 'replayed', 'invalid', 'conflict'};
+    for (var index = 0; index < rawResults.length; index++) {
+      final raw = rawResults[index];
+      if (raw is! Map) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      final result = EmployeeBatchRowResult.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+      if (result.rowIndex != index || !statuses.contains(result.status)) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      results.add(result);
+    }
+    return results;
   }
 
   Future<JobTitleDirectoryResult> jobTitles(
