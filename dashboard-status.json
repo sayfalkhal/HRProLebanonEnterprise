@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:42:10Z",
+  "updatedAt": "2026-12-03T06:45:17Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
-  "currentBatch": "batch/B008@fa05c611405535401b3e13bbcca22039f6330ec1",
-  "summary": "The #140 F06 regression test source was statically reviewed and integrated into B008@fa05c61; tests remain NOT RUN. W3 now writes F03 correction tests on the freed test file, W2's #139 UI PR is under static review, and W1 backend/migration implementation remains active. Code readiness stays 8/66 (12.1%), functional acceptance 0/66; test gate locked.",
-  "next": "Review and integrate W2 #139 into B008, then static-review W1 backend/migration and W3 correction-test PRs. Promote reviewed B008 work to development only. Keep main unchanged. No tests/build/analyze/format/check/setup.",
+  "currentBatch": "batch/B008@3e9e899cacc876dbd58a5c91efcd873097ab3602",
+  "summary": "PR #140 F06 test source and PR #139 correction UI are statically reviewed and integrated into B008@3e9e899; tests remain NOT RUN. W1 completes/reviews correction backend, W3 writes backend correction tests, and W2 now writes isolated desktop widget-test source. Code readiness remains 8/66 (12.1%), functional acceptance 0/66; gate locked.",
+  "next": "Statically review W1 backend/migration and W2/W3 test-source PRs, integrate the complete reviewed correction slice into B008, then promote it to development. Main remains unchanged. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged reviewed #140 test source into B008@fa05c61; review W2 #139 and W1 implementation; track W3 correction tests",
-      "updatedAt": "2026-12-03T06:42:10Z"
+      "task": "Reviewed and merged PRs #140 test source and #139 UI into B008@3e9e899; monitor W1 backend and W2/W3 test PRs",
+      "updatedAt": "2026-12-03T06:45:17Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #136 backend/API/migration 100, company authorization, role guard, bounded cursor and atomic correction",
-      "updatedAt": "2026-12-03T06:42:10Z"
+      "task": "Migration 100/API/DB implementation complete in isolated branch; source-only review and PR preparation",
+      "updatedAt": "2026-12-03T06:45:17Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #139 open: capability-gated archived-link panel, minimal DTO, reason flow and cursor client; static review underway",
-      "updatedAt": "2026-12-03T06:42:10Z"
+      "task": "PR #139 UI merged to B008; now writing correction panel widget tests on separate file/branch; NOT RUN",
+      "updatedAt": "2026-12-03T06:45:17Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F03 correction tests on fresh B008@fa05c61 branch; F06 #140 integrated, tests NOT RUN",
-      "updatedAt": "2026-12-03T06:42:10Z"
+      "task": "Writing F03 correction API/RLS/cursor/replay/privacy/concurrency test source on fresh B008 branch; NOT RUN",
+      "updatedAt": "2026-12-03T06:45:17Z"
     }
   ],
   "items": [
@@ -1196,8 +1196,8 @@
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI",
-      "status": "in_progress",
-      "name": "Implement capability-gated minimal archived-link panel, correction confirmation/reason flow and AR/EN/FR localization; tests/generation NOT RUN",
+      "status": "code_ready",
+      "name": "PR #139 capability-gated correction panel/client statically reviewed and merged into B008; backend integration pending",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
@@ -1207,12 +1207,19 @@
       "name": "Write correction eligibility, authorization, cursor, replay, privacy, concurrency and rollback tests; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
+    },
+    {
+      "id": "P2-W2-F03-ARCHIVED-LINK-UI-TESTS",
+      "status": "in_progress",
+      "name": "Write desktop widget-test source for capability gate, minimal panel, UTF-8 reason, cursor refresh and denials; NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/139"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "W3 correction test implementation depends on handoff of backend/test/api_integration_test.dart from active #137; W3 continues #137 meanwhile. No worker is waiting idle.",
-    "Owner-approved F03 archived-link correction #136 is in progress; subtree moves still block any extant employee link and never unlink automatically."
+    "F03 correction UI is integrated only to B008 until W1 backend/API and W2/W3 test-source PRs are reviewed; do not promote this partial slice to development.",
+    "No worker is waiting idle: W1 backend review, W2 desktop test-source, and W3 backend test-source are active on disjoint files."
   ],
   "events": [
     {
@@ -1838,6 +1845,10 @@
     {
       "at": "2026-12-03T06:42:10Z",
       "message": "M statically reviewed PR #140 and merged its test-only F06 additions to batch/B008 at fa05c611405535401b3e13bbcca22039f6330ec1. No tests/checks ran. The shared test file is released; W3 begins F03 correction tests from that exact head on a fresh branch. W2 PR #139 is open and in static review; W1 backend/migration remains active. Code readiness remains 8/66, functional acceptance 0/66, test gate locked; main remains unchanged."
+    },
+    {
+      "at": "2026-12-03T06:45:17Z",
+      "message": "PR #139 correction UI passed static review and merged to B008 at 3e9e899cacc876dbd58a5c91efcd873097ab3602; no tests, checks, build, analyze, format or localization generation. W2 has a new isolated task to write desktop widget-test source only; W3 writes backend correction tests, and W1 is reviewing backend/migration 100. No worker is idle. B008 only; development@e8d0a15 and main@a363987 unchanged. Readiness stays 8/66, acceptance 0/66, tests NOT RUN."
     }
   ]
 }
