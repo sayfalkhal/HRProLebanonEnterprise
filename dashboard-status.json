@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:22:13Z",
+  "updatedAt": "2026-12-03T06:23:34Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
-  "currentBatch": "batch/B008@2f975da737523b530b491308892ebfd4d80fd706",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. PR #134 backend and PR #132 written tests are integrated into batch/B008@2f975da; overall code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. Owner-approved #130 correction is tracked separately in #136.",
-  "next": "Recheck and merge held PR #131 desktop against B008@2f975da; then freeze the correction contract after W1/W3 review and start separate implementation. W3 starts independent F06 tests #137 from current B008. No tests/build/analyze/format/check/setup.",
+  "currentBatch": "batch/B008@3f3c548e41dd061ff6f80760becdd0f82828e3e0",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. F03 subtree move API, written tests and desktop confirmation are integrated into batch/B008@3f3c548; tests remain NOT RUN. Code readiness stays 8/66 (12.1%) while the separate owner-approved archived-link correction is unfinished; functional acceptance 0/66; test gate locked.",
+  "next": "Review B008-to-development ancestry and integrate reviewed batch work into development per protocol, never main. W1/W2 finalize and implement #136 correction after the contract; W3 continues independent F06 tests #137. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged reviewed PR #132 to B008@2f975da; recheck/merge held #131; finalize #136 contract; track #137 and apply #133",
-      "updatedAt": "2026-12-03T06:22:13Z"
+      "task": "B008 F03 API/tests/UI integrated; check batch-to-development ancestry and merge reviewed work; finalize #136; track #137 and #103",
+      "updatedAt": "2026-12-03T06:23:34Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only review of #136 correction role/RLS/lock feasibility; PR #134 integrated to B008",
-      "updatedAt": "2026-12-03T06:22:13Z"
+      "task": "Read-only review of #136 correction role/RLS/lock contract; PR #134 integrated to B008",
+      "updatedAt": "2026-12-03T06:23:34Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "Correction UI design proposal delivered in #136; implementation waits for final API contract and PR #131 integration; no overlapping desktop edits",
-      "updatedAt": "2026-12-03T06:22:13Z"
+      "task": "PR #131 F03 subtree UI integrated; correction UI awaits W1/W3 contract review and M base/ownership assignment",
+      "updatedAt": "2026-12-03T06:23:34Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Implement test-only F06 coverage #137 on current B008@2f975da; F03 API tests merged in #132 and remain NOT RUN; prior diff-check disclosure recorded",
-      "updatedAt": "2026-12-03T06:22:13Z"
+      "task": "Write independent F06 regression tests #137 on current B008; F03 test coverage integrated, all tests NOT RUN",
+      "updatedAt": "2026-12-03T06:23:34Z"
     }
   ],
   "items": [
@@ -1112,8 +1112,8 @@
     },
     {
       "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
-      "status": "in_progress",
-      "name": "PR #131 static review passed; recheck/merge on B008@2f975da before correction UI work",
+      "status": "code_ready",
+      "name": "PR #131 confirmation UI and localization integrated to B008@3f3c548; tests/l10n generation NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/131"
     },
@@ -1134,14 +1134,14 @@
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
       "status": "code_ready",
-      "name": "PR #134 backend/migration 099 merged to batch/B008@f20deb2; tests NOT RUN",
+      "name": "PR #134 backend/migration 099 integrated to B008@3f3c548; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/134"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
       "status": "code_ready",
-      "name": "PR #132 synthetic API tests merged to B008@2f975da; tests NOT RUN; one diff --check disclosed",
+      "name": "PR #132 synthetic API tests integrated to B008@3f3c548; tests NOT RUN; one diff --check disclosed",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132"
     },
@@ -1191,7 +1191,7 @@
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "PR #134 awaits manager review of migration 099’s narrow SECURITY DEFINER update for archived descendants under unchanged RLS; PR #132 awaits review of its test-local cleanup fix.",
-    "PR #131 desktop remains held pending B008 recheck; the separate #136 correction implementation awaits final contract and integration dependencies."
+    "Owner-approved F03 archived-link correction remains in separate contract/implementation #136; subtree move still blocks any extant employee link and never unlinks automatically."
   ],
   "events": [
     {
@@ -1793,6 +1793,10 @@
     {
       "at": "2026-12-03T06:22:13Z",
       "message": "دمج المدير PR #132 بعد المراجعة إلى batch/B008 عند 2f975da737523b530b491308892ebfd4d80fd706؛ اختبارات API مكتوبة وNOT RUN، مع إفصاح diff --check العرضي محفوظ. main@a363987 وdevelopment@53f273b دون تغيير. W3 أكمل تدقيق F06 #52 ثم كُلّف بكتابة الاختبارات المستقلة #137 من B008 الحالي؛ لا تشغيل لها. W2 سلّم تصميم واجهة التصحيح في #136 وينتظر عقد API النهائي ودمج #131 لتجنب تداخل الملفات. PR #131 يحتاج إعادة مراجعة على B008@2f975da."
+    },
+    {
+      "at": "2026-12-03T06:23:34Z",
+      "message": "دمج المدير PR #131 بعد إعادة التحقق من تعليمات main@a363987 وقرارات #130/#133؛ رأس batch/B008 أصبح 3f3c548e41dd061ff6f80760becdd0f82828e3e0. أصبحت API/migration099 واختبارات F03 المكتوبة وواجهة التأكيد متكاملة في B008. لا تغيير في main/development بعد؛ لم تُشغّل الاختبارات أو التوليد. F03 ككل ما زال قيد العمل بسبب التصحيح المستقل المعتمد في #130، والنسب ثابتة 8/66، الاعتماد 0/66. M يتحقق من ancestry قبل دمج الأعمال المراجعة في development."
     }
   ]
 }
