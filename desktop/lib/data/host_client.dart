@@ -2143,16 +2143,19 @@ class HostClient {
     String token,
     String company, {
     int limit = 100,
-    int offset = 0,
+    String? cursor,
   }) async {
-    if (limit < 1 || limit > 500 || offset < 0 || offset > 100000) {
+    if (limit < 1 || limit > 500 || cursor?.isEmpty == true) {
       throw ArgumentError('Contract expiry pagination is out of range.');
     }
     final body = await _request(
       'GET',
       '/v1/companies/$company/contract-expiries',
       token: token,
-      queryParameters: {'limit': '$limit', 'offset': '$offset'},
+      queryParameters: {
+        'limit': '$limit',
+        if (cursor != null) 'cursor': cursor,
+      },
     );
     return Map<String, dynamic>.from(body);
   }
