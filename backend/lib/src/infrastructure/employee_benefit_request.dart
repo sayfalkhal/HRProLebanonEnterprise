@@ -499,8 +499,12 @@ final class EmployeeBenefitRequest {
     if (value is! String || !_date.hasMatch(value)) {
       throw FormatException('Invalid $name');
     }
-    final date = DateTime.tryParse(value);
-    if (date == null || date.toUtc().toIso8601String().substring(0, 10) != value) {
+    final parts = value.split('-').map(int.parse).toList();
+    final date = DateTime.utc(parts[0], parts[1], parts[2]);
+    if (parts[0] < 1 ||
+        date.year != parts[0] ||
+        date.month != parts[1] ||
+        date.day != parts[2]) {
       throw FormatException('Invalid $name');
     }
     return value;
