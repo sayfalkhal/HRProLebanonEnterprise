@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:38:00Z",
+  "updatedAt": "2026-12-03T09:40:00Z",
   "currentPhase": 4,
   "currentSubphase": "F50",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "L03 desktop inventory #253 reviewed complete: current UI keeps salary/payroll amounts separated by currency and has tax-specific FX metadata, but approved FX source/rounding rules await #203. W2 moved to L04 document UI inventory; W1/W3 continue L02 NSSF backend/QA. L01 inventories complete, with written-test gaps tracked. Retention/destruction remains blocked by #103. F49/F50 owner decisions #246/#248 and #181/#195 remain open. Main unchanged; tests NOT RUN; code readiness 9/66; acceptance 0.",
-  "next": "Complete W1/W3 L02 backend/QA and W2 L04 UI inventories; review findings and continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
+  "summary": "Reviewed L02 backend/UI inventories #254/#251; structural NSSF policy/calculation plumbing exists, while legal source/rates/eligibility remain open under #203. W3 continues L02 QA and W1 moved to L03 backend inventory, complementing W2 L03 UI #253 (completed). W2 continues L04 document UI inventory; #103 retention remains open. F49/F50 decisions #246/#248 and related #181/#195 remain open. Main unchanged; tests NOT RUN; code readiness 9/66; acceptance 0.",
+  "next": "Complete W1 L03 backend, W3 L02 QA, W2 L04 UI inventories; review evidence and continue independent tasks. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1/W3 L02 backend/QA and W2 L04 UI inventories; track #103/#181/#195/#203/#234/#248",
-      "updatedAt": "2026-12-03T09:38:00Z"
+      "task": "Review W1 L03 backend, W3 L02 QA and W2 L04 UI inventories; track #103/#181/#195/#203/#234/#248",
+      "updatedAt": "2026-12-03T09:40:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only L02 NSSF backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "task": "Read-only L03 multi-currency backend inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:40:00Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only L04 document UI inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:38:00Z"
+      "updatedAt": "2026-12-03T09:40:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Read-only L02 NSSF QA/test-source inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:36:00Z"
+      "updatedAt": "2026-12-03T09:40:00Z"
     }
   ],
   "items": [
@@ -1977,17 +1977,18 @@
     },
     {
       "id": "P3-W1-L02-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L02 NSSF backend inventory; findings issue pending",
+      "status": "done",
+      "name": "L02 backend inventory reviewed; structural policy plumbing exists, legal correctness awaits #203",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:38:00Z"
+      "updatedAt": "2026-12-03T09:40:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/254"
     },
     {
       "id": "P3-W2-L03-DESKTOP-INVENTORY",
       "status": "done",
-      "name": "L03 desktop inventory reviewed; separate currency presentation exists, FX policy awaits #203",
+      "name": "L03 UI inventory reviewed; currencies separated, FX rules await #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:38:00Z",
+      "updatedAt": "2026-12-03T09:40:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/253"
     },
     {
@@ -2003,6 +2004,13 @@
       "name": "Read-only L04 document UI inventory; findings issue pending",
       "worker": "W2",
       "updatedAt": "2026-12-03T09:38:00Z"
+    },
+    {
+      "id": "P3-W1-L03-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L03 multi-currency backend inventory; findings issue pending",
+      "worker": "W1",
+      "updatedAt": "2026-12-03T09:40:00Z"
     }
   ],
   "blockers": [
@@ -2895,6 +2903,10 @@
     {
       "at": "2026-12-03T09:38:00Z",
       "message": "Reviewed/closed L03 desktop inventory #253. W2 continues with L04 document UI inventory after checking #103 retention constraints; W1/W3 continue L02 backend/QA."
+    },
+    {
+      "at": "2026-12-03T09:40:00Z",
+      "message": "Reviewed/closed W1 L02 backend #254 and W2 L03 UI #253. NSSF/FX legal sources remain blocked by #203. W1 begins L03 backend inventory; W2 continues L04 UI; W3 continues L02 QA."
     }
   ]
 }
