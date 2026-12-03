@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:55:00Z",
+  "updatedAt": "2026-12-03T09:57:00Z",
   "currentPhase": 2,
-  "currentSubphase": "L01",
-  "currentBatch": "batch/B009@139d3c52328a873b2740ea86dc7cff77e3604903; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PRs #260 (L02 NSSF auth/replay tests), #261 (L04 document widget tests), #267 (L05 asset widget tests), and #268 (L04 event-aware history RLS migration 101) are reviewed and merged to B009@139d3c5. Tests remain NOT RUN. W1 writes L04 RLS regression sources #269; W2 inventories L06 UI; W3 writes L01 contract widget tests #263. Security review #264 remains open until regression coverage is reviewed. Owner decisions #103/#181/#195/#203/#234/#238/#242/#246/#248 remain open. Development/main unchanged; code readiness 9/66; acceptance 0.",
-  "next": "Review W1 #269 and W3 #263 test-source PRs, W2 L06 inventory, and close #264 after regression handoff. Continue independent work; track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
+  "currentSubphase": "L06",
+  "currentBatch": "batch/B009@7c6df614b376406dc53b383bdc313f80759908f9; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "Test-only PRs #260 (L02), #261 (L04), #267 (L05) and #270 (L01) plus migration PR #268 (L04 history policy) are manager-reviewed and merged to B009@7c6df61. Tests remain NOT RUN. W1 writes L04 RLS regression tests #269; W2 inventories L06 desktop; W3 inventories L06 QA/test sources. Owner retention #103, legal-policy #203, and F49/F50 scope #246/#248 remain open. Development/main unchanged; code readiness 9/66, functional acceptance 0.",
+  "next": "Review W1 L04 RLS test-source PR and W2/W3 L06 inventories; continue independent work. Track #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L04 RLS test sources #269, W3 L01 tests #263, and W2 L06 UI inventory",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "task": "Review W1 L04 RLS tests #269 and W2/W3 L06 UI/QA inventories",
+      "updatedAt": "2026-12-03T09:57:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Write L04 document-history authorization regression sources only, #269; NOT RUN",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "task": "Write L04 document-history authorization regression sources #269; no execution",
+      "updatedAt": "2026-12-03T09:57:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "updatedAt": "2026-12-03T09:57:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write synthetic L01 contract rejection/termination/attachment failure widget tests, #263; NOT RUN",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "task": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:57:00Z"
     }
   ],
   "items": [
@@ -2031,11 +2031,11 @@
     },
     {
       "id": "P2-W3-L01-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write synthetic L01 contract rejection/termination/attachment failure widget tests only; no execution",
+      "status": "done",
+      "name": "L01 rejection/termination/signed-file/print failure widget tests merged in PR #270; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/263",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/270",
+      "updatedAt": "2026-12-03T09:57:00Z"
     },
     {
       "id": "P2-W2-L05-DESKTOP-INVENTORY",
@@ -2067,14 +2067,21 @@
       "name": "Write sensitive-read download/history and RLS denial regression sources only; no execution",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/269",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "updatedAt": "2026-12-03T09:57:00Z"
     },
     {
       "id": "P2-W2-L06-DESKTOP-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:55:00Z"
+      "updatedAt": "2026-12-03T09:57:00Z"
+    },
+    {
+      "id": "P2-W3-L06-QA-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L06 disciplinary-record QA/test-source inventory; findings issue pending",
+      "worker": "W3",
+      "updatedAt": "2026-12-03T09:57:00Z"
     }
   ],
   "blockers": [
@@ -2991,6 +2998,10 @@
     {
       "at": "2026-12-03T09:55:00Z",
       "message": "Merged PR #267 employee asset custody test sources and PR #268 additive migration 101 into B009@139d3c5 after static review. No tests were run. Opened L04 RLS regression source task #269; W1 works on it, W2 begins L06 UI inventory, W3 continues L01 test sources."
+    },
+    {
+      "at": "2026-12-03T09:57:00Z",
+      "message": "Reviewed/merged PR #270 L01 widget test sources into B009@7c6df61; tests NOT RUN. W3 starts L06 QA-source inventory alongside W2 L06 UI. W1 continues L04 RLS regression test source #269."
     }
   ]
 }
