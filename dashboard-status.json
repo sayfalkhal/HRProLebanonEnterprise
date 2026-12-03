@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:17:25Z",
+  "updatedAt": "2026-12-03T00:20:29Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 inventory",
   "currentBatch": "B008",
-  "summary": "batch/B008@5b1437b: PRs #70/#71/#72 statically reviewed and merged into B008. L07 parser tests and L04 UI errors are code components delivered, tests NOT RUN; L01 backend pagination is integrated, UI and tests continue. W1 audits T01. Branch-only expiry, retention, bulk semantics and cross-branch unit transfer await owner decisions #69/#66/#67/#57.",
-  "next": "Review W2 L01 desktop paging and W3 L04 failure tests; review W1 T01 audit; continue unaffected work while owner decisions remain scoped.",
+  "summary": "batch/B008@3dad380: L04 document error handling and NOT RUN widget coverage merged; L07 parser/preview tests also merged. L01 expiry pagination API is integrated and its UI/API tests continue. W1 audits T01. Owner decisions #57/#66/#67/#69 block only transfer, retention, bulk semantics and branch-only expiry.",
+  "next": "Review W2 L01 desktop paging, W3 L01 API tests and W1 T01 audit; continue unaffected work while the four owner decisions remain scoped.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W2/W3 handoffs and W1 T01 inventory; no checks",
-      "updatedAt": "2026-12-03T00:17:25Z"
+      "task": "Review L01/L04 handoffs and W1 T01 audit; no checks",
+      "updatedAt": "2026-12-03T00:20:29Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only T01 backend security/audit inventory, Issue #74",
-      "updatedAt": "2026-12-03T00:17:25Z"
+      "updatedAt": "2026-12-03T00:20:29Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "L01 desktop contract-expiry paging on current B008@5b1437b, Issue #73",
-      "updatedAt": "2026-12-03T00:17:25Z"
+      "task": "L01 desktop contract-expiry paging, Issue #73",
+      "updatedAt": "2026-12-03T00:20:29Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "L04 document failure-path widget tests only; NOT RUN, Issue #65",
-      "updatedAt": "2026-12-03T00:17:25Z"
+      "task": "L01 pagination API written tests only; NOT RUN; Issue #76",
+      "updatedAt": "2026-12-03T00:20:29Z"
     }
   ],
   "items": [
@@ -826,21 +826,21 @@
     {
       "id": "P2-W1-L01-EXPIRY-API",
       "status": "in_progress",
-      "name": "PR #72 company-only bounded expiry pagination merged at 5b1437b; waiting written tests; branch alerts blocked #69",
+      "name": "PR #72 bounded company-only pagination merged; tests written pending, branch-only scope #69",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64"
     },
     {
       "id": "P2-W2-L04-DOCUMENT-ERRORS",
       "status": "code_ready",
-      "name": "PR #71 localized document error handling merged into B008 at 3b0555e; written tests pending, NOT RUN",
+      "name": "PR #71 localized document error handling merged; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/65"
     },
     {
       "id": "P2-W3-L07-PARSER-TESTS",
       "status": "code_ready",
-      "name": "PR #70 parser/preview regression tests merged into B008 at ddafd249; written NOT RUN",
+      "name": "PR #70 parser/preview regression tests merged; written NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/68"
     },
@@ -874,8 +874,8 @@
     },
     {
       "id": "P2-W3-L04-ERROR-TESTS",
-      "status": "in_progress",
-      "name": "Write document permission/conflict/upload/download/save widget tests; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #75 document failure widget tests merged at 3dad380b; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/65"
     },
@@ -885,13 +885,20 @@
       "name": "Read-only backend T01 security/audit inventory; no edits/checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/74"
+    },
+    {
+      "id": "P2-W3-L01-EXPIRY-TESTS",
+      "status": "in_progress",
+      "name": "Write pagination API tests for limit/offset/cursor/error bounds; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76"
     }
   ],
   "blockers": [
     "F03 cross-branch organization-unit transfer behavior and dependent coverage await owner decision in Issue #57.",
-    "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive UI work continues.",
-    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser/preview tests continue.",
-    "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination and desktop paging continue."
+    "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive UI/error work continues.",
+    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser/preview coverage continues.",
+    "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination and UI continue."
   ],
   "events": [
     {
@@ -1277,6 +1284,10 @@
     {
       "at": "2026-12-03T00:17:25Z",
       "message": "دُمجت PR #70 لاختبارات استيراد L07 وPR #71 لمعالجة أخطاء المستندات وPR #72 لصفحات تنبيهات العقود في batch/B008 عند 5b1437b بعد مراجعة ساكنة؛ كل الاختبارات NOT RUN. W2 بدأ واجهة الصفحات، W3 يكتب اختبارات أخطاء المستندات، W1 بدأ جرد T01 الأمني. main/development لم يتغيرا."
+    },
+    {
+      "at": "2026-12-03T00:20:29Z",
+      "message": "دُمج PR #75 لاختبارات أعطال مستندات L04 في batch/B008 عند 3dad380b بعد مراجعة ساكنة؛ الاختبارات NOT RUN. W3 بدأ الآن اختبارات API لترقيم تنبيهات العقود #76، وW2 ينفذ واجهتها #73، وW1 يجرد T01 أمنياً #74. main/development لم يتغيرا."
     }
   ]
 }
