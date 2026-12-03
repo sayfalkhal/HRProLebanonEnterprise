@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:46:15Z",
+  "updatedAt": "2026-12-03T06:52:10Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
   "currentBatch": "batch/B008@3e9e899cacc876dbd58a5c91efcd873097ab3602",
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewed and merged PRs #140 test source and #139 UI into B008@3e9e899; monitor W1 backend and W2/W3 test PRs",
-      "updatedAt": "2026-12-03T06:46:15Z"
+      "task": "Review W1 PR #141; found and froze nullable company-level branch_id contract; arrange W2 UI fix and W2/W3 null-branch test cases",
+      "updatedAt": "2026-12-03T06:52:10Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Migration 100/API implementation on synced B008 base; source review/PR prep; accidental git diff --check once disclosed, no more checks",
-      "updatedAt": "2026-12-03T06:46:15Z"
+      "task": "PR #141 open: backend/migration 100; cursor uses keyed fingerprint; company-level candidate branch_id is nullable; tests NOT RUN",
+      "updatedAt": "2026-12-03T06:52:10Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #139 UI merged to B008; now writing correction panel widget tests on separate file/branch; NOT RUN",
-      "updatedAt": "2026-12-03T06:46:15Z"
+      "task": "PR #142 desktop widget tests active; separate UI follow-up for nullable company-level branch_id; no checks/tests",
+      "updatedAt": "2026-12-03T06:52:10Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Writing F03 correction API/RLS/cursor/replay/privacy/concurrency test source on fresh B008 branch; NOT RUN",
-      "updatedAt": "2026-12-03T06:46:15Z"
+      "task": "Write F03 correction API tests; include nullable company-level branch positive and branch mismatch denial; NOT RUN",
+      "updatedAt": "2026-12-03T06:52:10Z"
     }
   ],
   "items": [
@@ -1214,6 +1214,13 @@
       "name": "Write desktop widget-test source for capability gate, minimal panel, UTF-8 reason, cursor refresh and denials; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/139"
+    },
+    {
+      "id": "P2-W2-F03-ARCHIVED-LINK-NULL-BRANCH-FIX",
+      "status": "in_progress",
+      "name": "Correct UI DTO/labels for eligible company-level candidate with nullable branch_id; source only",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     }
   ],
   "blockers": [
@@ -1853,6 +1860,10 @@
     {
       "at": "2026-12-03T06:46:15Z",
       "message": "W1 disclosed one accidental git diff --check during read-only inspection; it produced no output. No tests/build/analyze/format/setup ran. Disclosure is recorded on #136 comment 7370211272. W1 synced its isolated branch to B008@3e9e899 and confirmed backend-only files. No further command checks are permitted. W2 desktop widget-test source and W3 API-test source remain active."
+    },
+    {
+      "at": "2026-12-03T06:52:10Z",
+      "message": "Static review found company-level employees and units can both have null branch_id while remaining eligible for the approved company-only correction flow. M froze this in #136 comment 7370319262. W1 API already returns nullable branch_id; W2 is fixing the UI DTO/label in a separate code PR and adding a desktop widget case; W3 will test null-branch eligibility and branch mismatch denial. B008 remains 3e9e899, no PR #141 merge yet; development/main unchanged. Tests NOT RUN."
     }
   ]
 }
