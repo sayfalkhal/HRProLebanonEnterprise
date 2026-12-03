@@ -3,6 +3,8 @@ GRANT USAGE ON SCHEMA hr TO hrpro_api;
 GRANT SELECT ON hr.company, hr.membership, hr.permission_grant, hr.app_user,
   hr.user_company_role, hr.company_role, hr.role_permission TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.can_access(uuid,text) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.l07_lock_authz_scope(uuid,uuid[],text),
+  hr.l07_preflight_employee_batch(uuid,uuid,bytea,text,uuid[],uuid[],uuid[]) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.delete_payroll_employee_calculation(uuid,uuid,uuid[]) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.write_company(text,uuid,integer,uuid,jsonb) TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE(revoked_at) ON hr.session TO hrpro_api;

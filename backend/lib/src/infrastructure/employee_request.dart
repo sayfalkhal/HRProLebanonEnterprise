@@ -16,14 +16,22 @@ final class EmployeeRequest {
     '/v1/companies/($directoryUuid)/employees(?:/($directoryUuid)(?:/(status|history|transfer))?)?\$',
     caseSensitive: false,
   );
+  static final _bulkRoute = RegExp(
+    '/v1/companies/($directoryUuid)/employees/bulk\$',
+    caseSensitive: false,
+  );
   static final _employeeNo = RegExp(r'^[A-Z0-9_-]{2,32}$');
 
   Future<bool> handle(HttpRequest request) async {
+    final bulkMatch = _bulkRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
-    if (match == null || match.end != request.uri.path.length) return false;
-    final company = match.group(1)!.toLowerCase();
-    final employee = match.group(2)?.toLowerCase();
-    final action = match.group(3);
+    if ((bulkMatch == null || bulkMatch.end != request.uri.path.length) &&
+        (match == null || match.end != request.uri.path.length)) {
+      return false;
+    }
+    final company = (bulkMatch?.group(1) ?? match!.group(1)!).toLowerCase();
+    final employee = match?.group(2)?.toLowerCase();
+    final action = match?.group(3);
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -31,6 +39,120 @@ final class EmployeeRequest {
       return true;
     }
     try {
+      if (bulkMatch != null) {
+        if (request.method != 'POST') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        try {
+          final payload = await _bulkBody(request);
+          final mode = payload['mode'];
+          if (mode is! String || !{'create', 'update'}.contains(mode)) {
+            throw const FormatException('Invalid bulk mode');
+          }
+          final rawRows = payload['rows'];
+          if (rawRows is! List || rawRows.isEmpty || rawRows.length > 500) {
+            throw const FormatException('Invalid bulk rows');
+          }
+          final allowedEnvelopeKeys = {'mode', 'rows'};
+          if (payload.keys.any((key) => !allowedEnvelopeKeys.contains(key))) {
+            throw const FormatException('Invalid bulk envelope');
+          }
+          const fieldKeys = {
+            'employee_no',
+            'hire_date',
+            'branch_id',
+            'organization_unit_id',
+            'personal',
+            'job_title_id',
+            'job_title_effective_from',
+            'grade_id',
+            'grade_effective_from',
+            'employment_type_id',
+            'employment_type_effective_from',
+          };
+          final seenOperations = <String>{};
+          final seenEmployees = <String>{};
+          final parsedRows = <Map<String, dynamic>>[];
+          for (final rawRow in rawRows) {
+            if (rawRow is! Map<String, dynamic>) {
+              throw const FormatException('Invalid bulk row');
+            }
+            final allowedKeys = {
+              'operation_id',
+              ...fieldKeys,
+              if (mode == 'update') 'employee_id',
+              if (mode == 'update') 'expected_version',
+            };
+            if (rawRow.keys.any((key) => !allowedKeys.contains(key))) {
+              throw const FormatException('Invalid bulk row fields');
+            }
+            final operation = rawRow['operation_id'];
+            if (operation is! String ||
+                !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(operation)) {
+              throw const FormatException('Invalid operation ID');
+            }
+            final normalizedOperation = operation.toLowerCase();
+            if (!seenOperations.add(normalizedOperation)) {
+              throw const FormatException('Duplicate operation ID');
+            }
+            String? employeeId;
+            int? version;
+            if (mode == 'update') {
+              final rawEmployee = rawRow['employee_id'];
+              if (rawEmployee is! String ||
+                  !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(rawEmployee)) {
+                throw const FormatException('Invalid employee ID');
+              }
+              employeeId = rawEmployee.toLowerCase();
+              if (!seenEmployees.add(employeeId)) {
+                throw const FormatException('Duplicate employee target');
+              }
+              final rawVersion = rawRow['expected_version'];
+              if (rawVersion is! int || rawVersion < 1) {
+                throw const FormatException('Invalid expected version');
+              }
+              version = rawVersion;
+            }
+            final fields = await _fields(
+              request,
+              suppliedData: rawRow,
+              requireDestinationBranch: mode == 'update',
+            );
+            if (mode == 'update' && fields.employeeNo == null) {
+              throw const FormatException('Employee number is required');
+            }
+            parsedRows.add({
+              'operation_id': normalizedOperation,
+              if (employeeId != null) 'employee_id': employeeId,
+              if (version != null) 'expected_version': version,
+              'employee_no': fields.employeeNo,
+              'hire_date': fields.hireDate,
+              'branch_id': fields.branch,
+              'organization_unit_id': fields.organizationUnit,
+              'personal': fields.personal,
+              'job_title_id': fields.jobTitle,
+              'job_title_effective_from': fields.jobTitleEffectiveFrom,
+              'grade_id': fields.grade,
+              'grade_effective_from': fields.gradeEffectiveFrom,
+              'employment_type_id': fields.employmentType,
+              'employment_type_effective_from':
+                  fields.employmentTypeEffectiveFrom,
+            });
+          }
+          final results = await employees.bulk(
+            actor: actor,
+            company: company,
+            sessionDigest: store.sessionDigestForToken(token!),
+            mode: mode,
+            rows: parsedRows,
+          );
+          jsonReply(request.response, 200, {'results': results});
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+        }
+        return true;
+      }
       if (request.method == 'GET' && employee == null) {
         final result = await employees.list(actor, company);
         jsonReply(request.response, 200, {
@@ -230,8 +352,9 @@ final class EmployeeRequest {
     HttpRequest request, {
     bool requireSourceBranch = false,
     bool requireDestinationBranch = false,
+    Map<String, dynamic>? suppliedData,
   }) async {
-    final data = await _body(request);
+    final data = suppliedData ?? await _body(request);
     if (requireSourceBranch && !data.containsKey('source_branch_id')) {
       throw const FormatException('Expected source branch is required');
     }
@@ -706,6 +829,24 @@ final class EmployeeRequest {
       throw const FormatException('Invalid emergency contact');
     }
     return {'name': name, 'relationship': relationship, 'phone': phone};
+  }
+
+  Future<Map<String, dynamic>> _bulkBody(HttpRequest request) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('JSON is required');
+    }
+    final bytes = <int>[];
+    await for (final chunk in request) {
+      if (bytes.length + chunk.length > 8 * 1024 * 1024) {
+        throw const FormatException('Payload too large');
+      }
+      bytes.addAll(chunk);
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid object');
+    }
+    return decoded;
   }
 
   Future<Map<String, dynamic>> _body(HttpRequest request) async {
