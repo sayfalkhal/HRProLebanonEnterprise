@@ -514,4 +514,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get employeeDocumentFileOpenFailed =>
       'Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès.';
+
+  @override
+  String get contractExpiryUpcoming => 'Contrats arrivant prochainement à échéance';
+
+  @override
+  String get contractExpiryLoadMore => 'Charger la suite';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'Impossible de charger les alertes d’expiration des contrats. Actualisez ou réessayez de charger la suite.';
 }

@@ -504,4 +504,14 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get employeeDocumentFileOpenFailed =>
       'تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه.';
+
+  @override
+  String get contractExpiryUpcoming => 'العقود القادمة على الانتهاء';
+
+  @override
+  String get contractExpiryLoadMore => 'تحميل المزيد';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً.';
 }

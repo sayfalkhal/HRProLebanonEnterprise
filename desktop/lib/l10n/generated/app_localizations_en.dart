@@ -505,4 +505,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get employeeDocumentFileOpenFailed =>
       'Could not read the selected file. Choose it again or check file access.';
+
+  @override
+  String get contractExpiryUpcoming => 'Upcoming contract expiries';
+
+  @override
+  String get contractExpiryLoadMore => 'Load more';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'Could not load contract expiry alerts. Refresh or try loading more again.';
 }

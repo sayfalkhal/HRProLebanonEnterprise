@@ -149,5 +149,8 @@
   "employeeDocumentArchiveConflict": "Le document a changé et n’a pas été archivé. Il reste dans la liste ; actualisez avant de réessayer.",
   "employeeDocumentArchiveDenied": "Vous n’avez pas le droit d’archiver ce document. Il reste dans la liste.",
   "employeeDocumentInvalidUpload": "Ce fichier ne peut pas être téléversé. Choisissez un PDF, JPG ou PNG valide de 10 Mo maximum.",
-  "employeeDocumentFileOpenFailed": "Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès."
+  "employeeDocumentFileOpenFailed": "Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès.",
+  "contractExpiryUpcoming": "Contrats arrivant prochainement à échéance",
+  "contractExpiryLoadMore": "Charger la suite",
+  "contractExpiryLoadFailed": "Impossible de charger les alertes d’expiration des contrats. Actualisez ou réessayez de charger la suite."
 }

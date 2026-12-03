@@ -2019,12 +2019,18 @@ class HostClient {
 
   Future<Map<String, dynamic>> employeeContractExpiries(
     String token,
-    String company,
-  ) async {
+    String company, {
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    if (limit < 1 || limit > 500 || offset < 0 || offset > 100000) {
+      throw ArgumentError('Contract expiry pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/contract-expiries',
       token: token,
+      queryParameters: {'limit': '$limit', 'offset': '$offset'},
     );
     return Map<String, dynamic>.from(body);
   }

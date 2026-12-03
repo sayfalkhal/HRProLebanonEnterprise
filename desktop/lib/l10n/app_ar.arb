@@ -149,5 +149,8 @@
   "employeeDocumentArchiveConflict": "تغيّرت الوثيقة ولم تُؤرشف. ستبقى في القائمة؛ حدّثها قبل المحاولة مجدداً.",
   "employeeDocumentArchiveDenied": "ليس لديك صلاحية لأرشفة هذه الوثيقة. ستبقى في القائمة.",
   "employeeDocumentInvalidUpload": "لا يمكن رفع هذا الملف. اختر PDF أو JPG أو PNG صالحاً بحجم لا يتجاوز 10 MB.",
-  "employeeDocumentFileOpenFailed": "تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه."
+  "employeeDocumentFileOpenFailed": "تعذّرت قراءة الملف المحدد. اختره مجدداً أو تحقّق من صلاحية الوصول إليه.",
+  "contractExpiryUpcoming": "العقود القادمة على الانتهاء",
+  "contractExpiryLoadMore": "تحميل المزيد",
+  "contractExpiryLoadFailed": "تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً."
 }
