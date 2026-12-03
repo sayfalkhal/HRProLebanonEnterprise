@@ -904,7 +904,19 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     if (!_eventCanManage(event) || _working) return;
     final value = await showDialog<_CorrectionValue>(
       context: context,
-      builder: (_) => _AttendanceCorrectionDialog(event: event),
+      builder: (_) => _AttendanceCorrectionDialog(
+        event: event,
+        directionLabels: {
+          for (final direction in [
+            'in',
+            'out',
+            'break_start',
+            'break_end',
+            'unknown',
+          ])
+            direction: _directionLabel(direction),
+        },
+      ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -941,7 +953,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+        ).showSnackBar(SnackBar(content: Text(_correctionErrorText(error))));
       }
     } finally {
       if (mounted) setState(() => _working = false);
@@ -1055,7 +1067,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+        ).showSnackBar(SnackBar(content: Text(_correctionErrorText(error))));
       }
     } finally {
       if (mounted) setState(() => _working = false);
@@ -2801,6 +2813,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           'Impossible d’enregistrer les mouvements.',
         );
 
+  String _correctionErrorText(Object error) =>
+      error is HostError && error.reason == ApiFailure.conflict
+      ? _attendanceText(
+          context,
+          'تعارض طلب الحضور مع السجلات الحالية. حدّث البيانات وراجع الطلب قبل إعادة المحاولة؛ الحركة الأصلية لم تتغير.',
+          'The attendance request conflicts with current records. Refresh and review the request before retrying; the original movement is unchanged.',
+          'La demande de présence est en conflit avec les dossiers actuels. Actualisez et vérifiez la demande avant de réessayer ; le mouvement original reste inchangé.',
+        )
+      : _errorText(error);
+
   String _deviceConnectionStatusLabel(String? status) => switch (status) {
     'not_configured' => _attendanceText(
       context,
@@ -4456,6 +4478,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                               if (index > 0) const Divider(height: 1),
                               _AttendanceCorrectionTile(
                                 correction: _corrections[index],
+                                directionLabel: _directionLabel,
                                 statusLabel: _correctionStatusLabel(
                                   _corrections[index]['status'] as String,
                                 ),
@@ -4986,6 +5009,7 @@ class _AttendanceEventTile extends StatelessWidget {
 class _AttendanceCorrectionTile extends StatelessWidget {
   const _AttendanceCorrectionTile({
     required this.correction,
+    required this.directionLabel,
     required this.statusLabel,
     required this.approveLabel,
     required this.rejectLabel,
@@ -4995,7 +5019,8 @@ class _AttendanceCorrectionTile extends StatelessWidget {
   });
   final Map<String, dynamic> correction;
   final String statusLabel, approveLabel, rejectLabel, unknownEmployee;
-  final VoidCallback onApprove, onReject;
+  final String Function(String) directionLabel;
+  final VoidCallback? onApprove, onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -5003,26 +5028,29 @@ class _AttendanceCorrectionTile extends StatelessWidget {
     final from = DateTime.parse(correction['previous_at'] as String).toLocal();
     final to = DateTime.parse(correction['proposed_at'] as String).toLocal();
     final changed =
-        '${_dateOnly(from)} ${TimeOfDay.fromDateTime(from).format(context)} ${correction['previous_direction']} '
-        '→ ${_dateOnly(to)} ${TimeOfDay.fromDateTime(to).format(context)} ${correction['proposed_direction']}';
+        '${_dateOnly(from)} ${TimeOfDay.fromDateTime(from).format(context)} ${directionLabel(correction['previous_direction'] as String)} '
+        '→ ${_dateOnly(to)} ${TimeOfDay.fromDateTime(to).format(context)} ${directionLabel(correction['proposed_direction'] as String)}';
     return ListTile(
       leading: const CircleAvatar(child: Icon(Icons.edit_note_outlined)),
       title: Text('$employee · $statusLabel'),
       subtitle: Text('$changed\n${correction['reason']}'),
       isThreeLine: true,
-      trailing: correction['can_decide'] == true
+      trailing: correction['can_decide'] == true &&
+              (onApprove != null || onReject != null)
           ? Wrap(
               children: [
-                IconButton(
-                  tooltip: approveLabel,
-                  onPressed: onApprove,
-                  icon: const Icon(Icons.check_circle_outline),
-                ),
-                IconButton(
-                  tooltip: rejectLabel,
-                  onPressed: onReject,
-                  icon: const Icon(Icons.cancel_outlined),
-                ),
+                if (onApprove != null)
+                  IconButton(
+                    tooltip: approveLabel,
+                    onPressed: onApprove,
+                    icon: const Icon(Icons.check_circle_outline),
+                  ),
+                if (onReject != null)
+                  IconButton(
+                    tooltip: rejectLabel,
+                    onPressed: onReject,
+                    icon: const Icon(Icons.cancel_outlined),
+                  ),
               ],
             )
           : Chip(label: Text(statusLabel)),
@@ -5122,8 +5150,12 @@ class _CorrectionValue {
 }
 
 class _AttendanceCorrectionDialog extends StatefulWidget {
-  const _AttendanceCorrectionDialog({required this.event});
+  const _AttendanceCorrectionDialog({
+    required this.event,
+    required this.directionLabels,
+  });
   final Map<String, dynamic> event;
+  final Map<String, String> directionLabels;
   @override
   State<_AttendanceCorrectionDialog> createState() =>
       _AttendanceCorrectionDialogState();
@@ -5183,6 +5215,7 @@ class _AttendanceCorrectionDialogState
             ),
             const SizedBox(height: 12),
             TextField(
+              key: const ValueKey('attendance-correction-timestamp'),
               controller: _at,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -5196,6 +5229,7 @@ class _AttendanceCorrectionDialogState
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              key: const ValueKey('attendance-correction-direction'),
               initialValue: _direction,
               decoration: InputDecoration(
                 labelText: _attendanceText(
@@ -5213,13 +5247,17 @@ class _AttendanceCorrectionDialogState
                   'break_end',
                   'unknown',
                 ])
-                  DropdownMenuItem(value: key, child: Text(key)),
+                  DropdownMenuItem(
+                    value: key,
+                    child: Text(widget.directionLabels[key] ?? key),
+                  ),
               ],
               onChanged: (value) =>
                   setState(() => _direction = value ?? 'unknown'),
             ),
             const SizedBox(height: 12),
             TextField(
+              key: const ValueKey('attendance-correction-reason'),
               controller: _reason,
               onChanged: (_) => setState(() {}),
               maxLength: 1000,
@@ -5242,6 +5280,7 @@ class _AttendanceCorrectionDialogState
           child: Text(_attendanceText(context, 'إلغاء', 'Cancel', 'Annuler')),
         ),
         FilledButton(
+          key: const ValueKey('attendance-correction-submit'),
           onPressed: timestampValid && _reason.text.trim().isNotEmpty
               ? () => Navigator.pop(
                   context,
