@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:39:04Z",
+  "updatedAt": "2026-12-03T05:44:56Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging and written API tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. F03 backend/UI/tests are in parallel implementation; archived-link subcase awaits #130.",
-  "next": "W1 implements migration 099 and the company-only authorized subtree API; W3 writes the approved API/transaction coverage; W2 PR #131 passed static review and waits for backend/tests before integration. Moves with archived employee current links remain blocked only in #130; legal retention remains in #103. No tests/build/analyze/format/check/test setup.",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. Current integration base: batch/B008@8364565. Code readiness 8/66 (12.1%); functional acceptance 0/66; test gate locked. F03 backend and test implementation are active; W2 PR #131 awaits their integration. Archived employee-link subcase awaits owner decision #130.",
+  "next": "W1 implements migration 099 and the company-only authorized subtree API; W3 writes the approved API/transaction coverage; W2 PR #131 passed static review and waits for backend/tests before integration. Moves with archived employee current links remain blocked only under #130; legal retention remains tracked in #103. No tests/build/analyze/format/check/test setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #100 implementation, W3 test PR, and integrate with W2 PR #131; track #130/#103; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:39:04Z"
+      "task": "Resume checkpoint: check latest main/decisions, review W1/W3 handoffs, integrate F03 dependencies; track #130/#103; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:44:56Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved F03 backend/migration 099 on assigned files; company-only organization.manage; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:39:04Z"
+      "task": "Implement approved F03 backend and migration 099 on task/B008-W1-F03-subtree-move from B008@8364565; authorized files only; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:44:56Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "waiting",
       "task": "F03 desktop PR #131 passed static review; hold merge until W1 backend and W3 tests are reviewed into B008; no branch-only writes",
-      "updatedAt": "2026-12-03T05:39:04Z"
+      "updatedAt": "2026-12-03T05:44:56Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write approved F03 API/transaction tests in backend/test/api_integration_test.dart only; NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:39:04Z"
+      "task": "Write approved F03 API/transaction tests on separate task branch, backend/test/api_integration_test.dart only; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:44:56Z"
     }
   ],
   "items": [
@@ -1134,14 +1134,14 @@
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
       "status": "in_progress",
-      "name": "Implement migration 099 and approved atomic F03 subtree API; no tests run",
+      "name": "W1 confirmed implementation started from assigned B008 base; migration 099 and atomic API; checks NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
       "status": "in_progress",
-      "name": "Write API/transaction positive, negative, concurrency and isolation coverage; NOT RUN",
+      "name": "W3 implementing approved API/transaction coverage in assigned test file; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     }
@@ -1710,6 +1710,10 @@
     {
       "at": "2026-12-03T05:39:04Z",
       "message": "اعتمد المدير تصميم W1 المعدل في #100: حفظ حد canonicalInput (64 KiB) عبر SHA-256 حتمي لخريطة الإصدارات، مع إبقاء 1 MiB/10,000، وصلاحية كتابة الشركة فقط. سُمح لـW1 بالتنفيذ على ملفات backend وmigration 099، ولـW3 بكتابة اختبارات API، وW2 PR #131 اجتاز المراجعة الساكنة لكن دمجه ينتظر الطرفين. أُغلقت جردات T01 المكتملة #74/#79 وتسليماتها #80/#83/#85؛ الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T05:44:56Z",
+      "message": "استؤنف العمل بعد مراجعة main@a363987 وتعليقات #100 و#130؛ لم يصل رد مالك جديد على #130. أكد W1 بدء التنفيذ من batch/B008@8364565 على الملفات الثلاثة المعتمدة، وW3 يواصل كتابة تغطية F03 المنفصلة. W2 PR #131 ما زال مجتازاً للمراجعة الساكنة ومؤجلاً حتى مراجعة دمج backend والاختبارات المكتوبة. لا اختبارات أو build/analyze/check/setup؛ بوابة الاختبار مقفلة. نسب التسليم 8/66 (12.1%) والاعتماد الوظيفي 0/66."
     }
   ]
 }
