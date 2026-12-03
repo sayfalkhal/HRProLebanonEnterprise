@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:25:39Z",
+  "updatedAt": "2026-12-03T06:32:10Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
+  "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
   "currentBatch": "batch/B008@3f3c548e41dd061ff6f80760becdd0f82828e3e0",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. Reviewed B008 is integrated into development@e8d0a15; main remains a363987. Code readiness 8/66 (12.1%), functional acceptance 0/66; F03 correction #136 remains separate, and the test gate is locked.",
-  "next": "M resolves the reviewed #136 permission/RLS/branch-history constraints and publishes the final correction contract; W1/W2 then implement on fresh non-overlapping branches, W3 writes tests on #137. W3’s F06 tests proceed independently. No tests/build/analyze/format/check/setup.",
+  "summary": "Owner-approved F03 correction contract is frozen in #136. W1 backend/DB and W2 desktop implementation are active on isolated branches; W3 continues F06 regression-test source #137. B008 is integrated in development@e8d0a15; main remains a363987. Code readiness stays 8/66 (12.1%), functional acceptance 0/66; all tests NOT RUN and the test gate remains locked.",
+  "next": "Review W1/W2 PRs statically, then assign W3 correction test source after #137 hands off api_integration_test.dart. Integrate reviewed work into B008 and development only; keep main unchanged. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged B008 into development@e8d0a15; refine #136 contract against W1/W3 review; track W3 #137 and owner #103/#130",
-      "updatedAt": "2026-12-03T06:25:39Z"
+      "task": "Frozen #136 contract comment 7369932171; monitor isolated W1/W2 implementation and W3 #137; static review and integration only",
+      "updatedAt": "2026-12-03T06:32:10Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only backend/DB review delivered on #136; M resolving identified role/RLS/history/locking constraints",
-      "updatedAt": "2026-12-03T06:25:39Z"
+      "task": "Implement #136 backend/API/migration 100, company permissions/role guard, cursor and atomic correction on isolated branch",
+      "updatedAt": "2026-12-03T06:32:10Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "UI inventory/copy proposal delivered on #136; implementation waits for finalized contract; no overlapping edits",
-      "updatedAt": "2026-12-03T06:25:39Z"
+      "status": "active",
+      "task": "Implement #136 minimal capability-gated desktop panel/client/dialog and AR/EN/FR copy on isolated branch",
+      "updatedAt": "2026-12-03T06:32:10Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F06 regression tests #137 on B008@2f975da; F03 tests integrated to development, NOT RUN",
-      "updatedAt": "2026-12-03T06:25:39Z"
+      "task": "Write F06 regression tests #137 on separate branch; NOT RUN; correction test file waits for #137 handoff",
+      "updatedAt": "2026-12-03T06:32:10Z"
     }
   ],
   "items": [
@@ -1127,7 +1127,7 @@
     {
       "id": "P2-F03-ARCHIVED-EMPLOYEE-LINK",
       "status": "in_progress",
-      "name": "Owner approved; M/W1/W2/W3 defining separate company-only correction list/API/UI/test contract in #136; no automatic unlink",
+      "name": "Owner approved; final API/DB/UI contract frozen in #136; W1/W2 implementing in parallel, W3 correction tests queued after #137 file handoff; no automatic unlink",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/130"
     },
@@ -1162,7 +1162,7 @@
     {
       "id": "P2-W1-F03-ARCHIVED-LINK-CONTRACT-REVIEW",
       "status": "done",
-      "name": "W1 backend/DB risks delivered on #136; M revising contract before implementation",
+      "name": "W1 backend/DB contract risks resolved in M final contract #136 comment 7369932171",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     },
@@ -1186,13 +1186,26 @@
       "name": "Write synthetic tests for branch-scoped status/archive, permission boundaries, replay, no-disclosure and history; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/137"
+    },
+    {
+      "id": "P2-W1-F03-ARCHIVED-LINK-IMPLEMENTATION",
+      "status": "in_progress",
+      "name": "Implement migration 100, company authorization, minimal list/capability and atomic archived-link correction; tests NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
+    },
+    {
+      "id": "P2-W2-F03-ARCHIVED-LINK-UI",
+      "status": "in_progress",
+      "name": "Implement capability-gated minimal archived-link panel, correction confirmation/reason flow and AR/EN/FR localization; tests/generation NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "PR #134 awaits manager review of migration 099’s narrow SECURITY DEFINER update for archived descendants under unchanged RLS; PR #132 awaits review of its test-local cleanup fix.",
-    "Owner-approved F03 archived-link correction remains in separate contract/implementation #136; subtree move still blocks any extant employee link and never unlinks automatically.",
-    "F03 archived-link correction #136 needs M contract revision after W1/W3 static review: branch-role exclusion, archived branch placement guard, private correction reason in audit/history, and auth/lock ordering."
+    "W3 correction test implementation depends on handoff of backend/test/api_integration_test.dart from active #137; W3 continues #137 meanwhile. No worker is waiting idle.",
+    "Owner-approved F03 archived-link correction #136 is in progress; subtree moves still block any extant employee link and never unlink automatically."
   ],
   "events": [
     {
@@ -1802,6 +1815,10 @@
     {
       "at": "2026-12-03T06:25:39Z",
       "message": "دمج المدير PR #138 إلى development عند e8d0a15bdc600d71b1ffa22f13ceb0b9a75ba2e5 بعد التحقق من B008 سلفاً مباشراً؛ main بقي a363987. 76 ملفاً من الدفعات المراجعة دخلت development بوسم code-ready/NOT RUN؛ اختبارات NOT RUN ولا اعتماد وظيفي. سلّم W1 وW2 وW3 مراجعات #136؛ رصد W1 قيوداً في حجب دور الفرع، archived branch placement، حفظ سبب التصحيح في audit/history، وترتيب التفويض/الأقفال. يراجع M العقد قبل التنفيذ. W3 مستمر في #137 المستقل."
+    },
+    {
+      "at": "2026-12-03T06:32:10Z",
+      "message": "M froze the owner-approved #130 correction details in #136 comment 7369932171, resolving W1/W3 contract review. W1 backend/migration 100 and W2 desktop implementation now run in isolated worktrees with disjoint file ownership; W3 continues F06 test-source #137 and will receive the correction-test file only after handoff. Current refs verified via GitHub API: main a363987, B008 3f3c548, development e8d0a15. Code readiness remains 8/66 (12.1%), functional acceptance 0/66; tests NOT RUN, gate locked. No checks/build/analyze/setup."
     }
   ]
 }
