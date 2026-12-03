@@ -81,6 +81,11 @@ final class Branches {
     operation: operation,
     permission: 'branch.manage',
     canonicalInput: jsonEncode(['create_branch', fields]),
+    authorizationGate: AuthorizationGate(
+      company: company,
+      actorIds: [actor],
+      mode: AuthorizationGateMode.exclusive,
+    ),
     mutate: (tx) async {
       final rows = await tx.execute(
         Sql.named('''
@@ -117,6 +122,11 @@ final class Branches {
     operation: operation,
     permission: 'branch.manage',
     canonicalInput: jsonEncode(['change_branch', branch, version, fields]),
+    authorizationGate: AuthorizationGate(
+      company: company,
+      actorIds: [actor],
+      mode: AuthorizationGateMode.exclusive,
+    ),
     mutate: (tx) async {
       final key = {'id': branch, 'company': company, 'version': version};
       const condition = '''

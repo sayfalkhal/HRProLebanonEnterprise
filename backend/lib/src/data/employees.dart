@@ -299,6 +299,8 @@ final class Employees {
     String? gradeEffectiveFrom,
     String? employmentType,
     String? employmentTypeEffectiveFrom,
+    Session? withinTransaction,
+    void Function()? onReplay,
   }) {
     final personalDigest = cipher.fingerprint(jsonEncode(personal));
     final canonical = jsonEncode([
@@ -323,6 +325,8 @@ final class Employees {
       canonicalInput: canonical,
       scopeBranches: branch == null ? null : [branch],
       scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      withinTransaction: withinTransaction,
+      onReplay: onReplay,
       mutate: (tx) async {
         final privateAllowed = await tx.execute(
           Sql.named('''
@@ -483,6 +487,8 @@ final class Employees {
     String? gradeEffectiveFrom,
     String? employmentType,
     String? employmentTypeEffectiveFrom,
+    Session? withinTransaction,
+    void Function()? onReplay,
   }) {
     final canonical = jsonEncode([
       'employee.update',
@@ -511,6 +517,8 @@ final class Employees {
           ? null
           : [expectedSourceBranch, branch],
       scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      withinTransaction: withinTransaction,
+      onReplay: onReplay,
       mutate: (tx) async {
         final previousRows = await tx.execute(
           Sql.named('''
@@ -791,6 +799,348 @@ final class Employees {
         return record;
       },
     );
+  }
+
+  Future<List<Map<String, dynamic>>> bulk({
+    required String actor,
+    required String company,
+    required List<int> sessionDigest,
+    required String mode,
+    required List<Map<String, dynamic>> rows,
+  }) => pool.runTx((tx) async {
+    await tx.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    await _actor(tx, actor);
+    final targets = <String?>[
+      for (final row in rows)
+        mode == 'update' ? row['employee_id'] as String : null,
+    ];
+    final destinations = <String?>[
+      for (final row in rows) row['branch_id'] as String?,
+    ];
+    final units = <String?>[
+      for (final row in rows) row['organization_unit_id'] as String?,
+    ];
+    final preflight = await tx.execute(
+      Sql.named('''
+        SELECT hr.l07_preflight_employee_batch(
+          CAST(@company AS uuid),CAST(@actor AS uuid),@session_digest,@mode,
+          CAST(@targets AS uuid[]),CAST(@branches AS uuid[]),CAST(@units AS uuid[]))
+      '''),
+      parameters: {
+        'company': company,
+        'actor': actor,
+        'session_digest': sessionDigest,
+        'mode': mode,
+        'targets': targets,
+        'branches': destinations,
+        'units': units,
+      },
+    );
+    if (preflight.single[0] != true) throw const OperationDenied();
+
+    final sourceBranches = <String?>[for (var i = 0; i < rows.length; i++) null];
+    if (mode == 'update') {
+      final employeeIds = targets.cast<String>();
+      final current = await tx.execute(
+        Sql.named('''
+          SELECT id::text,branch_id::text FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid) AND id=ANY(CAST(@employees AS uuid[]))
+          ORDER BY id
+        '''),
+        parameters: {'company': company, 'employees': employeeIds},
+      );
+      if (current.length != rows.length) throw const OperationDenied();
+      final byId = <String, String?>{
+        for (final row in current) row[0] as String: row[1] as String?,
+      };
+      for (var i = 0; i < rows.length; i++) {
+        final source = byId[employeeIds[i]];
+        if (!byId.containsKey(employeeIds[i])) throw const OperationDenied();
+        sourceBranches[i] = source;
+      }
+    }
+
+    final permissions = ['employee.manage', 'employee.read_sensitive'];
+    final canonicals = <String>[];
+    final receiptScopes = <List<String>?>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final personalDigest = cipher.fingerprint(
+        jsonEncode(row['personal'] as Map<String, dynamic>),
+      );
+      if (mode == 'create') {
+        canonicals.add(jsonEncode([
+          'employee.create',
+          row['employee_no'],
+          row['hire_date'],
+          row['branch_id'],
+          row['organization_unit_id'],
+          personalDigest,
+          row['job_title_id'],
+          row['job_title_effective_from'],
+          row['grade_id'],
+          row['grade_effective_from'],
+          row['employment_type_id'],
+          row['employment_type_effective_from'],
+        ]));
+        final branch = row['branch_id'] as String?;
+        receiptScopes.add(branch == null ? null : [branch]);
+      } else {
+        final source = sourceBranches[i];
+        final destination = row['branch_id'] as String?;
+        canonicals.add(jsonEncode([
+          'employee.update',
+          row['employee_id'],
+          row['expected_version'],
+          row['employee_no'],
+          row['hire_date'],
+          source,
+          destination,
+          row['organization_unit_id'],
+          personalDigest,
+          row['job_title_id'],
+          row['job_title_effective_from'],
+          row['grade_id'],
+          row['grade_effective_from'],
+          row['employment_type_id'],
+          row['employment_type_effective_from'],
+        ]));
+        receiptScopes.add(
+          source == null || destination == null ? null : [source, destination],
+        );
+      }
+    }
+    if (canonicals.any((value) => utf8.encode(value).length > 65536)) {
+      throw const FormatException('Bulk row exceeds the operation limit');
+    }
+
+    // Inspect every visible row receipt before opening any write savepoint.
+    final previouslyRecorded = <Map<String, dynamic>?>[];
+    for (var i = 0; i < rows.length; i++) {
+      previouslyRecorded.add(
+        await operations.readOutcomeInTransaction(
+          transaction: tx,
+          actor: actor,
+          company: company,
+          operation: rows[i]['operation_id'] as String,
+          permission: 'employee.manage',
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+        ),
+      );
+    }
+
+    final results = <Map<String, dynamic>>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final previous = previouslyRecorded[i];
+      if (previous != null) {
+        results.add(_bulkReplayResult(i, previous));
+        continue;
+      }
+
+      final savepoint = 'l07_row_$i';
+      await tx.execute('SAVEPOINT $savepoint');
+      var replayedConcurrently = false;
+      try {
+        final Map<String, dynamic> record;
+        if (mode == 'create') {
+          record = await create(
+            actor: actor,
+            company: company,
+            operation: row['operation_id'] as String,
+            employeeNo: row['employee_no'] as String?,
+            hireDate: row['hire_date'] as String,
+            branch: row['branch_id'] as String?,
+            organizationUnit: row['organization_unit_id'] as String?,
+            personal: row['personal'] as Map<String, dynamic>,
+            jobTitle: row['job_title_id'] as String?,
+            jobTitleEffectiveFrom: row['job_title_effective_from'] as String?,
+            grade: row['grade_id'] as String?,
+            gradeEffectiveFrom: row['grade_effective_from'] as String?,
+            employmentType: row['employment_type_id'] as String?,
+            employmentTypeEffectiveFrom:
+                row['employment_type_effective_from'] as String?,
+            withinTransaction: tx,
+            onReplay: () => replayedConcurrently = true,
+          );
+        } else {
+          record = await update(
+            actor: actor,
+            company: company,
+            employee: row['employee_id'] as String,
+            operation: row['operation_id'] as String,
+            version: row['expected_version'] as int,
+            employeeNo: row['employee_no'] as String,
+            hireDate: row['hire_date'] as String,
+            expectedSourceBranch: sourceBranches[i],
+            branch: row['branch_id'] as String?,
+            organizationUnit: row['organization_unit_id'] as String?,
+            personal: row['personal'] as Map<String, dynamic>,
+            jobTitle: row['job_title_id'] as String?,
+            jobTitleEffectiveFrom: row['job_title_effective_from'] as String?,
+            grade: row['grade_id'] as String?,
+            gradeEffectiveFrom: row['grade_effective_from'] as String?,
+            employmentType: row['employment_type_id'] as String?,
+            employmentTypeEffectiveFrom:
+                row['employment_type_effective_from'] as String?,
+            withinTransaction: tx,
+            onReplay: () => replayedConcurrently = true,
+          );
+        }
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        if (_isStoredBulkFailure(record)) {
+          results.add(_bulkReplayResult(i, record));
+        } else {
+          results.add({
+            'row_index': i,
+            'status': replayedConcurrently
+                ? 'replayed'
+                : (mode == 'create' ? 'created' : 'updated'),
+            'employee_id': record['id'],
+          });
+        }
+      } on OperationDenied {
+        rethrow;
+      } on OperationConflict catch (error) {
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        // A mismatched receipt is a whole-request conflict; row-version conflicts
+        // are partial outcomes only after the full authorization preflight.
+        final nowRecorded = await operations.readOutcomeInTransaction(
+          transaction: tx,
+          actor: actor,
+          company: company,
+          operation: row['operation_id'] as String,
+          permission: 'employee.manage',
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+        );
+        if (nowRecorded != null) throw error;
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: 'conflict',
+          error: 'employee_conflict',
+        ));
+      } on FormatException {
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: 'invalid',
+          error: 'invalid_employee',
+        ));
+      } on ServerException catch (error) {
+        final classified = _classifyBulkFailure(error);
+        if (classified == null) rethrow;
+        await tx.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        await tx.execute('RELEASE SAVEPOINT $savepoint');
+        results.add(await _recordBulkFailure(
+          tx,
+          actor: actor,
+          company: company,
+          rowIndex: i,
+          operation: row['operation_id'] as String,
+          canonicalInput: canonicals[i],
+          scopeBranches: receiptScopes[i],
+          scopePermissions: permissions,
+          outcome: classified.$1,
+          error: classified.$2,
+        ));
+      }
+    }
+    final sessionStillValid = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+          SELECT 1 FROM hr.session
+          WHERE token_digest=@session_digest AND user_id=CAST(@actor AS uuid)
+            AND revoked_at IS NULL AND expires_at>clock_timestamp()
+        )
+      '''),
+      parameters: {'session_digest': sessionDigest, 'actor': actor},
+    );
+    if (sessionStillValid.single[0] != true) throw const OperationDenied();
+    return results;
+  });
+
+  Map<String, dynamic> _bulkReplayResult(
+    int index,
+    Map<String, dynamic> stored,
+  ) {
+    if (_isStoredBulkFailure(stored)) {
+      return {
+        'row_index': index,
+        'status': 'replayed',
+        'outcome': stored['_l07_outcome'],
+        'error': stored['error'],
+      };
+    }
+    return {
+      'row_index': index,
+      'status': 'replayed',
+      'employee_id': stored['id'],
+    };
+  }
+
+  bool _isStoredBulkFailure(Map<String, dynamic> response) =>
+      response['_l07_outcome'] == 'invalid' ||
+      response['_l07_outcome'] == 'conflict';
+
+  Future<Map<String, dynamic>> _recordBulkFailure(
+    Session tx, {
+    required String actor,
+    required String company,
+    required int rowIndex,
+    required String operation,
+    required String canonicalInput,
+    required List<String>? scopeBranches,
+    required List<String> scopePermissions,
+    required String outcome,
+    required String error,
+  }) async {
+    final stored = await operations.storeOutcomeInTransaction(
+      transaction: tx,
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      canonicalInput: canonicalInput,
+      scopeBranches: scopeBranches,
+      scopePermissions: scopePermissions,
+      response: {'_l07_outcome': outcome, 'error': error},
+    );
+    return stored.replayed
+        ? _bulkReplayResult(rowIndex, stored.result)
+        : {
+            'row_index': rowIndex,
+            'status': outcome,
+            'error': error,
+          };
+  }
+
+  (String, String)? _classifyBulkFailure(ServerException error) {
+    return switch (error.code) {
+      '23505' || 'P0409' => ('conflict', 'employee_conflict'),
+      '23514' || '22023' || '22P02' || '22007' =>
+        ('invalid', 'invalid_employee'),
+      _ => null,
+    };
   }
 
   Future<Map<String, dynamic>> transfer({

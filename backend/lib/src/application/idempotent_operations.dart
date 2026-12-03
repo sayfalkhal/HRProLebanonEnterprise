@@ -12,6 +12,20 @@ final class OperationDenied implements Exception {
   const OperationDenied();
 }
 
+enum AuthorizationGateMode { shared, exclusive }
+
+final class AuthorizationGate {
+  const AuthorizationGate({
+    required this.company,
+    required this.actorIds,
+    required this.mode,
+  });
+
+  final String? company;
+  final List<String> actorIds;
+  final AuthorizationGateMode mode;
+}
+
 /// Runs a company mutation and records its response in the same transaction.
 ///
 /// The route must authorize the action again for each attempt. Only a successful
@@ -33,6 +47,9 @@ final class IdempotentOperations {
     List<String>? scopePermissions,
     Future<List<String>?> Function(Session transaction)? resolveScopeBranches,
     bool requireActiveBranches = false,
+    AuthorizationGate? authorizationGate,
+    Session? withinTransaction,
+    void Function()? onReplay,
     required Future<Map<String, dynamic>> Function(Session transaction) mutate,
   }) async {
     if (utf8.encode(canonicalInput).length > 65536) {
@@ -72,11 +89,16 @@ final class IdempotentOperations {
             normalizedPermissions == null)) {
       throw ArgumentError('Resolved operation scope is invalid.');
     }
-    return pool.runTx((transaction) async {
+    Future<Map<String, dynamic>> applyToTransaction(
+      Session transaction,
+    ) async {
       await transaction.execute(
         Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
         parameters: {'actor': actor},
       );
+      if (authorizationGate != null) {
+        await acquireAuthorizationGate(transaction, authorizationGate);
+      }
       await transaction.execute(
         Sql.named("SELECT set_config('hr.operation_id',@operation,true)"),
         parameters: {'operation': operation},
@@ -213,6 +235,7 @@ final class IdempotentOperations {
             previous.single[0] == null) {
           throw const OperationConflict();
         }
+        onReplay?.call();
         return jsonDecode(previous.single[0] as String) as Map<String, dynamic>;
       }
 
@@ -230,6 +253,189 @@ final class IdempotentOperations {
         parameters: {...key, 'response': encoded},
       );
       return response;
-    });
+    }
+
+    if (withinTransaction != null) {
+      return applyToTransaction(withinTransaction);
+    }
+    return pool.runTx(applyToTransaction);
   }
+
+  static Future<void> acquireAuthorizationGate(
+    Session transaction,
+    AuthorizationGate gate,
+  ) async {
+    final actorIds = gate.actorIds.map((id) => id.toLowerCase()).toSet().toList()
+      ..sort();
+    if (actorIds.isEmpty || actorIds.any((id) => !_isUuid(id)) ||
+        (gate.company != null && !_isUuid(gate.company!))) {
+      throw ArgumentError('Authorization gate scope is invalid.');
+    }
+    await transaction.execute(
+      Sql.named('''
+        SELECT hr.l07_lock_authz_scope(
+          CAST(@company AS uuid),CAST(@actors AS uuid[]),@mode)
+      '''),
+      parameters: {
+        'company': gate.company,
+        'actors': actorIds,
+        'mode': gate.mode == AuthorizationGateMode.shared ? 'shared' : 'exclusive',
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> readOutcomeInTransaction({
+    required Session transaction,
+    required String actor,
+    required String company,
+    required String operation,
+    required String permission,
+    required String canonicalInput,
+    List<String>? scopeBranches,
+    List<String>? scopePermissions,
+  }) async {
+    final prepared = _prepareReceipt(
+      canonicalInput: canonicalInput,
+      scopeBranches: scopeBranches,
+      scopePermissions: scopePermissions,
+      permission: permission,
+    );
+    final rows = await transaction.execute(
+      Sql.named('''
+        SELECT response::text,
+          request_digest=@digest AND permission=@permission
+            AND scope_branch_ids IS NOT DISTINCT FROM CAST(@branches AS uuid[])
+            AND scope_permissions IS NOT DISTINCT FROM CAST(@permissions AS text[])
+            AS matches
+        FROM hr.operation_receipt
+        WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+          AND operation_id=CAST(@operation AS uuid)
+      '''),
+      parameters: {
+        'company': company,
+        'actor': actor,
+        'operation': operation,
+        'permission': permission,
+        'digest': prepared.digest,
+        'branches': prepared.branches,
+        'permissions': prepared.permissions,
+      },
+    );
+    if (rows.isEmpty) return null;
+    if (rows.single[1] != true || rows.single[0] == null) {
+      throw const OperationConflict();
+    }
+    final value = jsonDecode(rows.single[0] as String);
+    if (value is! Map<String, dynamic>) throw const OperationConflict();
+    return value;
+  }
+
+  Future<({Map<String, dynamic> result, bool replayed})> storeOutcomeInTransaction({
+    required Session transaction,
+    required String actor,
+    required String company,
+    required String operation,
+    required String permission,
+    required String canonicalInput,
+    List<String>? scopeBranches,
+    List<String>? scopePermissions,
+    required Map<String, dynamic> response,
+  }) async {
+    final prepared = _prepareReceipt(
+      canonicalInput: canonicalInput,
+      scopeBranches: scopeBranches,
+      scopePermissions: scopePermissions,
+      permission: permission,
+    );
+    final encoded = jsonEncode(response);
+    if (utf8.encode(encoded).length > 65536) {
+      throw StateError('Operation response exceeds the receipt limit.');
+    }
+    final key = {'company': company, 'actor': actor, 'operation': operation};
+    final claimed = await transaction.execute(
+      Sql.named('''
+        INSERT INTO hr.operation_receipt(
+          company_id,user_id,operation_id,permission,request_digest,scope_branch_ids,
+          scope_permissions)
+        VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),CAST(@operation AS uuid),
+          @permission,@digest,CAST(@branches AS uuid[]),CAST(@permissions AS text[]))
+        ON CONFLICT (company_id,user_id,operation_id) DO NOTHING
+        RETURNING operation_id
+      '''),
+      parameters: {
+        ...key,
+        'permission': permission,
+        'digest': prepared.digest,
+        'branches': prepared.branches,
+        'permissions': prepared.permissions,
+      },
+    );
+    if (claimed.isEmpty) {
+      final previous = await readOutcomeInTransaction(
+        transaction: transaction,
+        actor: actor,
+        company: company,
+        operation: operation,
+        permission: permission,
+        canonicalInput: canonicalInput,
+        scopeBranches: scopeBranches,
+        scopePermissions: scopePermissions,
+      );
+      if (previous == null) throw const OperationConflict();
+      return (result: previous, replayed: true);
+    }
+    await transaction.execute(
+      Sql.named('''
+        UPDATE hr.operation_receipt SET response=CAST(@response AS jsonb)
+        WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+          AND operation_id=CAST(@operation AS uuid) AND response IS NULL
+      '''),
+      parameters: {...key, 'response': encoded},
+    );
+    return (result: response, replayed: false);
+  }
+
+  ({Uint8List digest, List<String>? branches, List<String>? permissions})
+  _prepareReceipt({
+    required String canonicalInput,
+    required String permission,
+    List<String>? scopeBranches,
+    List<String>? scopePermissions,
+  }) {
+    if (utf8.encode(canonicalInput).length > 65536) {
+      throw ArgumentError('Operation input exceeds the receipt limit.');
+    }
+    final branches = scopeBranches == null
+        ? null
+        : (scopeBranches.map((value) => value.toLowerCase()).toSet().toList()..sort());
+    if (branches != null && (branches.isEmpty || branches.length > 512 || branches.any((id) => !_isUuid(id)))) {
+      throw ArgumentError('Operation branch scope is invalid.');
+    }
+    final permissions = scopePermissions == null
+        ? null
+        : (scopePermissions.toSet().toList()..sort());
+    if (permissions != null &&
+        (permissions.isEmpty || permissions.length > 8 ||
+            !permissions.contains(permission) ||
+            permissions.any((value) => value.isEmpty || value.length > 128))) {
+      throw ArgumentError('Operation permission scope is invalid.');
+    }
+    final digestInput = permissions == null && branches == null
+        ? canonicalInput
+        : permissions == null
+        ? jsonEncode([canonicalInput, branches])
+        : jsonEncode([canonicalInput, branches, permissions]);
+    if (utf8.encode(digestInput).length > 65536) {
+      throw ArgumentError('Operation input exceeds the receipt limit.');
+    }
+    return (
+      digest: Uint8List.fromList(sha256.convert(utf8.encode(digestInput)).bytes),
+      branches: branches,
+      permissions: permissions,
+    );
+  }
+
+  static bool _isUuid(String value) => RegExp(
+    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+  ).hasMatch(value);
 }

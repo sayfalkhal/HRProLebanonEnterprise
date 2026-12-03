@@ -110,6 +110,11 @@ final class CompanyRoles {
       version,
       roles,
     ]),
+    authorizationGate: AuthorizationGate(
+      company: company,
+      actorIds: [actor, member],
+      mode: AuthorizationGateMode.exclusive,
+    ),
     mutate: (tx) async {
       await tx.execute(
         Sql.named(
