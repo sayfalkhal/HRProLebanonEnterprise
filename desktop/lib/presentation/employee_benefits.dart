@@ -52,7 +52,7 @@ const _benefitExportFields = <String>[
 
 String _benefitCsvCell(Object? value) {
   final text = value?.toString() ?? '';
-  final protected = RegExp(r'^[\t\r ]*[=+@\-]').hasMatch(text)
+  final protected = RegExp(r'^[\t\r\n ]*[=+@\-]').hasMatch(text)
       ? "'$text"
       : text;
   final escaped = protected.replaceAll('"', '""');

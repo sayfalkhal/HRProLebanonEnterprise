@@ -936,7 +936,7 @@ void main() {
       'provider_id': 'synthetic-provider-id',
       'provider_name_ar': 'مقدم اختبار',
       'provider_name_en': '=SYNTHETIC-PROVIDER',
-      'provider_name_fr': 'Prestataire synthétique',
+      'provider_name_fr': '\n=NEWLINE-PROVIDER',
       'coverage_category_id': 'synthetic-category-id',
       'coverage_category_name_ar': 'تغطية اختبار',
       'coverage_category_name_en': 'Synthetic coverage',
@@ -999,6 +999,7 @@ void main() {
     expect(csv, contains('"Synthetic ""Basic"", Plan"'));
     expect(csv, contains('خطة ""أساسية""'));
     expect(csv, contains("'=SYNTHETIC-PROVIDER"));
+    expect(csv, contains("\"'\n=NEWLINE-PROVIDER\""));
     expect(csv, isNot(contains('synthetic-dependent-private')));
     expect(csv, isNot(contains('synthetic-file-private-id')));
     expect(csv, isNot(contains('synthetic-employee-id')));
