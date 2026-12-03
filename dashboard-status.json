@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:18:27Z",
+  "updatedAt": "2026-12-03T08:29:09Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F35 partial-payment/export widget test source #197; F36 backend inventory #196; F23 API test source #160 active",
-  "currentBatch": "batch/B008@8caf0a4125d5b316d10def379dd05f62551ce34e; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "W2 is writing F35 partial-payment/export widget test source #197; W1 inventories F36 bonus/commission backend #196; W3 writes F23 API test source #160 and will then hand off to F26 #174. F35 inventories #192/#194 are complete; owner decision #195 covers employee payslip access, payment after correction/reversal, and export mapping. F34 widget source PR #193 and F24 API source PR #183 are in B008, NOT RUN. Other owner decisions: #191 F34, #188 F33, #186 F32, #179 F31, #181 F29, #171 F28, #175 F26, #164 F25. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
-  "next": "Review F23 #160 and F35 #197 source handoffs; continue F36 inventory #196; then sequence F26 #174. Apply owner decisions only to their dependent paths. Keep tests/checks NOT RUN and main unchanged.",
+  "currentSubphase": "Phase 3 F37 backend/desktop inventories #201/#202; F26 API test source #174 active",
+  "currentBatch": "batch/B008@ab71082df5424ec9a325122896922fab04e121f1; development@253072a491b691f36a420a7404174dd818388f73",
+  "summary": "PR #199 F23 cross-period API source and PR #200 F35 partial-payment/export widget source are merged to B008; tests remain NOT RUN. W3 writes F26 company-holiday closed-period API test source #174. W1/W2 inventory F37 tax/NSSF backend and desktop behavior #201/#202; no legal values are inferred. F36 inventory #196 is complete and owner decision #198 is open. Decisions #195 F35, #191 F34, #188 F33, #186 F32, #179 F31, #181 F29, #171 F28, #175 F26 and #164 F25 remain open. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
+  "next": "Review F26 source PR after #174 handoff and F37 inventory findings #201/#202. Apply owner decisions to dependent scopes only; proceed to the next independent Phase 3 items. Keep tests/checks NOT RUN and main unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F23 #160 and F35 #197 sources; review F36 inventory #196; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195",
-      "updatedAt": "2026-12-03T08:18:27Z"
+      "task": "Review F26 #174 source and F37 inventories #201/#202; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198",
+      "updatedAt": "2026-12-03T08:29:09Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F36 bonus/commission/incentive backend inventory #196; no edits/checks",
-      "updatedAt": "2026-12-03T08:18:27Z"
+      "task": "Read-only F37 income tax/NSSF backend inventory #201; no legal assumptions or checks",
+      "updatedAt": "2026-12-03T08:29:09Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write F35 partial-payment/export widget test source #197; NOT RUN",
-      "updatedAt": "2026-12-03T08:18:27Z"
+      "task": "Read-only F37 income tax/NSSF desktop inventory #202; no legal assumptions or checks",
+      "updatedAt": "2026-12-03T08:29:09Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F23 cross-period correction API test source #160; sync to B008@8caf0a before PR; F26 #174 queued; NOT RUN",
-      "updatedAt": "2026-12-03T08:18:27Z"
+      "task": "Write F26 company-level holiday review closed-period API test source #174; NOT RUN",
+      "updatedAt": "2026-12-03T08:29:09Z"
     }
   ],
   "items": [
@@ -1315,10 +1315,10 @@
     },
     {
       "id": "P3-W3-F23-CROSS-PERIOD-TESTS",
-      "status": "in_progress",
-      "name": "Writing approved F23 cross-period correction API test source; shared file released; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #199 F23 cross-period correction API test source merged to B008@ab71082; NOT RUN",
       "worker": "W1/W2/W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/160"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/199"
     },
     {
       "id": "P5-W1-T01-AUTHZ-DESIGN-REFINEMENT",
@@ -1337,7 +1337,7 @@
     {
       "id": "P3-W3-F24-HISTORY-TESTS",
       "status": "code_ready",
-      "name": "PR #183 schedule-history pagination API test source merged to B008@86012ce; NOT RUN",
+      "name": "PR #183 F24 schedule-history API test source merged to B008; NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/183"
     },
@@ -1498,7 +1498,7 @@
     {
       "id": "P3-W2-F34-STALE-RETRY-TESTS",
       "status": "code_ready",
-      "name": "PR #193 F34 changed-source/retry widget test source merged to B008@8caf0a; NOT RUN",
+      "name": "PR #193 F34 changed-source/retry widget test source merged; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/193"
     },
@@ -1532,17 +1532,38 @@
     },
     {
       "id": "P3-W1-F36-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F36 bonus/commission/incentive backend inventory; no checks",
+      "status": "done",
+      "name": "F36 backend inventory reviewed; owner decision #198 opened on award approval/entitlement/dedupe",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/196"
     },
     {
       "id": "P3-W2-F35-PAYMENT-EXPORT-TESTS",
-      "status": "in_progress",
-      "name": "Write synthetic partial-payment and accounting-export widget test source; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #200 F35 settlement/export widget test source merged; NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/197"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/200"
+    },
+    {
+      "id": "P3-W1-F37-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F37 tax/NSSF backend inventory; no legal assumptions or checks",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/201"
+    },
+    {
+      "id": "P3-W2-F37-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F37 tax/NSSF desktop inventory; no legal assumptions or checks",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/202"
+    },
+    {
+      "id": "P3-F36-OWNER-DECISION",
+      "status": "blocked",
+      "name": "F36 direct run imports vs per-award approval/dated entitlements and duplicate semantics await owner #198",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/198"
     }
   ],
   "blockers": [
@@ -1555,7 +1576,8 @@
     "F32 additional recurring component/catalog scope beyond current effective-dated compensation, run imports, and policy routes awaits owner decision #186; existing models continue.",
     "F33 payroll structure/formula scope, approved inputs/operators, assignment, effective-date/version and prior-run behavior await owner decision #188; current F34 fixed code paths continue.",
     "F34 custom periods are accepted at creation but do not calculate, and company period overlap semantics are unspecified; owner decision #191 required for those dependent changes. Existing defined cycles continue.",
-    "F35 employee-facing payslip scope, payment treatment after partial-run correction/paid-run errors, and accounting export mapping await owner decision #195; current partial settlement and generic CSV continue."
+    "F35 employee-facing payslip scope, payment treatment after partial-run correction/paid-run errors, and accounting export mapping await owner decision #195; current partial settlement and generic CSV continue.",
+    "F36 manager-entered run amounts vs per-award approval/dated entitlement and logical duplicate semantics await owner decision #198; existing whole-run approval continues."
   ],
   "events": [
     {
@@ -2297,6 +2319,10 @@
     {
       "at": "2026-12-03T08:18:27Z",
       "message": "Reviewed W2 F35 desktop inventory #194 alongside W1 #192. Payment UI supports one or more partial amounts and refreshes voucher history; current widget test only cancels the dialog; no widget source covers submission or export POST/GET/digest/save. Closed inventory and assigned test-source-only #197 to W2 on the payroll widget test file. F35 owner decision #195 remains limited to employee payslip access, post-payment corrections/reversals, and export mapping. W1 continues F36 backend #196; W3 continues F23 API test #160. No tests/checks/setup; refs main@a363987, development@253072a, B008@8caf0a."
+    },
+    {
+      "at": "2026-12-03T08:29:09Z",
+      "message": "PR #199 F23 cross-period API test source passed static review after timezone/race corrections and merged to B008@ab71082; PR #200 F35 partial payment/export widget source passed review and merged. Both test sources remain NOT RUN. Closed #160/#197; W3 starts queued #174. Reviewed W1 F36 inventory #196 and opened owner decision #198 for award approval/dated entitlement/dedupe. W1/W2 assigned F37 backend/desktop inventories #201/#202. Main@a363987 and development@253072a unchanged; code readiness 9/66, acceptance 0/66, gate locked."
     }
   ]
 }
