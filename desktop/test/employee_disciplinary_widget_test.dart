@@ -99,6 +99,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openAddForm(
+    WidgetTester tester,
+    http.Client client,
+  ) async {
+    await pumpDisciplinaryDialog(tester, client);
+    await tester.tap(find.text('Add record'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('records an internal note, closes it, and shows history', (
     tester,
   ) async {
@@ -454,5 +463,114 @@ void main() {
     expect(find.text('سجل الحركات'), findsOneWidget);
     expect(find.text('أُغلق السجل'), findsOneWidget);
     expect(find.text('2032-09-02T10:00:00Z'), findsOneWidget);
+  });
+
+  testWidgets('required date and summary block saving until valid', (
+    tester,
+  ) async {
+    var postCalls = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'records': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      postCalls++;
+      return http.Response(
+        jsonEncode({'record': syntheticRecord()}),
+        201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await openAddForm(tester, client);
+    await tester.enterText(find.byType(TextFormField).at(0), '');
+    await tester.enterText(find.byType(TextFormField).at(2), '');
+    await tester.ensureVisible(find.text('Save record'));
+    await tester.tap(find.text('Save record'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Use YYYY-MM-DD.'), findsOneWidget);
+    expect(find.text('Required.'), findsOneWidget);
+    expect(postCalls, 0);
+  });
+
+  testWidgets('follow-up earlier than record date blocks POST', (tester) async {
+    var postCalls = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'records': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      postCalls++;
+      return http.Response(
+        jsonEncode({'record': syntheticRecord()}),
+        201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await openAddForm(tester, client);
+    await tester.enterText(find.byType(TextFormField).at(0), '2032-09-10');
+    await tester.enterText(find.byType(TextFormField).at(1), '2032-09-09');
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'Synthetic validation note',
+    );
+    await tester.ensureVisible(find.text('Save record'));
+    await tester.tap(find.text('Save record'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The follow-up date is before the record date.'),
+      findsOneWidget,
+    );
+    expect(postCalls, 0);
+  });
+
+  testWidgets('form text caps match the current field limits', (tester) async {
+    var postCalls = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'records': [syntheticRecord()]}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      postCalls++;
+      return http.Response(
+        jsonEncode({'record': syntheticRecord()}),
+        201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await openAddForm(tester, client);
+    final fields = tester.widgetList<TextFormField>(
+      find.byType(TextFormField),
+    );
+    expect(
+      fields.map((field) => field.maxLength).toList(),
+      [null, null, 3000, 3000, 3000, 2000, 120],
+    );
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close record'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 1000);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(postCalls, 0);
   });
 }
