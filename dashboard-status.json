@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:38:15Z",
+  "updatedAt": "2026-12-03T03:38:48Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
-  "summary": "B008@60fbc8 includes reviewed #94 and #102/#77 code plus written tests; all tests NOT RUN. W3 opened test-only concurrency PR #116 for #95 and is addressing manager static cleanup notes. W1 is drafting the #104/#69 backend contract; W2 completed #105 UI prep and awaits #107 backend contract. Legal retention #103 remains deferred. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
+  "summary": "B008@60fbc8 includes reviewed #94 bulk API/gates and #102/#77 audit redaction; written tests NOT RUN. W3 is revising test-only PR #116 cleanup for concurrent revocation. W1 is drafting backend contract #104/#69. W2 completed #105 prep and is now statically checking #109/#112 UI compatibility against the merged API; #100/#104 UI still waits on contracts. Readiness 7/66 (10.6%), acceptance 0/66; gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "Read-only F21 desktop prep #105 complete; waiting for manager-reviewed backend contract #107",
-      "updatedAt": "2026-12-03T03:35:22Z"
+      "status": "active",
+      "task": "Read-only compatibility review of merged L07 desktop batch UI #109/#112 against #94 API contract",
+      "updatedAt": "2026-12-03T03:38:48Z"
     },
     {
       "id": "W3",
@@ -1525,6 +1525,10 @@
     {
       "at": "2026-12-03T03:38:15Z",
       "message": "فتح W3 PR #116 لاختبار #95 للتزامن على B008@60fbc8. المراجعة الساكنة أثنت على مزامنة أقفال actor/company، وطلبت تنظيفاً إضافياً لأي employee متبقٍ عند timeout ومسح سجل تغيير الدور للمدير، ثم تحديث صيغة cast. الاختبارات لم تُشغّل."
+    },
+    {
+      "at": "2026-12-03T03:38:48Z",
+      "message": "أُسند إلى W2 مراجعة ساكنة لتوافق واجهة L07 المدمجة #109/#112 مع endpoint #94 المدمج؛ مراجعة أسماء الحقول والنتائج والأخطاء والإعادة وخصوصية البيانات، دون تعديل أو اختبار. انتهى تحضير #105 القرائي."
     }
   ]
 }
