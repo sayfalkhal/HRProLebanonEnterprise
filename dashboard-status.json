@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:22:14Z",
+  "updatedAt": "2026-12-03T11:31:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution resumed after the owner lifted the rate-limit pause. PR #304 (F39 self-approval test source) and PR #302 guard are merged into B009@8db07bb; tests remain NOT RUN. Owner decisions #207 (F38) and #209 (F39) are applied. F38 contract #303 is approved; W1 #307 backend, W2 #305 desktop, and W3 #306 API-test sources and runtime grants are active; W1 confirmed the approved pending→active and active→ended transitions. Code readiness remains 9/66 (13.6%); functional acceptance 0/66. Main/development unchanged. L06 PDF field-extraction strategy awaits owner choice in #283; F39 full-paid-run proof awaits #300; T01 passwordless/recovery scope awaits #290. Test gate locked. Model status for M/W1/W2/W3: OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121.",
-  "next": "Review F38 implementation and API test handoffs #307/#305/#306 as reports arrive; keep main/development unchanged. Resolve only affected blockers: L06 parser strategy #283, F39 payment proof #300, T01 scope #290. Continue independent phase work; no test execution.",
+  "summary": "Execution continues on B009@8db07bb. F38 stable API contract #307 is posted; W1 backend/migration, W2 desktop catalog/enrollment UI, and W3 API regression sources/runtime grants are in progress. Manager static review found an employee read/manage OR authorization requirement for idempotent receipt replay; W1 is authorized to add a backward-compatible shared scope check. W3 source covers temporal plan selection, replay/concurrency, privacy, authorization and lifecycle conflicts; tests NOT RUN. Code readiness 9/66 (13.6%); functional acceptance 0/66. Main/development unchanged; test gate locked. Owner decisions #283 (L06 PDF extractor strategy), #300 (loan settlement proof), and #290 (T01 admin/recovery scope) remain open and scoped to dependent work. Model status M/W1/W2/W3: OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121.",
+  "next": "Statically review W1 #307 migration/data/API and additive idempotent authorization change, W2 #305 UI including revision/document paths, and W3 #306 API source/runtime grants. Keep main/development unchanged. Continue independent work while #283/#300/#290 are pending. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review and integration management; F38 contract approved; track owner decisions #283/#300/#290; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:11:02Z"
+      "task": "Static review found receipt-replay employee read/manage OR gap; authorized bounded backward-compatible IdempotentOperations fix. Review F38 handoffs; no tests.",
+      "updatedAt": "2026-12-03T11:31:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F38 migration/data draft; seeded generic capability-role codes approved by M; export scope flags in progress; NOT RUN",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "task": "F38 stable contract #307; migration/data/API in progress; fixing date-pinned selection, sanitized receipts and employee read/manage OR replay authorization; NOT RUN",
+      "updatedAt": "2026-12-03T11:31:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 enrollment UI and company-scoped catalog management; separate sensitive-access boundary; widget tests NOT RUN",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "task": "F38 employee UI and company-scoped catalog; company/branch export flags wired; mutation forms in progress; tests NOT RUN",
+      "updatedAt": "2026-12-03T11:29:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Draft F38 API regression cases; company/branch export scope flags and runtime grants; NOT RUN",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "task": "F38 API regression source expanded; minimum runtime table/sequence/helper grants added after W1 signatures stabilized; NOT RUN",
+      "updatedAt": "2026-12-03T11:31:00Z"
     }
   ],
   "items": [
@@ -2392,26 +2392,26 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "F38 migration/data and distinct capability roles in progress; add company/branch export flags; tests NOT RUN",
+      "name": "F38 stable route contract #307; migration/data/API in progress; date-pinned plan versions and sanitized enrollment receipts; adding bounded employee read/manage OR check for replay; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "updatedAt": "2026-12-03T11:31:00Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "F38 enrollment UI plus company catalog management without employee-sensitive access; tests NOT RUN",
+      "name": "F38 employee UI and company-scoped catalog entry; export scope flags wired; revision/document flows requested for handoff; catalog forms in progress; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "updatedAt": "2026-12-03T11:31:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "Draft F38 API source tests for company/branch export scope, sensitive access and lifecycle; NOT RUN",
+      "name": "F38 regression source covers temporal versioning, replay/concurrency, privacy, authorization, conflicts/no-write; runtime minimum grants added; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "updatedAt": "2026-12-03T11:31:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3441,6 +3441,18 @@
     {
       "at": "2026-12-03T11:22:14Z",
       "message": "M approved four unassigned generic capability roles (catalog admin/enroller/reviewer/exporter); W1 will seed them without auto-assignment and keep employee-sensitive permissions separate. W1 will expose company-vs-branch export scope flags. W2 scope now includes company-scoped catalog management that does not require employee-sensitive access, with enrollment data remaining sensitive-gated. No tests run."
+    },
+    {
+      "at": "2026-12-03T11:25:56Z",
+      "message": "W2 added export UI logic using server-provided company/branch capability flags and a workspace entry for company-scoped catalog management without employee sensitive-read. Catalog mutation forms are in progress against the approved #307 route contract; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T11:29:00Z",
+      "message": "W1 posted stable F38 route contract #307, including date-based plan version selection, sanitized enrollment POST receipts, versioned mutations and explicit company/branch export scope. W3 expanded synthetic API regression sources for temporal selection, replay/concurrency, privacy, access, conflicts and unchanged payroll/NSSF counts; tests NOT RUN. W2 UI/catalog implementation continues. No code handoff yet; code readiness unchanged, main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T11:31:00Z",
+      "message": "W1 posted the stable F38 API contract #307 and identified a receipt-replay gap: employee.read OR employee.manage must be rechecked with required benefit and sensitive-read permissions. M authorized a backward-compatible additive any-of employee scope in IdempotentOperations; W1 owns the bounded change. W3 added minimum runtime grants for the stabilized migration signatures. W2 was asked to include approved revision and linked-document client flows. Tests NOT RUN; code readiness unchanged; main/development unchanged."
     }
   ]
 }
