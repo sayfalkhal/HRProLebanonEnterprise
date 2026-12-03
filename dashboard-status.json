@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:03:30Z",
+  "updatedAt": "2026-12-03T06:20:13Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
-  "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. Current integration base: batch/B008@8364565. Code readiness 8/66 (12.1%); functional acceptance 0/66; test gate locked. F03 backend and test implementation are active; W2 PR #131 awaits their integration. Archived employee-link subcase awaits owner decision #130.",
-  "next": "W1 implements migration 099 and the company-only authorized subtree API; W3 writes the approved API/transaction coverage; W2 PR #131 passed static review and waits for backend/tests before integration. Moves with archived employee current links remain blocked only under #130; legal retention remains tracked in #103. No tests/build/analyze/format/check/test setup.",
+  "currentBatch": "batch/B008@f20deb254e803c6d024509056b3e0a31a81ccd26",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime OWNER-CONFIRMED / RUNTIME UNVERIFIED. PR #134 backend subtree move is merged to batch/B008@f20deb2; overall code readiness remains 8/66 (12.1%), functional acceptance 0/66; test gate locked. Owner-approved #130 correction contract is being finalized separately; no automatic unlink.",
+  "next": "Re-evaluate PR #132 tests and held PR #131 desktop against B008@f20deb2; integrate only after clean static review. W1/W2/W3 continue independent contract work on #136/#52. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 DB race correction and W3 PR #132 cleanup fix; integrate reviewed F03 API/tests/UI into B008 only; track #130/#103",
-      "updatedAt": "2026-12-03T06:03:30Z"
+      "task": "Merged reviewed PR #134 to batch/B008@f20deb2; recheck/merge PR #132 and held #131; finalize #136 contract; apply #133",
+      "updatedAt": "2026-12-03T06:20:13Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F03 implementation: resolving employee-assignment snapshot race with narrow post-lock DB boolean helper in migration 099; manual review only, no checks",
-      "updatedAt": "2026-12-03T06:03:30Z"
+      "task": "PR #134 backend slice merged to B008; read-only review of #136 correction role/RLS/lock feasibility",
+      "updatedAt": "2026-12-03T06:20:13Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "waiting",
-      "task": "F03 desktop PR #131 passed static review; hold merge until W1 backend and W3 tests are reviewed into B008; no branch-only writes",
-      "updatedAt": "2026-12-03T06:03:30Z"
+      "status": "active",
+      "task": "Design-only #136 correction panel/cursor/copy; no source edits; PR #131 remains held for dependency integration",
+      "updatedAt": "2026-12-03T06:20:13Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "PR #132 cleanup follow-up: use unique test-local synthetic token so finally cannot delete other tests’ fixture branches/units; tests NOT RUN; one diff --check disclosed",
-      "updatedAt": "2026-12-03T06:03:30Z"
+      "task": "Independent read-only F06 coverage audit #52; PR #132 subtree tests static review passed, NOT RUN",
+      "updatedAt": "2026-12-03T06:20:13Z"
     }
   ],
   "items": [
@@ -1113,7 +1113,7 @@
     {
       "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
       "status": "in_progress",
-      "name": "PR #131 static review passed; merge held until W1 backend and W3 API tests integrate",
+      "name": "PR #131 static review passed; still held until backend/tests integrate; recheck against B008@f20deb2",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/131"
     },
@@ -1126,29 +1126,65 @@
     },
     {
       "id": "P2-F03-ARCHIVED-EMPLOYEE-LINK",
-      "status": "blocked",
-      "name": "Archived employee current organization link cannot be corrected by current route; awaiting owner decision #130",
+      "status": "in_progress",
+      "name": "Owner approved; M/W1/W2/W3 defining separate company-only correction list/API/UI/test contract in #136; no automatic unlink",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/130"
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
-      "status": "in_progress",
-      "name": "W1 static review caught possible stale snapshot in assignment check; implementing narrowly scoped post-lock DB helper in migration 099; no checks",
+      "status": "code_ready",
+      "name": "PR #134 backend/migration 099 merged to batch/B008@f20deb2; tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/134"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
       "status": "in_progress",
-      "name": "PR #132 needs unique test-local cleanup token; manager review follow-up pending; tests NOT RUN; one diff --check disclosed",
+      "name": "PR #132 static review passed at 9339cac; mergeability recheck against B008@f20deb2 pending; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132"
+    },
+    {
+      "id": "P2-W2-F03-ARCHIVED-LINK-UI-INVENTORY",
+      "status": "done",
+      "name": "W2 read-only desktop inventory delivered in #135; archived links absent from general employee list; dedicated minimal panel recommended",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/135"
+    },
+    {
+      "id": "P2-W2-F03-ARCHIVED-LINK-UI-DESIGN",
+      "status": "in_progress",
+      "name": "W2 design-only panel/list/reason/capability proposal delivered on #136; M review pending",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
+    },
+    {
+      "id": "P2-W1-F03-ARCHIVED-LINK-CONTRACT-REVIEW",
+      "status": "in_progress",
+      "name": "W1 read-only review of correction role/RLS/lock design on #136",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
+    },
+    {
+      "id": "P2-W3-F03-ARCHIVED-LINK-TEST-MATRIX",
+      "status": "done",
+      "name": "W3 read-only correction test matrix and privacy/cursor addendum delivered on #136",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136"
+    },
+    {
+      "id": "P2-W3-F06-COVERAGE-AUDIT",
+      "status": "in_progress",
+      "name": "Read-only F06 create/update/status/transfer/private/history acceptance audit at current B008",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
-    "F03 archived employee rows with a current organization-unit link have no authorized correction route; moves remain blocked only for this case pending owner decision #130."
+    "PR #134 awaits manager review of migration 099’s narrow SECURITY DEFINER update for archived descendants under unchanged RLS; PR #132 awaits review of its test-local cleanup fix.",
+    "PR #132 and held PR #131 need mergeability/static recheck against the advanced B008 head f20deb2 before integration."
   ],
   "events": [
     {
@@ -1734,6 +1770,18 @@
     {
       "at": "2026-12-03T06:03:30Z",
       "message": "في المراجعة الثانية لـPR #132، لاحظ المدير أن finally استخدم suffix مشتركاً على مستوى مجموعة الاختبارات، وقد يزيل بيانات اختبار اصطناعية مجاورة. طُلب رمز فريد محلي لهذا الاختبار لاستخدامه في بياناته ونمط التنظيف. PR ما زال قيد المراجعة؛ جميع الاختبارات NOT RUN، وإفصاح diff --check مرة واحدة ما زال موثقاً."
+    },
+    {
+      "at": "2026-12-03T06:11:56Z",
+      "message": "قرارات وتوجيهات جديدة من المالك مطبقة: اعتمد #130 تصحيحاً محدوداً ومدققاً لرابط الموظف السابق المؤرشف؛ لا يفك النقل الرابط تلقائياً. تأكد W1 على إصلاح RLS للتابع المؤرشف في PR #134، وW3 يصحح بادئة fixtures الفريدة في PR #132. وفق توجيه #133، أعيد تكليف W2 بمراجعة واجهة مستقلة للقراءة فقط في #135 أثناء اعتماد PR #131. أُقر التوجيه في #133، ويُعرّف M عقد التصحيح والصلاحية المنفصلين. لا تغيّر في B008/main/development، ولا اختبارات أو أوامر فحص؛ النسب ثابتة."
+    },
+    {
+      "at": "2026-12-03T06:15:41Z",
+      "message": "تسليمات وتوجيهات: W1 حدّث PR #134 عند f4525c1 لمعالجة RLS للتابع المؤرشف عبر وظيفة نقل DB ضيقة؛ بانتظار مراجعة المدير. W3 حدّث PR #132 عند 9339cac برمز fixtures عشوائي خاص بالاختبار؛ الاختبارات NOT RUN. سلّم W2 جرد الواجهة في #135. بعد تحقق #130، وضّح M في #136 endpoint قائمة محدوداً وقدرة شركة، وصلاحية `employee.organization_link.correct` في دور خاص غير مسند تلقائياً، واستبعادها من أدوار الفروع؛ W1/W3 يراجعان العقد وW2 يحدد copy/UI. #133 قُرئ وأُقرّ وبدأ تطبيقه. main/development/B008 بلا تغييرات."
+    },
+    {
+      "at": "2026-12-03T06:20:13Z",
+      "message": "دمج المدير PR #134 بعد المراجعة الساكنة إلى batch/B008 عند f20deb254e803c6d024509056b3e0a31a81ccd26؛ شمل backend والطلب وmigration 099، وبقي NOT RUN. main@a363987 وdevelopment@53f273b دون تغيير. PR #132 واجتيازه الساكن مسجل لكنه يحتاج إعادة تقييم mergeability بعد تقدم B008؛ PR #131 يبقى معلقاً حتى التكامل. W1/W2 يتابعان عقد #136، وW3 بدأ تدقيق F06 المستقل #52 وفق توجيه #133. النسب لم تتغير: 8/66 (12.1%) code readiness، والاعتماد الوظيفي 0/66."
     }
   ]
 }
