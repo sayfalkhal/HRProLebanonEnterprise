@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:42:33Z",
+  "updatedAt": "2026-12-03T11:47:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. F38 backend PR #308 is open; W1 added employee-scope branch context from a locked row for mutation/list/history/document operations and explicit branch context for export, after static review found the gap. W2 reports current-list GET, export-only as_of, revision/document paths and company-scoped catalog UI aligned to #307; final source review is pending. W3 is extending branch-only positive API cases. No PR is approved or merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked.",
-  "next": "Review PR #308 at latest head and W2 #305 UI/test source; wait for W3 #306 branch-only scenarios, then review the combined F38 handoffs and merge only into B009. Continue independent tasks while owner decisions and #234 admin setup remain pending. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. PR #308 remains open; W1 added locked employee branch context and active branch checks, awaiting final static review with W3 branch-positive source scenarios in progress. W2 reports a real UTF-8 CSV export using the existing save abstraction, whitelisting employee number and benefit snapshot labels/amounts while omitting UUIDs and private dependent/document fields; source tests are being updated for CSV and 20-item UI limits. No F38 PR is approved or merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked.",
+  "next": "Review W2 #305 CSV/UI source and tests after handoff, W3 #306 branch-only backend scenarios, and final W1 PR #308 head; integrate only reviewed code+test sources to B009. Continue independent tasks while owner decisions/admin configuration remain pending. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing PR #308 branch-context correction; reviewing W2 current-list/export/revision UI and test sources; no tests.",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "task": "Reviewing W1 #308 and W2 CSV/UI source; W3 branch-only test-source update pending; no tests.",
+      "updatedAt": "2026-12-03T11:47:00Z"
     },
     {
       "id": "W1",
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 current-list GET/export-only date, workspace catalog manager, revisions and linked documents; final widget source review; tests NOT RUN",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "task": "F38 CSV export via existing save abstraction; safe field whitelist and UTF-8 escaping; tests updating CSV injection and 20-item limits; NOT RUN",
+      "updatedAt": "2026-12-03T11:47:00Z"
     },
     {
       "id": "W3",
@@ -2400,10 +2400,10 @@
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "F38 current-list GET, export-only as_of, catalog manager, revision and linked-document UI aligned; final widget sources pending review; NOT RUN",
+      "name": "F38 real UTF-8 CSV export via existing save abstraction; whitelists employee number and approved snapshot fields, omits UUID/private fields; widget source tests updating CSV/20-item limits; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "updatedAt": "2026-12-03T11:47:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
@@ -3473,6 +3473,10 @@
     {
       "at": "2026-12-03T11:42:33Z",
       "message": "W1 updated PR #308 to a47cab8 with branch context taken from a locked/authorized employee for employee operations and explicit active-branch context for export; static review pending. W2 reports current-list GET, export-only as_of, revision and linked-document client flows and workspace catalog manager aligned; tests still in assigned source branch. W3 is adding branch-only positive enrollment/reviewer revision/export scenarios. No merge; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T11:47:00Z",
+      "message": "W2 reports F38 export now saves UTF-8 CSV through the existing abstraction, with an explicit whitelist of employee number and plan/provider/category labels, status, dates, fixed contribution snapshots and currency; UUID/dependent/document fields are excluded. CSV quoting and formula-prefix protection are present. W2 is adding widget assertions for formula injection and the 20-item UI cap. Tests NOT RUN; no code merged."
     }
   ]
 }
