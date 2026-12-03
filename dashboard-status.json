@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:49:00Z",
+  "updatedAt": "2026-12-03T09:55:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01",
-  "currentBatch": "batch/B009@a6b60fbc0f5075fc31af8165d65e1b93684184c8; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1 completed L04 policy review #264 and is implementing the manager-approved additive migration 101 to constrain document-history event writes while preserving read-only download events; no exploit was confirmed. W3 writes L01 contract tests #263; W2 writes L05 asset tests #266. W1 L03 inventory #259 reviewed complete; #203 remains open. PRs #260/#261 are merged to B009@a6b60fb; test execution remains prohibited. L04 retention #103 stays non-destructive; owner scope decisions #181/#195/#203/#234/#238/#242/#246/#248 remain open. Readiness 9/66; acceptance 0.",
-  "next": "Review W1 migration PR, W2/W3 test-source PRs and L02/L03/L04 inventories; after migration merge, assign W3 RLS regression source tests. Continue independent work; no test execution.",
+  "currentBatch": "batch/B009@139d3c52328a873b2740ea86dc7cff77e3604903; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "PRs #260 (L02 NSSF auth/replay tests), #261 (L04 document widget tests), #267 (L05 asset widget tests), and #268 (L04 event-aware history RLS migration 101) are reviewed and merged to B009@139d3c5. Tests remain NOT RUN. W1 writes L04 RLS regression sources #269; W2 inventories L06 UI; W3 writes L01 contract widget tests #263. Security review #264 remains open until regression coverage is reviewed. Owner decisions #103/#181/#195/#203/#234/#238/#242/#246/#248 remain open. Development/main unchanged; code readiness 9/66; acceptance 0.",
+  "next": "Review W1 #269 and W3 #263 test-source PRs, W2 L06 inventory, and close #264 after regression handoff. Continue independent work; track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 migration 101 PR, W2 L05 tests #266 and W3 L01 tests #263; prepare W3 security regression task",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "task": "Review W1 L04 RLS test sources #269, W3 L01 tests #263, and W2 L06 UI inventory",
+      "updatedAt": "2026-12-03T09:55:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement additive migration 101 for document-history event authorization, issue #264; no checks",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "task": "Write L04 document-history authorization regression sources only, #269; NOT RUN",
+      "updatedAt": "2026-12-03T09:55:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write synthetic L05 employee asset custody widget tests, #266; NOT RUN",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "task": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:55:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Write synthetic L01 contract rejection/termination/attachment failure widget tests, #263; NOT RUN",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "updatedAt": "2026-12-03T09:55:00Z"
     }
   ],
   "items": [
@@ -2035,7 +2035,7 @@
       "name": "Write synthetic L01 contract rejection/termination/attachment failure widget tests only; no execution",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/263",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "updatedAt": "2026-12-03T09:55:00Z"
     },
     {
       "id": "P2-W2-L05-DESKTOP-INVENTORY",
@@ -2048,10 +2048,10 @@
     {
       "id": "P2-W1-L04-HISTORY-SECURITY-REVIEW",
       "status": "in_progress",
-      "name": "Implement additive migration 101 for document-history event authorization; latent defense-in-depth gap, not confirmed exploit",
+      "name": "Migration 101 merged to B009; regression source task #269 in progress; latent defense-in-depth gap, not confirmed exploit",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/264",
-      "updatedAt": "2026-12-03T09:49:00Z"
+      "updatedAt": "2026-12-03T09:55:00Z"
     },
     {
       "id": "P2-W2-L05-TEST-SOURCES",
@@ -2060,6 +2060,21 @@
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/266",
       "updatedAt": "2026-12-03T09:49:00Z"
+    },
+    {
+      "id": "P2-W1-L04-HISTORY-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write sensitive-read download/history and RLS denial regression sources only; no execution",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/269",
+      "updatedAt": "2026-12-03T09:55:00Z"
+    },
+    {
+      "id": "P2-W2-L06-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L06 disciplinary records desktop inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:55:00Z"
     }
   ],
   "blockers": [
@@ -2972,6 +2987,10 @@
     {
       "at": "2026-12-03T09:49:00Z",
       "message": "Manager classified L04 history-policy finding #264 as latent defense-in-depth/audit-integrity gap, not confirmed exploit, and authorized additive migration 101 to require manage for uploaded/archived while preserving read-only downloaded events. W1 implements only the migration; W3 will add regression sources after integration. No checks/tests."
+    },
+    {
+      "at": "2026-12-03T09:55:00Z",
+      "message": "Merged PR #267 employee asset custody test sources and PR #268 additive migration 101 into B009@139d3c5 after static review. No tests were run. Opened L04 RLS regression source task #269; W1 works on it, W2 begins L06 UI inventory, W3 continues L01 test sources."
     }
   ]
 }
