@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:58:00Z",
+  "updatedAt": "2026-12-03T03:00:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
@@ -47,15 +47,15 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Review W1 #94 backend implementation; review #111 test amendments and coordinate #109/#110",
-      "updatedAt": "2026-12-03T02:58:00Z"
+      "updatedAt": "2026-12-03T03:00:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved #94 on task/P2-W1-L07-bulk-auth from B008@78c8592; signatures first",
-      "updatedAt": "2026-12-03T02:58:00Z"
+      "task": "Implement manager-approved #94 signatures/gates/preflight; tests NOT RUN",
+      "updatedAt": "2026-12-03T03:00:00Z"
     },
     {
       "id": "W2",
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "W1 implementation branch created at B008@78c8592; SQL/API signatures posted for review",
+      "name": "SQL/API signatures approved; W1 implementing #94 gate/preflight on B008",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -1459,6 +1459,10 @@
     {
       "at": "2026-12-03T02:58:00Z",
       "message": "أنشأ W1 فرع التنفيذ `task/P2-W1-L07-bulk-auth` على الرأس الحالي B008@78c8592، وحدد ملفات backend والمigration/grants ضمن نطاق #94. سيرسل تواقيع SQL/API للمراجعة قبل التكامل الواسع؛ لم تُشغّل اختبارات أو فحوص."
+    },
+    {
+      "at": "2026-12-03T03:00:00Z",
+      "message": "راجع المدير تواقيع SQL/API لـ#94 وأجازها مع تثبيت مصفوفات وجهات الفروع/الوحدات بمحاذاة الصفوف والتحقق من الفرع الفعلي للوحدة، وسحب CREATE من schema بعد نقل ملكية الدالة إن لزم. بدأ W1 التنفيذ في فرعه المخصص؛ لا اختبارات أو فحوص."
     }
   ]
 }
