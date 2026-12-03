@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:38:00Z",
+  "updatedAt": "2026-12-03T00:48:33Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@2734afa0c287869cae77c921d6a2a9c1ab24de81",
-  "summary": "batch/B008@2734afa: L01 API and desktop pagination are merged with API regression coverage; tests NOT RUN. T01 audit denial coverage PR #87 is merged; installer key ACL PR #84 and static coverage PR #88 are under review. W2 is writing L01 widget coverage #86. Owner decisions #57/#66/#67/#69/#77/#78 remain scoped.",
-  "next": "Review the W1 field-key ACL change and W3 static coverage, then continue with W2 L01 widget tests #86. Keep test gate locked and no checks.",
+  "currentBatch": "batch/B008@ec35a98ba18a3a8a3faac9813ec04e46b16fcf5d",
+  "summary": "PAUSED — RATE LIMIT. Owner directed all work and monitoring to stop until balance renewal; do not buy more credit. Last batch/B008 head is ec35a98. 7/66 items are code-ready (10.6%); 0/66 are functionally accepted. All tests remain NOT RUN; test gate locked. Full resume checkpoint: Issue #99.",
+  "next": "PAUSED — RATE LIMIT. Resume only after the owner confirms balance renewal; start from checkpoint Issue #99.",
   "testGate": "locked",
   "phases": [
     {
@@ -17,7 +17,7 @@
     {
       "id": 2,
       "name": "استكمال الوظائف الحالية",
-      "status": "in_progress"
+      "status": "blocked"
     },
     {
       "id": 3,
@@ -45,33 +45,33 @@
       "id": "M",
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
-      "status": "active",
-      "task": "Review PRs #84/#88; coordinate W2 #86; publish batch status; no checks",
-      "updatedAt": "2026-12-03T00:38:00Z"
+      "status": "blocked",
+      "task": "PAUSED — RATE LIMIT per owner; see resume checkpoint #99",
+      "updatedAt": "2026-12-03T00:48:33Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "Field-key ACL correction in PR #84; Issue #83",
-      "updatedAt": "2026-12-03T00:38:00Z"
+      "status": "blocked",
+      "task": "PAUSED — RATE LIMIT per owner; see resume checkpoint #99",
+      "updatedAt": "2026-12-03T00:48:33Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Write L01 desktop pagination widget tests only; Issue #86",
-      "updatedAt": "2026-12-03T00:38:00Z"
+      "status": "blocked",
+      "task": "PAUSED — RATE LIMIT per owner; see resume checkpoint #99",
+      "updatedAt": "2026-12-03T00:48:33Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "PR #87 denial tests merged; PR #88 static installer coverage handed off, NOT RUN",
-      "updatedAt": "2026-12-03T00:38:00Z"
+      "status": "blocked",
+      "task": "PAUSED — RATE LIMIT per owner; see resume checkpoint #99",
+      "updatedAt": "2026-12-03T00:48:33Z"
     }
   ],
   "items": [
@@ -199,7 +199,7 @@
       "id": "F21",
       "name": "الحضور",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F22",
@@ -854,9 +854,9 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "blocked",
-      "name": "Bulk authorization preflight/partial commit contract awaits owner decision",
-      "worker": "M",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/67"
+      "name": "Owner approved option 2 in #67; server contract/implementation paused at #94, no contract proposal yet",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
     {
       "id": "P2-L01-BRANCH-EXPIRY",
@@ -927,15 +927,64 @@
       "name": "Static PowerShell AST regression coverage PR #88 open; does not verify effective Windows ACLs; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/88"
+    },
+    {
+      "id": "P2-W3-L07-PARSER-BOUNDARIES",
+      "status": "code_ready",
+      "name": "PR #93 workbook formula/size/sparse-row coverage merged at ec35a98; tests NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/93"
+    },
+    {
+      "id": "P2-W3-L07-ATOMIC-TESTS",
+      "status": "blocked",
+      "name": "Required L07 tests #95; scenario plan posted, waits for reviewed #94 API contract; paused by rate limit",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
+    },
+    {
+      "id": "P2-W2-L07-BATCH-UI",
+      "status": "blocked",
+      "name": "Desktop batch integration #96 waits for reviewed #94 contract; paused by rate limit",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
+    },
+    {
+      "id": "P3-W1-F21-AUDIT",
+      "status": "done",
+      "name": "Read-only backend inventory #90 complete; silent punch-list cap and missing branch filter documented",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/90"
+    },
+    {
+      "id": "P3-W2-F21-AUDIT",
+      "status": "done",
+      "name": "Read-only desktop inventory #92 complete; queue localization/loading gaps and punch-history API scope documented",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/92"
+    },
+    {
+      "id": "P3-W2-F21-QUEUE-UI",
+      "status": "blocked",
+      "name": "Attendance queue loading/empty/localization implementation #97 paused; no PR reported",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/97"
+    },
+    {
+      "id": "P3-W3-F21-QUEUE-TESTS",
+      "status": "blocked",
+      "name": "Attendance queue widget tests #98 wait for #97 handoff; paused by rate limit",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98"
     }
   ],
   "blockers": [
     "F03 cross-branch organization-unit transfer behavior and dependent coverage await owner decision in Issue #57.",
     "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive UI/error work continues.",
-    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser/preview coverage continues.",
     "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination and UI continue.",
     "T01 company audit snapshot redaction/encryption policy awaits owner decision in Issue #77; other immutability/security work continues.",
-    "T01 encryption-key rotation/recovery semantics await owner decision in Issue #78; existing encryption remains in use."
+    "T01 encryption-key rotation/recovery semantics await owner decision in Issue #78; existing encryption remains in use.",
+    "PAUSED — RATE LIMIT: owner-directed global pause until balance renewal; see resume checkpoint #99. Do not purchase additional credit."
   ],
   "events": [
     {
@@ -1337,6 +1386,10 @@
     {
       "at": "2026-12-03T00:38:00Z",
       "message": "دُمج PR #87 لاختبارات منع تعديل/حذف سجل التدقيق والتحقق من هوية الفاعل والشركة في batch/B008 عند 2734afa بعد مراجعة ساكنة؛ الاختبارات NOT RUN. PR #84 لإصلاح ACL المفتاح وPR #88 لتغطيته الساكنة بانتظار المراجعة. W3 سلّم #87/#88 وأصبح متاحاً؛ W2 يكتب اختبارات واجهة L01 #86."
+    },
+    {
+      "at": "2026-12-03T00:48:33Z",
+      "message": "بأمر المالك أُوقفت جميع الأعمال والجلسات النشطة حتى تجديد الرصيد؛ لم يُشترَ رصيد ولم تُشغّل اختبارات. قُرر الخيار 2 في #67 وأُغلق القرار، ودُمج PR #93 في batch/B008@ec35a98. أُوقفت مهام #94–#98 مع حفظ الحالة في #99. main/development دون تغيير."
     }
   ]
 }
