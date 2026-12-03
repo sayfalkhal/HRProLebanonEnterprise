@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:04:14Z",
+  "updatedAt": "2026-12-03T05:06:36Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 L01 closeout + Phase 3 F21 paging; T01 independent work",
   "currentBatch": "batch/B008@3df21bd96c3f7e25b3b6c16852eb7f4ab25995cb",
-  "summary": "Owner-approved model exception applied; required Luna 6 High / High remains, with status OWNER-CONFIRMED / RUNTIME UNVERIFIED when platform metadata is absent. PRs #119/#118/#120/#124/#125 are merged to B008@3df21bd. Written tests remain NOT RUN. Docs-only PR #122 updated policy on main@a363987. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
-  "next": "W1 implements the approved F21 backend paging contract in #126; W2 owns desktop paging in #105; W3 writes API coverage in #106. Continue remaining Phase 2/5 work independently; no tests/build/analyze or test setup. Legal retention remains awaiting owner decision #103.",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@3df21bd includes #118/#119/#120/#124/#125; tests are written and NOT RUN. W1 is implementing bounded F21 paging with full-range duplicate semantics preserved across page boundaries. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
+  "next": "Review W1 #126's cursor/offset implementation and same-snapshot duplicate-prefix handling; W2 #105 preserves server duplicate flags; W3 #106 adds cross-page duplicate coverage. Continue independent B008 tasks; no tests/build/analyze/setup. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -54,8 +54,8 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved F21 pagination API in #126; owns backend attendance data/request files only; model assigned gpt-6-luna / High",
-      "updatedAt": "2026-12-03T05:04:14Z"
+      "task": "Implement #126 bounded pagination; manager requires same-snapshot authorized-prefix dedupe to preserve duplicate flags across pages",
+      "updatedAt": "2026-12-03T05:06:36Z"
     },
     {
       "id": "W2",
@@ -1008,7 +1008,7 @@
     {
       "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
       "status": "in_progress",
-      "name": "Write NOT RUN API pagination/branch isolation coverage for #126",
+      "name": "Test cursor/offset boundaries and duplicate groups crossing page boundaries; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/106"
     },
@@ -1085,7 +1085,7 @@
     {
       "id": "P3-W1-F21-PUNCH-PAGING-API",
       "status": "in_progress",
-      "name": "Implement approved bounded offset pagination for attendance punches; no migration expected",
+      "name": "Implement bounded pagination and preserve full-range duplicate flags across pages; no migration expected",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/126"
     },
@@ -1628,6 +1628,10 @@
     {
       "at": "2026-12-03T05:04:14Z",
       "message": "دُمج PR #124 لاختبارات نتائج replay و#125 لاختبارات واجهة تنبيهات العقود إلى B008@3df21bd؛ جميع الاختبارات NOT RUN. وافق M عقد W1 في #107 وأُنشئت مهمة تنفيذ #126؛ كُلّف W2 بتنفيذ #105 وW3 باختبارات #106 على ملفات منفصلة. PR #122 وثّق استثناء المالك ودُمج توثيقياً فقط إلى main."
+    },
+    {
+      "at": "2026-12-03T05:06:36Z",
+      "message": "أكد W1 مشكلة ظهور duplicate عبر حدود الصفحات. وجّه المدير بالحفاظ على دلالته عبر قراءة prefix مصرح به ومحدود ضمن snapshot واحد؛ قبل W1 ذلك وأزال caveat. أضيفت حالة اختبار للمجموعة العابرة للصفحات في #106، وطُلب من W2 تمرير القيمة كما يرسلها الخادم."
     }
   ]
 }
