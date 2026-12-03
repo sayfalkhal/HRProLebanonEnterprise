@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:23:00Z",
+  "updatedAt": "2026-12-03T10:25:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
   "currentBatch": "batch/B009@a516894fe3b208907711516a9bff644d302bd465; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B009@a516894 includes reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286; all tests remain NOT RUN and functional acceptance is 0/66. L06 API tests and widget validation sources are merged. Detailed PDF assertion awaits owner decision #283. W2 proceeds with independent company-holiday UI test sources #287 while employee applicability #175 remains blocked. W1 refines T01 design #161; W3 T01 test-source inventory #285 is reviewed/closed. Main/development unchanged.",
-  "next": "Review W1 #161 design and W2 #287 PR; track owner decision #283 and #175. Continue independent work; no tests/checks/build/analyze/format/setup before six phases complete and explicit owner authorization.",
+  "summary": "B009@a516894 includes reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286; all tests remain NOT RUN and functional acceptance is 0/66. L06 API tests and widget validation sources are merged. Detailed PDF assertion awaits owner decision #283. W2 proceeds with independent company-holiday UI test sources #287 while employee applicability #175 remains blocked. W1 refines T01 design #161; W3 T01 test-source inventory #285 is reviewed/closed. Main/development unchanged. W2 has completed #284/PR #286 and now covers company-level F26 holiday tests #287; W3 handles existing locked-run F40 UI gaps in #288, outside post-payment decisions #212.",
+  "next": "Review W1 #161 design and incoming W2 #287/W3 #288 test-source PRs. Track #283 PDF test strategy, #175 employee holiday semantics and #212 post-payment payroll correction. No test/check execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 T01 design #161 and W2 F26 holiday widget test PR #287",
-      "updatedAt": "2026-12-03T10:23:00Z"
+      "task": "Review W1 T01 design #161 and W2 F26 #287/W3 F40 #288 widget test PRs",
+      "updatedAt": "2026-12-03T10:25:00Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Refine approved host-local key rotation authorization design #161; design only",
-      "updatedAt": "2026-12-03T10:23:00Z"
+      "updatedAt": "2026-12-03T10:25:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Write company-level F26 holiday management widget tests #287; NOT RUN",
-      "updatedAt": "2026-12-03T10:23:00Z"
+      "updatedAt": "2026-12-03T10:25:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "available",
-      "task": "T01 security test-source inventory #285 reviewed/closed; no execution",
-      "updatedAt": "2026-12-03T10:23:00Z"
+      "status": "active",
+      "task": "Write F40 locked-run correction widget test sources #288; NOT RUN",
+      "updatedAt": "2026-12-03T10:25:00Z"
     }
   ],
   "items": [
@@ -2308,6 +2308,14 @@
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/287",
       "updatedAt": "2026-12-03T10:23:00Z"
+    },
+    {
+      "id": "P3-W3-F40-LOCKED-CORRECTION-UI-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic F40 locked-run correction widget tests for current rejection/failure flow; no execution",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/288",
+      "updatedAt": "2026-12-03T10:25:00Z"
     }
   ],
   "blockers": [
@@ -3261,6 +3269,10 @@
     {
       "at": "2026-12-03T10:23:00Z",
       "message": "Reviewed the T01 inventory #285 and closed it; existing source tests cover field cipher and installer ACL only, not rotation operations, which await W1 design #161 review. M statically reviewed/merged W2 form-validation PR #286 into B009@a516894 and closed #284; tests remain NOT RUN. Assigned W2 an independent F26 company-holiday test-source task #287, keeping employee-specific applicability blocked under #175. Main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T10:25:00Z",
+      "message": "F26 form validation PR #286 remains integrated on B009@a516894; issue #284 closed and no checks/tests were run. Assigned W3 F40 locked-run correction widget test-source gap #288 from inventory #211, excluding paid/partial-paid semantics blocked by #212. W1 #161 and W2 #287 continue in parallel; main/development unchanged."
     }
   ]
 }
