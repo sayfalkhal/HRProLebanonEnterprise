@@ -104,7 +104,16 @@ CREATE TABLE hr.employee_organization_link_correction_detail (
 ALTER TABLE hr.employee_organization_link_correction_detail ENABLE ROW LEVEL SECURITY;
 CREATE POLICY employee_org_link_correction_detail_read
   ON hr.employee_organization_link_correction_detail FOR SELECT USING (
-    hr.can_access(company_id,'employee.organization_link.correct')
+    EXISTS (
+      SELECT 1 FROM hr.app_user active_actor
+      WHERE active_actor.id=hr.actor_id() AND active_actor.disabled_at IS NULL
+    )
+    AND EXISTS (
+      SELECT 1 FROM hr.membership actor_membership
+      WHERE actor_membership.company_id=employee_organization_link_correction_detail.company_id
+        AND actor_membership.user_id=hr.actor_id()
+    )
+    AND hr.can_access(company_id,'employee.organization_link.correct')
     AND hr.can_access(company_id,'employee.manage')
     AND hr.can_access(company_id,'employee.read_sensitive')
     AND hr.can_access(company_id,'organization.manage')
@@ -112,6 +121,15 @@ CREATE POLICY employee_org_link_correction_detail_read
 CREATE POLICY employee_org_link_correction_detail_append
   ON hr.employee_organization_link_correction_detail FOR INSERT WITH CHECK (
     actor_id=hr.actor_id()
+    AND EXISTS (
+      SELECT 1 FROM hr.app_user active_actor
+      WHERE active_actor.id=hr.actor_id() AND active_actor.disabled_at IS NULL
+    )
+    AND EXISTS (
+      SELECT 1 FROM hr.membership actor_membership
+      WHERE actor_membership.company_id=employee_organization_link_correction_detail.company_id
+        AND actor_membership.user_id=hr.actor_id()
+    )
     AND hr.can_access(company_id,'employee.organization_link.correct')
     AND hr.can_access(company_id,'employee.manage')
     AND hr.can_access(company_id,'employee.read_sensitive')
@@ -180,6 +198,9 @@ ALTER ROLE hrpro_org_link_correction_writer NOLOGIN BYPASSRLS
 GRANT USAGE ON SCHEMA hr TO hrpro_org_link_correction_writer;
 GRANT SELECT (id,company_id,status,archived_at,branch_id,organization_unit_id,version)
   ON hr.employee TO hrpro_org_link_correction_writer;
+GRANT SELECT (id,disabled_at) ON hr.app_user TO hrpro_org_link_correction_writer;
+GRANT SELECT (company_id,user_id)
+  ON hr.membership TO hrpro_org_link_correction_writer;
 GRANT UPDATE (organization_unit_id,version,updated_at)
   ON hr.employee TO hrpro_org_link_correction_writer;
 GRANT SELECT (id,company_id,branch_id,archived_at)
@@ -210,6 +231,16 @@ BEGIN
     RAISE EXCEPTION 'organization link correction unavailable' USING ERRCODE='P0409';
   END IF;
   PERFORM hr.l07_lock_authz_scope(p_company_id,ARRAY[actor],'shared');
+  IF NOT EXISTS (
+      SELECT 1 FROM hr.app_user active_actor
+      WHERE active_actor.id=actor AND active_actor.disabled_at IS NULL
+    ) OR NOT EXISTS (
+      SELECT 1 FROM hr.membership actor_membership
+      WHERE actor_membership.company_id=p_company_id
+        AND actor_membership.user_id=actor
+    ) THEN
+    RAISE EXCEPTION 'organization link correction unavailable' USING ERRCODE='P0409';
+  END IF;
   IF NOT hr.can_access(p_company_id,'employee.organization_link.correct')
     OR NOT hr.can_access(p_company_id,'employee.manage')
     OR NOT hr.can_access(p_company_id,'employee.read_sensitive')
