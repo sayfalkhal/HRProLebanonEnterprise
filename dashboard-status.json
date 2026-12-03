@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:30:00Z",
+  "updatedAt": "2026-12-03T10:33:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
   "currentBatch": "batch/B009@2baffc6e5e1e55816034f17d72a7fc2f1f1d91d4; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W2 F26 holiday UI test PR #287; monitor owner decisions #283/#290",
-      "updatedAt": "2026-12-03T10:30:00Z"
+      "task": "Review W1 L06 API test PR #291 and W2 F26 holiday test PR #287; track owner decisions",
+      "updatedAt": "2026-12-03T10:33:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "blocked",
-      "task": "T01 design refinement #161 waiting on owner decisions #290 (passwordless scope and recovery); no implementation",
-      "updatedAt": "2026-12-03T10:30:00Z"
+      "status": "active",
+      "task": "Write L06 API invalid-input/no-write and changed-operation replay test sources #291; NOT RUN",
+      "updatedAt": "2026-12-03T10:33:00Z"
     },
     {
       "id": "W2",
@@ -63,7 +63,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Write company-level F26 holiday management widget tests #287; NOT RUN",
-      "updatedAt": "2026-12-03T10:30:00Z"
+      "updatedAt": "2026-12-03T10:33:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "available",
       "task": "F40 correction UI test sources merged in PR #289 to B009@2baffc6; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:30:00Z"
+      "updatedAt": "2026-12-03T10:33:00Z"
     }
   ],
   "items": [
@@ -2316,6 +2316,14 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/288",
       "updatedAt": "2026-12-03T10:30:00Z"
+    },
+    {
+      "id": "P2-W1-L06-API-VALIDATION-REPLAY",
+      "status": "in_progress",
+      "name": "Write synthetic L06 API invalid-input/no-write and changed-operation replay test sources; no execution",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/291",
+      "updatedAt": "2026-12-03T10:33:00Z"
     }
   ],
   "blockers": [
@@ -3277,6 +3285,10 @@
     {
       "at": "2026-12-03T10:30:00Z",
       "message": "Reviewed/merged W3 PR #289 to B009@2baffc6 and closed #288; current unpaid locked-run correction UI now covers pending controls, sanitized failure, rejection without child run, and the existing approved path. W1 posted #161 design on #101; M reviewed in principle and opened owner decision #290 for passwordless/Hello/smart-card scope and one-time operator recovery-code approval. Only #161 dependent design details are paused; no implementation, key material, or tests/checks. W2 #287 continues; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T10:33:00Z",
+      "message": "W1 opened independent L06 API validation/replay source task #291 while T01 design refinement #161 remains partially blocked by owner decision #290. The new task covers invalid input with no writes and changed-input same-operation replay; it avoids overlaps with merged #279/#281. W2 #287 continues; no tests/checks run."
     }
   ]
 }
