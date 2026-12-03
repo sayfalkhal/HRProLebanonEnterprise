@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:34:08Z",
+  "updatedAt": "2026-12-03T08:40:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F37 permission-gated desktop UI #204 and F38 backend inventory #205 active; F26 closed-period test source #174 handoff pending",
+  "currentSubphase": "Phase 3 F37 desktop permission UI #204 active; F26 test PR #206 in manager review; F40 backend inventory #210 active",
   "currentBatch": "batch/B008@ab71082df5424ec9a325122896922fab04e121f1; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F37 backend/desktop inventories #201/#202 reviewed and closed; owner decision #203 is open for authoritative tax/NSSF/FX sources and legal rules. W2 implements permission-gated settings UI #204; W1 inventories F38 #205; W3 has written F26 company-level closed-period API source #174 on B008 and is preparing handoff. PR #199/#200 remain merged to B008; all tests NOT RUN. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model configuration: OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W3 PR #174 when handed off; review W1 F38 inventory #205 and W2 F37 UI PR #204. Track owner decisions #203 and existing #164/#171/#175/#179/#181/#186/#188/#191/#195/#198. Keep main unchanged and test gate locked.",
+  "summary": "F37 inventories #201/#202 and F38/F39 backend inventories #205/#208 have been reviewed and closed. Owner decisions #203 (tax/NSSF/FX legal sources), #207 (benefits/insurance scope), and #209 (loan payroll settlement/approval) are open. W2 implements F37 permission-gated UI #204; W1 inventories F40 #210. W3 opened test-only F26 PR #206 from B008; manager source review found a weak ciphertext assertion and requested source correction. No tests/checks/build/analyze have run. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked. Model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review amended F26 PR #206 when W3 hands it back; review W1 F40 inventory #210 and W2 F37 UI PR #204. Track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209. Keep main unchanged and tests NOT RUN.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F26 source PR #174 and ongoing F37/F38 work; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "task": "Review F26 PR #206 source; oversee F37 UI #204 and F40 inventory #210; track owner decisions #203/#207/#209 and existing Phase 3 decisions",
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only F38 benefits and insurance backend inventory #205; no edits/checks",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "task": "Read-only F40 corrections/differences backend inventory #210; no edits/checks",
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement F37 payroll policy settings permission UX and widget source #204; tests NOT RUN",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F26 company-level closed-period holiday review API test source #174; handoff/PR pending; NOT RUN",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "task": "Revise raw ciphertext assertion in F26 test-only PR #206; source only; NOT RUN",
+      "updatedAt": "2026-12-03T08:40:00Z"
     }
   ],
   "items": [
@@ -301,19 +301,19 @@
       "id": "F38",
       "name": "مزايا الموظفين والتأمين",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "blocked"
     },
     {
       "id": "F39",
       "name": "السلف والقروض",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F40",
       "name": "التصحيحات والفروقات",
       "baseline": "A",
-      "status": "not_assessed"
+      "status": "in_progress"
     },
     {
       "id": "F41",
@@ -1400,10 +1400,10 @@
     {
       "id": "P3-W3-F26-CLOSED-PERIOD-TESTS",
       "status": "in_progress",
-      "name": "Company-level holiday closed-period API test source written on B008; PR/handoff pending; NOT RUN",
+      "name": "Test-only PR #206 under manager source review; ciphertext assertion correction requested; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/174",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/206",
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
@@ -1548,18 +1548,18 @@
     {
       "id": "P3-W1-F37-BACKEND-INVENTORY",
       "status": "done",
-      "name": "F37 backend inventory reviewed; configurable policy plumbing and synthetic coverage documented; legal correctness unverified",
+      "name": "F37 backend inventory reviewed; configurable tax/NSSF/FX plumbing found; legal correctness unverified",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/201",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "P3-W2-F37-DESKTOP-INVENTORY",
       "status": "done",
-      "name": "F37 desktop inventory reviewed; permission-only UI slice assigned separately",
+      "name": "F37 desktop inventory reviewed; permission-only UI slice tracked separately",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/202",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "P3-F36-OWNER-DECISION",
@@ -1571,26 +1571,58 @@
     {
       "id": "P3-F37-OWNER-POLICY",
       "status": "blocked",
-      "name": "Approved legal tax/NSSF schedules and FX source/date/rounding rules await owner decision; independent UI work continues",
+      "name": "Approved legal tax/NSSF schedules and FX source/date/rounding await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/203",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "P3-W2-F37-PERMISSION-UI",
       "status": "in_progress",
-      "name": "Gate policy writes behind existing Company.canManage; preserve read-only history and add synthetic widget source; NOT RUN",
+      "name": "Gate policy writes with Company.canManage, preserve read-only history, add synthetic widget source; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/204",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
     },
     {
       "id": "P3-W1-F38-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only benefits and insurance backend inventory; no inferred policy; no checks",
+      "status": "done",
+      "name": "F38 inventory found no benefits enrollment/coverage lifecycle; NSSF contribution path is adjacent only",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/205",
-      "updatedAt": "2026-12-03T08:34:08Z"
+      "updatedAt": "2026-12-03T08:40:00Z"
+    },
+    {
+      "id": "P3-F38-SCOPE",
+      "status": "blocked",
+      "name": "Benefits product, coverage lifecycle, payroll linkage and scope await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/207",
+      "updatedAt": "2026-12-03T08:40:00Z"
+    },
+    {
+      "id": "P3-W1-F39-BACKEND-INVENTORY",
+      "status": "done",
+      "name": "F39 inventory found loan lifecycle and payroll deduction lines do not reconcile to balances/history",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/208",
+      "updatedAt": "2026-12-03T08:40:00Z"
+    },
+    {
+      "id": "P3-F39-SETTLEMENT-CONTRACT",
+      "status": "blocked",
+      "name": "Payroll deduction settlement, manual payment overlap and approval policy await owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/209",
+      "updatedAt": "2026-12-03T08:40:00Z"
+    },
+    {
+      "id": "P3-W1-F40-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only corrections/differences backend inventory; no edits/checks",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/210",
+      "updatedAt": "2026-12-03T08:40:00Z"
     }
   ],
   "blockers": [
@@ -1605,7 +1637,10 @@
     "F34 custom periods are accepted at creation but do not calculate, and company period overlap semantics are unspecified; owner decision #191 required for those dependent changes. Existing defined cycles continue.",
     "F35 employee-facing payslip scope, payment treatment after partial-run correction/paid-run errors, and accounting export mapping await owner decision #195; current partial settlement and generic CSV continue.",
     "F36 manager-entered run amounts vs per-award approval/dated entitlement and logical duplicate semantics await owner decision #198; existing whole-run approval continues.",
-    "F37 legal tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203. Only legal correctness and dependent claims are blocked; permission UX and independent work continue."
+    "F37 legal tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203. Only legal correctness and dependent claims are blocked; permission UX and independent work continue.",
+    "F37 Lebanese tax/NSSF policy values, applicability, effective dates and FX source/date/rounding await owner decision #203; dependent legal-correctness claims only are blocked.",
+    "F38 benefits/insurance product scope and coverage/enrollment/payroll contract await owner decision #207; independent work continues.",
+    "F39 payroll-to-loan settlement, duplicate prevention and approval policy await owner decision #209; dependent loan ledger changes are blocked."
   ],
   "events": [
     {
@@ -2355,6 +2390,10 @@
     {
       "at": "2026-12-03T08:34:08Z",
       "message": "Reviewed F37 backend/desktop inventories #201/#202 and closed both handoffs. Opened owner decision #203 for approved tax/NSSF/FX sources and rules; assigned W2 permission-only UI #204 and W1 read-only F38 inventory #205. W3 reports F26 test source #174 is written on current B008 and is preparing PR; NOT RUN. Current main/development/B008 refs verified; no tests, builds or checks."
+    },
+    {
+      "at": "2026-12-03T08:40:00Z",
+      "message": "Reviewed and closed F38 inventory #205 and F39 inventory #208. Opened owner decisions #207 for benefits/insurance scope and #209 for loan payroll settlement; F38 comment reference corrected. W1 assigned independent F40 backend inventory #210. PR #206 remains under static source review; one weak ciphertext assertion was returned to W3 for correction. All tests/checks/build/analyze remain NOT RUN."
     }
   ]
 }
