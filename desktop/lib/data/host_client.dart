@@ -3440,6 +3440,18 @@ class HostClient {
       if (response.statusCode == 403) {
         throw const HostError(ApiFailure.forbidden);
       }
+      if (response.statusCode == 400) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'invalid_document'}) {
+            code = 'invalid_document';
+          }
+        } on FormatException {
+          // Preserve the existing generic failure for legacy 400 responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
+      }
       if (response.statusCode == 409) {
         String? code;
         ({String date, String start, String end})? overlap;

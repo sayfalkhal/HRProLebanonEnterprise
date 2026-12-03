@@ -143,5 +143,16 @@
   "workScheduleOverlapAt": "Shift overlap on {date} from {startTime} to {endTime}.",
   "@workScheduleOverlapAt": {"placeholders":{"date":{"type":"String"},"startTime":{"type":"String"},"endTime":{"type":"String"}}},
   "workCalendarOverlap": "Shift overlap with {dates}",
-  "@workCalendarOverlap": {"placeholders":{"dates":{"type":"String"}}}
+  "@workCalendarOverlap": {"placeholders":{"dates":{"type":"String"}}},
+  "employeeDocumentListFailed": "Could not load employee documents. Check the connection and try again.",
+  "employeeDocumentUploadFailed": "Could not upload the document. Check the connection and try again.",
+  "employeeDocumentDownloadFailed": "Could not download the document. Check the connection and try again.",
+  "employeeDocumentSaveFailed": "Could not save the document to the selected location. Choose another location and try again.",
+  "employeeDocumentArchiveFailed": "Could not archive the document. It remains in the list; retry when the connection is available.",
+  "employeeDocumentConflict": "The document record changed. Refresh the list before trying again.",
+  "employeeDocumentUploadConflict": "The employee record changed. Reopen it before uploading.",
+  "employeeDocumentArchiveConflict": "The document changed and was not archived. It remains in the list; refresh before trying again.",
+  "employeeDocumentArchiveDenied": "You do not have permission to archive this document. It remains in the list.",
+  "employeeDocumentInvalidUpload": "This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.",
+  "employeeDocumentFileOpenFailed": "Could not read the selected file. Choose it again or check file access."
 }

@@ -933,6 +933,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shift overlap with {dates}'**
   String workCalendarOverlap(String dates);
+
+  /// No description provided for @employeeDocumentListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load employee documents. Check the connection and try again.'**
+  String get employeeDocumentListFailed;
+
+  /// No description provided for @employeeDocumentUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not upload the document. Check the connection and try again.'**
+  String get employeeDocumentUploadFailed;
+
+  /// No description provided for @employeeDocumentDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the document. Check the connection and try again.'**
+  String get employeeDocumentDownloadFailed;
+
+  /// No description provided for @employeeDocumentSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the document to the selected location. Choose another location and try again.'**
+  String get employeeDocumentSaveFailed;
+
+  /// No description provided for @employeeDocumentArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not archive the document. It remains in the list; retry when the connection is available.'**
+  String get employeeDocumentArchiveFailed;
+
+  /// No description provided for @employeeDocumentConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The document record changed. Refresh the list before trying again.'**
+  String get employeeDocumentConflict;
+
+  /// No description provided for @employeeDocumentUploadConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The employee record changed. Reopen it before uploading.'**
+  String get employeeDocumentUploadConflict;
+
+  /// No description provided for @employeeDocumentArchiveConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The document changed and was not archived. It remains in the list; refresh before trying again.'**
+  String get employeeDocumentArchiveConflict;
+
+  /// No description provided for @employeeDocumentArchiveDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to archive this document. It remains in the list.'**
+  String get employeeDocumentArchiveDenied;
+
+  /// No description provided for @employeeDocumentInvalidUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be uploaded. Choose a valid PDF, JPG or PNG up to 10 MB.'**
+  String get employeeDocumentInvalidUpload;
+
+  /// No description provided for @employeeDocumentFileOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the selected file. Choose it again or check file access.'**
+  String get employeeDocumentFileOpenFailed;
 }
 
 class _AppLocalizationsDelegate
