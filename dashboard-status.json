@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:15:00Z",
+  "updatedAt": "2026-12-03T03:18:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@4032adfe0ea945b952cc1ff042eb70f0d78de9f8",
-  "summary": "RESUMED after owner instruction. B008@4032adfe now includes reviewed PR #108, test-only #111, L07 desktop PR #109, and its test-only PR #112. All tests remain NOT RUN. W1 continues approved #94 server gates/endpoint. W2's #104 UI prep is complete; UI implementation waits for W1's security contract. W3 starts independent #102 audit-redaction tests. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review W1 #94 migration/helper/endpoint as handed off. Review W3's test-only #102 PR when ready and add the deferred #95 concurrency case only after the #94 locking implementation is reviewed. Start #104 UI after W1's contract; continue other independent phases. L04 legal retention remains deferred in #103.",
+  "summary": "RESUMED after owner instruction. B008@4032adfe includes reviewed #108, #111, #109, and #112; tests NOT RUN. W1 implements approved L07 #94 gates/endpoint; manager static review flagged alignment with existing employee/unit placement semantics for correction, with other work continuing. W2 completed read-only UI prep for #104 and #100; both desktop implementations await W1 contracts. W3 writes #102 audit-redaction tests. Programming readiness remains 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #94 backend; coordinate independent #100 UI prep and #102 tests",
-      "updatedAt": "2026-12-03T03:15:00Z"
+      "task": "Review #94 implementation and unit semantics; coordinate #102 tests and deferred UI contracts",
+      "updatedAt": "2026-12-03T03:18:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved L07 #94 backend gates, batch endpoint and receipt flow",
-      "updatedAt": "2026-12-03T03:13:00Z"
+      "task": "Implement #94; align batch preflight with current employee/unit placement semantics",
+      "updatedAt": "2026-12-03T03:18:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Read-only F03 subtree-transfer UI prep #100 while W1 contract is pending",
-      "updatedAt": "2026-12-03T03:15:00Z"
+      "status": "waiting",
+      "task": "Read-only UI prep #104 and #100 complete; await W1 contracts before implementation",
+      "updatedAt": "2026-12-03T03:18:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write T01 audit-redaction tests #102; NOT RUN",
-      "updatedAt": "2026-12-03T03:13:00Z"
+      "task": "Write T01 audit-redaction coverage #102; tests NOT RUN",
+      "updatedAt": "2026-12-03T03:18:00Z"
     }
   ],
   "items": [
@@ -783,8 +783,8 @@
     },
     {
       "id": "P2-F03-CROSS-BRANCH-TRANSFER",
-      "status": "in_progress",
-      "name": "W2 read-only UI prep for #100; implementation waits for W1-reviewed contract",
+      "status": "ready",
+      "name": "W2 read-only UI prep complete; UI implementation waits for W1-reviewed API contract",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     },
@@ -854,14 +854,14 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "W1 implementing approved #94 gates/preflight; tests NOT RUN",
+      "name": "W1 implements #94; manager review requires preserving current organization-unit placement behavior",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
     {
       "id": "P2-L01-BRANCH-EXPIRY",
       "status": "ready",
-      "name": "W2 read-only UI prep in #104 complete; wait for W1-reviewed backend contract before implementation",
+      "name": "W2 read-only UI prep complete; UI implementation waits for W1-reviewed security contract",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     },
@@ -1479,6 +1479,10 @@
     {
       "at": "2026-12-03T03:15:00Z",
       "message": "أُسند إلى W2 تحضير واجهة F03 للقراءة فقط في #100 أثناء عمل W1 على #94. يراجع تكامل شجرة الوحدات مع تحويل F16 ورسالة منع النقل عند وجود أي روابط موظفين حالية، دون تعديل المصدر أو اختبارات حتى اعتماد عقد W1."
+    },
+    {
+      "at": "2026-12-03T03:18:00Z",
+      "message": "أكمل W2 التحضير UI للقراءة فقط في #100 و#104 وأرسل أسئلة العقد إلى W1؛ لا مصدر أو اختبارات تغيّرت، وتنتظر الواجهتان عقوداً أمنية مراجعة. في مراجعة 096 الساكنة، وجد المدير فرقاً عن `hr.guard_employee_placement`: الوحدات ذات نطاق الشركة مسموحة للموظفين ذوي الفرع، وعدم تطابق الوحدة/الفرع هو خطأ placement قائم لكل صف؛ طُلب من W1 الحفاظ على هذا السلوك وعدم إضافة صلاحية organization جديدة. تستمر بقية #94."
     }
   ]
 }
