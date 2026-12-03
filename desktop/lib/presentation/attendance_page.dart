@@ -7007,11 +7007,10 @@ class _AttendanceHolidayRuleDialogState
   void initState() {
     super.initState();
     final initial = widget.initial;
-    final today = DateTime.now();
+    final holidayOn = widget.holiday['holiday_on'];
     _effectiveFrom = TextEditingController(
-      text:
-          initial?.effectiveFrom ??
-          '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}',
+      text: initial?.effectiveFrom ??
+          (holidayOn is String ? holidayOn : ''),
     );
     _reason = TextEditingController(text: initial?.reason ?? '');
     final baseline = widget.holiday['applicability'];
@@ -7038,6 +7037,14 @@ class _AttendanceHolidayRuleDialogState
     if (year < 1) return false;
     final parsed = DateTime(year, month, day);
     return parsed.year == year && parsed.month == month && parsed.day == day;
+  }
+
+  bool _isAllowedEffectiveDate(String value) {
+    final holidayOn = widget.holiday['holiday_on'];
+    return _isStrictDate(value) &&
+        holidayOn is String &&
+        _isStrictDate(holidayOn) &&
+        value.compareTo(holidayOn) <= 0;
   }
 
   @override
@@ -7087,14 +7094,26 @@ class _AttendanceHolidayRuleDialogState
                       'En vigueur le (AAAA-MM-JJ)',
                     ),
                   ),
-                  validator: (value) => _isStrictDate(value?.trim() ?? '')
-                      ? null
-                      : _attendanceText(
-                          context,
-                          'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
-                          'Enter a real date in YYYY-MM-DD format.',
-                          'Saisissez une date réelle au format AAAA-MM-JJ.',
-                        ),
+                  validator: (value) {
+                    final effectiveFrom = value?.trim() ?? '';
+                    if (!_isStrictDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
+                        'Enter a real date in YYYY-MM-DD format.',
+                        'Saisissez une date réelle au format AAAA-MM-JJ.',
+                      );
+                    }
+                    if (!_isAllowedEffectiveDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'لا يمكن أن يكون تاريخ سريان القاعدة بعد تاريخ العطلة.',
+                        'The rule effective date cannot be later than the holiday date.',
+                        'La date d’effet de la règle ne peut pas être postérieure au jour férié.',
+                      );
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
