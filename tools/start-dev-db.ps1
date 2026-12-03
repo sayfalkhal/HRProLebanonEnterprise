@@ -78,6 +78,7 @@ try {
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_contract_revision TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_contract_approval_event TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(notice_days,updated_by,updated_at) ON hr.contract_expiry_settings TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT EXECUTE ON FUNCTION hr.contract_expiry_alert_page(uuid,bytea,integer,jsonb) TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(version,updated_by,payload_ciphertext,updated_at,archived_at) ON hr.employee_contract_template TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(archived_at,version) ON hr.employee_document TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_document_history TO hr_dev_api;'
