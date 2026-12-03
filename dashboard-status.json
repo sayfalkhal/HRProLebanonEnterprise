@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:57:00Z",
+  "updatedAt": "2026-12-03T11:58:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 PR #308 is at 2595db0; static review confirms plan.version is the If-Match concurrency token and plan_version identifies the immutable definition snapshot, with archive/reactivate preserving the snapshot. W3 opened PR #309 with synthetic API regression sources and minimum runtime grants; manager review pending. W2 confirms strict calendar/date-range, currency and integer validation plus CSV formula protection and malformed/mismatched response cases; desktop handoff remains in progress. Neither F38 PR is merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
-  "next": "Complete W2 #305 handoff and review PRs #308/#309 plus desktop source before integrating any reviewed code into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W1 PR #308 (2595db0), W3 PR #309 (7011c53), and W2 PR #310 (b6420bc) are open against B009; manager review is in progress. W2 handoff includes localized catalog/enrollment UI, strict date/range and integer validation, CSV formula protection, and malformed/mismatched export source cases. W3 handoff includes synthetic API regression sources and minimum runtime grants. No F38 PR is merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
+  "next": "Complete static reviews of PRs #308, #309 and #310; resolve any findings and integrate only accepted work into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing W1 PR #308 and W3 PR #309; W2 source review pending final handoff; no tests.",
-      "updatedAt": "2026-12-03T11:57:00Z"
+      "task": "Reviewing PRs #308, #309 and #310 against contracts and cross-layer behavior; no tests.",
+      "updatedAt": "2026-12-03T11:58:00Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "PR #308 updated at 2595db0: plan.version concurrency vs plan_version immutable snapshot; no tests/checks; manager review pending",
-      "updatedAt": "2026-12-03T11:57:00Z"
+      "updatedAt": "2026-12-03T11:58:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Catalog form strict date/date-range, uppercase currency and bounded integer validation; formula-safe CSV and malformed/mismatched response sources; PR handoff pending; NOT RUN",
-      "updatedAt": "2026-12-03T11:57:00Z"
+      "task": "PR #310 open at b6420bc; F38 catalog/enrollment UI and CSV widget sources submitted; NOT RUN",
+      "updatedAt": "2026-12-03T11:58:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
-      "updatedAt": "2026-12-03T11:57:00Z"
+      "updatedAt": "2026-12-03T11:58:00Z"
     }
   ],
   "items": [
@@ -3501,6 +3501,10 @@
     {
       "at": "2026-12-03T11:57:00Z",
       "message": "W3 opened PR #309 against B009 at 7011c53 with synthetic F38 API regression sources and approved minimum runtime grants; manager review pending. W2 confirms strict calendar date handling, formula-prefix CSV protection, and malformed/mismatched export tests; desktop handoff remains in progress. W1 PR #308 remains open. No F38 code merged; readiness stays 9/66, functional acceptance 0/66; tests NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T11:58:00Z",
+      "message": "W2 completed handoff and opened PR #310 at b6420bc against B009. It includes the desktop catalog/enrollment UI and source tests for strict dates, CSV formula protection and export response validation. PRs #308/#309/#310 are all open; manager review underway. No F38 code merged; code readiness remains 9/66, functional acceptance 0/66; tests NOT RUN; main/development unchanged."
     }
   ]
 }
