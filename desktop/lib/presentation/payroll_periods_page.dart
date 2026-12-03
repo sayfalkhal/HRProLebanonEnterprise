@@ -834,6 +834,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
   }
 
   Future<void> _saveNssfPolicy() async {
+    if (!widget.company.canManage) return;
     final token = ref.read(sessionProvider);
     final effective = _nssfPolicyDate;
     final reviewed = _nssfReviewedDate;
@@ -1037,6 +1038,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
   }
 
   Future<void> _saveTaxPolicy() async {
+    if (!widget.company.canManage) return;
     final token = ref.read(sessionProvider);
     final effective = _taxPolicyDate;
     final reviewed = _taxReviewedDate;
@@ -1139,6 +1141,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
   }
 
   Future<void> _saveTaxFxRate() async {
+    if (!widget.company.canManage) return;
     final token = ref.read(sessionProvider);
     final month = _taxFxMonth ?? DateTime.now();
     final reviewed = _taxFxReviewedDate;
@@ -5822,8 +5825,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       'Le taux employeur est facultatif et doit être vérifié avant saisie. S’il est vide, aucune cotisation employeur n’est calculée; le coût affiché comprend uniquement les cotisations configurées.',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 12),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('nssf-policy-effective-date'),
                     controller: _nssfPolicyDateText,
                     readOnly: true,
@@ -5840,8 +5843,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         ? null
                         : () => _pickNssfDate(reviewed: false),
                   ),
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) LayoutBuilder(
                     builder: (context, constraints) {
                       final fields = [
                         TextField(
@@ -5912,8 +5915,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       );
                     },
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('nssf-policy-eligible-codes'),
                     controller: _nssfEligibleCodes,
                     decoration: InputDecoration(
@@ -5926,8 +5929,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       helperText: 'base_salary, commission, custom_earning',
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('nssf-policy-legal-reference'),
                     controller: _nssfLegalReference,
                     decoration: InputDecoration(
@@ -5939,8 +5942,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('nssf-policy-legal-source'),
                     controller: _nssfLegalSourceUrl,
                     keyboardType: TextInputType.url,
@@ -5948,8 +5951,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       labelText: 'Official legal source URL (HTTPS)',
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('nssf-policy-reviewed-date'),
                     controller: _nssfReviewedDateText,
                     readOnly: true,
@@ -5964,8 +5967,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                     ),
                     onTap: _saving ? null : () => _pickNssfDate(reviewed: true),
                   ),
-                  const SizedBox(height: 12),
-                  Align(
+                  if (widget.company.canManage) const SizedBox(height: 12),
+                  if (widget.company.canManage) Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: FilledButton.icon(
                       key: const ValueKey('nssf-policy-save'),
@@ -6030,8 +6033,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       'Saisissez les tranches et abattements vérifiés. Montants en LBP; format limite annuelle:taux, avec * comme dernière limite. Aucun taux FX par défaut.',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 12),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-effective-date'),
                     controller: _taxPolicyDateText,
                     readOnly: true,
@@ -6046,8 +6049,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                     ),
                     onTap: _saving ? null : () => _pickTaxDate('effective'),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-brackets'),
                     controller: _taxBrackets,
                     minLines: 3,
@@ -6062,8 +6065,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       helperText: '6000000:2\n15000000:4\n*:20',
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-piecework-rate'),
                     controller: _taxPieceworkRate,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -6084,8 +6087,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-codes'),
                     controller: _taxEligibleCodes,
                     decoration: InputDecoration(
@@ -6097,8 +6100,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-exempt-codes'),
                     controller: _taxExemptCodes,
                     decoration: InputDecoration(
@@ -6116,8 +6119,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) LayoutBuilder(
                     builder: (context, constraints) {
                       final fields = [
                         TextField(
@@ -6197,8 +6200,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       );
                     },
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 10),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-reference'),
                     controller: _taxLegalReference,
                     decoration: InputDecoration(
@@ -6210,8 +6213,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 8),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-source'),
                     controller: _taxLegalSource,
                     keyboardType: TextInputType.url,
@@ -6219,8 +6222,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       labelText: 'Official source URL (HTTPS)',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 8),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-policy-review-date'),
                     controller: _taxReviewedDateText,
                     readOnly: true,
@@ -6235,7 +6238,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                     ),
                     onTap: _saving ? null : () => _pickTaxDate('reviewed'),
                   ),
-                  Align(
+                  if (widget.company.canManage) Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: FilledButton.icon(
                       key: const ValueKey('tax-policy-save'),
@@ -6284,8 +6287,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       'Saisissez le taux BDL sourcé du mois comme rapport exact : LBP par unité. Source HTTPS et date de vérification requises.',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  LayoutBuilder(
+                  if (widget.company.canManage) const SizedBox(height: 8),
+                  if (widget.company.canManage) LayoutBuilder(
                     builder: (context, constraints) {
                       final fields = [
                         TextField(
@@ -6349,7 +6352,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       );
                     },
                   ),
-                  TextField(
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-fx-reference'),
                     controller: _taxFxReference,
                     decoration: InputDecoration(
@@ -6361,8 +6364,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 8),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-fx-source'),
                     controller: _taxFxSource,
                     keyboardType: TextInputType.url,
@@ -6370,8 +6373,8 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       labelText: 'Official FX source URL (HTTPS)',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                  if (widget.company.canManage) const SizedBox(height: 8),
+                  if (widget.company.canManage) TextField(
                     key: const ValueKey('tax-fx-review-date'),
                     controller: _taxFxReviewedDateText,
                     readOnly: true,
@@ -6386,7 +6389,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                     ),
                     onTap: _saving ? null : () => _pickTaxDate('fx_reviewed'),
                   ),
-                  Align(
+                  if (widget.company.canManage) Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: FilledButton.icon(
                       key: const ValueKey('tax-fx-save'),
