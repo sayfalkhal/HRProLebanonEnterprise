@@ -12,6 +12,7 @@ import 'branch_directory.dart';
 import 'employee_compensation.dart';
 import 'employee_loans.dart';
 import 'employee_assets.dart';
+import 'employee_benefits.dart';
 import 'employee_performance.dart';
 import 'employee_training.dart';
 import 'employee_disciplinary.dart';
@@ -1000,6 +1001,16 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         company: widget.company,
         employee: employee,
         canManage: canManage,
+      ),
+    );
+  }
+
+  Future<void> _benefits(EmployeeRecord employee) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EmployeeBenefitsDialog(
+        company: widget.company,
+        employee: employee,
       ),
     );
   }
@@ -2002,6 +2013,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                     employee.canManage &&
                                         employee.canReadSensitive,
                                   );
+                                } else if (value == 'benefits') {
+                                  _benefits(employee);
                                 } else if (value == 'performance') {
                                   _performance(
                                     employee,
@@ -2189,6 +2202,18 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                         'عهدة الموظف',
                                         'Assigned assets',
                                         'Équipements attribués',
+                                      ),
+                                    ),
+                                  ),
+                                if (employee.canReadSensitive)
+                                  PopupMenuItem(
+                                    value: 'benefits',
+                                    child: Text(
+                                      _t(
+                                        context,
+                                        'المزايا والتغطية',
+                                        'Benefits and coverage',
+                                        'Avantages et couverture',
                                       ),
                                     ),
                                   ),

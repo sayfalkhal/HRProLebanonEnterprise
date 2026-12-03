@@ -6,6 +6,7 @@ import '../data/host_client.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'company_dashboard.dart';
 import 'company_profile.dart';
+import 'employee_benefits.dart';
 import 'organization_directory.dart';
 import '../data/branch_record.dart';
 
@@ -268,6 +269,13 @@ class _CompanyDirectoryState extends ConsumerState<_CompanyDirectory> {
   var _query = '';
   final _archiveOperations = <(String, int), String>{};
 
+  Future<void> _benefitsCatalog(Company company) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EmployeeBenefitsCatalogDialog(company: company),
+    );
+  }
+
   Future<void> _profile({Company? company, bool readOnly = false}) async {
     final saved = await showDialog<bool>(
       context: context,
@@ -475,12 +483,24 @@ class _CompanyDirectoryState extends ConsumerState<_CompanyDirectory> {
                                       ),
                                     ),
                                   );
+                                case 'benefits_catalog':
+                                  _benefitsCatalog(company);
                               }
                             },
                             itemBuilder: (_) => [
                               PopupMenuItem(
                                 value: 'profile',
                                 child: Text(strings.companyProfile),
+                              ),
+                              PopupMenuItem(
+                                value: 'benefits_catalog',
+                                child: Text(
+                                  switch (Localizations.localeOf(context).languageCode) {
+                                    'ar' => 'كتالوج المزايا',
+                                    'fr' => 'Catalogue des avantages',
+                                    _ => 'Benefits catalog',
+                                  },
+                                ),
                               ),
                               if (company.canReadOrganization)
                                 PopupMenuItem(
