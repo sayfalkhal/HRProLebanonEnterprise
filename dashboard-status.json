@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:34:35Z",
+  "updatedAt": "2026-12-03T03:35:22Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
-  "summary": "B008 now includes L07 #94 (PR #114) and approved company audit redaction #102/#77 (tests PR #113 plus migration PR #115), latest 60fbc8e. All corresponding tests are written but NOT RUN; no functional acceptance. W1 is drafting the #104/#69 backend contract for review. W2 is preparing #105 UI paging read-only against dependency #107; #100/#104 desktop implementation still awaits reviewed APIs. W3 is writing the deterministic #95 concurrent-revocation test. Readiness remains 7/66 (10.6%), acceptance 0/66; test gate locked.",
+  "summary": "B008@60fbc8 includes L07 #94 and company audit redaction #102/#77 (tests written, NOT RUN). W1 is drafting the backend contract for branch-scoped contract expiry alerts #104/#69. W2 completed read-only F21 UI prep #105 and waits on backend contract #107. W3 is authoring deterministic concurrent authorization-revocation coverage for #95. Legal retention #103 remains deferred. Readiness 7/66 (10.6%), acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -61,9 +61,9 @@
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Read-only desktop prep for F21 paging #105; waits for reviewed #107 API contract",
-      "updatedAt": "2026-12-03T03:34:35Z"
+      "status": "waiting",
+      "task": "Read-only F21 desktop prep #105 complete; waiting for manager-reviewed backend contract #107",
+      "updatedAt": "2026-12-03T03:35:22Z"
     },
     {
       "id": "W3",
@@ -1517,6 +1517,10 @@
     {
       "at": "2026-12-03T03:34:35Z",
       "message": "راجَع المدير PR #115 للقرار #77 ودمجه إلى B008 عند 60fbc8e؛ migration 097 تنقح snapshots الجديدة ولا تعيد كتابة التاريخ. أُسند إلى W1 عقد #104 الأمني للمراجعة قبل التنفيذ، وواصل W2 التحضير القرائي لـ#105 منتظراً #107، وW3 اختبار تزامن #95. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T03:35:22Z",
+      "message": "أكمل W2 تحضير F21 UI للقراءة فقط في #105؛ حدد قصور الترقيم الحالي واعتماد #107، دون تعديل المصدر أو الاختبارات. حالة W2 الآن waiting بانتظار عقد backend #107. بقية #95/#104 مستمرة."
     }
   ]
 }
