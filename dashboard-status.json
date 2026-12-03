@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:07:19Z",
+  "updatedAt": "2026-12-03T00:10:03Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07 active work",
   "currentBatch": "B008",
-  "summary": "batch/B008@bda095a: F02 code-ready, tests NOT RUN. W1 implements the approved L01 expiry pagination/branch-filtered API. W2 handles L04 document errors with narrow invalid_document preservation. W3 writes independent L07 parser/preview tests. Owner decisions #57/#66/#67 block only transfer, retention and bulk semantics.",
-  "next": "Review W1 backend PR and W2/W3 handoffs statically; continue independent Phase 2 work while #57/#66/#67 await owner replies.",
+  "summary": "batch/B008@bda095a: F02 code-ready, tests NOT RUN. W1 proceeds with company-only pagination for L01 expiry alerts; branch-only alert scope is paused by #69. W2 handles L04 document errors; W3 writes L07 parser/preview tests. Owner decisions #57/#66/#67/#69 block only their scoped behaviors.",
+  "next": "Review W1 company-only pagination PR and W2/W3 handoffs; continue unrelated Phase 2 work while #57/#66/#67/#69 await owner replies.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L01 backend delivery and W2/W3 handoffs; no checks",
-      "updatedAt": "2026-12-03T00:07:19Z"
+      "task": "Review bounded expiry-list PR and W2/W3 handoffs; no checks",
+      "updatedAt": "2026-12-03T00:10:03Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved L01 expiry pagination/branch-filtered list API; PR to B008",
-      "updatedAt": "2026-12-03T00:07:19Z"
+      "task": "Implement company-only bounded expiry pagination; branch-only expiry access awaits #69",
+      "updatedAt": "2026-12-03T00:10:03Z"
     },
     {
       "id": "W2",
@@ -826,7 +826,7 @@
     {
       "id": "P2-W1-L01-EXPIRY-API",
       "status": "in_progress",
-      "name": "Approved contract; implement bounded pagination and branch-filtered expiry list",
+      "name": "Implement company-only bounded pagination; branch-only list scope paused by #69",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64"
     },
@@ -857,12 +857,20 @@
       "name": "Bulk authorization preflight/partial commit contract awaits owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/67"
+    },
+    {
+      "id": "P2-L01-BRANCH-EXPIRY",
+      "status": "blocked",
+      "name": "Branch-only expiry-alert list requires owner decision on internal use of company window",
+      "worker": "M/W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/69"
     }
   ],
   "blockers": [
     "F03 cross-branch organization-unit transfer behavior and dependent coverage await owner decision in Issue #57.",
     "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive error/UI work continues.",
-    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser and preview-only coverage continues."
+    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser and preview-only coverage continues.",
+    "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination proceeds."
   ],
   "events": [
     {
@@ -1240,6 +1248,10 @@
     {
       "at": "2026-12-03T00:07:19Z",
       "message": "اكتملت تدقيقات L01/L04/L07. وافق المدير عقد W1 لقائمة انتهاء العقود مع إبقاء notice_days إعداداً خاصاً بصلاحية الشركة، وبدأ W1 التنفيذ. W2 يعمل على أخطاء المستندات مع حفظ رمز invalid_document فقط دون تغيير بقية HostClient. W3 يكتب اختبارات parser والمعاينة. قرارات المالك #57/#66/#67 تحصر الحظر بنقل الوحدات والاحتفاظ ودلالات الدفعات. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T00:10:03Z",
+      "message": "خلال تنفيذ L01 ظهر أن RLS يمنع مستخدم الفرع من قراءة إعداد مهلة العقود، ما قد يجعل التنبيه يطبق 30 يوماً خطأً. فُتح قرار المالك #69؛ صُغّر نطاق W1 إلى pagination لمستخدمي الشركة الحاليين فقط، دون توسيع RLS أو إضافة migration. يستمر باقي العمل المستقل."
     }
   ]
 }
