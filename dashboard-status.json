@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:58:00Z",
+  "updatedAt": "2026-12-03T13:10:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "PR #318 integrated reviewed B009 work into development at fed677f; main remains unchanged at a3639873. PR #315 F27 widget test sources and PR #314 F26 validation sources are merged to B009 at 41c106c; tests NOT RUN. F27 and F38 are code-ready. F26 branch/direct-employee applicability contract #311 is approved; W1 backend #311, W2 UI #319 and W3 source tests #320 are active. Employee category meaning remains pending #175; only category-specific rules are blocked. Code readiness 11/66 (16.7%); functional acceptance 0/66. B009 was restored to its reviewed SHA after PR cleanup; main protection #234 remains unverified; test gate locked.",
+  "summary": "PR #318 remains integrated in development at fed677f; main remains unchanged at a3639873. F27/F38 and F26 validation sources are code-ready; tests NOT RUN. F26 applicability implementation is still in progress: W1 is addressing approved branch-history and snapshot-completeness review, W3 is completing synthetic source coverage, and W2 opened PR #321. Static review of #321 found effective_from must default to holiday_on and reject later dates; correction is pending. Category mapping alone remains awaiting #175. Code readiness 11/66 (16.7%); functional acceptance 0/66. Test gate locked.",
   "next": "Statically review the separate F26 backend, desktop and source-test PRs after handoff; continue approved independent work. Keep category rules paused pending #175, preserve other owner blockers, and leave all tests NOT RUN until the owner authorizes the final gate.",
   "testGate": "locked",
   "phases": [
@@ -46,7 +46,7 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged reviewed PR #318 into development at fed677f; restored batch/B009 to reviewed 41c106c after merge cleanup; approved F26 contract #311 and coordinating #319/#320. No tests.",
+      "task": "Review PR #321 date-boundary correction; review W1 #311 and W3 #320 handoffs; keep tests locked and main unchanged.",
       "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
@@ -54,7 +54,7 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F26 backend/migration and authorized consumers under #311; manager requested fixes for later branch history, event ordering and snapshot completeness. Tests NOT RUN.",
+      "task": "Complete F26 backend/migration and approved consumers under #311; resolve branch-history and close-snapshot completeness review. Tests NOT RUN.",
       "updatedAt": "2026-12-03T12:58:00Z"
     },
     {
@@ -62,7 +62,7 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F26 UI #319 is wired in the isolated branch; W2 is statically reviewing before PR. Tests/checks NOT RUN.",
+      "task": "Correct F26 UI PR #321 effective_from default/holiday date bound per static review. Tests NOT RUN.",
       "updatedAt": "2026-12-03T12:58:00Z"
     },
     {
@@ -70,7 +70,7 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F26 API/widget test sources in #320; manager added branch-history helper and snapshot-completeness cases. NOT RUN.",
+      "task": "Complete F26 synthetic API/widget test sources under #320, including snapshot completeness and hidden branch-helper boundaries. NOT RUN.",
       "updatedAt": "2026-12-03T12:58:00Z"
     }
   ],
@@ -1540,10 +1540,10 @@
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
       "status": "in_progress",
-      "name": "Branch/direct-employee applicability contract approved #311; backend #311, UI #319, test sources #320 in progress; category mapping only awaits #175.",
+      "name": "Branch/direct-employee applicability implementation in progress; W1 #311, W2 PR #321 (manager date-boundary correction pending), W3 #320; category mapping only awaits #175; tests NOT RUN.",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
-      "updatedAt": "2026-12-03T12:40:00Z"
+      "updatedAt": "2026-12-03T13:10:00Z"
     },
     {
       "id": "P3-W1-F29-BACKEND-INVENTORY",
@@ -2440,26 +2440,26 @@
     {
       "id": "P3-W1-F26-APPLICABILITY-IMPLEMENTATION",
       "status": "in_progress",
-      "name": "Implement F26 API/migration and authorized consumers; static review requires later branch-history detection, sequence ordering and explicit snapshot completeness. Tests NOT RUN.",
+      "name": "Implement F26 API/migration and authorized consumers; addressing approved later-branch-history, event-order, hidden-rule helper and snapshot-completeness review. Tests NOT RUN.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
-      "updatedAt": "2026-12-03T12:58:00Z"
+      "updatedAt": "2026-12-03T13:10:00Z"
     },
     {
       "id": "P3-W2-F26-APPLICABILITY-DESKTOP",
       "status": "in_progress",
-      "name": "F26 scoped UI wired in isolated branch; static review before PR. Manager + sensitive-read capability gate; tests NOT RUN.",
+      "name": "F26 scoped UI submitted in PR #321; manager static review requires effective_from default/boundary correction before merge. Tests NOT RUN.",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/319",
-      "updatedAt": "2026-12-03T12:58:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
+      "updatedAt": "2026-12-03T13:10:00Z"
     },
     {
       "id": "P3-W3-F26-APPLICABILITY-TEST-SOURCES",
       "status": "in_progress",
-      "name": "Write synthetic API/widget sources for scope, history helper, snapshot completeness, conflict and localization cases; tests NOT RUN.",
+      "name": "Write synthetic API/widget sources for branch-history helper, snapshot-set/version completeness, legacy fallback, reportable employees and conflicts; tests NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-03T12:58:00Z"
+      "updatedAt": "2026-12-03T13:10:00Z"
     },
     {
       "id": "P3-W2-F50-MOBILE-INVENTORY",
@@ -3589,6 +3589,10 @@
     {
       "at": "2026-12-03T12:58:00Z",
       "message": "M static review found branch-history upper-bound/RLS visibility, event-sequence ordering, and legacy-versus-incomplete close-snapshot distinction points in W1 in-progress source; fixes required before handoff. Approved narrow boolean-only SECURITY DEFINER helper and EXECUTE grant under #311/#320 comments 7379112977/7379113469. W2 reports UI wired and is statically reviewing before PR; W3 is adding source coverage. No tests/checks run."
+    },
+    {
+      "at": "2026-12-03T13:10:00Z",
+      "message": "Resumed F26 work. W1/W3 tasks resumed on approved #311/#320; W2 PR #321 is open for review. Static review requires defaulting effective_from to holiday_on and rejecting later dates. No tests/build/analyze/check/setup ran; test gate locked; main unchanged."
     }
   ]
 }
