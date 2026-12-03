@@ -52,7 +52,9 @@ final class OrganizationRequest {
         return true;
       }
       final operation = operationId(request);
-      final values = action == 'archive' ? null : await _fields(request);
+      final values = action == 'archive'
+          ? null
+          : await _fields(request, allowSubtreeMove: action == 'edit');
       final record = unit == null
           ? await units.create(
               actor: actor,
@@ -73,8 +75,14 @@ final class OrganizationRequest {
       jsonReply(res, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(res, 409, {'error': 'organization_conflict'});
+    } on OrganizationSubtreeTooLarge {
+      jsonReply(res, 413, {'error': 'organization_subtree_too_large'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case 'P0412':
+          jsonReply(res, 409, {
+            'error': 'organization_subtree_has_current_assignments',
+          });
         case 'P0411':
           jsonReply(res, 409, {'error': 'organization_unit_has_active_employees'});
         case '23505' || 'P0409':
@@ -88,13 +96,18 @@ final class OrganizationRequest {
     return true;
   }
 
-  Future<Map<String, dynamic>> _fields(HttpRequest request) async {
+  Future<Map<String, dynamic>> _fields(
+    HttpRequest request, {
+    bool allowSubtreeMove = false,
+  }) async {
     if (request.headers.contentType?.mimeType != 'application/json') {
       throw const FormatException('JSON is required');
     }
     final bytes = <int>[];
     await request.timeout(const Duration(seconds: 5)).forEach((chunk) {
-      if (bytes.length + chunk.length > 4096) {
+      final maxBytes = allowSubtreeMove ? 1024 * 1024 : 4096;
+      if (bytes.length + chunk.length > maxBytes) {
+        if (allowSubtreeMove) throw const OrganizationSubtreeTooLarge();
         throw const FormatException('Payload too large');
       }
       bytes.addAll(chunk);
@@ -129,7 +142,7 @@ final class OrganizationRequest {
     if (!_kinds.contains(kind) || !_code.hasMatch(code)) {
       throw const FormatException('Invalid kind or code');
     }
-    return {
+    final fields = <String, dynamic>{
       'kind': kind,
       'code': code,
       'name_ar': requiredField('name_ar', 160),
@@ -138,5 +151,46 @@ final class OrganizationRequest {
       'branch_id': optionalId('branch_id'),
       'parent_id': optionalId('parent_id'),
     };
+    if (allowSubtreeMove) {
+      fields['_branch_id_provided'] = data.containsKey('branch_id');
+      fields['_parent_id_provided'] = data.containsKey('parent_id');
+      final hasMoveFields = data.containsKey('source_branch_id') ||
+          data.containsKey('subtree_versions');
+      if (hasMoveFields &&
+          ['source_branch_id', 'branch_id', 'parent_id'].any(
+            (key) => data[key] == '',
+          )) {
+        throw const FormatException('Invalid subtree move identifier');
+      }
+      if (data.containsKey('source_branch_id')) {
+        fields['source_branch_id'] = optionalId('source_branch_id');
+      }
+      if (data.containsKey('subtree_versions')) {
+        final rawVersions = data['subtree_versions'];
+        if (rawVersions is! Map<String, dynamic>) {
+          throw const FormatException('Invalid subtree versions');
+        }
+        if (rawVersions.length > 10000) {
+          throw const OrganizationSubtreeTooLarge();
+        }
+        final versions = <String, int>{};
+        for (final entry in rawVersions.entries) {
+          final rawId = entry.key;
+          final rawVersion = entry.value;
+          if (!RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(rawId) ||
+              rawVersion is! int ||
+              rawVersion < 1) {
+            throw const FormatException('Invalid subtree versions');
+          }
+          final id = rawId.toLowerCase();
+          if (versions.containsKey(id)) {
+            throw const FormatException('Duplicate subtree version id');
+          }
+          versions[id] = rawVersion;
+        }
+        fields['subtree_versions'] = versions;
+      }
+    }
+    return fields;
   }
 }
