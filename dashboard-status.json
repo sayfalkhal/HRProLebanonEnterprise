@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:43:23Z",
+  "updatedAt": "2026-12-03T03:44:09Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@7ebb0dd03a90ac608558c3faf6ebf21425802f4d",
-  "summary": "B008@7ebb0dd includes reviewed #94 bulk API, #102/#77 audit redaction and written regression coverage; tests NOT RUN. W3's deterministic #95 revocation race test PR #116 is merged and issue #95 closed as code-ready handoff. W1 is implementing #104/#69 after contract review. W2 is fixing the L07 UI's handling of replayed failed rows; W3 will write its test after handoff. Readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
+  "summary": "B008@7ebb0dd includes reviewed L07 API/concurrency coverage and audit redaction; all tests NOT RUN. W1 is implementing the manager-approved #104/#69 backend contract. W2 is fixing replayed-failure UI outcomes, then will implement #104 desktop from the reviewed contract in parallel. W3 awaits the W2 handoff for separate tests. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement reviewed #104 branch-scoped expiry API/page using session digest/shared gate and cursor contract",
-      "updatedAt": "2026-12-03T03:43:23Z"
+      "task": "Implement #104 backend alert page using approved session/gate/cursor contract",
+      "updatedAt": "2026-12-03T03:44:09Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix L07 UI replayed invalid/conflict outcomes counted as success; production-only PR",
-      "updatedAt": "2026-12-03T03:43:23Z"
+      "task": "Finish #96 replayed-failure UI fix, then implement #104 desktop against approved contract",
+      "updatedAt": "2026-12-03T03:44:09Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "waiting",
-      "task": "PR #116 concurrent-revocation coverage merged; await W2 replay-fix handoff for separate widget/API regression tests",
-      "updatedAt": "2026-12-03T03:43:23Z"
+      "task": "PR #116 merged; await W2 #96 handoff to author separate regression tests, then #104 tests",
+      "updatedAt": "2026-12-03T03:44:09Z"
     }
   ],
   "items": [
@@ -1046,6 +1046,13 @@
       "name": "PR #116 deterministic branch-role revocation race coverage merged to B008; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/116"
+    },
+    {
+      "id": "P2-W2-L01-EXPIRY-UI",
+      "status": "ready",
+      "name": "Implement desktop branch-scoped contract expiry alerts after completing #96 replay fix; based on reviewed #104 contract",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     }
   ],
   "blockers": [
@@ -1551,6 +1558,10 @@
     {
       "at": "2026-12-03T03:43:23Z",
       "message": "دُمج PR #116 لاختبار تزامن سحب صلاحية الفرع إلى B008 عند 7ebb0dd وأُغلق #95 بعد اكتمال التغطية المكتوبة. لا اختبارات مشغلة. W1 بدأ تنفيذ #104 بعد تحديث العقد، W2 يعالج نتائج replay الفاشلة في الواجهة، وW3 ينتظر تسليم W2 لكتابة اختبار منفصل."
+    },
+    {
+      "at": "2026-12-03T03:44:09Z",
+      "message": "راجع المدير إضافة W1 لعقد #104، وأقر فحص session digest داخل الطلب وقفل التفويض المشترك، والحفاظ على predicate الحالي، وربط المؤشر بنطاق الصلاحية وإصدار الإعداد. بدأ W1 التنفيذ. سيكمل W2 إصلاح replay في #96 ثم يبدأ واجهة #104 وفق العقد المعتمد بالتوازي؛ W3 ينتظر التسليم لكتابة الاختبارات."
     }
   ]
 }
