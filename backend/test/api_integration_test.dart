@@ -16095,6 +16095,322 @@ void main() {
                 reason: '${scopedDeviceImport.body}');
             expect(scopedDeviceImport.body['result']['imported'], 2);
             expect(scopedDeviceImport.body['result']['unmapped'], 1);
+
+            // Add a second source branch whose device is deliberately mapped
+            // to a branch-A employee. Company authorization can read both
+            // contexts; a branch-A reader must satisfy both source checks.
+            final branchBDeviceResponse = await call(
+              'POST',
+              '$attendancePath/devices',
+              token: managerToken,
+              body: {
+                'name': 'Synthetic branch B attendance clock',
+                'manufacturer': 'generic',
+                'model': 'Cross-source pagination fixture',
+                'serial_number': 'SCOPE-B-$suffix',
+                'branch_id': branchB,
+              },
+              headers: {
+                'x-operation-id': '49600000-0000-4000-a000-000000000001',
+              },
+            );
+            expect(branchBDeviceResponse.status, 201,
+                reason: '${branchBDeviceResponse.body}');
+            final branchBDevice =
+                branchBDeviceResponse.body['device']['id'] as String;
+            final branchBMapping = await call(
+              'POST',
+              '$attendancePath/devices/$branchBDevice/mappings',
+              token: managerToken,
+              body: {
+                'external_user_code': 'SCOPE-B-CLOCK-$suffix',
+                'employee_id': employeeA,
+              },
+              headers: {
+                'x-operation-id': '49600000-0000-4000-a000-000000000002',
+              },
+            );
+            expect(branchBMapping.status, 201,
+                reason: '${branchBMapping.body}');
+
+            const pageDate = '2035-12-11';
+            final branchAPageSource = 'pagination-branch-a-$suffix';
+            final branchBPageSource = 'pagination-branch-b-$suffix';
+            for (final source in [
+              (
+                device: deviceId,
+                code: 'SCOPE-CLOCK-$suffix',
+                sourceKey: branchAPageSource,
+                occurredAt: '2035-12-11T09:00:00+03:00',
+              ),
+              (
+                device: branchBDevice,
+                code: 'SCOPE-B-CLOCK-$suffix',
+                sourceKey: branchBPageSource,
+                occurredAt: '2035-12-11T09:30:00+03:00',
+              ),
+            ]) {
+              final importedPagePunch = await call(
+                'POST',
+                '$attendancePath/devices/${source.device}/import',
+                token: managerToken,
+                body: {
+                  'format': 'csv',
+                  'records': [
+                    {
+                      'external_user_code': source.code,
+                      'occurred_at': source.occurredAt,
+                      'direction': 'in',
+                      'source_key': source.sourceKey,
+                    },
+                  ],
+                },
+                headers: {
+                  'x-operation-id': source.device == deviceId
+                      ? '49600000-0000-4000-a000-000000000003'
+                      : '49600000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(importedPagePunch.status, 201,
+                  reason: '${importedPagePunch.body}');
+            }
+
+            final manualPagePunches = <(String id, DateTime occurredAt)>[];
+            for (final (index, occurredAt) in [
+              (0, '2035-12-11T09:00:00+03:00'),
+              (1, '2035-12-11T09:00:00+03:00'),
+              (2, '2035-12-11T10:00:00+03:00'),
+            ]) {
+              final manualPagePunch = await call(
+                'POST',
+                '$attendancePath/punches',
+                token: managerToken,
+                body: {
+                  'employee_id': employeeA,
+                  'occurred_at': occurredAt,
+                  'direction': index == 0 ? 'in' : 'out',
+                  'reason': 'Synthetic pagination ordering fixture',
+                },
+                headers: {
+                  'x-operation-id':
+                      '49610000-0000-4000-a000-${index.toString().padLeft(12, '0')}',
+                },
+              );
+              expect(manualPagePunch.status, 201,
+                  reason: '${manualPagePunch.body}');
+              manualPagePunches.add((
+                manualPagePunch.body['event']['id'] as String,
+                DateTime.parse(occurredAt).toUtc(),
+              ));
+            }
+
+            final devicePagePunchRows = await owner.execute(
+              Sql.named('''
+                SELECT source_key, id::text, occurred_at
+                FROM hr.attendance_punch
+                WHERE company_id=CAST(@company AS uuid)
+                  AND source_key IN (@branch_a,@branch_b)
+              '''),
+              parameters: {
+                'company': company,
+                'branch_a': branchAPageSource,
+                'branch_b': branchBPageSource,
+              },
+            );
+            expect(devicePagePunchRows, hasLength(2));
+            final expectedPunchOrder = [
+              ...manualPagePunches,
+              for (final row in devicePagePunchRows)
+                (
+                  row[1] as String,
+                  (row[2] as DateTime).toUtc(),
+                ),
+            ]..sort((left, right) {
+                final timestampOrder = left.$2.compareTo(right.$2);
+                return timestampOrder != 0
+                    ? timestampOrder
+                    : left.$1.compareTo(right.$1);
+              });
+            final expectedPunchIds = expectedPunchOrder
+                .map((punch) => punch.$1)
+                .toList();
+            final pageQuery = '?from=$pageDate&to=$pageDate';
+            final companyDefaultPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery',
+              token: managerToken,
+            );
+            expect(companyDefaultPunches.status, 200,
+                reason: '${companyDefaultPunches.body}');
+            expect(companyDefaultPunches.body['limit'], 10000);
+            expect(companyDefaultPunches.body['offset'], 0);
+            expect(companyDefaultPunches.body['has_more'], isFalse);
+            expect(companyDefaultPunches.body['next_offset'], isNull);
+            expect(companyDefaultPunches.body.containsKey('total'), isFalse);
+            expect(
+              companyDefaultPunches.body.containsKey('total_count'),
+              isFalse,
+            );
+            final defaultPunchIds =
+                (companyDefaultPunches.body['events'] as List)
+                    .map((event) => event['id'] as String)
+                    .toList();
+            expect(defaultPunchIds, expectedPunchIds);
+            expect(defaultPunchIds, hasLength(5));
+
+            final exactLimitPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=5&offset=0',
+              token: managerToken,
+            );
+            expect(exactLimitPunches.status, 200);
+            expect(exactLimitPunches.body['events'], hasLength(5));
+            expect(exactLimitPunches.body['has_more'], isFalse);
+            expect(exactLimitPunches.body['next_offset'], isNull);
+
+            final minimumLimitPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=1&offset=0',
+              token: managerToken,
+            );
+            expect(minimumLimitPunches.status, 200);
+            expect(minimumLimitPunches.body['events'], hasLength(1));
+            expect(minimumLimitPunches.body['has_more'], isTrue);
+            final maximumOffsetPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=1&offset=100000',
+              token: managerToken,
+            );
+            expect(maximumOffsetPunches.status, 200);
+            expect(maximumOffsetPunches.body['events'], isEmpty);
+            expect(maximumOffsetPunches.body['limit'], 1);
+            expect(maximumOffsetPunches.body['offset'], 100000);
+            expect(maximumOffsetPunches.body['has_more'], isFalse);
+            expect(maximumOffsetPunches.body['next_offset'], isNull);
+
+            final firstPunchPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=2&offset=0',
+              token: managerToken,
+            );
+            expect(firstPunchPage.status, 200);
+            expect(firstPunchPage.body['events'], hasLength(2));
+            expect(firstPunchPage.body['limit'], 2);
+            expect(firstPunchPage.body['offset'], 0);
+            expect(firstPunchPage.body['has_more'], isTrue);
+            expect(firstPunchPage.body['next_offset'], 2);
+            final secondPunchPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=2&offset=2',
+              token: managerToken,
+            );
+            expect(secondPunchPage.status, 200);
+            expect(secondPunchPage.body['events'], hasLength(2));
+            expect(secondPunchPage.body['has_more'], isTrue);
+            expect(secondPunchPage.body['next_offset'], 4);
+            final finalPunchPage = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&limit=2&offset=4',
+              token: managerToken,
+            );
+            expect(finalPunchPage.status, 200);
+            expect(finalPunchPage.body['events'], hasLength(1));
+            expect(finalPunchPage.body['has_more'], isFalse);
+            expect(finalPunchPage.body['next_offset'], isNull);
+            final pagedPunchIds = [
+              for (final page in [
+                firstPunchPage,
+                secondPunchPage,
+                finalPunchPage,
+              ])
+                for (final event in page.body['events'] as List)
+                  event['id'] as String,
+            ];
+            expect(pagedPunchIds, expectedPunchIds);
+            expect(pagedPunchIds.toSet(), hasLength(pagedPunchIds.length));
+
+            final companyEmployeePunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&employee=$employeeA&limit=10',
+              token: managerToken,
+            );
+            expect(companyEmployeePunches.status, 200);
+            expect(companyEmployeePunches.body['events'], hasLength(5));
+            final branchEmployeePunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery&employee=$employeeA&limit=10',
+              token: branchToken,
+            );
+            expect(branchEmployeePunches.status, 200,
+                reason: '${branchEmployeePunches.body}');
+            final branchPunchIds =
+                (branchEmployeePunches.body['events'] as List)
+                    .map((event) => event['id'] as String)
+                    .toList();
+            final branchADevicePunchId = devicePagePunchRows
+                .singleWhere((row) => row[0] == branchAPageSource)[1] as String;
+            expect(branchPunchIds, hasLength(4));
+            expect(
+              branchPunchIds,
+              containsAll([
+                ...manualPagePunches.map((punch) => punch.$1),
+                branchADevicePunchId,
+              ]),
+            );
+            final branchBDevicePunchId = devicePagePunchRows
+                .singleWhere((row) => row[0] == branchBPageSource)[1] as String;
+            expect(branchPunchIds, isNot(contains(branchBDevicePunchId)));
+            final unfilteredBranchPunches = await call(
+              'GET',
+              '$attendancePath/punches$pageQuery',
+              token: branchToken,
+            );
+            expect(unfilteredBranchPunches.status, 403);
+            expect(unfilteredBranchPunches.body, {'error': 'forbidden'});
+            for (final deniedPunches in [
+              '$attendancePath/punches$pageQuery&employee=$employeeB',
+              '$attendancePath/punches$pageQuery&employee=$companyOnlyEmployee',
+            ]) {
+              final denied = await call(
+                'GET',
+                deniedPunches,
+                token: branchToken,
+              );
+              expect(denied.status, 403);
+              expect(denied.body, {'error': 'forbidden'});
+            }
+            final otherCompanyPunches = await owner.execute(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            );
+            final foreignCompanyPunches = await call(
+              'GET',
+              '/v1/companies/${otherCompanyPunches.single[0]}/attendance/punches$pageQuery',
+              token: managerToken,
+            );
+            expect(foreignCompanyPunches.status, 403);
+            expect(foreignCompanyPunches.body, {'error': 'forbidden'});
+
+            for (final invalidQuery in [
+              'limit=',
+              'limit=0',
+              'limit=10001',
+              'limit=not-an-integer',
+              'limit=1&limit=2',
+              'offset=-1',
+              'offset=100001',
+              'offset=not-an-integer',
+              'offset=0&offset=1',
+              'branch_id=$branchA',
+              'unexpected=value',
+            ]) {
+              final invalid = await call(
+                'GET',
+                '$attendancePath/punches$pageQuery&$invalidQuery',
+                token: managerToken,
+              );
+              expect(invalid.status, 400, reason: invalidQuery);
+            }
+
             final deviceLogs = await call(
               'GET',
               '$attendancePath/devices/$deviceId/logs?page=1&page_size=10',
