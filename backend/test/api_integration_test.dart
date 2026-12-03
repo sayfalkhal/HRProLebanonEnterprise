@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -642,6 +643,387 @@ void main() {
         if (branchId != null) 'branch_id': branchId,
         'personal': {'name_ar': 'موظف اصطناعي'},
       };
+
+      test(
+        'bulk create linearizes before a concurrent branch-role revocation',
+        () async {
+          final company = firstId!;
+          final targetHash = (await owner.execute(
+            Sql.named(
+              'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+            ),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorName = 'batch_revoke_$suffix';
+          final branchActor = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {'username': branchActorName, 'hash': targetHash},
+          )).single.first as String;
+          final branchRole = 'batch_scope_$suffix';
+          final managerRole = 'batch_revoke_manager_$suffix';
+          final branchCode = 'BRV${suffix.substring(0, 8).toUpperCase()}';
+          final branch = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع سباق','Race Branch','Succursale course')
+              RETURNING id::text
+            '''),
+            parameters: {'company': company, 'code': branchCode},
+          )).single.first as String;
+          extraBranchIds.add(branch);
+
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic batch branch role'),
+                  (CAST(@company AS uuid),@manager,'Synthetic revocation manager')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRole,
+                'manager': managerRole,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive'),
+                  (CAST(@company AS uuid),@manager,'company.manage')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRole,
+                'manager': managerRole,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': branchActor},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@manager AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branch,
+                'actor': branchActor,
+                'role': branchRole,
+                'manager': id,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@manager_user AS uuid),@role)
+              '''),
+              parameters: {'company': company, 'manager_user': id, 'role': managerRole},
+            );
+          });
+
+          Completer<void>? releaseHolder;
+          Future<void>? holderTransaction;
+          Future<({int status, dynamic body})>? batchRequest;
+          Future<({int status, dynamic body})>? revokeRequest;
+          var employeeId = '';
+          const operation = '46700000-0000-4000-a000-000000000001';
+          const revokeOperation = '46700000-0000-4000-a000-000000000002';
+          final employeeNo = 'RV${suffix.substring(0, 10).toUpperCase()}';
+          try {
+            final actorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(actorLogin.status, 201);
+            final actorToken = actorLogin.body['token'] as String;
+            final managerLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(managerLogin.status, 201);
+            final managerToken = managerLogin.body['token'] as String;
+
+            final holderReady = Completer<int>();
+            releaseHolder = Completer<void>();
+            holderTransaction = owner.runTx((tx) async {
+              final pid = (await tx.execute('SELECT pg_backend_pid()'))
+                  .single.first as int;
+              await tx.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.user_branch_role
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND branch_id=CAST(@branch AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                  FOR UPDATE
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branch,
+                  'actor': branchActor,
+                },
+              );
+              holderReady.complete(pid);
+              await releaseHolder!.future;
+            });
+            final holderPid = await holderReady.future;
+
+            batchRequest = call(
+              'POST',
+              '/v1/companies/$company/employees/bulk',
+              token: actorToken,
+              body: {
+                'mode': 'create',
+                'rows': [
+                  bulkCreateRow(
+                    operationId: operation,
+                    employeeNo: employeeNo,
+                    branchId: branch,
+                  ),
+                ],
+              },
+            );
+
+            Future<List<Map<String, dynamic>>> apiLockSnapshot() async {
+              final rows = await owner.execute('''
+                SELECT a.pid,
+                  pg_blocking_pids(a.pid) AS blockers,
+                  count(l.*) FILTER (WHERE l.locktype='advisory' AND l.granted
+                    AND l.mode='ShareLock')::int AS shared_advisory_locks,
+                  COALESCE(bool_or(l.locktype='advisory' AND NOT l.granted),false)
+                    AS waiting_on_advisory
+                FROM pg_stat_activity a
+                LEFT JOIN pg_locks l ON l.pid=a.pid
+                WHERE a.usename='hr_dev_api' AND a.datname=current_database()
+                  AND a.state='active'
+                GROUP BY a.pid
+              ''');
+              return rows.map((row) => row.toColumnMap()).toList();
+            }
+
+            Future<Map<String, dynamic>> waitForApiLockState(
+              bool Function(Map<String, dynamic>) matches,
+            ) async {
+              final deadline = DateTime.now().add(const Duration(seconds: 10));
+              while (DateTime.now().isBefore(deadline)) {
+                for (final row in await apiLockSnapshot()) {
+                  if (matches(row)) return row;
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+              throw StateError('Timed out observing the expected PostgreSQL lock wait.');
+            }
+
+            final batchLock = await waitForApiLockState((row) {
+              final blockers = (row['blockers'] as List).cast<int>();
+              return blockers.contains(holderPid) &&
+                  (row['shared_advisory_locks'] as int) >= 2;
+            });
+            final batchPid = batchLock['pid'] as int;
+
+            revokeRequest = call(
+              'PUT',
+              '/v1/companies/$company/branches/$branch/members/$branchActor/roles',
+              token: managerToken,
+              body: {'roles': <String>[]},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': revokeOperation,
+              },
+            );
+            await waitForApiLockState((row) {
+              final blockers = (row['blockers'] as List).cast<int>();
+              return (row['pid'] as int) != batchPid &&
+                  blockers.contains(batchPid) &&
+                  row['waiting_on_advisory'] == true;
+            });
+
+            releaseHolder.complete();
+            final batch = await batchRequest!;
+            final revoke = await revokeRequest!;
+            await holderTransaction!;
+            expect(batch.status, 200);
+            final result = (batch.body['results'] as List).single
+                as Map<String, dynamic>;
+            expect(result['status'], 'created');
+            employeeId = result['employee_id'] as String;
+            expect(revoke.status, 200);
+            expect(revoke.body['roles'], isEmpty);
+            expect(revoke.body['version'], 2);
+
+            final effects = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*) FROM hr.employee
+                   WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                     AND employee_no=@employee_no AND branch_id=CAST(@branch AS uuid))::int,
+                  (SELECT count(*) FROM hr.employee_history
+                   WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+                     AND action='created')::int,
+                  (SELECT count(*) FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid) AND resource_id=CAST(@employee AS uuid)
+                     AND action='employee.created')::int,
+                  (SELECT count(*) FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                     AND operation_id=CAST(@operation AS uuid))::int,
+                  (SELECT count(*) FROM hr.user_branch_role
+                   WHERE company_id=CAST(@company AS uuid) AND branch_id=CAST(@branch AS uuid)
+                     AND user_id=CAST(@actor AS uuid))::int
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employeeId,
+                'employee_no': employeeNo,
+                'branch': branch,
+                'actor': branchActor,
+                'operation': operation,
+              },
+            );
+            expect(effects.single.toList(), [1, 1, 1, 1, 0]);
+          } finally {
+            if (releaseHolder != null && !releaseHolder.isCompleted) {
+              releaseHolder.complete();
+            }
+            if (holderTransaction != null) await holderTransaction!;
+            if (batchRequest != null) {
+              try {
+                await batchRequest!.timeout(const Duration(seconds: 10));
+              } catch (_) {}
+            }
+            if (revokeRequest != null) {
+              try {
+                await revokeRequest!.timeout(const Duration(seconds: 10));
+              } catch (_) {}
+            }
+            await owner.runTx((tx) async {
+              final createdRows = await tx.execute(
+                Sql.named('''
+                  SELECT id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+                '''),
+                parameters: {'company': company, 'employee_no': employeeNo},
+              );
+              final createdIds = createdRows.map((row) => row.first as String).toList();
+              employeeIds.addAll(createdIds);
+              for (final employee in createdIds) {
+                for (final table in [
+                  'employee_private_index',
+                  'employee_private',
+                  'employee_history',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': operation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@manager AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'manager': id,
+                  'operation': revokeOperation,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@manager AS uuid)
+                    AND action='branch.member.roles_changed'
+                    AND resource_id=CAST(@actor AS uuid)
+                '''),
+                parameters: {'company': company, 'manager': id, 'actor': branchActor},
+              );
+              for (final table in [
+                'audit_event',
+                'session',
+                'user_branch_role',
+                'user_branch_role_version',
+                'user_company_role',
+                'membership',
+              ]) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code IN (@role,@manager)
+                '''),
+                parameters: {'company': company, 'role': branchRole, 'manager': managerRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.user_company_role
+                  WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@manager AS uuid)
+                    AND role_code=@role
+                '''),
+                parameters: {'company': company, 'manager': id, 'role': managerRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code IN (@role,@manager)
+                '''),
+                parameters: {'company': company, 'role': branchRole, 'manager': managerRole},
+              );
+              await tx.execute(
+                Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                parameters: {'actor': branchActor},
+              );
+            });
+          }
+        },
+      );
 
       test(
         'bulk employee authorization preflight rejects a mixed-scope request without writes or scope disclosure',
