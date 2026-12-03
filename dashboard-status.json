@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:32:20Z",
+  "updatedAt": "2026-12-03T03:34:35Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@4d73decfca1c7dce6bbb44d6a095fb4bd0be6618",
-  "summary": "W1's L07 #94 PR #114 was statically reviewed and merged to B008 at 4d73dec; API, auth gates, migration 096 and deployment grants are integrated. Tests remain NOT RUN; W3 is writing the deferred deterministic concurrent-revocation test for #95. W1 has moved to production audit redaction #102/#77 using a new additive migration; test-only PR #113 is already integrated. W2's read-only #100/#104 prep is complete; UI waits on backend contracts. Readiness remains 7/66 (10.6%), acceptance 0/66; test gate locked.",
+  "currentBatch": "batch/B008@60fbc8eefa788731d586a5567b5e6c691d57f5a0",
+  "summary": "B008 now includes L07 #94 (PR #114) and approved company audit redaction #102/#77 (tests PR #113 plus migration PR #115), latest 60fbc8e. All corresponding tests are written but NOT RUN; no functional acceptance. W1 is drafting the #104/#69 backend contract for review. W2 is preparing #105 UI paging read-only against dependency #107; #100/#104 desktop implementation still awaits reviewed APIs. W3 is writing the deterministic #95 concurrent-revocation test. Readiness remains 7/66 (10.6%), acceptance 0/66; test gate locked.",
   "next": "Review W1's complete #94 migration/endpoint and the unit-semantics adjustment. Review W3 #102 test handoff. Start #100/#104 desktop work only after W1's respective security contracts are reviewed; continue remaining independent phases. Legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate #95 concurrency test and review W1 #102; prepare backend contracts for W2 #100/#104",
-      "updatedAt": "2026-12-03T03:31:11Z"
+      "task": "Review W1 #104 API contract; coordinate #95 concurrency and W2 #105 UI prep",
+      "updatedAt": "2026-12-03T03:34:35Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved company audit redaction #102/#77 in additive migration; #94 merged",
-      "updatedAt": "2026-12-03T03:31:11Z"
+      "task": "Draft backend/security contract for branch-scoped contract alerts #104/#69; await manager review before implementation",
+      "updatedAt": "2026-12-03T03:34:35Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only prep for #105 F21 desktop paging while awaiting reviewed #107 backend contract; no source edits",
-      "updatedAt": "2026-12-03T03:32:20Z"
+      "task": "Read-only desktop prep for F21 paging #105; waits for reviewed #107 API contract",
+      "updatedAt": "2026-12-03T03:34:35Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write deterministic concurrent scope-revocation coverage for merged #94 under #95; NOT RUN",
-      "updatedAt": "2026-12-03T03:31:11Z"
+      "task": "Write deterministic concurrent authorization-revocation test follow-up #95; NOT RUN",
+      "updatedAt": "2026-12-03T03:34:35Z"
     }
   ],
   "items": [
@@ -938,7 +938,7 @@
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
       "status": "in_progress",
-      "name": "PR #111 coverage merged; W3 writing deferred deterministic concurrent-revocation follow-up; tests NOT RUN",
+      "name": "PR #111 API coverage merged; W3 writes deterministic concurrent-revocation follow-up; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
@@ -979,8 +979,8 @@
     },
     {
       "id": "P5-T01-AUDIT-REDACTION",
-      "status": "in_progress",
-      "name": "PR #113 audit-redaction coverage merged; W1 implementing approved allowlist/default redaction #77 via additive migration; tests NOT RUN",
+      "status": "code_ready",
+      "name": "PR #113 redaction coverage and PR #115 additive migration merged; tests NOT RUN; historical records untouched",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/102"
     },
@@ -1513,6 +1513,10 @@
     {
       "at": "2026-12-03T03:32:20Z",
       "message": "أعيد تكليف W2 بتحضير قراءة فقط لمهمة ترقيم سجل الحضور #105 أثناء انتظار عقد W1 #107؛ لا تعديلات مصدر أو اختبارات قبل مراجعة العقد. أشير إلى أن وصف #105 يخلط بين رقم واجهة المكتب ورقم عقد backend #107."
+    },
+    {
+      "at": "2026-12-03T03:34:35Z",
+      "message": "راجَع المدير PR #115 للقرار #77 ودمجه إلى B008 عند 60fbc8e؛ migration 097 تنقح snapshots الجديدة ولا تعيد كتابة التاريخ. أُسند إلى W1 عقد #104 الأمني للمراجعة قبل التنفيذ، وواصل W2 التحضير القرائي لـ#105 منتظراً #107، وW3 اختبار تزامن #95. الاختبارات NOT RUN."
     }
   ]
 }
