@@ -19,6 +19,9 @@ String _attendanceText(BuildContext context, String ar, String en, String fr) =>
 String _dateOnly(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+const _attendancePunchPageSize = 200;
+const _attendancePunchMaxOffset = 100000;
+
 String _localTimestamp(DateTime value) {
   final offset = value.timeZoneOffset;
   final sign = offset.isNegative ? '-' : '+';
@@ -49,6 +52,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<EmployeeRecord> _employees = [];
   List<BranchRecord> _branches = [];
   List<Map<String, dynamic>> _events = [];
+  var _eventsHasMore = false;
+  int? _eventsNextOffset;
+  var _eventsPageLoading = false;
+  String? _eventsPageError;
+  var _punchesRequestGeneration = 0;
+  String? _punchesFrom;
+  String? _punchesTo;
+  String? _punchesEmployeeId;
   List<Map<String, dynamic>> _devices = [];
   List<Map<String, dynamic>> _holidays = [];
   List<Map<String, dynamic>> _nightWindows = [];
@@ -280,13 +291,23 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_punchesRequestGeneration;
     final token = ref.read(sessionProvider);
+    final from = _from.text.trim();
+    final to = _to.text.trim();
     if (token == null) {
       if (mounted) {
         setState(() {
           _employees = [];
           _branches = [];
           _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+          _eventsPageLoading = false;
+          _eventsPageError = null;
+          _punchesFrom = from;
+          _punchesTo = to;
+          _punchesEmployeeId = null;
           _devices = [];
           _holidays = [];
           _nightWindows = [];
@@ -330,6 +351,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _employees = [];
       _branches = [];
       _events = [];
+      _eventsHasMore = false;
+      _eventsNextOffset = null;
+      _eventsPageLoading = false;
+      _eventsPageError = null;
+      _punchesFrom = from;
+      _punchesTo = to;
+      _punchesEmployeeId = null;
       _devices = [];
       _holidays = [];
       _nightWindows = [];
@@ -397,15 +425,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final nightWindows = directory.canReadSensitive
           ? await host.attendanceNightWindows(token, widget.company.id)
           : <Map<String, dynamic>>[];
-      final events = branchOnly && reportEmployee == null
-          ? <Map<String, dynamic>>[]
+      final punchPage = branchOnly && reportEmployee == null
+          ? null
           : await host.attendancePunches(
               token,
               widget.company.id,
-              from: _from.text.trim(),
-              to: _to.text.trim(),
+              from: from,
+              to: to,
               employeeId: branchOnly ? reportEmployee : null,
+              limit: _attendancePunchPageSize,
+              offset: 0,
             );
+      final punchEmployeeId = branchOnly ? reportEmployee : null;
       final emptyQueue = (
         items: <Map<String, dynamic>>[],
         page: 1,
@@ -431,7 +462,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final periods = directory.canReadSensitive
           ? await host.attendancePeriods(token, widget.company.id)
           : <Map<String, dynamic>>[];
-      if (mounted && ref.read(sessionProvider) == token) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
         setState(() {
           _employees = directory.items;
           _branches = branches;
@@ -444,7 +477,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _devices = devices;
           _holidays = holidays;
           _nightWindows = nightWindows;
-          _events = events.where(_eventCanRead).toList();
+          _events = (punchPage?.events ?? const <Map<String, dynamic>>[])
+              .where(_eventCanRead)
+              .toList();
+          _eventsHasMore = punchPage?.hasMore ?? false;
+          _eventsNextOffset = punchPage?.nextOffset;
+          _eventsPageError = null;
+          _eventsPageLoading = false;
+          _punchesFrom = from;
+          _punchesTo = to;
+          _punchesEmployeeId = punchEmployeeId;
           _unmapped = unmapped.items.where(_eventCanRead).toList();
           _unmappedPage = unmapped.page;
           _unmappedTotal = unmapped.total;
@@ -459,8 +501,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } catch (error) {
-      if (mounted && ref.read(sessionProvider) == token) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
         setState(() {
+          _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+          _eventsPageLoading = false;
+          _eventsPageError = null;
           _error = error is HostError && error.reason == ApiFailure.forbidden
               ? _attendanceText(
                   context,
@@ -477,12 +526,95 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted && ref.read(sessionProvider) == token) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
         setState(() {
           _loading = false;
           _unmappedLoading = false;
           _correctionsLoading = false;
         });
+      }
+    }
+  }
+
+  Future<void> _loadMorePunchEvents() async {
+    final nextOffset = _eventsNextOffset;
+    final token = ref.read(sessionProvider);
+    final from = _punchesFrom;
+    final to = _punchesTo;
+    final generation = _punchesRequestGeneration;
+    if (token == null ||
+        from == null ||
+        to == null ||
+        !_eventsHasMore ||
+        nextOffset == null ||
+        nextOffset > _attendancePunchMaxOffset ||
+        _loading ||
+        _working ||
+        _eventsPageLoading) {
+      return;
+    }
+    final employeeId = _punchesEmployeeId;
+    setState(() {
+      _eventsPageLoading = true;
+      _eventsPageError = null;
+    });
+    try {
+      final page = await ref
+          .read(hostProvider)
+          .attendancePunches(
+            token,
+            widget.company.id,
+            from: from,
+            to: to,
+            employeeId: employeeId,
+            limit: _attendancePunchPageSize,
+            offset: nextOffset,
+          );
+      if (!mounted ||
+          generation != _punchesRequestGeneration ||
+          token != ref.read(sessionProvider)) {
+        return;
+      }
+      final events = page.events.where(_eventCanRead).toList();
+      setState(() {
+        _events = [..._events, ...events];
+        _eventsHasMore = page.hasMore;
+        _eventsNextOffset = page.nextOffset;
+      });
+    } catch (error) {
+      if (!mounted ||
+          generation != _punchesRequestGeneration ||
+          token != ref.read(sessionProvider)) {
+        return;
+      }
+      final denied = error is HostError && error.reason == ApiFailure.forbidden;
+      setState(() {
+        _eventsPageError = denied
+            ? _attendanceText(
+                context,
+                'تغيّرت صلاحية عرض الحضور. حدّث الصفحة لإعادة تحميل السجل.',
+                'Attendance access changed. Refresh to reload the history.',
+                'L’accès aux présences a changé. Actualisez pour recharger le journal.',
+              )
+            : _attendanceText(
+                context,
+                'تعذّر تحميل المزيد من الحركات. حاول مجدداً.',
+                'Could not load more movements. Try again.',
+                'Impossible de charger davantage de mouvements. Réessayez.',
+              );
+        if (denied) {
+          _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+        }
+      });
+    } finally {
+      if (mounted &&
+          generation == _punchesRequestGeneration &&
+          token == ref.read(sessionProvider)) {
+        setState(() => _eventsPageLoading = false);
       }
     }
   }
@@ -3225,6 +3357,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                               _reportEmployeeId = value;
                                               _report = null;
                                               _events = [];
+                                              _punchesRequestGeneration++;
+                                              _eventsHasMore = false;
+                                              _eventsNextOffset = null;
+                                              _eventsPageLoading = false;
+                                              _eventsPageError = null;
                                               _overtimeRequests = [];
                                               _reportError = null;
                                             });
@@ -4105,9 +4242,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'كل الحركات',
-                            'Movements',
-                            'Mouvements',
+                            'الحركات المحمّلة',
+                            'Loaded movements',
+                            'Mouvements chargés',
                           ),
                           value: '${_events.length}',
                           icon: Icons.punch_clock_outlined,
@@ -4115,9 +4252,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'مكررة',
-                            'Duplicates',
-                            'Doublons',
+                            'المكررة ضمن المحمّل',
+                            'Duplicates in loaded rows',
+                            'Doublons dans les lignes chargées',
                           ),
                           value: '$duplicates',
                           icon: Icons.content_copy_outlined,
@@ -4125,9 +4262,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'غير معيّنة',
-                            'Unmapped',
-                            'Non associés',
+                            'غير المعيّنة المحمّلة',
+                            'Loaded unmapped rows',
+                            'Lignes non associées chargées',
                           ),
                           value: '$unmapped',
                           icon: Icons.person_search_outlined,
@@ -4451,7 +4588,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    if (_events.isEmpty)
+                    if (_eventsPageError != null && _events.isEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(22),
+                          child: Text(_eventsPageError!),
+                        ),
+                      )
+                    else if (_events.isEmpty)
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(22),
@@ -4517,6 +4661,72 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                               ),
                             ],
                           ],
+                        ),
+                      ),
+                    if (_eventsPageError != null && _events.isNotEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(_eventsPageError!),
+                        ),
+                      ),
+                    if (_eventsHasMore &&
+                        _eventsNextOffset != null &&
+                        _eventsNextOffset! <= _attendancePunchMaxOffset)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: _eventsPageLoading || _loading || _working
+                              ? null
+                              : _loadMorePunchEvents,
+                          icon: _eventsPageLoading
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  _eventsPageError == null
+                                      ? Icons.expand_more
+                                      : Icons.refresh,
+                                ),
+                          label: Text(
+                            _eventsPageLoading
+                                ? _attendanceText(
+                                    context,
+                                    'جارٍ تحميل المزيد',
+                                    'Loading more',
+                                    'Chargement en cours',
+                                  )
+                                : _eventsPageError == null
+                                ? _attendanceText(
+                                    context,
+                                    'تحميل المزيد',
+                                    'Load more',
+                                    'Charger plus',
+                                  )
+                                : _attendanceText(
+                                    context,
+                                    'إعادة المحاولة',
+                                    'Retry',
+                                    'Réessayer',
+                                  ),
+                          ),
+                        ),
+                      ),
+                    if (_eventsHasMore &&
+                        _eventsNextOffset != null &&
+                        _eventsNextOffset! > _attendancePunchMaxOffset)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 8),
+                        child: Text(
+                          _attendanceText(
+                            context,
+                            'بلغ سجل الحركات حد التصفح. ضيّق الفترة لعرض سجلات أقدم.',
+                            'This history reached the paging limit. Narrow the date range to view earlier records.',
+                            'Cette période a atteint la limite de navigation. Réduisez la période pour consulter des archives plus anciennes.',
+                          ),
                         ),
                       ),
                   ],
