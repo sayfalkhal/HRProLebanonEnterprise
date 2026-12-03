@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:26:30Z",
+  "updatedAt": "2026-12-03T09:29:00Z",
   "currentPhase": 4,
   "currentSubphase": "F50",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Continuing independent work across phases. F49 backend/UI/QA inventories complete (#243/#244); self-service identity awaits #246 and related leave/payslip rules #181/#195. F50 backend/UI inventories reviewed (#245/#247); QA continues and mobile/notification scope awaits #248. W1/W2 now inventory L01 contracts in backend/UI. F47/F48 decisions #238/#242 remain open. Main unchanged; tests/build/analyze/format NOT RUN; code readiness 9/66, acceptance 0, test gate locked.",
-  "next": "Complete W3 F50 QA, W1/W2 L01 backend/UI inventories, then review handoffs; track owner decisions #181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. Continue independent work; no tests/build/analyze.",
+  "summary": "Independent Phase 2/4 work continues. L01 desktop inventory #249 reviewed complete; backend inventory by W1 is in progress. W2 moved to L02 NSSF desktop inventory, with legal values blocked only by approved-source decision #203. F49 inventories #243/#244 complete; identity/request/payslip decisions #181/#195/#246 remain open. F50 backend/UI inventories #245/#247 reviewed, QA inventory in progress; platform and notification scope awaits #248. Main unchanged; tests/build/analyze/format NOT RUN; code readiness 9/66; acceptance 0; gate locked.",
+  "next": "Complete W1 L01 backend, W2 L02 UI, W3 F50 QA inventories; review handoffs and continue independent work. Track owner decisions #103/#181/#195/#203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238/#242/#246/#248. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W3 F50 QA #245 and W1/W2 L01 backend/UI inventories; track owner decisions #181/#195/#234/#238/#242/#246/#248",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "task": "Review W1 L01 backend, W2 L02 UI, W3 F50 QA inventories; track owner decisions #103/#181/#195/#203/#234/#248",
+      "updatedAt": "2026-12-03T09:29:00Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only L01 contract backend inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "updatedAt": "2026-12-03T09:29:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L01 contract desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "task": "Read-only L02 NSSF desktop inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:29:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "Read-only F50 mobile/notifications QA/test-source inventory; comment on #245",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "updatedAt": "2026-12-03T09:29:00Z"
     }
   ],
   "items": [
@@ -1941,21 +1941,29 @@
       "name": "Read-only F50 mobile/notifications QA/test-source inventory; comment on #245",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/245",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "updatedAt": "2026-12-03T09:29:00Z"
     },
     {
       "id": "P2-W1-L01-BACKEND-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L01 contract backend inventory; findings issue pending",
       "worker": "W1",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "updatedAt": "2026-12-03T09:29:00Z"
     },
     {
       "id": "P2-W2-L01-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only L01 contract desktop inventory; findings issue pending",
+      "status": "done",
+      "name": "L01 desktop inventory reviewed; existing lifecycle/permissions/attachments/print documented",
       "worker": "W2",
-      "updatedAt": "2026-12-03T09:26:30Z"
+      "updatedAt": "2026-12-03T09:29:00Z",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/249"
+    },
+    {
+      "id": "P3-W2-L02-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only L02 NSSF desktop inventory; findings issue pending",
+      "worker": "W2",
+      "updatedAt": "2026-12-03T09:29:00Z"
     }
   ],
   "blockers": [
@@ -2824,6 +2832,10 @@
     {
       "at": "2026-12-03T09:26:30Z",
       "message": "Assigned W1/W2 parallel read-only L01 backend/desktop inventories; W3 continues F50 QA-source inventory on #245. Existing owner decisions #246/#248 block only their dependent F49/F50 scope; independent work continues."
+    },
+    {
+      "at": "2026-12-03T09:29:00Z",
+      "message": "Reviewed/closed W2 L01 desktop inventory #249. W1 continues L01 backend inventory; W2 assigned L02 desktop inventory after checking NSSF source decision #203; W3 continues F50 QA-source inventory."
     }
   ]
 }
