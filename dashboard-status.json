@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T02:57:00Z",
+  "updatedAt": "2026-12-03T02:58:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
@@ -47,15 +47,15 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Review W1 #94 backend implementation; review #111 test amendments and coordinate #109/#110",
-      "updatedAt": "2026-12-03T02:57:00Z"
+      "updatedAt": "2026-12-03T02:58:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved #94 B008 server batch path and authorization gates",
-      "updatedAt": "2026-12-03T02:57:00Z"
+      "task": "Implement approved #94 on task/P2-W1-L07-bulk-auth from B008@78c8592; signatures first",
+      "updatedAt": "2026-12-03T02:58:00Z"
     },
     {
       "id": "W2",
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "RLS-safe design accepted; W1 implementing #94 in B008 under manager review",
+      "name": "W1 implementation branch created at B008@78c8592; SQL/API signatures posted for review",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -1455,6 +1455,10 @@
     {
       "at": "2026-12-03T02:57:00Z",
       "message": "اعتمد المدير تصميم قفل #94 بعد توضيح RLS وأدوار قاعدة البيانات، وأذن لـW1 بالتنفيذ الإضافي داخل B008 فقط. راجع المدير #109 ساكناً ولم يجد عيباً في كود الواجهة؛ يبقى draft حتى كتابة ومراجعة اختبارات #110 واعتماد endpoint. سلّم W3 PR #111: مراجعة #98 مقبولة ساكناً، وطلب المدير استكمال تغطية صلاحية فرع داخل الشركة وmode=update/version conflict في #95. كل الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T02:58:00Z",
+      "message": "أنشأ W1 فرع التنفيذ `task/P2-W1-L07-bulk-auth` على الرأس الحالي B008@78c8592، وحدد ملفات backend والمigration/grants ضمن نطاق #94. سيرسل تواقيع SQL/API للمراجعة قبل التكامل الواسع؛ لم تُشغّل اختبارات أو فحوص."
     }
   ]
 }
