@@ -16,6 +16,53 @@ class _ContractSession extends SessionController {
   String? build() => 'contract-test-session';
 }
 
+class _MutableContractSession extends SessionController {
+  _MutableContractSession(this.token);
+
+  String? token;
+
+  @override
+  String? build() => token;
+
+  void replaceToken(String? value) {
+    token = value;
+    state = value;
+  }
+}
+
+Map<String, dynamic> _expiryResponse({
+  int? noticeDays = 30,
+  bool noticeDaysVisible = true,
+  required List<Map<String, dynamic>> contracts,
+  bool hasMore = false,
+  int? nextOffset,
+}) => {
+  'notice_days': noticeDaysVisible ? noticeDays : null,
+  'notice_days_visible': noticeDaysVisible,
+  'contracts': contracts,
+  'has_more': hasMore,
+  'next_offset': nextOffset,
+};
+
+Map<String, dynamic> _contractsTestEmployeeDirectoryResponse() => {
+  'employees': [
+    {
+      'id': 'employee-id',
+      'employee_no': 'EMP-TEST',
+      'status': 'active',
+      'hire_date': '2024-01-01',
+      'version': 5,
+      'branch_id': null,
+      'organization_unit_id': null,
+      'personal': null,
+    },
+  ],
+  'branches': [],
+  'organization_units': [],
+  'can_manage': true,
+  'can_read_sensitive': true,
+};
+
 class _ContractDocumentFiles implements EmployeeDocumentFiles {
   String? savedName;
   List<int>? savedBytes;
@@ -948,6 +995,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'notice_days': noticeDays,
+              'notice_days_visible': true,
               'contracts': [
                 {
                   'employee_id': employee.id,
@@ -958,6 +1006,8 @@ void main() {
                   'days_remaining': 21,
                 },
               ],
+              'has_more': false,
+              'next_offset': null,
             }),
             200,
             headers: {'content-type': 'application/json'},
@@ -1026,6 +1076,438 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('appends the next expiry page and disables loading while pending', (
+    tester,
+  ) async {
+    final nextPage = Completer<http.Response>();
+    var firstPageReads = 0;
+    var nextPageReads = 0;
+    final client = MockClient((request) async {
+      if (request.headers['authorization'] != 'Bearer contract-test-session') {
+        return http.Response('{}', 401);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractsTestEmployeeDirectoryResponse()),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/employees/employee-id/contracts')) {
+        return http.Response(jsonEncode({'contracts': []}), 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        expect(request.url.queryParameters['limit'], '100');
+        final offset = request.url.queryParameters['offset'];
+        if (offset == '0') {
+          firstPageReads++;
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                contracts: [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'EMP-PAGE-1',
+                    'contract_id': 'synthetic-contract-1',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2026-12-21',
+                    'days_remaining': 21,
+                  },
+                ],
+                hasMore: true,
+                nextOffset: 1,
+              ),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(offset, '1');
+        nextPageReads++;
+        return nextPage.future;
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ContractSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(firstPageReads, 1);
+    expect(find.text('EMP-PAGE-1 · 2026-12-21'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pump();
+    expect(nextPageReads, 1);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Load more'))
+          .onPressed,
+      isNull,
+    );
+
+    nextPage.complete(
+      http.Response(
+        jsonEncode(
+          _expiryResponse(
+            contracts: [
+              {
+                'employee_id': 'employee-id',
+                'employee_no': 'EMP-PAGE-2',
+                'contract_id': 'synthetic-contract-2',
+                'contract_type': 'fixed_term',
+                'ends_on': '2027-01-15',
+                'days_remaining': 46,
+              },
+            ],
+            hasMore: false,
+          ),
+        ),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('EMP-PAGE-1 · 2026-12-21'), findsOneWidget);
+    expect(find.text('EMP-PAGE-2 · 2027-01-15'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps expiry rows after next-page failure and retries on demand', (
+    tester,
+  ) async {
+    var nextPageReads = 0;
+    final client = MockClient((request) async {
+      if (request.headers['authorization'] != 'Bearer contract-test-session') {
+        return http.Response('{}', 401);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractsTestEmployeeDirectoryResponse()),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/employees/employee-id/contracts')) {
+        return http.Response(jsonEncode({'contracts': []}), 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        if (request.url.queryParameters['offset'] == '0') {
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                contracts: [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'EMP-RETAINED',
+                    'contract_id': 'synthetic-retained-contract',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2026-12-21',
+                    'days_remaining': 21,
+                  },
+                ],
+                hasMore: true,
+                nextOffset: 1,
+              ),
+            ),
+            200,
+          );
+        }
+        expect(request.url.queryParameters['offset'], '1');
+        nextPageReads++;
+        if (nextPageReads == 1) return http.Response('{}', 503);
+        return http.Response(
+          jsonEncode(
+            _expiryResponse(
+              contracts: [
+                {
+                  'employee_id': 'employee-id',
+                  'employee_no': 'EMP-RETRIED',
+                  'contract_id': 'synthetic-retried-contract',
+                  'contract_type': 'fixed_term',
+                  'ends_on': '2027-01-15',
+                  'days_remaining': 46,
+                },
+              ],
+            ),
+          ),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ContractSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(nextPageReads, 1);
+    expect(find.text('EMP-RETAINED · 2026-12-21'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not load contract expiry alerts. Refresh or try loading more again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Load more'), findsOneWidget);
+
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(nextPageReads, 2);
+    expect(find.text('EMP-RETAINED · 2026-12-21'), findsOneWidget);
+    expect(find.text('EMP-RETRIED · 2027-01-15'), findsOneWidget);
+    expect(find.textContaining('Could not load contract expiry alerts.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('localizes expiry heading, load control and failure', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractsTestEmployeeDirectoryResponse()),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/employees/employee-id/contracts')) {
+        return http.Response(jsonEncode({'contracts': []}), 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        if (request.url.queryParameters['offset'] == '0') {
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                noticeDays: null,
+                noticeDaysVisible: false,
+                contracts: [],
+                hasMore: true,
+                nextOffset: 1,
+              ),
+            ),
+            200,
+          );
+        }
+        return http.Response('{}', 503);
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_ContractSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('العقود القادمة على الانتهاء'), findsOneWidget);
+    expect(find.text('تحميل المزيد'), findsOneWidget);
+    expect(find.byTooltip('تعديل المهلة'), findsNothing);
+
+    await tester.ensureVisible(find.text('تحميل المزيد'));
+    await tester.tap(find.text('تحميل المزيد'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('تعذّر تحميل تنبيهات انتهاء العقود. حدّث الصفحة أو حاول تحميل المزيد مجدداً.'),
+      findsOneWidget,
+    );
+    expect(find.text('تحميل المزيد'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('refresh with a new session discards a pending old page', (
+    tester,
+  ) async {
+    final oldNextPage = Completer<http.Response>();
+    final client = MockClient((request) async {
+      final authorization = request.headers['authorization'];
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return http.Response(
+          jsonEncode(_contractsTestEmployeeDirectoryResponse()),
+          200,
+        );
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/employees/employee-id/contracts')) {
+        return http.Response(jsonEncode({'contracts': []}), 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/contract-expiries') {
+        final offset = request.url.queryParameters['offset'];
+        if (authorization == 'Bearer session-one' && offset == '0') {
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                contracts: [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'EMP-SESSION-ONE',
+                    'contract_id': 'synthetic-session-one',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2026-12-21',
+                    'days_remaining': 21,
+                  },
+                ],
+                hasMore: true,
+                nextOffset: 1,
+              ),
+            ),
+            200,
+          );
+        }
+        if (authorization == 'Bearer session-one' && offset == '1') {
+          return oldNextPage.future;
+        }
+        if (authorization == 'Bearer session-two' && offset == '0') {
+          return http.Response(
+            jsonEncode(
+              _expiryResponse(
+                contracts: [
+                  {
+                    'employee_id': 'employee-id',
+                    'employee_no': 'EMP-SESSION-TWO',
+                    'contract_id': 'synthetic-session-two',
+                    'contract_type': 'fixed_term',
+                    'ends_on': '2027-01-15',
+                    'days_remaining': 46,
+                  },
+                ],
+              ),
+            ),
+            200,
+          );
+        }
+      }
+      return http.Response('{}', 404);
+    });
+    addTearDown(client.close);
+    final session = _MutableContractSession('session-one');
+    final container = ProviderContainer(
+      overrides: [
+        sessionProvider.overrideWith(() => session),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://server200:8788'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const EmployeeContractsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('EMP-SESSION-ONE · 2026-12-21'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pump();
+    (container.read(sessionProvider.notifier) as _MutableContractSession)
+        .replaceToken('session-two');
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('EMP-SESSION-TWO · 2027-01-15'), findsOneWidget);
+    expect(find.text('EMP-SESSION-ONE · 2026-12-21'), findsNothing);
+
+    oldNextPage.complete(
+      http.Response(
+        jsonEncode(
+          _expiryResponse(
+            contracts: [
+              {
+                'employee_id': 'employee-id',
+                'employee_no': 'EMP-STALE-SESSION-ONE',
+                'contract_id': 'synthetic-stale-session-one',
+                'contract_type': 'fixed_term',
+                'ends_on': '2027-02-01',
+                'days_remaining': 63,
+              },
+            ],
+          ),
+        ),
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('EMP-SESSION-TWO · 2027-01-15'), findsOneWidget);
+    expect(find.text('EMP-STALE-SESSION-ONE · 2027-02-01'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('attaches a signed PDF to the exact signed contract version', (
     tester,
   ) async {
@@ -1061,7 +1543,7 @@ void main() {
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
         return http.Response(
-          jsonEncode({'notice_days': 30, 'contracts': []}),
+          jsonEncode(_expiryResponse(contracts: [])),
           200,
           headers: {'content-type': 'application/json'},
         );
@@ -1248,7 +1730,7 @@ void main() {
         );
       }
       return http.Response(
-        jsonEncode({'notice_days': 30, 'contracts': []}),
+        jsonEncode(_expiryResponse(contracts: [])),
         200,
         headers: {'content-type': 'application/json'},
       );
@@ -1338,7 +1820,7 @@ void main() {
       if (request.method == 'GET' &&
           request.url.path == '/v1/companies/company-id/contract-expiries') {
         return http.Response(
-          jsonEncode({'notice_days': 30, 'contracts': []}),
+          jsonEncode(_expiryResponse(contracts: [])),
           200,
           headers: {'content-type': 'application/json'},
         );
