@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T04:56:54Z",
+  "updatedAt": "2026-12-03T05:04:14Z",
   "currentPhase": 2,
-  "currentSubphase": "L01 widget/replay coverage + F21 pagination contract",
-  "currentBatch": "batch/B008@07826ccbcc3539d91a8cabc5d94a00af3b6e7548",
-  "summary": "Owner decision #121 resolved; required Luna 6 High / High remains. Runtime metadata is unavailable, recorded OWNER-CONFIRMED / RUNTIME UNVERIFIED. PRs #119/#118/#120 merged into B008@07826cc; written tests remain NOT RUN. Documentation-only policy PR #122 merged to main@a363987. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
-  "next": "Review W1's F21 punch-history pagination contract in #107; complete L01 desktop widget tests in #86 and L07 replay UI tests in #123. Continue independent B008 tasks; do not run tests/build/analyze or prepare a test environment. Legal retention remains blocked by owner decision #103.",
+  "currentSubphase": "Phase 2 L01 closeout + Phase 3 F21 paging; T01 independent work",
+  "currentBatch": "batch/B008@3df21bd96c3f7e25b3b6c16852eb7f4ab25995cb",
+  "summary": "Owner-approved model exception applied; required Luna 6 High / High remains, with status OWNER-CONFIRMED / RUNTIME UNVERIFIED when platform metadata is absent. PRs #119/#118/#120/#124/#125 are merged to B008@3df21bd. Written tests remain NOT RUN. Docs-only PR #122 updated policy on main@a363987. Code readiness 7/66 (10.6%), functional acceptance 0/66; test gate locked.",
+  "next": "W1 implements the approved F21 backend paging contract in #126; W2 owns desktop paging in #105; W3 writes API coverage in #106. Continue remaining Phase 2/5 work independently; no tests/build/analyze or test setup. Legal retention remains awaiting owner decision #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -22,7 +22,7 @@
     {
       "id": 3,
       "name": "الحضور والإجازات والرواتب",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "id": 4,
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Owner decision #121 applied; review #107 contract and coordinate #86/#123; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T04:56:54Z"
+      "task": "Review W1 #126 API implementation and PRs; coordinate W2 #105/W3 #106; required model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:04:14Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only Phase 3 F21 punch-history pagination contract in #107; launched gpt-6-luna / High; no implementation before M approval",
-      "updatedAt": "2026-12-03T04:56:54Z"
+      "task": "Implement approved F21 pagination API in #126; owns backend attendance data/request files only; model assigned gpt-6-luna / High",
+      "updatedAt": "2026-12-03T05:04:14Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write NOT RUN branch-scope contract expiry widget coverage in #86 only; launched gpt-6-luna / High",
-      "updatedAt": "2026-12-03T04:56:54Z"
+      "task": "Implement F21 punch-history paging in #105; owns HostClient and AttendancePage only; model assigned gpt-6-luna / High",
+      "updatedAt": "2026-12-03T05:04:14Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write NOT RUN replayed invalid/conflict UI coverage in #123 only; launched gpt-6-luna / High",
-      "updatedAt": "2026-12-03T04:56:54Z"
+      "task": "Write F21 API pagination and branch-isolation tests in #106; owns backend integration test file only; NOT RUN; model assigned gpt-6-luna / High",
+      "updatedAt": "2026-12-03T05:04:14Z"
     }
   ],
   "items": [
@@ -826,7 +826,7 @@
     {
       "id": "P2-W1-L01-EXPIRY-API",
       "status": "code_ready",
-      "name": "API pagination PR #72 and NOT RUN contract tests PR #81 reviewed and merged into batch/B008; branch-only alerts still await #69",
+      "name": "PR #72 cursor API and #81 API tests merged; branch-scoped extension in #119; tests NOT RUN",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/81"
     },
@@ -861,14 +861,14 @@
     {
       "id": "P2-L01-BRANCH-EXPIRY",
       "status": "code_ready",
-      "name": "PRs #118/#119/#120 merged to B008; backend/API tests written NOT RUN; desktop widget tests #86 remain",
+      "name": "PRs #118/#119/#120/#125 merged to B008; API and widget tests written NOT RUN; broader L01 remains in progress",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
     },
     {
-      "id": "P2-W2-L01-EXPIRY-UI",
-      "status": "in_progress",
-      "name": "Implement branch-scoped expiry alerts desktop on reviewed #104 contract after PR #117 merge",
+      "id": "P2-W2-L01-COMPANY-EXPIRY-UI",
+      "status": "code_ready",
+      "name": "PR #82 company-scope expiry pagination UI merged; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/82"
     },
@@ -889,9 +889,9 @@
     {
       "id": "P2-W3-L01-EXPIRY-TESTS",
       "status": "code_ready",
-      "name": "PR #81 pagination API coverage merged at 0e90558; written tests NOT RUN",
+      "name": "PR #120 cursor/branch-scope API regression coverage merged; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/81"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/120"
     },
     {
       "id": "P5-W1-T01-LOGGING-AUDIT",
@@ -909,10 +909,10 @@
     },
     {
       "id": "P2-W2-L01-EXPIRY-UI-TESTS",
-      "status": "in_progress",
-      "name": "Write updated L01 desktop paging and branch-scope widget coverage; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #125 branch-scope expiry widget coverage merged; tests NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/86"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/125"
     },
     {
       "id": "P5-W1-T01-KEY-ACL-FIX",
@@ -992,23 +992,23 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/101"
     },
     {
-      "id": "P3-W1-F21-PUNCH-PAGING",
-      "status": "ready",
-      "name": "Bounded GET /punches paging/overflow contract after #94; reconcile approved #23 branch scope before implementation",
+      "id": "P3-W1-F21-PUNCH-PAGING-CONTRACT",
+      "status": "done",
+      "name": "W1 contract approved by M; implementation moved to #126",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107"
     },
     {
       "id": "P3-W2-F21-PUNCH-PAGING",
-      "status": "ready",
-      "name": "Desktop punch-history paging after W1 contract and #97 handoff",
+      "status": "in_progress",
+      "name": "Implement desktop punch-history paging after approved #107/#126 contract",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/105"
     },
     {
       "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
-      "status": "ready",
-      "name": "API pagination tests after W1 contract review; NOT RUN",
+      "status": "in_progress",
+      "name": "Write NOT RUN API pagination/branch isolation coverage for #126",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/106"
     },
@@ -1048,13 +1048,6 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/116"
     },
     {
-      "id": "P2-W2-L01-EXPIRY-UI",
-      "status": "in_progress",
-      "name": "Implement branch-scoped expiry alerts desktop on reviewed #104 contract after PR #117 merge",
-      "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104"
-    },
-    {
       "id": "P2-W1-L01-BRANCH-EXPIRY-API",
       "status": "code_ready",
       "name": "PR #119 backend branch-scoped expiry API merged to B008@07826cc; tests NOT RUN",
@@ -1076,18 +1069,11 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76"
     },
     {
-      "id": "P3-W1-F21-PUNCH-PAGING-CONTRACT",
-      "status": "in_progress",
-      "name": "Read-only backend pagination contract proposal; no code until M review",
-      "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107"
-    },
-    {
       "id": "P2-W3-L07-REPLAY-UI-TESTS",
-      "status": "in_progress",
-      "name": "Write replayed invalid/conflict desktop regression tests; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #124 replayed invalid/conflict UI regression tests merged; NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/123"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/124"
     },
     {
       "id": "OWNER-MODEL-POLICY-DOCS",
@@ -1095,6 +1081,20 @@
       "name": "Owner-approved model metadata exception documented; docs-only PR #122 merged to main@a363987",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/122"
+    },
+    {
+      "id": "P3-W1-F21-PUNCH-PAGING-API",
+      "status": "in_progress",
+      "name": "Implement approved bounded offset pagination for attendance punches; no migration expected",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/126"
+    },
+    {
+      "id": "P2-W3-L01-BRANCH-EXPIRY-API-TESTS",
+      "status": "code_ready",
+      "name": "PR #120 cursor/branch-scope API tests merged; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/120"
     }
   ],
   "blockers": [
@@ -1624,6 +1624,10 @@
     {
       "at": "2026-12-03T04:56:54Z",
       "message": "طُبق قرار المالك #121: Luna 6 High/High يظل إلزامياً، ويُسجل OWNER-CONFIRMED / RUNTIME UNVERIFIED عند غياب metadata. دُمج PR #119 ثم #118 ثم #120 في B008@07826cc؛ جميع الاختبارات NOT RUN. دُمجت وثائق السياسة فقط في main عبر PR #122 عند a363987، وأُعيد تكليف W1/W2/W3 بمهام متباعدة الملفات."
+    },
+    {
+      "at": "2026-12-03T05:04:14Z",
+      "message": "دُمج PR #124 لاختبارات نتائج replay و#125 لاختبارات واجهة تنبيهات العقود إلى B008@3df21bd؛ جميع الاختبارات NOT RUN. وافق M عقد W1 في #107 وأُنشئت مهمة تنفيذ #126؛ كُلّف W2 بتنفيذ #105 وW3 باختبارات #106 على ملفات منفصلة. PR #122 وثّق استثناء المالك ودُمج توثيقياً فقط إلى main."
     }
   ]
 }
