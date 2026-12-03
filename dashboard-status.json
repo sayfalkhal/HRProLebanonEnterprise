@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:20:00Z",
+  "updatedAt": "2026-12-03T10:23:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
-  "currentBatch": "batch/B009@dd17d3c9ba106c78718ba7de99dfb017446c03f1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B009@dd17d3c includes manager-reviewed PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282; tests remain NOT RUN and functional acceptance is 0/66. L06 read-only API and stale-close test sources are merged. PDF field-level assertion is awaiting owner decision #283 after #282 documents parser/renderer limitation; W2 covers form validation #284. W1 refines approved T01 design #161; W3 inventories T01 test-source coverage #285. Main/development unchanged.",
-  "next": "Review W1 #161 design and W3 #285 inventory; review W2 #284 PR. Track owner decision #283 and other policy decisions. Do not execute tests/checks/build/analyze/format/setup before all six phases and explicit owner authorization.",
+  "currentBatch": "batch/B009@a516894fe3b208907711516a9bff644d302bd465; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "B009@a516894 includes reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286; all tests remain NOT RUN and functional acceptance is 0/66. L06 API tests and widget validation sources are merged. Detailed PDF assertion awaits owner decision #283. W2 proceeds with independent company-holiday UI test sources #287 while employee applicability #175 remains blocked. W1 refines T01 design #161; W3 T01 test-source inventory #285 is reviewed/closed. Main/development unchanged.",
+  "next": "Review W1 #161 design and W2 #287 PR; track owner decision #283 and #175. Continue independent work; no tests/checks/build/analyze/format/setup before six phases complete and explicit owner authorization.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 T01 design #161, W3 T01 coverage inventory #285, and W2 L06 validation PR #284",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "task": "Review W1 T01 design #161 and W2 F26 holiday widget test PR #287",
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Refine approved host-local key rotation authorization design in #161; no implementation",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "task": "Refine approved host-local key rotation authorization design #161; design only",
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Write L06 disciplinary form validation widget test sources #284; NOT RUN",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "task": "Write company-level F26 holiday management widget tests #287; NOT RUN",
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "Read-only T01 rotation security test-source inventory #285; NOT RUN",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "status": "available",
+      "task": "T01 security test-source inventory #285 reviewed/closed; no execution",
+      "updatedAt": "2026-12-03T10:23:00Z"
     }
   ],
   "items": [
@@ -479,7 +479,7 @@
       "name": "كتالوج المسميات؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/12",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B003-F04-GRADES",
@@ -487,7 +487,7 @@
       "name": "كتالوج الدرجات؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/17",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B004-F05-TYPES",
@@ -495,7 +495,7 @@
       "name": "تصنيف الموظفين؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/22",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B005-W1-F07",
@@ -503,7 +503,7 @@
       "name": "إدارة أدوار الشركة مدمجة؛ اختبارات NOT RUN، نطاق الفرع معلق",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B005-W2-F07",
@@ -511,7 +511,7 @@
       "name": "واجهة أدوار الشركة مدمجة؛ اختبارات NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B005-W3-F07",
@@ -519,7 +519,7 @@
       "name": "اختبارات أدوار الشركة مكتوبة NOT RUN؛ branch scope معلق",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/28",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B006-F16-TRANSFER",
@@ -527,7 +527,7 @@
       "name": "اختبارات قبول نقل الموظف وحالات العزل؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/29",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B006-F16-UI-FIX",
@@ -535,7 +535,7 @@
       "name": "F16 نقل employee UI والاختبارات مكتوبة NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/33",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B007-F15-PROMOTION-COMPENSATION",
@@ -543,7 +543,7 @@
       "name": "Code-ready: API/UI/tests integrated into development #41; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/41",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-F07-BRANCH-AUTH",
@@ -551,7 +551,7 @@
       "name": "role core/tests مدمجة؛ slice 2 employee/branch/org APIs وواجهة directory/transfer قيد التنفيذ، tests NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B007-W1-F15",
@@ -559,7 +559,7 @@
       "name": "Backend مدمج إلى batch/B007 عند a804ea3; ينتظر اكتمال الاختبارات",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/37",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B007-W2-F15",
@@ -567,7 +567,7 @@
       "name": "واجهة الترقية والتعويض مدمجة إلى batch/B007 عند 43ed2d4؛ لا اعتماد وظيفي بعد",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/36",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B007-W3-F15",
@@ -575,7 +575,7 @@
       "name": "كتابة API/widget tests للمعاملة الذرية؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/34",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-CORE",
@@ -583,7 +583,7 @@
       "name": "Migrations 091/092 and branch role/employee directory APIs merged into batch/B008; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/39",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-ACCESS-UI",
@@ -591,7 +591,7 @@
       "name": "Branch role and employee directory capability UI merged into batch/B008; widget coverage in progress, NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/40",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-TESTS",
@@ -599,7 +599,7 @@
       "name": "Slice-1 role/grant API/RLS/widget coverage merged in PR #43; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/43",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-UI-AUDIT",
@@ -607,7 +607,7 @@
       "name": "PR #44 employee directory branch capabilities merged into batch/B008 at 514d306; downstream child-screen inventory started",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/44",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-IDEMPOTENCY",
@@ -615,7 +615,7 @@
       "name": "Slice-2 multi-branch receipt authorization and employee source/destination checks merged with PR #45; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/45",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-RECEIPTS",
@@ -623,7 +623,7 @@
       "name": "PR #46 API/RLS/widget coverage merged into batch/B008 at 92f669a; tests written NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/46",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-CHILD-SCOPE",
@@ -631,7 +631,7 @@
       "name": "Migration 093 and employee child APIs merged into batch/B008 at 97e7a34; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/48",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-CHILD-UI",
@@ -639,7 +639,7 @@
       "name": "PR #47 selected-row contract/leave/document gates merged to batch/B008; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/47",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-CHILD-TESTS",
@@ -647,7 +647,7 @@
       "name": "PR #50 branch-write, contract-approval, runtime RLS and archived-attendance coverage reviewed and merged at d59bf4d; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-SCHEDULE-ROW",
@@ -655,7 +655,7 @@
       "name": "Individual schedule change/history branch-scoped in migration 093; group/swap remain company-only",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-ATTENDANCE-CONTRACT",
@@ -663,7 +663,7 @@
       "name": "Attendance API/RLS/receipt contract reviewed and approved; backend implementation tracked separately",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-UI-INVENTORY",
@@ -671,7 +671,7 @@
       "name": "Read-only attendance page/HostClient inventory complete; no code changed; waits on W1 contract",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-QA",
@@ -679,7 +679,7 @@
       "name": "Read-only attendance security/test matrix reviewed and approved; coverage tracked separately; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/23",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-ATTENDANCE-BACKEND",
@@ -687,7 +687,7 @@
       "name": "PR #51 migration 094 and attendance API/RLS statically reviewed and merged into batch/B008 at 421fdb6; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/51",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-UI",
@@ -695,7 +695,7 @@
       "name": "PR #49 statically reviewed and merged into batch/B008 at ded5b37; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/49",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-TESTS",
@@ -703,7 +703,7 @@
       "name": "PR #50 attendance API/RLS/widget tests and helper grants reviewed and merged at d59bf4d; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/50",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-F07-COMPANY-SCOPE-AUDIT",
@@ -711,7 +711,7 @@
       "name": "PR #56 merged into batch/B008 at 155dd07; company-only policy/read/write and receipt regression tests written, NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F07-DOWNSTREAM-AUDIT",
@@ -719,7 +719,7 @@
       "name": "Backend/RLS audit complete: company-only downstream routes have no branch-only leak; approved exceptions preserved",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-DESKTOP-INVENTORY",
@@ -727,7 +727,7 @@
       "name": "Desktop/API inventory complete; found Attendance quick-access hidden from branch-only users; fix assigned",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/35",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-COMPANY-TESTS",
@@ -735,7 +735,7 @@
       "name": "PR #56 merged into batch/B008 at 155dd07; company-only policy/read/write and receipt regression tests written, NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F07-ATTENDANCE-DISCOVERABILITY",
@@ -743,7 +743,7 @@
       "name": "PR #53 Attendance entry fix and PR #56 branch-only widget coverage merged into batch/B008; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-ATTENDANCE-ENTRY-TEST",
@@ -751,7 +751,7 @@
       "name": "Branch-only Attendance entry widget coverage merged in PR #56; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F06-AUDIT",
@@ -759,7 +759,7 @@
       "name": "Backend F06 audit complete; identified create/update receipt replay missing employee.read_sensitive reauthorization",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W2-F06-AUDIT",
@@ -767,7 +767,7 @@
       "name": "Desktop F06 audit complete: create/edit/status/transfer/private/history use row and branch capabilities; no UI gap found",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W1-F06-RECEIPT-FIX",
@@ -775,7 +775,7 @@
       "name": "PR #54 receipt scope fix plus PR #56 replay-revocation regression coverage merged in batch/B008; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-F02-F03-AUDIT",
@@ -783,7 +783,7 @@
       "name": "F02 archive safeguards code-ready with tests NOT RUN; branch-scoped organization.read UI code-ready; F03 cross-branch transfer awaits owner decision #57",
       "worker": "M/W1/W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F02-F03-BACKEND-AUDIT",
@@ -791,7 +791,7 @@
       "name": "Backend F02/F03 audit complete; archive guard implementation now tracked separately; cross-branch transfer awaits Issue #57",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F02-F03-DESKTOP-AUDIT",
@@ -799,7 +799,7 @@
       "name": "Desktop F02/F03 audit complete; branch-scoped organization.read entry point fix now tracked separately",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B008-W3-F07-PR56-REVIEW",
@@ -807,7 +807,7 @@
       "name": "PR #56 merged into batch/B008 at 155dd07; company-only policy/read/write and receipt regression tests written, NOT RUN",
       "worker": "M/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/56",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F02-ARCHIVE-GUARD",
@@ -815,7 +815,7 @@
       "name": "PR #58 archive/reactivation guards merged into batch/B008@bda095a; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/58",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ORG-READ-UI",
@@ -823,7 +823,7 @@
       "name": "PR #59 branch-scoped organization.read access and read-only widget coverage merged at batch/B008@1447c29; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/59",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-F03-CROSS-BRANCH-TRANSFER",
@@ -831,7 +831,7 @@
       "name": "W2 read-only UI prep complete; UI implementation waits for W1-reviewed API contract",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F02-ARCHIVE-ERROR-UI",
@@ -839,7 +839,7 @@
       "name": "PR #60 maps branch/unit archive conflicts to Arabic/English/French UI messages with widget coverage; merged to batch/B008 at 9085bc7; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/60",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F02-ARCHIVE-TESTS",
@@ -847,7 +847,7 @@
       "name": "PR #61 archive/reactivation API regression coverage merged into batch/B008@bda095a; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L01-AUDIT",
@@ -855,7 +855,7 @@
       "name": "Read-only L01 contracts backend audit complete; gaps in #64",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L04-AUDIT",
@@ -863,7 +863,7 @@
       "name": "Read-only L04 employee-document UI audit complete; gaps in #62",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/62",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-COVERAGE-AUDIT",
@@ -871,7 +871,7 @@
       "name": "Read-only L07 import/bulk test inventory complete; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/63",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L01-EXPIRY-API",
@@ -879,7 +879,7 @@
       "name": "PR #72 cursor API and #81 API tests merged; branch-scoped extension in #119; tests NOT RUN",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/81",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L04-DOCUMENT-ERRORS",
@@ -887,7 +887,7 @@
       "name": "PR #71 localized document error handling merged; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/65",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-PARSER-TESTS",
@@ -895,7 +895,7 @@
       "name": "PR #70 parser/preview regression tests merged; written NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/68",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-L04-RETENTION-POLICY",
@@ -903,7 +903,7 @@
       "name": "Owner approved non-destructive archive; final legal retention/destruction policy deferred to #103",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/103",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
@@ -911,7 +911,7 @@
       "name": "W1 implements #94; manager review requires preserving current organization-unit placement behavior",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-L01-BRANCH-EXPIRY",
@@ -919,7 +919,7 @@
       "name": "PRs #118/#119/#120/#125 merged to B008; approved L01 coding scope complete, tests NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/104",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L01-COMPANY-EXPIRY-UI",
@@ -927,7 +927,7 @@
       "name": "PR #82 company-scope expiry pagination UI merged; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/82",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L04-ERROR-TESTS",
@@ -935,7 +935,7 @@
       "name": "PR #75 document failure widget tests merged at 3dad380b; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/65",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-AUDIT",
@@ -943,7 +943,7 @@
       "name": "Read-only T01 backend audit complete; policy questions isolated in #77/#78",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/74",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L01-EXPIRY-TESTS",
@@ -951,7 +951,7 @@
       "name": "PR #120 cursor/branch-scope API regression coverage merged; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/120",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-LOGGING-AUDIT",
@@ -959,7 +959,7 @@
       "name": "Read-only logging/key-flow audit completed; narrow installer ACL correction tracked in #83; policy #77/#78 unchanged",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/79",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W3-T01-DENIAL-TESTS",
@@ -967,7 +967,7 @@
       "name": "PR #87 audit immutability and actor/company denial tests merged at 2734afa; written NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/87",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L01-EXPIRY-UI-TESTS",
@@ -975,7 +975,7 @@
       "name": "PR #125 branch-scope expiry widget coverage merged; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/125",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-KEY-ACL-FIX",
@@ -983,7 +983,7 @@
       "name": "Add read access only for exact FieldEncryptionKeyFile; PR #84 open, tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/84",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W3-T01-HOST-ACL-TESTS",
@@ -991,7 +991,7 @@
       "name": "Static PowerShell AST regression coverage PR #88 open; does not verify effective Windows ACLs; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/88",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-PARSER-BOUNDARIES",
@@ -999,7 +999,7 @@
       "name": "PR #93 workbook formula/size/sparse-row coverage merged at ec35a98; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/93",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
@@ -1007,7 +1007,7 @@
       "name": "PR #111/#116 API coverage merged; concurrent-revocation case included; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L07-BATCH-UI",
@@ -1015,7 +1015,7 @@
       "name": "PR #109 desktop batch UI merged to B008; tests in #112 merged; endpoint dependency #94",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F21-AUDIT",
@@ -1023,7 +1023,7 @@
       "name": "Read-only attendance backend inventory #90 complete; punch list 10,000 cap/no branch filter documented",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/90",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F21-AUDIT",
@@ -1031,7 +1031,7 @@
       "name": "Read-only attendance desktop inventory #92 complete; queue UI gaps documented",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/92",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F21-QUEUE-UI",
@@ -1039,7 +1039,7 @@
       "name": "PR #108 statically reviewed and merged into B008@78c8592; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/97",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F21-QUEUE-TESTS",
@@ -1047,7 +1047,7 @@
       "name": "PR #111 attendance widget coverage merged into B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-T01-AUDIT-REDACTION",
@@ -1055,7 +1055,7 @@
       "name": "PR #113 redaction coverage and PR #115 additive migration merged; tests NOT RUN; historical records untouched",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/102",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-T01-KEY-LIFECYCLE",
@@ -1063,7 +1063,7 @@
       "name": "W1 drafts versioned-key format/store/rotation/recovery contract per approved #78; no implementation before M review",
       "worker": "W1/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/101",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F21-PUNCH-PAGING-CONTRACT",
@@ -1071,7 +1071,7 @@
       "name": "W1 contract approved by M; implementation PR #127 merged",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/107",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F21-PUNCH-PAGING",
@@ -1079,7 +1079,7 @@
       "name": "PR #128 desktop paging merged to B008; server order/duplicate flags preserved; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/128",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F21-PUNCH-PAGING-TESTS",
@@ -1087,7 +1087,7 @@
       "name": "PR #129 duplicate-marker page-boundary and pagination/branch tests merged to B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/129",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-DESKTOP-TESTS",
@@ -1095,7 +1095,7 @@
       "status": "code_ready",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/110",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W3-T01-AUDIT-REDACTION-TESTS",
@@ -1103,7 +1103,7 @@
       "name": "PR #113 synthetic audit redaction/isolation coverage merged into B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/113",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L07-BULK-API",
@@ -1111,7 +1111,7 @@
       "name": "PR #114 L07 batch API/auth gate/migration 096 merged to B008; API/UI tests written in #111/#112; concurrent revocation test pending; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/114",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L07-REPLAY-OUTCOMES",
@@ -1119,7 +1119,7 @@
       "name": "PR #117 replayed invalid/conflict row outcomes stay failed in desktop; merged to B008; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-REVOKE-RACE",
@@ -1127,7 +1127,7 @@
       "name": "PR #116 deterministic branch-role revocation race coverage merged to B008; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/116",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L01-BRANCH-EXPIRY-API",
@@ -1135,7 +1135,7 @@
       "name": "PR #119 backend branch-scoped expiry API merged to B008@07826cc; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/119",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L01-BRANCH-EXPIRY-UI",
@@ -1143,7 +1143,7 @@
       "name": "PR #118 desktop branch-scoped expiry UI merged to B008@07826cc; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/118",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L01-BRANCH-EXPIRY-TESTS",
@@ -1151,7 +1151,7 @@
       "name": "PR #120 API cursor/branch-scope regression coverage merged to B008@07826cc; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L07-REPLAY-UI-TESTS",
@@ -1159,7 +1159,7 @@
       "name": "PR #124 replayed invalid/conflict UI regression tests merged; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/124",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "OWNER-MODEL-POLICY-DOCS",
@@ -1167,7 +1167,7 @@
       "name": "Owner-approved model metadata exception documented; docs-only PR #122 merged to main@a363987",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/122",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F21-PUNCH-PAGING-API",
@@ -1175,7 +1175,7 @@
       "name": "PR #127 API pagination merged to B008; duplicate flags preserved across pages; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/127",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L01-BRANCH-EXPIRY-API-TESTS",
@@ -1183,7 +1183,7 @@
       "name": "PR #120 cursor/branch-scope API tests merged; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/120",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-CONTRACT",
@@ -1191,7 +1191,7 @@
       "name": "W1 API/transaction contract reviewed and approved by M; migration 099 design still pending review",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368751636",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-MIGRATION-DESIGN",
@@ -1199,7 +1199,7 @@
       "name": "Migration 099 deferred guard/locking and compact idempotency design reviewed/approved by M",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368911049",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
@@ -1207,7 +1207,7 @@
       "name": "PR #131 subtree confirmation UI integrated to B008/development; tests/l10n generation NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/131",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TEST-PLAN",
@@ -1215,7 +1215,7 @@
       "name": "F03 plan updated for company-only writes and changed-map replay; accepted by M; no tests run",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368774726",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-F03-ARCHIVED-EMPLOYEE-LINK",
@@ -1223,7 +1223,7 @@
       "name": "F03 archived organization-link correction delivered to development@253072a via #149; tests NOT RUN",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/149",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
@@ -1231,7 +1231,7 @@
       "name": "PR #134 backend/migration 099 integrated to B008 and development@e8d0a15; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/134",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
@@ -1239,7 +1239,7 @@
       "name": "PR #132 synthetic F03 API tests integrated to B008/development; NOT RUN; one diff --check disclosed",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/132",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI-INVENTORY",
@@ -1247,7 +1247,7 @@
       "name": "W2 read-only desktop inventory delivered in #135; archived links absent from general employee list; dedicated minimal panel recommended",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/135",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI-DESIGN",
@@ -1255,7 +1255,7 @@
       "name": "W2 dedicated list/panel, capability, confirmation and AR/EN/FR copy proposal delivered on #136",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F03-ARCHIVED-LINK-CONTRACT-REVIEW",
@@ -1263,7 +1263,7 @@
       "name": "W1 backend/DB contract risks resolved in M final contract #136 comment 7369932171",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F03-ARCHIVED-LINK-TEST-MATRIX",
@@ -1271,7 +1271,7 @@
       "name": "W3 correction test matrix and list privacy/cursor findings delivered on #136",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F06-COVERAGE-AUDIT",
@@ -1279,7 +1279,7 @@
       "name": "W3 read-only F06 audit delivered on #52; identified six incremental written-test gaps",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/52",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F06-REGRESSION-TESTS",
@@ -1287,7 +1287,7 @@
       "name": "PR #140 F06 regression test source statically reviewed and merged into B008; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/137",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-F03-ARCHIVED-LINK-IMPLEMENTATION",
@@ -1295,7 +1295,7 @@
       "name": "Backend/API/migration 100 reviewed and integrated in development; runtime unverified, tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/141",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI",
@@ -1303,7 +1303,7 @@
       "name": "PR #139 UI plus PR #143 nullable-branch fix statically reviewed and merged to B008; backend integration complete",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/149",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-F03-ARCHIVED-LINK-TESTS",
@@ -1311,7 +1311,7 @@
       "name": "API correction tests reviewed and integrated into development; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/146",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-UI-TESTS",
@@ -1319,7 +1319,7 @@
       "name": "PR #142 desktop correction widget-test source statically reviewed and merged to B008; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/149",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-F03-ARCHIVED-LINK-NULL-BRANCH-FIX",
@@ -1327,7 +1327,7 @@
       "name": "PR #143 nullable company-level branch DTO/labels statically reviewed and merged to B008",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/136",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F23-ATTENDANCE-CORRECTION-AUDIT",
@@ -1335,7 +1335,7 @@
       "name": "Read-only F23 backend inventory complete; core workflow exists, closure gap logged in owner decision #144",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/blob/main/docs/DEVELOPMENT_PLAN.md#L80",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F23-ATTENDANCE-CORRECTION-UI-AUDIT",
@@ -1343,7 +1343,7 @@
       "name": "Read-only F23 desktop inventory completed in #145; bounded UI follow-up is code-ready in development",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/145",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F23-ATTENDANCE-CORRECTION-UI",
@@ -1351,7 +1351,7 @@
       "name": "Localized correction UI and widget-test source integrated into development; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/147",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F23-CROSS-PERIOD-CLOSE-BOUNDARY",
@@ -1359,7 +1359,7 @@
       "name": "PR #163 guard for original/current-effective/proposed periods merged to B008@27ff048; tests #160 queued, NOT RUN",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/163",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-KEY-LIFECYCLE-DESIGN",
@@ -1367,7 +1367,7 @@
       "name": "T01 key-format/store/rotation/recovery design delivered; implementation waits for installation authorization decision #148",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/101",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-AUTHORIZATION",
@@ -1375,7 +1375,7 @@
       "name": "Owner approved local interactive Windows admin boundary in #148; precise reauthentication contract refinement #161 before implementation",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/148",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F24-BACKEND-INVENTORY",
@@ -1383,7 +1383,7 @@
       "name": "F24 backend schedule inventory delivered and reviewed; pagination gap tracked in #153",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/150",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F24-DESKTOP-INVENTORY",
@@ -1391,7 +1391,7 @@
       "name": "F24 desktop inventory delivered and reviewed; UI follow-up #154",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/151",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F24-COVERAGE-INVENTORY",
@@ -1399,7 +1399,7 @@
       "name": "F24 written-coverage inventory delivered and reviewed; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/152",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F24-HISTORY-CONTRACT",
@@ -1407,7 +1407,7 @@
       "name": "Keyset pagination contract approved by M in #153; implementation queued in #156",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/153",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F24-READONLY-EDITOR",
@@ -1415,7 +1415,7 @@
       "name": "PR #158 production fix merged to B008; widget test source PR #166 also merged; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/158",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F24-READONLY-EDITOR-TESTS",
@@ -1423,7 +1423,7 @@
       "name": "PR #166 read-only schedule editor widget tests merged to B008; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/166",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F24-HISTORY-IMPLEMENTATION",
@@ -1431,7 +1431,7 @@
       "name": "PR #168 keyset schedule-history pagination statically reviewed and merged to B008@ff41a0c; API tests #157 in progress, NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/168",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F23-CROSS-PERIOD-TESTS",
@@ -1439,7 +1439,7 @@
       "name": "PR #199 F23 cross-period correction API test source merged to B008@ab71082; NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/199",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-AUTHZ-DESIGN-REFINEMENT",
@@ -1447,7 +1447,7 @@
       "name": "Owner approved local interactive Windows operator; detailed fresh reauthentication/maintenance contract #161 queued",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/161",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F25-DESKTOP-INVENTORY",
@@ -1455,7 +1455,7 @@
       "name": "No request/withdraw/reviewer API surface found; owner decision #164 blocks only those F25 workflows",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/162",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F24-HISTORY-TESTS",
@@ -1463,7 +1463,7 @@
       "name": "PR #183 F24 schedule-history API test source merged to B008; NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/183",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F26-DESKTOP-INVENTORY",
@@ -1471,7 +1471,7 @@
       "name": "Desktop holiday inventory reviewed; company-level workflow found; backend interpretation tracked in #169",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/165",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F26-BACKEND-INVENTORY",
@@ -1479,7 +1479,7 @@
       "name": "F26 company-level holiday applicability backend inventory reviewed; decision #175 opened",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/169",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F27-DESKTOP-INVENTORY",
@@ -1487,7 +1487,7 @@
       "name": "F27 desktop inventory reviewed: company-scoped fixed types and effective-dated policies exist; coverage gaps remain",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/167",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F28-DESKTOP-INVENTORY",
@@ -1495,7 +1495,7 @@
       "name": "F28 desktop inventory found no balance model/API/UI; owner decision #171 opened",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/170",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F27-WIDGET-COVERAGE",
@@ -1503,7 +1503,7 @@
       "name": "Existing F27 policy widget test is limited to save/reload; coverage of validation/errors/locales remains pending W3 capacity",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/167",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F28-OWNER-POLICY",
@@ -1511,7 +1511,7 @@
       "name": "No accrual/carryover/limits/settlement contract exists; awaiting owner decision #171",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F29-DESKTOP-INVENTORY",
@@ -1519,7 +1519,7 @@
       "name": "F29 desktop leave-request inventory reviewed; request/withdrawal and self-approval gaps documented; F28 dependency #171 separate",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/172",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F26-CLOSED-PERIOD-REVIEW-FIX",
@@ -1527,7 +1527,7 @@
       "name": "PR #176 company-level closed-period guard fix merged to B008@2e079a7; test source #174 queued, NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/173",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F26-CLOSED-PERIOD-TESTS",
@@ -1535,7 +1535,7 @@
       "name": "Test-only PR #206 statically reviewed and merged to B008@274c2df; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/206",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
@@ -1543,7 +1543,7 @@
       "name": "F26 company vs employee-specific holiday applicability meaning awaits owner decision #175",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F29-BACKEND-INVENTORY",
@@ -1551,7 +1551,7 @@
       "name": "F29 backend inventory reviewed; owner decision #181 opened; F28 remains #171",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/177",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F31-DESKTOP-INVENTORY",
@@ -1559,7 +1559,7 @@
       "name": "F31 overtime desktop inventory reviewed; owner policy decision #179 opened",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/178",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F31-OWNER-DECISION",
@@ -1567,7 +1567,7 @@
       "name": "Overtime policy defaults, payroll basis, reviewer separation and stale-report contract await owner #179",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/179",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F29-OWNER-DECISION",
@@ -1575,7 +1575,7 @@
       "name": "Employee request identity, self-approval, withdrawal and closed-period workflow await owner #181; balances separate #171",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/181",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F32-DESKTOP-INVENTORY",
@@ -1583,7 +1583,7 @@
       "name": "F32 desktop inventory reviewed; owner decision #186 opened for additional reusable component scope",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/180",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F32-BACKEND-INVENTORY",
@@ -1591,7 +1591,7 @@
       "name": "F32 backend inventory reviewed; owner decision #186 opened for additional reusable component scope",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/182",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F33-BACKEND-INVENTORY",
@@ -1599,7 +1599,7 @@
       "name": "F33 backend inventory complete; owner decision #188 opened for structure/formula scope",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/185",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F33-DESKTOP-INVENTORY",
@@ -1607,7 +1607,7 @@
       "name": "F33 desktop inventory complete; no authoring/version UI found; owner decision #188 opened",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/184",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F32-OWNER-DECISION",
@@ -1615,7 +1615,7 @@
       "name": "Additional reusable component scope beyond existing F32 models awaits owner #186",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/186",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F33-OWNER-DECISION",
@@ -1623,7 +1623,7 @@
       "name": "F33 payroll structures/formula inputs, assignments, safe rule scope, and versioning await owner #188",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/188",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F34-BACKEND-INVENTORY",
@@ -1631,7 +1631,7 @@
       "name": "F34 backend inventory complete; owner decision #191 opened for custom arithmetic/overlap",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/189",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F34-DESKTOP-INVENTORY",
@@ -1639,7 +1639,7 @@
       "name": "F34 desktop inventory complete; widget coverage task #190 active",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/187",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F34-STALE-RETRY-TESTS",
@@ -1647,7 +1647,7 @@
       "name": "PR #193 F34 changed-source/retry widget test source merged; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/193",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F34-OWNER-DECISION",
@@ -1655,7 +1655,7 @@
       "name": "Custom payroll period arithmetic and overlap policy await owner #191; defined period types continue",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/191",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F35-BACKEND-INVENTORY",
@@ -1663,7 +1663,7 @@
       "name": "F35 backend inventory reviewed; owner decision #195 opened",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/192",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F35-DESKTOP-INVENTORY",
@@ -1671,7 +1671,7 @@
       "name": "Read-only F35 payslip/payment/accounting desktop inventory; no checks",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/194",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F35-OWNER-DECISION",
@@ -1679,7 +1679,7 @@
       "name": "Employee-facing payslip, partial-payment correction/reversal and accounting export scope await owner #195",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/195",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F36-BACKEND-INVENTORY",
@@ -1687,7 +1687,7 @@
       "name": "F36 backend inventory reviewed; owner decision #198 opened on award approval/entitlement/dedupe",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/196",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F35-PAYMENT-EXPORT-TESTS",
@@ -1695,7 +1695,7 @@
       "name": "PR #200 F35 settlement/export widget test source merged; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/200",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F37-BACKEND-INVENTORY",
@@ -1703,7 +1703,7 @@
       "name": "F37 backend inventory reviewed; configurable tax/NSSF/FX plumbing found; legal correctness unverified",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/201",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F37-DESKTOP-INVENTORY",
@@ -1711,7 +1711,7 @@
       "name": "F37 desktop inventory reviewed; permission-only UI slice tracked separately",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/202",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F36-OWNER-DECISION",
@@ -1719,7 +1719,7 @@
       "name": "F36 direct run imports vs per-award approval/dated entitlements and duplicate semantics await owner #198",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/198",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F37-OWNER-POLICY",
@@ -1727,7 +1727,7 @@
       "name": "Approved legal tax/NSSF schedules and FX source/date/rounding await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/203",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F37-PERMISSION-UI",
@@ -1735,7 +1735,7 @@
       "name": "F37 permission-gated settings UI and synthetic widget source PR #215 merged to B008@ecf44df; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/215",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F38-BACKEND-INVENTORY",
@@ -1743,7 +1743,7 @@
       "name": "F38 inventory found no benefits enrollment/coverage lifecycle; NSSF contribution path is adjacent only",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/205",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F38-SCOPE",
@@ -1751,7 +1751,7 @@
       "name": "Benefits product, coverage lifecycle, payroll linkage and scope await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/207",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F39-BACKEND-INVENTORY",
@@ -1759,7 +1759,7 @@
       "name": "F39 inventory found loan lifecycle and payroll deduction lines do not reconcile to balances/history",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/208",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F39-SETTLEMENT-CONTRACT",
@@ -1767,7 +1767,7 @@
       "name": "Payroll deduction settlement, manual payment overlap and approval policy await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/209",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F40-BACKEND-INVENTORY",
@@ -1775,7 +1775,7 @@
       "name": "F40 backend inventory reviewed: partial-payment correction has no delta/refund/export reconciliation",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/210",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F40-DESKTOP-INVENTORY",
@@ -1783,7 +1783,7 @@
       "name": "Read-only corrections/differences desktop inventory; no edits/checks",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/211",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F40-POSTPAYMENT-CONTRACT",
@@ -1791,7 +1791,7 @@
       "name": "Correction of partially/fully paid payroll runs and reconciliation await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/212",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F41-BACKEND-INVENTORY",
@@ -1799,7 +1799,7 @@
       "name": "F41 backend inventory found no EOS formula/payout; termination and salary history are separate",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/213",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-M-F41-DESKTOP-INVENTORY",
@@ -1807,7 +1807,7 @@
       "name": "Manager F41 desktop inventory: termination affordances exist; no EOS estimate/settlement UI",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/214",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F41-OWNER-POLICY",
@@ -1815,7 +1815,7 @@
       "name": "Owner approval needed for EOS law/source, eligibility, service history, wage basis, offsets and settlement scope",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F42-BACKEND-INVENTORY",
@@ -1823,7 +1823,7 @@
       "name": "F42 backend inventory found no claims model/routes; generic employee documents and payroll settlement are separate",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/218",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F42-DESKTOP-INVENTORY",
@@ -1831,7 +1831,7 @@
       "name": "F42 desktop inventory found no claim UI or claim-specific client route",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/217",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F42-QA-INVENTORY",
@@ -1839,7 +1839,7 @@
       "name": "F42 source-test inventory found no claim-specific cases; neighboring tests are separate",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/219",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F42-CLAIMS-SCOPE",
@@ -1847,7 +1847,7 @@
       "name": "Claim lifecycle, roles, receipt policy, payments and export contract await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F43-BACKEND-INVENTORY",
@@ -1855,7 +1855,7 @@
       "name": "F43 backend inventory found no travel-specific model/routes/costs/tests",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/223",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F43-DESKTOP-INVENTORY",
@@ -1863,7 +1863,7 @@
       "name": "F43 desktop inventory found no travel UI/client route or test source",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/222",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F43-QA-INVENTORY",
@@ -1871,7 +1871,7 @@
       "name": "F43 QA inventory found no travel-specific test sources",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/221",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F43-TRAVEL-SCOPE",
@@ -1879,7 +1879,7 @@
       "name": "Travel request, approval, costs, payments and F42 linkage scope await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F44-BACKEND-INVENTORY",
@@ -1887,7 +1887,7 @@
       "name": "F44 backend inventory: no structured goal/KPI model; employee reviews are narrative and overall rating",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/225",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F44-DESKTOP-INVENTORY",
@@ -1895,7 +1895,7 @@
       "name": "F44 desktop inventory: no metric/target/weight/result UI; current F45 review is separate",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/226",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F44-QA-INVENTORY",
@@ -1903,7 +1903,7 @@
       "name": "F44 QA inventory found no structured goal/KPI source tests; F45 narrative review test is separate",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/227",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F44-GOAL-KPI-CONTRACT",
@@ -1911,7 +1911,7 @@
       "name": "Goal hierarchy, measures, targets, weights, result/review roles and reporting await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F45-BACKEND-INVENTORY",
@@ -1919,7 +1919,7 @@
       "name": "F45 backend inventory reviewed; individual review record exists, managed cycle/scoring awaits #232",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/229",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F45-DESKTOP-INVENTORY",
@@ -1927,7 +1927,7 @@
       "name": "F45 UI inventory: current review form is narrative/rating only; no review cycle or self-review flow",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/230",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F45-QA-INVENTORY",
@@ -1935,7 +1935,7 @@
       "name": "F45 test-source inventory completed; narrative-review widget coverage and API gaps documented",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/231",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F45-REVIEW-CYCLE-SCOPE",
@@ -1943,7 +1943,7 @@
       "name": "Owner must define cycle, self-review/reviewer roles, rating meaning, feedback and visibility",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/232",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F46-DESKTOP-INVENTORY",
@@ -1951,7 +1951,7 @@
       "name": "F46 desktop inventory found individual training record; catalog/sessions/group attendance/outcomes unresolved",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/233",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F46-TRAINING-SCOPE",
@@ -1959,7 +1959,7 @@
       "name": "Catalog/session/enrollment/attendance/result/follow-up scope awaits owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F47-DESKTOP-INVENTORY",
@@ -1967,7 +1967,7 @@
       "name": "F47 UI inventory reviewed; fleet contract gap awaits owner decision",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/237",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "B000-MAIN-PROTECTION",
@@ -1975,7 +1975,7 @@
       "name": "GitHub reports main protected=false; direct pushes are not technically prevented; no merge to main",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/234",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F47-FLEET-SCOPE",
@@ -1983,14 +1983,14 @@
       "name": "Vehicle fields, company/branch scope, assignment, maintenance, expenses and permissions await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/238",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W2-F48-DESKTOP-INVENTORY",
       "status": "done",
       "name": "F48 desktop inventory reviewed; existing feature-local reports/exports, shared contract awaits #242",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/241"
     },
     {
@@ -1999,7 +1999,7 @@
       "name": "Manager-reviewed B008 batch integrated into development; tests NOT RUN",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/239",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F48-BACKEND-INVENTORY",
@@ -2007,7 +2007,7 @@
       "name": "F48 backend inventory: dashboard, attendance reports and payroll export are feature-specific; general report/filter/export contract absent",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/240",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F48-QA-INVENTORY",
@@ -2015,7 +2015,7 @@
       "name": "F48 QA inventory reviewed; feature-specific dashboard, attendance and payroll export tests exist; no unified reporting contract coverage",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/240",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-F48-REPORT-SCOPE",
@@ -2023,14 +2023,14 @@
       "name": "Required reports, filters, permissions, export formats and data-matching expectations await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/242",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-F49-BACKEND-INVENTORY",
       "status": "done",
       "name": "F49 backend inventory reviewed: no account-to-employee binding or self-service API; dependencies #181/#195 remain",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/243"
     },
     {
@@ -2038,7 +2038,7 @@
       "status": "done",
       "name": "F49 desktop inventory reviewed: generic session UI; no employee identity binding or self-service requests/payslip view",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/244"
     },
     {
@@ -2046,7 +2046,7 @@
       "status": "done",
       "name": "F49 QA inventory reviewed; no self-bound identity or self-service request/payslip tests exist",
       "worker": "W3",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/243"
     },
     {
@@ -2054,7 +2054,7 @@
       "status": "in_progress",
       "name": "F50 backend inventory posted #245; manager review and QA-source inventory ongoing",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/245"
     },
     {
@@ -2062,7 +2062,7 @@
       "status": "done",
       "name": "F50 desktop inventory reviewed: Windows-only client; no mobile delivery/consent UI; scope awaits #248",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/247"
     },
     {
@@ -2070,7 +2070,7 @@
       "status": "in_progress",
       "name": "Read-only L01 contract desktop inventory; findings issue pending",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P4-F49-IDENTITY-BINDING",
@@ -2078,7 +2078,7 @@
       "name": "Authoritative tenant-safe employee account binding and lifecycle await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/246",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P4-F50-PLATFORM-NOTIFICATIONS",
@@ -2086,7 +2086,7 @@
       "name": "Mobile technology, notification products/channels, consent, access and data minimization await owner decision",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/248",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-F50-QA-INVENTORY",
@@ -2094,14 +2094,14 @@
       "name": "F50 QA inventory reviewed; current tests cover on-demand expiry list only, not mobile notifications/consent",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/245",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L01-BACKEND-INVENTORY",
       "status": "done",
       "name": "L01 backend inventory reviewed; core workflow, encrypted signed files and branch-aware controls documented",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/250"
     },
     {
@@ -2109,7 +2109,7 @@
       "status": "done",
       "name": "L01 desktop inventory reviewed; existing lifecycle/permissions/attachments/print documented",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/249"
     },
     {
@@ -2117,7 +2117,7 @@
       "status": "done",
       "name": "L02 desktop inventory reviewed; legal policy values remain subject to #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/251"
     },
     {
@@ -2125,7 +2125,7 @@
       "status": "done",
       "name": "L01 QA inventory reviewed; API lifecycle coverage exists, desktop rejection/termination/attachment and print failure cases remain uncovered",
       "worker": "W3",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/252"
     },
     {
@@ -2133,7 +2133,7 @@
       "status": "done",
       "name": "L02 backend inventory reviewed; structural policy plumbing exists, legal correctness awaits #203",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/254"
     },
     {
@@ -2141,7 +2141,7 @@
       "status": "done",
       "name": "L03 UI inventory reviewed; currencies separated, FX rules await #203",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/253"
     },
     {
@@ -2149,7 +2149,7 @@
       "status": "done",
       "name": "L02 QA inventory reviewed; independent authorization/replay tests assigned in #258, legal-value tests remain blocked by #203",
       "worker": "W3",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/255"
     },
     {
@@ -2157,14 +2157,14 @@
       "status": "in_progress",
       "name": "Read-only L04 document UI inventory; findings issue pending",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W1-L03-BACKEND-INVENTORY",
       "status": "in_progress",
       "name": "Read-only L03 multi-currency backend inventory; findings issue pending",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L04-TEST-SOURCES",
@@ -2172,7 +2172,7 @@
       "name": "L04 invalid upload, failed download and Arabic RTL widget tests merged in PR #261; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/261",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P3-W3-L02-TEST-SOURCES",
@@ -2180,7 +2180,7 @@
       "name": "L02 NSSF branch-only POST denial/no-write and synthetic same-operation replay tests merged in PR #260; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/260",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L01-TEST-SOURCES",
@@ -2188,14 +2188,14 @@
       "name": "L01 rejection/termination/signed-file/print failure widget tests merged in PR #270; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/270",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L05-DESKTOP-INVENTORY",
       "status": "done",
       "name": "L05 UI inventory reviewed; employee custody separate from F47 fleet; no offboarding linkage inferred",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/265"
     },
     {
@@ -2204,7 +2204,7 @@
       "name": "L04 latent history-integrity gap hardened by migration 101 and source regression PR #272; no external exploit confirmed",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/264",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L05-TEST-SOURCES",
@@ -2212,7 +2212,7 @@
       "name": "Write synthetic L05 asset status/history/permission widget tests only; no execution",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/266",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L04-HISTORY-TEST-SOURCES",
@@ -2220,14 +2220,14 @@
       "name": "Sensitive-only download history and RLS denial source tests merged in PR #272; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/272",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L06-DESKTOP-INVENTORY",
       "status": "done",
       "name": "L06 desktop inventory reviewed; create/close/history and print privacy documented",
       "worker": "W2",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/271"
     },
     {
@@ -2235,7 +2235,7 @@
       "status": "done",
       "name": "L06 QA inventory reviewed; API lifecycle/branch tests exist, desktop gating/history/failure gaps identified",
       "worker": "W3",
-      "updatedAt": "2026-12-03T10:20:00Z",
+      "updatedAt": "2026-12-03T10:23:00Z",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/273"
     },
     {
@@ -2243,7 +2243,7 @@
       "status": "done",
       "name": "Reviewed L06 disciplinary backend inventory; gaps recorded; tests NOT RUN",
       "worker": "W1",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L06-TEST-SOURCES",
@@ -2251,7 +2251,7 @@
       "name": "L06 widget test sources merged to B009 in PR #277; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/274",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W3-L06-API-TEST-SOURCES",
@@ -2259,7 +2259,7 @@
       "name": "L06 stale-close API test sources merged to B009 in PR #279; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/275",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W1-L06-READONLY-API-TESTS",
@@ -2267,7 +2267,7 @@
       "name": "L06 read_sensitive-only API authorization/source regression merged in PR #281; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/278",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L06-PDF-TEST-SOURCE",
@@ -2275,15 +2275,15 @@
       "name": "PR #282 documents PDF signature/size coverage and static field-assertion limitation; detailed assertion awaits owner decision #283",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/280",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P2-W2-L06-VALIDATION-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write synthetic L06 form validation widget tests for existing required fields/date ordering/limits; no execution",
+      "status": "done",
+      "name": "L06 form validation widget sources merged in PR #286; tests NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/284",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W1-T01-AUTH-DESIGN",
@@ -2291,15 +2291,23 @@
       "name": "Refine owner-approved host-local key rotation fresh-auth and audit/recovery design; design only",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/161",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
     },
     {
       "id": "P5-W3-T01-TEST-COVERAGE-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only inventory of T01 approved rotation security test-source coverage; no execution",
+      "status": "done",
+      "name": "T01 owner-approved rotation test-source inventory reviewed/closed; no execution",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/285",
-      "updatedAt": "2026-12-03T10:20:00Z"
+      "updatedAt": "2026-12-03T10:23:00Z"
+    },
+    {
+      "id": "P3-W2-F26-COMPANY-HOLIDAY-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic tests for existing company holiday create/read-only/archive/import UI; no execution",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/287",
+      "updatedAt": "2026-12-03T10:23:00Z"
     }
   ],
   "blockers": [
@@ -3249,6 +3257,10 @@
     {
       "at": "2026-12-03T10:20:00Z",
       "message": "Merged W2 PR #282 into B009@dd17d3c; the source-only change narrows existing PDF test claims and documents the lack of a reliable field-level assertion. Opened owner decision #283 for the minimal future PDF testing seam. Closed completed F06 test issue #137 (PR #140 already in the B009 lineage). Assigned W2 L06 form validation tests #284, W1 approved T01 design refinement #161, and W3 T01 security test-source inventory #285. Tests NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T10:23:00Z",
+      "message": "Reviewed the T01 inventory #285 and closed it; existing source tests cover field cipher and installer ACL only, not rotation operations, which await W1 design #161 review. M statically reviewed/merged W2 form-validation PR #286 into B009@a516894 and closed #284; tests remain NOT RUN. Assigned W2 an independent F26 company-holiday test-source task #287, keeping employee-specific applicability blocked under #175. Main/development unchanged."
     }
   ]
 }
