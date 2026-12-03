@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:52:52Z",
+  "updatedAt": "2026-12-03T08:01:15Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F24 history API tests; F23 tests queued; F26 company review guard fix and applicability decision; F29 inventory",
-  "currentBatch": "batch/B008@ff41a0c5b69a8a4d2a1a3612cf8b12b6c700e73d; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "F23 and F24 changes are in B008@ff41a0c; F24 history tests #157 are active and F23 tests #160 queued. F26 review found an unbound employee reference in company-wide holiday review; W1 is fixing it in #173 and W3 tests #174 are queued. Employee-specific holiday applicability policy awaits owner #175. W2 inventories F29 #172. F25 workflow #164 and F28 accrual rules #171 await owner. Code readiness 9/66 (13.6%); acceptance 0/66; test gate locked.",
-  "next": "Review and merge the narrow F26 source correction #173 after static review; complete F24 #157 and F23 #160 test source, then F26 #174. Continue F29 inventory and wait for owner decisions #164/#171/#175. Keep all tests NOT RUN and main unchanged.",
+  "currentSubphase": "Phase 3 F24 history API test source #157; F32 backend/desktop inventories #182/#180; F23 #160 and F26 #174 queued",
+  "currentBatch": "batch/B008@2e079a77f8d83e236c07ed98472237581b5836ff; development@253072a491b691f36a420a7404174dd818388f73",
+  "summary": "F23/F24/F26 reviewed implementation sources remain in B008; F26 guard PR #176 merged. W3 continues F24 API test source #157; F23 #160 and F26 #174 are queued. W1/W2 are conducting disjoint F32 backend/desktop inventories #182/#180. F29 inventory #177 and F31 desktop inventory #178 are reviewed; owner decisions #181 (F29 workflow), #179 (F31 policy), #171 (F28 balances), #175 (F26 employee applicability), and #164 (F25 shift requests) remain open. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked; tests NOT RUN.",
+  "next": "Finish F32 inventories #182/#180 and F24 API test source #157; sequence #160 then #174 after shared-file handoff. Review findings and apply owner decisions when received. Continue independent Phase 3 work; do not run checks or change main.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F26 defect fix #173, F24/F23 API test sources, F29 inventory; track owner decisions #164/#171/#175",
-      "updatedAt": "2026-12-03T07:52:52Z"
+      "task": "Review #157 and queued test sources; review F32 inventories #180/#182; track owner decisions #164/#171/#175/#179/#181",
+      "updatedAt": "2026-12-03T08:01:15Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Narrow company-level holiday review closed-period guard fix in #173; attendance.dart only, no checks",
-      "updatedAt": "2026-12-03T07:52:52Z"
+      "task": "Read-only F32 payroll components backend inventory #182; no edits/checks",
+      "updatedAt": "2026-12-03T08:01:15Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F29 leave request desktop inventory #172; separate F28 dependencies",
-      "updatedAt": "2026-12-03T07:52:52Z"
+      "task": "Read-only F32 payroll components desktop inventory #180; F31 desktop inventory #178 delivered",
+      "updatedAt": "2026-12-03T08:01:15Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F24 schedule-history pagination API test source #157; F23/F26 test tasks queued, NOT RUN",
-      "updatedAt": "2026-12-03T07:52:52Z"
+      "task": "Write F24 schedule-history API test source #157; F23 #160 and F26 #174 queued; NOT RUN",
+      "updatedAt": "2026-12-03T08:01:15Z"
     }
   ],
   "items": [
@@ -1350,8 +1350,8 @@
     },
     {
       "id": "P3-W1-F26-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only holiday model/API/report inventory to determine employee-level applicability semantics",
+      "status": "done",
+      "name": "F26 company-level holiday applicability backend inventory reviewed; decision #175 opened",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/169"
     },
@@ -1385,15 +1385,15 @@
     },
     {
       "id": "P3-W2-F29-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only leave request/reviewer/calendar/conflict inventory; F28-dependent behavior separated",
+      "status": "done",
+      "name": "F29 desktop leave-request inventory reviewed; request/withdrawal and self-approval gaps documented; F28 dependency #171 separate",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/172"
     },
     {
       "id": "P3-W1-F26-CLOSED-PERIOD-REVIEW-FIX",
-      "status": "in_progress",
-      "name": "Fix static unbound employee reference by restoring company-level closed-period guard; PR pending",
+      "status": "code_ready",
+      "name": "PR #176 company-level closed-period guard fix merged to B008@2e079a7; test source #174 queued, NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/173"
     },
@@ -1410,13 +1410,57 @@
       "name": "F26 company vs employee-specific holiday applicability meaning awaits owner decision #175",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175"
+    },
+    {
+      "id": "P3-W1-F29-BACKEND-INVENTORY",
+      "status": "done",
+      "name": "F29 backend inventory reviewed; workflow owner decision #181 opened; F28 remains #171",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/177"
+    },
+    {
+      "id": "P3-W2-F31-DESKTOP-INVENTORY",
+      "status": "done",
+      "name": "F31 overtime desktop inventory reviewed; policy decisions tracked in #179",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/178"
+    },
+    {
+      "id": "P3-F31-OWNER-DECISION",
+      "status": "blocked",
+      "name": "Overtime policy defaults, payroll basis, reviewer separation and stale-report contract await owner #179",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/179"
+    },
+    {
+      "id": "P3-F29-OWNER-DECISION",
+      "status": "blocked",
+      "name": "Employee request identity, self-approval, withdrawal and closed-period workflow await owner #181; balances separate #171",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/181"
+    },
+    {
+      "id": "P3-W2-F32-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only payroll components desktop inventory; no checks",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/180"
+    },
+    {
+      "id": "P3-W1-F32-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only payroll components backend/API/RLS inventory; no checks",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/182"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected.",
     "F28 accrual, carryover, balance limits, and settlement have no approved data/policy contract; awaiting owner decision #171. F28-dependent balance-consuming paths are blocked; independent F29 inventory continues.",
-    "F26 employee-specific holiday applicability semantics are ambiguous; owner decision #175 needed before schema/API/UI or legal eligibility changes. Company-level calendar and the closed-period guard correction continue."
+    "F26 employee-specific holiday applicability semantics are ambiguous; owner decision #175 needed before schema/API/UI or legal eligibility changes. Company-level calendar and the closed-period guard correction continue.",
+    "F31 overtime policy defaults, payroll pay-basis/formula, self-approval/branch scope and revalidation of changed attendance potential await owner decision #179; existing explicitly configured flows continue.",
+    "F29 employee self-service identity, requester/reviewer separation, withdrawal/cancellation, and closed-period effects await owner decision #181; leave balance enforcement separately awaits #171. Existing manager-entered workflow remains unchanged pending decision."
   ],
   "events": [
     {
@@ -2122,6 +2166,14 @@
     {
       "at": "2026-12-03T07:52:52Z",
       "message": "Reviewed F26 backend inventory #169. Confirmed the B008 company-wide holiday applicability method uses an unbound `employee` argument, while main uses the company-level open-period guard. Assigned narrow fix #173 and queued test source #174 after W3 releases the API integration file. Opened owner decision #175 only for the separate meaning of employee-specific applicability; no legal eligibility assumed. F28 remains awaiting #171; F25 awaits #164. No tests/checks."
+    },
+    {
+      "at": "2026-12-03T07:57:30Z",
+      "message": "Resumed from the saved checkpoint. Verified main@a363987, development@253072a, and batch/B008@2e079a7. PR #176 is merged; #173 is closed with test-source handoff #174. Corrected #174 to reference F26 owner decision #175 (not F28 #171). W1 assigned read-only F29 backend inventory #177; W2 assigned read-only F31 desktop inventory #178; W3 continues #157, with #160/#174 queued. #172 F29 desktop inventory is complete. Code readiness remains 9/66 (13.6%); functional acceptance 0/66; test gate locked. No tests/build/analyze or test setup; main unchanged."
+    },
+    {
+      "at": "2026-12-03T08:01:15Z",
+      "message": "Reviewed W2 F31 inventory #178 and opened owner decision #179 for policy defaults/pay basis/reviewer contract; no legal values inferred. Reviewed W1 F29 backend inventory #177, confirmed manager-entered create and same-actor approval in existing source coverage, and opened owner decision #181 for identity/review/withdrawal/closed-period semantics; F28 balance remains #171. Closed completed inventory issues #177 and #173. Assigned disjoint read-only F32 backend and desktop inventories to W1 #182 and W2 #180; W3 remains on #157 with #160/#174 queued. Current refs main@a363987, development@253072a, B008@2e079a7. Code readiness remains 9/66; acceptance 0/66; test gate locked; no tests/checks/setup."
     }
   ]
 }
