@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T06:36:39Z",
+  "updatedAt": "2026-12-03T06:37:50Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 archived employee organization-link correction implementation",
   "currentBatch": "batch/B008@3f3c548e41dd061ff6f80760becdd0f82828e3e0",
@@ -47,7 +47,7 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Frozen #136 contract comment 7369932171; monitor isolated W1/W2 implementation and W3 #137; static review and integration only",
-      "updatedAt": "2026-12-03T06:36:39Z"
+      "updatedAt": "2026-12-03T06:37:50Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Implement #136 backend/API/migration 100, company permissions/role guard, cursor and atomic correction on isolated branch",
-      "updatedAt": "2026-12-03T06:36:39Z"
+      "updatedAt": "2026-12-03T06:37:50Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement #136 minimal capability-gated desktop panel/client/dialog and AR/EN/FR copy on isolated branch",
-      "updatedAt": "2026-12-03T06:36:39Z"
+      "updatedAt": "2026-12-03T06:37:50Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F06 regression tests #137 on separate branch; NOT RUN; correction test file waits for #137 handoff",
-      "updatedAt": "2026-12-03T06:36:39Z"
+      "task": "F06 regression test source #137 written; static review complete; preparing test-only PR, NOT RUN",
+      "updatedAt": "2026-12-03T06:37:50Z"
     }
   ],
   "items": [
@@ -1183,7 +1183,7 @@
     {
       "id": "P2-W3-F06-REGRESSION-TESTS",
       "status": "in_progress",
-      "name": "Write synthetic tests for branch-scoped status/archive, permission boundaries, replay, no-disclosure and history; NOT RUN",
+      "name": "F06 regression test source written on #137 branch; static review complete and test-only PR handoff underway; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/137"
     },
@@ -1823,6 +1823,10 @@
     {
       "at": "2026-12-03T06:36:39Z",
       "message": "W2 wire-shape proposal was accepted and frozen in #136 comment 7370026084; W1 and W2 use the same list/cursor/capability/POST field names. W1 confirmed fresh worktree at current B008 base; W2 confirmed separate fresh worktree and started DTO/client/panel. W3 continues #137. No tests/checks/build/analyze/setup. Code readiness 8/66 (12.1%), functional acceptance 0/66."
+    },
+    {
+      "at": "2026-12-03T06:37:50Z",
+      "message": "W3 completed the F06 #137 test-source additions and static review on its isolated branch, including branch-scoped lifecycle, authorization, replay, privacy and history cases. W3 is preparing a test-only PR/handoff; no tests or checks run. W1/W2 remain active on correction backend and UI."
     }
   ]
 }
