@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T03:00:00Z",
+  "updatedAt": "2026-12-03T03:05:00Z",
   "currentPhase": 2,
   "currentSubphase": "L01/L04/L07; parallel T01 security work",
-  "currentBatch": "batch/B008@78c8592e28befcfecec14bc83d6c20a091c43cfe",
-  "summary": "RESUMED after owner instruction. B008@78c8592 includes reviewed PR #108; tests NOT RUN. W1's RLS-preserving lock design is approved and scoped #94 backend implementation is authorized. W2's #109 production UI passed static review, but remains draft pending #110 test coverage and the #94 endpoint. W3 handed off #111: #98 widget tests are statically acceptable; #95 needs same-company branch-scope denial and batch update/version-conflict cases. All tests NOT RUN. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
-  "next": "Review W1's migration/helper signatures and backend implementation as they arrive. Review W3's #111 amendments and #110 desktop UI tests; pair #109 only after written coverage review. Then sequence queued F03/L01/T01 and F21 work (#100–#107); L04 legal retention remains deferred in #103.",
+  "currentBatch": "batch/B008@abf3b643bcfb5b66910e34434f94d9344d9b86ea",
+  "summary": "RESUMED after owner instruction. B008 includes reviewed PR #108 and test-only PR #111 at abf3b643; all tests NOT RUN. W1 implements approved #94 gates/preflight. W2's #109 production UI passed static review but stays draft pending #110 UI tests and backend. W3's #95 branch-scope/update coverage and #98 attendance widget coverage are merged as written tests; concurrent-revocation coverage awaits static review of #94. W3 is writing #110. Programming readiness 7/66 (10.6%); functional acceptance 0/66. Test gate locked.",
+  "next": "Review W1's #94 migration, helper and transaction implementation; then authorize/hold the concurrency test update based on evidence. Review W3 #110 and integrate with #109 once backend and written tests are complete. Continue the independent queued phase work; L04 legal retention remains deferred in #103.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 #94 backend implementation; review #111 test amendments and coordinate #109/#110",
-      "updatedAt": "2026-12-03T03:00:00Z"
+      "task": "Review #94 implementation and manage #109/#110 integration; no test execution",
+      "updatedAt": "2026-12-03T03:05:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement manager-approved #94 signatures/gates/preflight; tests NOT RUN",
-      "updatedAt": "2026-12-03T03:00:00Z"
+      "task": "Implement approved #94 B008 batch endpoint, auth gates and runtime grants",
+      "updatedAt": "2026-12-03T03:05:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "waiting",
-      "task": "PR #109 static review clear; awaiting #110 written UI coverage and #94 endpoint",
-      "updatedAt": "2026-12-03T02:57:00Z"
+      "task": "PR #109 passed static review; awaiting #94 backend and #110 tests",
+      "updatedAt": "2026-12-03T03:05:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Amend #111 with branch/update API cases, then write #110 UI tests; all NOT RUN",
-      "updatedAt": "2026-12-03T02:57:00Z"
+      "task": "Write #110 employee import/bulk-edit widget tests; NOT RUN",
+      "updatedAt": "2026-12-03T03:05:00Z"
     }
   ],
   "items": [
@@ -854,7 +854,7 @@
     {
       "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
       "status": "in_progress",
-      "name": "SQL/API signatures approved; W1 implementing #94 gate/preflight on B008",
+      "name": "W1 implementing approved #94 gates/preflight; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/94"
     },
@@ -938,14 +938,14 @@
     {
       "id": "P2-W3-L07-ATOMIC-TESTS",
       "status": "in_progress",
-      "name": "PR #111 submitted; amend with same-company branch denial and update/version-conflict cases; NOT RUN",
+      "name": "PR #111 merged; branch/update API coverage written; concurrent-revocation case waits on #94 code review; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/95"
     },
     {
       "id": "P2-W2-L07-BATCH-UI",
       "status": "in_progress",
-      "name": "PR #109 production UI passed static review; awaiting #110 test coverage and #94 endpoint",
+      "name": "PR #109 static review passed; draft pending #110 written tests and #94 backend",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/96"
     },
@@ -972,8 +972,8 @@
     },
     {
       "id": "P3-W3-F21-QUEUE-TESTS",
-      "status": "in_progress",
-      "name": "PR #111 attendance widget cases statically acceptable; awaiting integration; NOT RUN",
+      "status": "code_ready",
+      "name": "PR #111 attendance widget coverage merged into B008; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/98"
     },
@@ -1014,7 +1014,7 @@
     },
     {
       "id": "P2-W3-L07-DESKTOP-TESTS",
-      "name": "W3 implementing #110 import/bulk-edit widget regression coverage; NOT RUN",
+      "name": "Writing #110 employee import/bulk-edit widget regression coverage on current B008; NOT RUN",
       "status": "in_progress",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/110"
@@ -1463,6 +1463,10 @@
     {
       "at": "2026-12-03T03:00:00Z",
       "message": "راجع المدير تواقيع SQL/API لـ#94 وأجازها مع تثبيت مصفوفات وجهات الفروع/الوحدات بمحاذاة الصفوف والتحقق من الفرع الفعلي للوحدة، وسحب CREATE من schema بعد نقل ملكية الدالة إن لزم. بدأ W1 التنفيذ في فرعه المخصص؛ لا اختبارات أو فحوص."
+    },
+    {
+      "at": "2026-12-03T03:05:00Z",
+      "message": "دُمج PR #111 بعد مراجعة ساكنة في batch/B008 عند abf3b643؛ اختبارات #95 API و#98 واجهة الحضور أصبحت مكتوبة فقط وNOT RUN. أُغلق #98، وبقي #95 مفتوحاً لإضافة اختبار تزامن سحب الصلاحية بعد مراجعة تنفيذ #94. PR #109 اجتاز مراجعة كود الواجهة لكنه يبقى draft حتى #110 واكتمال endpoint. W3 بدأ #110 على رأس B008 الجديد."
     }
   ]
 }
