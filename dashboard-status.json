@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:22:36Z",
+  "updatedAt": "2026-12-03T07:24:26Z",
   "currentPhase": 3,
   "currentSubphase": "Phase 3 F24 schedule inventory; F23 UI delivered with backend close boundary awaiting #144; Phase 5 T01 authorization awaiting #148",
   "currentBatch": "development@253072a491b691f36a420a7404174dd818388f73 (B008@d0ad39cc7524c6c4ca84e7d221778e258f914c87)",
@@ -1957,6 +1957,10 @@
     {
       "at": "2026-12-03T07:22:36Z",
       "message": "Static manager review passed for PR #146 F03 API test source and PR #147 F23 desktop/UI test source; both merged to batch/B008, then reviewed aggregate PR #149 merged into development@253072a. main remains a363987. F03 is code-ready with tests NOT RUN; migration/runtime remain unverified. Closed delivery issues #130/#136/#145. Opened owner decision #148 for T01 installation-level rotation authorization; F23 #144 remains unanswered. Assigned disjoint read-only F24 inventories #150/#151/#152 to W1/W2/W3. Readiness 9/66 (13.6%), acceptance 0/66; test gate locked."
+    },
+    {
+      "at": "2026-12-03T07:24:26Z",
+      "message": "Operational recovery: GitHub auto-deleted source branch batch/B008 after PR #149 merged because the merge command requested branch deletion. M recreated the branch at its exact reviewed head d0ad39cc7524c6c4ca84e7d221778e258f914c87. development remains 253072a and main remains a363987; no code/data changed. Branch ref verified restored."
     }
   ]
 }
