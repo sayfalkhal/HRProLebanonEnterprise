@@ -1566,6 +1566,57 @@ void main() {
     );
   });
 
+  testWidgets('rejects invalid holiday date, names, and public source in French', (
+    tester,
+  ) async {
+    var createCalls = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => const [],
+      onCreate: (_) async {
+        createCalls++;
+        return _attendanceJson({'holiday': <String, dynamic>{}}, status: 201);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client, locale: const Locale('fr'));
+
+    final add = find.byKey(const ValueKey('attendance-holiday-add'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+
+    final date = find.byKey(const ValueKey('attendance-holiday-date'));
+    final nameEn = find.byKey(const ValueKey('attendance-holiday-name-en'));
+    final save = find.byKey(const ValueKey('attendance-holiday-save'));
+    await tester.enterText(date, '2032-02-30');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Saisissez une date valide AAAA-MM-JJ.'), findsOneWidget);
+    expect(find.text('Saisissez au moins un nom.'), findsWidgets);
+    expect(createCalls, 0);
+
+    await tester.enterText(date, '2032-08-06');
+    await tester.enterText(nameEn, 'Synthetic public reference');
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-scope')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Référence de jour férié public').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-source-reference')),
+      '   ',
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Saisissez un lien ou une référence source.'),
+      findsOneWidget,
+    );
+    expect(createCalls, 0);
+    expect(find.text('Synthetic public reference'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('read-only company holidays have no management actions in Arabic RTL', (
     tester,
   ) async {
