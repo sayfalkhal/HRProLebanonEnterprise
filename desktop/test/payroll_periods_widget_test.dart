@@ -1072,6 +1072,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(calculationDone, isTrue);
+    expect(
+      find.byKey(
+        const ValueKey('payroll-import-attendance-synthetic-run-id'),
+      ),
+      findsNothing,
+    );
+    for (final key in [
+      'payroll-commissions-synthetic-run-id',
+      'payroll-bonuses-synthetic-run-id',
+      'payroll-incentives-synthetic-run-id',
+      'payroll-earnings-synthetic-run-id',
+      'payroll-custom-deductions-synthetic-run-id',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
     expect(find.text('SYN-01 · base_salary'), findsOneWidget);
     expect(
       find.textContaining('Contract salary normalized to the payroll period'),
@@ -1393,6 +1408,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(900, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var retryCreated = false;
+    var retryRequestCount = 0;
     final period = {
       'id': 'retry-period-id',
       'name': 'Retry payroll period',
@@ -1495,6 +1511,7 @@ void main() {
       }
       if (request.url.path.endsWith('/validation-run-id/revalidate')) {
         expect(request.headers['x-operation-id'], isNotEmpty);
+        retryRequestCount++;
         retryCreated = true;
         return http.Response(
           jsonEncode({
@@ -1517,7 +1534,10 @@ void main() {
               'run': {'id': 'validation-run-id', 'status': 'validation'},
               'lines': [],
               'issues': [
-                {'code': 'no_approved_contract', 'employee_no': 'SYN-01'},
+                {
+                  'code': 'compensation_change_during_period',
+                  'employee_no': 'SYN-01',
+                },
               ],
               'transitions': [],
               'attendance': [],
@@ -1547,6 +1567,7 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('fr'),
           home: const PayrollPeriodsPage(company: company),
         ),
       ),
@@ -1561,7 +1582,12 @@ void main() {
       find.byKey(const ValueKey('payroll-run-validation-run-id')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('SYN-01 · No approved contract'), findsOneWidget);
+    expect(
+      find.text(
+        'SYN-01 · La rémunération change pendant la période. Scindez la période à la date d’effet.',
+      ),
+      findsOneWidget,
+    );
     await tester.ensureVisible(
       find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
     );
@@ -1574,9 +1600,20 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(retryCreated, isTrue);
-    expect(find.text('Run 1'), findsOneWidget);
-    expect(find.text('Run 2'), findsOneWidget);
-    expect(find.textContaining('Follow-up retry run 2'), findsOneWidget);
+    expect(retryRequestCount, 1);
+    expect(
+      find.byKey(const ValueKey('payroll-run-validation-run-id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('payroll-run-retry-run-id')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nouvelle tentative 2'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 }
