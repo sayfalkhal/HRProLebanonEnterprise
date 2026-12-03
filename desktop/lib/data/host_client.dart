@@ -68,6 +68,14 @@ class Company {
   String name(String locale) => names[locale] ?? names['en'] ?? code;
 }
 
+typedef AttendancePunchPage = ({
+  List<Map<String, dynamic>> events,
+  int limit,
+  int offset,
+  bool hasMore,
+  int? nextOffset,
+});
+
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
     required this.roleCode,
@@ -613,13 +621,18 @@ class HostClient {
   final http.Client client;
   final bool allowLoopbackHttp;
 
-  Future<List<Map<String, dynamic>>> attendancePunches(
+  Future<AttendancePunchPage> attendancePunches(
     String token,
     String company, {
     required String from,
     required String to,
     String? employeeId,
+    int limit = 10000,
+    int offset = 0,
   }) async {
+    if (limit < 1 || limit > 10000 || offset < 0 || offset > 100000) {
+      throw ArgumentError('Attendance punch pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/punches',
@@ -628,11 +641,37 @@ class HostClient {
         'from': from,
         'to': to,
         'employee': ?employeeId,
+        'limit': '$limit',
+        'offset': '$offset',
       },
     );
-    return (body['events'] as List)
+    final events = (body['events'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+    final responseLimit = body['limit'];
+    final responseOffset = body['offset'];
+    final hasMore = body['has_more'];
+    final rawNextOffset = body['next_offset'];
+    if (responseLimit != limit ||
+        responseOffset != offset ||
+        hasMore is! bool ||
+        (rawNextOffset != null && rawNextOffset is! int) ||
+        events.length > limit) {
+      throw const FormatException('Invalid attendance punch page.');
+    }
+    final nextOffset = rawNextOffset as int?;
+    if ((hasMore &&
+            (nextOffset != offset + events.length || events.isEmpty)) ||
+        (!hasMore && nextOffset != null)) {
+      throw const FormatException('Invalid attendance punch continuation.');
+    }
+    return (
+      events: events,
+      limit: limit,
+      offset: offset,
+      hasMore: hasMore,
+      nextOffset: nextOffset,
+    );
   }
 
   Future<Map<String, dynamic>> attendanceReport(
