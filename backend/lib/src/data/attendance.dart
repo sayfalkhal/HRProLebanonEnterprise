@@ -1066,12 +1066,7 @@ final class Attendance {
         ),
         parameters: {'day': workDate},
       );
-      await _requireOpenPeriodForEmployee(
-        tx,
-        company,
-        employee,
-        localStart.single[0] as DateTime,
-      );
+      await _requireOpenPeriod(tx, company, localStart.single[0] as DateTime);
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
