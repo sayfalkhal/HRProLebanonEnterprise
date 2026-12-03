@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:40:33Z",
+  "updatedAt": "2026-12-03T07:45:59Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F23 cross-period tests and F24 schedule history paging; F25 workflow awaits #164; F26 inventory active",
-  "currentBatch": "batch/B008@2b43abd00a83eb4a9d93e3e0f5e340b0411484c9; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "F23 cross-period backend code and F24 read-only schedule editor fix/widget tests are reviewed in batch/B008@2b43abd; F23 test source and F24 history pagination remain in progress. Owner approved the F23 rule (#144) and T01 local Windows authorization boundary (#148). F25 employee request/approval semantics await owner decision #164; F26 desktop inventory #165 is active. Code readiness 9/66 (13.6%); functional acceptance 0/66; tests NOT RUN; gate locked.",
-  "next": "Complete F24 history pagination implementation/tests and F23 cross-period API tests, then statically review and promote reviewed B008 changes to development. Continue F26 inventory and revisit F25 #164. W1 will refine T01 local reauthentication contract #161 after current backend work.",
+  "currentSubphase": "Phase 3 F24 schedule history tests; F23 cross-period API tests queued; F26 backend/desktop and F27 desktop inventories",
+  "currentBatch": "batch/B008@ff41a0c5b69a8a4d2a1a3612cf8b12b6c700e73d; development@253072a491b691f36a420a7404174dd818388f73",
+  "summary": "F03 and F23 backend code plus F24 schedule history/editor changes are in batch/B008@ff41a0c; F24 history API tests are in progress and F23 cross-period tests are queued. F24 editor fix/widget coverage are also integrated to B008. W1/W2 conduct F26/F27 inventories. F25 employee request workflow awaits owner decision #164; T01 local reauthentication contract #161 is ready for review. Code readiness 9/66 (13.6%); functional acceptance 0/66; tests NOT RUN; gate locked.",
+  "next": "Complete F24 history API test source #157, then write F23 cross-period tests #160; statically review both and promote complete reviewed batches to development. Review F26/F27 inventory findings. Revisit F25 #164 and T01 #161 as decisions/design progress; no tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F23/F24 test and implementation handoffs; track F25 decision #164 and T01 contract #161",
-      "updatedAt": "2026-12-03T07:40:33Z"
+      "task": "Review F24 history API test handoff #157, F23 tests #160, and F26/F27 inventory results; track #164/#161",
+      "updatedAt": "2026-12-03T07:45:59Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved F24 schedule-history keyset pagination #156; employee_work_schedule files only",
-      "updatedAt": "2026-12-03T07:40:33Z"
+      "task": "Read-only F26 holiday applicability backend inventory #169; no edits/checks",
+      "updatedAt": "2026-12-03T07:45:59Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F26 holiday calendar desktop inventory #165; no edits/checks",
-      "updatedAt": "2026-12-03T07:40:33Z"
+      "task": "Read-only F27 leave-policy desktop inventory #167; no legal assumptions or edits",
+      "updatedAt": "2026-12-03T07:45:59Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F24 schedule-history API test source #157; separate backend integration test file, NOT RUN",
-      "updatedAt": "2026-12-03T07:40:33Z"
+      "task": "Write F24 schedule-history pagination API test source #157; NOT RUN",
+      "updatedAt": "2026-12-03T07:45:59Z"
     }
   ],
   "items": [
@@ -1245,8 +1245,8 @@
     },
     {
       "id": "P3-W1-F23-CROSS-PERIOD-CLOSE-BOUNDARY",
-      "status": "in_progress",
-      "name": "PR #163 backend guard statically reviewed and merged to B008@27ff048; API test source #160 queued, NOT RUN",
+      "status": "code_ready",
+      "name": "PR #163 guard for original/current-effective/proposed periods merged to B008@27ff048; tests #160 queued, NOT RUN",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/163"
     },
@@ -1308,15 +1308,15 @@
     },
     {
       "id": "P3-W1-F24-HISTORY-IMPLEMENTATION",
-      "status": "in_progress",
-      "name": "Implementing approved keyset history pagination under #156; production files only",
+      "status": "code_ready",
+      "name": "PR #168 keyset schedule-history pagination statically reviewed and merged to B008@ff41a0c; API tests #157 in progress, NOT RUN",
       "worker": "W1/W2/W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/156"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/168"
     },
     {
       "id": "P3-W3-F23-CROSS-PERIOD-TESTS",
       "status": "ready",
-      "name": "Owner-approved cross-period API test source queued after #157 releases api_integration_test.dart",
+      "name": "F23 API test source queued after #157 releases api_integration_test.dart; NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/160"
     },
@@ -1330,23 +1330,37 @@
     {
       "id": "P3-W2-F25-DESKTOP-INVENTORY",
       "status": "done",
-      "name": "F25 desktop inventory found no request/withdraw/reviewer API flow; owner decision #164 opened",
+      "name": "No request/withdraw/reviewer API surface found; owner decision #164 blocks only those F25 workflows",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/162"
     },
     {
       "id": "P3-W3-F24-HISTORY-TESTS",
       "status": "in_progress",
-      "name": "Writing synthetic history paging API test source under #157; NOT RUN",
+      "name": "Writing recurring/one-day schedule-history paging API test source on latest B008; NOT RUN",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/157"
     },
     {
       "id": "P3-W2-F26-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only desktop holiday calendar inventory; synthetic dates only",
+      "status": "done",
+      "name": "Desktop holiday inventory reviewed; company-level workflow found; backend interpretation tracked in #169",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/165"
+    },
+    {
+      "id": "P3-W1-F26-BACKEND-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only holiday applicability model/API/report inventory; no legal-source assumptions",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/169"
+    },
+    {
+      "id": "P3-W2-F27-DESKTOP-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only leave policy desktop inventory; separate F28 balances/F29 requests",
+      "worker": "W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/167"
     }
   ],
   "blockers": [
@@ -2041,6 +2055,10 @@
     {
       "at": "2026-12-03T07:40:33Z",
       "message": "PR #163 F23 cross-period backend guard passed static review and merged into batch/B008@27ff048; original/current-effective/proposed period checks use the shared lock, tests NOT RUN. PR #166 F24 read-only editor widget coverage passed static review and merged at B008@2b43abd, alongside production fix #158; tests NOT RUN. W1 resumes F24 history implementation #156; W3 writes its API test source #157; W2 runs independent F26 inventory #165. Owner decision #164 blocks only F25 employee request/withdraw/reviewer workflows. development/main unchanged."
+    },
+    {
+      "at": "2026-12-03T07:45:59Z",
+      "message": "PR #168 F24 schedule-history keyset pagination passed static review and merged into B008@ff41a0c. It preserves the 100-row first page and permission gate, adds encrypted bounded cursor metadata, and no writes/migration; tests NOT RUN. W3 owns API source #157; F23 test source #160 is queued after that file handoff. W1 starts F26 backend inventory #169; W2 starts F27 desktop inventory #167. F26 meaning is under review, no legal calendar asserted. F25 request workflow remains blocked on owner decision #164. development/main unchanged."
     }
   ]
 }
