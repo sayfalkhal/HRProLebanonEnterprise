@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:58:00Z",
+  "updatedAt": "2026-12-03T12:01:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 PR #308 (2595db0), W3 PR #309 (7011c53), and W2 PR #310 (b6420bc) are open against B009; manager review is in progress. W2 handoff includes localized catalog/enrollment UI, strict date/range and integer validation, CSV formula protection, and malformed/mismatched export source cases. W3 handoff includes synthetic API regression sources and minimum runtime grants. No F38 PR is merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
-  "next": "Complete static reviews of PRs #308, #309 and #310; resolve any findings and integrate only accepted work into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W1 corrected the timezone-sensitive API date parser in PR #308 at 00b1923 using UTC calendar components and invalid-date round-trip rejection. W2 PR #310 and W3 PR #309 source handoffs are complete; all three F38 PRs remain open for final manager review and integration. Tests remain NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked.",
+  "next": "Finish cross-layer static review of PRs #308/#309/#310 and integrate only accepted changes into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing PRs #308, #309 and #310 against contracts and cross-layer behavior; no tests.",
-      "updatedAt": "2026-12-03T11:58:00Z"
+      "task": "Reviewing PRs #308, #309 and #310; date parser finding corrected in W1 commit 00b1923; no tests.",
+      "updatedAt": "2026-12-03T12:01:00Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "PR #308 updated at 2595db0: plan.version concurrency vs plan_version immutable snapshot; no tests/checks; manager review pending",
-      "updatedAt": "2026-12-03T11:58:00Z"
+      "task": "PR #308 updated at 00b1923 to make date validation timezone-independent; final manager review pending; tests/checks NOT RUN.",
+      "updatedAt": "2026-12-03T12:01:00Z"
     },
     {
       "id": "W2",
@@ -63,7 +64,7 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "PR #310 open at b6420bc; F38 catalog/enrollment UI and CSV widget sources submitted; NOT RUN",
-      "updatedAt": "2026-12-03T11:58:00Z"
+      "updatedAt": "2026-12-03T12:01:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +72,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "PR #309 open against B009 at 7011c53; synthetic F38 API regression sources and runtime grants awaiting manager review; NOT RUN",
-      "updatedAt": "2026-12-03T11:58:00Z"
+      "updatedAt": "2026-12-03T12:01:00Z"
     }
   ],
   "items": [
@@ -3505,6 +3506,14 @@
     {
       "at": "2026-12-03T11:58:00Z",
       "message": "W2 completed handoff and opened PR #310 at b6420bc against B009. It includes the desktop catalog/enrollment UI and source tests for strict dates, CSV formula protection and export response validation. PRs #308/#309/#310 are all open; manager review underway. No F38 code merged; code readiness remains 9/66, functional acceptance 0/66; tests NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T12:00:00Z",
+      "message": "Manager static review of PR #308 found EmployeeBenefitRequest._dateValue compares parsed local calendar dates after conversion to UTC, which can shift YYYY-MM-DD in positive offsets. W1 was asked for a timezone-independent year/month/day round-trip. PRs #308/#309/#310 remain open and unmerged; code readiness 9/66; functional acceptance 0/66; tests NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T12:01:00Z",
+      "message": "W1 updated PR #308 at 00b1923; _dateValue now uses UTC date components and round-trip validation, rejecting normalized invalid dates without local timezone conversion. Static review of that finding is resolved; overall review of PRs #308/#309/#310 continues. No code merged; readiness 9/66; acceptance 0/66; tests NOT RUN; main/development unchanged."
     }
   ]
 }
