@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:34:24Z",
+  "updatedAt": "2026-12-03T11:38:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. Static review of F38 found two fixable migration defects before handoff: the enrollment guard rejects active→active revision version bumps, and reviewer-only revision appends are blocked by enroller-only RLS policies. W1 is correcting the guard and append policies; W3 source tests use a distinct reviewer-only fixture and are adding permission-revocation replay coverage. W2 is aligning GET/export date semantics and review-gated revision/document UI. Nothing from F38 is approved for merge yet. Tests NOT RUN. Code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 remain open and scoped to dependent work.",
-  "next": "Re-review W1 #307 trigger/RLS corrections and complete backend handoff; then statically review W2 #305 and W3 #306 sources/grants. Merge only reviewed handoffs into B009. Keep main/development unchanged. Continue independent work while owner decisions #283/#300/#290 remain pending. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W1 reports fixes for F38 active revision trigger/RLS and explicit active-branch validation on catalog/export context; these remain under manager static review. W2 is aligning current-list GET vs export-only as_of and review-gated revision/document UI. W3 source tests cover reviewer-only revision and are adding replay permission revocation cases; minimum runtime grants added. Tests NOT RUN; no F38 code merged. Code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 remain open and scoped. #234 still awaits repository owner/admin because the integration gets HTTP 403 for main protection and the accessible rulesets list is empty; owner has been notified with exact settings.",
+  "next": "Statically review W1 #307 corrected migration, data/API and idempotency changes, then review W2 #305 and W3 #306 sources/grants; merge reviewed work only into B009. Keep main/development unchanged. Continue independent tasks while #283/#300/#290 and admin configuration #234 are pending. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F38 static review found active revision trigger and reviewer-only RLS gaps; W1 correcting, W3 adding regression source; no tests.",
-      "updatedAt": "2026-12-03T11:34:24Z"
+      "task": "Static review of F38 revision/RLS, branch scope and replay changes; #234 admin configuration follow-up posted; no tests.",
+      "updatedAt": "2026-12-03T11:38:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Correcting F38 trigger to allow guarded active revisions and RLS append/history gates for reviewer-only revision; NOT RUN",
-      "updatedAt": "2026-12-03T11:34:24Z"
+      "task": "F38 corrections reported: guarded active revisions, reviewer append RLS, active branch context; code handoff/static review pending; NOT RUN",
+      "updatedAt": "2026-12-03T11:38:00Z"
     },
     {
       "id": "W2",
@@ -2392,10 +2392,10 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "Static review blockers: active revision trigger path and reviewer-only revision/dependent/document/history RLS policies; W1 correcting; no handoff yet; NOT RUN",
+      "name": "W1 reports active revision guard, reviewer append RLS and active branch context fixes; manager static review pending; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:34:24Z"
+      "updatedAt": "2026-12-03T11:38:00Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
@@ -2408,10 +2408,10 @@
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "F38 source covers reviewer-only revision and is adding any-of/permission-revoked replay cases; minimum runtime grants added; NOT RUN",
+      "name": "F38 source includes reviewer-only revision and active version-only negative path; permission revocation replay cases in progress; minimum runtime grants added; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:34:24Z"
+      "updatedAt": "2026-12-03T11:38:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3461,6 +3461,10 @@
     {
       "at": "2026-12-03T11:34:24Z",
       "message": "Static review found two correctable F38 migration defects before handoff: active→active version increments for revisions conflict with the enrollment trigger, and reviewer-only revisions are blocked by append/history policies that only allow benefit.enroll. W1 is correcting both while W3 adds a reviewer-only regression source plus authorization-revocation replay coverage. Nothing merged; tests NOT RUN; code readiness unchanged."
+    },
+    {
+      "at": "2026-12-03T11:38:00Z",
+      "message": "W1 reports F38 fixes for the active→active guarded revision path, reviewer-only revision append/history RLS, and explicit rejection of foreign/archived branch contexts before catalog flags or export reads. M is reviewing source; nothing merged, tests NOT RUN. For B000/#234, the accessible rulesets endpoint is empty and main protection API remains 403; owner/admin was notified with the approved settings to configure."
     }
   ]
 }
