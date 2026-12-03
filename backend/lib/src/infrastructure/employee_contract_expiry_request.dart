@@ -30,10 +30,26 @@ final class EmployeeContractExpiryRequest {
     }
     try {
       if (request.method == 'GET') {
+        late final ({int limit, int offset}) pagination;
+        try {
+          pagination = _pagination(request.uri);
+        } on FormatException {
+          jsonReply(
+            request.response,
+            400,
+            {'error': 'invalid_contract_expiry_query'},
+          );
+          return true;
+        }
         jsonReply(
           request.response,
           200,
-          await expiries.list(actor: actor, company: company),
+          await expiries.list(
+            actor: actor,
+            company: company,
+            limit: pagination.limit,
+            offset: pagination.offset,
+          ),
         );
         return true;
       }
@@ -66,6 +82,38 @@ final class EmployeeContractExpiryRequest {
       }
     }
     return true;
+  }
+
+  ({int limit, int offset}) _pagination(Uri uri) {
+    const defaults = {'limit': 100, 'offset': 0};
+    const maximumOffset = 100000;
+    final parameters = uri.queryParametersAll;
+    if (parameters.keys.any((key) => !defaults.containsKey(key))) {
+      throw const FormatException(
+        'Unsupported contract expiry query parameter',
+      );
+    }
+
+    int read(String name) {
+      final values = parameters[name];
+      if (values == null) return defaults[name]!;
+      if (values.length != 1) {
+        throw FormatException('Invalid contract expiry $name');
+      }
+      final value = int.tryParse(values.single);
+      final maximum = name == 'offset' ? maximumOffset : 500;
+      if (value == null || value < 0 || value > maximum) {
+        throw FormatException('Invalid contract expiry $name');
+      }
+      return value;
+    }
+
+    final limit = read('limit');
+    final offset = read('offset');
+    if (limit < 1 || limit > 500) {
+      throw const FormatException('Invalid contract expiry limit');
+    }
+    return (limit: limit, offset: offset);
   }
 
   Future<Map<String, dynamic>> _body(HttpRequest request) async {
