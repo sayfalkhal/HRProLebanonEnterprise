@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:50:00Z",
+  "updatedAt": "2026-12-03T11:52:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 PR #308 is open with branch context and trigger/RLS fixes; manager static review ongoing. W3 source now includes branch-only enrollment, reviewer activation/revision, branch-scoped export and wrong/archived/cross-company denials, plus permission-revocation replay cases; catalog endpoint mutation cases are being added. W2 reports CSV export with a strict safe-field whitelist, UTF-8 quoting and formula protection; additional widget coverage and scope-specific filename are in progress. No F38 PR is approved/merged. Tests NOT RUN; readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; gate locked.",
-  "next": "Complete static review and handoff of W1 #308, W2 #305, W3 #306 sources; address remaining review notes, then merge only code with written tests to B009. Continue independent work; owner decisions #283/#300/#290 and admin setup #234 remain tracked. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. Static review of W2 catalog form and W3 API fixtures found a contract mismatch: contribution minor units were sent as strings, while the backend requires JSON integers. W2 and W3 are correcting UI serialization and synthetic request fixtures before handoff. W1 PR #308 remains under review with branch-context and revision security fixes. W2 CSV export, catalog/enrollment UI and most widget source coverage are in progress; W3 covers branch-only operations, privacy, replay and lifecycle. No F38 PR is approved or merged. Tests NOT RUN; readiness 9/66 (13.6%); acceptance 0/66; main/development unchanged; gate locked.",
+  "next": "Re-review integer contribution serialization/fixtures alongside W1 #308, W2 #305 and W3 #306 final source handoffs; integrate only reviewed code with written tests into B009. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing PR #308, branch-only API source coverage and CSV whitelist/privacy; pending remaining W2/W3 catalog/CSV test updates; no tests.",
-      "updatedAt": "2026-12-03T11:50:00Z"
+      "task": "Static review found contribution minor-unit string/integer mismatch in W2 UI and W3 fixtures; fixes requested before handoff; no tests.",
+      "updatedAt": "2026-12-03T11:52:00Z"
     },
     {
       "id": "W1",
@@ -62,16 +62,16 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 safe CSV export; adding widget tests for 20-item limits, malformed response, formula protection and catalog actions; scope-specific filename requested; NOT RUN",
-      "updatedAt": "2026-12-03T11:50:00Z"
+      "task": "Correcting plan contribution minor-unit serialization/validation to send integers; safe CSV and catalog UI source tests in progress; NOT RUN",
+      "updatedAt": "2026-12-03T11:52:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 API source includes branch-only enroll/review/revision/export and permission-revocation replay; adding catalog edit/status routes; NOT RUN",
-      "updatedAt": "2026-12-03T11:50:00Z"
+      "task": "Correcting synthetic API minor-unit fixtures to integer inputs; branch/replay/privacy/catalog route source coverage; NOT RUN",
+      "updatedAt": "2026-12-03T11:52:00Z"
     }
   ],
   "items": [
@@ -2400,18 +2400,18 @@
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "F38 CSV export and catalog/enrollment UI; widget source updates cover UI limits, malformed export, formula protection, catalog actions and scope filename; NOT RUN",
+      "name": "Static review found plan contribution fields serialized as strings; W2 is aligning UI validation/serialization with JSON integer contract; CSV/catalog widget source tests continue; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:50:00Z"
+      "updatedAt": "2026-12-03T11:52:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "F38 API source includes branch-only enroll/review/revision/export, permission-revoked replay, wrong/archived/cross-company denials; catalog edit/status source cases in progress; NOT RUN",
+      "name": "Static review found minor-unit request fixtures use strings; W3 is changing API fixtures to integers; branch/replay/privacy and catalog status source cases continue; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:50:00Z"
+      "updatedAt": "2026-12-03T11:52:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3485,6 +3485,10 @@
     {
       "at": "2026-12-03T11:50:00Z",
       "message": "W3 reports positive branch-only enrollment, reviewer activation/revision, and branch export source scenarios, with wrong/archived branch, company-wide denial and replay permission-revocation cases. W2 reports safe CSV saved through the existing abstraction; M requested remaining catalog action coverage, CSV malformed-response/formula/20-item tests, and scope-distinct filenames. No code merged; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-03T11:52:00Z",
+      "message": "Manager source review found plan contribution minor-unit fields sent as strings in W2 editor and W3 API request fixtures, contradicting #307 and W1 `_minor` integer parsing. W2 is correcting UI parse/bounds and W3 is changing request fixtures to integers. No tests run, no PR merged, readiness unchanged."
     }
   ]
 }
