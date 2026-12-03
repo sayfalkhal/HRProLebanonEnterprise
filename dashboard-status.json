@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:47:00Z",
+  "updatedAt": "2026-12-03T11:48:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. PR #308 remains open; W1 added locked employee branch context and active branch checks, awaiting final static review with W3 branch-positive source scenarios in progress. W2 reports a real UTF-8 CSV export using the existing save abstraction, whitelisting employee number and benefit snapshot labels/amounts while omitting UUIDs and private dependent/document fields; source tests are being updated for CSV and 20-item UI limits. No F38 PR is approved or merged. Tests NOT RUN; code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked.",
-  "next": "Review W2 #305 CSV/UI source and tests after handoff, W3 #306 branch-only backend scenarios, and final W1 PR #308 head; integrate only reviewed code+test sources to B009. Continue independent tasks while owner decisions/admin configuration remain pending. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. PR #308 remains open and awaiting final static review; W1 added active branch context and guarded idempotent reauthorization. W2 implements the safe CSV export and full catalog/enrollment UI; M requested source tests for 20-item limits, malformed export responses, formula-prefix protection, and remaining catalog edit/status/create actions. W3 API source is ready for review and M requested provider/category edit/status and plan status API scenarios in addition to current F38 temporal/replay/privacy/branch cases. No F38 PR is approved or merged. Tests NOT RUN; readiness 9/66 (13.6%); acceptance 0/66; main/development unchanged; gate locked.",
+  "next": "Review W3 #306 catalog route source additions and W2 #305 CSV/catalog widget tests as reported; complete W1 #308 static review and integrate only reviewed code+test sources into B009. Continue independent work while owner decisions #283/#300/#290 and admin setup #234 are pending. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewing W1 #308 and W2 CSV/UI source; W3 branch-only test-source update pending; no tests.",
-      "updatedAt": "2026-12-03T11:47:00Z"
+      "task": "Static review of PR #308 and W2/W3 F38 coverage; requested missing catalog route/widget cases and CSV boundary cases; no tests.",
+      "updatedAt": "2026-12-03T11:48:00Z"
     },
     {
       "id": "W1",
@@ -62,16 +62,16 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 CSV export via existing save abstraction; safe field whitelist and UTF-8 escaping; tests updating CSV injection and 20-item limits; NOT RUN",
-      "updatedAt": "2026-12-03T11:47:00Z"
+      "task": "F38 safe CSV/UI implemented; adding widget sources for 20-item limits, malformed export response, formula protection and catalog create/edit/status actions; NOT RUN",
+      "updatedAt": "2026-12-03T11:48:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 API source extending branch-only positive enrollment/reviewer revision/export scenarios; runtime grants added; NOT RUN",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "task": "F38 API source ready for static review; adding provider/category edit/status and plan status API scenarios to existing temporal/replay/privacy/branch cases; NOT RUN",
+      "updatedAt": "2026-12-03T11:48:00Z"
     }
   ],
   "items": [
@@ -2400,18 +2400,18 @@
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "F38 real UTF-8 CSV export via existing save abstraction; whitelists employee number and approved snapshot fields, omits UUID/private fields; widget source tests updating CSV/20-item limits; NOT RUN",
+      "name": "F38 safe CSV and catalog/enrollment UI; adding source tests for 20-item limits, malformed export, formula protection and remaining catalog actions; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:47:00Z"
+      "updatedAt": "2026-12-03T11:48:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "F38 API source extending branch-only enrollment/reviewer revision/export success cases while preserving cross-branch/unauthorized denials; NOT RUN",
+      "name": "F38 source ready for review; adding provider/category edit/status and plan archive/reactivate API scenarios; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:42:33Z"
+      "updatedAt": "2026-12-03T11:48:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3477,6 +3477,10 @@
     {
       "at": "2026-12-03T11:47:00Z",
       "message": "W2 reports F38 export now saves UTF-8 CSV through the existing abstraction, with an explicit whitelist of employee number and plan/provider/category labels, status, dates, fixed contribution snapshots and currency; UUID/dependent/document fields are excluded. CSV quoting and formula-prefix protection are present. W2 is adding widget assertions for formula injection and the 20-item UI cap. Tests NOT RUN; no code merged."
+    },
+    {
+      "at": "2026-12-03T11:48:00Z",
+      "message": "M requested additional F38 source coverage: W2 widget assertions for item limits, malformed export handling, formula-injection protection and catalog actions; W3 API scenarios for provider/category edit/status and plan archive/reactivate. Existing code and test sources remain NOT RUN and unmerged; code readiness unchanged."
     }
   ]
 }
