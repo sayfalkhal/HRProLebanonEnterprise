@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:35:42Z",
+  "updatedAt": "2026-12-03T05:39:04Z",
   "currentPhase": 2,
-  "currentSubphase": "Phase 2 F03 subtree transfer UI/backend design; archived-link subcase awaiting owner decision",
+  "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
-  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging, and written API tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. F03 implementation is in progress with a design correction for company-only write authorization and large idempotency maps; archived-link case awaits #130.",
-  "next": "W1 revises the migration/API design to preserve company-only organization writes and fit the 10,000-entry map within the existing 64 KiB receipt digest limit; M reviews before backend edits. W2 continues UI implementation with the existing company-level write gate; W3 amends the scenario plan. Archived links await #130; legal retention awaits #103. No tests/build/analyze/format/check/test setup.",
+  "summary": "Owner-approved Luna 6 High / High remains mandatory; runtime status OWNER-CONFIRMED / RUNTIME UNVERIFIED. B008@8364565 includes reviewed F21 API, desktop paging and written API tests (#127/#128/#129); tests remain NOT RUN. L01 coding scope is code-ready. Code readiness 8/66 (12.1%), functional acceptance 0/66; test gate locked. F03 backend/UI/tests are in parallel implementation; archived-link subcase awaits #130.",
+  "next": "W1 implements migration 099 and the company-only authorized subtree API; W3 writes the approved API/transaction coverage; W2 PR #131 passed static review and waits for backend/tests before integration. Moves with archived employee current links remain blocked only in #130; legal retention remains in #103. No tests/build/analyze/format/check/test setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review corrected F03 migration/API design; keep company-only organization write permission and exact idempotency semantics; track #130/#103; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:35:05Z"
+      "task": "Review W1 #100 implementation, W3 test PR, and integrate with W2 PR #131; track #130/#103; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:39:04Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Revise F03 migration 099/API design for company-only writes and compact canonical digest of up to 10,000 descendant versions; wait for M review before code; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:35:05Z"
+      "task": "Implement approved F03 backend/migration 099 on assigned files; company-only organization.manage; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:39:04Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Implement F03 subtree-move UI using existing company-level canManage write gate; no branch-only move affordance; #130 remains pending",
-      "updatedAt": "2026-12-03T05:35:42Z"
+      "status": "waiting",
+      "task": "F03 desktop PR #131 passed static review; hold merge until W1 backend and W3 tests are reviewed into B008; no branch-only writes",
+      "updatedAt": "2026-12-03T05:39:04Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Revise F03 test scenario plan for company-only write access and changed-map operation replay; no executable tests; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
-      "updatedAt": "2026-12-03T05:35:05Z"
+      "task": "Write approved F03 API/transaction tests in backend/test/api_integration_test.dart only; NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED",
+      "updatedAt": "2026-12-03T05:39:04Z"
     }
   ],
   "items": [
@@ -1105,22 +1105,22 @@
     },
     {
       "id": "P2-W1-F03-SUBTREE-TRANSFER-MIGRATION-DESIGN",
-      "status": "in_progress",
-      "name": "Revise migration 099/API design for company-only writes and compact idempotency digest; no implementation yet",
+      "status": "done",
+      "name": "Migration 099 deferred guard/locking and compact idempotency design reviewed/approved by M",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368911049"
     },
     {
       "id": "P2-W2-F03-SUBTREE-TRANSFER-UI",
       "status": "in_progress",
-      "name": "Implement desktop F03 subtree move while preserving company-level can_manage write gate",
+      "name": "PR #131 static review passed; merge held until W1 backend and W3 API tests integrate",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/131"
     },
     {
       "id": "P2-W3-F03-SUBTREE-TRANSFER-TEST-PLAN",
-      "status": "in_progress",
-      "name": "Revise plan for company-only write denial and changed-map operation replay; no executable tests",
+      "status": "done",
+      "name": "F03 plan updated for company-only writes and changed-map replay; accepted by M; no tests run",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100#issuecomment-7368774726"
     },
@@ -1130,6 +1130,20 @@
       "name": "Archived employee current organization link cannot be corrected by current route; awaiting owner decision #130",
       "worker": "M/W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/130"
+    },
+    {
+      "id": "P2-W1-F03-SUBTREE-TRANSFER-API",
+      "status": "in_progress",
+      "name": "Implement migration 099 and approved atomic F03 subtree API; no tests run",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
+    },
+    {
+      "id": "P2-W3-F03-SUBTREE-TRANSFER-TESTS",
+      "status": "in_progress",
+      "name": "Write API/transaction positive, negative, concurrency and isolation coverage; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/100"
     }
   ],
   "blockers": [
@@ -1137,10 +1151,6 @@
     "F03 archived employee rows with a current organization-unit link have no authorized correction route; moves remain blocked only for this case pending owner decision #130."
   ],
   "events": [
-    {
-      "at": "2026-12-02T23:15:08Z",
-      "message": "PR #53 מراجع ودُمج إلى batch/B008 عند 7db5a2d؛ يعرض مدخل Attendance لمستخدم الفرع حتى عندما يرفض ملخص الشركة، بلا مقاييس شركة. لم تُشغّل فحوص. بعد إنهاء تدقيق F06، كُلّف W1/W2 بجرد مستقل لمعايير F02/F03 في #55، وW3 يزامن اختبارات F07 مع رأس الدفعة الحالي."
-    },
     {
       "at": "2026-12-02T23:12:41Z",
       "message": "دُمج PR #54 إلى batch/B008 عند eb4a4d4: create/update employee receipts تعيد التحقق من employee.manage + employee.read_sensitive قبل replay. لم تُشغّل فحوص. مراجعة PR #53 كشفت أن /dashboard يرفض branch-only المستخدم قبل ظهور البطاقة؛ طلب M من W2 عرض مدخل minimal عند رفض الملخص فقط إذا كان فرع active يسمح بالحضور، وW3 يضيف widget لهذا المسار."
@@ -1696,6 +1706,10 @@
     {
       "at": "2026-12-03T05:35:42Z",
       "message": "W2 أكد إبقاء `data.canManage` بوابة كتابة الشركة الحالية وإضافة حارس صريح لمسار النقل بين الفروع دون إظهار صلاحية branch-only. #130 ما زال بلا رد من المالك. الاختبارات NOT RUN."
+    },
+    {
+      "at": "2026-12-03T05:39:04Z",
+      "message": "اعتمد المدير تصميم W1 المعدل في #100: حفظ حد canonicalInput (64 KiB) عبر SHA-256 حتمي لخريطة الإصدارات، مع إبقاء 1 MiB/10,000، وصلاحية كتابة الشركة فقط. سُمح لـW1 بالتنفيذ على ملفات backend وmigration 099، ولـW3 بكتابة اختبارات API، وW2 PR #131 اجتاز المراجعة الساكنة لكن دمجه ينتظر الطرفين. أُغلقت جردات T01 المكتملة #74/#79 وتسليماتها #80/#83/#85؛ الاختبارات NOT RUN."
     }
   ]
 }
