@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T12:06:00Z",
+  "updatedAt": "2026-12-03T12:40:00Z",
   "currentPhase": 3,
-  "currentSubphase": "F38",
-  "currentBatch": "batch/B009@f92ceae8036c7146fccf7c1d1d457d537c2fb82c; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F38 backend, desktop catalog/enrollment UI, API and widget test sources, and least-privilege runtime grants are statically reviewed and merged into B009 at f92ceae. Source coverage is written but remains NOT RUN. F38 is code-ready, not functionally accepted. Code readiness is 10/66 (15.2%); functional acceptance remains 0/66. Development and main are unchanged; test gate locked.",
-  "next": "Continue with independent Phase 3 work and the plan’s remaining approved tasks; preserve blockers only for their dependent work. Keep all tests NOT RUN until the owner authorizes the test gate. Owner decisions #283/#300/#290 and admin configuration #234 remain tracked.",
+  "currentSubphase": "F26",
+  "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
+  "summary": "PR #318 integrated reviewed B009 work into development at fed677f; main remains unchanged at a3639873. PR #315 F27 widget test sources and PR #314 F26 validation sources are merged to B009 at 41c106c; tests NOT RUN. F27 and F38 are code-ready. F26 branch/direct-employee applicability contract #311 is approved; W1 backend #311, W2 UI #319 and W3 source tests #320 are active. Employee category meaning remains pending #175; only category-specific rules are blocked. Code readiness 11/66 (16.7%); functional acceptance 0/66. B009 was restored to its reviewed SHA after PR cleanup; main protection #234 remains unverified; test gate locked.",
+  "next": "Statically review the separate F26 backend, desktop and source-test PRs after handoff; continue approved independent work. Keep category rules paused pending #175, preserve other owner blockers, and leave all tests NOT RUN until the owner authorizes the final gate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewed and integrated F38 PRs #308/#309/#310 to B009; source test coverage written, NOT RUN; continuing project work.",
-      "updatedAt": "2026-12-03T12:06:00Z"
+      "task": "Merged reviewed PR #318 into development at fed677f; restored batch/B009 to reviewed 41c106c after merge cleanup; approved F26 contract #311 and coordinating #319/#320. No tests.",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F38 backend/migration merged in #308; date validation timezone-independent; tests/checks NOT RUN.",
-      "updatedAt": "2026-12-03T12:06:00Z"
+      "task": "Implement F26 branch/direct-employee applicability backend under approved #311 contract; category path paused by #175. Tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 desktop catalog/enrollment UI and CSV safety widget sources merged in #310; tests NOT RUN.",
-      "updatedAt": "2026-12-03T12:06:00Z"
+      "task": "Implement F26 holiday applicability UI in #319 against approved #311 contract. Preserve company holiday workflows and AR/EN/FR/RTL. Tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 synthetic API regression sources and runtime grants merged in #309; tests NOT RUN.",
-      "updatedAt": "2026-12-03T12:06:00Z"
+      "task": "Write synthetic F26 applicability API/widget test sources in #320; tests NOT RUN.",
+      "updatedAt": "2026-12-03T12:40:00Z"
     }
   ],
   "items": [
@@ -235,7 +235,7 @@
       "id": "F27",
       "name": "أنواع وسياسات الإجازات",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "code_ready"
     },
     {
       "id": "F28",
@@ -1499,11 +1499,11 @@
     },
     {
       "id": "P3-F27-WIDGET-COVERAGE",
-      "status": "ready",
-      "name": "Existing F27 policy widget test is limited to save/reload; coverage of validation/errors/locales remains pending W3 capacity",
-      "worker": "W1/W2/W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/167",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "status": "code_ready",
+      "name": "F27 leave-policy validation/state/localization widget test sources merged in PR #315; tests NOT RUN.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/315",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "P3-F28-OWNER-POLICY",
@@ -1539,11 +1539,11 @@
     },
     {
       "id": "P3-F26-EMPLOYEE-APPLICABILITY",
-      "status": "blocked",
-      "name": "F26 company vs employee-specific holiday applicability meaning awaits owner decision #175",
+      "status": "in_progress",
+      "name": "Branch/direct-employee applicability contract approved #311; backend #311, UI #319, test sources #320 in progress; category mapping only awaits #175.",
       "worker": "W1/W2/W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "P3-W1-F29-BACKEND-INVENTORY",
@@ -1752,30 +1752,6 @@
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/303",
       "updatedAt": "2026-12-03T11:09:46Z"
-    },
-    {
-      "id": "P3-W1-F38-BACKEND",
-      "status": "code_ready",
-      "name": "F38 API and additive migration statically reviewed and merged in PR #308; tests NOT RUN",
-      "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/308",
-      "updatedAt": "2026-12-03T12:06:00Z"
-    },
-    {
-      "id": "P3-W2-F38-DESKTOP",
-      "status": "code_ready",
-      "name": "F38 catalog/enrollment desktop UI and CSV widget test sources merged in PR #310; tests NOT RUN",
-      "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/310",
-      "updatedAt": "2026-12-03T12:06:00Z"
-    },
-    {
-      "id": "P3-W3-F38-API-TESTS",
-      "status": "code_ready",
-      "name": "F38 synthetic API regression sources and minimum runtime grants merged in PR #309; tests NOT RUN",
-      "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/309",
-      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "P3-W1-F39-BACKEND-INVENTORY",
@@ -2327,11 +2303,11 @@
     },
     {
       "id": "P3-W2-F26-COMPANY-HOLIDAY-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Write synthetic tests for existing company holiday create/read-only/archive/import UI; no execution",
+      "status": "code_ready",
+      "name": "F26 holiday validation widget sources merged in PR #314; synthetic inputs only; tests NOT RUN.",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/287",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/314",
+      "updatedAt": "2026-12-03T12:40:00Z"
     },
     {
       "id": "P3-W3-F40-LOCKED-CORRECTION-UI-TESTS",
@@ -2415,27 +2391,27 @@
     },
     {
       "id": "P3-W1-F38-BACKEND",
-      "status": "in_progress",
-      "name": "PR #308 at 2595db0 separates If-Match concurrency version from immutable plan_version snapshot; static review continues; NOT RUN",
+      "status": "code_ready",
+      "name": "F38 API and additive migration statically reviewed and merged in PR #308; tests NOT RUN",
       "worker": "W1",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/308",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
-      "status": "in_progress",
-      "name": "Strict date/range, uppercase currency and bounded integer minor-unit form validation; CSV/catalog widget source coverage in progress; NOT RUN",
+      "status": "code_ready",
+      "name": "F38 catalog/enrollment desktop UI and CSV widget test sources merged in PR #310; tests NOT RUN",
       "worker": "W2",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/310",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "Correcting integer minor-unit fixtures and adding plan archive/reactivate route cases; branch/replay/privacy scenarios; NOT RUN",
+      "status": "code_ready",
+      "name": "F38 synthetic API regression sources and minimum runtime grants merged in PR #309; tests NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:54:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/309",
+      "updatedAt": "2026-12-03T12:06:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -2455,18 +2431,58 @@
     },
     {
       "id": "P3-W3-F38-RUNTIME-GRANTS",
-      "status": "in_progress",
-      "name": "Least-privilege runtime grants await final W1 function/table signatures; W3 owns grant file only",
+      "status": "code_ready",
+      "name": "Minimum-privilege runtime grants reviewed and merged in PR #309; tests NOT RUN.",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:22:14Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/309",
+      "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "P3-W1-F26-APPLICABILITY-IMPLEMENTATION",
+      "status": "in_progress",
+      "name": "Implement approved branch/direct-employee applicability API, migration and attendance/payroll/leave consumers; tests NOT RUN.",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
+      "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "P3-W2-F26-APPLICABILITY-DESKTOP",
+      "status": "in_progress",
+      "name": "Implement scoped F26 applicability selector/history and rule form; preserve company holiday UI and locales; tests NOT RUN.",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/319",
+      "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "P3-W3-F26-APPLICABILITY-TEST-SOURCES",
+      "status": "in_progress",
+      "name": "Write synthetic F26 API and widget regression sources for precedence, scope, conflicts, snapshots and localization; tests NOT RUN.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
+      "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "P3-W2-F50-MOBILE-INVENTORY",
+      "status": "done",
+      "name": "Read-only F50 Flutter/mobile inventory posted on #316; no source edits or checks.",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/316",
+      "updatedAt": "2026-12-03T12:40:00Z"
+    },
+    {
+      "id": "P3-W3-F50-NOTIFICATION-SECURITY-INVENTORY",
+      "status": "done",
+      "name": "Read-only F50 notification/security inventory posted on #317; no source edits or checks.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/317",
+      "updatedAt": "2026-12-03T12:40:00Z"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected.",
     "F28 accrual, carryover, balance limits, and settlement have no approved data/policy contract; awaiting owner decision #171. F28-dependent balance-consuming paths are blocked; independent F29 inventory continues.",
-    "F26 employee-specific holiday applicability semantics are ambiguous; owner decision #175 needed before schema/API/UI or legal eligibility changes. Company-level calendar and the closed-period guard correction continue.",
+    "F26 owner approved branch/contract/category/employee applicability in #175. Exact meaning of employee category is awaiting clarification there; only category-specific rule modeling is blocked. Branch and explicit employee applicability proceed under #311.",
     "F31 overtime policy defaults, payroll pay-basis/formula, self-approval/branch scope and revalidation of changed attendance potential await owner decision #179; existing explicitly configured flows continue.",
     "F29 employee self-service identity, requester/reviewer separation, withdrawal/cancellation, and closed-period effects await owner decision #181; leave balance enforcement separately awaits #171. Existing manager-entered workflow remains unchanged pending decision.",
     "F32 additional recurring component/catalog scope beyond current effective-dated compensation, run imports, and policy routes awaits owner decision #186; existing models continue.",
@@ -2489,7 +2505,7 @@
     "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred.",
     "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct.",
     "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
-    "F50 phone platform and notification catalog/channel/consent/delivery scope require owner approval #248; no technology or provider selected.",
+    "F50 owner scope #248 is approved for authenticated in-app notifications only; recipient derivation and self-service depend on F49 identity binding #246. No external push/email provider or store release is approved.",
     "L06 PDF field-level text assertions are blocked only on an acceptable test extractor/seam: pdf_graphics conflicts with the existing archive constraint; alternatives raise licensing, platform or SDK issues. Owner choice requested in #283. Other L06 work continues.",
     "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
@@ -3549,6 +3565,14 @@
     {
       "at": "2026-12-03T12:06:00Z",
       "message": "W2 corrected the CSV LF-prefix injection case and added a synthetic saved-file assertion in #310. Manager reviewed/merged PRs #309 (API regression sources/runtime grants) and #310 (desktop implementation/widget sources) into B009@f92ceae. Together with #308, F38 source code and tests are complete and marked code_ready; test runs remain NOT RUN, functional acceptance 0/66. Development/main unchanged."
+    },
+    {
+      "at": "2026-12-03T12:38:00Z",
+      "message": "Manager reviewed and merged PR #318 from B009@41c106c to development at fed677f; main remains unchanged. Merged PR #315 F27 test sources into B009; PR #314 F26 validation sources and PRs #308-#310 F38 remain code-ready, tests NOT RUN. Approved W1 contract #311 with Beirut-date fail-closed branch-history boundary and immutable close-event snapshot key/trigger. Assigned W1 backend #311, W2 UI #319, W3 test sources #320. F27 moved to code_ready; code readiness 11/66 (16.7%), acceptance 0/66."
+    },
+    {
+      "at": "2026-12-03T12:40:00Z",
+      "message": "PR #318 merged reviewed B009@41c106c into development at fed677f; main unchanged. Merge cleanup removed batch/B009, so M restored that branch to the exact reviewed SHA (no history rewrite). F50 inventories #316/#317 posted and completed. Approved F26 contract #311; assigned W1 backend #311, W2 UI #319, W3 test sources #320. F27 moved to code_ready; code readiness 11/66 (16.7%), acceptance 0/66; tests NOT RUN."
     }
   ]
 }
