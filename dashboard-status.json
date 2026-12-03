@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T05:52:57Z",
+  "updatedAt": "2026-12-03T05:53:22Z",
   "currentPhase": 2,
   "currentSubphase": "Phase 2 F03 subtree transfer implementation; archived-link exception awaiting owner decision",
   "currentBatch": "batch/B008@836456516f3be94d8830d1f78205a7cc8e9c459d",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F03 API/transaction test coverage written in assigned test file; static edge review before handoff; NOT RUN",
-      "updatedAt": "2026-12-03T05:52:57Z"
+      "task": "F03 API/transaction tests written; NOT RUN. Worker disclosed one accidental git diff --check whitespace command during review; no tests/build/analyze ran, command checks halted",
+      "updatedAt": "2026-12-03T05:53:22Z"
     }
   ],
   "items": [
@@ -1718,6 +1718,10 @@
     {
       "at": "2026-12-03T05:52:57Z",
       "message": "تقدم تسليم F03: أكد W1 تعديل الملفات الثلاثة المخصصة وتنفيذ حدود الطلب وبصمة الخريطة والأقفال وإعادة التحقق وحارس قاعدة البيانات المؤجل؛ يراجع المصدر يدوياً قبل التسليم. أكد W3 كتابة حالات الشجرة والصلاحيات والحدود وإعادة التشغيل وروابط الموظفين والسباق في ملف الاختبارات المخصص، ويراجع الحواف قبل التسليم. لم يُفتح PR بعد؛ لا اختبارات أو فحوصات أو إعداد بيئة. النسب لا تتغير قبل مراجعة ودمج التسليمات."
+    },
+    {
+      "at": "2026-12-03T05:53:22Z",
+      "message": "إفصاح W3: شُغّل git diff --check مرة واحدة بالخطأ أثناء مراجعة diff؛ لم تُشغّل اختبارات أو build/analyze. أوقف المدير كل أوامر الفحص وطلب توثيق الأمر في PR handoff. لا إعادة للأمر ولا تغيير في حالة الاختبارات؛ جميع الاختبارات مكتوبة وNOT RUN."
     }
   ]
 }
