@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T09:12:00Z",
+  "updatedAt": "2026-12-03T09:14:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F45 backend #229; F46 QA #235; F48 backend inventory #240 done and desktop inventory underway; F47 awaits #238",
+  "currentSubphase": "Phase 3 F45 backend #229; F48 backend/QA #240 and desktop inventory underway; F47 awaits #238",
   "currentBatch": "development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8; B008 integrated via PR #239",
-  "summary": "PR #239 integrated reviewed B008 changes into development@9ded0ac; no tests/build/analyze/format run and acceptance remains 0. F45 QA inventory #231 is complete; W1 continues backend #229. W3 continues F46 QA #235. F47 inventory #237 reviewed/closed; scope awaits #238. Manager completed read-only F48 backend inventory #240; W2 desktop inventory is underway. Main unchanged; #234 remains open. Code readiness 9/66; acceptance 0/66; test gate locked; model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W1 F45 backend #229, W3 F46 QA #235 and W2 F48 UI inventory; combine F48 inventories before scoping implementation. Track owner decisions #203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238. Continue development only; main untouched. No tests/build/analyze.",
+  "summary": "PR #239 integrated reviewed B008 changes into development@9ded0ac; tests/build/analyze/format were not run and functional acceptance remains 0. F45 QA #231 and F46 QA #235 inventories are reviewed/closed; W1 continues F45 backend #229. W2 continues F48 desktop inventory; W3 begins F48 QA inventory on #240. Manager F48 backend inventory is on #240. F47 awaits owner decision #238. Main unchanged; protection request #234 open. Code readiness 9/66; acceptance 0/66; test gate locked; model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review W1 F45 backend #229 and F48 desktop/QA inventories #240; track owner decisions #203/#207/#209/#212/#216/#220/#224/#228/#232/#234/#236/#238. Continue development only; main untouched. No tests/build/analyze.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 F45 backend #229 and W3 F46 QA #235; supervise W2 F48 inventory; track owner decisions incl. #234/#238",
-      "updatedAt": "2026-12-03T09:11:00Z"
+      "task": "Review W1 F45 backend #229 and F48 UI/QA inventories; track owner decisions #234/#238",
+      "updatedAt": "2026-12-03T09:14:00Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F45 performance-review backend inventory #229; no edits/checks",
-      "updatedAt": "2026-12-03T09:11:00Z"
+      "updatedAt": "2026-12-03T09:14:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F48 reports and work summaries desktop inventory; findings issue pending",
-      "updatedAt": "2026-12-03T09:11:00Z"
+      "task": "Read-only F48 reports/work summaries desktop inventory; findings issue pending",
+      "updatedAt": "2026-12-03T09:14:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only F46 training test-source inventory #235; no execution/setup",
-      "updatedAt": "2026-12-03T09:11:00Z"
+      "task": "Read-only F48 report test-source inventory, comment on #240; no execution/setup",
+      "updatedAt": "2026-12-03T09:14:00Z"
     }
   ],
   "items": [
@@ -1854,6 +1854,14 @@
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/240",
       "updatedAt": "2026-12-03T09:12:00Z"
+    },
+    {
+      "id": "P3-W3-F48-QA-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F48 report test-source inventory; findings on #240, no execution/setup",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/240",
+      "updatedAt": "2026-12-03T09:14:00Z"
     }
   ],
   "blockers": [
@@ -2691,6 +2699,10 @@
     {
       "at": "2026-12-03T09:12:00Z",
       "message": "Manager completed read-only F48 backend inventory #240: existing company dashboard, attendance reports and payroll accounting export are feature-specific; no shared reporting/filter/export contract. W2 continues desktop inventory; tests not run."
+    },
+    {
+      "at": "2026-12-03T09:14:00Z",
+      "message": "Reviewed/closed W3 F46 QA inventory #235; it confirms current source covers only individual employee training records. W3 starts F48 report QA inventory as a comment on #240; W1 F45 backend #229 and W2 F48 desktop inventory continue."
     }
   ]
 }
