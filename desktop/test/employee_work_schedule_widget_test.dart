@@ -624,4 +624,352 @@ void main() {
     expect(find.text('Close'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'read-only schedule editor preserves history and disables every draft control',
+    (tester) async {
+      var canManage = true;
+      var oneDay = false;
+      var getCount = 0;
+      var writeCount = 0;
+      final client = MockClient((request) async {
+        expect(request.headers['authorization'], 'Bearer schedule-test-session');
+        if (request.method != 'GET') {
+          writeCount++;
+          return _json({'error': 'unexpected_write'}, 500);
+        }
+        getCount++;
+        if (request.url.path.endsWith('/work-schedules/one-day')) {
+          return _json({
+            'changes': [
+              {
+                'id': '20000000-0000-4000-a000-000000000020',
+                'effective_from': '2028-01-15',
+                'override_kind': 'rest',
+                'reason': 'Synthetic read-only rest override',
+              },
+            ],
+          }, 200);
+        }
+        return _json({
+          'changes': [
+            {
+              'id': '20000000-0000-4000-a000-000000000021',
+              'effective_from': '2026-11-30',
+              'name': 'Synthetic read-only schedule',
+              'type': 'night',
+              'weekdays': [1, 2, 3, 4, 5],
+              'start_time': '22:00',
+              'end_time': '06:00',
+              'ends_next_day': true,
+              'break_policy': 'paid',
+              'breaks': [
+                {'start_after_minutes': 120, 'duration_minutes': 30},
+              ],
+              'reason': 'Synthetic retained schedule history',
+              'created_at': '2026-11-29T09:00:00Z',
+            },
+          ],
+        }, 200);
+      });
+      addTearDown(client.close);
+      await tester.binding.setSurfaceSize(const Size(1080, 980));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_SignedIn.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  key: const ValueKey('open-read-only-schedule'),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => StatefulBuilder(
+                      builder: (dialogContext, setDialogState) => Stack(
+                        children: [
+                          Center(
+                            child: EmployeeWorkScheduleDialog(
+                              key: const ValueKey('schedule-editor'),
+                              company: company,
+                              employee: employee,
+                              canManage: canManage,
+                              oneDay: oneDay,
+                            ),
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: TextButton(
+                              key: const ValueKey('revoke-schedule-manage'),
+                              onPressed: canManage
+                                  ? () => setDialogState(
+                                      () => canManage = false,
+                                    )
+                                  : null,
+                              child: const Text('Revoke manage'),
+                            ),
+                          ),
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: TextButton(
+                              key: const ValueKey('close-schedule-test-dialog'),
+                              onPressed: () => Navigator.of(dialogContext).pop(),
+                              child: const Text('Close test dialog'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open schedule'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      Future<void> openEditor() async {
+        await tester.tap(find.byKey(const ValueKey('open-read-only-schedule')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> closeEditor() async {
+        await tester.tap(find.byKey(const ValueKey('close-schedule-test-dialog')));
+        await tester.pumpAndSettle();
+      }
+
+      void expectAllTextFieldsDisabled() {
+        final fields = tester.widgetList<TextField>(find.byType(TextField));
+        expect(fields, isNotEmpty);
+        expect(fields.every((field) => !field.enabled), isTrue);
+      }
+
+      void expectDropdownDisabled<T>(String key) {
+        expect(
+          tester.widget<DropdownButtonFormField<T>>(
+            find.byKey(ValueKey(key)),
+          ).onChanged,
+          isNull,
+        );
+      }
+
+      Future<void> revokeManage() async {
+        await tester.tap(find.byKey(const ValueKey('revoke-schedule-manage')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<EmployeeWorkScheduleDialog>(
+            find.byKey(const ValueKey('schedule-editor')),
+          ).canManage,
+          isFalse,
+        );
+      }
+
+      await openEditor();
+      expect(getCount, 1);
+      expect(find.textContaining('Synthetic read-only schedule'), findsOneWidget);
+      expect(find.textContaining('2026-11-30'), findsOneWidget);
+      expect(
+        find.textContaining('Synthetic retained schedule history'),
+        findsOneWidget,
+      );
+
+      await revokeManage();
+      expectAllTextFieldsDisabled();
+      expectDropdownDisabled<String>('work-schedule-type');
+      expectDropdownDisabled<String>('work-schedule-break-policy');
+      expectDropdownDisabled<int>('work-schedule-rounding-interval');
+      expectDropdownDisabled<String>('work-schedule-rounding-mode');
+      expect(
+        tester.widget<CheckboxListTile>(
+          find.byKey(const ValueKey('work-schedule-overnight')),
+        ).onChanged,
+        isNull,
+      );
+      expect(
+        tester.widget<FilterChip>(
+          find.byKey(const ValueKey('work-schedule-day-1')),
+        ).onSelected,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(
+          find.byKey(const ValueKey('work-schedule-add-break')),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-effective-date-picker')),
+        ).onPressed,
+        isNull,
+      );
+      expect(writeCount, 0);
+      await closeEditor();
+
+      canManage = true;
+      oneDay = false;
+      await openEditor();
+      expect(getCount, 2);
+      final scheduleType = find.byKey(const ValueKey('work-schedule-type'));
+      await tester.tap(scheduleType);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Split').last);
+      await tester.pumpAndSettle();
+      final addSegment = find.byKey(
+        const ValueKey('work-schedule-add-segment'),
+      );
+      await tester.ensureVisible(addSegment);
+      await tester.tap(addSegment);
+      await tester.pumpAndSettle();
+      final addBreak = find.byKey(const ValueKey('work-schedule-add-break'));
+      await tester.ensureVisible(addBreak);
+      await tester.tap(addBreak);
+      await tester.pumpAndSettle();
+      await revokeManage();
+
+      expectAllTextFieldsDisabled();
+      expectDropdownDisabled<String>('work-schedule-type');
+      expectDropdownDisabled<String>('work-schedule-break-policy');
+      expectDropdownDisabled<int>('work-schedule-rounding-interval');
+      expectDropdownDisabled<String>('work-schedule-rounding-mode');
+      expect(
+        tester.widget<FilterChip>(
+          find.byKey(const ValueKey('work-schedule-day-1')),
+        ).onSelected,
+        isNull,
+      );
+      expect(
+        tester.widget<CheckboxListTile>(
+          find.byKey(const ValueKey('work-schedule-segment-overnight')),
+        ).onChanged,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(addSegment).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-remove-segment-0')),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(addBreak).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-remove-break-0')),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-effective-date-picker')),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<FilledButton>(
+          find.ancestor(
+            of: find.text('Review change'),
+            matching: find.byType(FilledButton),
+          ),
+        ).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Review change'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Synthetic read-only schedule'), findsOneWidget);
+      expect(writeCount, 0);
+      await closeEditor();
+
+      canManage = true;
+      oneDay = false;
+      await openEditor();
+      await tester.tap(find.byKey(const ValueKey('work-schedule-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rotating').last);
+      await tester.pumpAndSettle();
+      final addRotation = find.byKey(
+        const ValueKey('work-schedule-add-rotation'),
+      );
+      await tester.ensureVisible(addRotation);
+      await tester.tap(addRotation);
+      await tester.pumpAndSettle();
+      await revokeManage();
+
+      expectAllTextFieldsDisabled();
+      expectDropdownDisabled<String>('work-schedule-type');
+      expectDropdownDisabled<String>('work-schedule-break-policy');
+      expectDropdownDisabled<int>('work-schedule-rounding-interval');
+      expectDropdownDisabled<String>('work-schedule-rounding-mode');
+      expect(
+        tester.widget<CheckboxListTile>(
+          find.byKey(const ValueKey('work-schedule-rotation-overnight-0')),
+        ).onChanged,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(addRotation).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-remove-rotation-0')),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-effective-date-picker')),
+        ).onPressed,
+        isNull,
+      );
+      expect(find.textContaining('Synthetic read-only schedule'), findsOneWidget);
+      expect(writeCount, 0);
+      await closeEditor();
+
+      canManage = false;
+      oneDay = true;
+      await openEditor();
+      expect(getCount, 4);
+      expect(find.textContaining('2028-01-15'), findsOneWidget);
+      expect(
+        find.textContaining('Synthetic read-only rest override'),
+        findsOneWidget,
+      );
+      expectAllTextFieldsDisabled();
+      expectDropdownDisabled<String>('work-schedule-one-day-action');
+      expectDropdownDisabled<String>('work-schedule-type');
+      expectDropdownDisabled<String>('work-schedule-break-policy');
+      expectDropdownDisabled<int>('work-schedule-rounding-interval');
+      expectDropdownDisabled<String>('work-schedule-rounding-mode');
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('work-schedule-effective-date-picker')),
+        ).onPressed,
+        isNull,
+      );
+      expect(writeCount, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
