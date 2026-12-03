@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-02T23:54:14Z",
+  "updatedAt": "2026-12-03T00:07:19Z",
   "currentPhase": 2,
-  "currentSubphase": "L01/L04/L07 audits",
+  "currentSubphase": "L01/L04/L07 active work",
   "currentBatch": "B008",
-  "summary": "batch/B008@bda095a: PR #58/#61 archive guards and API tests merged; F02 code-ready; F03 cross-branch transfer awaits owner decision #57. Phase 2 L01/L04/L07 audits started. Tests NOT RUN.",
-  "next": "Review L01/L04/L07 audit findings and assign the smallest safe implementation slices; resume F03 transfer only after owner decision #57.",
+  "summary": "batch/B008@bda095a: F02 code-ready, tests NOT RUN. W1 implements the approved L01 expiry pagination/branch-filtered API. W2 handles L04 document errors with narrow invalid_document preservation. W3 writes independent L07 parser/preview tests. Owner decisions #57/#66/#67 block only transfer, retention and bulk semantics.",
+  "next": "Review W1 backend PR and W2/W3 handoffs statically; continue independent Phase 2 work while #57/#66/#67 await owner replies.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review Phase 2 audit findings; track owner decision #57; no tests or setup",
-      "updatedAt": "2026-12-02T23:54:14Z"
+      "task": "Review W1 L01 backend delivery and W2/W3 handoffs; no checks",
+      "updatedAt": "2026-12-03T00:07:19Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only L01 contracts backend audit, Issue #64; no edits/checks",
-      "updatedAt": "2026-12-02T23:54:14Z"
+      "task": "Implement approved L01 expiry pagination/branch-filtered list API; PR to B008",
+      "updatedAt": "2026-12-03T00:07:19Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only L04 employee documents desktop audit, Issue #62; no edits/checks",
-      "updatedAt": "2026-12-02T23:54:14Z"
+      "task": "L04 localized document failure handling plus narrow invalid_document code preservation",
+      "updatedAt": "2026-12-03T00:07:19Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only L07 import/bulk coverage inventory, Issue #63; no edits/checks",
-      "updatedAt": "2026-12-02T23:54:14Z"
+      "task": "L07 parser boundary and malformed preview-only tests; NOT RUN; #68",
+      "updatedAt": "2026-12-03T00:07:19Z"
     }
   ],
   "items": [
@@ -801,10 +801,68 @@
       "name": "PR #61 archive/reactivation API regression coverage merged into batch/B008@bda095a; tests NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/55"
+    },
+    {
+      "id": "P2-W1-L01-AUDIT",
+      "status": "done",
+      "name": "Read-only L01 contracts backend audit complete; gaps in #64",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64"
+    },
+    {
+      "id": "P2-W2-L04-AUDIT",
+      "status": "done",
+      "name": "Read-only L04 employee-document UI audit complete; gaps in #62",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/62"
+    },
+    {
+      "id": "P2-W3-L07-COVERAGE-AUDIT",
+      "status": "done",
+      "name": "Read-only L07 import/bulk test inventory complete; tests NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/63"
+    },
+    {
+      "id": "P2-W1-L01-EXPIRY-API",
+      "status": "in_progress",
+      "name": "Approved contract; implement bounded pagination and branch-filtered expiry list",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/64"
+    },
+    {
+      "id": "P2-W2-L04-DOCUMENT-ERRORS",
+      "status": "in_progress",
+      "name": "Localized document errors plus narrow invalid_document code preservation",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/65"
+    },
+    {
+      "id": "P2-W3-L07-PARSER-TESTS",
+      "status": "in_progress",
+      "name": "Parser boundaries and malformed preview-only written tests; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/68"
+    },
+    {
+      "id": "P2-L04-RETENTION-POLICY",
+      "status": "blocked",
+      "name": "Document retention duration/erasure awaits owner/legal policy",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/66"
+    },
+    {
+      "id": "P2-L07-BULK-AUTHORIZATION-SEMANTICS",
+      "status": "blocked",
+      "name": "Bulk authorization preflight/partial commit contract awaits owner decision",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/67"
     }
   ],
   "blockers": [
-    "F03 cross-branch organization-unit transfer policy awaits owner decision in Issue #57; only this transfer behavior and dependent coverage are blocked."
+    "F03 cross-branch organization-unit transfer behavior and dependent coverage await owner decision in Issue #57.",
+    "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive error/UI work continues.",
+    "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser and preview-only coverage continues."
   ],
   "events": [
     {
@@ -1178,6 +1236,10 @@
     {
       "at": "2026-12-02T23:54:14Z",
       "message": "دُمج PR #58 و#61 في batch/B008 عند bda095a بعد مراجعة ساكنة؛ حواجز الأرشفة وتغطية API مكتملة كتابياً والاختبارات NOT RUN. أصبحت F02 code-ready دون اعتماد وظيفي. قرار نقل الوحدات #57 ما زال منتظراً. بدأ W1/W2/W3 تدقيقات L01/L04/L07 للقراءة فقط."
+    },
+    {
+      "at": "2026-12-03T00:07:19Z",
+      "message": "اكتملت تدقيقات L01/L04/L07. وافق المدير عقد W1 لقائمة انتهاء العقود مع إبقاء notice_days إعداداً خاصاً بصلاحية الشركة، وبدأ W1 التنفيذ. W2 يعمل على أخطاء المستندات مع حفظ رمز invalid_document فقط دون تغيير بقية HostClient. W3 يكتب اختبارات parser والمعاينة. قرارات المالك #57/#66/#67 تحصر الحظر بنقل الوحدات والاحتفاظ ودلالات الدفعات. الاختبارات NOT RUN."
     }
   ]
 }
