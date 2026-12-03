@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T00:20:29Z",
+  "updatedAt": "2026-12-03T00:24:07Z",
   "currentPhase": 2,
-  "currentSubphase": "L01/L04/L07; parallel T01 inventory",
+  "currentSubphase": "L01/L04/L07; parallel T01 security work",
   "currentBatch": "B008",
-  "summary": "batch/B008@3dad380: L04 document error handling and NOT RUN widget coverage merged; L07 parser/preview tests also merged. L01 expiry pagination API is integrated and its UI/API tests continue. W1 audits T01. Owner decisions #57/#66/#67/#69 block only transfer, retention, bulk semantics and branch-only expiry.",
-  "next": "Review W2 L01 desktop paging, W3 L01 API tests and W1 T01 audit; continue unaffected work while the four owner decisions remain scoped.",
+  "summary": "batch/B008@3dad380: L04 error UI and widget tests are code-ready (NOT RUN); L07 parser/preview tests are code-ready (NOT RUN). L01 pagination API is merged; desktop and API tests continue. W1 completed a T01 audit and checks logging/key flow. Decisions #57/#66/#67/#69/#77/#78 isolate transfer, retention, bulk semantics, branch alerts, company audit fields and key lifecycle.",
+  "next": "Review W2 L01 paging PR and W3 API tests; review W1 logging inventory; continue independent work while owner decisions remain scoped.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review L01/L04 handoffs and W1 T01 audit; no checks",
-      "updatedAt": "2026-12-03T00:20:29Z"
+      "task": "Review L01 desktop/API test handoffs and T01 logging inventory; no checks",
+      "updatedAt": "2026-12-03T00:24:07Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only T01 backend security/audit inventory, Issue #74",
-      "updatedAt": "2026-12-03T00:20:29Z"
+      "task": "Read-only T01 sensitive logging/key-flow inventory, Issue #79",
+      "updatedAt": "2026-12-03T00:24:07Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "L01 desktop contract-expiry paging, Issue #73",
-      "updatedAt": "2026-12-03T00:20:29Z"
+      "task": "Rebased L01 desktop paging branch onto current B008@3dad380; PR pending, Issue #73",
+      "updatedAt": "2026-12-03T00:24:07Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "L01 pagination API written tests only; NOT RUN; Issue #76",
-      "updatedAt": "2026-12-03T00:20:29Z"
+      "updatedAt": "2026-12-03T00:24:07Z"
     }
   ],
   "items": [
@@ -868,7 +868,7 @@
     {
       "id": "P2-W2-L01-EXPIRY-UI",
       "status": "in_progress",
-      "name": "Implement bounded contract-expiry paging in desktop; no totals",
+      "name": "Rebased desktop paging implementation onto 3dad380; PR pending",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/73"
     },
@@ -881,8 +881,8 @@
     },
     {
       "id": "P5-W1-T01-AUDIT",
-      "status": "in_progress",
-      "name": "Read-only backend T01 security/audit inventory; no edits/checks",
+      "status": "done",
+      "name": "Read-only T01 backend audit complete; policy questions isolated in #77/#78",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/74"
     },
@@ -892,13 +892,29 @@
       "name": "Write pagination API tests for limit/offset/cursor/error bounds; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/76"
+    },
+    {
+      "id": "P5-W1-T01-LOGGING-AUDIT",
+      "status": "in_progress",
+      "name": "Read-only API logging and encryption-key flow inventory; no secret values",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/79"
+    },
+    {
+      "id": "P5-W3-T01-DENIAL-TESTS",
+      "status": "ready",
+      "name": "Write denied audit UPDATE/DELETE/actor/company RLS tests after #76; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/80"
     }
   ],
   "blockers": [
     "F03 cross-branch organization-unit transfer behavior and dependent coverage await owner decision in Issue #57.",
     "L04 document retention duration/erasure policy awaits owner decision in Issue #66; non-destructive UI/error work continues.",
     "L07 mixed-scope bulk authorization and commit semantics await owner decision in Issue #67; parser/preview coverage continues.",
-    "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination and UI continue."
+    "L01 branch-only expiry-alert listing awaits owner decision in Issue #69; company-authorized pagination and UI continue.",
+    "T01 company audit snapshot redaction/encryption policy awaits owner decision in Issue #77; other immutability/security work continues.",
+    "T01 encryption-key rotation/recovery semantics await owner decision in Issue #78; existing encryption remains in use."
   ],
   "events": [
     {
@@ -1288,6 +1304,10 @@
     {
       "at": "2026-12-03T00:20:29Z",
       "message": "دُمج PR #75 لاختبارات أعطال مستندات L04 في batch/B008 عند 3dad380b بعد مراجعة ساكنة؛ الاختبارات NOT RUN. W3 بدأ الآن اختبارات API لترقيم تنبيهات العقود #76، وW2 ينفذ واجهتها #73، وW1 يجرد T01 أمنياً #74. main/development لم يتغيرا."
+    },
+    {
+      "at": "2026-12-03T00:24:07Z",
+      "message": "اكتمل تدقيق W1 الساكن لـT01 في #74: صلاحيات audit_event تمنع التعديل/الحذف، مع نقاط قرار لحقول الشركة الحساسة ودورة مفتاح التشفير (#77/#78). بدأ W1 تدقيق السجلات وتدفق الأسرار في #79. جُهّز اختبار W3 لـT01 بعد اكتمال #76. أعيد تأسيس فرع W2 على الرأس الحالي 3dad380. لا اختبارات أو فحوص."
     }
   ]
 }
