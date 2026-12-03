@@ -27031,6 +27031,187 @@ void main() {
           }
         },
       );
+
+      group('L06 disciplinary validation and replay', () {
+        test('invalid input and changed create replay leave no extra writes', () async {
+          final company = firstId!;
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final createdEmployee = await call(
+            'POST',
+            '/v1/companies/$company/employees',
+            token: token,
+            body: {
+              'employee_no': 'L06V${suffix.toUpperCase()}',
+              'hire_date': '2035-01-01',
+              'personal': {'name_ar': 'Synthetic L06 validation target'},
+            },
+            headers: {
+              'x-operation-id': '29100000-0000-4000-a000-000000000001',
+            },
+          );
+          expect(createdEmployee.status, 201, reason: '${createdEmployee.body}');
+          final employee = createdEmployee.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final path = '/v1/companies/$company/employees/$employee/disciplinary';
+
+          final invalidCases = [
+            (
+              operation: '29100000-0000-4000-a000-000000000002',
+              body: {
+                'record_type': 'unsupported',
+                'recorded_on': '2035-02-01',
+                'details': {'summary': 'Synthetic invalid type'},
+              },
+            ),
+            (
+              operation: '29100000-0000-4000-a000-000000000003',
+              body: {
+                'record_type': 'other',
+                'recorded_on': '2035-02-02',
+                'follow_up_on': '2035-02-01',
+                'details': {'summary': 'Synthetic invalid follow-up date'},
+              },
+            ),
+            (
+              operation: '29100000-0000-4000-a000-000000000004',
+              body: {
+                'record_type': 'other',
+                'recorded_on': '2035-02-03',
+                'details': {'summary': 'x' * 3001},
+              },
+            ),
+          ];
+
+          Future<List<int>> effectCounts() async {
+            final result = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.employee_disciplinary_record
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.employee_disciplinary_history
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                      AND action IN ('employee.disciplinary_recorded',
+                        'employee.disciplinary_record_closed'))
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return result.single.toList().cast<int>();
+          }
+
+          for (final invalid in invalidCases) {
+            final rejected = await call(
+              'POST',
+              path,
+              token: token,
+              body: invalid.body,
+              headers: {'x-operation-id': invalid.operation, 'if-match': '1'},
+            );
+            expect(rejected.status, 400, reason: '${rejected.body}');
+            expect(rejected.body, {'error': 'invalid_request'});
+            expect(await effectCounts(), [0, 0, 0]);
+            final receipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'operation': invalid.operation,
+              },
+            );
+            expect(receipt.single.first, 0);
+          }
+
+          const operation = '29100000-0000-4000-a000-000000000005';
+          const originalBody = {
+            'record_type': 'other',
+            'recorded_on': '2035-02-04',
+            'follow_up_on': '2035-02-14',
+            'details': {
+              'summary': 'Synthetic original replay summary',
+              'employee_response': 'Synthetic response',
+            },
+          };
+          final recorded = await call(
+            'POST',
+            path,
+            token: token,
+            body: originalBody,
+            headers: {'x-operation-id': operation, 'if-match': '1'},
+          );
+          expect(recorded.status, 201, reason: '${recorded.body}');
+          final beforeConflict = await effectCounts();
+          expect(beforeConflict, [1, 1, 1]);
+          final receiptBefore = await owner.execute(
+            Sql.named('''
+              SELECT request_digest FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation,
+            },
+          );
+          expect(receiptBefore, hasLength(1));
+
+          final changedBody = {
+            ...originalBody,
+            'details': {
+              'summary': 'Synthetic changed replay summary',
+              'employee_response': 'Synthetic response',
+            },
+          };
+          final changedReplay = await call(
+            'POST',
+            path,
+            token: token,
+            body: changedBody,
+            headers: {'x-operation-id': operation, 'if-match': '1'},
+          );
+          expect(changedReplay.status, 409);
+          expect(changedReplay.body, {'error': 'employee_conflict'});
+          expect(await effectCounts(), beforeConflict);
+          final current = await call('GET', path, token: token);
+          expect(current.status, 200);
+          expect(current.body['records'], hasLength(1));
+          expect(
+            current.body['records'].single['details']['summary'],
+            'Synthetic original replay summary',
+          );
+          final receiptAfter = await owner.execute(
+            Sql.named('''
+              SELECT request_digest FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation,
+            },
+          );
+          expect(receiptAfter, hasLength(1));
+          expect(receiptAfter.single.first, receiptBefore.single.first);
+        });
+      });
     },
   );
 }
