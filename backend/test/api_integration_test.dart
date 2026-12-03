@@ -26167,6 +26167,345 @@ void main() {
           );
         }
       });
+      test('F26 company holiday applicability review is guarded by closed periods', () async {
+        final login = await call(
+          'POST',
+          '/v1/session',
+          body: {'username': user, 'password': secret},
+        );
+        expect(login.status, 201);
+        final token = login.body['token'] as String;
+        final approverToken = await loginApprover();
+        final company = firstId!;
+        final attendance = '/v1/companies/$company/attendance';
+        final prefix = suffix.substring(0, 5).toLowerCase();
+        var operationIndex = 0;
+        String operation() =>
+            'f26$prefix-0000-4000-a000-${(++operationIndex).toString().padLeft(12, '0')}';
+        final fixtureDate = DateTime(2050, 1, 1).add(
+          Duration(days: int.parse(suffix.substring(5, 9), radix: 16) % 30000),
+        );
+        String date(int offset) {
+          final value = fixtureDate.add(Duration(days: offset));
+          return '${value.year.toString().padLeft(4, '0')}-'
+              '${value.month.toString().padLeft(2, '0')}-'
+              '${value.day.toString().padLeft(2, '0')}';
+        }
+
+        Future<String> createPublicReference(int offset) async {
+          final response = await call(
+            'POST',
+            '$attendance/holidays',
+            token: token,
+            body: {
+              'holiday_on': date(offset),
+              'name_ar': 'مرجع F26 اصطناعي',
+              'name_en': 'Synthetic F26 public reference',
+              'name_fr': 'Référence publique F26 synthétique',
+              'work_required': false,
+              'holiday_scope': 'public_reference',
+              'source_reference': 'Synthetic test fixture; no legal date claim',
+              'public_source_scope': 'other_official_source',
+              'public_date_status': 'confirmed',
+            },
+            headers: {'x-operation-id': operation()},
+          );
+          expect(response.status, 201, reason: '${response.body}');
+          return response.body['holiday']['id'] as String;
+        }
+
+        Future<int> receiptCount(String targetCompany, String actor, String op) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': targetCompany,
+                'actor': actor,
+                'operation': op,
+              },
+            )).single[0] as int;
+
+        Future<int> reviewCount(String targetCompany, String holiday) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.attendance_holiday_applicability_review
+                WHERE company_id=CAST(@company AS uuid)
+                  AND holiday_id=CAST(@holiday AS uuid)
+              '''),
+              parameters: {'company': targetCompany, 'holiday': holiday},
+            )).single[0] as int;
+
+        Future<int> reviewAuditCount(String targetCompany, String holiday) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@holiday AS uuid)
+                  AND action='attendance.public_holiday_applicability_reviewed'
+              '''),
+              parameters: {'company': targetCompany, 'holiday': holiday},
+            )).single[0] as int;
+
+        final openHoliday = await createPublicReference(0);
+        final openPeriod = await call(
+          'POST',
+          '$attendance/periods',
+          token: token,
+          body: {'starts_on': date(0), 'ends_on': date(0)},
+          headers: {'x-operation-id': operation()},
+        );
+        expect(openPeriod.status, 201, reason: '${openPeriod.body}');
+        final openPeriodId = openPeriod.body['period']['id'] as String;
+        final openPeriods = await call('GET', '$attendance/periods', token: token);
+        expect(openPeriods.status, 200);
+        expect(
+          (openPeriods.body['periods'] as List).singleWhere(
+            (row) => row['id'] == openPeriodId,
+          )['status'],
+          'open',
+        );
+        final openReviewOperation = operation();
+        const openReason = 'Synthetic company-level applicability decision';
+        final openReview = await call(
+          'POST',
+          '$attendance/holidays/$openHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': openReason,
+          },
+          headers: {'x-operation-id': openReviewOperation},
+        );
+        expect(openReview.status, 201, reason: '${openReview.body}');
+        expect(openReview.body['review']['holiday_id'], openHoliday);
+        expect(openReview.body['review']['applicability_status'], 'applicable');
+        final openReviewReplay = await call(
+          'POST',
+          '$attendance/holidays/$openHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': openReason,
+          },
+          headers: {'x-operation-id': openReviewOperation},
+        );
+        expect(openReviewReplay.body, openReview.body);
+        expect(await receiptCount(company, id!, openReviewOperation), 1);
+        expect(await reviewCount(company, openHoliday), 1);
+        expect(await reviewAuditCount(company, openHoliday), 1);
+        final openReviewCiphertext = await owner.execute(
+          Sql.named('''
+            SELECT reason_ciphertext
+            FROM hr.attendance_holiday_applicability_review
+            WHERE company_id=CAST(@company AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+          '''),
+          parameters: {'company': company, 'holiday': openHoliday},
+        );
+        expect(
+          base64Encode(openReviewCiphertext.single[0] as List<int>),
+          isNot(contains(openReason)),
+        );
+
+        final managerHash = (await owner.execute(
+          Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+          parameters: {'id': id},
+        )).single[0] as String;
+        final readerUsername = 'f26_review_reader_$prefix';
+        final readerUserRow = await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.app_user(username,password_hash)
+            VALUES(@username,@hash) RETURNING id::text
+          '''),
+          parameters: {'username': readerUsername, 'hash': managerHash},
+        );
+        final readerUser = readerUserRow.single[0] as String;
+        final readerRole = 'f26_review_reader_$prefix';
+        try {
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.membership(company_id,user_id)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            '''),
+            parameters: {'company': company, 'actor': readerUser},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic F26 read-only role')
+            '''),
+            parameters: {'company': company, 'role': readerRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                    (CAST(@company AS uuid),@role,'employee.read_sensitive')
+            '''),
+            parameters: {'company': company, 'role': readerRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': readerUser,
+              'role': readerRole,
+            },
+          );
+          final readerLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': readerUsername, 'password': secret},
+          );
+          expect(readerLogin.status, 201);
+          final readerOperation = operation();
+          final readerReview = await call(
+            'POST',
+            '$attendance/holidays/$openHoliday/applicability',
+            token: readerLogin.body['token'] as String,
+            body: {
+              'applicability': 'applicable',
+              'work_required': false,
+              'reason': 'Synthetic read-only actor cannot review',
+            },
+            headers: {'x-operation-id': readerOperation},
+          );
+          expect(readerReview.status, 403);
+          expect(readerReview.body, {'error': 'forbidden'});
+          expect(await receiptCount(company, readerUser, readerOperation), 0);
+          expect(await reviewCount(company, openHoliday), 1);
+          expect(await reviewAuditCount(company, openHoliday), 1);
+        } finally {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.user_company_role
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid) AND role_code=@role
+            '''),
+            parameters: {
+              'company': company,
+              'actor': readerUser,
+              'role': readerRole,
+            },
+          );
+          for (final table in ['operation_receipt', 'audit_event', 'session', 'membership']) {
+            await owner.execute(
+              Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+              parameters: {'actor': readerUser},
+            );
+          }
+          await owner.execute(
+            Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+            parameters: {'actor': readerUser},
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''),
+            parameters: {'company': company, 'role': readerRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.company_role
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''),
+            parameters: {'company': company, 'role': readerRole},
+          );
+        }
+
+        final closedHoliday = await createPublicReference(1);
+        final period = await call(
+          'POST',
+          '$attendance/periods',
+          token: token,
+          body: {'starts_on': date(1), 'ends_on': date(1)},
+          headers: {'x-operation-id': operation()},
+        );
+        expect(period.status, 201, reason: '${period.body}');
+        final periodId = period.body['period']['id'] as String;
+        for (final (event, session) in [
+          ('submitted', token),
+          ('approved', approverToken),
+          ('closed', token),
+        ]) {
+          final transition = await call(
+            'POST',
+            '$attendance/periods/$periodId/events',
+            token: session,
+            body: {'event': event, 'reason': 'Synthetic F26 period closure'},
+            headers: {'x-operation-id': operation()},
+          );
+          expect(transition.status, 200, reason: '${transition.body}');
+        }
+
+        final closedReviewOperation = operation();
+        const closedReason = 'Synthetic closed-period review must not persist';
+        final closedReview = await call(
+          'POST',
+          '$attendance/holidays/$closedHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': closedReason,
+          },
+          headers: {'x-operation-id': closedReviewOperation},
+        );
+        expect(closedReview.status, 409);
+        expect(closedReview.body, {'error': 'attendance_conflict'});
+        expect(await receiptCount(company, id!, closedReviewOperation), 0);
+        expect(await reviewCount(company, closedHoliday), 0);
+        expect(await reviewAuditCount(company, closedHoliday), 0);
+
+        final otherCompany = (await owner.execute(
+          Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+        )).single[0] as String;
+        final foreignOperation = operation();
+        final foreignAuditBefore = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND action='attendance.public_holiday_applicability_reviewed'
+          '''),
+          parameters: {'company': otherCompany, 'actor': id},
+        );
+        final foreignRequest = await call(
+          'POST',
+          '/v1/companies/$otherCompany/attendance/holidays/$openHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': 'Synthetic cross-company holiday review denial',
+          },
+          headers: {'x-operation-id': foreignOperation},
+        );
+        expect(foreignRequest.status, 403);
+        expect(foreignRequest.body, {'error': 'forbidden'});
+        expect(await receiptCount(otherCompany, id!, foreignOperation), 0);
+        expect(await reviewCount(otherCompany, openHoliday), 0);
+        final foreignAuditAfter = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND action='attendance.public_holiday_applicability_reviewed'
+          '''),
+          parameters: {'company': otherCompany, 'actor': id},
+        );
+        expect(foreignAuditAfter.single[0], foreignAuditBefore.single[0]);
+      });
     },
   );
 }
