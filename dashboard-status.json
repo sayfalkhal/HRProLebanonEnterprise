@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:09:00Z",
+  "updatedAt": "2026-12-03T10:12:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
   "currentBatch": "batch/B009@56a365944e4d9c95f8ff030fb2b5c9887e7d60be; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L06 read-only API authorization test-source PR #278; keep dashboard current",
-      "updatedAt": "2026-12-03T10:09:00Z"
+      "task": "Review W1 L06 API test PR #278 and W2 PDF test-source PR #280; keep dashboard current",
+      "updatedAt": "2026-12-03T10:12:00Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Write read_sensitive-only L06 API authorization test source #278; no execution",
-      "updatedAt": "2026-12-03T10:09:00Z"
+      "updatedAt": "2026-12-03T10:12:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "available",
-      "task": "L06 widget test sources merged in PR #277 to B009@d6aea99; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:09:00Z"
+      "status": "active",
+      "task": "Write synthetic L06 employee PDF content test source #280; NOT RUN",
+      "updatedAt": "2026-12-03T10:12:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "available",
       "task": "L06 stale-close API test sources merged in PR #279 to B009@56a3659; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:09:00Z"
+      "updatedAt": "2026-12-03T10:12:00Z"
     }
   ],
   "items": [
@@ -2268,6 +2268,14 @@
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/278",
       "updatedAt": "2026-12-03T10:09:00Z"
+    },
+    {
+      "id": "P2-W2-L06-PDF-TEST-SOURCE",
+      "status": "in_progress",
+      "name": "Write synthetic L06 employee PDF disciplinary content test source only; no execution",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/280",
+      "updatedAt": "2026-12-03T10:12:00Z"
     }
   ],
   "blockers": [
@@ -3204,6 +3212,10 @@
     {
       "at": "2026-12-03T10:09:00Z",
       "message": "Reviewed and merged W3 L06 stale-close test-source PR #279 to B009@56a3659; closed #275. W2 #277 remains integrated; W1 is writing a separate appended read_sensitive-only authorization test block #278 on the current B009 base. No checks/tests were run; functional acceptance remains 0/66; development/main unchanged."
+    },
+    {
+      "at": "2026-12-03T10:12:00Z",
+      "message": "Assigned W2 a separate L06 employee PDF test-source gap #280, based on #271: inspect and cover currently rendered disciplinary fields and current omission of closure note/history using synthetic data only. W1 #278 continues. No tests/checks run; no print behavior or retention policy changed."
     }
   ]
 }
