@@ -34,7 +34,6 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
   String? _fileError;
   String? _batchError;
   final _rowResults = <int, String>{};
-  final _rowErrorCodes = <int, String>{};
   final _operationIds = <int, String>{};
   var _loading = false;
   var _importing = false;
@@ -51,7 +50,6 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
       _preview = null;
       _workbookName = null;
       _rowResults.clear();
-      _rowErrorCodes.clear();
       _operationIds.clear();
       _complete = false;
       _succeeded = 0;
@@ -148,7 +146,6 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
       _succeeded = 0;
       _failed = 0;
       _rowResults.clear();
-      _rowErrorCodes.clear();
     });
     try {
       final requestRows = [
@@ -170,12 +167,9 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
       setState(() {
         for (final result in results) {
           final rowIndex = validRows[result.rowIndex];
-          final succeeded =
-              result.status == 'created' || result.status == 'replayed';
-          _rowResults[rowIndex] = succeeded ? 'success' : result.status;
-          if (result.errorCode != null) {
-            _rowErrorCodes[rowIndex] = result.errorCode!;
-          }
+          final outcome = result.effectiveStatus;
+          final succeeded = outcome == 'created' || outcome == 'replayed';
+          _rowResults[rowIndex] = succeeded ? 'success' : outcome;
           if (succeeded) {
             _succeeded++;
           } else {
@@ -456,10 +450,9 @@ class _EmployeeImportDialogState extends ConsumerState<EmployeeImportDialog> {
                             row.errorCode ??
                             (result == 'conflict'
                                 ? 'conflict'
-                                : _rowErrorCodes[index] ??
-                                      (result == null || result == 'success'
-                                          ? null
-                                          : result));
+                                : (result == null || result == 'success'
+                                      ? null
+                                      : result));
                         final subtitle = [
                           if (row.employeeNo.isNotEmpty) row.employeeNo,
                           row.hireDate,

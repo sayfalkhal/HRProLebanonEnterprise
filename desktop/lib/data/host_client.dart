@@ -274,16 +274,28 @@ class EmployeeBatchRowResult {
 
   final int rowIndex;
   final String status;
+  final String? outcome;
   final String? employeeId;
   final String? errorCode;
+
+  String get effectiveStatus {
+    if (status == 'replayed' && outcome != null) return outcome!;
+    return switch (errorCode) {
+      'employee_conflict' => 'conflict',
+      'invalid_employee' => 'invalid',
+      _ => status,
+    };
+  }
 
   factory EmployeeBatchRowResult.fromJson(Map<String, dynamic> json) {
     final rowIndex = json['row_index'];
     final status = json['status'];
+    final outcome = json['outcome'];
     final employeeId = json['employee_id'];
     final errorCode = json['error'];
     if (rowIndex is! int ||
         status is! String ||
+        (outcome != null && outcome is! String) ||
         (employeeId != null && employeeId is! String) ||
         (errorCode != null && errorCode is! String)) {
       throw const FormatException('employee_batch_result_invalid');
@@ -291,6 +303,7 @@ class EmployeeBatchRowResult {
     return EmployeeBatchRowResult(
       rowIndex: rowIndex,
       status: status,
+      outcome: outcome as String?,
       employeeId: employeeId as String?,
       errorCode: errorCode as String?,
     );
@@ -1611,6 +1624,24 @@ class HostClient {
         Map<String, dynamic>.from(raw),
       );
       if (result.rowIndex != index || !statuses.contains(result.status)) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if (result.status == 'replayed') {
+        if ((result.outcome != null &&
+                !{'invalid', 'conflict'}.contains(result.outcome)) ||
+            (result.outcome == null && result.errorCode != null) ||
+            (result.outcome != null && result.employeeId != null)) {
+          throw const FormatException('employee_batch_result_invalid');
+        }
+      } else if (result.outcome != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'created' || result.status == 'updated') &&
+          result.errorCode != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'invalid' || result.status == 'conflict') &&
+          result.employeeId != null) {
         throw const FormatException('employee_batch_result_invalid');
       }
       results.add(result);
