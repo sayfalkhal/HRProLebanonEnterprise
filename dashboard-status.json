@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:38:00Z",
+  "updatedAt": "2026-12-03T11:40:00Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "Execution continues on B009@8db07bb. W1 reports fixes for F38 active revision trigger/RLS and explicit active-branch validation on catalog/export context; these remain under manager static review. W2 is aligning current-list GET vs export-only as_of and review-gated revision/document UI. W3 source tests cover reviewer-only revision and are adding replay permission revocation cases; minimum runtime grants added. Tests NOT RUN; no F38 code merged. Code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 remain open and scoped. #234 still awaits repository owner/admin because the integration gets HTTP 403 for main protection and the accessible rulesets list is empty; owner has been notified with exact settings.",
-  "next": "Statically review W1 #307 corrected migration, data/API and idempotency changes, then review W2 #305 and W3 #306 sources/grants; merge reviewed work only into B009. Keep main/development unchanged. Continue independent tasks while #283/#300/#290 and admin configuration #234 are pending. No test execution.",
+  "summary": "Execution continues on B009@8db07bb. W1 opened backend PR #308 for F38; static review found one remaining branch-context RLS gap: employee enrollment/list/revision and branch export need transaction-local branch context for benefit catalog/plan policies. W1 is returning to add it; W3 is adding positive branch-only operation/export source scenarios. W2 UI is still in progress. PR #308 is not approved or merged. Tests NOT RUN. Code readiness 9/66 (13.6%); functional acceptance 0/66; main/development unchanged; test gate locked. Owner decisions #283/#300/#290 remain open; #234 awaits owner/admin branch rule setup after 403 integration access.",
+  "next": "Re-review PR #308 after W1 adds employee/export branch context; review W2 #305 and W3 #306 handoffs. Merge only fully reviewed work into B009. Keep main/development unchanged; continue independent tasks while owner decisions/admin configuration remain pending. No test execution.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Static review of F38 revision/RLS, branch scope and replay changes; #234 admin configuration follow-up posted; no tests.",
-      "updatedAt": "2026-12-03T11:38:00Z"
+      "task": "Static review of PR #308 found branch-context RLS gap; returned to W1 and requested branch-positive API source cases from W3; no tests.",
+      "updatedAt": "2026-12-03T11:40:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F38 corrections reported: guarded active revisions, reviewer append RLS, active branch context; code handoff/static review pending; NOT RUN",
-      "updatedAt": "2026-12-03T11:38:00Z"
+      "task": "PR #308 opened; adding transaction-local branch context to employee catalog joins and branch export after static review; NOT RUN",
+      "updatedAt": "2026-12-03T11:40:00Z"
     },
     {
       "id": "W2",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 reviewer-only revision source scenario and idempotent permission-revocation replay cases; runtime minimum grants added; NOT RUN",
-      "updatedAt": "2026-12-03T11:34:24Z"
+      "task": "F38 API source tests: branch-positive list/enroll/revision/export plus replay and lifecycle cases; runtime grants added; NOT RUN",
+      "updatedAt": "2026-12-03T11:40:00Z"
     }
   ],
   "items": [
@@ -2392,10 +2392,10 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "W1 reports active revision guard, reviewer append RLS and active branch context fixes; manager static review pending; NOT RUN",
+      "name": "PR #308 open; manager found missing transaction-local branch RLS context for employee list/enrollment/revision and export; W1 fixing before approval; NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:38:00Z"
+      "updatedAt": "2026-12-03T11:40:00Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
@@ -2408,10 +2408,10 @@
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "F38 source includes reviewer-only revision and active version-only negative path; permission revocation replay cases in progress; minimum runtime grants added; NOT RUN",
+      "name": "F38 API source tests adding branch-only list/enrollment/revision/export success paths and retaining wrong/archived branch denials; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:38:00Z"
+      "updatedAt": "2026-12-03T11:40:00Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -3465,6 +3465,10 @@
     {
       "at": "2026-12-03T11:38:00Z",
       "message": "W1 reports F38 fixes for the active→active guarded revision path, reviewer-only revision append/history RLS, and explicit rejection of foreign/archived branch contexts before catalog flags or export reads. M is reviewing source; nothing merged, tests NOT RUN. For B000/#234, the accessible rulesets endpoint is empty and main protection API remains 403; owner/admin was notified with the approved settings to configure."
+    },
+    {
+      "at": "2026-12-03T11:40:00Z",
+      "message": "W1 opened PR #308 at d1c4640 for F38 backend. Static review found branch-only actors lacked transaction-local hr.benefit_branch_id on employee list/request/revision and branch export; this could cause RLS-hidden plan joins despite valid branch permission. W1 is adding context; W3 is adding branch-only positive source scenarios. PR remains unapproved/unmerged; tests NOT RUN, readiness unchanged."
     }
   ]
 }
