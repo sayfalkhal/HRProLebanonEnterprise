@@ -268,6 +268,7 @@ class EmployeeBatchRowResult {
   const EmployeeBatchRowResult({
     required this.rowIndex,
     required this.status,
+    this.outcome,
     this.employeeId,
     this.errorCode,
   });
