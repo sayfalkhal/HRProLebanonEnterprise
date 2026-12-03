@@ -3645,6 +3645,18 @@ class HostClient {
           scheduleOverlap: overlap,
         );
       }
+      if (response.statusCode == 413) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'organization_subtree_too_large'}) {
+            code = 'organization_subtree_too_large';
+          }
+        } on FormatException {
+          // Preserve the generic unavailable result for non-JSON responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
+      }
       if (response.statusCode == 204) return const {};
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw const HostError(ApiFailure.unavailable);

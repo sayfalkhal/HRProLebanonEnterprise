@@ -280,6 +280,39 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette unité organisationnelle a encore des employés actifs affectés. Réaffectez-les avant de l’archiver.';
 
   @override
+  String get organizationMoveSubtreeTitle =>
+      'Déplacer la sous-arborescence organisationnelle';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'Cette action déplace cette unité et toutes ses unités descendantes vers '
+      'l’agence sélectionnée. Les employés ne sont pas déplacés. Transférez '
+      'd’abord les affectations courantes admissibles via Répertoire des '
+      'employés → Transférer un employé (F16). Demandez à un administrateur '
+      'autorisé comment résoudre tout lien d’un ancien employé avant de continuer.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'Déplacer la structure';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'Des affectations courantes d’employés subsistent dans cette structure. '
+      'Transférez les employés admissibles via Répertoire des employés → '
+      'Transférer un employé (F16). Demandez à un administrateur autorisé '
+      'comment résoudre les liens courants d’anciens employés, puis actualisez '
+      'et réessayez. Le déplacement ne modifie pas les affectations des employés.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'La structure organisationnelle a changé ou le déplacement entre en '
+      'conflit avec sa structure. Actualisez le répertoire puis réessayez.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'Cette structure organisationnelle est trop grande pour être déplacée en '
+      'une seule requête. Contactez votre administrateur.';
+
+  @override
   String get dailyOvertimeMinimum =>
       'Minimum quotidien d’heures supplémentaires';
 

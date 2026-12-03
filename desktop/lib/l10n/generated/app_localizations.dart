@@ -610,6 +610,42 @@ abstract class AppLocalizations {
   /// **'This unit has active employees assigned. Reassign them before archiving the unit.'**
   String get organizationUnitHasActiveEmployees;
 
+  /// No description provided for @organizationMoveSubtreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move organization subtree'**
+  String get organizationMoveSubtreeTitle;
+
+  /// No description provided for @organizationMoveSubtreeConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'This moves this unit and all its descendants to the selected branch. Employees will not move. Transfer eligible current assignments through Employee Directory → Transfer (F16). Ask an authorized administrator how to resolve any former employee’s current unit link before continuing.'**
+  String get organizationMoveSubtreeConfirmation;
+
+  /// No description provided for @organizationMoveSubtreeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move subtree'**
+  String get organizationMoveSubtreeAction;
+
+  /// No description provided for @organizationSubtreeHasCurrentAssignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Current employee assignments remain in this subtree. Transfer eligible employees through Employee Directory → Transfer (F16). Ask an authorized administrator how to resolve former employee links, then refresh and try again. The move does not change employee assignments.'**
+  String get organizationSubtreeHasCurrentAssignments;
+
+  /// No description provided for @organizationRefreshAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'The organization tree changed or the move conflicts with its structure. Refresh the directory and try again.'**
+  String get organizationRefreshAndRetry;
+
+  /// No description provided for @organizationSubtreeTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This organization subtree is too large to move in one request. Contact your administrator.'**
+  String get organizationSubtreeTooLarge;
+
   /// No description provided for @dailyOvertimeMinimum.
   ///
   /// In en, this message translates to:

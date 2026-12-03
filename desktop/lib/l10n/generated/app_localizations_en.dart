@@ -276,6 +276,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'This unit has active employees assigned. Reassign them before archiving the unit.';
 
   @override
+  String get organizationMoveSubtreeTitle => 'Move organization subtree';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'This moves this unit and all its descendants to the selected branch. '
+      'Employees will not move. Transfer eligible current assignments through '
+      'Employee Directory → Transfer (F16). Ask an authorized administrator '
+      'how to resolve any former employee’s current unit link before continuing.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'Move subtree';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'Current employee assignments remain in this subtree. Transfer eligible '
+      'employees through Employee Directory → Transfer (F16). Ask an authorized '
+      'administrator how to resolve former employee links, then refresh and try '
+      'again. The move does not change employee assignments.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'The organization tree changed or the move conflicts with its structure. '
+      'Refresh the directory and try again.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'This organization subtree is too large to move in one request. '
+      'Contact your administrator.';
+
+  @override
   String get dailyOvertimeMinimum => 'Minimum daily overtime';
 
   @override

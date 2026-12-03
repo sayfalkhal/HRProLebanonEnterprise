@@ -275,6 +275,36 @@ class AppLocalizationsAr extends AppLocalizations {
       'ما زال هناك موظفون نشطون معيّنون لهذه الوحدة التنظيمية. انقلهم إلى وحدة أخرى قبل أرشفتها.';
 
   @override
+  String get organizationMoveSubtreeTitle => 'نقل الشجرة التنظيمية';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'سيؤدي هذا إلى نقل هذه الوحدة وكل الوحدات التابعة لها إلى الفرع المحدد. '
+      'لن ينتقل الموظفون معها. انقل التعيينات الحالية المؤهلة عبر دليل الموظفين '
+      '← نقل الموظف (F16). اسأل مديراً مخولاً عن كيفية معالجة أي ارتباط وحدة '
+      'حالي لموظف سابق قبل المتابعة.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'نقل الشجرة';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'ما زالت في هذه الشجرة تعيينات حالية لموظفين. انقل الموظفين المؤهلين عبر '
+      'دليل الموظفين ← نقل الموظف (F16). اسأل مديراً مخولاً عن كيفية معالجة '
+      'ارتباطات الوحدات الحالية للموظفين السابقين، ثم حدّث الدليل وحاول مجدداً. '
+      'النقل لا يغيّر تعيينات الموظفين.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'تغيّر الهيكل التنظيمي أو تعارض النقل مع بنيته الحالية. حدّث الدليل ثم '
+      'حاول مجدداً.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'هذه الشجرة التنظيمية أكبر من الحد المسموح لنقلها في طلب واحد. تواصل مع '
+      'مدير النظام.';
+
+  @override
   String get dailyOvertimeMinimum => 'الحد الأدنى للإضافي اليومي';
 
   @override
