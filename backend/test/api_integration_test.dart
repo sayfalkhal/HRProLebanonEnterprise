@@ -25217,9 +25217,9 @@ void main() {
         var serial = 0;
         String operation() =>
             'f23$prefix-0000-4000-a000-${(++serial).toString().padLeft(12, '0')}';
-        final baseDate = DateTime(2040, 1, 1).add(
-          Duration(days: int.parse(prefix, radix: 16) % 25000),
-        );
+        final baseDay =
+            1 + int.parse(prefix.substring(2, 5), radix: 16) % 10;
+        final baseDate = DateTime(2027, 1, baseDay);
         String day(int offset) {
           final date = baseDate.add(Duration(days: offset));
           return '${date.year.toString().padLeft(4, '0')}-'
@@ -25227,7 +25227,8 @@ void main() {
               '${date.day.toString().padLeft(2, '0')}';
         }
 
-        String instant(int offset, String time) => '${day(offset)}T$time+03:00';
+        // Every fixture date stays in January, when Asia/Beirut is UTC+02:00.
+        String instant(int offset, String time) => '${day(offset)}T$time+02:00';
 
         final createdEmployee = await call(
           'POST',
@@ -25829,10 +25830,68 @@ void main() {
             headers: {'x-operation-id': closeDecisionOp},
           ),
         ]);
-        expect(decisionRace[0].status, 200, reason: '${decisionRace[0].body}');
-        expect(decisionRace[1].status, anyOf(200, 409));
-        if (decisionRace[1].status == 409) {
-          expect((await periodEvent(decisionTargetPeriod, 'closed')).status, 200);
+        final decisionRaceResult = decisionRace[0];
+        final closeDecisionResult = decisionRace[1];
+        expect(
+          (decisionRaceResult.status == 200 &&
+                  closeDecisionResult.status == 409) ||
+              (decisionRaceResult.status == 200 &&
+                  closeDecisionResult.status == 200) ||
+              (decisionRaceResult.status == 409 &&
+                  closeDecisionResult.status == 200),
+          isTrue,
+          reason:
+              'decision=${decisionRaceResult.body}; close=${closeDecisionResult.body}',
+        );
+        if (closeDecisionResult.status == 409) {
+          expect(closeDecisionResult.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(id!, closeDecisionOp), 0);
+          final retryClose = await periodEvent(decisionTargetPeriod, 'closed');
+          expect(retryClose.status, 200, reason: '${retryClose.body}');
+        } else {
+          expect(closeDecisionResult.status, 200);
+          expect(await operationReceiptCount(id!, closeDecisionOp), 1);
+        }
+        final finalDecisionRacePeriodState = await owner.execute(
+          Sql.named('''
+            SELECT event FROM hr.attendance_period_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+            ORDER BY sequence DESC LIMIT 1
+          '''),
+          parameters: {
+            'company': company,
+            'period': decisionTargetPeriod,
+          },
+        );
+        expect(finalDecisionRacePeriodState.single[0], 'closed');
+        final raceDecisionRows = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.attendance_correction_decision
+            WHERE company_id=CAST(@company AS uuid)
+              AND correction_id=CAST(@correction AS uuid)
+          '''),
+          parameters: {'company': company, 'correction': decisionRaceId},
+        );
+        final raceDecisionAudit = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND resource_id=CAST(@correction AS uuid)
+              AND action='attendance.correction_decided'
+          '''),
+          parameters: {'company': company, 'correction': decisionRaceId},
+        );
+        if (decisionRaceResult.status == 200) {
+          expect(raceDecisionRows.single[0], 1);
+          expect(raceDecisionAudit.single[0], 1);
+          expect(await operationReceiptCount(approverId!, decisionRaceOp), 1);
+        } else {
+          expect(closeDecisionResult.status, 200);
+          expect(decisionRaceResult.body, {'error': 'attendance_conflict'});
+          expect(raceDecisionRows.single[0], 0);
+          expect(raceDecisionAudit.single[0], 0);
+          expect(await operationReceiptCount(approverId!, decisionRaceOp), 0);
         }
 
         final branchA = await call(
