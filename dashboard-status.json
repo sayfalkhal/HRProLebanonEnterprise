@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:58:00Z",
+  "updatedAt": "2026-12-03T09:00:00Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F44 QA inventory #227 and F45 backend/UI inventories #229/#230 active; F44 KPI scope decision #228 open",
+  "currentSubphase": "Phase 3 F45 backend/UI/test-source inventories #229/#230/#231 active; F44 goal/KPI decision #228 open",
   "currentBatch": "batch/B008@ecf44dfdba5a7cecf54be6a1955867bb56e3d7a0; development@253072a491b691f36a420a7404174dd818388f73; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F37 permission-gated UI + widget source PR #215 merged into B008@ecf44df; tests NOT RUN. F42/F43 inventories are complete with owner decisions #220/#224 open. W1 found F44 structured goals/KPIs absent; current F45 reviews are narrative/rating only; owner decision #228 is open. W3 finishes F44 test-source inventory #227; W1/W2 inventory F45 backend/UI #229/#230. F40/F41 decisions #212/#216 and F37/F38/F39 #203/#207/#209 remain open. Main/development unchanged. Code readiness 9/66; functional acceptance 0/66; test gate locked; model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-  "next": "Review W3 F44 test-source inventory #227 and W1/W2 F45 inventories #229/#230; track owner decision #228 and existing #203/#207/#209/#212/#216/#220/#224. Continue independent items; do not run tests or modify main.",
+  "summary": "F37 permission UI + widget source PR #215 merged into B008@ecf44df; tests NOT RUN. F42/F43 inventories reviewed/closed; owner decisions #220/#224 remain open. F44 backend/UI/QA-source inventories #225/#226/#227 reviewed/closed; decision #228 open for goal/KPI measurement and roles. W1/W2/W3 now inventory F45 backend/UI/test-source #229/#230/#231. F40/F41 decisions #212/#216 and F37/F38/F39 #203/#207/#209 remain open. Main/development unchanged. Code readiness 9/66; functional acceptance 0/66; test gate locked; model OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+  "next": "Review W1/W2/W3 F45 inventories #229/#230/#231 and decide whether existing review scope needs owner clarification. Track decisions #164/#171/#175/#179/#181/#186/#188/#191/#195/#198/#203/#207/#209/#212/#216/#220/#224/#228. Continue independent Phase 3 work; all tests NOT RUN.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F44 QA #227 and F45 backend/UI inventories #229/#230; track owner decision #228 and existing decisions",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "task": "Review F44 inventories and owner decision #228; oversee F45 backend/UI/QA source inventories #229/#230/#231; track open decisions",
+      "updatedAt": "2026-12-03T09:00:00Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F45 performance review backend inventory #229; no edits/checks",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "updatedAt": "2026-12-03T09:00:00Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Read-only F45 performance review desktop inventory #230; no edits/checks",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "updatedAt": "2026-12-03T09:00:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only F44 goals/KPI test-source inventory #227; no execution/setup",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "task": "Read-only F45 performance review test-source coverage inventory #231; no execution/setup",
+      "updatedAt": "2026-12-03T09:00:00Z"
     }
   ],
   "items": [
@@ -1746,11 +1746,11 @@
     },
     {
       "id": "P3-W3-F44-QA-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only F44 test-source coverage inventory; no execution/setup",
+      "status": "done",
+      "name": "F44 QA inventory found no structured goal/KPI source tests; F45 narrative review test is separate",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/227",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "updatedAt": "2026-12-03T09:00:00Z"
     },
     {
       "id": "P3-F44-GOAL-KPI-CONTRACT",
@@ -1766,7 +1766,7 @@
       "name": "Read-only F45 performance-review backend inventory",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/229",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "updatedAt": "2026-12-03T09:00:00Z"
     },
     {
       "id": "P3-W2-F45-DESKTOP-INVENTORY",
@@ -1774,7 +1774,15 @@
       "name": "Read-only F45 performance-review desktop inventory",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/230",
-      "updatedAt": "2026-12-03T08:58:00Z"
+      "updatedAt": "2026-12-03T09:00:00Z"
+    },
+    {
+      "id": "P3-W3-F45-QA-INVENTORY",
+      "status": "in_progress",
+      "name": "Read-only F45 test-source coverage inventory; no test execution/setup",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/231",
+      "updatedAt": "2026-12-03T09:00:00Z"
     }
   ],
   "blockers": [
@@ -2584,6 +2592,10 @@
     {
       "at": "2026-12-03T08:58:00Z",
       "message": "Reviewed and closed W1/W2 F44 backend/UI inventories #225/#226. Opened owner decision #228 for goal/KPI product and measurement contract. W1/W2 move to F45 backend/UI inventories #229/#230; W3 continues F44 test-source inventory #227. No source changes or test execution."
+    },
+    {
+      "at": "2026-12-03T09:00:00Z",
+      "message": "Reviewed/closed W3 F44 test-source inventory #227. It confirms the current narrative performance-review test is not F44 structured KPI coverage; owner decision #228 remains open. W3 assigned F45 test-source inventory #231 while W1/W2 continue F45 backend/UI inventories #229/#230. No tests/checks."
     }
   ]
 }
