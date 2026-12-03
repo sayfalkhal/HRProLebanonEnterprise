@@ -25198,6 +25198,975 @@ void main() {
         }
         }
       });
+      test('F23 cross-period correction guards pending periods and preserves punches', () async {
+        final login = await call(
+          'POST',
+          '/v1/session',
+          body: {'username': user, 'password': secret},
+        );
+        expect(login.status, 201);
+        final token = login.body['token'] as String;
+        final approverToken = await loginApprover();
+        final company = firstId!;
+        final companyPath = '/v1/companies/$company';
+        final attendancePath = '$companyPath/attendance';
+        final prefix = randomBytes(3)
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join()
+            .substring(0, 5);
+        var serial = 0;
+        String operation() =>
+            'f23$prefix-0000-4000-a000-${(++serial).toString().padLeft(12, '0')}';
+        final baseDay =
+            1 + int.parse(prefix.substring(2, 5), radix: 16) % 10;
+        final baseDate = DateTime(2027, 1, baseDay);
+        String day(int offset) {
+          final date = baseDate.add(Duration(days: offset));
+          return '${date.year.toString().padLeft(4, '0')}-'
+              '${date.month.toString().padLeft(2, '0')}-'
+              '${date.day.toString().padLeft(2, '0')}';
+        }
+
+        // Every fixture date stays in January, when Asia/Beirut is UTC+02:00.
+        String instant(int offset, String time) => '${day(offset)}T$time+02:00';
+
+        final createdEmployee = await call(
+          'POST',
+          '$companyPath/employees',
+          token: token,
+          body: {
+            'employee_no': 'F23${prefix.toUpperCase()}',
+            'hire_date': '2020-01-01',
+            'personal': {
+              'name_ar': 'موظف حضور اصطناعي',
+              'name_en': 'Synthetic F23 cross-period employee',
+            },
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(createdEmployee.status, 201, reason: '${createdEmployee.body}');
+        final employee = createdEmployee.body['employee']['id'] as String;
+        employeeIds.add(employee);
+
+        Future<String> createPunch(int dateOffset, int op) async {
+          final response = await call(
+            'POST',
+            '$attendancePath/punches',
+            token: token,
+            body: {
+              'employee_id': employee,
+              'occurred_at': instant(dateOffset, '00:00:00'),
+              'direction': 'in',
+              'reason': 'Synthetic F23 original punch $op',
+            },
+            headers: {'x-operation-id': operation()},
+          );
+          expect(response.status, 201, reason: '${response.body}');
+          return response.body['event']['id'] as String;
+        }
+
+        Future<String> createPeriod(int dateOffset) async {
+          final response = await call(
+            'POST',
+            '$attendancePath/periods',
+            token: token,
+            body: {'starts_on': day(dateOffset), 'ends_on': day(dateOffset)},
+            headers: {'x-operation-id': operation()},
+          );
+          expect(response.status, 201, reason: '${response.body}');
+          return response.body['period']['id'] as String;
+        }
+
+        Future<({int status, dynamic body})> periodEvent(
+          String periodId,
+          String event, {
+          String? session,
+        }) => call(
+          'POST',
+          '$attendancePath/periods/$periodId/events',
+          token: session ?? token,
+          body: {'event': event, 'reason': 'Synthetic F23 period transition'},
+          headers: {'x-operation-id': operation()},
+        );
+
+        Future<void> approvePeriod(String periodId) async {
+          final submitted = await periodEvent(periodId, 'submitted');
+          expect(submitted.status, 200, reason: '${submitted.body}');
+          final approved = await periodEvent(
+            periodId,
+            'approved',
+            session: approverToken,
+          );
+          expect(approved.status, 200, reason: '${approved.body}');
+        }
+
+        Future<({int status, dynamic body})> correctionRequest(
+          String punchId,
+          String proposedAt, {
+          required String op,
+          String? session,
+          String direction = 'in',
+          String reason = 'Synthetic F23 correction request',
+        }) => call(
+          'POST',
+          '$attendancePath/corrections',
+          token: session ?? token,
+          body: {
+            'punch_id': punchId,
+            'proposed_at': proposedAt,
+            'proposed_direction': direction,
+            'reason': reason,
+          },
+          headers: {'x-operation-id': op},
+        );
+
+        Future<({int status, dynamic body})> correctionDecision(
+          String correctionId,
+          String decision, {
+          required String op,
+          String? session,
+        }) => call(
+          'POST',
+          '$attendancePath/corrections/$correctionId/decision',
+          token: session ?? approverToken,
+          body: {
+            'decision': decision,
+            'reason': 'Synthetic F23 distinct reviewer decision',
+          },
+          headers: {'x-operation-id': op},
+        );
+
+        Future<int> operationReceiptCount(String actor, String op) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {'company': company, 'actor': actor, 'operation': op},
+            )).single[0] as int;
+
+        final originalPeriod = await createPeriod(0);
+        final currentPeriod = await createPeriod(1);
+        final proposedPeriod = await createPeriod(2);
+        final punch = await createPunch(0, 1);
+        for (final period in [originalPeriod, currentPeriod, proposedPeriod]) {
+          await approvePeriod(period);
+        }
+
+        final rawAt = instant(0, '00:00:00');
+        final currentAt = instant(1, '23:59:59');
+        final proposedAt = instant(2, '00:00:00');
+        final firstRequestOp = operation();
+        const firstReason = 'Synthetic F23 first effective correction';
+        final firstRequest = await correctionRequest(
+          punch,
+          currentAt,
+          op: firstRequestOp,
+          reason: firstReason,
+        );
+        expect(firstRequest.status, 201, reason: '${firstRequest.body}');
+        final firstRequestReplay = await correctionRequest(
+          punch,
+          currentAt,
+          op: firstRequestOp,
+          reason: firstReason,
+        );
+        expect(firstRequestReplay.body, firstRequest.body);
+        final approvedId = firstRequest.body['correction']['id'] as String;
+        expect(await operationReceiptCount(id!, firstRequestOp), 1);
+        final firstRequestAudit = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND resource_id=CAST(@correction AS uuid)
+              AND action='attendance.correction_requested'
+          '''),
+          parameters: {'company': company, 'correction': approvedId},
+        );
+        expect(firstRequestAudit.single[0], 1);
+        final firstRequestAuditDetail = await owner.execute(
+          Sql.named('''
+            SELECT details::text FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND resource_id=CAST(@correction AS uuid)
+              AND action='attendance.correction_requested'
+          '''),
+          parameters: {'company': company, 'correction': approvedId},
+        );
+        expect(firstRequestAuditDetail.single[0], isNot(contains(firstReason)));
+        final firstDecisionOp = operation();
+        final firstDecision = await correctionDecision(
+          approvedId,
+          'approved',
+          op: firstDecisionOp,
+        );
+        expect(firstDecision.status, 200, reason: '${firstDecision.body}');
+        final firstDecisionReplay = await correctionDecision(
+          approvedId,
+          'approved',
+          op: firstDecisionOp,
+        );
+        expect(firstDecisionReplay.body, firstDecision.body);
+        expect(await operationReceiptCount(approverId!, firstDecisionOp), 1);
+        expect(
+          (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@correction AS uuid)
+                AND action='attendance.correction_decided'
+            '''),
+            parameters: {'company': company, 'correction': approvedId},
+          )).single[0],
+          1,
+        );
+
+        final pendingRequestOp = operation();
+        const pendingReason = 'Synthetic F23 pending cross-period correction';
+        final pending = await correctionRequest(
+          punch,
+          proposedAt,
+          op: pendingRequestOp,
+          direction: 'out',
+          reason: pendingReason,
+        );
+        expect(pending.status, 201, reason: '${pending.body}');
+        expect(pending.body['correction']['previous_at'],
+            DateTime.parse(currentAt).toUtc().toIso8601String());
+        final pendingReplay = await correctionRequest(
+          punch,
+          proposedAt,
+          op: pendingRequestOp,
+          direction: 'out',
+          reason: pendingReason,
+        );
+        expect(pendingReplay.body, pending.body);
+        final pendingId = pending.body['correction']['id'] as String;
+        expect(await operationReceiptCount(id!, pendingRequestOp), 1);
+        final correctionRows = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.attendance_correction
+            WHERE company_id=CAST(@company AS uuid) AND punch_id=CAST(@punch AS uuid)
+          '''),
+          parameters: {'company': company, 'punch': punch},
+        );
+        expect(
+          correctionRows.single[0],
+          2,
+        );
+
+        final periodEventCounts = <String, int>{};
+        for (final period in [originalPeriod, currentPeriod, proposedPeriod]) {
+          periodEventCounts[period] = (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.attendance_period_event
+              WHERE company_id=CAST(@company AS uuid) AND period_id=CAST(@period AS uuid)
+            '''),
+            parameters: {'company': company, 'period': period},
+          )).single[0] as int;
+          final auditCountBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@period AS uuid)
+                AND action='attendance.period_event'
+            '''),
+            parameters: {'company': company, 'period': period},
+          );
+          final closeOperation = operation();
+          final close = await call(
+            'POST',
+            '$attendancePath/periods/$period/events',
+            token: token,
+            body: {'event': 'closed', 'reason': 'Synthetic pending correction guard'},
+            headers: {'x-operation-id': closeOperation},
+          );
+          expect(close.status, 409);
+          expect(close.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(id!, closeOperation), 0);
+          final eventCountAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.attendance_period_event
+              WHERE company_id=CAST(@company AS uuid) AND period_id=CAST(@period AS uuid)
+            '''),
+            parameters: {'company': company, 'period': period},
+          );
+          expect(eventCountAfter.single[0], periodEventCounts[period]);
+          final auditCountAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@period AS uuid)
+                AND action='attendance.period_event'
+            '''),
+            parameters: {'company': company, 'period': period},
+          );
+          expect(auditCountAfter.single[0], auditCountBefore.single[0]);
+        }
+
+        final rejectionOp = operation();
+        final rejected = await correctionDecision(
+          pendingId,
+          'rejected',
+          op: rejectionOp,
+        );
+        expect(rejected.status, 200, reason: '${rejected.body}');
+        expect(rejected.body['correction']['status'], 'rejected');
+        final rejectionReplay = await correctionDecision(
+          pendingId,
+          'rejected',
+          op: rejectionOp,
+        );
+        expect(rejectionReplay.body, rejected.body);
+        expect(await operationReceiptCount(approverId!, rejectionOp), 1);
+        final decisionRows = await owner.execute(
+          Sql.named('''
+            SELECT decision FROM hr.attendance_correction_decision
+            WHERE company_id=CAST(@company AS uuid)
+              AND correction_id=CAST(@correction AS uuid)
+          '''),
+          parameters: {'company': company, 'correction': pendingId},
+        );
+        expect(decisionRows, hasLength(1));
+        expect(decisionRows.single[0], 'rejected');
+        expect(
+          (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@correction AS uuid)
+                AND action='attendance.correction_decided'
+            '''),
+            parameters: {'company': company, 'correction': pendingId},
+          )).single[0],
+          1,
+        );
+        final pendingCiphertext = await owner.execute(
+          Sql.named('''
+            SELECT reason_ciphertext FROM hr.attendance_correction
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@correction AS uuid)
+          '''),
+          parameters: {'company': company, 'correction': pendingId},
+        );
+        expect(
+          base64Encode(pendingCiphertext.single[0] as List<int>),
+          isNot(contains(pendingReason)),
+        );
+
+        final punchBefore = await owner.execute(
+          Sql.named('''
+            SELECT occurred_at,direction,payload_ciphertext
+            FROM hr.attendance_punch
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@punch AS uuid)
+          '''),
+          parameters: {'company': company, 'punch': punch},
+        );
+        final report = await call(
+          'GET',
+          '$attendancePath/punches?from=${day(0)}&to=${day(2)}&employee=$employee',
+          token: token,
+        );
+        expect(report.status, 200, reason: '${report.body}');
+        final effectiveEvent = (report.body['events'] as List)
+            .singleWhere((row) => row['id'] == punch);
+        expect(effectiveEvent['original_occurred_at'],
+            DateTime.parse(rawAt).toUtc().toIso8601String());
+        expect(effectiveEvent['original_direction'], 'in');
+        expect(effectiveEvent['occurred_at'],
+            DateTime.parse(currentAt).toUtc().toIso8601String());
+        final punchAfter = await owner.execute(
+          Sql.named('''
+            SELECT occurred_at,direction,payload_ciphertext
+            FROM hr.attendance_punch
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@punch AS uuid)
+          '''),
+          parameters: {'company': company, 'punch': punch},
+        );
+        expect(punchAfter.single[0], punchBefore.single[0]);
+        expect(punchAfter.single[1], punchBefore.single[1]);
+        expect(
+          base64Encode(punchAfter.single[2] as List<int>),
+          base64Encode(punchBefore.single[2] as List<int>),
+        );
+
+        for (final period in [originalPeriod, currentPeriod, proposedPeriod]) {
+          final closed = await periodEvent(period, 'closed');
+          expect(closed.status, 200, reason: '${closed.body}');
+        }
+        final closedRequestOp = operation();
+        final requestAuditBefore = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND action='attendance.correction_requested'
+          '''),
+          parameters: {'company': company, 'actor': id},
+        );
+        final closedRequest = await correctionRequest(
+          punch,
+          proposedAt,
+          op: closedRequestOp,
+          reason: 'Synthetic F23 closed-period request denial',
+        );
+        expect(closedRequest.status, 409);
+        expect(closedRequest.body, {'error': 'attendance_conflict'});
+        expect(await operationReceiptCount(id!, closedRequestOp), 0);
+        final requestAuditAfter = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND action='attendance.correction_requested'
+          '''),
+          parameters: {'company': company, 'actor': id},
+        );
+        expect(requestAuditAfter.single[0], requestAuditBefore.single[0]);
+        expect(
+          (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.attendance_correction
+              WHERE company_id=CAST(@company AS uuid) AND punch_id=CAST(@punch AS uuid)
+            '''),
+            parameters: {'company': company, 'punch': punch},
+          )).single[0],
+          2,
+        );
+
+        Future<void> directPendingDecisionMustBlock(
+          String targetPeriod,
+          String pendingAt,
+          int suffixValue,
+        ) async {
+          final latestPeriodState = await owner.execute(
+            Sql.named('''
+              SELECT event FROM hr.attendance_period_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND period_id=CAST(@period AS uuid)
+              ORDER BY sequence DESC LIMIT 1
+            '''),
+            parameters: {'company': company, 'period': targetPeriod},
+          );
+          expect(latestPeriodState.single[0], 'closed');
+          for (final otherPeriod in [
+            originalPeriod,
+            currentPeriod,
+            proposedPeriod,
+          ].where((period) => period != targetPeriod)) {
+            final otherState = await owner.execute(
+              Sql.named('''
+                SELECT event FROM hr.attendance_period_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND period_id=CAST(@period AS uuid)
+                ORDER BY sequence DESC LIMIT 1
+              '''),
+              parameters: {'company': company, 'period': otherPeriod},
+            );
+            expect(otherState.single[0], isNot('closed'));
+          }
+          final correctionId =
+              'f26$prefix-0000-4000-a000-${suffixValue.toString().padLeft(12, '0')}';
+          final encryptedReason = await cipher.encrypt(
+            {'reason': 'Synthetic F23 closed-period decision fixture'},
+            company: company,
+            employee: 'attendance-correction:$correctionId',
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.attendance_correction(
+                id,company_id,punch_id,proposed_at,proposed_direction,
+                reason_ciphertext,requested_by)
+              VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@punch AS uuid),
+                @at,'out',@reason,CAST(@actor AS uuid))
+            '''),
+            parameters: {
+              'id': correctionId,
+              'company': company,
+              'punch': punch,
+              'at': DateTime.parse(pendingAt).toUtc(),
+              'reason': encryptedReason,
+              'actor': id,
+            },
+          );
+          final decisionOp = operation();
+          final auditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@correction AS uuid)
+                AND action='attendance.correction_decided'
+            '''),
+            parameters: {'company': company, 'correction': correctionId},
+          );
+          final deniedDecision = await correctionDecision(
+            correctionId,
+            'approved',
+            op: decisionOp,
+          );
+          expect(deniedDecision.status, 409);
+          expect(deniedDecision.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(approverId!, decisionOp), 0);
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.attendance_correction_decision
+                WHERE company_id=CAST(@company AS uuid)
+                  AND correction_id=CAST(@correction AS uuid)
+              '''),
+              parameters: {'company': company, 'correction': correctionId},
+            )).single[0],
+            0,
+          );
+          final auditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@correction AS uuid)
+                AND action='attendance.correction_decided'
+            '''),
+            parameters: {'company': company, 'correction': correctionId},
+          );
+          expect(auditAfter.single[0], auditBefore.single[0]);
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_correction
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@correction AS uuid)
+            '''),
+            parameters: {'company': company, 'correction': correctionId},
+          );
+        }
+
+        expect((await periodEvent(currentPeriod, 'reopened')).status, 200);
+        expect((await periodEvent(proposedPeriod, 'reopened')).status, 200);
+        await directPendingDecisionMustBlock(originalPeriod, proposedAt, 1);
+        expect((await periodEvent(originalPeriod, 'reopened')).status, 200);
+        await approvePeriod(currentPeriod);
+        expect((await periodEvent(currentPeriod, 'closed')).status, 200);
+        await directPendingDecisionMustBlock(currentPeriod, proposedAt, 2);
+        expect((await periodEvent(currentPeriod, 'reopened')).status, 200);
+        await approvePeriod(proposedPeriod);
+        expect((await periodEvent(proposedPeriod, 'closed')).status, 200);
+        await directPendingDecisionMustBlock(proposedPeriod, proposedAt, 3);
+        expect((await periodEvent(proposedPeriod, 'reopened')).status, 200);
+
+        final raceRawPeriod = await createPeriod(3);
+        final raceTargetPeriod = await createPeriod(4);
+        final racePunch = await createPunch(3, 2);
+        await approvePeriod(raceRawPeriod);
+        await approvePeriod(raceTargetPeriod);
+        final requestRaceOp = operation();
+        final closeRaceOp = operation();
+        final raced = await Future.wait([
+          correctionRequest(
+            racePunch,
+            instant(4, '00:00:00'),
+            op: requestRaceOp,
+            reason: 'Synthetic F23 request-close race',
+          ),
+          call(
+            'POST',
+            '$attendancePath/periods/$raceTargetPeriod/events',
+            token: token,
+            body: {'event': 'closed', 'reason': 'Synthetic F23 request-close race'},
+            headers: {'x-operation-id': closeRaceOp},
+          ),
+        ]);
+        final requestRace = raced[0];
+        final closeRace = raced[1];
+        expect(
+          (requestRace.status == 201 && closeRace.status == 409) ||
+              (requestRace.status == 409 && closeRace.status == 200),
+          isTrue,
+          reason: 'request=${requestRace.body}; close=${closeRace.body}',
+        );
+        if (closeRace.status == 409) {
+          expect(closeRace.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(id!, closeRaceOp), 0);
+        }
+        if (requestRace.status == 201) {
+          final raceCorrection = requestRace.body['correction']['id'] as String;
+          final raceRejected = await correctionDecision(
+            raceCorrection,
+            'rejected',
+            op: operation(),
+          );
+          expect(raceRejected.status, 200);
+          expect((await periodEvent(raceTargetPeriod, 'closed')).status, 200);
+        } else {
+          expect(requestRace.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(id!, requestRaceOp), 0);
+        }
+
+        final decisionRawPeriod = await createPeriod(5);
+        final decisionTargetPeriod = await createPeriod(6);
+        final decisionPunch = await createPunch(5, 3);
+        await approvePeriod(decisionRawPeriod);
+        await approvePeriod(decisionTargetPeriod);
+        final decisionRaceRequest = await correctionRequest(
+          decisionPunch,
+          instant(6, '00:00:00'),
+          op: operation(),
+          reason: 'Synthetic F23 decision-close race',
+        );
+        expect(decisionRaceRequest.status, 201);
+        final decisionRaceId =
+            decisionRaceRequest.body['correction']['id'] as String;
+        final decisionRaceOp = operation();
+        final closeDecisionOp = operation();
+        final decisionRace = await Future.wait([
+          correctionDecision(
+            decisionRaceId,
+            'approved',
+            op: decisionRaceOp,
+          ),
+          call(
+            'POST',
+            '$attendancePath/periods/$decisionTargetPeriod/events',
+            token: token,
+            body: {'event': 'closed', 'reason': 'Synthetic F23 decision-close race'},
+            headers: {'x-operation-id': closeDecisionOp},
+          ),
+        ]);
+        final decisionRaceResult = decisionRace[0];
+        final closeDecisionResult = decisionRace[1];
+        expect(
+          (decisionRaceResult.status == 200 &&
+                  closeDecisionResult.status == 409) ||
+              (decisionRaceResult.status == 200 &&
+                  closeDecisionResult.status == 200) ||
+              (decisionRaceResult.status == 409 &&
+                  closeDecisionResult.status == 200),
+          isTrue,
+          reason:
+              'decision=${decisionRaceResult.body}; close=${closeDecisionResult.body}',
+        );
+        if (closeDecisionResult.status == 409) {
+          expect(closeDecisionResult.body, {'error': 'attendance_conflict'});
+          expect(await operationReceiptCount(id!, closeDecisionOp), 0);
+          final retryClose = await periodEvent(decisionTargetPeriod, 'closed');
+          expect(retryClose.status, 200, reason: '${retryClose.body}');
+        } else {
+          expect(closeDecisionResult.status, 200);
+          expect(await operationReceiptCount(id!, closeDecisionOp), 1);
+        }
+        final finalDecisionRacePeriodState = await owner.execute(
+          Sql.named('''
+            SELECT event FROM hr.attendance_period_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+            ORDER BY sequence DESC LIMIT 1
+          '''),
+          parameters: {
+            'company': company,
+            'period': decisionTargetPeriod,
+          },
+        );
+        expect(finalDecisionRacePeriodState.single[0], 'closed');
+        final raceDecisionRows = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.attendance_correction_decision
+            WHERE company_id=CAST(@company AS uuid)
+              AND correction_id=CAST(@correction AS uuid)
+          '''),
+          parameters: {'company': company, 'correction': decisionRaceId},
+        );
+        final raceDecisionAudit = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND resource_id=CAST(@correction AS uuid)
+              AND action='attendance.correction_decided'
+          '''),
+          parameters: {'company': company, 'correction': decisionRaceId},
+        );
+        if (decisionRaceResult.status == 200) {
+          expect(raceDecisionRows.single[0], 1);
+          expect(raceDecisionAudit.single[0], 1);
+          expect(await operationReceiptCount(approverId!, decisionRaceOp), 1);
+        } else {
+          expect(closeDecisionResult.status, 200);
+          expect(decisionRaceResult.body, {'error': 'attendance_conflict'});
+          expect(raceDecisionRows.single[0], 0);
+          expect(raceDecisionAudit.single[0], 0);
+          expect(await operationReceiptCount(approverId!, decisionRaceOp), 0);
+        }
+
+        final branchA = await call(
+          'POST',
+          '$companyPath/branches',
+          token: token,
+          body: {
+            'code': 'F23A${prefix.toUpperCase()}',
+            'name_ar': 'فرع F23 ألف',
+            'name_en': 'Synthetic F23 branch A',
+            'name_fr': 'Succursale F23 A',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchA.status, 201);
+        final branchAId = branchA.body['branch']['id'] as String;
+        extraBranchIds.add(branchAId);
+        final branchB = await call(
+          'POST',
+          '$companyPath/branches',
+          token: token,
+          body: {
+            'code': 'F23B${prefix.toUpperCase()}',
+            'name_ar': 'فرع F23 باء',
+            'name_en': 'Synthetic F23 branch B',
+            'name_fr': 'Succursale F23 B',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchB.status, 201);
+        final branchBId = branchB.body['branch']['id'] as String;
+        extraBranchIds.add(branchBId);
+        final branchEmployeeResponse = await call(
+          'POST',
+          '$companyPath/employees',
+          token: token,
+          body: {
+            'employee_no': 'F23B${prefix.toUpperCase()}',
+            'hire_date': '2020-01-01',
+            'branch_id': branchBId,
+            'personal': {'name_ar': 'موظف فرع اصطناعي'},
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchEmployeeResponse.status, 201);
+        final branchEmployee =
+            branchEmployeeResponse.body['employee']['id'] as String;
+        employeeIds.add(branchEmployee);
+        final branchPunchResponse = await call(
+          'POST',
+          '$attendancePath/punches',
+          token: token,
+          body: {
+            'employee_id': branchEmployee,
+            'occurred_at': instant(10, '09:00:00'),
+            'direction': 'in',
+            'reason': 'Synthetic F23 branch isolation punch',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchPunchResponse.status, 201);
+        final branchPunch = branchPunchResponse.body['event']['id'] as String;
+
+        final managerHash = (await owner.execute(
+          Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+          parameters: {'id': id},
+        )).single[0] as String;
+        final branchActorRow = await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.app_user(username,password_hash)
+            VALUES(@username,@hash) RETURNING id::text
+          '''),
+          parameters: {'username': 'f23_branch_$prefix', 'hash': managerHash},
+        );
+        final branchActor = branchActorRow.single[0] as String;
+        final branchRole = 'f23_scope_$prefix';
+        try {
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.membership(company_id,user_id)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+          '''),
+          parameters: {'company': company, 'actor': branchActor},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.company_role(company_id,role_code,title)
+            VALUES(CAST(@company AS uuid),@role,'Synthetic F23 branch role')
+          '''),
+          parameters: {'company': company, 'role': branchRole},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.role_permission(company_id,role_code,permission)
+            VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                  (CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+          '''),
+          parameters: {'company': company, 'role': branchRole},
+        );
+        await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.user_branch_role(
+              company_id,branch_id,user_id,role_code,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+              CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'branch': branchAId,
+            'actor': branchActor,
+            'role': branchRole,
+            'creator': id,
+          },
+        );
+          final branchLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': 'f23_branch_$prefix', 'password': secret},
+          );
+          expect(branchLogin.status, 201);
+          final branchToken = branchLogin.body['token'] as String;
+          final branchDeniedOp = operation();
+          final branchDenied = await correctionRequest(
+            branchPunch,
+            instant(10, '10:00:00'),
+            op: branchDeniedOp,
+            session: branchToken,
+            reason: 'Synthetic unauthorized branch correction',
+          );
+          expect(branchDenied.status, 403);
+          expect(branchDenied.body, {'error': 'forbidden'});
+          expect(await operationReceiptCount(branchActor, branchDeniedOp), 0);
+          final branchAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='attendance.correction_requested'
+            '''),
+            parameters: {'company': company, 'actor': branchActor},
+          );
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.attendance_correction
+                WHERE company_id=CAST(@company AS uuid)
+                  AND punch_id=CAST(@punch AS uuid)
+              '''),
+              parameters: {'company': company, 'punch': branchPunch},
+            )).single[0],
+            0,
+          );
+          final branchAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='attendance.correction_requested'
+            '''),
+            parameters: {'company': company, 'actor': branchActor},
+          );
+          expect(branchAuditAfter.single[0], branchAuditBefore.single[0]);
+          final otherCompany = (await owner.execute(
+            Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+          )).single[0] as String;
+          final crossCompanyOp = operation();
+          final crossCompanyAuditBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='attendance.correction_requested'
+            '''),
+            parameters: {'company': otherCompany, 'actor': id},
+          );
+          final crossCompanyRowsBefore = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.attendance_correction
+              WHERE company_id=CAST(@company AS uuid)
+                AND requested_by=CAST(@actor AS uuid)
+            '''),
+            parameters: {'company': otherCompany, 'actor': id},
+          );
+          final crossCompany = await call(
+            'POST',
+            '/v1/companies/$otherCompany/attendance/corrections',
+            token: token,
+            body: {
+              'punch_id': punch,
+              'proposed_at': proposedAt,
+              'proposed_direction': 'out',
+              'reason': 'Synthetic cross-company correction denial',
+            },
+            headers: {'x-operation-id': crossCompanyOp},
+          );
+          expect(crossCompany.status, 403);
+          expect(crossCompany.body, {'error': 'forbidden'});
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': otherCompany,
+                'actor': id,
+                'operation': crossCompanyOp,
+              },
+            )).single[0],
+            0,
+          );
+          final crossCompanyAuditAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='attendance.correction_requested'
+            '''),
+            parameters: {'company': otherCompany, 'actor': id},
+          );
+          expect(crossCompanyAuditAfter.single[0], crossCompanyAuditBefore.single[0]);
+          final crossCompanyRowsAfter = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.attendance_correction
+              WHERE company_id=CAST(@company AS uuid)
+                AND requested_by=CAST(@actor AS uuid)
+            '''),
+            parameters: {'company': otherCompany, 'actor': id},
+          );
+          expect(crossCompanyRowsAfter.single[0], crossCompanyRowsBefore.single[0]);
+        } finally {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.user_branch_role
+              WHERE company_id=CAST(@company AS uuid)
+                AND branch_id=CAST(@branch AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+            '''),
+            parameters: {'company': company, 'branch': branchAId, 'actor': branchActor},
+          );
+          for (final table in [
+            'operation_receipt',
+            'audit_event',
+            'session',
+            'user_branch_role_version',
+            'membership',
+          ]) {
+            await owner.execute(
+              Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+              parameters: {'actor': branchActor},
+            );
+          }
+          await owner.execute(
+            Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+            parameters: {'actor': branchActor},
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''),
+            parameters: {'company': company, 'role': branchRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.company_role
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''),
+            parameters: {'company': company, 'role': branchRole},
+          );
+        }
+      });
     },
   );
 }
