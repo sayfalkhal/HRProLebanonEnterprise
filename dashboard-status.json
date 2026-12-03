@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T11:13:18Z",
+  "updatedAt": "2026-12-03T11:17:15Z",
   "currentPhase": 3,
   "currentSubphase": "F38",
   "currentBatch": "batch/B009@8db07bbc6c6c2e2889427fddd00bbc6317d2e1b1; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F38 benefits catalog/enrollment backend #307; migration 102 reserved; API shapes confirmed; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "task": "F38 backend migration/data draft started in #307; verifying capability assignment strategy; tests NOT RUN",
+      "updatedAt": "2026-12-03T11:17:15Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F38 benefits desktop client/UI and widget-test sources #305; isolated branch active; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "task": "F38 desktop HostClient/dialog/directory path started; writing synthetic widget tests; NOT RUN",
+      "updatedAt": "2026-12-03T11:17:15Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F38 API regression sources and least-privilege runtime grants #306; tests NOT RUN; model OWNER-CONFIRMED / RUNTIME UNVERIFIED (#121)",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "task": "Drafting F38 synthetic API regression scenarios; runtime grants after W1 signatures; NOT RUN",
+      "updatedAt": "2026-12-03T11:17:15Z"
     }
   ],
   "items": [
@@ -2392,26 +2392,26 @@
     {
       "id": "P3-W1-F38-BACKEND",
       "status": "in_progress",
-      "name": "Implement F38 benefits catalog/enrollment backend; additive migration 102; API contract confirmation posted; tests NOT RUN",
+      "name": "F38 migration/data implementation in progress; verify assignable least-privilege capabilities; tests NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/307",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "updatedAt": "2026-12-03T11:17:15Z"
     },
     {
       "id": "P3-W2-F38-DESKTOP",
       "status": "in_progress",
-      "name": "Implement F38 benefits desktop client/UI/localization and widget-test sources; NOT RUN",
+      "name": "F38 HostClient/dialog/directory UI implementation and widget-test sources in progress; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/305",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "updatedAt": "2026-12-03T11:17:15Z"
     },
     {
       "id": "P3-W3-F38-API-TEST-SOURCES",
       "status": "in_progress",
-      "name": "Write F38 backend API regression sources and add scoped runtime grants after W1 signature confirmation; NOT RUN",
+      "name": "Draft synthetic F38 API regression sources from approved contract; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "updatedAt": "2026-12-03T11:17:15Z"
     },
     {
       "id": "P3-W1-F39-SETTLEMENT-PROOF",
@@ -2432,10 +2432,10 @@
     {
       "id": "P3-W3-F38-RUNTIME-GRANTS",
       "status": "in_progress",
-      "name": "Add least-privilege runtime grants for F38 schema/API after W1 confirms signatures; no checks",
+      "name": "Runtime grant work awaits W1 migration/API signatures; W3 owns grant file only",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/306",
-      "updatedAt": "2026-12-03T11:13:18Z"
+      "updatedAt": "2026-12-03T11:17:15Z"
     }
   ],
   "blockers": [
@@ -3433,6 +3433,10 @@
     {
       "at": "2026-12-03T11:13:18Z",
       "message": "W1 finalized the F38 request/response and transition contract on #307; manager narrowed status transitions to pending→active and active→ended. W3 owns only API tests plus deploy/host/grant-runtime-role.sql for least-privilege runtime grants after W1 signatures stabilize. W2 was directed to its assigned isolated branch. No tests run."
+    },
+    {
+      "at": "2026-12-03T11:17:15Z",
+      "message": "W1 reports migration/data draft underway; M asked for separately assignable least-privilege benefit capabilities. W2 reports HostClient, dialog and employee-directory work started in isolated branch; test sources next. W3 is drafting API regression cases and waits only for final migration grants before editing the grant file. No checks/tests."
     }
   ]
 }
