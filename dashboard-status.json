@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:34:23Z",
+  "updatedAt": "2026-12-03T07:36:29Z",
   "currentPhase": 3,
   "currentSubphase": "Phase 3 F23 cross-period backend implementation #159; F24 schedule history/UI follow-ups; F25 desktop inventory",
   "currentBatch": "batch/B008@d216e5dc4d146d91c856ee67205e7c8b3ed06815; development@253072a491b691f36a420a7404174dd818388f73",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "F24 read-only schedule widget tests #155 and schedule history API test source #157; NOT RUN",
-      "updatedAt": "2026-12-03T07:34:23Z"
+      "task": "F24 read-only editor widget-test source drafted in #155; syncing to B008@d216e5d and static review only; NOT RUN",
+      "updatedAt": "2026-12-03T07:36:29Z"
     }
   ],
   "items": [
@@ -1302,7 +1302,7 @@
     {
       "id": "P3-W3-F24-READONLY-EDITOR-TESTS",
       "status": "in_progress",
-      "name": "Write synthetic widget regression for read-only schedule editor affordances; NOT RUN",
+      "name": "Synthetic widget-test source drafted for read-only schedule editor; syncing to PR #158 keys; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/155"
     },
@@ -2014,6 +2014,10 @@
     {
       "at": "2026-12-03T07:34:23Z",
       "message": "Owner decisions #144 and #148 arrived and were applied: F23 cross-period corrections remain allowed in open periods while blocking close of original/current-effective/proposed periods under lockAttendanceCompany; T01 uses only interactive local Windows administrator, no remote/unattended operation, with fresh identity verification to be concretized before implementation. W1 assigned F23 backend #159 and later F24 history #156/T01 contract #161. W3 F23 test task #160 is queued until #157 releases the shared API integration test file. PR #158 F24 read-only editor affordances statically reviewed and merged to B008@d216e5d; W2 starts independent F25 inventory #162. No tests/checks. Code readiness 9/66, acceptance 0/66; test gate locked."
+    },
+    {
+      "at": "2026-12-03T07:36:29Z",
+      "message": "W3 reports the F24 read-only editor widget-test source is drafted on an isolated branch. It covers disabled editor affordances and zero write submissions with synthetic GET data; W3 is syncing to latest B008@d216e5d and reviewing only source. No tests/checks/setup."
     }
   ]
 }
