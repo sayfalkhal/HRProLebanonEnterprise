@@ -605,7 +605,8 @@ class _EmployeeWorkScheduleDialogState
                 'En vigueur le · AAAA-MM-JJ',
               ),
         suffixIcon: IconButton(
-          onPressed: _saving ? null : _pickDate,
+          key: const ValueKey('work-schedule-effective-date-picker'),
+          onPressed: !widget.canManage || _saving ? null : _pickDate,
           icon: const Icon(Icons.calendar_month),
         ),
       ),
@@ -1023,7 +1024,7 @@ class _EmployeeWorkScheduleDialogState
           key: ValueKey('work-schedule-day-$day'),
           label: Text(_dayLabel(day)),
           selected: _weekdays.contains(day),
-          onSelected: _saving || _reviewing
+          onSelected: !widget.canManage || _saving || _reviewing
               ? null
               : (selected) => setState(() {
                   if (selected) {
@@ -1062,7 +1063,7 @@ class _EmployeeWorkScheduleDialogState
                   'Remove period',
                   'Supprimer la période',
                 ),
-                onPressed: _saving || _reviewing
+                onPressed: !widget.canManage || _saving || _reviewing
                     ? null
                     : () => _removeSegment(index),
                 icon: const Icon(Icons.remove_circle_outline),
@@ -1109,7 +1110,7 @@ class _EmployeeWorkScheduleDialogState
             key: const ValueKey('work-schedule-segment-overnight'),
             contentPadding: EdgeInsets.zero,
             value: _segments[index].endsNextDay,
-            onChanged: _saving || _reviewing
+            onChanged: !widget.canManage || _saving || _reviewing
                 ? null
                 : (value) => setState(
                     () => _segments[index].endsNextDay = value ?? false,
@@ -1128,7 +1129,11 @@ class _EmployeeWorkScheduleDialogState
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(
           key: const ValueKey('work-schedule-add-segment'),
-          onPressed: _saving || _reviewing || _segments.length >= 8
+          onPressed:
+              !widget.canManage ||
+                  _saving ||
+                  _reviewing ||
+                  _segments.length >= 8
               ? null
               : _addSegment,
           icon: const Icon(Icons.add),
@@ -1180,7 +1185,7 @@ class _EmployeeWorkScheduleDialogState
                   'Remove week',
                   'Supprimer la semaine',
                 ),
-                onPressed: _saving || _reviewing
+                onPressed: !widget.canManage || _saving || _reviewing
                     ? null
                     : () => _removeRotationWeek(index),
                 icon: const Icon(Icons.remove_circle_outline),
@@ -1226,7 +1231,7 @@ class _EmployeeWorkScheduleDialogState
           key: ValueKey('work-schedule-rotation-overnight-$index'),
           contentPadding: EdgeInsets.zero,
           value: _rotationWeeks[index].endsNextDay,
-          onChanged: _saving || _reviewing
+          onChanged: !widget.canManage || _saving || _reviewing
               ? null
               : (value) => setState(
                   () => _rotationWeeks[index].endsNextDay = value ?? false,
@@ -1245,7 +1250,11 @@ class _EmployeeWorkScheduleDialogState
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(
           key: const ValueKey('work-schedule-add-rotation'),
-          onPressed: _saving || _reviewing || _rotationWeeks.length >= 8
+          onPressed:
+              !widget.canManage ||
+                  _saving ||
+                  _reviewing ||
+                  _rotationWeeks.length >= 8
               ? null
               : _addRotationWeek,
           icon: const Icon(Icons.add),
@@ -1296,7 +1305,7 @@ class _EmployeeWorkScheduleDialogState
                 'Remove break',
                 'Supprimer la pause',
               ),
-              onPressed: _saving || _reviewing
+              onPressed: !widget.canManage || _saving || _reviewing
                   ? null
                   : () => _removeScheduledBreak(index),
               icon: const Icon(Icons.remove_circle_outline),
@@ -1345,7 +1354,11 @@ class _EmployeeWorkScheduleDialogState
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(
           key: const ValueKey('work-schedule-add-break'),
-          onPressed: _saving || _reviewing || _breaks.length >= 8
+          onPressed:
+              !widget.canManage ||
+                  _saving ||
+                  _reviewing ||
+                  _breaks.length >= 8
               ? null
               : _addScheduledBreak,
           icon: const Icon(Icons.add),
@@ -1683,7 +1696,7 @@ class _EmployeeWorkScheduleDialogState
                                 child: Text(_typeLabel(type)),
                               ),
                         ],
-                        onChanged: _saving
+                        onChanged: !widget.canManage || _saving
                             ? null
                             : (value) => setState(() {
                                 final next = value ?? 'fixed';
@@ -1754,7 +1767,8 @@ class _EmployeeWorkScheduleDialogState
                                     ),
                                   ),
                               ],
-                              onChanged: _saving || _reviewing
+                              onChanged:
+                                  !widget.canManage || _saving || _reviewing
                                   ? null
                                   : (value) => setState(
                                       () =>
@@ -1784,7 +1798,8 @@ class _EmployeeWorkScheduleDialogState
                                     child: Text(_roundingModeLabel(mode)),
                                   ),
                               ],
-                              onChanged: _saving || _reviewing
+                              onChanged:
+                                  !widget.canManage || _saving || _reviewing
                                   ? null
                                   : (value) => setState(
                                       () => _roundingMode = value ?? 'nearest',
@@ -1958,9 +1973,10 @@ class _EmployeeWorkScheduleDialogState
                           ],
                         ),
                         CheckboxListTile(
+                          key: const ValueKey('work-schedule-overnight'),
                           contentPadding: EdgeInsets.zero,
                           value: _endsNextDay,
-                          onChanged: _saving || _flexible
+                          onChanged: !widget.canManage || _saving || _flexible
                               ? null
                               : (value) => setState(
                                   () => _endsNextDay = value ?? false,
@@ -1993,7 +2009,7 @@ class _EmployeeWorkScheduleDialogState
                               child: Text(_breakPolicyLabel(policy)),
                             ),
                         ],
-                        onChanged: _saving || _reviewing
+                        onChanged: !widget.canManage || _saving || _reviewing
                             ? null
                             : (value) => setState(
                                 () => _breakPolicy = value ?? 'unpaid',
@@ -2070,7 +2086,7 @@ class _EmployeeWorkScheduleDialogState
           child: Text(_scheduleText(context, 'رجوع', 'Back', 'Retour')),
         ),
         FilledButton(
-          onPressed: _saving ? null : _save,
+          onPressed: !widget.canManage || _saving ? null : _save,
           child: _saving
               ? const SizedBox(
                   width: 18,
