@@ -21502,6 +21502,3240 @@ void main() {
           },
         );
       });
+      test(
+        'F06 branch scoped lifecycle, private writes, replay, and history stay isolated',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final managerToken = login.body['token'] as String;
+          final company = firstId!;
+          final employeesPath = '/v1/companies/$company/employees';
+          final prefix = randomBytes(8)
+              .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+              .join()
+              .toUpperCase();
+          final operationPrefix = prefix.substring(0, 8).toLowerCase();
+          var operationIndex = 0;
+          var employeeIndex = 0;
+          String operationId() =>
+              '$operationPrefix-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
+          final readerRole = 'f06_reader_$prefix'.toLowerCase();
+          final managerRole = 'f06_manager_$prefix'.toLowerCase();
+          String? branchActorId;
+          String? branchToken;
+          var companySensitiveRemoved = false;
+          var branchSensitiveRemoved = false;
+
+          Future<String> createBranch(String code, String name) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'فرع اختبار النطاق',@name,@name)
+                RETURNING id::text
+              '''),
+              parameters: {'company': company, 'code': code, 'name': name},
+            );
+            final branch = rows.single.first as String;
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          Future<Map<String, dynamic>> createEmployee({
+            required String label,
+            String? branch,
+          }) async {
+            final employeeNo =
+                'F06${label.toUpperCase()}${(employeeIndex++).toString().padLeft(2, '0')}$prefix';
+            final personal = {
+              'name_ar': 'موظف F06 اصطناعي $label',
+              'name_en': 'Synthetic F06 $label',
+              'identity_number': 'F06-ID-$label-$prefix',
+              'phone': '+961 70 00${employeeIndex.toString().padLeft(4, '0')}',
+            };
+            final response = await call(
+              'POST',
+              employeesPath,
+              token: managerToken,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2028-01-01',
+                'branch_id': branch,
+                'personal': personal,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final record = Map<String, dynamic>.from(response.body['employee']);
+            employeeIds.add(record['id'] as String);
+            return record;
+          }
+
+          Future<List<dynamic>> employeeSnapshot(String employee) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT e.employee_no,e.status,e.branch_id::text,
+                  e.organization_unit_id::text,e.version,e.archived_at IS NOT NULL,
+                  (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                   FROM hr.employee_private p
+                   WHERE p.company_id=e.company_id AND p.employee_id=e.id),
+                  (SELECT count(*)::int FROM hr.employee_history h
+                   WHERE h.company_id=e.company_id AND h.employee_id=e.id),
+                  (SELECT count(*)::int FROM hr.audit_event a
+                   WHERE a.company_id=e.company_id AND a.resource_id=e.id),
+                  e.company_id::text,e.hire_date::text,e.updated_at::text
+                FROM hr.employee e
+                WHERE e.company_id=CAST(@company AS uuid)
+                  AND e.id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return rows.single.toList();
+          }
+
+          Future<int> employeeNoCount(String employeeNo) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+              '''),
+              parameters: {'company': company, 'employee_no': employeeNo},
+            );
+            return rows.single.first as int;
+          }
+
+          Future<int> auditActionCount(String actor, String action) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid) AND action=@action
+              '''),
+              parameters: {
+                'company': company,
+                'actor': actor,
+                'action': action,
+              },
+            );
+            return rows.single.first as int;
+          }
+
+          Future<List<List<dynamic>>> receiptSnapshot(
+            String actor,
+            String operation, {
+            String? receiptCompany,
+          }) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT encode(request_digest,'hex'),response::text,
+                  scope_branch_ids::text,scope_permissions::text
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': receiptCompany ?? company,
+                'actor': actor,
+                'operation': operation,
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<List<List<dynamic>>> eventCounts(
+            String employee,
+            String action,
+          ) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.employee_history
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid) AND action=@history_action),
+                  (SELECT count(*)::int FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND resource_id=CAST(@employee AS uuid) AND action=@audit_action)
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employee,
+                'history_action': action,
+                'audit_action': 'employee.$action',
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+
+          try {
+            final branchA = await createBranch('F06A$prefix', 'F06 scope A');
+            final branchB = await createBranch('F06B$prefix', 'F06 scope B');
+            final employeeA = await createEmployee(label: 'A', branch: branchA);
+            final employeeBUpdate = await createEmployee(
+              label: 'BU',
+              branch: branchB,
+            );
+            final employeeBStatus = await createEmployee(
+              label: 'BS',
+              branch: branchB,
+            );
+            final employeeBArchive = await createEmployee(
+              label: 'BA',
+              branch: branchB,
+            );
+            final employeeNull = await createEmployee(label: 'NULL');
+
+            final hash = (await owner.execute(
+              Sql.named(
+                'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+              ),
+              parameters: {'id': id},
+            )).single.first as String;
+            final actorRow = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': 'f06_actor_${prefix.toLowerCase()}',
+                'hash': hash,
+              },
+            );
+            branchActorId = actorRow.single.first as String;
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActorId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@reader,'F06 scoped reader'),
+                    (CAST(@company AS uuid),@manager,'F06 scoped manager')
+                '''),
+                parameters: {
+                  'company': company,
+                  'reader': readerRole,
+                  'manager': managerRole,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@reader,'employee.read'),
+                    (CAST(@company AS uuid),@reader,'branch.read'),
+                    (CAST(@company AS uuid),@manager,'employee.read'),
+                    (CAST(@company AS uuid),@manager,'employee.manage'),
+                    (CAST(@company AS uuid),@manager,'employee.read_sensitive'),
+                    (CAST(@company AS uuid),@manager,'branch.read')
+                '''),
+                parameters: {
+                  'company': company,
+                  'reader': readerRole,
+                  'manager': managerRole,
+                },
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch_a AS uuid),
+                    CAST(@actor AS uuid),@reader,CAST(@creator AS uuid)),
+                    (CAST(@company AS uuid),CAST(@branch_b AS uuid),
+                    CAST(@actor AS uuid),@manager,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch_a': branchA,
+                  'branch_b': branchB,
+                  'actor': branchActorId,
+                  'reader': readerRole,
+                  'manager': managerRole,
+                  'creator': id,
+                },
+              );
+            });
+            final actorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'f06_actor_${prefix.toLowerCase()}',
+                'password': secret,
+              },
+            );
+            expect(actorLogin.status, 201, reason: '${actorLogin.body}');
+            branchToken = actorLogin.body['token'] as String;
+            final actor = branchActorId!;
+
+            // A read-only branch grant cannot create/update employees there,
+            // and a branch-only actor cannot write company-only employees.
+            final branchACreateOperation = operationId();
+            final branchACreateAuditBefore =
+                await auditActionCount(branchActorId!, 'employee.created');
+            final deniedBranchACreate = await call(
+              'POST',
+              employeesPath,
+              token: branchToken,
+              body: {
+                'employee_no': 'F06DENYA$prefix',
+                'hire_date': '2028-01-01',
+                'branch_id': branchA,
+                'personal': {'name_ar': 'مرفوض اصطناعي', 'name_en': 'Denied A'},
+              },
+              headers: {'x-operation-id': branchACreateOperation},
+            );
+            expect(deniedBranchACreate.status, 403);
+            expect(deniedBranchACreate.body, {'error': 'forbidden'});
+            expect(await employeeNoCount('F06DENYA$prefix'), 0);
+            expect(
+              await auditActionCount(branchActorId!, 'employee.created'),
+              branchACreateAuditBefore,
+            );
+            final employeeAUpdateBody = {
+              'employee_no': employeeA['employee_no'],
+              'hire_date': employeeA['hire_date'],
+              'source_branch_id': branchA,
+              'branch_id': branchA,
+              'organization_unit_id': null,
+              'personal': {
+                'name_ar': 'موظف A محدث',
+                'name_en': 'Denied branch A update',
+              },
+            };
+            final branchAUpdateOperation = operationId();
+            final employeeABefore = await employeeSnapshot(employeeA['id'] as String);
+            final deniedBranchAUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeA['id']}',
+              token: branchToken,
+              body: employeeAUpdateBody,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': branchAUpdateOperation,
+              },
+            );
+            expect(deniedBranchAUpdate.status, 403);
+            expect(deniedBranchAUpdate.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(employeeA['id'] as String), employeeABefore);
+
+            final nullCreateOperation = operationId();
+            final nullCreateAuditBefore =
+                await auditActionCount(branchActorId!, 'employee.created');
+            final deniedNullCreate = await call(
+              'POST',
+              employeesPath,
+              token: branchToken,
+              body: {
+                'employee_no': 'F06DENYN$prefix',
+                'hire_date': '2028-01-01',
+                'branch_id': null,
+                'personal': {'name_ar': 'مرفوض بلا فرع', 'name_en': 'Denied null'},
+              },
+              headers: {'x-operation-id': nullCreateOperation},
+            );
+            expect(deniedNullCreate.status, 403);
+            expect(deniedNullCreate.body, {'error': 'forbidden'});
+            expect(await employeeNoCount('F06DENYN$prefix'), 0);
+            expect(
+              await auditActionCount(branchActorId!, 'employee.created'),
+              nullCreateAuditBefore,
+            );
+            final nullEmployeeBefore =
+                await employeeSnapshot(employeeNull['id'] as String);
+            final nullUpdateOperation = operationId();
+            final deniedNullUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeNull['id']}',
+              token: branchToken,
+              body: {
+                'employee_no': employeeNull['employee_no'],
+                'hire_date': employeeNull['hire_date'],
+                'source_branch_id': null,
+                'branch_id': null,
+                'organization_unit_id': null,
+                'personal': {'name_ar': 'مرفوض بلا فرع', 'name_en': 'Denied null'},
+              },
+              headers: {
+                'if-match': '1',
+                'x-operation-id': nullUpdateOperation,
+              },
+            );
+            expect(deniedNullUpdate.status, 403);
+            expect(deniedNullUpdate.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(employeeNull['id'] as String), nullEmployeeBefore);
+            for (final operation in [
+              branchACreateOperation,
+              branchAUpdateOperation,
+              nullCreateOperation,
+              nullUpdateOperation,
+            ]) {
+              expect(await receiptSnapshot(actor, operation), isEmpty);
+            }
+
+            // An authorized branch-B private update commits once. Exact replay
+            // is stable; changing input under its operation ID conflicts.
+            final updateOperation = operationId();
+            final updateBody = {
+              'employee_no': employeeBUpdate['employee_no'],
+              'hire_date': employeeBUpdate['hire_date'],
+              'source_branch_id': branchB,
+              'branch_id': branchB,
+              'organization_unit_id': null,
+              'personal': {
+                'name_ar': 'اسم خاص اصطناعي F06',
+                'name_en': 'F06 private value $prefix',
+                'identity_number': 'F06-SECRET-$prefix',
+                'phone': '+961 70 000099',
+              },
+            };
+            final updateBefore =
+                await employeeSnapshot(employeeBUpdate['id'] as String);
+            final updateResponse = await call(
+              'PUT',
+              '$employeesPath/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: updateBody,
+              headers: {'if-match': '1', 'x-operation-id': updateOperation},
+            );
+            expect(updateResponse.status, 200,
+                reason: '${updateResponse.body}');
+            expect(updateResponse.body['employee']['version'], 2);
+            expect(jsonEncode(updateResponse.body), isNot(contains('F06-SECRET-$prefix')));
+            final updateAfter =
+                await employeeSnapshot(employeeBUpdate['id'] as String);
+            expect(updateAfter[4], 2);
+            expect(updateAfter[6], isNot(updateBefore[6]));
+            expect(updateAfter[9], updateBefore[9]);
+            expect(updateAfter[10], updateBefore[10]);
+            expect(updateAfter[7], updateBefore[7] + 1);
+            expect(await eventCounts(employeeBUpdate['id'] as String, 'updated'), [
+              [1, 1],
+            ]);
+            final updateReceipt = await receiptSnapshot(actor, updateOperation);
+            expect(updateReceipt, hasLength(1));
+            expect(updateReceipt.single[2], '{$branchB}');
+            expect(
+              updateReceipt.single[3],
+              "{employee.manage,employee.read_sensitive}",
+            );
+            final updateReplay = await call(
+              'PUT',
+              '$employeesPath/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: updateBody,
+              headers: {'if-match': '1', 'x-operation-id': updateOperation},
+            );
+            expect(updateReplay.status, 200);
+            expect(updateReplay.body, updateResponse.body);
+            expect(await employeeSnapshot(employeeBUpdate['id'] as String), updateAfter);
+            expect(await receiptSnapshot(actor, updateOperation), updateReceipt);
+            final changedUpdateReplay = await call(
+              'PUT',
+              '$employeesPath/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: {
+                ...updateBody,
+                'personal': {
+                  ...updateBody['personal'] as Map<String, dynamic>,
+                  'phone': '+961 70 000098',
+                },
+              },
+              headers: {'if-match': '1', 'x-operation-id': updateOperation},
+            );
+            expect(changedUpdateReplay.status, 409);
+            expect(await employeeSnapshot(employeeBUpdate['id'] as String), updateAfter);
+            expect(await receiptSnapshot(actor, updateOperation), updateReceipt);
+
+            final staleUpdateOperation = operationId();
+            final staleUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: updateBody,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': staleUpdateOperation,
+              },
+            );
+            expect(staleUpdate.status, 409);
+            expect(await employeeSnapshot(employeeBUpdate['id'] as String), updateAfter);
+            expect(await receiptSnapshot(actor, staleUpdateOperation), isEmpty);
+
+            // History exposes event metadata, never the private profile values.
+            final visibleHistory = await call(
+              'GET',
+              '$employeesPath/${employeeBUpdate['id']}/history',
+              token: branchToken,
+            );
+            expect(visibleHistory.status, 200);
+            final historyRows = visibleHistory.body['history'] as List;
+            expect(historyRows, hasLength(2));
+            const historyKeys = {
+              'id',
+              'employee_id',
+              'action',
+              'version',
+              'changed_fields',
+              'occurred_at',
+            };
+            for (final row in historyRows.cast<Map<String, dynamic>>()) {
+              expect(row.keys.toSet(), historyKeys);
+            }
+            final historyJson = jsonEncode(visibleHistory.body);
+            expect(historyJson, isNot(contains('F06 private value $prefix')));
+            expect(historyJson, isNot(contains('F06-SECRET-$prefix')));
+            expect(historyJson, isNot(contains('phone": "+961')));
+
+            // A read-only branch-A grant cannot change status/archive; stale,
+            // missing-source, and wrong-source status attempts are write-free.
+            final employeeABeforeStatus =
+                await employeeSnapshot(employeeA['id'] as String);
+            final readOnlyStatusOperation = operationId();
+            final readOnlyStatus = await call(
+              'PATCH',
+              '$employeesPath/${employeeA['id']}/status',
+              token: branchToken,
+              body: {'status': 'suspended', 'source_branch_id': branchA},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': readOnlyStatusOperation,
+              },
+            );
+            expect(readOnlyStatus.status, 403);
+            expect(readOnlyStatus.body, {'error': 'forbidden'});
+            final readOnlyArchiveOperation = operationId();
+            final readOnlyArchive = await call(
+              'DELETE',
+              '$employeesPath/${employeeA['id']}',
+              token: branchToken,
+              body: {'source_branch_id': branchA},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': readOnlyArchiveOperation,
+              },
+            );
+            expect(readOnlyArchive.status, 403);
+            expect(readOnlyArchive.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(employeeA['id'] as String), employeeABeforeStatus);
+            expect(await receiptSnapshot(actor, readOnlyStatusOperation), isEmpty);
+            expect(await receiptSnapshot(actor, readOnlyArchiveOperation), isEmpty);
+
+            final statusOperation = operationId();
+            final statusBody = {
+              'status': 'suspended',
+              'source_branch_id': branchB,
+            };
+            final statusBefore =
+                await employeeSnapshot(employeeBStatus['id'] as String);
+            final statusResponse = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: statusBody,
+              headers: {'if-match': '1', 'x-operation-id': statusOperation},
+            );
+            expect(statusResponse.status, 200,
+                reason: '${statusResponse.body}');
+            expect(statusResponse.body['employee']['version'], 2);
+            expect(statusResponse.body['employee']['status'], 'suspended');
+            final statusAfter =
+                await employeeSnapshot(employeeBStatus['id'] as String);
+            expect(statusAfter[1], 'suspended');
+            expect(statusAfter[4], 2);
+            expect(statusAfter[0], statusBefore[0]);
+            expect(statusAfter[2], statusBefore[2]);
+            expect(statusAfter[3], statusBefore[3]);
+            expect(statusAfter[6], statusBefore[6]);
+            expect(statusAfter[9], statusBefore[9]);
+            expect(statusAfter[10], statusBefore[10]);
+            expect(await eventCounts(employeeBStatus['id'] as String, 'suspended'), [
+              [1, 1],
+            ]);
+            final statusReceipt = await receiptSnapshot(actor, statusOperation);
+            expect(statusReceipt, hasLength(1));
+            expect(statusReceipt.single[2], '{$branchB}');
+            final statusReplay = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: statusBody,
+              headers: {'if-match': '1', 'x-operation-id': statusOperation},
+            );
+            expect(statusReplay.status, 200);
+            expect(statusReplay.body, statusResponse.body);
+            expect(await employeeSnapshot(employeeBStatus['id'] as String), statusAfter);
+            expect(await receiptSnapshot(actor, statusOperation), statusReceipt);
+            final changedStatusReplay = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: {'status': 'terminated', 'source_branch_id': branchB},
+              headers: {'if-match': '1', 'x-operation-id': statusOperation},
+            );
+            expect(changedStatusReplay.status, 409);
+            expect(await employeeSnapshot(employeeBStatus['id'] as String), statusAfter);
+            expect(await receiptSnapshot(actor, statusOperation), statusReceipt);
+
+            final staleStatusOperation = operationId();
+            final staleStatus = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: {'status': 'active', 'source_branch_id': branchB},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': staleStatusOperation,
+              },
+            );
+            expect(staleStatus.status, 409);
+            final wrongSourceOperation = operationId();
+            final wrongSourceStatus = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: {'status': 'active', 'source_branch_id': branchA},
+              headers: {
+                'if-match': '2',
+                'x-operation-id': wrongSourceOperation,
+              },
+            );
+            expect(wrongSourceStatus.status, 403);
+            final missingSourceOperation = operationId();
+            final missingSourceStatus = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: {'status': 'active'},
+              headers: {
+                'if-match': '2',
+                'x-operation-id': missingSourceOperation,
+              },
+            );
+            expect(missingSourceStatus.status, 403);
+            expect(await employeeSnapshot(employeeBStatus['id'] as String), statusAfter);
+            for (final operation in [
+              staleStatusOperation,
+              wrongSourceOperation,
+              missingSourceOperation,
+            ]) {
+              expect(await receiptSnapshot(actor, operation), isEmpty);
+            }
+
+            // Archive supports the same source-branch authorization and does
+            // not add duplicate history or audit when its receipt is replayed.
+            final archiveOperation = operationId();
+            final archiveBody = {'source_branch_id': branchB};
+            final archiveBefore =
+                await employeeSnapshot(employeeBArchive['id'] as String);
+            final wrongArchiveSourceOperation = operationId();
+            final wrongArchiveSource = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: {'source_branch_id': branchA},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': wrongArchiveSourceOperation,
+              },
+            );
+            expect(wrongArchiveSource.status, 403);
+            expect(wrongArchiveSource.body, {'error': 'forbidden'});
+            final missingArchiveSourceOperation = operationId();
+            final missingArchiveSource = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: const {},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': missingArchiveSourceOperation,
+              },
+            );
+            expect(missingArchiveSource.status, 403);
+            expect(missingArchiveSource.body, {'error': 'forbidden'});
+            expect(
+              await employeeSnapshot(employeeBArchive['id'] as String),
+              archiveBefore,
+            );
+            expect(await receiptSnapshot(actor, wrongArchiveSourceOperation), isEmpty);
+            expect(await receiptSnapshot(actor, missingArchiveSourceOperation), isEmpty);
+            final archiveResponse = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: archiveBody,
+              headers: {'if-match': '1', 'x-operation-id': archiveOperation},
+            );
+            expect(archiveResponse.status, 204);
+            final archiveAfter =
+                await employeeSnapshot(employeeBArchive['id'] as String);
+            expect(archiveAfter[4], 2);
+            expect(archiveAfter[5], isTrue);
+            expect(await eventCounts(employeeBArchive['id'] as String, 'archived'), [
+              [1, 1],
+            ]);
+            final archiveReceipt = await receiptSnapshot(actor, archiveOperation);
+            expect(archiveReceipt, hasLength(1));
+            expect(archiveReceipt.single[2], '{$branchB}');
+            final archiveReplay = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: archiveBody,
+              headers: {'if-match': '1', 'x-operation-id': archiveOperation},
+            );
+            expect(archiveReplay.status, 204);
+            expect(await employeeSnapshot(employeeBArchive['id'] as String), archiveAfter);
+            expect(await receiptSnapshot(actor, archiveOperation), archiveReceipt);
+            final staleArchiveOperation = operationId();
+            final staleArchive = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: archiveBody,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': staleArchiveOperation,
+              },
+            );
+            expect(staleArchive.status, 409);
+            expect(await receiptSnapshot(actor, staleArchiveOperation), isEmpty);
+            expect(await employeeSnapshot(employeeBArchive['id'] as String), archiveAfter);
+
+            // Individual write routes do not reveal cross-company or
+            // out-of-branch employee existence, and write denials are inert.
+            final wrongCompanyUpdateOperation = operationId();
+            final wrongCompanyUpdate = await call(
+              'PUT',
+              '/v1/companies/$otherCompany/employees/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: updateBody,
+              headers: {
+                'if-match': '2',
+                'x-operation-id': wrongCompanyUpdateOperation,
+              },
+            );
+            expect(wrongCompanyUpdate.status, 403);
+            expect(wrongCompanyUpdate.body, {'error': 'forbidden'});
+            final wrongCompanyStatusOperation = operationId();
+            final wrongCompanyStatus = await call(
+              'PATCH',
+              '/v1/companies/$otherCompany/employees/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: {'status': 'active', 'source_branch_id': branchB},
+              headers: {
+                'if-match': '2',
+                'x-operation-id': wrongCompanyStatusOperation,
+              },
+            );
+            expect(wrongCompanyStatus.status, 403);
+            expect(wrongCompanyStatus.body, {'error': 'forbidden'});
+            final wrongCompanyArchiveOperation = operationId();
+            final wrongCompanyArchive = await call(
+              'DELETE',
+              '/v1/companies/$otherCompany/employees/${employeeBArchive['id']}',
+              token: branchToken,
+              body: archiveBody,
+              headers: {
+                'if-match': '2',
+                'x-operation-id': wrongCompanyArchiveOperation,
+              },
+            );
+            expect(wrongCompanyArchive.status, 403);
+            expect(wrongCompanyArchive.body, {'error': 'forbidden'});
+            expect(
+              await employeeSnapshot(employeeBUpdate['id'] as String),
+              updateAfter,
+            );
+            expect(
+              await employeeSnapshot(employeeBStatus['id'] as String),
+              statusAfter,
+            );
+            expect(
+              await employeeSnapshot(employeeBArchive['id'] as String),
+              archiveAfter,
+            );
+            for (final operation in [
+              wrongCompanyUpdateOperation,
+              wrongCompanyStatusOperation,
+              wrongCompanyArchiveOperation,
+            ]) {
+              expect(await receiptSnapshot(actor, operation), isEmpty);
+              expect(
+                await receiptSnapshot(actor, operation, receiptCompany: otherCompany),
+                isEmpty,
+              );
+            }
+
+            final outOfBranchUpdateOperation = operationId();
+            final outOfBranchUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeA['id']}',
+              token: branchToken,
+              body: employeeAUpdateBody,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': outOfBranchUpdateOperation,
+              },
+            );
+            expect(outOfBranchUpdate.status, 403);
+            expect(outOfBranchUpdate.body, {'error': 'forbidden'});
+            final outOfBranchStatusOperation = operationId();
+            final outOfBranchStatus = await call(
+              'PATCH',
+              '$employeesPath/${employeeA['id']}/status',
+              token: branchToken,
+              body: {'status': 'suspended', 'source_branch_id': branchA},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': outOfBranchStatusOperation,
+              },
+            );
+            expect(outOfBranchStatus.status, 403);
+            final outOfBranchArchiveOperation = operationId();
+            final outOfBranchArchive = await call(
+              'DELETE',
+              '$employeesPath/${employeeA['id']}',
+              token: branchToken,
+              body: {'source_branch_id': branchA},
+              headers: {
+                'if-match': '1',
+                'x-operation-id': outOfBranchArchiveOperation,
+              },
+            );
+            expect(outOfBranchArchive.status, 403);
+            expect(await employeeSnapshot(employeeA['id'] as String), employeeABeforeStatus);
+            for (final operation in [
+              outOfBranchUpdateOperation,
+              outOfBranchStatusOperation,
+              outOfBranchArchiveOperation,
+            ]) {
+              expect(await receiptSnapshot(actor, operation), isEmpty);
+            }
+
+            final wrongCompanyHistory = await call(
+              'GET',
+              '/v1/companies/$otherCompany/employees/${employeeBUpdate['id']}/history',
+              token: branchToken,
+            );
+            expect(wrongCompanyHistory.status, 200);
+            expect(wrongCompanyHistory.body, {'history': []});
+            expect(
+              jsonEncode(wrongCompanyHistory.body),
+              isNot(contains(employeeBUpdate['employee_no'])),
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branchA,
+                'actor': actor,
+              },
+            );
+            final outOfBranchHistory = await call(
+              'GET',
+              '$employeesPath/${employeeA['id']}/history',
+              token: branchToken,
+            );
+            final missingHistory = await call(
+              'GET',
+              '$employeesPath/a0000000-0000-4000-a000-000000000099/history',
+              token: branchToken,
+            );
+            expect(outOfBranchHistory.status, 200);
+            expect(outOfBranchHistory.body, {'history': []});
+            expect(missingHistory.body, outOfBranchHistory.body);
+            expect(jsonEncode(outOfBranchHistory.body), isNot(contains(employeeA['employee_no'])));
+
+            // Company-level manage without sensitive access cannot create or
+            // update private employee records and leaves no receipts behind.
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid)
+                  AND role_code='test_reader' AND permission='employee.read_sensitive'
+              '''),
+              parameters: {'company': company},
+            );
+            companySensitiveRemoved = true;
+            final companyDeniedCreateOperation = operationId();
+            final companyCreateAuditBefore =
+                await auditActionCount(id!, 'employee.created');
+            final companyDeniedCreate = await call(
+              'POST',
+              employeesPath,
+              token: managerToken,
+              body: {
+                'employee_no': 'F06DENYC$prefix',
+                'hire_date': '2028-01-01',
+                'branch_id': null,
+                'personal': {'name_ar': 'مرفوض حساس', 'name_en': 'Denied sensitive'},
+              },
+              headers: {'x-operation-id': companyDeniedCreateOperation},
+            );
+            expect(companyDeniedCreate.status, 403);
+            expect(companyDeniedCreate.body, {'error': 'forbidden'});
+            expect(await employeeNoCount('F06DENYC$prefix'), 0);
+            expect(
+              await auditActionCount(id!, 'employee.created'),
+              companyCreateAuditBefore,
+            );
+            final companyDeniedUpdateOperation = operationId();
+            final companyDeniedUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeNull['id']}',
+              token: managerToken,
+              body: {
+                'employee_no': employeeNull['employee_no'],
+                'hire_date': employeeNull['hire_date'],
+                'source_branch_id': null,
+                'branch_id': null,
+                'organization_unit_id': null,
+                'personal': {'name_ar': 'مرفوض حساس', 'name_en': 'Denied sensitive'},
+              },
+              headers: {
+                'if-match': '1',
+                'x-operation-id': companyDeniedUpdateOperation,
+              },
+            );
+            expect(companyDeniedUpdate.status, 403);
+            expect(companyDeniedUpdate.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(employeeNull['id'] as String), nullEmployeeBefore);
+            expect(await receiptSnapshot(id!, companyDeniedCreateOperation), isEmpty);
+            expect(await receiptSnapshot(id!, companyDeniedUpdateOperation), isEmpty);
+            final noCompanyDeniedEmployee = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+              '''),
+              parameters: {'company': company, 'employee_no': 'F06DENYC$prefix'},
+            );
+            expect(noCompanyDeniedEmployee.single.first, 0);
+
+            // Branch manage without sensitive access also denies fresh private
+            // create/update and the prior successful update receipt replay.
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid)
+                  AND role_code=@role AND permission='employee.read_sensitive'
+              '''),
+              parameters: {'company': company, 'role': managerRole},
+            );
+            branchSensitiveRemoved = true;
+            final branchDeniedCreateOperation = operationId();
+            final branchCreateAuditBefore =
+                await auditActionCount(actor, 'employee.created');
+            final branchDeniedCreate = await call(
+              'POST',
+              employeesPath,
+              token: branchToken,
+              body: {
+                'employee_no': 'F06DENYB$prefix',
+                'hire_date': '2028-01-01',
+                'branch_id': branchB,
+                'personal': {'name_ar': 'مرفوض فرع', 'name_en': 'Denied branch'},
+              },
+              headers: {'x-operation-id': branchDeniedCreateOperation},
+            );
+            expect(branchDeniedCreate.status, 403);
+            expect(branchDeniedCreate.body, {'error': 'forbidden'});
+            expect(await employeeNoCount('F06DENYB$prefix'), 0);
+            expect(
+              await auditActionCount(actor, 'employee.created'),
+              branchCreateAuditBefore,
+            );
+            final branchDeniedUpdateOperation = operationId();
+            final branchDeniedUpdate = await call(
+              'PUT',
+              '$employeesPath/${employeeBUpdate['id']}',
+              token: branchToken,
+              body: {
+                ...updateBody,
+                'personal': {
+                  ...updateBody['personal'] as Map<String, dynamic>,
+                  'phone': '+961 70 000097',
+                },
+              },
+              headers: {
+                'if-match': '2',
+                'x-operation-id': branchDeniedUpdateOperation,
+              },
+            );
+            expect(branchDeniedUpdate.status, 403);
+            expect(branchDeniedUpdate.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(employeeBUpdate['id'] as String), updateAfter);
+            expect(await receiptSnapshot(actor, updateOperation), updateReceipt);
+            expect(await receiptSnapshot(actor, branchDeniedCreateOperation), isEmpty);
+            expect(await receiptSnapshot(actor, branchDeniedUpdateOperation), isEmpty);
+            final noBranchDeniedEmployee = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid) AND employee_no=@employee_no
+              '''),
+              parameters: {'company': company, 'employee_no': 'F06DENYB$prefix'},
+            );
+            expect(noBranchDeniedEmployee.single.first, 0);
+
+            // Revoking the branch grant blocks successful status/archive
+            // receipts too; it cannot expose or replay the prior response.
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'branch': branchB, 'actor': actor},
+            );
+            final statusReplayAfterRevoke = await call(
+              'PATCH',
+              '$employeesPath/${employeeBStatus['id']}/status',
+              token: branchToken,
+              body: statusBody,
+              headers: {'if-match': '1', 'x-operation-id': statusOperation},
+            );
+            expect(statusReplayAfterRevoke.status, 403);
+            final archiveReplayAfterRevoke = await call(
+              'DELETE',
+              '$employeesPath/${employeeBArchive['id']}',
+              token: branchToken,
+              body: archiveBody,
+              headers: {'if-match': '1', 'x-operation-id': archiveOperation},
+            );
+            expect(archiveReplayAfterRevoke.status, 403);
+            expect(await employeeSnapshot(employeeBStatus['id'] as String), statusAfter);
+            expect(await employeeSnapshot(employeeBArchive['id'] as String), archiveAfter);
+            expect(await receiptSnapshot(actor, statusOperation), statusReceipt);
+            expect(await receiptSnapshot(actor, archiveOperation), archiveReceipt);
+          } finally {
+            if (companySensitiveRemoved) {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': company},
+              );
+            }
+            if (branchSensitiveRemoved) {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': company, 'role': managerRole},
+              );
+            }
+            if (branchActorId case final String actor) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role_version',
+                  'user_branch_role',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named(
+                      'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                    ),
+                    parameters: {'actor': actor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND role_code IN (@reader,@manager)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'reader': readerRole,
+                    'manager': managerRole,
+                  },
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.company_role
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND role_code IN (@reader,@manager)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'reader': readerRole,
+                    'manager': managerRole,
+                  },
+                );
+              });
+            }
+          }
+        },
+      );
+      test(
+        'F03 archived organization-link correction is eligible, private, atomic, and company scoped',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final employeesPath = '/v1/companies/$company/employees';
+          final unitsPath = '/v1/companies/$company/organization-units';
+          final branchesPath = '/v1/companies/$company/branches';
+          final prefix = randomBytes(4)
+              .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+              .join()
+              .toUpperCase();
+          final operationPrefix = prefix.toLowerCase();
+          var operationIndex = 0;
+          var employeeIndex = 0;
+          String operationId() =>
+              '$operationPrefix-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
+          final localBranchIds = <String>[];
+          final localUnitIds = <String>[];
+          final localEmployeeIds = <String>[];
+          final localActorIds = <String>[];
+          final localRoleCodes = <(String company, String role)>[];
+          final removedReaderPermissions = <String>{};
+          String? correctionCompanyRoleAssignment;
+          String? createdCompany;
+          String? branchActorId;
+          String? cursorActorId;
+          String? cursorActorRole;
+          String? branchRole;
+          var historyFailureInstalled = false;
+          var auditFailureInstalled = false;
+          var companyManageAdded = false;
+
+          Future<String> createBranch(String label) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+                VALUES(CAST(@company AS uuid),@code,'فرع F03 اصطناعي',@name,@name)
+                RETURNING id::text
+              '''),
+              parameters: {
+                'company': company,
+                'code': 'F03$label$prefix',
+                'name': 'F03 $label $prefix',
+              },
+            );
+            final branch = rows.single.first as String;
+            localBranchIds.add(branch);
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          Future<String> createUnit({
+            required String code,
+            required String? branch,
+            String? parent,
+            String kind = 'department',
+          }) async {
+            final response = await call(
+              'POST',
+              unitsPath,
+              token: token,
+              body: {
+                'kind': kind,
+                'code': 'F03$code$prefix',
+                'name_ar': 'وحدة F03 اصطناعية $code',
+                'name_en': 'Synthetic F03 unit $code',
+                'name_fr': 'Unité F03 synthétique $code',
+                'branch_id': branch,
+                'parent_id': parent,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final unit = Map<String, dynamic>.from(
+              response.body['organization_unit'],
+            );
+            final unitId = unit['id'] as String;
+            localUnitIds.add(unitId);
+            return unitId;
+          }
+
+          Future<String> createEmployee({
+            required String label,
+            String? branch,
+            String? unit,
+          }) async {
+            final employeeNo =
+                'F03${label.toUpperCase()}$prefix${(employeeIndex++).toString().padLeft(2, '0')}';
+            final response = await call(
+              'POST',
+              employeesPath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2031-01-01',
+                'branch_id': branch,
+                'organization_unit_id': unit,
+                'personal': {
+                  'name_ar': 'اسم خاص اصطناعي F03 $label $prefix',
+                  'name_en': 'Synthetic private F03 $label $prefix',
+                  'identity_number': 'F03-PRIVATE-$label-$prefix',
+                  'phone': '+961 70 03${employeeIndex.toString().padLeft(4, '0')}',
+                },
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employee = response.body['employee'] as Map<String, dynamic>;
+            final employeeId = employee['id'] as String;
+            employeeIds.add(employeeId);
+            localEmployeeIds.add(employeeId);
+            return employeeId;
+          }
+
+          Future<void> terminate(String employee, {int version = 1}) async {
+            final response = await call(
+              'PATCH',
+              '$employeesPath/$employee/status',
+              token: token,
+              body: {'status': 'terminated'},
+              headers: {
+                'if-match': '$version',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(response.status, 200, reason: '${response.body}');
+          }
+
+          Future<void> suspend(String employee, {int version = 1}) async {
+            final response = await call(
+              'PATCH',
+              '$employeesPath/$employee/status',
+              token: token,
+              body: {'status': 'suspended'},
+              headers: {
+                'if-match': '$version',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(response.status, 200, reason: '${response.body}');
+          }
+
+          Future<void> archiveEmployee(
+            String employee, {
+            required String? branch,
+            int version = 1,
+          }) async {
+            final response = await call(
+              'DELETE',
+              '$employeesPath/$employee',
+              token: token,
+              body: {'source_branch_id': branch},
+              headers: {
+                'if-match': '$version',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(response.status, 204, reason: '${response.body}');
+          }
+
+          Future<String> createEligible({
+            required String label,
+            required String? branch,
+            required String unit,
+          }) async {
+            final employee = await createEmployee(
+              label: label,
+              branch: branch,
+              unit: unit,
+            );
+            await terminate(employee);
+            await archiveEmployee(employee, branch: branch, version: 2);
+            return employee;
+          }
+
+          Future<List<dynamic>> employeeSnapshot(String employee) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT to_jsonb(e)::text,
+                  (SELECT md5(encode(p.payload_ciphertext,'hex'))
+                   FROM hr.employee_private p
+                   WHERE p.company_id=e.company_id AND p.employee_id=e.id)
+                FROM hr.employee e
+                WHERE e.company_id=CAST(@company AS uuid)
+                  AND e.id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return rows.single.toList();
+          }
+
+          Future<List<List<dynamic>>> historySnapshot(String employee) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT id,user_id::text,action,version,changed_fields,
+                  occurred_at::text
+                FROM hr.employee_history
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<List<List<dynamic>>> auditSnapshot(String employee) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT id,action,user_id::text,details::text,occurred_at::text
+                FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<List<List<dynamic>>> receiptSnapshot(
+            String actor,
+            String operation, {
+            String? receiptCompany,
+          }) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT encode(request_digest,'hex'),response::text,
+                  scope_permissions::text
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': receiptCompany ?? company,
+                'actor': actor,
+                'operation': operation,
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<({int status, dynamic body})> correct({
+            required String employee,
+            required String actorToken,
+            required String operation,
+            required int version,
+            required Object? reason,
+            Map<String, dynamic>? bodyOverride,
+            bool includeOperation = true,
+            bool includeVersion = true,
+          }) => call(
+            'POST',
+            '$employeesPath/$employee/organization-link-correction',
+            token: actorToken,
+            body: bodyOverride ?? {'reason': reason},
+            headers: {
+              if (includeOperation) 'x-operation-id': operation,
+              if (includeVersion) 'if-match': '$version',
+            },
+          );
+
+          Future<void> addCompanyRole({
+            required String targetCompany,
+            required String userId,
+            required String role,
+            required List<String> permissions,
+          }) async {
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': targetCompany, 'actor': userId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,@title)
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {
+                  'company': targetCompany,
+                  'role': role,
+                  'title': 'Synthetic F03 correction test role',
+                },
+              );
+              for (final permission in permissions) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,@permission)
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {
+                    'company': targetCompany,
+                    'role': role,
+                    'permission': permission,
+                  },
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {
+                  'company': targetCompany,
+                  'actor': userId,
+                  'role': role,
+                },
+              );
+            });
+          }
+
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+
+          try {
+            final existingRoleRows = await owner.execute(
+              Sql.named('''
+                SELECT c.id::text,r.role_code,
+                  array_agg(rp.permission ORDER BY rp.permission)
+                FROM hr.company c
+                JOIN hr.company_role r ON r.company_id=c.id
+                LEFT JOIN hr.role_permission rp
+                  ON rp.company_id=r.company_id AND rp.role_code=r.role_code
+                WHERE c.id IN (CAST(@company AS uuid),CAST(@other AS uuid))
+                  AND r.role_code='organization_link_corrector'
+                GROUP BY c.id,r.role_code
+              '''),
+              parameters: {'company': company, 'other': otherCompany},
+            );
+            expect(existingRoleRows, hasLength(2));
+            for (final row in existingRoleRows) {
+              expect(row[2], ['employee.organization_link.correct']);
+            }
+            expect(
+              await owner.execute("""
+                SELECT 1 FROM hr.user_company_role
+                WHERE role_code='organization_link_corrector'
+              """),
+              isEmpty,
+            );
+            expect(
+              await owner.execute("""
+                SELECT 1 FROM hr.role_permission
+                WHERE role_code='administrator'
+                  AND permission='employee.organization_link.correct'
+              """),
+              isEmpty,
+            );
+
+            final insertedCompany = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.company(code,name_ar,name_en,name_fr)
+                VALUES(@code,'شركة F03 اصطناعية','Synthetic F03 company',
+                  'Société F03 synthétique')
+                RETURNING id::text
+              '''),
+              parameters: {'code': 'F03${prefix}N'},
+            );
+            createdCompany = insertedCompany.single.first as String;
+            localRoleCodes.add((createdCompany!, 'organization_link_corrector'));
+            final futureCompanyRole = await owner.execute(
+              Sql.named('''
+                SELECT array_agg(permission ORDER BY permission)
+                FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid)
+                  AND role_code='organization_link_corrector'
+              '''),
+              parameters: {'company': createdCompany},
+            );
+            expect(futureCompanyRole.single.first, [
+              'employee.organization_link.correct',
+            ]);
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.user_company_role
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code='organization_link_corrector'
+                '''),
+                parameters: {'company': createdCompany},
+              ),
+              isEmpty,
+            );
+
+            final branchA = await createBranch('A');
+            final branchB = await createBranch('B');
+            final archivedBranch = await createBranch('X');
+            final unitA = await createUnit(code: 'ACTIVE', branch: branchA);
+            final unitB = await createUnit(code: 'OTHER', branch: branchB);
+            final archivedUnit = await createUnit(
+              code: 'ARCHIVE',
+              branch: archivedBranch,
+            );
+            final companyUnit = await createUnit(
+              code: 'GLOBAL',
+              branch: null,
+            );
+
+            final archivedPositive = await createEligible(
+              label: 'ARCHIVED_UNIT',
+              branch: archivedBranch,
+              unit: archivedUnit,
+            );
+            final companyLevelPositive = await createEligible(
+              label: 'GLOBAL_LINK',
+              branch: null,
+              unit: companyUnit,
+            );
+            final unitArchive = await call(
+              'DELETE',
+              '$unitsPath/$archivedUnit',
+              token: token,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(unitArchive.status, 200, reason: '${unitArchive.body}');
+            final branchArchive = await call(
+              'DELETE',
+              '$branchesPath/$archivedBranch',
+              token: token,
+              headers: {
+                'if-match': '1',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(branchArchive.status, 200, reason: '${branchArchive.body}');
+            expect(branchArchive.body['branch']['archived'], isTrue);
+
+            final active = await createEmployee(
+              label: 'ACTIVE',
+              branch: branchA,
+              unit: unitA,
+            );
+            final suspended = await createEmployee(
+              label: 'SUSPENDED',
+              branch: branchA,
+              unit: unitA,
+            );
+            await suspend(suspended);
+            await archiveEmployee(suspended, branch: branchA, version: 2);
+            final terminatedUnarchived = await createEmployee(
+              label: 'TERMOPEN',
+              branch: branchA,
+              unit: unitA,
+            );
+            await terminate(terminatedUnarchived);
+            final archivedActive = await createEmployee(
+              label: 'ARCHACTIVE',
+              branch: branchA,
+              unit: unitA,
+            );
+            await archiveEmployee(archivedActive, branch: branchA);
+            final linkless = await createEmployee(label: 'LINKLESS');
+            await terminate(linkless);
+            await archiveEmployee(linkless, branch: null, version: 2);
+
+            final correctionRoleAssignmentRows = await owner.execute(
+              Sql.named('''
+                SELECT 1 FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND role_code='organization_link_corrector'
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            expect(correctionRoleAssignmentRows, isEmpty);
+            final capabilityWithoutRole = await call(
+              'GET',
+              employeesPath,
+              token: token,
+            );
+            expect(capabilityWithoutRole.status, 200);
+            expect(
+              capabilityWithoutRole.body['can_correct_organization_link'],
+              isFalse,
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'organization_link_corrector')
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            correctionCompanyRoleAssignment = id;
+
+            final correctedEmployeeDirectory = await call(
+              'GET',
+              employeesPath,
+              token: token,
+            );
+            expect(correctedEmployeeDirectory.status, 200);
+            expect(
+              correctedEmployeeDirectory.body['can_correct_organization_link'],
+              isTrue,
+            );
+            final ordinaryEmployeeIds = (correctedEmployeeDirectory.body[
+              'employees'
+            ] as List).map((row) => row['id']).toSet();
+            for (final archivedEmployee in [
+              archivedPositive,
+              companyLevelPositive,
+              suspended,
+              terminatedUnarchived,
+              archivedActive,
+              linkless,
+            ]) {
+              expect(ordinaryEmployeeIds, isNot(contains(archivedEmployee)));
+            }
+
+            final listPath = '$employeesPath/organization-link-corrections';
+            final eligibleList = await call(
+              'GET',
+              '$listPath?limit=100',
+              token: token,
+            );
+            expect(eligibleList.status, 200, reason: '${eligibleList.body}');
+            expect(eligibleList.body.keys.toSet(), {'corrections', 'next_cursor'});
+            final eligibleRows = (eligibleList.body['corrections'] as List)
+                .cast<Map<String, dynamic>>();
+            final eligibleIds = eligibleRows.map((row) => row['employee_id']);
+            expect(eligibleIds, contains(archivedPositive));
+            expect(eligibleIds, contains(companyLevelPositive));
+            expect(eligibleIds, isNot(contains(active)));
+            expect(eligibleIds, isNot(contains(suspended)));
+            expect(eligibleIds, isNot(contains(terminatedUnarchived)));
+            expect(eligibleIds, isNot(contains(archivedActive)));
+            expect(eligibleIds, isNot(contains(linkless)));
+            const correctionItemKeys = {
+              'employee_id',
+              'employee_no',
+              'employee_version',
+              'branch_id',
+              'organization_unit_id',
+              'organization_unit_code',
+              'organization_unit_name_ar',
+              'organization_unit_name_en',
+              'organization_unit_name_fr',
+            };
+            for (final row in eligibleRows) {
+              expect(row.keys.toSet(), correctionItemKeys);
+              final encoded = jsonEncode(row);
+              expect(encoded, isNot(contains('F03-PRIVATE-')));
+              expect(encoded, isNot(contains('اسم خاص اصطناعي')));
+              expect(encoded, isNot(contains('identity_number')));
+            }
+            expect(eligibleList.body, isNot(contains('total')));
+            expect(eligibleList.body, isNot(contains('count')));
+
+            final candidateWithMissingEmployee =
+                'a0000000-0000-4000-a000-000000000098';
+            final missingEmployeeOperation = operationId();
+            final missingEmployee = await correct(
+              employee: candidateWithMissingEmployee,
+              actorToken: token,
+              operation: missingEmployeeOperation,
+              version: 1,
+              reason: 'Synthetic generic missing employee outcome',
+            );
+            expect(missingEmployee.status, 409);
+            expect(missingEmployee.body, {'error': 'employee_conflict'});
+            expect(
+              await receiptSnapshot(id!, missingEmployeeOperation),
+              isEmpty,
+            );
+
+            final invalidCandidateIds = [
+              active,
+              suspended,
+              terminatedUnarchived,
+              archivedActive,
+              linkless,
+            ];
+            final invalidVersions = <String, int>{
+              active: 1,
+              suspended: 3,
+              terminatedUnarchived: 2,
+              archivedActive: 2,
+              linkless: 3,
+            };
+            final invalidSnapshots = <String, List<dynamic>>{};
+            final invalidHistories = <String, List<List<dynamic>>>{};
+            final invalidAudits = <String, List<List<dynamic>>>{};
+            for (final employee in invalidCandidateIds) {
+              invalidSnapshots[employee] = await employeeSnapshot(employee);
+              invalidHistories[employee] = await historySnapshot(employee);
+              invalidAudits[employee] = await auditSnapshot(employee);
+              final operation = operationId();
+              final denied = await correct(
+                employee: employee,
+                actorToken: token,
+                operation: operation,
+                version: invalidVersions[employee]!,
+                reason: 'Synthetic ineligible F03 target',
+              );
+              expect(denied.status, 409);
+              expect(denied.body, {'error': 'employee_conflict'});
+              expect(await receiptSnapshot(id!, operation), isEmpty);
+              expect(await employeeSnapshot(employee), invalidSnapshots[employee]);
+              expect(await historySnapshot(employee), invalidHistories[employee]);
+              expect(await auditSnapshot(employee), invalidAudits[employee]);
+            }
+            expect(missingEmployee.body, {
+              'error': 'employee_conflict',
+            });
+
+            final mismatchEmployeeNo = 'F03MISMATCH$prefix';
+            final incompatiblePlacementOperation = operationId();
+            final incompatiblePlacement = await call(
+              'POST',
+              employeesPath,
+              token: token,
+              body: {
+                'employee_no': mismatchEmployeeNo,
+                'hire_date': '2031-01-01',
+                'branch_id': null,
+                'organization_unit_id': unitB,
+                'personal': {
+                  'name_ar': 'موظف رفض اصطناعي',
+                  'name_en': 'Synthetic rejected branch/unit mismatch',
+                },
+              },
+              headers: {'x-operation-id': incompatiblePlacementOperation},
+            );
+            expect(incompatiblePlacement.status, 409);
+            expect(incompatiblePlacement.body, {'error': 'employee_conflict'});
+            expect(
+              await receiptSnapshot(id!, incompatiblePlacementOperation),
+              isEmpty,
+            );
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_no=@employee_no
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee_no': mismatchEmployeeNo,
+                },
+              ),
+              isEmpty,
+            );
+
+            final reason500 = List<String>.filled(250, 'ع').join();
+            expect(utf8.encode(reason500), hasLength(500));
+            final invalidReasonCases = <({Object? reason, Map<String, dynamic>? body})>[
+              (reason: null, body: const {}),
+              (reason: 17, body: null),
+              (reason: ' \t\n ', body: null),
+              (reason: '${reason500}x', body: null),
+              (reason: 'valid reason', body: {'reason': 'valid reason', 'extra': 'not allowed'}),
+            ];
+            for (final invalid in invalidReasonCases) {
+              final operation = operationId();
+              final response = await correct(
+                employee: archivedPositive,
+                actorToken: token,
+                operation: operation,
+                version: 3,
+                reason: invalid.reason,
+                bodyOverride: invalid.body,
+              );
+              expect(response.status, 400);
+              expect(response.body, {'error': 'invalid_request'});
+              expect(await receiptSnapshot(id!, operation), isEmpty);
+            }
+            for (final invalidHeaders in [
+              {
+                'if-match': 'not-an-integer',
+                'x-operation-id': operationId(),
+              },
+              {
+                'if-match': '3',
+                'x-operation-id': 'invalid-operation-id',
+              },
+              {'if-match': '3'},
+              {'x-operation-id': operationId()},
+            ]) {
+              final response = await call(
+                'POST',
+                '$employeesPath/$archivedPositive/organization-link-correction',
+                token: token,
+                body: {'reason': 'Synthetic invalid header'},
+                headers: invalidHeaders,
+              );
+              expect(response.status, 400);
+              expect(response.body, {'error': 'invalid_request'});
+            }
+            final missingVersionOperation = operationId();
+            final missingVersion = await call(
+              'POST',
+              '$employeesPath/$archivedPositive/organization-link-correction',
+              token: token,
+              body: {'reason': 'Synthetic missing version'},
+              headers: {'x-operation-id': missingVersionOperation},
+            );
+            expect(missingVersion.status, 400);
+            expect(missingVersion.body, {'error': 'invalid_request'});
+            expect(await receiptSnapshot(id!, missingVersionOperation), isEmpty);
+
+            final successOperation = operationId();
+            final beforeSuccess = await employeeSnapshot(archivedPositive);
+            final historyBeforeSuccess = await historySnapshot(archivedPositive);
+            final auditBeforeSuccess = await auditSnapshot(archivedPositive);
+            final correctionReason = reason500;
+            final success = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: '  $correctionReason  ',
+            );
+            expect(success.status, 200, reason: '${success.body}');
+            expect(success.body.keys.toSet(), {
+              'employee_id',
+              'version',
+              'corrected',
+            });
+            expect(success.body, {
+              'employee_id': archivedPositive,
+              'version': 4,
+              'corrected': true,
+            });
+            final successText = jsonEncode(success.body);
+            expect(successText, isNot(contains(correctionReason)));
+            expect(successText, isNot(contains('F03-PRIVATE-')));
+            final afterSuccess = await employeeSnapshot(archivedPositive);
+            final beforeEmployee = jsonDecode(beforeSuccess[0] as String)
+                as Map<String, dynamic>;
+            final afterEmployee = jsonDecode(afterSuccess[0] as String)
+                as Map<String, dynamic>;
+            expect(afterEmployee['organization_unit_id'], isNull);
+            expect(afterEmployee['version'], beforeEmployee['version'] + 1);
+            expect(afterEmployee['status'], 'terminated');
+            expect(afterEmployee['archived_at'], beforeEmployee['archived_at']);
+            expect(afterEmployee['branch_id'], beforeEmployee['branch_id']);
+            expect(afterEmployee['company_id'], beforeEmployee['company_id']);
+            expect(afterEmployee['hire_date'], beforeEmployee['hire_date']);
+            expect(afterEmployee['updated_at'], isNot(beforeEmployee['updated_at']));
+            for (final entry in beforeEmployee.entries) {
+              if ({'organization_unit_id', 'version', 'updated_at'}.contains(entry.key)) {
+                continue;
+              }
+              expect(afterEmployee[entry.key], entry.value,
+                  reason: 'Unexpected employee field changed: ${entry.key}');
+            }
+            expect(afterSuccess[1], beforeSuccess[1]);
+
+            final historyAfterSuccess = await historySnapshot(archivedPositive);
+            expect(historyAfterSuccess, hasLength(historyBeforeSuccess.length + 1));
+            expect(
+              historyAfterSuccess.take(historyBeforeSuccess.length),
+              historyBeforeSuccess,
+            );
+            expect(historyAfterSuccess.last[2], 'organization_link_corrected');
+            expect(historyAfterSuccess.last[3], 4);
+            expect(historyAfterSuccess.last[4], ['organization_unit_id']);
+            final auditAfterSuccess = await auditSnapshot(archivedPositive);
+            expect(auditAfterSuccess, hasLength(auditBeforeSuccess.length + 1));
+            expect(
+              auditAfterSuccess.take(auditBeforeSuccess.length),
+              auditBeforeSuccess,
+            );
+            expect(auditAfterSuccess.last[1], 'employee.organization_link_corrected');
+            final auditDetails = jsonDecode(auditAfterSuccess.last[3] as String)
+                as Map<String, dynamic>;
+            expect(auditDetails['reason'], correctionReason);
+            expect(auditDetails['changed_fields'], ['organization_unit_id']);
+            expect(auditDetails['version'], 4);
+            expect(auditAfterSuccess.last[3], isNot(contains('F03-PRIVATE-')));
+            expect(auditAfterSuccess.last[3], isNot(contains('اسم خاص اصطناعي')));
+
+            final correctionDetails = await owner.execute(
+              Sql.named('''
+                SELECT actor_id::text,previous_organization_unit_id::text,
+                  previous_version,new_version,reason
+                FROM hr.employee_organization_link_correction_detail
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': archivedPositive},
+            );
+            expect(correctionDetails, hasLength(1));
+            expect(correctionDetails.single.toList(), [
+              id,
+              archivedUnit,
+              3,
+              4,
+              correctionReason,
+            ]);
+            final runtimeCorrectionDetails = await runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': id},
+              );
+              return tx.execute(
+                Sql.named('''
+                  SELECT reason
+                  FROM hr.employee_organization_link_correction_detail
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': archivedPositive},
+              );
+            });
+            expect(runtimeCorrectionDetails.single.first, correctionReason);
+
+            final historyResponse = await call(
+              'GET',
+              '$employeesPath/$archivedPositive/history',
+              token: token,
+            );
+            expect(historyResponse.status, 200);
+            final historyJson = jsonEncode(historyResponse.body);
+            expect(historyJson, contains('organization_link_corrected'));
+            expect(historyJson, isNot(contains(correctionReason)));
+            expect(historyJson, isNot(contains('F03-PRIVATE-')));
+            expect(historyJson, isNot(contains('name_en')));
+
+            final successReceipt = await receiptSnapshot(id!, successOperation);
+            expect(successReceipt, hasLength(1));
+            expect(
+              successReceipt.single[2],
+              '{employee.manage,employee.organization_link.correct,employee.read_sensitive,organization.manage}',
+            );
+            final replayWithEquivalentReason = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: ' \t$correctionReason\n ',
+            );
+            expect(replayWithEquivalentReason.status, 200);
+            expect(replayWithEquivalentReason.body, success.body);
+            expect(await employeeSnapshot(archivedPositive), afterSuccess);
+            expect(await historySnapshot(archivedPositive), historyAfterSuccess);
+            expect(await auditSnapshot(archivedPositive), auditAfterSuccess);
+            expect(await receiptSnapshot(id!, successOperation), successReceipt);
+            final changedReasonReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: '$correctionReason changed',
+            );
+            expect(changedReasonReplay.status, 409);
+            expect(changedReasonReplay.body, {'error': 'employee_conflict'});
+            final changedVersionReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 4,
+              reason: correctionReason,
+            );
+            expect(changedVersionReplay.status, 409);
+            expect(changedVersionReplay.body, {'error': 'employee_conflict'});
+            final staleNewOperation = operationId();
+            final stale = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: staleNewOperation,
+              version: 3,
+              reason: correctionReason,
+            );
+            expect(stale.status, 409);
+            expect(stale.body, {'error': 'employee_conflict'});
+            expect(await receiptSnapshot(id!, staleNewOperation), isEmpty);
+            expect(await employeeSnapshot(archivedPositive), afterSuccess);
+            expect(await historySnapshot(archivedPositive), historyAfterSuccess);
+            expect(await auditSnapshot(archivedPositive), auditAfterSuccess);
+            expect(await receiptSnapshot(id!, successOperation), successReceipt);
+
+            final companyLevelBefore = await employeeSnapshot(companyLevelPositive);
+            final companyLevelCorrection = await correct(
+              employee: companyLevelPositive,
+              actorToken: token,
+              operation: operationId(),
+              version: 3,
+              reason: 'Synthetic company-level link correction',
+            );
+            expect(companyLevelCorrection.status, 200,
+                reason: '${companyLevelCorrection.body}');
+            expect(companyLevelCorrection.body['corrected'], isTrue);
+            expect(
+              (jsonDecode((await employeeSnapshot(companyLevelPositive))[0] as String)
+                  as Map<String, dynamic>)['branch_id'],
+              isNull,
+            );
+            expect(companyLevelBefore, isNotEmpty);
+
+            final permissionTarget = await createEligible(
+              label: 'PERMISSION',
+              branch: branchA,
+              unit: unitA,
+            );
+            const correctionPermissions = [
+              'employee.organization_link.correct',
+              'employee.manage',
+              'employee.read_sensitive',
+              'organization.manage',
+            ];
+            for (final permission in correctionPermissions) {
+              if (permission == 'employee.organization_link.correct') {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.user_company_role
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id=CAST(@actor AS uuid)
+                      AND role_code='organization_link_corrector'
+                  '''),
+                  parameters: {'company': company, 'actor': id},
+                );
+              } else {
+                await owner.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND role_code='test_reader' AND permission=@permission
+                  '''),
+                  parameters: {'company': company, 'permission': permission},
+                );
+                removedReaderPermissions.add(permission);
+              }
+              final deniedList = await call(
+                'GET',
+                listPath,
+                token: token,
+              );
+              expect(deniedList.status, 403);
+              expect(deniedList.body, {'error': 'forbidden'});
+              final directoryCapability = await call(
+                'GET',
+                employeesPath,
+                token: token,
+              );
+              expect(directoryCapability.status, 200);
+              expect(
+                directoryCapability.body['can_correct_organization_link'],
+                isFalse,
+              );
+              final beforeDenied = await employeeSnapshot(permissionTarget);
+              final beforeDeniedHistory = await historySnapshot(permissionTarget);
+              final beforeDeniedAudit = await auditSnapshot(permissionTarget);
+              final operation = operationId();
+              final deniedCorrection = await correct(
+                employee: permissionTarget,
+                actorToken: token,
+                operation: operation,
+                version: 3,
+                reason: 'Synthetic missing permission $permission',
+              );
+              expect(deniedCorrection.status, 403);
+              expect(deniedCorrection.body, {'error': 'forbidden'});
+              expect(await employeeSnapshot(permissionTarget), beforeDenied);
+              expect(await historySnapshot(permissionTarget), beforeDeniedHistory);
+              expect(await auditSnapshot(permissionTarget), beforeDeniedAudit);
+              expect(await receiptSnapshot(id!, operation), isEmpty);
+              if (permission == 'employee.read_sensitive') {
+                final hiddenCorrectionDetail = await runtime.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                    parameters: {'actor': id},
+                  );
+                  return tx.execute(
+                    Sql.named('''
+                      SELECT reason
+                      FROM hr.employee_organization_link_correction_detail
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {
+                      'company': company,
+                      'employee': archivedPositive,
+                    },
+                  );
+                });
+                expect(hiddenCorrectionDetail, isEmpty);
+              }
+              if (permission == 'employee.organization_link.correct') {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                    VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                      'organization_link_corrector')
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': company, 'actor': id},
+                );
+              } else {
+                await owner.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),'test_reader',@permission)
+                    ON CONFLICT DO NOTHING
+                  '''),
+                  parameters: {'company': company, 'permission': permission},
+                );
+                removedReaderPermissions.remove(permission);
+              }
+            }
+
+            companyManageAdded = (await owner.execute(
+              Sql.named('''
+                SELECT 1 FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid)
+                  AND role_code='test_reader' AND permission='company.manage'
+              '''),
+              parameters: {'company': company},
+            )).isEmpty;
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','company.manage')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company},
+            );
+            final roleAssignments = await call(
+              'GET',
+              '$branchesPath/$branchA/role-assignments',
+              token: token,
+            );
+            expect(roleAssignments.status, 200);
+            expect(
+              (roleAssignments.body['roles'] as List)
+                  .map((row) => row['role_code']),
+              isNot(contains('organization_link_corrector')),
+            );
+            final forbiddenBranchRoleAssignment = await call(
+              'PUT',
+              '$branchesPath/$branchA/members/${id!}/roles',
+              token: token,
+              body: {'roles': ['organization_link_corrector']},
+              headers: {'if-match': '1', 'x-operation-id': operationId()},
+            );
+            expect(forbiddenBranchRoleAssignment.status, 400);
+            expect(
+              forbiddenBranchRoleAssignment.body,
+              {'error': 'invalid_role_assignment'},
+            );
+            var directBranchRoleBlocked = false;
+            try {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),'organization_link_corrector',
+                    CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'actor': id,
+                  'creator': id,
+                },
+              );
+            } on ServerException catch (error) {
+              expect(error.code, 'P0409');
+              directBranchRoleBlocked = true;
+            }
+            expect(directBranchRoleBlocked, isTrue);
+
+            final actorHash = (await owner.execute(
+              Sql.named('''
+                SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)
+              '''),
+              parameters: {'id': id},
+            )).single.first as String;
+            final cursorActorRow = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': 'f03_cursor_${prefix.toLowerCase()}',
+                'hash': actorHash,
+              },
+            );
+            cursorActorId = cursorActorRow.single.first as String;
+            localActorIds.add(cursorActorId!);
+            cursorActorRole = 'f03_cursor_${prefix.toLowerCase()}';
+            for (final (targetCompany, role) in [
+              (company, cursorActorRole!),
+              (otherCompany, '${cursorActorRole}_b'),
+              (createdCompany!, '${cursorActorRole}_n'),
+            ]) {
+              localRoleCodes.add((targetCompany, role));
+              await addCompanyRole(
+                targetCompany: targetCompany,
+                userId: cursorActorId!,
+                role: role,
+                permissions: [
+                  'employee.read',
+                  'employee.manage',
+                  'employee.read_sensitive',
+                  'organization.manage',
+                ],
+              );
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                    'organization_link_corrector')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {
+                  'company': targetCompany,
+                  'actor': cursorActorId,
+                },
+              );
+            }
+            final cursorActorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'f03_cursor_${prefix.toLowerCase()}',
+                'password': secret,
+              },
+            );
+            expect(cursorActorLogin.status, 201);
+            final cursorActorToken = cursorActorLogin.body['token'] as String;
+            final emptyCorrectionList = await call(
+              'GET',
+              '/v1/companies/$createdCompany/employees/organization-link-corrections',
+              token: cursorActorToken,
+            );
+            expect(emptyCorrectionList.status, 200);
+            expect(emptyCorrectionList.body, {
+              'corrections': [],
+              'next_cursor': null,
+            });
+
+            final branchActorRow = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': 'f03_branch_${prefix.toLowerCase()}',
+                'hash': actorHash,
+              },
+            );
+            branchActorId = branchActorRow.single.first as String;
+            localActorIds.add(branchActorId!);
+            branchRole = 'f03_branch_${prefix.toLowerCase()}';
+            localRoleCodes.add((company, branchRole!));
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActorId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'F03 branch only')
+                '''),
+                parameters: {'company': company, 'role': branchRole},
+              );
+              for (final permission in [
+                'employee.read',
+                'employee.manage',
+                'employee.read_sensitive',
+                'organization.manage',
+              ]) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,@permission)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'role': branchRole,
+                    'permission': permission,
+                  },
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchA,
+                  'actor': branchActorId,
+                  'role': branchRole,
+                  'creator': id,
+                },
+              );
+            });
+            final branchActorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'f03_branch_${prefix.toLowerCase()}',
+                'password': secret,
+              },
+            );
+            expect(branchActorLogin.status, 201);
+            final branchToken = branchActorLogin.body['token'] as String;
+            final branchDirectory = await call(
+              'GET',
+              employeesPath,
+              token: branchToken,
+            );
+            expect(branchDirectory.status, 200);
+            expect(
+              branchDirectory.body['can_correct_organization_link'],
+              isFalse,
+            );
+            final branchListDenied = await call(
+              'GET',
+              listPath,
+              token: branchToken,
+            );
+            expect(branchListDenied.status, 403);
+            expect(branchListDenied.body, {'error': 'forbidden'});
+            final branchTargetBefore = await employeeSnapshot(permissionTarget);
+            final branchTargetHistory = await historySnapshot(permissionTarget);
+            final branchTargetAudit = await auditSnapshot(permissionTarget);
+            final branchOperation = operationId();
+            final branchCorrectionDenied = await correct(
+              employee: permissionTarget,
+              actorToken: branchToken,
+              operation: branchOperation,
+              version: 3,
+              reason: 'Synthetic branch-only denial',
+            );
+            expect(branchCorrectionDenied.status, 403);
+            expect(branchCorrectionDenied.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(permissionTarget), branchTargetBefore);
+            expect(await historySnapshot(permissionTarget), branchTargetHistory);
+            expect(await auditSnapshot(permissionTarget), branchTargetAudit);
+            expect(await receiptSnapshot(branchActorId!, branchOperation), isEmpty);
+            final crossCompanyOperation = operationId();
+            final crossCompanyBefore = await employeeSnapshot(archivedPositive);
+            final crossCompanyAttempt = await call(
+              'POST',
+              '/v1/companies/$otherCompany/employees/$archivedPositive/organization-link-correction',
+              token: token,
+              body: {'reason': 'Synthetic cross-company denial'},
+              headers: {
+                'if-match': '3',
+                'x-operation-id': crossCompanyOperation,
+              },
+            );
+            expect(crossCompanyAttempt.status, 403);
+            expect(crossCompanyAttempt.body, {'error': 'forbidden'});
+            expect(await employeeSnapshot(archivedPositive), crossCompanyBefore);
+            expect(await historySnapshot(archivedPositive), historyAfterSuccess);
+            expect(await auditSnapshot(archivedPositive), auditAfterSuccess);
+            expect(await receiptSnapshot(id!, crossCompanyOperation), isEmpty);
+            expect(
+              await receiptSnapshot(id!, crossCompanyOperation,
+                  receiptCompany: otherCompany),
+              isEmpty,
+            );
+
+            final seededCursorEmployees = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.employee(
+                  id,company_id,employee_no,status,hire_date,branch_id,
+                  organization_unit_id,version,archived_at)
+                SELECT gen_random_uuid(),CAST(@company AS uuid),
+                  'F03P'||@prefix||lpad(n::text,3,'0'),'terminated',
+                  DATE '2032-01-01',CAST(@branch AS uuid),
+                  CAST(@unit AS uuid),1,clock_timestamp()
+                FROM generate_series(0,100) n
+                RETURNING id::text,employee_no
+              '''),
+              parameters: {
+                'company': company,
+                'prefix': prefix,
+                'branch': branchA,
+                'unit': unitA,
+              },
+            );
+            final cursorSeedIds = seededCursorEmployees
+                .map((row) => row[0] as String)
+                .toList();
+            localEmployeeIds.addAll(cursorSeedIds);
+            employeeIds.addAll(cursorSeedIds);
+
+            final firstPage = await call(
+              'GET',
+              '$listPath?limit=100',
+              token: token,
+            );
+            expect(firstPage.status, 200);
+            final firstRows = (firstPage.body['corrections'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(firstRows, hasLength(100));
+            expect(firstPage.body['next_cursor'], isA<String>());
+            final firstCursor = firstPage.body['next_cursor'] as String;
+            expect(firstCursor.length, lessThanOrEqualTo(2048));
+            expect(firstCursor, isNot(contains('F03P$prefix')));
+            final repeatedCursorPage = await call(
+              'GET',
+              '$listPath?limit=100&cursor=$firstCursor',
+              token: token,
+            );
+            final cursorReplayPage = await call(
+              'GET',
+              '$listPath?limit=100&cursor=$firstCursor',
+              token: token,
+            );
+            expect(repeatedCursorPage.status, 200);
+            expect(cursorReplayPage.body, repeatedCursorPage.body);
+            final allRows = <Map<String, dynamic>>[...firstRows];
+            String? nextCursor = firstCursor;
+            var cursorPageCount = 0;
+            while (nextCursor != null) {
+              final page = await call(
+                'GET',
+                '$listPath?limit=100&cursor=$nextCursor',
+                token: token,
+              );
+              expect(page.status, 200);
+              final pageRows = (page.body['corrections'] as List)
+                  .cast<Map<String, dynamic>>();
+              allRows.addAll(pageRows);
+              nextCursor = page.body['next_cursor'] as String?;
+              cursorPageCount++;
+              expect(cursorPageCount, lessThan(20));
+            }
+            final allIds = allRows.map((row) => row['employee_id'] as String).toList();
+            expect(allIds.toSet(), hasLength(allIds.length));
+            expect(allIds, containsAll(cursorSeedIds));
+            for (final row in allRows) {
+              expect(row.keys.toSet(), correctionItemKeys);
+              final encoded = jsonEncode(row);
+              expect(encoded, isNot(contains('F03-PRIVATE-')));
+              expect(encoded, isNot(contains('identity_number')));
+            }
+            final sortedAllRows = [...allRows]
+              ..sort((left, right) {
+                final byNumber = (left['employee_no'] as String)
+                    .compareTo(right['employee_no'] as String);
+                return byNumber != 0
+                    ? byNumber
+                    : (left['employee_id'] as String)
+                        .compareTo(right['employee_id'] as String);
+              });
+            expect(allRows, sortedAllRows);
+            final defaultPage = await call('GET', listPath, token: token);
+            expect(defaultPage.status, 200);
+            expect(
+              (defaultPage.body['corrections'] as List).length,
+              lessThanOrEqualTo(50),
+            );
+            expect(defaultPage.body.keys.toSet(), {'corrections', 'next_cursor'});
+            final oneRowPage = await call(
+              'GET',
+              '$listPath?limit=1',
+              token: token,
+            );
+            expect(oneRowPage.status, 200);
+            expect(oneRowPage.body['corrections'], hasLength(1));
+            expect(oneRowPage.body['next_cursor'], isA<String>());
+            expect(
+              (await call('GET', '$listPath?limit=0', token: token)).body,
+              {'error': 'invalid_cursor'},
+            );
+            expect(
+              (await call('GET', '$listPath?limit=101', token: token)).body,
+              {'error': 'invalid_cursor'},
+            );
+            expect(
+              (await call('GET', '$listPath?limit=2&total=true', token: token))
+                  .body,
+              {'error': 'invalid_cursor'},
+            );
+
+            Map<String, dynamic> decodedCursor(String value) =>
+                Map<String, dynamic>.from(
+                  jsonDecode(
+                    utf8.decode(
+                      base64Url.decode(base64Url.normalize(value)),
+                    ),
+                  ) as Map,
+                );
+            String encodeCursor(Map<String, dynamic> value) =>
+                base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+            final tamperedCursorPayload = decodedCursor(firstCursor);
+            tamperedCursorPayload['employee_no'] =
+                '${tamperedCursorPayload['employee_no']}X';
+            final tamperedCursor = encodeCursor(tamperedCursorPayload);
+            final tamperedPage = await call(
+              'GET',
+              '$listPath?limit=100&cursor=$tamperedCursor',
+              token: token,
+            );
+            expect(tamperedPage.status, 400);
+            expect(tamperedPage.body, {'error': 'invalid_cursor'});
+            final mismatchedLimitPage = await call(
+              'GET',
+              '$listPath?limit=99&cursor=$firstCursor',
+              token: token,
+            );
+            expect(mismatchedLimitPage.status, 400);
+            expect(mismatchedLimitPage.body, {'error': 'invalid_cursor'});
+            final expiredPayload = decodedCursor(firstCursor);
+            final expiredAt = DateTime.now()
+                .toUtc()
+                .subtract(const Duration(minutes: 1))
+                .millisecondsSinceEpoch;
+            expiredPayload['expires_at'] = expiredAt;
+            expiredPayload['signature'] = cipher.fingerprint(
+              jsonEncode([
+                'employee-org-link-correction-cursor:v1',
+                company.toLowerCase(),
+                id!.toLowerCase(),
+                'terminated_archived_linked_unit_v1',
+                100,
+                expiredPayload['employee_no'],
+                (expiredPayload['employee_id'] as String).toLowerCase(),
+                expiredAt,
+              ]),
+            );
+            final expiredPage = await call(
+              'GET',
+              '$listPath?limit=100&cursor=${encodeCursor(expiredPayload)}',
+              token: token,
+            );
+            expect(expiredPage.status, 400);
+            expect(expiredPage.body, {'error': 'invalid_cursor'});
+            final actorCursorMismatch = await call(
+              'GET',
+              '$listPath?limit=100&cursor=$firstCursor',
+              token: cursorActorToken,
+            );
+            expect(actorCursorMismatch.status, 400);
+            expect(actorCursorMismatch.body, {'error': 'invalid_cursor'});
+            final companyCursorMismatch = await call(
+              'GET',
+              '/v1/companies/$otherCompany/employees/organization-link-corrections?limit=100&cursor=$firstCursor',
+              token: cursorActorToken,
+            );
+            expect(companyCursorMismatch.status, 400);
+            expect(companyCursorMismatch.body, {'error': 'invalid_cursor'});
+
+            final listRefreshEmployee = cursorSeedIds.first;
+            final listRefreshCorrection = await correct(
+              employee: listRefreshEmployee,
+              actorToken: token,
+              operation: operationId(),
+              version: 1,
+              reason: 'Synthetic cursor list refresh',
+            );
+            expect(listRefreshCorrection.status, 200,
+                reason: '${listRefreshCorrection.body}');
+            final refreshedFirstPage = await call(
+              'GET',
+              '$listPath?limit=100',
+              token: token,
+            );
+            final refreshedRows = (refreshedFirstPage.body['corrections'] as List)
+                .cast<Map<String, dynamic>>();
+            final refreshedIds = <String>[
+              ...refreshedRows.map((row) => row['employee_id'] as String),
+            ];
+            String? refreshCursor = refreshedFirstPage.body['next_cursor'] as String?;
+            while (refreshCursor != null) {
+              final page = await call(
+                'GET',
+                '$listPath?limit=100&cursor=$refreshCursor',
+                token: token,
+              );
+              expect(page.status, 200);
+              final rows = (page.body['corrections'] as List)
+                  .cast<Map<String, dynamic>>();
+              refreshedIds.addAll(
+                rows.map((row) => row['employee_id'] as String),
+              );
+              refreshCursor = page.body['next_cursor'] as String?;
+            }
+            expect(refreshedIds, isNot(contains(listRefreshEmployee)));
+
+            final moveRoot = await createUnit(
+              code: 'MOVEROOT',
+              branch: branchA,
+            );
+            final moveChild = await createUnit(
+              code: 'MOVECHILD',
+              branch: branchA,
+              parent: moveRoot,
+              kind: 'section',
+            );
+            final firstMoveEmployee = await createEligible(
+              label: 'MOVEONE',
+              branch: branchA,
+              unit: moveChild,
+            );
+            final secondMoveEmployee = await createEligible(
+              label: 'MOVETWO',
+              branch: branchA,
+              unit: moveChild,
+            );
+            Map<String, dynamic> subtreeMoveBody({
+              required String rootCode,
+              required String rootName,
+              String? childId,
+            }) => {
+              'kind': 'department',
+              'code': rootCode,
+              'name_ar': 'نقل F03 اصطناعي $rootName',
+              'name_en': 'Synthetic F03 move $rootName',
+              'name_fr': 'Déplacement F03 synthétique $rootName',
+              'source_branch_id': branchA,
+              'branch_id': branchB,
+              'parent_id': null,
+              'subtree_versions': childId == null ? <String, int>{} : {
+                childId: 1,
+              },
+            };
+            final movePath = '$unitsPath/$moveRoot';
+            final firstBlockedMove = await call(
+              'PUT',
+              movePath,
+              token: token,
+              body: subtreeMoveBody(
+                rootCode: 'F03MOVEROOT$prefix',
+                rootName: 'move root',
+                childId: moveChild,
+              ),
+              headers: {
+                'if-match': '1',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(firstBlockedMove.status, 409);
+            expect(
+              firstBlockedMove.body,
+              {'error': 'organization_subtree_has_current_assignments'},
+            );
+            final correctFirstMoveEmployee = await correct(
+              employee: firstMoveEmployee,
+              actorToken: token,
+              operation: operationId(),
+              version: 3,
+              reason: 'Synthetic first subtree link correction',
+            );
+            expect(correctFirstMoveEmployee.status, 200);
+            final stillBlockedMove = await call(
+              'PUT',
+              movePath,
+              token: token,
+              body: subtreeMoveBody(
+                rootCode: 'F03MOVEROOT$prefix',
+                rootName: 'move root',
+                childId: moveChild,
+              ),
+              headers: {
+                'if-match': '1',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(stillBlockedMove.status, 409);
+            expect(
+              stillBlockedMove.body,
+              {'error': 'organization_subtree_has_current_assignments'},
+            );
+            final correctSecondMoveEmployee = await correct(
+              employee: secondMoveEmployee,
+              actorToken: token,
+              operation: operationId(),
+              version: 3,
+              reason: 'Synthetic final subtree link correction',
+            );
+            expect(correctSecondMoveEmployee.status, 200);
+            final movedAfterAllLinksCleared = await call(
+              'PUT',
+              movePath,
+              token: token,
+              body: subtreeMoveBody(
+                rootCode: 'F03MOVEROOT$prefix',
+                rootName: 'move root',
+                childId: moveChild,
+              ),
+              headers: {
+                'if-match': '1',
+                'x-operation-id': operationId(),
+              },
+            );
+            expect(movedAfterAllLinksCleared.status, 200,
+                reason: '${movedAfterAllLinksCleared.body}');
+            expect(
+              movedAfterAllLinksCleared.body['organization_unit']['branch_id'],
+              branchB,
+            );
+
+            final raceRoot = await createUnit(
+              code: 'RACEROOT',
+              branch: branchA,
+            );
+            final raceEmployee = await createEligible(
+              label: 'RACE',
+              branch: branchA,
+              unit: raceRoot,
+            );
+            Future<({int status, dynamic body})> raceMove(String operation) =>
+                call(
+                  'PUT',
+                  '$unitsPath/$raceRoot',
+                  token: token,
+                  body: subtreeMoveBody(
+                    rootCode: 'F03RACEROOT$prefix',
+                    rootName: 'race root',
+                  ),
+                  headers: {'if-match': '1', 'x-operation-id': operation},
+                );
+            final raceResults = await Future.wait([
+              correct(
+                employee: raceEmployee,
+                actorToken: token,
+                operation: operationId(),
+                version: 3,
+                reason: 'Synthetic correction versus subtree move race',
+              ),
+              raceMove(operationId()),
+            ]);
+            final raceCorrection = raceResults[0];
+            final raceMoveResponse = raceResults[1];
+            expect(raceCorrection.status, 200,
+                reason: '${raceCorrection.body}');
+            expect(raceMoveResponse.status, anyOf(200, 409));
+            if (raceMoveResponse.status == 409) {
+              expect(
+                raceMoveResponse.body,
+                {'error': 'organization_subtree_has_current_assignments'},
+              );
+              final retriedMove = await raceMove(operationId());
+              expect(retriedMove.status, 200, reason: '${retriedMove.body}');
+            }
+            final raceEmployeeAfter =
+                jsonDecode((await employeeSnapshot(raceEmployee))[0] as String)
+                    as Map<String, dynamic>;
+            expect(raceEmployeeAfter['organization_unit_id'], isNull);
+            expect(raceEmployeeAfter['branch_id'], branchA);
+            expect(raceEmployeeAfter['status'], 'terminated');
+            expect(raceEmployeeAfter['archived_at'], isNotNull);
+
+            final revokedRoleReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: correctionReason,
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND role_code='organization_link_corrector'
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            final deniedRevokedRoleReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: correctionReason,
+            );
+            expect(revokedRoleReplay.status, 200);
+            expect(deniedRevokedRoleReplay.status, 403);
+            expect(deniedRevokedRoleReplay.body, {'error': 'forbidden'});
+            expect(await receiptSnapshot(id!, successOperation), successReceipt);
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+                  'organization_link_corrector')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                UPDATE hr.app_user SET disabled_at=clock_timestamp()
+                WHERE id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'actor': id},
+            );
+            final disabledReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: correctionReason,
+            );
+            expect(disabledReplay.status, 401);
+            expect(disabledReplay.body, {'error': 'unauthorized'});
+            await owner.execute(
+              Sql.named('''
+                UPDATE hr.app_user SET disabled_at=NULL
+                WHERE id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.user_company_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.membership
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            final membershipRevokedReplay = await correct(
+              employee: archivedPositive,
+              actorToken: token,
+              operation: successOperation,
+              version: 3,
+              reason: correctionReason,
+            );
+            expect(membershipRevokedReplay.status, 403);
+            expect(membershipRevokedReplay.body, {'error': 'forbidden'});
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_reader'),
+                  (CAST(@company AS uuid),CAST(@actor AS uuid),
+                    'organization_link_corrector')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+
+            final concurrentEmployee = await createEligible(
+              label: 'DUPLICATE',
+              branch: branchA,
+              unit: unitA,
+            );
+            final concurrentOperation = operationId();
+            final concurrentBefore = await employeeSnapshot(concurrentEmployee);
+            final concurrentHistoryBefore =
+                await historySnapshot(concurrentEmployee);
+            final concurrentAuditBefore =
+                await auditSnapshot(concurrentEmployee);
+            final concurrentReplies = await Future.wait([
+              correct(
+                employee: concurrentEmployee,
+                actorToken: token,
+                operation: concurrentOperation,
+                version: 3,
+                reason: 'Synthetic simultaneous duplicate correction',
+              ),
+              correct(
+                employee: concurrentEmployee,
+                actorToken: token,
+                operation: concurrentOperation,
+                version: 3,
+                reason: 'Synthetic simultaneous duplicate correction',
+              ),
+            ]);
+            expect(concurrentReplies.map((reply) => reply.status), [200, 200]);
+            expect(concurrentReplies[1].body, concurrentReplies[0].body);
+            expect(concurrentReplies.first.body['version'], 4);
+            expect(await employeeSnapshot(concurrentEmployee), isNot(concurrentBefore));
+            expect(await historySnapshot(concurrentEmployee),
+                hasLength(concurrentHistoryBefore.length + 1));
+            expect(await auditSnapshot(concurrentEmployee),
+                hasLength(concurrentAuditBefore.length + 1));
+            expect(
+              await receiptSnapshot(id!, concurrentOperation),
+              hasLength(1),
+            );
+            final concurrentDetailCount = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int
+                FROM hr.employee_organization_link_correction_detail
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'employee': concurrentEmployee,
+              },
+            );
+            expect(concurrentDetailCount.single.first, 1);
+
+            final historyFailureEmployee = await createEligible(
+              label: 'HISTORYFAIL',
+              branch: branchA,
+              unit: unitA,
+            );
+            final beforeHistoryFailure =
+                await employeeSnapshot(historyFailureEmployee);
+            final historyBeforeFailure =
+                await historySnapshot(historyFailureEmployee);
+            final auditBeforeHistoryFailure =
+                await auditSnapshot(historyFailureEmployee);
+            await owner.execute('''
+              CREATE FUNCTION hr.f03_history_fail_$prefix()
+              RETURNS trigger LANGUAGE plpgsql AS \$\$
+              BEGIN
+                IF NEW.employee_id='${historyFailureEmployee}'::uuid
+                  AND NEW.action='organization_link_corrected' THEN
+                  RAISE EXCEPTION 'synthetic F03 history failure'
+                    USING ERRCODE='P0409';
+                END IF;
+                RETURN NEW;
+              END
+              \$\$
+            ''');
+            historyFailureInstalled = true;
+            await owner.execute('''
+              CREATE TRIGGER f03_history_fail_$prefix
+              BEFORE INSERT ON hr.employee_history
+              FOR EACH ROW EXECUTE FUNCTION hr.f03_history_fail_$prefix()
+            ''');
+            final historyFailureOperation = operationId();
+            final rejectedHistoryWrite = await correct(
+              employee: historyFailureEmployee,
+              actorToken: token,
+              operation: historyFailureOperation,
+              version: 3,
+              reason: 'Synthetic history rollback case',
+            );
+            expect(rejectedHistoryWrite.status, 409);
+            expect(rejectedHistoryWrite.body, {'error': 'employee_conflict'});
+            expect(await employeeSnapshot(historyFailureEmployee), beforeHistoryFailure);
+            expect(await historySnapshot(historyFailureEmployee), historyBeforeFailure);
+            expect(await auditSnapshot(historyFailureEmployee), auditBeforeHistoryFailure);
+            expect(await receiptSnapshot(id!, historyFailureOperation), isEmpty);
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.employee_organization_link_correction_detail
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': historyFailureEmployee,
+                },
+              ),
+              isEmpty,
+            );
+            await owner.execute('DROP TRIGGER f03_history_fail_$prefix ON hr.employee_history');
+            await owner.execute('DROP FUNCTION hr.f03_history_fail_$prefix()');
+            historyFailureInstalled = false;
+
+            final auditFailureEmployee = await createEligible(
+              label: 'AUDITFAIL',
+              branch: branchA,
+              unit: unitA,
+            );
+            final beforeAuditFailure = await employeeSnapshot(auditFailureEmployee);
+            final historyBeforeAuditFailure = await historySnapshot(auditFailureEmployee);
+            final auditBeforeFailure = await auditSnapshot(auditFailureEmployee);
+            await owner.execute('''
+              CREATE FUNCTION hr.f03_audit_fail_$prefix()
+              RETURNS trigger LANGUAGE plpgsql AS \$\$
+              BEGIN
+                IF NEW.resource_id='${auditFailureEmployee}'::uuid
+                  AND NEW.action='employee.organization_link_corrected' THEN
+                  RAISE EXCEPTION 'synthetic F03 audit failure'
+                    USING ERRCODE='P0409';
+                END IF;
+                RETURN NEW;
+              END
+              \$\$
+            ''');
+            auditFailureInstalled = true;
+            await owner.execute('''
+              CREATE TRIGGER f03_audit_fail_$prefix
+              BEFORE INSERT ON hr.audit_event
+              FOR EACH ROW EXECUTE FUNCTION hr.f03_audit_fail_$prefix()
+            ''');
+            final auditFailureOperation = operationId();
+            final rejectedAuditWrite = await correct(
+              employee: auditFailureEmployee,
+              actorToken: token,
+              operation: auditFailureOperation,
+              version: 3,
+              reason: 'Synthetic audit rollback case',
+            );
+            expect(rejectedAuditWrite.status, 409);
+            expect(rejectedAuditWrite.body, {'error': 'employee_conflict'});
+            expect(await employeeSnapshot(auditFailureEmployee), beforeAuditFailure);
+            expect(await historySnapshot(auditFailureEmployee), historyBeforeAuditFailure);
+            expect(await auditSnapshot(auditFailureEmployee), auditBeforeFailure);
+            expect(await receiptSnapshot(id!, auditFailureOperation), isEmpty);
+            expect(
+              await owner.execute(
+                Sql.named('''
+                  SELECT 1 FROM hr.employee_organization_link_correction_detail
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': auditFailureEmployee,
+                },
+              ),
+              isEmpty,
+            );
+            await owner.execute('DROP TRIGGER f03_audit_fail_$prefix ON hr.audit_event');
+            await owner.execute('DROP FUNCTION hr.f03_audit_fail_$prefix()');
+            auditFailureInstalled = false;
+            expect(await receiptSnapshot(id!, successOperation), successReceipt);
+            expect(await historySnapshot(archivedPositive), historyAfterSuccess);
+            expect(await auditSnapshot(archivedPositive), auditAfterSuccess);
+          } finally {
+            if (historyFailureInstalled) {
+              await owner.execute(
+                'DROP TRIGGER IF EXISTS f03_history_fail_$prefix ON hr.employee_history',
+              );
+              await owner.execute(
+                'DROP FUNCTION IF EXISTS hr.f03_history_fail_$prefix()',
+              );
+            }
+            if (auditFailureInstalled) {
+              await owner.execute(
+                'DROP TRIGGER IF EXISTS f03_audit_fail_$prefix ON hr.audit_event',
+              );
+              await owner.execute(
+                'DROP FUNCTION IF EXISTS hr.f03_audit_fail_$prefix()',
+              );
+            }
+            if (companyManageAdded) {
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code='test_reader' AND permission='company.manage'
+                '''),
+                parameters: {'company': company},
+              );
+            }
+            for (final permission in removedReaderPermissions) {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),'test_reader',@permission)
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': company, 'permission': permission},
+              );
+            }
+            await owner.execute(
+              Sql.named('''
+                UPDATE hr.app_user SET disabled_at=NULL
+                WHERE id=CAST(@actor AS uuid)
+              '''),
+              parameters: {'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),'test_reader')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'actor': id},
+            );
+            await owner.runTx((tx) async {
+              if (correctionCompanyRoleAssignment != null) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.user_company_role
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id=CAST(@actor AS uuid)
+                      AND role_code='organization_link_corrector'
+                  '''),
+                  parameters: {'company': company, 'actor': id},
+                );
+              }
+              for (final actor in localActorIds) {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role_version',
+                  'user_branch_role',
+                  'user_company_role',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+                    parameters: {'actor': actor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': actor},
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  DELETE FROM hr.operation_receipt
+                  WHERE operation_id::text LIKE @pattern
+                    AND user_id=CAST(@actor AS uuid)
+                '''),
+                parameters: {'pattern': '$operationPrefix-%', 'actor': id},
+              );
+              for (final employee in localEmployeeIds) {
+                for (final table in [
+                  'employee_organization_link_correction_detail',
+                  'employee_history',
+                  'employee_private_index',
+                  'employee_private',
+                ]) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.$table
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)
+                    '''),
+                    parameters: {'company': company, 'employee': employee},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.employee
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@employee AS uuid)
+                  '''),
+                  parameters: {'company': company, 'employee': employee},
+                );
+              }
+              for (final unit in localUnitIds.reversed) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': unit},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.organization_unit
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@unit AS uuid)
+                  '''),
+                  parameters: {'company': company, 'unit': unit},
+                );
+              }
+              for (final (targetCompany, role) in localRoleCodes) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': targetCompany, 'role': role},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.company_role
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': targetCompany, 'role': role},
+                );
+              }
+              for (final branch in localBranchIds) {
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.audit_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND resource_id=CAST(@branch AS uuid)
+                  '''),
+                  parameters: {'company': company, 'branch': branch},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.branch
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@branch AS uuid)
+                  '''),
+                  parameters: {'company': company, 'branch': branch},
+                );
+              }
+              if (createdCompany != null) {
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.company WHERE id=CAST(@company AS uuid)'),
+                  parameters: {'company': createdCompany},
+                );
+              }
+            });
+            employeeIds.removeWhere(localEmployeeIds.contains);
+            extraBranchIds.removeWhere(localBranchIds.contains);
+          }
+
+
     },
   );
 }

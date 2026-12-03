@@ -16,6 +16,142 @@ class _AttendanceSession extends SessionController {
   String? build() => 'attendance-test-session';
 }
 
+const _correctionEmployeeId = '10000000-0000-4000-a000-000000000201';
+const _correctionPunchId = '20000000-0000-4000-a000-000000000202';
+
+Map<String, dynamic> _correctionEvent() => {
+  'id': _correctionPunchId,
+  'employee_id': _correctionEmployeeId,
+  'employee_no': 'SAFE-ATT-001',
+  'branch_id': null,
+  'employee_branch_id': null,
+  'device_branch_id': null,
+  'occurred_at': '2026-12-02T08:00:00.000Z',
+  'direction': 'in',
+  'source': 'manual',
+  'duplicate': false,
+  'corrected': false,
+  'assigned': false,
+};
+
+http.Response _attendanceJson(Object body, {int status = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+Map<String, dynamic> _correctionQueueRow({
+  required String id,
+  required String previousDirection,
+  required String proposedDirection,
+  required bool canDecide,
+  String status = 'pending',
+}) => {
+  'id': id,
+  'punch_id': _correctionPunchId,
+  'employee_id': _correctionEmployeeId,
+  'employee_no': 'SAFE-ATT-001',
+  'branch_id': null,
+  'employee_branch_id': null,
+  'device_branch_id': null,
+  'previous_at': '2026-12-02T08:00:00.000Z',
+  'proposed_at': '2026-12-02T08:05:00.000Z',
+  'previous_direction': previousDirection,
+  'proposed_direction': proposedDirection,
+  'reason': 'Synthetic correction reason',
+  'decision_reason': '',
+  'status': status,
+  'can_decide': canDecide,
+};
+
+MockClient _correctionFlowClient({
+  required List<Map<String, dynamic>> Function() corrections,
+  required List<Map<String, dynamic>> events,
+  required Future<http.Response> Function(http.Request request)
+  onCorrectionRequest,
+  required Future<http.Response> Function(http.Request request)
+  onCorrectionDecision,
+}) => MockClient((request) async {
+  expect(request.headers['authorization'], 'Bearer attendance-test-session');
+  final path = request.url.path;
+  if (path == '/v1/companies/company-id/employees') {
+    return _attendanceJson({
+      'employees': [
+        {
+          'id': _correctionEmployeeId,
+          'employee_no': 'SAFE-ATT-001',
+          'status': 'active',
+          'hire_date': '2026-01-01',
+          'version': 1,
+          'branch_id': null,
+          'organization_unit_id': null,
+          'personal': {'name_en': 'Synthetic attendance employee'},
+          'can_manage': true,
+          'can_read_sensitive': true,
+        },
+      ],
+      'branches': <Map<String, dynamic>>[],
+      'organization_units': <Map<String, dynamic>>[],
+      'can_manage': true,
+      'can_read_sensitive': true,
+    });
+  }
+  if (path == '/v1/companies/company-id/branches') {
+    return _attendanceJson({
+      'branches': <Map<String, dynamic>>[],
+      'can_manage': true,
+    });
+  }
+  if (path == '/v1/companies/company-id/attendance/devices') {
+    return _attendanceJson({'devices': <Map<String, dynamic>>[]});
+  }
+  if (path == '/v1/companies/company-id/attendance/holidays') {
+    return _attendanceJson({'holidays': <Map<String, dynamic>>[]});
+  }
+  if (path == '/v1/companies/company-id/attendance/night-window') {
+    return _attendanceJson({'night_windows': <Map<String, dynamic>>[]});
+  }
+  if (path == '/v1/companies/company-id/attendance/punches') {
+    return _attendanceJson({
+      'events': events,
+      'limit': 10000,
+      'offset': 0,
+      'has_more': false,
+      'next_offset': null,
+    });
+  }
+  if (path == '/v1/companies/company-id/attendance/corrections') {
+    if (request.method == 'POST') return onCorrectionRequest(request);
+    final rows = corrections();
+    return _attendanceJson({
+      'corrections': rows,
+      'branch_id': null,
+      'page': 1,
+      'page_size': 50,
+      'total': rows.length,
+      'total_pages': rows.isEmpty ? 0 : 1,
+    });
+  }
+  if (path.endsWith('/attendance/corrections/decision')) {
+    return onCorrectionDecision(request);
+  }
+  if (path == '/v1/companies/company-id/attendance/unmapped') {
+    return _attendanceJson({
+      'events': <Map<String, dynamic>>[],
+      'branch_id': null,
+      'page': 1,
+      'page_size': 50,
+      'total': 0,
+      'total_pages': 0,
+    });
+  }
+  if (path == '/v1/companies/company-id/attendance/periods') {
+    return _attendanceJson({'periods': <Map<String, dynamic>>[]});
+  }
+  fail('Unexpected attendance test request: ${request.method} $path');
+});
+
 void main() {
   const company = Company('company-id', 'LB01', {
     'ar': 'شركة اختبار',
@@ -50,6 +186,201 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  Future<void> openCorrectionDialog(WidgetTester tester) async {
+    final action = find.byTooltip('Request correction');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('correction directions use localized labels and hide denied actions', (
+    tester,
+  ) async {
+    final rows = [
+      _correctionQueueRow(
+        id: '30000000-0000-4000-a000-000000000203',
+        previousDirection: 'in',
+        proposedDirection: 'break_start',
+        canDecide: false,
+      ),
+    ];
+    final events = [_correctionEvent()];
+    final cases = <(Locale, String, String)>[
+      (const Locale('en'), 'In', 'Break start'),
+      (const Locale('fr'), 'Entrée', 'Début de pause'),
+      (const Locale('ar'), 'دخول', 'بدء استراحة'),
+    ];
+
+    for (final (locale, previous, proposed) in cases) {
+      final client = _correctionFlowClient(
+        corrections: () => rows,
+        events: events,
+        onCorrectionRequest: (_) async => _attendanceJson({}),
+        onCorrectionDecision: (_) async => _attendanceJson({}),
+      );
+      addTearDown(client.close);
+      await pumpAttendanceLocale(tester, client, locale);
+
+      expect(find.textContaining('$previous →'), findsOneWidget);
+      expect(find.textContaining(proposed), findsOneWidget);
+      expect(find.textContaining('break_start'), findsNothing);
+      expect(find.byTooltip('Approve'), findsNothing);
+      expect(find.byTooltip('Reject'), findsNothing);
+
+      await openCorrectionDialog(tester);
+      await tester.tap(find.byKey(const ValueKey('attendance-correction-direction')));
+      await tester.pumpAndSettle();
+      expect(find.text(proposed).last, findsOneWidget);
+      expect(find.text('break_start'), findsNothing);
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(locale.languageCode == 'fr' ? 'Annuler' : locale.languageCode == 'ar' ? 'إلغاء' : 'Cancel'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('submits correction with operation header and preserves original row', (
+    tester,
+  ) async {
+    http.Request? submittedRequest;
+    final client = _correctionFlowClient(
+      corrections: () => const [],
+      events: [_correctionEvent()],
+      onCorrectionRequest: (request) async {
+        submittedRequest = request;
+        return _attendanceJson({'correction': <String, dynamic>{}}, status: 201);
+      },
+      onCorrectionDecision: (_) async => _attendanceJson({}),
+    );
+    addTearDown(client.close);
+    await pumpAttendanceLocale(tester, client, const Locale('en'));
+    await openCorrectionDialog(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-correction-timestamp')),
+      '2026-12-02T08:15:00+00:00',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-correction-direction')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Break start').last);
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-correction-reason')),
+      'Synthetic correction reason',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-correction-submit')));
+    await tester.pumpAndSettle();
+
+    final request = submittedRequest!;
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/v1/companies/company-id/attendance/corrections');
+    expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(body['punch_id'], _correctionPunchId);
+    expect(body['proposed_at'], '2026-12-02T08:15:00.000Z');
+    expect(body['proposed_direction'], 'break_start');
+    expect(body['reason'], 'Synthetic correction reason');
+    expect(find.textContaining('original movement is preserved'), findsOneWidget);
+    expect(find.textContaining('SAFE-ATT-001 · In'), findsOneWidget);
+  });
+
+  testWidgets('approves and rejects only decidable corrections; conflicts are generic', (
+    tester,
+  ) async {
+    final rows = <Map<String, dynamic>>[
+      _correctionQueueRow(
+        id: '30000000-0000-4000-a000-000000000203',
+        previousDirection: 'in',
+        proposedDirection: 'out',
+        canDecide: true,
+      ),
+      _correctionQueueRow(
+        id: '40000000-0000-4000-a000-000000000204',
+        previousDirection: 'out',
+        proposedDirection: 'in',
+        canDecide: true,
+      ),
+      _correctionQueueRow(
+        id: '50000000-0000-4000-a000-000000000205',
+        previousDirection: 'in',
+        proposedDirection: 'break_end',
+        canDecide: false,
+      ),
+    ];
+    final decisions = <Map<String, dynamic>>[];
+    final client = _correctionFlowClient(
+      corrections: () => rows,
+      events: [_correctionEvent()],
+      onCorrectionRequest: (_) async => _attendanceJson({}),
+      onCorrectionDecision: (request) async {
+        decisions.add(request);
+        return _attendanceJson({'error': 'conflict', 'details': 'PRIVATE_MARKER'}, status: 409);
+      },
+    );
+    addTearDown(client.close);
+    await pumpAttendanceLocale(tester, client, const Locale('en'));
+
+    final approve = find.byTooltip('Approve');
+    final reject = find.byTooltip('Reject');
+    expect(approve, findsNWidgets(2));
+    expect(reject, findsNWidgets(2));
+    await tester.ensureVisible(approve.first);
+    await tester.tap(approve.first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Synthetic approval reason');
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(decisions, hasLength(1));
+    final request = decisions.single;
+    expect(request.url.path, contains('/attendance/corrections/'));
+    expect(request.url.path, endsWith('/decision'));
+    expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(jsonDecode(request.body), {
+      'decision': 'approved',
+      'reason': 'Synthetic approval reason',
+    });
+    expect(find.textContaining('conflicts with current records'), findsOneWidget);
+    expect(find.textContaining('PRIVATE_MARKER'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Reject').first);
+    await tester.tap(find.byTooltip('Reject').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Synthetic rejection reason');
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(decisions, hasLength(2));
+    expect(jsonDecode(decisions.last.body), {
+      'decision': 'rejected',
+      'reason': 'Synthetic rejection reason',
+    });
+    expect(find.textContaining('PRIVATE_MARKER'), findsNothing);
+  });
+
+  testWidgets('request conflict shows generic localized feedback', (tester) async {
+    final client = _correctionFlowClient(
+      corrections: () => const [],
+      events: [_correctionEvent()],
+      onCorrectionRequest: (_) async => _attendanceJson(
+        {'error': 'conflict', 'details': 'PRIVATE_MARKER'},
+        status: 409,
+      ),
+      onCorrectionDecision: (_) async => _attendanceJson({}),
+    );
+    addTearDown(client.close);
+    await pumpAttendanceLocale(tester, client, const Locale('fr'));
+    await openCorrectionDialog(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-correction-reason')),
+      'Motif synthétique',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-correction-submit')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('en conflit avec les dossiers actuels'), findsOneWidget);
+    expect(find.textContaining('PRIVATE_MARKER'), findsNothing);
+  });
 
   testWidgets('submits weekly-rest work hours for separate review', (
     tester,
