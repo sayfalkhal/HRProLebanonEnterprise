@@ -12,6 +12,16 @@ final class Employees {
   final Pool<void> pool;
   final FieldCipher cipher;
   final IdempotentOperations operations;
+  static const _organizationLinkCorrectionPermissions = [
+    'employee.organization_link.correct',
+    'employee.manage',
+    'employee.read_sensitive',
+    'organization.manage',
+  ];
+  static final _uuid = RegExp(
+    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+    caseSensitive: false,
+  );
 
   Future<
     ({
@@ -20,6 +30,7 @@ final class Employees {
       List<Map<String, dynamic>> organizationUnits,
       bool canManage,
       bool canReadSensitive,
+      bool canCorrectOrganizationLink,
     })
   >
   list(String actor, String company) => pool.runTx((tx) async {
@@ -47,7 +58,11 @@ final class Employees {
           EXISTS (SELECT 1 FROM hr.branch b
             WHERE b.company_id=CAST(@company AS uuid) AND b.archived_at IS NULL
               AND (hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.read')
-                OR hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.manage')))
+                OR hr.can_access_branch(CAST(@company AS uuid),b.id,'organization.manage'))),
+          hr.can_access(CAST(@company AS uuid),'employee.organization_link.correct')
+            AND hr.can_access(CAST(@company AS uuid),'employee.manage')
+            AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+            AND hr.can_access(CAST(@company AS uuid),'organization.manage')
       '''),
       parameters: {'company': company},
     );
@@ -281,8 +296,360 @@ final class Employees {
       organizationUnits: organizationUnits,
       canManage: access.single[1] == true,
       canReadSensitive: canReadSensitive,
+      canCorrectOrganizationLink: access.single[7] == true,
     );
   });
+
+  Future<Map<String, dynamic>> listOrganizationLinkCorrections({
+    required String actor,
+    required String company,
+    required List<int> sessionDigest,
+    required int limit,
+    String? cursor,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await IdempotentOperations.acquireAuthorizationGate(
+      tx,
+      AuthorizationGate(
+        company: company,
+        actorIds: [actor],
+        mode: AuthorizationGateMode.shared,
+      ),
+    );
+    await _authorizeOrganizationLinkCorrection(
+      tx,
+      actor: actor,
+      company: company,
+      sessionDigest: sessionDigest,
+    );
+    final after = _decodeOrganizationLinkCorrectionCursor(
+      cursor,
+      actor: actor,
+      company: company,
+      limit: limit,
+    );
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT e.id::text AS employee_id,e.employee_no,
+          e.version AS employee_version,e.branch_id::text AS branch_id,
+          unit.id::text AS organization_unit_id,unit.code AS organization_unit_code,
+          unit.name_ar AS organization_unit_name_ar,
+          unit.name_en AS organization_unit_name_en,
+          unit.name_fr AS organization_unit_name_fr
+        FROM hr.employee e
+        JOIN hr.organization_unit unit
+          ON unit.company_id=e.company_id AND unit.id=e.organization_unit_id
+        WHERE e.company_id=CAST(@company AS uuid)
+          AND e.status='terminated' AND e.archived_at IS NOT NULL
+          AND e.organization_unit_id IS NOT NULL
+          AND (unit.branch_id IS NULL OR unit.branch_id IS NOT DISTINCT FROM e.branch_id)
+          AND (@after_employee_no IS NULL OR
+            ROW(e.employee_no,e.id)>
+              ROW(@after_employee_no,CAST(@after_employee_id AS uuid)))
+        ORDER BY e.employee_no,e.id
+        LIMIT @fetch_limit
+      '''),
+      parameters: {
+        'company': company,
+        'after_employee_no': after?['employee_no'],
+        'after_employee_id': after?['employee_id'],
+        'fetch_limit': limit + 1,
+      },
+    );
+    final hasMore = rows.length > limit;
+    final pageRows = hasMore ? rows.take(limit).toList() : rows;
+    final corrections = pageRows.map((row) => row.toColumnMap()).toList();
+    final nextCursor = hasMore && corrections.isNotEmpty
+        ? _encodeOrganizationLinkCorrectionCursor(
+            actor: actor,
+            company: company,
+            limit: limit,
+            employeeNo: corrections.last['employee_no'] as String,
+            employeeId: corrections.last['employee_id'] as String,
+          )
+        : null;
+    return {'corrections': corrections, 'next_cursor': nextCursor};
+  });
+
+  Future<Map<String, dynamic>> correctArchivedOrganizationLink({
+    required String actor,
+    required String company,
+    required String employee,
+    required String operation,
+    required int version,
+    required String reason,
+    required List<int> sessionDigest,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final gate = AuthorizationGate(
+      company: company,
+      actorIds: [actor],
+      mode: AuthorizationGateMode.shared,
+    );
+    await IdempotentOperations.acquireAuthorizationGate(tx, gate);
+    await _authorizeOrganizationLinkCorrection(
+      tx,
+      actor: actor,
+      company: company,
+      sessionDigest: sessionDigest,
+    );
+    final normalizedReason = reason.trim();
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.organization_link.correct',
+      scopePermissions: _organizationLinkCorrectionPermissions,
+      authorizationGate: null,
+      withinTransaction: tx,
+      canonicalInput: jsonEncode([
+        'employee.organization_link.correct',
+        company.toLowerCase(),
+        employee.toLowerCase(),
+        version,
+        normalizedReason,
+      ]),
+      mutate: (transaction) async {
+        await transaction.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(
+              hashtextextended(
+                CAST(CAST(@company AS uuid) AS text)||':organization_tree',0))
+          '''),
+          parameters: {'company': company},
+        );
+        final rows = await transaction.execute(
+          Sql.named('''
+            SELECT employee_id,previous_organization_unit_id,version
+            FROM hr.correct_archived_employee_organization_link(
+              CAST(@company AS uuid),CAST(@employee AS uuid),@version)
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'version': version,
+          },
+        );
+        if (rows.length != 1) throw const OperationConflict();
+        final updated = rows.single;
+        final nextVersion = updated[2] as int;
+        final previousUnit = updated[1] as String;
+        await _history(
+          transaction,
+          actor,
+          company,
+          employee,
+          'organization_link_corrected',
+          nextVersion,
+          ['organization_unit_id'],
+        );
+        await transaction.execute(
+          Sql.named('''
+            INSERT INTO hr.employee_organization_link_correction_detail(
+              company_id,employee_id,actor_id,previous_organization_unit_id,
+              previous_version,new_version,reason)
+            VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+              CAST(@actor AS uuid),CAST(@previous_unit AS uuid),@previous_version,
+              @new_version,@reason)
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'actor': actor,
+            'previous_unit': previousUnit,
+            'previous_version': version,
+            'new_version': nextVersion,
+            'reason': normalizedReason,
+          },
+        );
+        await transaction.execute(
+          Sql.named('''
+            INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+              'employee.organization_link_corrected',CAST(@employee AS uuid),
+              CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,
+            'actor': actor,
+            'employee': employee,
+            'details': jsonEncode({
+              'changed_fields': ['organization_unit_id'],
+              'reason': normalizedReason,
+              'version': nextVersion,
+            }),
+          },
+        );
+        return {
+          'employee_id': employee.toLowerCase(),
+          'version': nextVersion,
+          'corrected': true,
+        };
+      },
+    );
+  });
+
+  Future<void> _authorizeOrganizationLinkCorrection(
+    Session tx, {
+    required String actor,
+    required String company,
+    required List<int> sessionDigest,
+  }) async {
+    final session = await tx.execute(
+      Sql.named('''
+        SELECT s.user_id::text
+        FROM hr.session s
+        JOIN hr.app_user u ON u.id=s.user_id
+        JOIN hr.membership m ON m.user_id=s.user_id
+          AND m.company_id=CAST(@company AS uuid)
+        JOIN hr.company c ON c.id=m.company_id
+        WHERE s.token_digest=@session_digest
+          AND s.user_id=CAST(@actor AS uuid)
+          AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+          AND u.disabled_at IS NULL AND c.archived_at IS NULL
+        FOR SHARE OF s,u,m,c
+      '''),
+      parameters: {
+        'session_digest': sessionDigest,
+        'actor': actor,
+        'company': company,
+      },
+    );
+    if (session.isEmpty || (session.single[0] as String) != actor) {
+      throw const OperationDenied();
+    }
+    final permissions = await tx.execute(
+      Sql.named('''
+        SELECT COALESCE(bool_and(hr.can_access(CAST(@company AS uuid),scope.permission)),false)
+        FROM unnest(CAST(@permissions AS text[])) AS scope(permission)
+      '''),
+      parameters: {
+        'company': company,
+        'permissions': _organizationLinkCorrectionPermissions,
+      },
+    );
+    if (permissions.single[0] != true) throw const OperationDenied();
+  }
+
+  Map<String, dynamic>? _decodeOrganizationLinkCorrectionCursor(
+    String? token, {
+    required String actor,
+    required String company,
+    required int limit,
+  }) {
+    if (token == null) return null;
+    try {
+      if (token.isEmpty || token.length > 2048 ||
+          !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(token)) {
+        throw const FormatException('Invalid cursor');
+      }
+      final decoded = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(token))),
+      );
+      if (decoded is! Map<String, dynamic> || decoded.length != 9 ||
+          !decoded.keys.toSet().containsAll({
+            'v','company','actor','filter','limit','employee_no',
+            'employee_id','expires_at','signature',
+          })) {
+        throw const FormatException('Invalid cursor');
+      }
+      final employeeNo = decoded['employee_no'];
+      final employeeId = decoded['employee_id'];
+      final expiresAt = decoded['expires_at'];
+      if (decoded['v'] != 1 || decoded['company'] != company.toLowerCase() ||
+          decoded['actor'] != actor.toLowerCase() ||
+          decoded['filter'] != 'terminated_archived_linked_unit_v1' ||
+          decoded['limit'] != limit || employeeNo is! String ||
+          employeeId is! String || expiresAt is! int ||
+          !RegExp(r'^[A-Z0-9_-]{2,32}$').hasMatch(employeeNo) ||
+          !_uuid.hasMatch(employeeId)) {
+        throw const FormatException('Invalid cursor');
+      }
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      if (expiresAt <= now || expiresAt > now + const Duration(minutes: 15).inMilliseconds + 1000) {
+        throw const FormatException('Invalid cursor');
+      }
+      final signature = decoded['signature'];
+      final expected = _organizationLinkCorrectionCursorSignature(
+        actor: actor,
+        company: company,
+        limit: limit,
+        employeeNo: employeeNo,
+        employeeId: employeeId.toLowerCase(),
+        expiresAt: expiresAt,
+      );
+      if (signature is! String || !_constantTimeEquals(signature, expected)) {
+        throw const FormatException('Invalid cursor');
+      }
+      return {
+        'employee_no': employeeNo,
+        'employee_id': employeeId.toLowerCase(),
+      };
+    } on FormatException {
+      throw const FormatException('Invalid cursor');
+    }
+  }
+
+  String _encodeOrganizationLinkCorrectionCursor({
+    required String actor,
+    required String company,
+    required int limit,
+    required String employeeNo,
+    required String employeeId,
+  }) {
+    final expiresAt = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 15))
+        .millisecondsSinceEpoch;
+    final cursor = <String, dynamic>{
+      'v': 1,
+      'company': company.toLowerCase(),
+      'actor': actor.toLowerCase(),
+      'filter': 'terminated_archived_linked_unit_v1',
+      'limit': limit,
+      'employee_no': employeeNo,
+      'employee_id': employeeId.toLowerCase(),
+      'expires_at': expiresAt,
+      'signature': _organizationLinkCorrectionCursorSignature(
+        actor: actor,
+        company: company,
+        limit: limit,
+        employeeNo: employeeNo,
+        employeeId: employeeId.toLowerCase(),
+        expiresAt: expiresAt,
+      ),
+    };
+    return base64Url.encode(utf8.encode(jsonEncode(cursor))).replaceAll('=', '');
+  }
+
+  String _organizationLinkCorrectionCursorSignature({
+    required String actor,
+    required String company,
+    required int limit,
+    required String employeeNo,
+    required String employeeId,
+    required int expiresAt,
+  }) => cipher.fingerprint(jsonEncode([
+    'employee-org-link-correction-cursor:v1',
+    company.toLowerCase(),
+    actor.toLowerCase(),
+    'terminated_archived_linked_unit_v1',
+    limit,
+    employeeNo,
+    employeeId.toLowerCase(),
+    expiresAt,
+  ]));
+
+  bool _constantTimeEquals(String left, String right) {
+    final leftBytes = utf8.encode(left);
+    final rightBytes = utf8.encode(right);
+    if (leftBytes.length != rightBytes.length) return false;
+    var difference = 0;
+    for (var index = 0; index < leftBytes.length; index++) {
+      difference |= leftBytes[index] ^ rightBytes[index];
+    }
+    return difference == 0;
+  }
 
   Future<Map<String, dynamic>> create({
     required String actor,

@@ -20,17 +20,38 @@ final class EmployeeRequest {
     '/v1/companies/($directoryUuid)/employees/bulk\$',
     caseSensitive: false,
   );
+  static final _organizationLinkCorrectionsRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/employees/organization-link-corrections$',
+    caseSensitive: false,
+  );
+  static final _organizationLinkCorrectionRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/organization-link-correction$',
+    caseSensitive: false,
+  );
   static final _employeeNo = RegExp(r'^[A-Z0-9_-]{2,32}$');
 
   Future<bool> handle(HttpRequest request) async {
     final bulkMatch = _bulkRoute.matchAsPrefix(request.uri.path);
+    final correctionListMatch =
+        _organizationLinkCorrectionsRoute.matchAsPrefix(request.uri.path);
+    final correctionMatch =
+        _organizationLinkCorrectionRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
     if ((bulkMatch == null || bulkMatch.end != request.uri.path.length) &&
+        (correctionListMatch == null ||
+            correctionListMatch.end != request.uri.path.length) &&
+        (correctionMatch == null ||
+            correctionMatch.end != request.uri.path.length) &&
         (match == null || match.end != request.uri.path.length)) {
       return false;
     }
-    final company = (bulkMatch?.group(1) ?? match!.group(1)!).toLowerCase();
-    final employee = match?.group(2)?.toLowerCase();
+    final company = (bulkMatch?.group(1) ??
+            correctionListMatch?.group(1) ??
+            correctionMatch?.group(1) ??
+            match!.group(1)!)
+        .toLowerCase();
+    final employee = (correctionMatch?.group(2) ?? match?.group(2))
+        ?.toLowerCase();
     final action = match?.group(3);
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
@@ -39,6 +60,75 @@ final class EmployeeRequest {
       return true;
     }
     try {
+      if (correctionListMatch != null) {
+        if (request.method != 'GET') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        final allowedQueryKeys = {'limit', 'cursor'};
+        if (request.uri.queryParametersAll.keys.any(
+          (key) => !allowedQueryKeys.contains(key),
+        ) || request.uri.queryParametersAll.values.any(
+          (values) => values.length != 1,
+        )) {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+          return true;
+        }
+        final rawLimit = request.uri.queryParameters['limit'];
+        final limit = rawLimit == null
+            ? 50
+            : RegExp(r'^[0-9]{1,3}$').hasMatch(rawLimit)
+            ? int.tryParse(rawLimit)
+            : null;
+        if (limit == null || limit < 1 || limit > 100) {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+          return true;
+        }
+        try {
+          final page = await employees.listOrganizationLinkCorrections(
+            actor: actor,
+            company: company,
+            sessionDigest: store.sessionDigestForToken(token!),
+            limit: limit,
+            cursor: request.uri.queryParameters['cursor'],
+          );
+          jsonReply(request.response, 200, page);
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_cursor'});
+        }
+        return true;
+      }
+      if (correctionMatch != null) {
+        if (request.method != 'POST') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        try {
+          final body = await _correctionBody(request);
+          final reasonValue = body['reason'];
+          if (reasonValue is! String || reasonValue.contains('\u0000')) {
+            throw const FormatException('Invalid reason');
+          }
+          final reason = reasonValue.trim();
+          final reasonBytes = utf8.encode(reason);
+          if (reasonBytes.isEmpty || reasonBytes.length > 500) {
+            throw const FormatException('Invalid reason');
+          }
+          final result = await employees.correctArchivedOrganizationLink(
+            actor: actor,
+            company: company,
+            employee: employee!,
+            operation: operationId(request),
+            version: expectedVersion(request),
+            reason: reason,
+            sessionDigest: store.sessionDigestForToken(token!),
+          );
+          jsonReply(request.response, 200, result);
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+        }
+        return true;
+      }
       if (bulkMatch != null) {
         if (request.method != 'POST') {
           jsonReply(request.response, 405, {'error': 'method_not_allowed'});
@@ -161,6 +251,7 @@ final class EmployeeRequest {
           'organization_units': result.organizationUnits,
           'can_manage': result.canManage,
           'can_read_sensitive': result.canReadSensitive,
+          'can_correct_organization_link': result.canCorrectOrganizationLink,
         });
         return true;
       }
@@ -321,6 +412,8 @@ final class EmployeeRequest {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case '42501':
+          jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
         case '23514' || '22023' || '22P02' || '22007':
@@ -865,6 +958,26 @@ final class EmployeeRequest {
       throw const FormatException('Invalid object');
     }
     return data;
+  }
+
+  Future<Map<String, dynamic>> _correctionBody(HttpRequest request) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('JSON is required');
+    }
+    final bytes = <int>[];
+    await request.timeout(const Duration(seconds: 5)).forEach((chunk) {
+      if (bytes.length + chunk.length > 8192) {
+        throw const FormatException('Payload too large');
+      }
+      bytes.addAll(chunk);
+    });
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded.length != 1 ||
+        !decoded.containsKey('reason')) {
+      throw const FormatException('Invalid correction object');
+    }
+    return decoded;
   }
 
   String? _optionalId(Map<String, dynamic> body, String key) {
