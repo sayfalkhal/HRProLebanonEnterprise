@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T10:34:00Z",
+  "updatedAt": "2026-12-03T10:35:00Z",
   "currentPhase": 2,
   "currentSubphase": "L06",
   "currentBatch": "batch/B009@a003a96577b89d5bf499a41195a157bda79633ed; development@9ded0ac2558c82b437c782a58d24856683391fdd; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "B009@a003a96 includes manager-reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286/#289/#292; all tests remain NOT RUN and functional acceptance is 0/66. F26 company-level holiday widget coverage is merged; employee-level applicability remains pending #175. F40 current locked-run correction UI source coverage is merged; #212 paid/partial-paid behavior remains pending. L06 source coverage is substantially extended, with PDF field-level test method awaiting #283. W1 continues L06 API validation/replay tests #291; T01 fresh-auth/recovery design awaits #290. Main/development unchanged.",
-  "next": "Review W1 #291 test-source PR; track owner decisions #283/#290/#175/#212. Continue remaining independent work; test gate remains locked until all six phases and explicit owner authorization.",
+  "summary": "B009@a003a96 includes manager-reviewed source PRs #260/#261/#267/#268/#270/#272/#277/#279/#281/#282/#286/#289/#292; all tests remain NOT RUN and functional acceptance is 0/66. F26 company-level holiday widget coverage is merged; employee-level applicability remains pending #175. F40 current locked-run correction UI source coverage is merged; #212 paid/partial-paid behavior remains pending. L06 source coverage is substantially extended, with PDF field-level test method awaiting #283. W1 continues L06 API validation/replay tests #291; T01 fresh-auth/recovery design awaits #290. Main/development unchanged. F26 company holiday widget tests #287 are merged in PR #292. W2 now examines L06 PDF action authorization and failed-load abort behavior in #293, separate from #283 field-content strategy.",
+  "next": "Review W1 #291 and W2 #293 handoffs; track #283/#290/#175/#212 owner decisions. Tests remain NOT RUN and gate locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review W1 L06 API validation/replay test PR #291; monitor owner decisions #283/#290/#175/#212",
-      "updatedAt": "2026-12-03T10:34:00Z"
+      "task": "Review W1 L06 API test PR #291 and W2 L06 print authorization/failure task #293",
+      "updatedAt": "2026-12-03T10:35:00Z"
     },
     {
       "id": "W1",
@@ -55,15 +55,15 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Write L06 API invalid-input/no-write and changed-operation replay tests #291; T01 #161 awaits #290",
-      "updatedAt": "2026-12-03T10:34:00Z"
+      "updatedAt": "2026-12-03T10:35:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "available",
-      "task": "F26 company-level holiday widget sources merged in PR #292; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:34:00Z"
+      "status": "active",
+      "task": "Review/test-source task for L06 employee PDF authorization and failure behavior #293; NOT RUN",
+      "updatedAt": "2026-12-03T10:35:00Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "available",
       "task": "F40 locked-run correction widget sources merged in PR #289; tests NOT RUN",
-      "updatedAt": "2026-12-03T10:34:00Z"
+      "updatedAt": "2026-12-03T10:35:00Z"
     }
   ],
   "items": [
@@ -2324,6 +2324,14 @@
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/291",
       "updatedAt": "2026-12-03T10:34:00Z"
+    },
+    {
+      "id": "P2-W2-L06-PRINT-AUTH-FAILURE-TESTS",
+      "status": "in_progress",
+      "name": "Add source tests for sensitive-print gating and abort after disciplinary load failure, if existing seam supports",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/293",
+      "updatedAt": "2026-12-03T10:35:00Z"
     }
   ],
   "blockers": [
@@ -3293,6 +3301,10 @@
     {
       "at": "2026-12-03T10:34:00Z",
       "message": "Merged W2 F26 company-holiday test-source PR #292 to B009@a003a96; closed #287. Static coverage includes company/public-reference create, Arabic RTL read-only, archive success/failure and calendar import success/failure. No employee-specific holiday semantics or legal source claims. W2 available; W1 #291 and owner-dependent T01 #161/#290 remain separate. Tests remain NOT RUN; main/development unchanged."
+    },
+    {
+      "at": "2026-12-03T10:35:00Z",
+      "message": "F26 company holiday PR #292 merged to B009@a003a96; no legal holiday source or employee-level applicability assumptions were added. Assigned W2 an independent L06 employee-file print authorization/failure test-source task #293. It does not depend on PDF text extraction and must use existing seams only. W1 #291 continues; all tests NOT RUN."
     }
   ]
 }
