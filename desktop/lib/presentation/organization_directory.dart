@@ -9,6 +9,18 @@ import '../l10n/generated/app_localizations.dart';
 String organizationError(AppLocalizations s, Object error) => switch (error) {
   HostError(
     reason: ApiFailure.conflict,
+    code: 'organization_subtree_has_current_assignments',
+  ) => s.organizationSubtreeHasCurrentAssignments,
+  HostError(
+    reason: ApiFailure.conflict,
+    code: 'organization_conflict',
+  ) => s.organizationRefreshAndRetry,
+  HostError(
+    reason: ApiFailure.unavailable,
+    code: 'organization_subtree_too_large',
+  ) => s.organizationSubtreeTooLarge,
+  HostError(
+    reason: ApiFailure.conflict,
     code: 'organization_unit_has_active_employees',
   ) => s.organizationUnitHasActiveEmployees,
   HostError(reason: ApiFailure.conflict) => s.organizationConflict,
@@ -255,8 +267,34 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
     super.dispose();
   }
 
+  Map<String, int> _subtreeVersions(OrganizationUnit root) {
+    final children = <String, List<OrganizationUnit>>{};
+    for (final candidate in widget.data.items) {
+      final parentId = candidate.parentId;
+      if (parentId == null) continue;
+      children.putIfAbsent(parentId, () => []).add(candidate);
+    }
+    final versions = <String, int>{};
+    final visited = <String>{root.id};
+    final pending = <String>[root.id];
+    while (pending.isNotEmpty) {
+      final parentId = pending.removeLast();
+      for (final child in children[parentId] ?? const <OrganizationUnit>[]) {
+        if (!visited.add(child.id)) continue;
+        versions[child.id] = child.version;
+        pending.add(child.id);
+      }
+    }
+    return versions;
+  }
+
   Future<void> _save() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    if (!widget.data.canManage) {
+      setState(() => _problem = const HostError(ApiFailure.forbidden));
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() => _problem = const HostError(ApiFailure.unauthorized));
@@ -269,6 +307,39 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
       'branch_id': _branch,
       'parent_id': _parent,
     };
+    final movingSubtree =
+        widget.unit != null && _branch != widget.unit!.branchId;
+    if (movingSubtree) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            AppLocalizations.of(dialogContext)!.organizationMoveSubtreeTitle,
+          ),
+          content: Text(
+            AppLocalizations.of(dialogContext)!
+                .organizationMoveSubtreeConfirmation,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(AppLocalizations.of(dialogContext)!.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(
+                AppLocalizations.of(dialogContext)!.organizationMoveSubtreeAction,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || accepted != true) return;
+      values.addAll({
+        'source_branch_id': widget.unit!.branchId,
+        'subtree_versions': _subtreeVersions(widget.unit!),
+      });
+    }
     final signature = jsonEncode(values);
     if (signature != _signature) {
       _signature = signature;
