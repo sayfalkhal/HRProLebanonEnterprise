@@ -165,10 +165,11 @@ class _EmployeeBulkEditDialogState
       setState(() {
         for (final result in results) {
           final employee = widget.employees[result.rowIndex];
-          _results[employee.id] = result.status;
-          if (result.status == 'updated' || result.status == 'replayed') {
+          final outcome = result.effectiveStatus;
+          _results[employee.id] = outcome;
+          if (outcome == 'updated' || outcome == 'replayed') {
             _succeeded++;
-          } else if (result.status == 'conflict') {
+          } else if (outcome == 'conflict') {
             _conflicts++;
           } else {
             _failed++;
