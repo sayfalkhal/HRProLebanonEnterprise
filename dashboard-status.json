@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T08:17:06Z",
+  "updatedAt": "2026-12-03T08:18:27Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F35 desktop inventory #194; F36 backend inventory #196; F23 API test source #160 active; F26 #174 queued",
+  "currentSubphase": "Phase 3 F35 partial-payment/export widget test source #197; F36 backend inventory #196; F23 API test source #160 active",
   "currentBatch": "batch/B008@8caf0a4125d5b316d10def379dd05f62551ce34e; development@253072a491b691f36a420a7404174dd818388f73",
-  "summary": "PR #193 F34 widget test source is merged to B008 and NOT RUN. W1 inventories F36 bonus/commission backend #196; W2 inventories F35 payslips/payment/export UI #194; W3 writes F23 API test source #160 and is syncing to latest B008@8caf0a after PR #193; F26 #174 follows. F35 backend inventory #192 is complete; owner decision #195 covers employee payslips, payment after correction/reversal, and export mapping. Other open decisions: #191 F34 custom cycles, #188 F33 formulas, #186 F32 components, #179 F31, #181 F29, #171 F28, #175 F26, #164 F25. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
-  "next": "Review F23 source PR after synchronization to B008@8caf0a; finish F35 inventory #194 and F36 inventory #196; then sequence F26 #174. Apply owner decisions only to blocked scope. Keep all checks/tests NOT RUN and main unchanged.",
+  "summary": "W2 is writing F35 partial-payment/export widget test source #197; W1 inventories F36 bonus/commission backend #196; W3 writes F23 API test source #160 and will then hand off to F26 #174. F35 inventories #192/#194 are complete; owner decision #195 covers employee payslip access, payment after correction/reversal, and export mapping. F34 widget source PR #193 and F24 API source PR #183 are in B008, NOT RUN. Other owner decisions: #191 F34, #188 F33, #186 F32, #179 F31, #181 F29, #171 F28, #175 F26, #164 F25. Code readiness 9/66; functional acceptance 0/66; test gate locked.",
+  "next": "Review F23 #160 and F35 #197 source handoffs; continue F36 inventory #196; then sequence F26 #174. Apply owner decisions only to their dependent paths. Keep tests/checks NOT RUN and main unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review F23 #160 source after B008 sync; review F35 #194 and F36 #196; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195",
-      "updatedAt": "2026-12-03T08:17:06Z"
+      "task": "Review F23 #160 and F35 #197 sources; review F36 inventory #196; track owner decisions #164/#171/#175/#179/#181/#186/#188/#191/#195",
+      "updatedAt": "2026-12-03T08:18:27Z"
     },
     {
       "id": "W1",
@@ -55,23 +55,23 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Read-only F36 bonus/commission/incentive backend inventory #196; no edits/checks",
-      "updatedAt": "2026-12-03T08:17:06Z"
+      "updatedAt": "2026-12-03T08:18:27Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F35 payslip/payment/accounting desktop inventory #194; no edits/checks",
-      "updatedAt": "2026-12-03T08:17:06Z"
+      "task": "Write F35 partial-payment/export widget test source #197; NOT RUN",
+      "updatedAt": "2026-12-03T08:18:27Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Write F23 cross-period correction API test source #160; synchronize to B008@8caf0a before PR; F26 #174 queued; NOT RUN",
-      "updatedAt": "2026-12-03T08:17:06Z"
+      "task": "Write F23 cross-period correction API test source #160; sync to B008@8caf0a before PR; F26 #174 queued; NOT RUN",
+      "updatedAt": "2026-12-03T08:18:27Z"
     }
   ],
   "items": [
@@ -1512,7 +1512,7 @@
     {
       "id": "P3-W1-F35-BACKEND-INVENTORY",
       "status": "done",
-      "name": "F35 backend inventory reviewed; owner decision #195 opened for payslip/post-payment/export scope",
+      "name": "F35 backend inventory reviewed; owner decision #195 opened",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/192"
     },
@@ -1536,6 +1536,13 @@
       "name": "Read-only F36 bonus/commission/incentive backend inventory; no checks",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/196"
+    },
+    {
+      "id": "P3-W2-F35-PAYMENT-EXPORT-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic partial-payment and accounting-export widget test source; NOT RUN",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/197"
     }
   ],
   "blockers": [
@@ -2286,6 +2293,10 @@
     {
       "at": "2026-12-03T08:17:06Z",
       "message": "Reviewed W1 F35 backend inventory #192: append-only partial settlement and protected hash-verified generic CSV exist; no employee payslip or reversal endpoint, and payment after correction is unresolved. Opened owner decision #195 and closed inventory. W1 assigned independent F36 backend inventory #196; W2 continues F35 desktop #194. W3 is writing F23 test source #160 and was told to sync to B008@8caf0a after PR #193 merge. Tests remain NOT RUN; main@a363987 and development@253072a unchanged."
+    },
+    {
+      "at": "2026-12-03T08:18:27Z",
+      "message": "Reviewed W2 F35 desktop inventory #194 alongside W1 #192. Payment UI supports one or more partial amounts and refreshes voucher history; current widget test only cancels the dialog; no widget source covers submission or export POST/GET/digest/save. Closed inventory and assigned test-source-only #197 to W2 on the payroll widget test file. F35 owner decision #195 remains limited to employee payslip access, post-payment corrections/reversals, and export mapping. W1 continues F36 backend #196; W3 continues F23 API test #160. No tests/checks/setup; refs main@a363987, development@253072a, B008@8caf0a."
     }
   ]
 }
