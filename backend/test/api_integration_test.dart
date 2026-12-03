@@ -6038,6 +6038,1002 @@ void main() {
         },
       );
       test(
+        'organization subtree moves are atomic, versioned, bounded, and isolated',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final organizationPath =
+              '/v1/companies/$company/organization-units';
+          final branchPath = '/v1/companies/$company/branches';
+          final employeePath = '/v1/companies/$company/employees';
+          final prefix = suffix.substring(0, 10).toUpperCase();
+          var operationIndex = 0;
+          var branchIndex = 0;
+          var unitIndex = 0;
+          var employeeIndex = 0;
+          String operationId() =>
+              '82000000-0000-4000-a000-${(operationIndex++).toString().padLeft(12, '0')}';
+          String? branchActorId;
+          String? branchRoleCode;
+          String? foreignUnitId;
+          String? foreignBranchId;
+
+          Future<String> createBranch(String name) async {
+            final code =
+                'B${(branchIndex++).toString().padLeft(2, '0')}$prefix';
+            final response = await call(
+              'POST',
+              branchPath,
+              token: token,
+              body: {
+                'code': code,
+                'name_ar': 'فرع اصطناعي',
+                'name_en': name,
+                'name_fr': name,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final branch = response.body['branch']['id'] as String;
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          Future<Map<String, dynamic>> createUnit({
+            required String kind,
+            required String branch,
+            String? parent,
+          }) async {
+            final typeCode = switch (kind) {
+              'department' => 'D',
+              'section' => 'S',
+              'team' => 'T',
+              _ => 'C',
+            };
+            final code =
+                '$typeCode${(unitIndex++).toString().padLeft(2, '0')}$prefix';
+            final response = await call(
+              'POST',
+              organizationPath,
+              token: token,
+              body: {
+                'kind': kind,
+                'code': code,
+                'name_ar': 'وحدة اختبار $kind',
+                'name_en': 'Synthetic $kind $code',
+                'name_fr': 'Synthetic $kind $code',
+                'branch_id': branch,
+                'parent_id': parent,
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return Map<String, dynamic>.from(response.body['organization_unit']);
+          }
+
+          Future<String> createEmployee({
+            String? branch,
+            String? organizationUnit,
+          }) async {
+            final employeeNo =
+                'E${(employeeIndex++).toString().padLeft(3, '0')}$prefix';
+            final response = await call(
+              'POST',
+              employeePath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2030-01-01',
+                'branch_id': branch,
+                'organization_unit_id': organizationUnit,
+                'personal': {
+                  'name_ar': 'موظف اختبار اصطناعي',
+                  'name_en': 'Synthetic subtree employee',
+                },
+              },
+              headers: {'x-operation-id': operationId()},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            final employee = response.body['employee']['id'] as String;
+            employeeIds.add(employee);
+            return employee;
+          }
+
+          Map<String, dynamic> moveBody({
+            required Map<String, dynamic> root,
+            required String sourceBranch,
+            required String destinationBranch,
+            required String? parent,
+            required Map<String, int> subtreeVersions,
+          }) => {
+            'kind': root['kind'],
+            'code': root['code'],
+            'name_ar': root['name_ar'],
+            'name_en': root['name_en'],
+            'name_fr': root['name_fr'],
+            'source_branch_id': sourceBranch,
+            'branch_id': destinationBranch,
+            'parent_id': parent,
+            'subtree_versions': subtreeVersions,
+          };
+
+          Future<List<List<dynamic>>> unitSnapshot(List<String> units) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT id::text,branch_id::text,parent_id::text,kind,version,
+                  archived_at IS NOT NULL
+                FROM hr.organization_unit
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=ANY(CAST(@units AS uuid[]))
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'units': units},
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          Future<int> organizationAuditCount(List<String> units) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=ANY(CAST(@units AS uuid[]))
+                  AND action LIKE 'organization.%'
+              '''),
+              parameters: {'company': company, 'units': units},
+            );
+            return rows.single.first as int;
+          }
+
+          Future<List<List<dynamic>>> receiptSnapshot(
+            String actor,
+            String operation,
+          ) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT encode(request_digest,'hex'),response::text
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': actor,
+                'operation': operation,
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          final sourceBranch = await createBranch('Synthetic move source');
+          final destinationBranch = await createBranch(
+            'Synthetic move destination',
+          );
+          final alternateDestinationBranch = await createBranch(
+            'Synthetic alternate destination',
+          );
+          final sourceDepartment = await createUnit(
+            kind: 'department',
+            branch: sourceBranch,
+          );
+          final destinationDepartment = await createUnit(
+            kind: 'department',
+            branch: destinationBranch,
+          );
+          final alternateDestinationDepartment = await createUnit(
+            kind: 'department',
+            branch: alternateDestinationBranch,
+          );
+          final destinationSection = await createUnit(
+            kind: 'section',
+            branch: destinationBranch,
+            parent: destinationDepartment['id'] as String,
+          );
+          final archivedDestinationDepartment = await createUnit(
+            kind: 'department',
+            branch: destinationBranch,
+          );
+          final archivedDestination = await call(
+            'DELETE',
+            '$organizationPath/${archivedDestinationDepartment['id']}',
+            token: token,
+            headers: {
+              'x-operation-id': operationId(),
+              'if-match': '${archivedDestinationDepartment['version']}',
+            },
+          );
+          expect(archivedDestination.status, 200,
+              reason: '${archivedDestination.body}');
+
+          final otherCompany = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final foreignBranchRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع خارجي','Foreign branch','Succursale externe')
+              RETURNING id::text
+            '''),
+            parameters: {'company': otherCompany, 'code': 'X$prefix'},
+          );
+          foreignBranchId = foreignBranchRow.single.first as String;
+          extraForeignBranchIds.add((otherCompany, foreignBranchId!));
+          final foreignUnitRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.organization_unit(
+                company_id,branch_id,parent_id,kind,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),NULL,
+                'department',@code,'وحدة خارجية','Foreign unit','Unité externe')
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': otherCompany,
+              'branch': foreignBranchId,
+              'code': 'X$prefix',
+            },
+          );
+          foreignUnitId = foreignUnitRow.single.first as String;
+
+          final branchActorPasswordHash = (await owner.execute(
+            Sql.named(
+              'SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)',
+            ),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorRow = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {
+              'username': 'org_branch_$suffix',
+              'hash': branchActorPasswordHash,
+            },
+          );
+          branchActorId = branchActorRow.single.first as String;
+          branchRoleCode = 'org_move_${prefix.toLowerCase()}';
+          await owner.runTx((tx) async {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': branchActorId},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic branch organization manager')
+              '''),
+              parameters: {
+                'company': company,
+                'role': branchRoleCode,
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'organization.manage')
+              '''),
+              parameters: {'company': company, 'role': branchRoleCode},
+            );
+            for (final branch in [sourceBranch, destinationBranch]) {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(
+                    company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branch,
+                  'actor': branchActorId,
+                  'role': branchRoleCode,
+                  'creator': id,
+                },
+              );
+            }
+          });
+
+          try {
+            // Move a populated section subtree that includes an archived
+            // descendant, after transferring its current employee through F16.
+            final movingSection = await createUnit(
+              kind: 'section',
+              branch: sourceBranch,
+              parent: sourceDepartment['id'] as String,
+            );
+            final movingTeam = await createUnit(
+              kind: 'team',
+              branch: sourceBranch,
+              parent: movingSection['id'] as String,
+            );
+            final archivedCostCenter = await createUnit(
+              kind: 'cost_center',
+              branch: sourceBranch,
+              parent: movingTeam['id'] as String,
+            );
+            final archiveCostCenter = await call(
+              'DELETE',
+              '$organizationPath/${archivedCostCenter['id']}',
+              token: token,
+              headers: {
+                'x-operation-id': operationId(),
+                'if-match': '${archivedCostCenter['version']}',
+              },
+            );
+            expect(archiveCostCenter.status, 200,
+                reason: '${archiveCostCenter.body}');
+
+            final historicalEmployee = await createEmployee(
+              branch: sourceBranch,
+              organizationUnit: movingTeam['id'] as String,
+            );
+            final transferredEmployee = await call(
+              'PATCH',
+              '$employeePath/$historicalEmployee/transfer',
+              token: token,
+              body: {
+                'branch_id': destinationBranch,
+                'organization_unit_id': destinationDepartment['id'],
+              },
+              headers: {
+                'x-operation-id': operationId(),
+                'if-match': '1',
+              },
+            );
+            expect(transferredEmployee.status, 200,
+                reason: '${transferredEmployee.body}');
+
+            final descendantVersions = {
+              movingTeam['id'] as String: movingTeam['version'] as int,
+              archivedCostCenter['id'] as String:
+                  (archivedCostCenter['version'] as int) + 1,
+            };
+            final movingUnitIds = [
+              movingSection['id'] as String,
+              movingTeam['id'] as String,
+              archivedCostCenter['id'] as String,
+            ];
+            final trackedUnitIds = [
+              sourceDepartment['id'] as String,
+              destinationDepartment['id'] as String,
+              alternateDestinationDepartment['id'] as String,
+              destinationSection['id'] as String,
+              archivedDestinationDepartment['id'] as String,
+              ...movingUnitIds,
+            ];
+            final initialMoveBody = moveBody(
+              root: movingSection,
+              sourceBranch: sourceBranch,
+              destinationBranch: destinationBranch,
+              parent: destinationDepartment['id'] as String,
+              subtreeVersions: descendantVersions,
+            );
+
+            Future<void> expectRejectedMoveWithoutEffects({
+              required Map<String, dynamic> body,
+              required String operation,
+              String ifMatch = '1',
+              int status = 409,
+              String error = 'organization_conflict',
+            }) async {
+              final unitsBefore = await unitSnapshot(trackedUnitIds);
+              final auditBefore = await organizationAuditCount(trackedUnitIds);
+              final response = await call(
+                'PUT',
+                '$organizationPath/${movingSection['id']}',
+                token: token,
+                body: body,
+                headers: {
+                  'x-operation-id': operation,
+                  'if-match': ifMatch,
+                },
+              );
+              expect(response.status, status, reason: '${response.body}');
+              expect(response.body, {'error': error});
+              expect(await unitSnapshot(trackedUnitIds), unitsBefore);
+              expect(await organizationAuditCount(trackedUnitIds), auditBefore);
+              expect(await receiptSnapshot(id!, operation), isEmpty);
+            }
+
+            await expectRejectedMoveWithoutEffects(
+              body: initialMoveBody,
+              operation: operationId(),
+              ifMatch: '99',
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  movingTeam['id'] as String: descendantVersions[
+                    movingTeam['id'] as String
+                  ]!,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  'a3000000-0000-4000-a000-000000000001': 1,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  movingTeam['id'] as String:
+                      descendantVersions[movingTeam['id'] as String]! + 1,
+                },
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'source_branch_id': destinationBranch,
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': movingTeam['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': destinationSection['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': archivedDestinationDepartment['id'],
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'parent_id': foreignUnitId,
+                'branch_id': foreignBranchId,
+              },
+              operation: operationId(),
+            );
+
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {
+                'username': 'org_branch_$suffix',
+                'password': secret,
+              },
+            );
+            expect(branchLogin.status, 201);
+            final branchToken = branchLogin.body['token'] as String;
+            final branchUnitsBefore = await unitSnapshot(trackedUnitIds);
+            final branchAuditBefore = await organizationAuditCount(
+              trackedUnitIds,
+            );
+            final branchOnlyOperation = operationId();
+            final branchOnlyMove = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: branchToken,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': branchOnlyOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(branchOnlyMove.status, 403);
+            expect(branchOnlyMove.body, {'error': 'forbidden'});
+            expect(await unitSnapshot(trackedUnitIds), branchUnitsBefore);
+            expect(
+              await organizationAuditCount(trackedUnitIds),
+              branchAuditBefore,
+            );
+            expect(
+              await receiptSnapshot(branchActorId!, branchOnlyOperation),
+              isEmpty,
+            );
+
+            final foreignCompanyOperation = operationId();
+            final foreignCompanyUnitsBefore = await unitSnapshot(trackedUnitIds);
+            final foreignCompanyAuditBefore =
+                await organizationAuditCount(trackedUnitIds);
+            final foreignCompanyMove = await call(
+              'PUT',
+              '/v1/companies/$otherCompany/organization-units/${movingSection['id']}',
+              token: token,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': foreignCompanyOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(foreignCompanyMove.status, 403);
+            expect(foreignCompanyMove.body, {'error': 'forbidden'});
+            expect(await unitSnapshot(trackedUnitIds), foreignCompanyUnitsBefore);
+            expect(
+              await organizationAuditCount(trackedUnitIds),
+              foreignCompanyAuditBefore,
+            );
+            expect(await receiptSnapshot(id!, foreignCompanyOperation), isEmpty);
+
+            final padding = List<String>.filled(1024 * 1024, 'x').join();
+            await expectRejectedMoveWithoutEffects(
+              body: {...initialMoveBody, 'padding': padding},
+              operation: operationId(),
+              status: 413,
+              error: 'organization_subtree_too_large',
+            );
+            Map<String, int> versionMapWithEntries(int count) => {
+              for (var index = 0; index < count; index++)
+                'a3000000-0000-4000-a000-${index.toString().padLeft(12, '0')}': 1,
+            };
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': versionMapWithEntries(10000),
+              },
+              operation: operationId(),
+            );
+            await expectRejectedMoveWithoutEffects(
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': versionMapWithEntries(10001),
+              },
+              operation: operationId(),
+              status: 413,
+              error: 'organization_subtree_too_large',
+            );
+
+            final employeeHistoryBefore = await owner.execute(
+              Sql.named('''
+                SELECT id,action,version,changed_fields::text,occurred_at::text
+                FROM hr.employee_history
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final employeePlacementBefore = await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,version,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final moveAuditBefore = await organizationAuditCount(movingUnitIds);
+            final successfulMoveOperation = operationId();
+            final moved = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: initialMoveBody,
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(moved.status, 200, reason: '${moved.body}');
+            expect(moved.body['organization_unit']['branch_id'], destinationBranch);
+            expect(
+              moved.body['organization_unit']['parent_id'],
+              destinationDepartment['id'],
+            );
+            final movedRows = await unitSnapshot(movingUnitIds);
+            expect(movedRows, hasLength(3));
+            for (final row in movedRows) {
+              expect(row[1], destinationBranch);
+            }
+            final movedSection = movedRows.singleWhere(
+              (row) => row[0] == movingSection['id'],
+            );
+            expect(movedSection[2], destinationDepartment['id']);
+            expect(movedSection[4], (movingSection['version'] as int) + 1);
+            final movedTeam = movedRows.singleWhere(
+              (row) => row[0] == movingTeam['id'],
+            );
+            expect(movedTeam[2], movingSection['id']);
+            expect(movedTeam[4], (movingTeam['version'] as int) + 1);
+            final movedCostCenter = movedRows.singleWhere(
+              (row) => row[0] == archivedCostCenter['id'],
+            );
+            expect(movedCostCenter[2], movingTeam['id']);
+            expect(movedCostCenter[4], descendantVersions[
+              archivedCostCenter['id'] as String,
+            ]! + 1);
+            expect(movedCostCenter[5], isTrue);
+            expect(
+              await organizationAuditCount(movingUnitIds),
+              moveAuditBefore + movingUnitIds.length,
+            );
+
+            final successfulReceipt = await receiptSnapshot(
+              id!,
+              successfulMoveOperation,
+            );
+            expect(successfulReceipt, hasLength(1));
+            final auditAfterMove = await organizationAuditCount(movingUnitIds);
+            final employeeHistoryAfter = await owner.execute(
+              Sql.named('''
+                SELECT id,action,version,changed_fields::text,occurred_at::text
+                FROM hr.employee_history
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            final employeePlacementAfter = await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,version,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': historicalEmployee},
+            );
+            expect(
+              employeeHistoryAfter.map((row) => row.toList()).toList(),
+              employeeHistoryBefore.map((row) => row.toList()).toList(),
+            );
+            expect(
+              employeePlacementAfter.map((row) => row.toList()).toList(),
+              employeePlacementBefore.map((row) => row.toList()).toList(),
+            );
+
+            final reorderedReplayBody = {
+              ...initialMoveBody,
+              'subtree_versions': {
+                archivedCostCenter['id'] as String:
+                    descendantVersions[archivedCostCenter['id'] as String]!,
+                movingTeam['id'] as String:
+                    descendantVersions[movingTeam['id'] as String]!,
+              },
+            };
+            final normalizedReplay = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: reorderedReplayBody,
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(normalizedReplay.status, 200);
+            expect(normalizedReplay.body, moved.body);
+            expect(await unitSnapshot(movingUnitIds), movedRows);
+            expect(await organizationAuditCount(movingUnitIds), auditAfterMove);
+            expect(
+              await receiptSnapshot(id!, successfulMoveOperation),
+              successfulReceipt,
+            );
+            final changedVersionReplay = await call(
+              'PUT',
+              '$organizationPath/${movingSection['id']}',
+              token: token,
+              body: {
+                ...initialMoveBody,
+                'subtree_versions': {
+                  ...descendantVersions,
+                  movingTeam['id'] as String:
+                      descendantVersions[movingTeam['id'] as String]! + 1,
+                },
+              },
+              headers: {
+                'x-operation-id': successfulMoveOperation,
+                'if-match': '${movingSection['version']}',
+              },
+            );
+            expect(changedVersionReplay.status, 409);
+            expect(changedVersionReplay.body, {'error': 'organization_conflict'});
+            expect(await unitSnapshot(movingUnitIds), movedRows);
+            expect(await organizationAuditCount(movingUnitIds), auditAfterMove);
+            expect(
+              await receiptSnapshot(id!, successfulMoveOperation),
+              successfulReceipt,
+            );
+
+            // Any current employee link blocks the move, regardless of
+            // employee status or archive state. Keep each state synthetic and
+            // verify that a blocked attempt leaves both sides untouched.
+            for (final state in [
+              'active',
+              'suspended',
+              'terminated',
+              'archived',
+            ]) {
+              final linkedSection = await createUnit(
+                kind: 'section',
+                branch: sourceBranch,
+                parent: sourceDepartment['id'] as String,
+              );
+              final linkedEmployee = await createEmployee(
+                branch: sourceBranch,
+                organizationUnit: linkedSection['id'] as String,
+              );
+              if (state == 'suspended' || state == 'terminated') {
+                final statusResponse = await call(
+                  'PATCH',
+                  '$employeePath/$linkedEmployee/status',
+                  token: token,
+                  body: {'status': state},
+                  headers: {
+                    'x-operation-id': operationId(),
+                    'if-match': '1',
+                  },
+                );
+                expect(statusResponse.status, 200,
+                    reason: '${statusResponse.body}');
+              } else if (state == 'archived') {
+                final archiveResponse = await call(
+                  'DELETE',
+                  '$employeePath/$linkedEmployee',
+                  token: token,
+                  headers: {
+                    'x-operation-id': operationId(),
+                    'if-match': '1',
+                  },
+                );
+                expect(archiveResponse.status, 200,
+                    reason: '${archiveResponse.body}');
+              }
+              final linkedUnitIds = [linkedSection['id'] as String];
+              final linkedUnitsBefore = await unitSnapshot(linkedUnitIds);
+              final linkedAuditBefore =
+                  await organizationAuditCount(linkedUnitIds);
+              final employeeBefore = await owner.execute(
+                Sql.named('''
+                  SELECT branch_id::text,organization_unit_id::text,status,
+                    archived_at IS NOT NULL,version
+                  FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': linkedEmployee},
+              );
+              final blockedOperation = operationId();
+              final blockedMove = await call(
+                'PUT',
+                '$organizationPath/${linkedSection['id']}',
+                token: token,
+                body: moveBody(
+                  root: linkedSection,
+                  sourceBranch: sourceBranch,
+                  destinationBranch: destinationBranch,
+                  parent: destinationDepartment['id'] as String,
+                  subtreeVersions: const {},
+                ),
+                headers: {
+                  'x-operation-id': blockedOperation,
+                  'if-match': '${linkedSection['version']}',
+                },
+              );
+              expect(blockedMove.status, 409,
+                  reason: '${blockedMove.body}');
+              expect(blockedMove.body, {
+                'error': 'organization_subtree_has_current_assignments',
+              });
+              expect(await unitSnapshot(linkedUnitIds), linkedUnitsBefore);
+              expect(
+                await organizationAuditCount(linkedUnitIds),
+                linkedAuditBefore,
+              );
+              expect(await receiptSnapshot(id!, blockedOperation), isEmpty);
+              final employeeAfter = await owner.execute(
+                Sql.named('''
+                  SELECT branch_id::text,organization_unit_id::text,status,
+                    archived_at IS NOT NULL,version
+                  FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid)
+                '''),
+                parameters: {'company': company, 'employee': linkedEmployee},
+              );
+              expect(
+                employeeAfter.map((row) => row.toList()).toList(),
+                employeeBefore.map((row) => row.toList()).toList(),
+              );
+              expect(employeeAfter.single[1], linkedSection['id']);
+              expect(
+                employeeAfter.single[2],
+                state == 'suspended' || state == 'terminated' ? state : 'active',
+              );
+              expect(employeeAfter.single[3], state == 'archived');
+            }
+
+            // Race a first assignment into a subtree against its move. The
+            // transaction lock order must allow exactly one operation to
+            // commit, with no mixed branch/link state.
+            final raceSection = await createUnit(
+              kind: 'section',
+              branch: sourceBranch,
+              parent: sourceDepartment['id'] as String,
+            );
+            final raceEmployee = await createEmployee(branch: sourceBranch);
+            final raceUnitIds = [raceSection['id'] as String];
+            final raceMoveOperation = operationId();
+            final raceTransferOperation = operationId();
+            final raceAuditBefore = await organizationAuditCount(raceUnitIds);
+            final raceMoveBody = moveBody(
+              root: raceSection,
+              sourceBranch: sourceBranch,
+              destinationBranch: destinationBranch,
+              parent: destinationDepartment['id'] as String,
+              subtreeVersions: const {},
+            );
+            final raceResults = await Future.wait([
+              call(
+                'PUT',
+                '$organizationPath/${raceSection['id']}',
+                token: token,
+                body: raceMoveBody,
+                headers: {
+                  'x-operation-id': raceMoveOperation,
+                  'if-match': '${raceSection['version']}',
+                },
+              ),
+              call(
+                'PATCH',
+                '$employeePath/$raceEmployee/transfer',
+                token: token,
+                body: {
+                  'branch_id': sourceBranch,
+                  'organization_unit_id': raceSection['id'],
+                },
+                headers: {
+                  'x-operation-id': raceTransferOperation,
+                  'if-match': '1',
+                },
+              ),
+            ]);
+            final raceMove = raceResults[0];
+            final raceTransfer = raceResults[1];
+            expect(
+              raceMove.status == 200 ||
+                  (raceMove.status == 409 &&
+                      raceMove.body == {
+                        'error': 'organization_subtree_has_current_assignments',
+                      }),
+              isTrue,
+              reason: '${raceMove.status} ${raceMove.body}',
+            );
+            expect(
+              raceTransfer.status == 200 || raceTransfer.status == 409,
+              isTrue,
+              reason: '${raceTransfer.status} ${raceTransfer.body}',
+            );
+            final raceUnitAfter = (await unitSnapshot(raceUnitIds)).single;
+            final raceEmployeeAfter = (await owner.execute(
+              Sql.named('''
+                SELECT branch_id::text,organization_unit_id::text,status,
+                  archived_at IS NOT NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': raceEmployee},
+            )).single;
+            if (raceMove.status == 200) {
+              expect(raceTransfer.status, 409);
+              expect(raceUnitAfter[1], destinationBranch);
+              expect(raceUnitAfter[2], destinationDepartment['id']);
+              expect(raceEmployeeAfter[0], sourceBranch);
+              expect(raceEmployeeAfter[1], isNull);
+            } else {
+              expect(raceTransfer.status, 200);
+              expect(raceUnitAfter[1], sourceBranch);
+              expect(raceUnitAfter[2], sourceDepartment['id']);
+              expect(raceEmployeeAfter[0], sourceBranch);
+              expect(raceEmployeeAfter[1], raceSection['id']);
+            }
+            expect(
+              await organizationAuditCount(raceUnitIds),
+              raceAuditBefore + (raceMove.status == 200 ? 1 : 0),
+            );
+            expect(
+              await receiptSnapshot(id!, raceMoveOperation),
+              raceMove.status == 200 ? hasLength(1) : isEmpty,
+            );
+            expect(
+              await receiptSnapshot(id!, raceTransferOperation),
+              raceTransfer.status == 200 ? hasLength(1) : isEmpty,
+            );
+          } finally {
+            if (foreignUnitId case final String unit) {
+              await owner.execute(
+                Sql.named(
+                  'DELETE FROM hr.organization_unit WHERE company_id=CAST(@company AS uuid) AND id=CAST(@unit AS uuid)',
+                ),
+                parameters: {'company': otherCompany, 'unit': unit},
+              );
+            }
+            if (branchActorId case final String actor) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                ]) {
+                  await tx.execute(
+                    Sql.named(
+                      'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                    ),
+                    parameters: {'actor': actor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.user_branch_role_version WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.user_branch_role WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.membership WHERE user_id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)',
+                  ),
+                  parameters: {'actor': actor},
+                );
+                if (branchRoleCode case final String role) {
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.role_permission
+                      WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                    '''),
+                    parameters: {'company': company, 'role': role},
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      DELETE FROM hr.company_role
+                      WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                    '''),
+                    parameters: {'company': company, 'role': role},
+                  );
+                }
+              });
+            }
+          }
+        },
+      );
+      test(
         'branch and organization archives preserve active employee assignments and reject unsafe reactivation',
         () async {
           final login = await call(
