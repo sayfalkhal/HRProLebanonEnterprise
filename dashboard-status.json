@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T07:24:26Z",
+  "updatedAt": "2026-12-03T07:28:45Z",
   "currentPhase": 3,
-  "currentSubphase": "Phase 3 F24 schedule inventory; F23 UI delivered with backend close boundary awaiting #144; Phase 5 T01 authorization awaiting #148",
+  "currentSubphase": "Phase 3 F24: schedule history pagination contract, read-only editor fix, and widget coverage",
   "currentBatch": "development@253072a491b691f36a420a7404174dd818388f73 (B008@d0ad39cc7524c6c4ca84e7d221778e258f914c87)",
-  "summary": "B008 reviewed changes are integrated into development@253072a: F03 archived organization-link correction backend/API/migration/UI and API/widget tests, F06 regression tests, and the bounded F23 correction UI/tests. F03 is code-ready; tests and migration/runtime behavior remain unverified. F23 cross-period close/decision behavior awaits owner decision #144; T01 operation authorization awaits #148. W1/W2/W3 are conducting independent read-only F24 inventories. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
-  "next": "Complete F24 backend, desktop, and written-coverage inventories; review their findings and assign the smallest independent implementation slices. Revisit F23 #144 and T01 #148 when the owner replies. Do not run tests/checks or change main.",
+  "summary": "F03 correction and F06 regression sources are integrated in development@253072a, with tests NOT RUN. Phase 3 F24 inventory found a silent 100-row schedule-history cap and read-only editor controls that remain locally editable; independent contract/UI/widget tasks #153/#154/#155 are active. F23 cross-period boundary #144 and T01 operator authorization #148 await owner decisions. Code readiness 9/66 (13.6%); functional acceptance 0/66; test gate locked.",
+  "next": "Review W1’s F24 history-pagination contract before backend implementation; statically review W2/W3 read-only-editor changes. Add contract-independent F24 API coverage after file handoff. Revisit #144/#148 on owner reply. No test execution or main merge.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review PR #149 integration to development, track owner decisions #144/#148, coordinate F24 inventories and update dashboard",
-      "updatedAt": "2026-12-03T07:22:36Z"
+      "task": "Review F24 history-pagination contract #153 and UI/test handoffs #154/#155; track owner decisions #144/#148",
+      "updatedAt": "2026-12-03T07:28:45Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Read-only Phase 3 F24 backend schedule/shift inventory in #150; no edits/checks",
-      "updatedAt": "2026-12-03T07:22:36Z"
+      "task": "Draft F24 schedule-history keyset-pagination contract for M review in #153; no code/checks",
+      "updatedAt": "2026-12-03T07:28:45Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only Phase 3 F24 desktop schedule/shift inventory in #151; no edits/checks",
-      "updatedAt": "2026-12-03T07:22:36Z"
+      "task": "F24 read-only schedule editor affordance fix in #154; production file only, no checks",
+      "updatedAt": "2026-12-03T07:28:45Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only Phase 3 F24 written-test coverage inventory in #152; no tests/checks",
-      "updatedAt": "2026-12-03T07:22:36Z"
+      "task": "F24 read-only schedule editor widget-test source in #155; NOT RUN",
+      "updatedAt": "2026-12-03T07:28:45Z"
     }
   ],
   "items": [
@@ -1266,24 +1266,45 @@
     },
     {
       "id": "P3-W1-F24-BACKEND-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only schedule/shift backend inventory; no code or checks",
+      "status": "done",
+      "name": "F24 backend schedule inventory delivered and reviewed; pagination gap tracked in #153",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/150"
     },
     {
       "id": "P3-W2-F24-DESKTOP-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only schedule/shift desktop inventory; no edits or checks",
+      "status": "done",
+      "name": "F24 desktop inventory delivered and reviewed; UI follow-up #154",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/151"
     },
     {
       "id": "P3-W3-F24-COVERAGE-INVENTORY",
-      "status": "in_progress",
-      "name": "Read-only schedule/shift written-test coverage inventory; no test execution",
+      "status": "done",
+      "name": "F24 written-coverage inventory delivered and reviewed; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/152"
+    },
+    {
+      "id": "P3-W1-F24-HISTORY-CONTRACT",
+      "status": "in_progress",
+      "name": "Design backward-compatible bounded schedule-history keyset pagination for M review; no edits",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/153"
+    },
+    {
+      "id": "P3-W2-F24-READONLY-EDITOR",
+      "status": "in_progress",
+      "name": "Gate all schedule-editor mutation affordances when canManage is false; no tests in production PR",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/154"
+    },
+    {
+      "id": "P3-W3-F24-READONLY-EDITOR-TESTS",
+      "status": "in_progress",
+      "name": "Write synthetic widget regression for read-only schedule editor affordances; NOT RUN",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/155"
     }
   ],
   "blockers": [
@@ -1961,6 +1982,10 @@
     {
       "at": "2026-12-03T07:24:26Z",
       "message": "Operational recovery: GitHub auto-deleted source branch batch/B008 after PR #149 merged because the merge command requested branch deletion. M recreated the branch at its exact reviewed head d0ad39cc7524c6c4ca84e7d221778e258f914c87. development remains 253072a and main remains a363987; no code/data changed. Branch ref verified restored."
+    },
+    {
+      "at": "2026-12-03T07:28:45Z",
+      "message": "Reviewed F24 inventories #150/#151/#152. W1 found employee schedule history silently limited to 100; opened design-only contract #153. W2 found local mutation affordances still active in read-only schedule-editor mode; assigned production-only fix #154 and W3 widget-test source #155 with disjoint files. Closed inventory issues after handoff. No source edits/checks/tests. Code readiness 9/66, acceptance 0/66; test gate locked."
     }
   ]
 }
