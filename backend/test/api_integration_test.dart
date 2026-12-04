@@ -26600,6 +26600,21 @@ void main() {
           }
         }
 
+        Future<int> policyReceiptCount(String operationId) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id!,
+                'operation': operationId,
+              },
+            )).single[0] as int;
+
         await setPolicyPermission('employee.read_sensitive', false);
         try {
           final deniedRead = await call('GET', path, token: token);
@@ -26736,6 +26751,26 @@ void main() {
         );
         expect(replay.status, 201, reason: '${replay.body}');
         expect(replay.body, created.body);
+        await setPolicyPermission('employee.read_sensitive', false);
+        try {
+          final replayAfterSensitiveRevocation = await call(
+            'POST',
+            path,
+            token: token,
+            body: firstBody,
+            headers: {'x-operation-id': firstOperation},
+          );
+          expect(replayAfterSensitiveRevocation.status, 403);
+          expect(replayAfterSensitiveRevocation.body, {'error': 'forbidden'});
+          expect(
+            jsonEncode(replayAfterSensitiveRevocation.body),
+            isNot(contains(jsonEncode(firstBody['configuration']))),
+          );
+          final preservedReplayReceipt = await policyReceiptCount(firstOperation);
+          expect(preservedReplayReceipt, 1);
+        } finally {
+          await setPolicyPermission('employee.read_sensitive', true);
+        }
         final changedReplay = await call(
           'POST',
           path,
