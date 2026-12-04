@@ -178,23 +178,23 @@ BEGIN
     AND ev.id=NEW.close_event_id;
   IF NOT FOUND OR close_event <> 'closed' OR snapshot_version <> 1
       OR close_actor <> NEW.created_by THEN
-    RAISE EXCEPTION 'holiday snapshot close event mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot close event mismatch' USING ERRCODE='P0409';
   END IF;
   IF set_branch IS DISTINCT FROM NEW.branch_id_at_close THEN
-    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='P0409';
   END IF;
   IF NOT NEW.holiday_id=ANY(expected_holiday_ids) THEN
-    RAISE EXCEPTION 'holiday snapshot is outside its expected set' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot is outside its expected set' USING ERRCODE='P0409';
   END IF;
   IF NEW.holiday_on < period_start OR NEW.holiday_on > period_end THEN
-    RAISE EXCEPTION 'holiday snapshot date outside period' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot date outside period' USING ERRCODE='P0409';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM hr.employee e
     WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id
       AND e.branch_id IS NOT DISTINCT FROM NEW.branch_id_at_close
   ) THEN
-    RAISE EXCEPTION 'holiday snapshot employee scope mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot employee scope mismatch' USING ERRCODE='P0409';
   END IF;
   IF NEW.employment_type_assignment_id_at_close IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM hr.employee_employment_type_assignment a
