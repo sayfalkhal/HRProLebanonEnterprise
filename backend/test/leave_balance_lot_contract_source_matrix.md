@@ -116,7 +116,10 @@ an expired contract selector becoming a nonmatch with the company fallback
 selected, audit/event rollback checks, append-only runtime privileges, and that
 creating contract eligibility history leaves the #175 holiday-rule source
 unchanged. The test source depends on W1 migration115/routes and remains NOT
-RUN.
+RUN. A synthetic branch role with row-scoped manage+sensitive permissions reads
+and appends the in-scope employee's events, accrues through that contract rule,
+and is denied out-of-branch GET, POST, and accrual without receipts or side
+effects.
 
 ## Source status
 

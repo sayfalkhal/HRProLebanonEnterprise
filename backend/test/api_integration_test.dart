@@ -28680,6 +28680,28 @@ void main() {
               'f3450000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
           final employeesPath = '/v1/companies/$company/employees';
           final prefix = suffix.substring(0, 8).toUpperCase();
+          final branchesPath = '/v1/companies/$company/branches';
+          Future<String> createBranch(int index, String suffixLabel) async {
+            final created = await call(
+              'POST',
+              branchesPath,
+              token: token,
+              body: {
+                'code': 'F34$suffixLabel$prefix',
+                'name_ar': 'فرع أهلية عقد اصطناعي $suffixLabel',
+                'name_en': 'Synthetic contract eligibility $suffixLabel',
+                'name_fr': 'Branche synthétique éligibilité $suffixLabel',
+              },
+              headers: {'x-operation-id': operation(index)},
+            );
+            expect(created.status, 201, reason: '${created.body}');
+            final branch = created.body['branch']['id'] as String;
+            extraBranchIds.add(branch);
+            return branch;
+          }
+
+          final targetBranch = await createBranch(25, 'A');
+          final otherBranch = await createBranch(26, 'B');
           Future<List<List<dynamic>>> holidayRuleSnapshot() async {
             final rows = await owner.execute(
               Sql.named('''
@@ -28699,7 +28721,11 @@ void main() {
             Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
           )).single.first as String;
 
-          Future<String> createEmployee(String employeeNo, int op) async {
+          Future<String> createEmployee(
+            String employeeNo,
+            int op,
+            String branch,
+          ) async {
             final created = await call(
               'POST',
               employeesPath,
@@ -28707,6 +28733,7 @@ void main() {
               body: {
                 'employee_no': employeeNo,
                 'hire_date': '2040-01-01',
+                'branch_id': branch,
                 'personal': {
                   'name_ar': 'موظف أهلية عقد اصطناعي',
                   'name_en': 'Synthetic contract eligibility employee',
@@ -28720,8 +28747,76 @@ void main() {
             return employee;
           }
 
-          final employee = await createEmployee('F345A$prefix', 1);
-          final otherEmployee = await createEmployee('F345B$prefix', 2);
+          final employee = await createEmployee(
+            'F345A$prefix',
+            1,
+            targetBranch,
+          );
+          final otherEmployee = await createEmployee(
+            'F345B$prefix',
+            2,
+            otherBranch,
+          );
+          final managerHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchActorName = 'f345_branch_$prefix';
+          final branchRole = 'f345_scope_$prefix';
+          final branchActorRows = await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {'username': branchActorName, 'hash': managerHash},
+          );
+          final branchActor = branchActorRows.single.first as String;
+          extraTestActors.add((branchActor, branchRole));
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.membership(company_id,user_id)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            '''),
+            parameters: {'company': company, 'actor': branchActor},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic F345 branch role')
+            '''),
+            parameters: {'company': company, 'role': branchRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                (CAST(@company AS uuid),@role,'employee.manage'),
+                (CAST(@company AS uuid),@role,'employee.read_sensitive')
+            '''),
+            parameters: {'company': company, 'role': branchRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.user_branch_role(
+                company_id,branch_id,user_id,role_code,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+            '''),
+            parameters: {
+              'company': company,
+              'branch': targetBranch,
+              'actor': branchActor,
+              'role': branchRole,
+              'creator': id,
+            },
+          );
+          final branchLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': branchActorName, 'password': secret},
+          );
+          expect(branchLogin.status, 201, reason: '${branchLogin.body}');
+          final branchToken = branchLogin.body['token'] as String;
           const contractDetails = {
             'position_title': 'Synthetic contract eligibility role',
             'work_location': 'Synthetic test office',
@@ -28874,7 +28969,7 @@ void main() {
             'leave_type': 'annual',
             'through_date': '2040-12-31',
           };
-          Future<List<dynamic>> protectedRows() async {
+          Future<List<dynamic>> protectedRows({String? auditActor}) async {
             final rows = await owner.execute(
               Sql.named('''
                 SELECT
@@ -28894,13 +28989,13 @@ void main() {
                 'company': company,
                 'employee': employee,
                 'contract': contract,
-                'actor': id!,
+                'actor': auditActor ?? id!,
               },
             );
             return rows.single.toList();
           }
 
-          Future<int> receiptCount(int op) async =>
+          Future<int> receiptCount(int op, {String? actor}) async =>
               (await owner.execute(
                 Sql.named('''
                   SELECT count(*)::int FROM hr.operation_receipt
@@ -28910,7 +29005,7 @@ void main() {
                 '''),
                 parameters: {
                   'company': company,
-                  'actor': id!,
+                  'actor': actor ?? id!,
                   'operation': operation(op),
                 },
               )).single.first as int;
@@ -28923,6 +29018,15 @@ void main() {
           expect(emptyHistory.status, 200, reason: '${emptyHistory.body}');
           expect(emptyHistory.body['events'], isEmpty);
           expect(emptyHistory.body['version'], 0);
+          final scopedEmptyHistory = await call(
+            'GET',
+            eligibilityPath,
+            token: branchToken,
+          );
+          expect(scopedEmptyHistory.status, 200,
+              reason: '${scopedEmptyHistory.body}');
+          expect(scopedEmptyHistory.body['events'], isEmpty);
+          expect(scopedEmptyHistory.body['version'], 0);
           final foreignCompanyHistory = await call(
             'GET',
             '/v1/companies/$companyB/employees/$employee/contracts/$contract/eligibility-events',
@@ -28933,7 +29037,7 @@ void main() {
           final noExplicitEligibility = await call(
             'POST',
             accrualPath,
-            token: token,
+            token: branchToken,
             headers: {
               'If-Match': '0',
               'x-operation-id': operation(14),
@@ -28945,7 +29049,7 @@ void main() {
             'error': 'leave_balance_unresolved',
           });
           expect(await protectedRows(), [0, 0, 0]);
-          expect(await receiptCount(14), 0);
+          expect(await receiptCount(14, actor: branchActor), 0);
 
           final startBody = {
             'eligibility': 'eligible',
@@ -28958,7 +29062,7 @@ void main() {
           final eligibleAtStart = await call(
             'POST',
             eligibilityPath,
-            token: token,
+            token: branchToken,
             headers: startHeaders,
             body: startBody,
           );
@@ -28966,20 +29070,29 @@ void main() {
           expect(eligibleAtStart.body['version'], 1);
           expect(eligibleAtStart.body['event']['eligibility'], 'eligible');
           expect(eligibleAtStart.body['event']['effective_on'], '2040-01-01');
+          final scopedHistoryAfterWrite = await call(
+            'GET',
+            eligibilityPath,
+            token: branchToken,
+          );
+          expect(scopedHistoryAfterWrite.status, 200,
+              reason: '${scopedHistoryAfterWrite.body}');
+          expect(scopedHistoryAfterWrite.body['version'], 1);
+          expect((scopedHistoryAfterWrite.body['events'] as List), hasLength(1));
           final replay = await call(
             'POST',
             eligibilityPath,
-            token: token,
+            token: branchToken,
             headers: startHeaders,
             body: startBody,
           );
           expect(replay.status, 201, reason: '${replay.body}');
           expect(replay.body, eligibleAtStart.body);
-          expect(await protectedRows(), [1, 0, 1]);
+          expect(await protectedRows(auditActor: branchActor), [1, 0, 1]);
           final accrualWithExplicitEligibility = await call(
             'POST',
             accrualPath,
-            token: token,
+            token: branchToken,
             headers: {
               'If-Match': '0',
               'x-operation-id': operation(15),
@@ -28989,11 +29102,11 @@ void main() {
           expect(accrualWithExplicitEligibility.status, 200,
               reason: '${accrualWithExplicitEligibility.body}');
           expect(accrualWithExplicitEligibility.body['ledger_version'], 1);
-          expect(await protectedRows(), [1, 1, 1]);
+          expect(await protectedRows(auditActor: branchActor), [1, 1, 1]);
           final balanceBeforeFutureEvent = await call(
             'GET',
             balancePath,
-            token: token,
+            token: branchToken,
           );
           expect(balanceBeforeFutureEvent.status, 200,
               reason: '${balanceBeforeFutureEvent.body}');
@@ -29001,7 +29114,7 @@ void main() {
           final eligibleAtEnd = await call(
             'POST',
             eligibilityPath,
-            token: token,
+            token: branchToken,
             headers: {
               'If-Match': '1',
               'x-operation-id': operation(7),
@@ -29014,11 +29127,11 @@ void main() {
           expect(eligibleAtEnd.status, 201, reason: '${eligibleAtEnd.body}');
           expect(eligibleAtEnd.body['version'], 2);
           expect(eligibleAtEnd.body['event']['effective_on'], '2041-12-31');
-          expect(await protectedRows(), [2, 1, 2]);
+          expect(await protectedRows(auditActor: branchActor), [2, 1, 2]);
           final historicalBalance = await call(
             'GET',
             balancePath,
-            token: token,
+            token: branchToken,
           );
           expect(historicalBalance.status, 200,
               reason: '${historicalBalance.body}');
@@ -29082,7 +29195,7 @@ void main() {
           );
           expect(outsideInterval.status, 400);
           expect(outsideInterval.body, {'error': 'invalid_contract_eligibility'});
-          expect(await protectedRows(), [2, 1, 2]);
+          expect(await protectedRows(), [2, 1, 0]);
           expect(await receiptCount(10), 0);
           final afterInterval = await call(
             'POST',
@@ -29099,7 +29212,7 @@ void main() {
           );
           expect(afterInterval.status, 400);
           expect(afterInterval.body, {'error': 'invalid_contract_eligibility'});
-          expect(await protectedRows(), [2, 1, 2]);
+          expect(await protectedRows(), [2, 1, 0]);
           expect(await receiptCount(11), 0);
           final wrongEmployeeContract = await call(
             'GET',
@@ -29123,7 +29236,7 @@ void main() {
           );
           expect(wrongEmployeeMutation.status, 409);
           expect(wrongEmployeeMutation.body, {'error': 'employee_conflict'});
-          expect(await protectedRows(), [2, 1, 2]);
+          expect(await protectedRows(), [2, 1, 0]);
           expect(await receiptCount(13), 0);
           final finalHistory = await call(
             'GET',
@@ -29182,6 +29295,77 @@ void main() {
           );
           expect(otherContractEligible.status, 201,
               reason: '${otherContractEligible.body}');
+          Future<int> otherContractEventCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_contract_eligibility_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)
+                    AND contract_id=CAST(@contract AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': otherEmployee,
+                  'contract': otherContract,
+                },
+              )).single.first as int;
+          expect(await otherContractEventCount(), 1);
+          final outOfBranchHistory = await call(
+            'GET',
+            otherEligibilityPath,
+            token: branchToken,
+          );
+          expect(outOfBranchHistory.status, 403);
+          expect(outOfBranchHistory.body, {'error': 'forbidden'});
+          final outOfBranchAppend = await call(
+            'POST',
+            otherEligibilityPath,
+            token: branchToken,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(27),
+            },
+            body: {
+              'eligibility': 'ineligible',
+              'effective_on': '2041-01-01',
+            },
+          );
+          expect(outOfBranchAppend.status, 403);
+          expect(outOfBranchAppend.body, {'error': 'forbidden'});
+          final outOfBranchAccrual = await call(
+            'POST',
+            '$employeesPath/$otherEmployee/leave-balances/accruals',
+            token: branchToken,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(28),
+            },
+            body: {
+              'leave_type': 'annual',
+              'through_date': '2040-12-31',
+            },
+          );
+          expect(outOfBranchAccrual.status, 403);
+          expect(outOfBranchAccrual.body, {'error': 'forbidden'});
+          final beforeOutOfBranchRows = await protectedRows();
+          for (final deniedOperation in [27, 28]) {
+            final receipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': branchActor,
+                'operation': operation(deniedOperation),
+              },
+            );
+            expect(receipt.single.first, 0);
+          }
+          expect(await otherContractEventCount(), 1);
+          expect(await protectedRows(), beforeOutOfBranchRows);
           final fallbackPolicy = await call(
             'POST',
             '/v1/companies/$company/leaves/balance-policies',
