@@ -1103,6 +1103,8 @@ final class _EmployeeProfileDialogState
       if (!mounted) return;
       setState(() => _serviceEventSaving = false);
       if (error is HostError && error.reason == ApiFailure.conflict) {
+        _pendingServiceEventDraft = null;
+        _pendingServiceEventOperation = null;
         setState(() {
           _recordFutures.remove(21);
         });
