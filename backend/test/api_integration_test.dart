@@ -27591,6 +27591,43 @@ void main() {
         );
         expect(listMaskAssignment.status, 201,
             reason: '${listMaskAssignment.body}');
+        await expectLater(
+          runtime.runTx((tx) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.attendance_period_holiday_snapshot_set(
+                  company_id,period_id,close_event_id,employee_id,
+                  branch_id_at_close,expected_row_count,expected_holiday_ids,
+                  created_by)
+                SELECT source.company_id,source.period_id,source.close_event_id,
+                  CAST(@employee AS uuid),NULL,source.expected_row_count,
+                  source.expected_holiday_ids,CAST(@actor AS uuid)
+                FROM hr.attendance_period_holiday_snapshot_set source
+                WHERE source.company_id=CAST(@company AS uuid)
+                  AND source.period_id=CAST(@period AS uuid)
+                  AND source.employee_id=CAST(@source_employee AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'period': snapshotPeriodId,
+                'source_employee': branchedEmployee,
+                'employee': listMaskEmployee,
+                'actor': id,
+              },
+            );
+          }),
+          throwsA(
+            isA<ServerException>().having(
+              (error) => error.code,
+              'code',
+              'P0409',
+            ),
+          ),
+        );
         final snapshotBranchRole = 'f26_snapshot_branch_$prefix';
         final snapshotBranchUsername = 'f26_snapshot_branch_$prefix';
         final snapshotBranchHash = (await owner.execute(
