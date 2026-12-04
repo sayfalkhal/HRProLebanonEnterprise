@@ -8,6 +8,7 @@ import '../data/compensation.dart';
 import '../data/employee_promotions.dart';
 import '../data/employee_work_schedules.dart';
 import '../data/employee_contracts.dart';
+import '../data/employee_contract_eligibility_events.dart';
 import '../data/employee_contract_expiries.dart';
 import '../data/employee_contract_templates.dart';
 import '../data/employee_documents.dart';
@@ -35,6 +36,7 @@ import 'dashboard_request.dart';
 import 'directory_input.dart';
 import 'employee_request.dart';
 import 'employee_contract_request.dart';
+import 'employee_contract_eligibility_request.dart';
 import 'employee_contract_expiry_request.dart';
 import 'employee_contract_template_request.dart';
 import 'employee_document_request.dart';
@@ -98,6 +100,11 @@ class Api {
     store,
     EmployeeContracts(store.pool, fieldCipher),
   );
+  late final _employeeContractEligibilityRequest =
+      EmployeeContractEligibilityRequest(
+        store,
+        EmployeeContractEligibilityEvents(store.pool),
+      );
   late final _employeeContractExpiryRequest = EmployeeContractExpiryRequest(
     store,
     EmployeeContractExpiries(store.pool),
@@ -208,6 +215,7 @@ class Api {
               !await _employeeDisciplinaryRequest.handle(request) &&
               !await _employeeProfilePhotoRequest.handle(request) &&
               !await _employeeBenefitRequest.handle(request) &&
+              !await _employeeContractEligibilityRequest.handle(request) &&
               !await _employeeContractTemplateRequest.handle(request) &&
               !await _employeeContractExpiryRequest.handle(request) &&
               !await _employeeContractRequest.handle(request) &&
