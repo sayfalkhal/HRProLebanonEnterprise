@@ -29310,6 +29310,44 @@ void main() {
                 },
               )).single.first as int;
           expect(await otherContractEventCount(), 1);
+          Future<List<dynamic>> outOfBranchSnapshot() async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int
+                   FROM hr.employee_contract_eligibility_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)
+                     AND contract_id=CAST(@contract AS uuid)),
+                  (SELECT count(*)::int
+                   FROM hr.employee_leave_balance_ledger
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND user_id=CAST(@actor AS uuid)),
+                  (SELECT count(*)::int FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND user_id=CAST(@actor AS uuid)),
+                  (SELECT count(*)::int FROM hr.operation_receipt
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND user_id=CAST(@actor AS uuid)
+                     AND operation_id IN(CAST(@append_operation AS uuid),
+                       CAST(@accrual_operation AS uuid)))
+              '''),
+              parameters: {
+                'company': company,
+                'employee': otherEmployee,
+                'contract': otherContract,
+                'actor': branchActor,
+                'append_operation': operation(27),
+                'accrual_operation': operation(28),
+              },
+            );
+            return rows.single.toList();
+          }
+
+          final outOfBranchBefore = await outOfBranchSnapshot();
           final outOfBranchHistory = await call(
             'GET',
             otherEligibilityPath,
@@ -29347,7 +29385,6 @@ void main() {
           );
           expect(outOfBranchAccrual.status, 403);
           expect(outOfBranchAccrual.body, {'error': 'forbidden'});
-          final beforeOutOfBranchRows = await protectedRows();
           for (final deniedOperation in [27, 28]) {
             final receipt = await owner.execute(
               Sql.named('''
@@ -29364,8 +29401,7 @@ void main() {
             );
             expect(receipt.single.first, 0);
           }
-          expect(await otherContractEventCount(), 1);
-          expect(await protectedRows(), beforeOutOfBranchRows);
+          expect(await outOfBranchSnapshot(), outOfBranchBefore);
           final fallbackPolicy = await call(
             'POST',
             '/v1/companies/$company/leaves/balance-policies',
