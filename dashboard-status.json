@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:29:51Z",
+  "updatedAt": "2026-12-04T08:30:27Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 F26/F28 نشط. static review لـ#325/#326/#327 وجد عقد API/security وترتيب migration متوافقين؛ #325 description صلاحيات GET/POST صحح. ظهر نقص تنظيف اختبار F28 لصفوف السياسة على company fixture المشترك، W3 يصلحه قبل اعتماد #327. F26 test sources ناقصة حسب #320. جميع الاختبارات NOT RUN.",
-  "next": "W3 يضيف تنظيف الشركة لصفوف F28 ثم يستكمل F26 remaining source cases. M يراجع follow-up diff. بعد اكتمال الحالات، دمج PRs بالترتيب migration 103 ثم 104 إلى batch/development.",
+  "summary": "هدف B009 F26/F28 نشط. W3 أصلح تنظيف صفوف F28 في #327 commit ace47d5. static review لـ#325/#326/#327 لم يجد mismatch في العقد؛ #325 وصف صلاحياته صحيح الآن. F26 #324 ما زال يحتاج حالات source إضافية من #320 قبل integration. الاختبارات NOT RUN.",
+  "next": "مراجعة M لcleanup #327، W3 يكمل F26 legacy/incomplete snapshots/privacy/branch ambiguity/suspended employees/schedule conflict source cases. بعد اكتمال التغطية، مراجعة ثم integration dependency order.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,8 +46,8 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة مصدرية مستقلة؛ وجدت cleanup gap في #327 وطلبت إصلاحه؛ ينسق integration order.",
-      "updatedAt": "2026-12-04T08:29:51Z"
+      "task": "راجع F28 stack؛ يتابع مراجعة #327 cleanup ace47d5 ويجهز تكامل B009 بعد اكتمال F26 source suite.",
+      "updatedAt": "2026-12-04T08:30:27Z"
     },
     {
       "id": "W1",
@@ -55,7 +55,7 @@
       "role": "API وقاعدة البيانات",
       "status": "idle",
       "task": "سلّم #325، مراجعات #326/#327 اكتملت؛ لا checks.",
-      "updatedAt": "2026-12-04T08:29:51Z"
+      "updatedAt": "2026-12-04T08:30:27Z"
     },
     {
       "id": "W2",
@@ -63,15 +63,15 @@
       "role": "التطبيق والواجهات",
       "status": "idle",
       "task": "سلّم #326؛ أكد توافق contract مع #325، لا checks.",
-      "updatedAt": "2026-12-04T08:29:51Z"
+      "updatedAt": "2026-12-04T08:30:27Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "إصلاح تنظيف صفوف F28 في fixture لـ#327 ثم إكمال فجوات تغطية F26 #324؛ NOT RUN.",
-      "updatedAt": "2026-12-04T08:29:51Z"
+      "task": "#327 cleanup committed ace47d5; continue remaining F26 source coverage in #324, NOT RUN.",
+      "updatedAt": "2026-12-04T08:30:27Z"
     }
   ],
   "items": [
@@ -2527,11 +2527,11 @@
     },
     {
       "id": "B009-F28-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "#327 needs cleanup for shared synthetic company policy rows before review-ready",
+      "status": "code_ready",
+      "name": "#327 cleanup fixed in ace47d5; F28 source cases complete pending M static review; NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:29:51Z"
+      "updatedAt": "2026-12-04T08:30:27Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2572,6 +2572,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:30:27Z",
+      "message": "W3 fixed F28 fixture cleanup in #327 at ace47d5; static-only. F28 API/UI/test PRs have no cross-layer mismatch in reviews. #324 still awaiting additional source cases required by #320; integration waits for complete review coverage."
+    },
     {
       "at": "2026-12-04T08:29:51Z",
       "message": "M statically reviewed F28 PR stack. Found #327 integration test leaves shared company_leave_balance_policy rows, which can pollute repeated authorized suite runs; asked W3 to add fixture cleanup. No tests run."
