@@ -143,13 +143,13 @@ BEGIN
     AND ev.id=NEW.close_event_id;
   IF NOT FOUND OR close_event <> 'closed' OR snapshot_version <> 1
       OR close_actor <> NEW.created_by THEN
-    RAISE EXCEPTION 'holiday snapshot set close event mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot set close event mismatch' USING ERRCODE='P0409';
   END IF;
   IF employee_branch IS DISTINCT FROM NEW.branch_id_at_close THEN
-    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='P0409';
   END IF;
   IF NEW.expected_row_count <> cardinality(NEW.expected_holiday_ids) THEN
-    RAISE EXCEPTION 'holiday snapshot set row count mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot set row count mismatch' USING ERRCODE='P0409';
   END IF;
   IF NEW.expected_holiday_ids IS DISTINCT FROM ARRAY(
     SELECT DISTINCT holiday_id
@@ -157,7 +157,7 @@ BEGIN
     ORDER BY holiday_id
   ) THEN
     RAISE EXCEPTION 'holiday snapshot set IDs must be sorted and unique'
-      USING ERRCODE='23514';
+      USING ERRCODE='P0409';
   END IF;
   IF NEW.expected_holiday_ids IS DISTINCT FROM ARRAY(
     SELECT h.id
@@ -169,7 +169,7 @@ BEGIN
     ORDER BY h.id
   ) THEN
     RAISE EXCEPTION 'holiday snapshot set does not match period calendar'
-      USING ERRCODE='23514';
+      USING ERRCODE='P0409';
   END IF;
   IF cardinality(NEW.expected_holiday_ids) <> (
     SELECT count(*) FROM unnest(NEW.expected_holiday_ids) AS ids(holiday_id)
@@ -178,7 +178,7 @@ BEGIN
       WHERE h.holiday_on BETWEEN period_start AND period_end
   ) THEN
     RAISE EXCEPTION 'holiday snapshot set contains an out-of-period holiday'
-      USING ERRCODE='23514';
+      USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
 END
@@ -259,23 +259,23 @@ BEGIN
     AND ev.id=NEW.close_event_id;
   IF NOT FOUND OR close_event <> 'closed' OR snapshot_version <> 1
       OR close_actor <> NEW.created_by THEN
-    RAISE EXCEPTION 'holiday snapshot close event mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot close event mismatch' USING ERRCODE='P0409';
   END IF;
   IF set_branch IS DISTINCT FROM NEW.branch_id_at_close THEN
-    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot set branch mismatch' USING ERRCODE='P0409';
   END IF;
   IF NOT NEW.holiday_id=ANY(expected_holiday_ids) THEN
-    RAISE EXCEPTION 'holiday snapshot is outside its expected set' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot is outside its expected set' USING ERRCODE='P0409';
   END IF;
   IF NEW.holiday_on < period_start OR NEW.holiday_on > period_end THEN
-    RAISE EXCEPTION 'holiday snapshot date outside period' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot date outside period' USING ERRCODE='P0409';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM hr.employee e
     WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id
       AND e.branch_id IS NOT DISTINCT FROM NEW.branch_id_at_close
   ) THEN
-    RAISE EXCEPTION 'holiday snapshot employee scope mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot employee scope mismatch' USING ERRCODE='P0409';
   END IF;
   IF NEW.rule_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM hr.attendance_holiday_applicability_rule r
@@ -288,7 +288,7 @@ BEGIN
         OR (NEW.applicability_source='branch'
           AND r.branch_id=NEW.branch_id_at_close AND r.employee_id IS NULL))
   ) THEN
-    RAISE EXCEPTION 'holiday snapshot rule scope mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot rule scope mismatch' USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
 END
