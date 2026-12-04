@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1647,7 +1648,7 @@ void main() {
           attempts++;
           operationIds.add(request.headers['x-operation-id']!);
           if (attempts == 1) {
-            return _attendanceJson({'error': 'synthetic_unavailable'}, status: 500);
+            throw const SocketException('synthetic response lost');
           }
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           expect(request.url.queryParameters, isEmpty);
