@@ -27557,7 +27557,7 @@ void main() {
             SELECT count(*)::int FROM hr.audit_event
             WHERE company_id=CAST(@company AS uuid)
               AND user_id=CAST(@actor AS uuid)
-              AND resource_id=CAST(@period AS text)
+              AND resource_id=CAST(@period AS uuid)
           '''),
           parameters: {
             'company': company,
@@ -27638,7 +27638,7 @@ void main() {
             SELECT count(*)::int FROM hr.audit_event
             WHERE company_id=CAST(@company AS uuid)
               AND user_id=CAST(@actor AS uuid)
-              AND resource_id=CAST(@period AS text)
+              AND resource_id=CAST(@period AS uuid)
           '''),
           parameters: {
             'company': company,
@@ -27738,7 +27738,7 @@ void main() {
             SELECT count(*)::int FROM hr.audit_event
             WHERE company_id=CAST(@company AS uuid)
               AND user_id=CAST(@actor AS uuid)
-              AND resource_id=CAST(@period AS text)
+              AND resource_id=CAST(@period AS uuid)
           '''),
           parameters: {
             'company': company,
