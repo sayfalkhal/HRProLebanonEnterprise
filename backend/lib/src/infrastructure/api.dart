@@ -12,6 +12,7 @@ import '../data/employee_contract_expiries.dart';
 import '../data/employee_contract_templates.dart';
 import '../data/employee_documents.dart';
 import '../data/employee_leaves.dart';
+import '../data/expense_claims.dart';
 import '../data/employee_leave_balance_engine.dart';
 import '../data/payroll_runs.dart';
 import '../data/employee_loans.dart';
@@ -39,6 +40,7 @@ import 'employee_contract_expiry_request.dart';
 import 'employee_contract_template_request.dart';
 import 'employee_document_request.dart';
 import 'employee_leave_request.dart';
+import 'expense_claim_request.dart';
 import 'employee_leave_balance_request.dart';
 import 'payroll_request.dart';
 import 'employee_loan_request.dart';
@@ -113,6 +115,10 @@ class Api {
   late final _employeeLeaveRequest = EmployeeLeaveRequest(
     store,
     EmployeeLeaves(store.pool, fieldCipher),
+  );
+  late final _expenseClaimRequest = ExpenseClaimRequest(
+    store,
+    ExpenseClaims(store.pool, fieldCipher),
   );
   late final _employeeLeaveBalanceRequest = EmployeeLeaveBalanceRequest(
     store,
@@ -198,6 +204,7 @@ class Api {
               !await _companyRoleRequest.handle(request) &&
               !await _employeeDocumentRequest.handle(request) &&
               !await _payrollRequest.handle(request) &&
+              !await _expenseClaimRequest.handle(request) &&
               !await _employeeLeaveBalanceRequest.handle(request) &&
               !await _employeeLeaveRequest.handle(request) &&
               !await _employeeLoanRequest.handle(request) &&
