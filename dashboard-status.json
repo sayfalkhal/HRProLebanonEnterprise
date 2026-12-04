@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:22:00Z",
+  "updatedAt": "2026-12-04T09:24:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "مراجعة #329 كشفت مسار تعرض ثانياً: `Employees.list` يضم سجل employment-type assignment. بعد تعديل RLS قد يصل للمستخدم branch-scoped دون company-wide sensitive. W1 يفحص ويطبق قناعاً ضيقاً، W2 يتحقق من عقد الصلاحيات، W3 يضيف regression source. حجب Attendance.holidays موجود عند #329@9c772f1. لا اختبارات.",
-  "next": "إثبات/إغلاق مسار Employees.list وإكمال source regression tests، ثم إعادة مراجعة #329 ودمج تسلسلي بعد اكتمال التغطية. لا تشغيل gate.",
+  "summary": "W1 دفع #329@38c7aff: حجب employment_type_assignment من Employees.list دون company-wide employee.read_sensitive، مع إبقاء بيانات resolver الداخلية. القناع يضاف إلى قناع Attendance.holidays عند 9c772f1. W2 يراجع توافق القناع مع contract الصلاحيات، W3 يكتب source regressions. W1 انتقل لإضافة حالات صلاحيات API المفقودة في #327. لا اختبارات.",
+  "next": "إعادة مراجعة قناعي #329 وتغطية المصدر لـ#324، وإغلاق auth source gaps في #327؛ ثم دمج تبعي بعد اكتمال المراجعة. الاختبارات NOT RUN.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة توافق صلاحيات employment_type مع APIs الحالية، ومتابعة قناع #329 والتغطية.",
-      "updatedAt": "2026-12-04T09:22:00Z"
+      "task": "مراجعة حجب #329@38c7aff وتنسيق مراجعات auth/privacy، ثم تكامل #324/#327 وفق التبعيات.",
+      "updatedAt": "2026-12-04T09:24:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تحقق/قناع Employees.list employment_type_assignment لمستخدمي branch-scoped بعد RLS 105؛ حافظ على resolver الداخلي.",
-      "updatedAt": "2026-12-04T09:22:00Z"
+      "task": "فحص/إضافة API auth negative source cases إلى #327 (GET بلا read_sensitive؛ POST بلا manage رغم read_sensitive).",
+      "updatedAt": "2026-12-04T09:24:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "تأكيد عقد الصلاحيات والسوابق لـEmployees.list employment_type assignment، وتوصية ضيقة دون تعديل.",
-      "updatedAt": "2026-12-04T09:22:00Z"
+      "task": "التحقق من عقد صلاحية Employees.list بعد قناع #329@38c7aff وإعادة مراجعة privacy.",
+      "updatedAt": "2026-12-04T09:24:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "إضافة source regression لمساري Attendance.holidays وEmployees.list لخصوصية employment-type assignment.",
-      "updatedAt": "2026-12-04T09:22:00Z"
+      "task": "إكمال #324 source regressions للحجب في Attendance.holidays وEmployees.list، مع استكمال widget/API gaps.",
+      "updatedAt": "2026-12-04T09:24:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:24:00Z",
+      "message": "W1 دفع #329@38c7aff: Employees.list now emits employment_type_assignment only with company-wide employee.read_sensitive; resolver/internal query unchanged. Combined with #329@9c772f1 mask for Attendance.holidays. W2 confirms auth contract, W3 writes source regressions. W1 started missing F28 auth-negative test-source cases on #327. No tests."
+    },
     {
       "at": "2026-12-04T09:22:00Z",
       "message": "W2 privacy audit وجد مسار Employees.list: Type assignment fields تُسلسل كاملة؛ توسيع RLS في #329 يجعلها قابلة للقراءة لمستخدم branch-scoped. أُسند لـW1 التحقق والقناع الضيق، W2 تدقيق عقد الصلاحيات والسوابق، W3 regression sources. #329@9c772f1 يحجب بالفعل metadata في Attendance.holidays لغير company-wide sensitive-read. لا اختبارات."
