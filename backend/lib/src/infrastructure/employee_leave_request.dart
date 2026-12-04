@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
+import '../application/leave_balance_configuration.dart';
 import '../data/employee_leaves.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
@@ -72,6 +73,11 @@ final class EmployeeLeaveRequest {
       }
       try {
         if (request.method == 'GET') {
+          final query = request.uri.queryParametersAll;
+          if (query.keys.any((key) => key != 'leave_type') ||
+              query.values.any((values) => values.length != 1)) {
+            throw const FormatException('Invalid leave balance policy query');
+          }
           final leaveType = request.uri.queryParameters['leave_type'];
           if (leaveType != null && !_types.contains(leaveType)) {
             throw const FormatException('Invalid leave type');
@@ -86,20 +92,30 @@ final class EmployeeLeaveRequest {
           return true;
         }
         if (request.method == 'POST') {
+          if (request.uri.queryParameters.isNotEmpty) {
+            throw const FormatException('Invalid leave balance policy query');
+          }
           final body = await _body(request);
           final leaveType = body['leave_type'];
           final configuration = body['configuration'];
-          if (leaveType is! String ||
+          if (body.keys.toSet().length != 3 ||
+              !body.keys.toSet().containsAll(
+                {'leave_type', 'effective_from', 'configuration'},
+              ) ||
+              leaveType is! String ||
               !_types.contains(leaveType) ||
               configuration is! Map<String, dynamic>) {
             throw const FormatException('Invalid leave balance policy');
           }
+          final effectiveFrom = _date(body['effective_from'], 'effective_from');
+          final parsedRules = LeaveBalanceRule.parse(configuration);
+          LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, parsedRules);
           final policy = await leaves.createLeaveBalancePolicy(
             actor: actor,
             company: company,
             operation: operationId(request),
             leaveType: leaveType,
-            effectiveFrom: _date(body['effective_from'], 'effective_from'),
+            effectiveFrom: effectiveFrom,
             configuration: configuration,
           );
           jsonReply(request.response, 201, {'policy': policy});
@@ -113,6 +129,8 @@ final class EmployeeLeaveRequest {
         jsonReply(request.response, 409, {'error': 'employee_conflict'});
       } on ServerException catch (error) {
         switch (error.code) {
+          case '42501':
+            jsonReply(request.response, 403, {'error': 'forbidden'});
           case '23505' || 'P0409':
             jsonReply(request.response, 409, {'error': 'employee_conflict'});
           case '23514' || '22P02' || '22007':
