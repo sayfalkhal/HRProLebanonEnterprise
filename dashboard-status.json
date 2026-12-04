@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:42:00Z",
+  "updatedAt": "2026-12-04T09:44:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1 static audit #322 وجد فجوة: snapshot guard SQLSTATE 23514 (set/row mismatch وemployment-type mismatch في 105) يتحول إلى 400 invalid_attendance، رغم أنه تعارض snapshot/concurrent state ويجب 409. W1 يصلح mapping المحدد دون تغيير كل 23514؛ W3 يضيف source regression بعد إصلاحه. #324@102aa32 محفوظ وقيد المراجعة؛ #327@885f8b9 قيد static audit. لا اختبارات.",
-  "next": "إصلاح conflict mapping، كتابة/review source regression، إنهاء cross-reviews لـ#324/#327/#329 ثم دمج تبعي إلى B009.",
+  "summary": "W2 reviewed #324@102aa32: history 403/authorized company 200, privacy masks, scoped list visibility and UI cases align. Found one API source mismatch: branch-only manager assignment POST expected 201, but EmploymentTypes.assign requires company employee.manage and thus 403; W3 is correcting expectation. W1 fixes #322 snapshot 23514→409. W2 now audits #325 policy/API. No tests.",
+  "next": "Correct #324 assignment expectation, land narrow #322 409 mapping and source regression, finish #327/#325 reviews, then integrate after all static coverage.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "إدارة إصلاح snapshot conflict mapping في #322 ومراجعة source regressions؛ دمج فقط بعد التسليمات.",
-      "updatedAt": "2026-12-04T09:42:00Z"
+      "task": "متابعة تصحيح mismatch #324 branch assignment، إصلاح #322 conflict mapping، ثم إدارة integration.",
+      "updatedAt": "2026-12-04T09:44:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Fix #322 only for snapshot guard mismatch 23514→409; preserve 400 for unrelated constraints.",
-      "updatedAt": "2026-12-04T09:42:00Z"
+      "task": "إصلاح #322: snapshot guard mismatch 23514 maps 409 only for snapshot guard conflicts, not unrelated constraints.",
+      "updatedAt": "2026-12-04T09:44:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Cross-review #324@102aa32 and #329 permission/privacy contract; report exact source defects.",
-      "updatedAt": "2026-12-04T09:42:00Z"
+      "task": "Static audit #325 policy storage/API against owner #171 and UI #326; verify no defaults/calculation.",
+      "updatedAt": "2026-12-04T09:44:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Finish read-only #327 audit and add #324 source regression for #322 snapshot-guard conflict after W1 lands it.",
-      "updatedAt": "2026-12-04T09:42:00Z"
+      "task": "Fix #324 source expectation: branch-only type assignment POST => 403 under company-only employee.manage; continue #327 audit.",
+      "updatedAt": "2026-12-04T09:44:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:44:00Z",
+      "message": "W2 completed #324@102aa32 review: history permission, snapshots and UI cases align except branch-only employment type assignment POST expects 201, but EmploymentTypes.assign requires company employee.manage (403). W3 assigned source correction; W1 fixes snapshot-guard 23514→409; W2 audits #325. No tests."
+    },
     {
       "at": "2026-12-04T09:42:00Z",
       "message": "W1 static audit PR #322 found snapshot guard SQLSTATE 23514 mismatches currently map to HTTP 400 invalid_attendance, but are integrity/concurrent-state conflicts and must be 409; this includes migration105 type assignment snapshot mismatch. Assigned W1 narrow mapping fix (not all 23514) and W3 source regression after commit. No tests."
