@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:hrpro_backend/src/application/idempotent_operations.dart';
 import 'package:hrpro_backend/src/data/employee_work_schedules.dart';
+import 'package:hrpro_backend/src/data/schedule_timeline.dart';
 import 'package:hrpro_backend/src/data/store.dart';
 import 'package:hrpro_backend/src/infrastructure/api.dart';
 import 'package:hrpro_backend/src/security/field_cipher.dart';
@@ -26945,6 +26946,49 @@ void main() {
         expect(unbranchedSnapshot[3], isNull);
         expect(unbranchedSnapshot[4], 'review_required');
         expect(unbranchedSnapshot[5], 'review_required');
+
+        final resolvedSnapshots = await runtime.runTx(
+          (tx) => readScheduleHolidaysByEmployee(
+            tx,
+            company: company,
+            employees: [branchedEmployee, unbranchedEmployee],
+            from: date(2),
+            to: date(2),
+          ),
+        );
+        final resolvedBranchedHoliday =
+            resolvedSnapshots[branchedEmployee]![date(2)]!['public_reference']
+                as Map<String, dynamic>;
+        expect(
+          resolvedBranchedHoliday['base_applicability_status'],
+          'review_required',
+        );
+        expect(
+          resolvedBranchedHoliday['applicability_status'],
+          'review_required',
+        );
+        expect(resolvedBranchedHoliday['applicability_source'], 'company');
+        expect(resolvedBranchedHoliday['applicability_rule_id'], isNull);
+        expect(
+          resolvedBranchedHoliday['applicability_effective_from'],
+          isNull,
+        );
+        expect(
+          resolvedBranchedHoliday['holiday_branch_id_snapshot'],
+          branchId,
+        );
+        final resolvedUnbranchedHoliday = resolvedSnapshots[unbranchedEmployee]![
+              date(2)
+            ]!['public_reference']
+            as Map<String, dynamic>;
+        expect(
+          resolvedUnbranchedHoliday['applicability_status'],
+          'review_required',
+        );
+        expect(
+          resolvedUnbranchedHoliday['holiday_branch_id_snapshot'],
+          isNull,
+        );
 
         final snapshotEmployeeVersion = (await owner.execute(
           Sql.named('''
