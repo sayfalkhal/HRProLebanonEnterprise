@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:58:55Z",
+  "updatedAt": "2026-12-04T09:01:36Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "المهام الثلاث كلها نشطة. PR #324@7ca9798 يملك تغطية F26 الحالية بعد تصحيح assertion؛ W1 يراجع بعد امتداد النوع. W1 #328 migration105 employment_type_id/as-of/fail-closed/snapshot، GET sensitive-only وPOST manage+sensitive. W2 #329 UI selector فقط manage+sensitive فوق #321. W3 يكتب tests API/widget وفق العقد نفسه. تبقى دلالة contract/ترتيب الأسبقية بانتظار #175 comment 7406572211؛ بقية العمل مستمرة. اختبارات NOT RUN.",
+  "summary": "الهدف نشط والعمال الثلاثة على مهام واضحة. PR #324@7ca9798 صحّح assertion ويستمر W3 بكتابة اختبارات نوع التوظيف؛ W1 سيعيد مراجعته. W2 سلّم UI-only #328@5374098 فوق #321، واعتمدت title/body لتوضيح اعتماده على backend #329. W1 يبني #329 backend/migration105 فوق #322@18a8d73. GET sensitive-only، POST manage+sensitive، UI selector manage+sensitive. سؤال contract/tie عبر #175. لا tests/checks.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "#328 migration105/API for employment_type_id; GET read_sensitive only, POST manage+read_sensitive; as-of assignment/fail-closed/snapshot evidence. Base #322@18a8d73.",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "task": "Backend employment_type F26 implementation PR #329 based on #322@18a8d73; migration105, API GET/POST auth, as-of/fail-closed/snapshot evidence.",
+      "updatedAt": "2026-12-04T09:01:36Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "#329 selector UI shows employment types only with company manage+sensitive; GET/read contract is read_sensitive-only; typed payload IDs. Base #321@03f851f.",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "task": "UI-only PR #328@5374098 stacked on #321@03f851f; stable type selector/payload, clarified depends on backend PR #329.",
+      "updatedAt": "2026-12-04T09:01:36Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Extend #324 API/widget source tests: GET read_sensitive only, POST manage+sensitive, UI selector manage+sensitive; history/as-of/conflict/snapshot coverage. NOT RUN.",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "task": "Extend #324 source tests for employment_type API/widget behavior; verify after W1/W2 field contract. NOT RUN.",
+      "updatedAt": "2026-12-04T09:01:36Z"
     }
   ],
   "items": [
@@ -2576,26 +2576,26 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-BACKEND",
       "status": "in_progress",
-      "name": "PR #328: migration105 exclusive employment_type_id; GET requires employee.read_sensitive, POST requires employee.manage+read_sensitive; as-of/fail-closed/snapshot evidence.",
+      "name": "W1 implements backend PR #329 on #322@18a8d73: additive migration105, GET/POST auth, as-of/fail-closed resolver and close snapshot evidence.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "updatedAt": "2026-12-04T09:01:36Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
       "status": "in_progress",
-      "name": "PR #329: type selector/payload uses stable UUID and is available only with company manage+sensitive; API GET read_sensitive-only.",
+      "name": "W2 delivered UI-only PR #328@5374098 stacked on #321@03f851f; stable UUID selector/payload. Depends on backend #329.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "updatedAt": "2026-12-04T09:01:36Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "Extend #324: GET read_sensitive-only, POST manage+sensitive, UI selector manage+sensitive; API/widget history/as-of/conflict/snapshot cases; NOT RUN.",
+      "name": "W3 extends #324 sources for type ID/as-of/fail-closed/privacy/snapshot and widget payload; fields coordinated with #329/#328.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:58:55Z"
+      "updatedAt": "2026-12-04T09:01:36Z"
     }
   ],
   "blockers": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:01:36Z",
+      "message": "W2 opened UI-only PR #328@5374098254f5370d8b47f861c1eb13f77064c3d9 stacked on #321; PR title/body now accurately mark dependency on backend #329. W1 confirms #322 remains unchanged and will implement #329 from that branch with migration105. W3 adds source tests to #324. All three agents active; tests NOT RUN."
+    },
     {
       "at": "2026-12-04T08:58:55Z",
       "message": "Clarified F26 type-scope authorization across W1/W2/W3: GET/history is company employee.read_sensitive only; POST creation requires employee.manage + employee.read_sensitive; UI management selector is visible only with both because the current type catalog endpoint requires employee.read/manage. All three workers active on backend #328, UI #329 and test-source extension #324. No checks."
@@ -2784,10 +2788,6 @@
     {
       "at": "2026-12-02T20:57:42Z",
       "message": "دُمج PR #41 بعد مراجعة الكود والاختبارات المكتوبة في development عند 53f273b. أُغلق Issue #34 كـcode-ready فقط؛ جميع اختبارات F15 مكتوبة وNOT RUN، ولا اعتماد وظيفي. main بقي عند 55b8bc7. انتقل التركيز إلى B008/F07. PR #39 و#40 قيد المراجعة."
-    },
-    {
-      "at": "2026-12-02T20:51:23Z",
-      "message": "دُمج PR #36 (W2) عند 43ed2d4 وPR #37 (W1) عند a804ea3 إلى batch/B007 بعد مراجعة مصدرية؛ لم تُدمج إلى development بعد. اختبارات F15 ما زالت قيد الكتابة وNOT RUN. أُنشئ batch/B008 من a804ea3 وبدأ W1/W2 تنفيذ F07 على ملكية ملفات منفصلة وفق العقد المعتمد؛ W3 يكمل اختبارات F15 أولاً."
     }
   ]
 }
