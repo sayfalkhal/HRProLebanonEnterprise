@@ -27068,6 +27068,7 @@ void main() {
             reason: '${suspendedStatus.body}');
         expect(suspendedStatus.body['employee']['status'], 'suspended');
 
+        final branchRuleOperation = operation();
         final branchRule = await call(
           'POST',
           '$attendance/holidays/$openHoliday/applicability-rules',
@@ -27078,9 +27079,109 @@ void main() {
             'applicability': 'not_applicable',
             'reason': 'Synthetic branch-history ambiguity case',
           },
-          headers: {'x-operation-id': operation()},
+          headers: {'x-operation-id': branchRuleOperation},
         );
         expect(branchRule.status, 201, reason: '${branchRule.body}');
+        final branchRuleReplay = await call(
+          'POST',
+          '$attendance/holidays/$openHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(0),
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic branch-history ambiguity case',
+          },
+          headers: {'x-operation-id': branchRuleOperation},
+        );
+        expect(branchRuleReplay.status, 201,
+            reason: '${branchRuleReplay.body}');
+        expect(branchRuleReplay.body, branchRule.body);
+        expect(await receiptCount(company, id!, branchRuleOperation), 1);
+        final duplicateBranchRuleOperation = operation();
+        final duplicateBranchRule = await call(
+          'POST',
+          '$attendance/holidays/$openHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(0),
+            'applicability': 'applicable',
+            'reason': 'Synthetic duplicate target date conflict',
+          },
+          headers: {'x-operation-id': duplicateBranchRuleOperation},
+        );
+        expect(duplicateBranchRule.status, 409);
+        expect(duplicateBranchRule.body, {'error': 'attendance_conflict'});
+        expect(
+          await receiptCount(company, id!, duplicateBranchRuleOperation),
+          0,
+        );
+        final branchRuleStorage = await owner.execute(
+          Sql.named('''
+            SELECT reason_ciphertext<>convert_to(@reason,'UTF8')
+            FROM hr.attendance_holiday_applicability_rule
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@rule AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'rule': branchRule.body['rule']['id'],
+            'reason': 'Synthetic branch-history ambiguity case',
+          },
+        );
+        expect(branchRuleStorage.single[0], isTrue);
+        final branchRuleAudit = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int,details->>'attendance'
+            FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND resource_id=CAST(@holiday AS uuid)
+              AND action='attendance.holiday.applicability_rule_created'
+            GROUP BY details->>'attendance'
+          '''),
+          parameters: {
+            'company': company,
+            'actor': id,
+            'holiday': openHoliday,
+          },
+        );
+        expect(branchRuleAudit, hasLength(1));
+        expect(branchRuleAudit.single[0], 1);
+        expect(
+          branchRuleAudit.single[1],
+          '$branchId:${date(0)}:not_applicable',
+        );
+        await expectLater(
+          runtime.execute(
+            Sql.named('''
+              UPDATE hr.attendance_holiday_applicability_rule
+              SET reason_ciphertext=convert_to('Synthetic overwritten reason','UTF8')
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@rule AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'rule': branchRule.body['rule']['id'],
+            },
+          ),
+          throwsA(isA<ServerException>()),
+        );
+        await expectLater(
+          runtime.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_holiday_applicability_rule
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@rule AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'rule': branchRule.body['rule']['id'],
+            },
+          ),
+          throwsA(isA<ServerException>()),
+        );
         final branchFilteredHolidays = await call(
           'GET',
           '$attendance/holidays?branch_id=$branchId',
@@ -28885,6 +28986,42 @@ void main() {
         expect(await receiptCount(company, id!, closedReviewOperation), 0);
         expect(await reviewCount(company, closedHoliday), 0);
         expect(await reviewAuditCount(company, closedHoliday), 0);
+        final closedRuleOperation = operation();
+        final closedRule = await call(
+          'POST',
+          '$attendance/holidays/$closedHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(1),
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic closed-period rule must not persist',
+          },
+          headers: {'x-operation-id': closedRuleOperation},
+        );
+        expect(closedRule.status, 409);
+        expect(closedRule.body, {'error': 'attendance_conflict'});
+        expect(await receiptCount(company, id!, closedRuleOperation), 0);
+        final closedRuleRows = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int
+            FROM hr.attendance_holiday_applicability_rule
+            WHERE company_id=CAST(@company AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+          '''),
+          parameters: {'company': company, 'holiday': closedHoliday},
+        );
+        expect(closedRuleRows.single[0], 0);
+        final closedRuleAudits = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND resource_id=CAST(@holiday AS uuid)
+              AND action='attendance.holiday.applicability_rule_created'
+          '''),
+          parameters: {'company': company, 'holiday': closedHoliday},
+        );
+        expect(closedRuleAudits.single[0], 0);
 
         final otherCompany = (await owner.execute(
           Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
