@@ -38,10 +38,12 @@ sets every relevant choice explicitly.
   configuration remains valid history but never creates an accrual.
 - Balance reads use
   `GET /v1/companies/{company}/employees/{employee}/leave-balances` with
-  explicit `leave_type` and `as_of`. Assert balance and unit, latest ledger
-  version, applied policy version, and effective date; no matching or
-  ambiguous policy returns a generic unresolved conflict and no calculated
-  amount.
+  explicit `leave_type` and `as_of`. The first read contract returns
+  `leave_type`, `as_of`, decimal-string `balance`, `unit`, integer
+  `ledger_version`, `policy_version`, and `policy_effective_from`. No unique
+  applicable rule or unresolved effective history returns generic 409
+  `{"error":"leave_balance_unresolved"}` with no balance value; never
+  substitute zero.
 - Accrual writes use
   `POST /v1/companies/{company}/employees/{employee}/leave-balances/accruals`
   with explicit `leave_type`, `through_date`, `If-Match` ledger version, and
