@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:44:06Z",
+  "updatedAt": "2026-12-04T08:44:46Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 ثابت ونشط. W2 سلّم #321 عند 03f851f بصياغة حيادية، و#326 عند d596f3f و#327 عند 1b2fcfd ببوابة F28 متوافقة مع API. W1 يراجع أعلام الصلاحية في companyDirectory. W3 يصلح سياق actor الناقص في RLS case على #324@b43dab6 ويستكمل بقية #320. #322@18a8d73. لا اختبارات؛ النطاق 66 محفوظ.",
+  "summary": "هدف B009 ثابت ونشط. W1 راجع #326 عند d596f3f بلا عيب؛ أعلام GET /companies إضافية ومتوافقة مع بوابة API. W2 سلّم #321@03f851f و#326@d596f3f و#327@1b2fcfd. #324 عند b43dab6 بانتظار إصلاح actor_id في raw RLS test tx ثم مراجعة نهائية، وبقية حالات #320 قيد التنفيذ. الاختبارات NOT RUN؛ 66 بنداً محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -53,25 +53,25 @@
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "مراجعة backend capability flags/serialization في #326@d596f3f و#324 RLS source case بعد إصلاح W3.",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "status": "idle",
+      "task": "أنهى مراجعة #324@b43dab6 وحدد actor_id اللازم لـRLS helper case، ثم راجع #326@d596f3f بلا عيب. يعاد تكليفه بالمراجعة النهائية بعد patch W3.",
+      "updatedAt": "2026-12-04T08:44:46Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "idle",
-      "task": "سلّم F28 permission gate #326/#327 عند d596f3f/1b2fcfd، وscope-neutral copy/test source في #321@03f851f. NOT RUN.",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "task": "سلّم #321@03f851f و#326@d596f3f و#327@1b2fcfd؛ source-only، NOT RUN.",
+      "updatedAt": "2026-12-04T08:44:46Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324: إضافة hr.actor_id قبل استدعاء helper المحمي بـRLS، ثم إكمال بقية source cases المطلوبة في #320. NOT RUN.",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "task": "#324: add hr.actor_id in raw RLS helper test tx, continue missing #320 source cases. NOT RUN.",
+      "updatedAt": "2026-12-04T08:44:46Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@b43dab6: W1 review confirmed close_event_id restore; W3 to set hr.actor_id before RLS helper read and finish remaining #320 coverage.",
+      "name": "#324@b43dab6: W1 confirmed snapshot restore keys; add hr.actor_id before RLS helper read and finish outstanding #320 cases.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "updatedAt": "2026-12-04T08:44:46Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2520,18 +2520,18 @@
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "code_ready",
-      "name": "#326@d596f3f: UI visibility follows read_sensitive; write controls require manage+read_sensitive. W1 reviews backend capability fields.",
+      "name": "#326@d596f3f reviewed by W1: additive capability flags, visibility/read and write/manage gates align with #325 API; NOT RUN.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "updatedAt": "2026-12-04T08:44:46Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
       "status": "code_ready",
-      "name": "#327@1b2fcfd: API capability response and read/manage widget gates covered in source; NOT RUN, W1 cross-review pending.",
+      "name": "#327@1b2fcfd source covers API capability flags and read-only/manage UI gates; reviewed statically, NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:44:06Z"
+      "updatedAt": "2026-12-04T08:44:46Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2596,6 +2596,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:44:46Z",
+      "message": "W1 completed independent static review of #326@d596f3f: no concrete issue; additive company capability flags and UI read/write gates match #325 API. W1/W2 idle after handoffs. W3 continues the RLS actor fix and remaining #320 source coverage in #324; tests NOT RUN."
+    },
     {
       "at": "2026-12-04T08:44:06Z",
       "message": "Verified PR #321 head 03f851f709cb037269ee9ac28d78e434223bf60c. W2 delivered scope-neutral applicability review copy and source assertion. #326@d596f3f/#327@1b2fcfd align F28 visibility with employee.read_sensitive and hide writing unless employee.manage is also present. W1 cross-reviewing backend flags; W3 fixing RLS actor context in #324. No tests."
@@ -2751,10 +2755,6 @@
     {
       "at": "2026-12-02T20:38:32Z",
       "message": "وافق المالك في Issue #24 على تنفيذ الصلاحيات على مستوى الفروع ضمن F07. عُيّن W1 لجرد Backend وتنفيذ F15، وW2 لجرد الواجهة/API، وW3 لجرد الأمن والاختبارات (كل الجرد قراءة فقط؛ الاختبارات NOT RUN). أزيل انتظار قرار المالك؛ Issue #23 يستمر."
-    },
-    {
-      "at": "2026-12-02",
-      "message": "اعتماد خطة v1.1 وتجهيز لوحة المتابعة. لم تُشغّل اختبارات."
     }
   ]
 }
