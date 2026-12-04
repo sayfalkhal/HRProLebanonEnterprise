@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T21:07:45Z",
+  "updatedAt": "2026-12-04T21:08:34Z",
   "currentPhase": 3,
   "currentSubphase": "F28",
   "currentBatch": "B010 · F28 · resume #337; batch/B010@018e3fe8907288ee5c42bf971ec433a81626268b; development@bbc0f05ea9f8f36dc8751571a0b56240035b9193; main@cb3e3a101c556bdf3d1cc3b6bea36c3a3f9e06a3",
-  "summary": "B010/F28 resumed under owner directive #337. Manager manually reviewed PR #355 at 24e8c373 (retry operation-ID preservation and localized accrual result UI; no source blocker), PR #354 at db98b32 (migration113 lot ledger; reviewed), and PR #353 at 38a9fb9 (lot/reset source matrix; reviewed). W1 opened PR #356 for approved #345 effective-dated contract eligibility, based on #354/113; after review found the policy-write validator still rejected contract selectors, W1 added company-scoped contract validation in a0c7c57. Manager is re-reviewing #356. W3 is adding #345 API cases to #353 from frozen contract 7423833560, NOT RUN. F28 points stay 64.0%, project stays 18.7%, 66/66 retained, 11/66 code-ready, 0/66 functional acceptance. Tests, builds, analyze, format, checks, codegen, and test-environment setup remain locked until phase six completion and owner permission. The accidental git diff --check disclosure remains at #337/7423683029; no repeat checks. W1 fixed manager-raised resolver edge and pushed #356 commit 0586f4f: a same-company contract selector belonging to another employee is now a known non-match, while missing in-interval history for the selected employee remains unknown. Manager re-review is in progress; W3 was asked for distinct source cases. No score or acceptance change. W3 pushed PR #353 at 8c460bd with #345 API source cases and matrix update: unresolved missing history/no writes, explicit eligible contract, inclusive term boundaries, future event as-of isolation, replay/stale/order/range rejection, company/employee binding, and employee-B contract non-match for employee-A. W1 is cross-reviewing this exact source revision; tests NOT RUN. W2 pushed additional empty-success UI source cases to #355 at dbc58b5; manager re-reviewed and found no blocker. W1 reviewed #353@8c460bd against #342/#354/#356 and found two source coverage gaps: audit event/rollback assertion and an eligible contract becoming nonmatch after ends_on. W3 is adding both cases; W2 is independently reviewing #353 contract API coverage.",
-  "next": "W3: add audit append/rollback and after-ends_on nonmatch source cases to #353, NOT RUN. W1/W2: finish independent source reviews of #353 at 8c460bd plus any updated head. M: review updated cases and refresh dashboard; keep integration staged after #351/114.",
+  "summary": "B010/F28 resumed under owner directive #337. Manager manually reviewed PR #355 at 24e8c373 (retry operation-ID preservation and localized accrual result UI; no source blocker), PR #354 at db98b32 (migration113 lot ledger; reviewed), and PR #353 at 38a9fb9 (lot/reset source matrix; reviewed). W1 opened PR #356 for approved #345 effective-dated contract eligibility, based on #354/113; after review found the policy-write validator still rejected contract selectors, W1 added company-scoped contract validation in a0c7c57. Manager is re-reviewing #356. W3 is adding #345 API cases to #353 from frozen contract 7423833560, NOT RUN. F28 points stay 64.0%, project stays 18.7%, 66/66 retained, 11/66 code-ready, 0/66 functional acceptance. Tests, builds, analyze, format, checks, codegen, and test-environment setup remain locked until phase six completion and owner permission. The accidental git diff --check disclosure remains at #337/7423683029; no repeat checks. W1 fixed manager-raised resolver edge and pushed #356 commit 0586f4f: a same-company contract selector belonging to another employee is now a known non-match, while missing in-interval history for the selected employee remains unknown. Manager re-review is in progress; W3 was asked for distinct source cases. No score or acceptance change. W3 pushed PR #353 at 8c460bd with #345 API source cases and matrix update: unresolved missing history/no writes, explicit eligible contract, inclusive term boundaries, future event as-of isolation, replay/stale/order/range rejection, company/employee binding, and employee-B contract non-match for employee-A. W1 is cross-reviewing this exact source revision; tests NOT RUN. W2 pushed additional empty-success UI source cases to #355 at dbc58b5; manager re-reviewed and found no blocker. W1 reviewed #353@8c460bd against #342/#354/#356 and found two source coverage gaps: audit event/rollback assertion and an eligible contract becoming nonmatch after ends_on. W3 is adding both cases; W2 is independently reviewing #353 contract API coverage. W1 independently reviewed #355@dbc58b5 and found no mismatch with the accrual API or #354 entries. W2 independently reviewed #353@8c460bd and found the new #345 case uses the frozen request/response shapes without guessed keys. W2 is now reviewing #356 access control and migration enforcement; W1 is coordinating the two #353 coverage additions with W3.",
+  "next": "W3: finish #353 audit/rollback and after-ends_on nonmatch source cases, NOT RUN. W1: confirm #353 updates and review fixes. W2: review #356 scoped API/RLS/If-Match/idempotency source. M: review resulting commits and update dashboard/issue.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,24 +46,24 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Reviewed #355 at dbc58b5 with no blocker; #356 at 0586f4f source review clean. Following W1/W2 source reviews of #353 and W3 coverage fixes.",
-      "updatedAt": "2026-12-04T21:07:45Z"
+      "task": "Manager reviewed #355 at dbc58b5 and #356 at 0586f4f; W1 independently confirmed #355 clean, W2 confirmed #353 contract cases match frozen keys. Coordinating final source reviews.",
+      "updatedAt": "2026-12-04T21:08:34Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Reviewed #353@8c460bd against #342/#354/#356; no behavior mismatch. Requested W3 add audit/rollback assertion and after-ends_on nonmatch case. No checks.",
-      "updatedAt": "2026-12-04T21:07:45Z"
+      "task": "Independent review of #355@dbc58b5 clean against accrual API/#354. Coordinating #353 audit/rollback and post-ends_on source coverage updates with W3.",
+      "updatedAt": "2026-12-04T21:08:34Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Pushed #355 at dbc58b5 with empty-success AR/EN/FR widget source case; manager reviewed. Now reviewing #353 #345 API source contract, NOT RUN.",
-      "updatedAt": "2026-12-04T21:07:45Z"
+      "task": "Read-only review of #353@8c460bd clean: no guessed keys, contract case matches frozen API and resolver. Now reviewing #356 permission/tenant/version/idempotency/migration source; no checks.",
+      "updatedAt": "2026-12-04T21:08:34Z"
     },
     {
       "id": "W3",
@@ -3303,10 +3303,10 @@
     {
       "id": "B010-F28-UI",
       "status": "code_ready",
-      "name": "W2 PR #355 at dbc58b5: manager-reviewed accrual results, retry/version refresh and EN/AR/FR empty-success state. Widget sources written, NOT RUN.",
+      "name": "W2 PR #355 at dbc58b5: manager and W1 source-reviewed; retry/version handling and AR/EN/FR empty-success/result paths. Sources NOT RUN.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/355",
-      "updatedAt": "2026-12-04T21:07:45Z",
+      "updatedAt": "2026-12-04T21:08:34Z",
       "branch": "task/B010-W2-F28-accrual-results-ui@dbc58b5"
     },
     {
@@ -3321,19 +3321,19 @@
     {
       "id": "B010-F28-CONTRACT-ELIGIBILITY",
       "status": "in_progress",
-      "name": "W1 PR #356 at 0586f4f implements approved #345 events, API, selector persistence and cross-employee contract non-match. Manager re-review ongoing; base #354/113; requires #351/114 before integration; NOT RUN.",
+      "name": "PR #356 at 0586f4f: manager re-review clean; W2 independently reviewing API auth, isolation, version/replay and append-only migration; base #354/113 requires #351/114 before integration.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/356",
-      "updatedAt": "2026-12-04T21:04:00Z",
+      "updatedAt": "2026-12-04T21:08:34Z",
       "branch": "task/B010-W1-F28-contract-eligibility@0586f4f"
     },
     {
       "id": "B010-F28-CONTRACT-SOURCES",
       "status": "in_progress",
-      "name": "W3 is adding audit/rollback and post-ends_on contract nonmatch source cases to #353 after W1 review; W2 review of API contract pending. NOT RUN.",
+      "name": "W2 source review of #353@8c460bd clean; W1 identified audit/rollback and post-ends_on coverage gaps, W3 adding both. NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/353",
-      "updatedAt": "2026-12-04T21:07:45Z",
+      "updatedAt": "2026-12-04T21:08:34Z",
       "branch": "task/B010-W3-F28-lot-source-tests@8c460bd"
     }
   ],
@@ -3984,6 +3984,11 @@
       "date": "2026-12-04T21:07:45Z",
       "title": "Completed #355 review and assigned #353 source fixes",
       "body": "W2 pushed #355 at dbc58b5 with EN/AR/FR empty-success UI source cases. Manager re-review found no blocker. W1 reviewed #353@8c460bd against #342/#354/#356 and found no implementation mismatch, but requested explicit audit-event/atomic-rollback and post-ends_on nonmatch source cases. W3 is adding them; W2 is independently reviewing API contract coverage. No score change; tests NOT RUN."
+    },
+    {
+      "date": "2026-12-04T21:08:34Z",
+      "title": "Cross-reviewed F28 accrual UI and contract source cases",
+      "body": "W1 independently confirmed PR #355@dbc58b5 matches the accrual API and #354 reduction entries. W2 independently reviewed PR #353@8c460bd and confirmed no guessed #345 request/response keys and correct foreign-contract nonmatch case. W2 now reviews #356 auth/isolation/If-Match/idempotency/migration; W1 coordinates W3’s two additional #353 source cases. No tests/checks run; unchanged scores."
     }
   ],
   "progressV2": {
