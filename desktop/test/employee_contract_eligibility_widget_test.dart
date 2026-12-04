@@ -131,13 +131,13 @@ Future<String> _chooseDate(WidgetTester tester) async {
   final day = find.text('15').last;
   await tester.tap(day);
   await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
   final date = tester.widget<OutlinedButton>(
     find.byKey(const ValueKey('contract-eligibility-choose-date')),
   );
   // The displayed label is the user-confirmed ISO date; read it from the Text child.
   final label = (date.child as Row).children.whereType<Text>().first.data!;
-  await tester.tap(find.text('OK'));
-  await tester.pumpAndSettle();
   return label;
 }
 
@@ -256,10 +256,21 @@ void main() {
     final client = MockClient((request) async {
       if (request.method == 'GET') {
         getCount++;
+        final saved = posts.length > 1
+            ? jsonDecode(posts.last.body) as Map<String, dynamic>
+            : null;
         return _json(
           {
             'version': getCount == 1 ? 0 : 1,
-            'events': getCount == 1 ? [] : [_event(1, 'eligible', '2020-01-01')],
+            'events': getCount == 1
+                ? []
+                : [
+                    _event(
+                      1,
+                      saved!['eligibility'] as String,
+                      saved['effective_on'] as String,
+                    ),
+                  ],
           },
           200,
         );

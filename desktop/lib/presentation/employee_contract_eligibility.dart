@@ -137,8 +137,16 @@ class _EmployeeContractEligibilityDialogState
     }
   }
 
-  String _messageFor(Object error) {
+  String _messageFor(Object error, {bool write = false}) {
     if (error is HostError && error.reason == ApiFailure.forbidden) {
+      if (write) {
+        return _eligibilityText(
+          context,
+          'لا تملك صلاحية إدارة سجل الأهلية مع قراءة البيانات الحساسة لهذا الموظف.',
+          'Recording eligibility events requires manage and sensitive-data access for this employee.',
+          'L’enregistrement exige les droits de gestion et l’accès aux données sensibles de cet employé.',
+        );
+      }
       return _eligibilityText(
         context,
         'لا تملك صلاحية قراءة سجل الأهلية.',
@@ -179,7 +187,7 @@ class _EmployeeContractEligibilityDialogState
         : (latest.add(const Duration(days: 1)).isAfter(start)
               ? latest.add(const Duration(days: 1))
               : start);
-    final last = end ?? DateTime(2100, 12, 31);
+    final last = end ?? DateTime(9999, 12, 31);
     if (first.isAfter(last)) return;
     final cursor = first.isAfter(DateTime.now()) ? first : DateTime.now();
     final initial = cursor.isAfter(last) ? last : cursor;
@@ -258,7 +266,7 @@ class _EmployeeContractEligibilityDialogState
         await _loadEvents(preserveNotice: true);
       } else {
         // Preserve the pending operation for an ambiguous retry with identical inputs.
-        setState(() => _error = _messageFor(error));
+        setState(() => _error = _messageFor(error, write: true));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
