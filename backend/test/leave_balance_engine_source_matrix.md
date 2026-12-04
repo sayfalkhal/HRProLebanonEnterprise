@@ -145,11 +145,12 @@ rows before employee/company fixtures.
   scheduled-workday policy with no effective schedule history must return
   generic unresolved 409 without a balance. Contract selector policy creation
   is asserted as 400 with no saved policy/receipt while #345 is unresolved.
-- These API sources depend on W1's unmerged migration/route milestone. The
-  fixture teardown removes opening review, ledger, opening request, and policy
-  rows in FK order; it disables only the synthetic append-only cleanup
-  triggers within the cleanup transaction and restores them. No route tests
-  have been executed.
+- These API sources depend on W1's migration/route milestone, now integrated
+  into `batch/B010` at #347 / `2dc6e23`. The fixture teardown removes opening
+  review, ledger, opening request, and policy rows in FK order; it disables
+  only the synthetic append-only cleanup triggers within the cleanup
+  transaction and restores them. Tests remain NOT RUN, so this records source
+  coverage only and no functional acceptance.
 - Exact proration/rounding and scheduled-holiday accrual calculations,
   selector precedence/tie (other than contract reject), expiry/reset/cap
   accrual combinations, and concurrent accrual/replay assertions remain to be
