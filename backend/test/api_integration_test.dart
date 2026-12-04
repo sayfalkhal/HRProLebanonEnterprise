@@ -27275,12 +27275,35 @@ void main() {
         String operation(int index) =>
             'f2800000-0000-4000-a000-${prefix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
         final path = '/v1/companies/$company/leaves/balance-policies';
+        Map<String, dynamic> policyConfiguration(
+          String amount, {
+          List<String> eligibleStates = const ['in_service'],
+          Object basis = 'calendar_day',
+        }) => {
+          'schema_version': 1,
+          'rules': [
+            {
+              'rule_id': 'f2800000-0000-4000-8000-000000000001',
+              'priority': 10,
+              'selector': {'kind': 'company'},
+              'amount_per_period': amount,
+              'unit': 'days',
+              'eligible_service_states': eligibleStates,
+              'cadence': {'kind': 'annual'},
+              'basis': basis,
+              'proration': 'none',
+              'rounding': {'mode': 'down', 'scale': 0},
+              'carryover': {'mode': 'all'},
+              'expiry': {'mode': 'none'},
+              'balance_cap': {'mode': 'unlimited'},
+              'negative_balance': {'mode': 'forbidden'},
+            },
+          ],
+        };
         final firstBody = {
           'leave_type': 'annual',
           'effective_from': '2040-01-01',
-          'configuration': {
-            'carry_forward': {'maximum_days': 5},
-          },
+          'configuration': policyConfiguration('15'),
         };
 
         Future<void> setPolicyPermission(
@@ -27407,6 +27430,51 @@ void main() {
         expect(invalidConfiguration.body, {
           'error': 'invalid_leave_balance_policy',
         });
+        final missingServiceState = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': policyConfiguration('15', eligibleStates: const []),
+          },
+          headers: {'x-operation-id': operation(13)},
+        );
+        expect(missingServiceState.status, 400);
+        expect(missingServiceState.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+        final scheduledBasisWithoutHolidayRule = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': policyConfiguration(
+              '15',
+              basis: {'kind': 'scheduled_work_day'},
+            ),
+          },
+          headers: {'x-operation-id': operation(14)},
+        );
+        expect(scheduledBasisWithoutHolidayRule.status, 400);
+        expect(scheduledBasisWithoutHolidayRule.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+        final offBoundaryAnnualPolicy = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'effective_from': '2040-01-02',
+          },
+          headers: {'x-operation-id': operation(15)},
+        );
+        expect(offBoundaryAnnualPolicy.status, 400);
+        expect(offBoundaryAnnualPolicy.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
 
         final malformedRequest = await client.postUrl(
           Uri.parse('http://127.0.0.1:${server.port}$path'),
@@ -27485,7 +27553,7 @@ void main() {
           token: token,
           body: {
             ...firstBody,
-            'configuration': {'carry_forward': false},
+            'configuration': policyConfiguration('16'),
           },
           headers: {'x-operation-id': firstOperation},
         );
@@ -27506,7 +27574,7 @@ void main() {
           body: {
             ...firstBody,
             'effective_from': '2041-01-01',
-            'configuration': {'carry_forward': false},
+            'configuration': policyConfiguration('20'),
           },
           headers: {'x-operation-id': operation(3)},
         );
