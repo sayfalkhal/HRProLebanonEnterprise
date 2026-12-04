@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:33:00Z",
+  "updatedAt": "2026-12-04T09:35:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1 دفع #329@9bd4592 وصحح RLS بعد مراجعة 093: يحافظ بالضبط على hr.employee_has_access(employee.read/manage) للفروع كما كان، ويضيف attendance_employee_has_access(read_sensitive) فقط لمسار resolver. أزال regression mask من Employees.list؛ حق الوصول السابق محفوظ. W2 يعيد تدقيق السياسة، W3 يضبط اختبارات المصدر. قناع Attendance.holidays يبقى company-sensitive. لا اختبارات.",
-  "next": "إكمال cross-review #329 وsource expectations، مراجعة #321/#328 UI و#327، ثم دمج التبعيات داخل B009 عند اكتمال كل المصادر.",
+  "summary": "W2 أكد #329@9bd4592 يعيد union migration093 دون توسيع الصلاحيات: company read/manage، أو employee_has_access row read/manage، مع إضافة attendance_employee_has_access(read_sensitive) كمسار فرعي للمحلل. Employees.list يعيد assignment فقط حيث RLS يسمح كما سابقاً. W1 راجع #321/#328 ولم يجد فجوة؛ selector stable UUID وحالات unavailable/denied سليمة. W3 يكمل #324 mismatch/auth/privacy sources.",
+  "next": "انتظار commits مصدرية #324 و#327، ثم إعادة مراجعة stack والدمج داخل B009 ثم development بعد gate من المالك فقط.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة سياسة 105 النهائية مقابل 093 وضمان بقاء 66 scope items؛ تنسيق دمج التبعيات.",
-      "updatedAt": "2026-12-04T09:33:00Z"
+      "task": "متابعة static review #329 وsource closures لـ#324/#327 ثم إدارة integration المتسلسل.",
+      "updatedAt": "2026-12-04T09:35:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "إكمال cross-review لـ#321/#328 UI مقابل عقد API #329; stable ID, auth and failure states.",
-      "updatedAt": "2026-12-04T09:33:00Z"
+      "task": "Static review PR #322 migration103/route: snapshot immutability, conflict 409 mapping, auth interaction with #329.",
+      "updatedAt": "2026-12-04T09:35:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "إعادة مراجعة #329@9bd4592: تطابق helper/legacy RLS في migration093 وعدم توسيع الوصول.",
-      "updatedAt": "2026-12-04T09:33:00Z"
+      "task": "التحقق من توقعات #324 الحالية بعد تعديلات W3، خصوصاً history permissions وprivacy assertions.",
+      "updatedAt": "2026-12-04T09:35:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "تحديث #324 source tests مع الحفاظ على branch employee.read/manage list assignment؛ history GET بدون company permission 403؛ holiday metadata masked.",
-      "updatedAt": "2026-12-04T09:33:00Z"
+      "task": "إكمال #324 source corrections: history GET 403 for branch/sensitive-only; list assignment visibility by legacy row permissions; holiday mask.",
+      "updatedAt": "2026-12-04T09:35:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:35:00Z",
+      "message": "W2 cross-reviewed #329@9bd4592 and confirmed exact legacy 093 read scopes restored with an additional scoped sensitive-read resolver path that is only a subset under 094; Employees.list honors RLS and does not hide previously visible branch read/manage assignments. W1 cross-reviewed #321/#328 and found no concrete UI/API defect; company manager selector uses active stable UUID and handles denied/unavailable paths. Sensitive-only read without manage not exposed in selector by design. W1 moved to #322 audit; W3 continues #324 source corrections."
+    },
     {
       "at": "2026-12-04T09:33:00Z",
       "message": "W1 دفع #329@9bd4592 لإصلاح RLS: سياسة assignment read تستعيد `hr.employee_has_access` كما في migration093 للفروع (read/manage)، وتُبقي `attendance_employee_has_access(read_sensitive)` كمسار إضافي داخلي للـF26 resolver. أزيل قناع Employees.list الذي كان سيكسر سلوك 093. W2 يراجع، W3 يحدث source assertions. لا tests."
