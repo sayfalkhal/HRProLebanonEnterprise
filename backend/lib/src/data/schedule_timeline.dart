@@ -143,6 +143,7 @@ readScheduleHolidaysByEmployee(
       FROM hr.employee e
       WHERE e.company_id=CAST(@company AS uuid)
         AND e.id=ANY(CAST(@employees AS uuid[]))
+      FOR KEY SHARE
     '''),
     parameters: {'company': company, 'employees': employees},
   );
@@ -170,11 +171,44 @@ readScheduleHolidaysByEmployee(
   if (holidayRows.isEmpty) {
     return {for (final employee in employees) employee: {}};
   }
+  final hiddenTypeRule = await tx.execute(
+    Sql.named('''
+      SELECT hr.attendance_has_hidden_type_holiday_rule(
+        CAST(@company AS uuid),CAST(@employees AS uuid[]),
+        CAST(@from AS date),CAST(@to AS date))
+    '''),
+    parameters: {
+      'company': company,
+      'employees': employees,
+      'from': from,
+      'to': to,
+    },
+  );
+  if (hiddenTypeRule.single[0] == true) {
+    throw const OperationDenied();
+  }
+  final employmentTypeRows = await tx.execute(
+    Sql.named('''
+      SELECT id::text,employee_id::text,employment_type_id::text,
+        effective_from::text
+      FROM hr.employee_employment_type_assignment
+      WHERE company_id=CAST(@company AS uuid)
+        AND employee_id=ANY(CAST(@employees AS uuid[]))
+        AND effective_from<=CAST(@to AS date)
+      ORDER BY employee_id,effective_from DESC,created_at DESC,id DESC
+    '''),
+    parameters: {'company': company, 'employees': employees, 'to': to},
+  );
+  final employmentTypesByEmployee = <String, List<List<dynamic>>>{};
+  for (final row in employmentTypeRows) {
+    (employmentTypesByEmployee[row[1] as String] ??= []).add(row.toList());
+  }
   final ruleRows = await tx.execute(
     Sql.named('''
       SELECT r.id::text,r.holiday_id::text,r.branch_id::text,
-        r.employee_id::text,r.effective_from::text,r.applicability,
-        r.reason_ciphertext,r.created_by::text,r.created_at::text
+        r.employee_id::text,r.employment_type_id::text,
+        r.effective_from::text,r.applicability,r.reason_ciphertext,
+        r.created_by::text,r.created_at::text
       FROM hr.attendance_holiday_applicability_rule r
       JOIN hr.attendance_company_holiday h
         ON h.company_id=r.company_id AND h.id=r.holiday_id
@@ -276,7 +310,10 @@ readScheduleHolidaysByEmployee(
       SELECT s.employee_id::text,s.holiday_id::text,s.holiday_on::text,
         s.branch_id_at_close::text,s.base_applicability,s.applicability,
         s.work_required,s.applicability_source,s.rule_id::text,
-        s.rule_effective_from::text,s.close_event_id::text
+        s.rule_effective_from::text,s.close_event_id::text,
+        s.employment_type_id_at_close::text,
+        s.employment_type_assignment_id_at_close::text,
+        s.employment_type_effective_from_at_close::text
       FROM hr.attendance_period_holiday_snapshot s
       WHERE s.company_id=CAST(@company AS uuid)
         AND s.employee_id=ANY(CAST(@employees AS uuid[]))
@@ -352,7 +389,10 @@ readScheduleHolidaysByEmployee(
               ..['applicability_source'] = snapshot[7]
               ..['applicability_rule_id'] = snapshot[8]
               ..['applicability_effective_from'] = snapshot[9]
-              ..['holiday_branch_id_snapshot'] = snapshot[3];
+              ..['holiday_branch_id_snapshot'] = snapshot[3]
+              ..['employment_type_id_at_close'] = snapshot[11]
+              ..['employment_type_assignment_id_at_close'] = snapshot[12]
+              ..['employment_type_effective_from_at_close'] = snapshot[13];
           } else {
             // A marked close snapshots the exact holiday calendar for every
             // employee in its roster. Only post-close employees may use the
@@ -368,7 +408,10 @@ readScheduleHolidaysByEmployee(
             ..['applicability_source'] = snapshot[7]
             ..['applicability_rule_id'] = snapshot[8]
             ..['applicability_effective_from'] = snapshot[9]
-            ..['holiday_branch_id_snapshot'] = snapshot[3];
+            ..['holiday_branch_id_snapshot'] = snapshot[3]
+            ..['employment_type_id_at_close'] = snapshot[11]
+            ..['employment_type_assignment_id_at_close'] = snapshot[12]
+            ..['employment_type_effective_from_at_close'] = snapshot[13];
         } else if (closedEvent == null) {
           final baseStatus = source['applicability_status'] as String;
           final rules = rulesByHoliday[holidayId] ?? const <List<dynamic>>[];
@@ -382,15 +425,41 @@ readScheduleHolidaysByEmployee(
                   (rule) => rule![2] == branch,
                   orElse: () => null,
                 );
+          final typeAssignments =
+              employmentTypesByEmployee[employee] ?? const <List<dynamic>>[];
+          final typeAssignment = typeAssignments.cast<List<dynamic>?>().firstWhere(
+            (assignment) => assignment![3].compareTo(date) <= 0,
+            orElse: () => null,
+          );
+          final employmentTypeId = typeAssignment?[2] as String?;
+          final employmentTypeRule = employmentTypeId == null
+              ? null
+              : rules.cast<List<dynamic>?>().firstWhere(
+                  (rule) => rule![4] == employmentTypeId,
+                  orElse: () => null,
+                );
+          final hasAnyEffectiveTypeRule = rules.any(
+            (rule) => rule[4] != null,
+          );
+          resolved
+            ..['employment_type_id_at_close'] = employmentTypeId
+            ..['employment_type_assignment_id_at_close'] = typeAssignment?[0]
+            ..['employment_type_effective_from_at_close'] = typeAssignment?[3];
           if (directRule != null && baseStatus != 'review_required') {
             resolved
               ..['base_applicability_status'] = baseStatus
-              ..['applicability_status'] = directRule[5]
+              ..['applicability_status'] = directRule[6]
               ..['applicability_source'] = 'employee'
               ..['applicability_rule_id'] = directRule[0]
-              ..['applicability_effective_from'] = directRule[4]
+              ..['applicability_effective_from'] = directRule[5]
               ..['holiday_branch_id_snapshot'] = branch;
           } else if (baseStatus != 'review_required') {
+            if (employmentTypeId == null && hasAnyEffectiveTypeRule) {
+              throw const OperationConflict();
+            }
+            if (branchRule != null && employmentTypeRule != null) {
+              throw const OperationConflict();
+            }
             final hasLaterBranchMutation =
                 (branchChangeDates[employee] ?? const <String>{}).any(
                   (changedOn) => changedOn.compareTo(date) >= 0,
@@ -416,10 +485,18 @@ readScheduleHolidaysByEmployee(
             if (branchRule != null) {
               resolved
                 ..['base_applicability_status'] = baseStatus
-                ..['applicability_status'] = branchRule[5]
+                ..['applicability_status'] = branchRule[6]
                 ..['applicability_source'] = 'branch'
                 ..['applicability_rule_id'] = branchRule[0]
-                ..['applicability_effective_from'] = branchRule[4]
+                ..['applicability_effective_from'] = branchRule[5]
+                ..['holiday_branch_id_snapshot'] = branch;
+            } else if (employmentTypeRule != null) {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = employmentTypeRule[6]
+                ..['applicability_source'] = 'employment_type'
+                ..['applicability_rule_id'] = employmentTypeRule[0]
+                ..['applicability_effective_from'] = employmentTypeRule[5]
                 ..['holiday_branch_id_snapshot'] = branch;
             } else {
               resolved

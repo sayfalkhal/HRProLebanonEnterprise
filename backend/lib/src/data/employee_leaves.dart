@@ -266,6 +266,12 @@ final class EmployeeLeaves {
                   holiday['applicability_effective_from'],
               'branch_id_at_snapshot':
                   holiday['holiday_branch_id_snapshot'],
+              'employment_type_id_at_close':
+                  holiday['employment_type_id_at_close'],
+              'employment_type_assignment_id_at_close':
+                  holiday['employment_type_assignment_id_at_close'],
+              'employment_type_effective_from_at_close':
+                  holiday['employment_type_effective_from_at_close'],
               'work_required': holiday['work_required'],
             });
           }

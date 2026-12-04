@@ -67,6 +67,8 @@ try {
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_correction TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_correction_decision TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_period, hr.attendance_period_event TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_holiday_applicability_rule, hr.attendance_period_holiday_snapshot, hr.attendance_period_holiday_snapshot_set TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT EXECUTE ON FUNCTION hr.attendance_holiday_branch_rule_may_apply(uuid,uuid,uuid,date), hr.attendance_employment_type_is_active(uuid,uuid), hr.attendance_has_hidden_type_holiday_rule(uuid,uuid[],date,date) TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_punch_assignment TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.attendance_overtime_request, hr.attendance_overtime_decision TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(archived_at) ON hr.attendance_company_holiday TO hr_dev_api;'
@@ -106,6 +108,11 @@ try {
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(status,version,payload_ciphertext) ON hr.employee_disciplinary_record TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_disciplinary_history TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE(version,payload_ciphertext,updated_at) ON hr.employee_profile_photo TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT ON hr.employment_type TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT INSERT(company_id,code,classification,name_ar,name_en,name_fr) ON hr.employment_type TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT UPDATE(code,classification,name_ar,name_en,name_fr,version,archived_at) ON hr.employment_type TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_employment_type_assignment TO hr_dev_api;'
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT EXECUTE ON FUNCTION hr.employee_has_access(uuid,uuid,text), hr.valid_branch_scope(uuid[]), hr.valid_permission_scope(text[]), hr.attendance_branch_is_active(uuid,uuid), hr.attendance_branch_read_access(uuid,uuid), hr.attendance_branch_access(uuid,uuid,text), hr.attendance_branch_write_access(uuid,uuid,text), hr.attendance_employee_has_access(uuid,uuid,text), hr.attendance_employee_write_access(uuid,uuid,text), hr.attendance_period_is_open(uuid,uuid[],timestamptz) TO hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -f (Join-Path $root 'db\seed\synthetic_companies.sql')
   & $psql @baseArgs -d hrpro_development -c 'SELECT current_database(), inet_server_addr(), inet_server_port(), count(*) FROM public.hr_schema_migration;'
 } finally {
