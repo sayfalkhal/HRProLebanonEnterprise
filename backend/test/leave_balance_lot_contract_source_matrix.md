@@ -99,7 +99,7 @@ schema; this matrix introduces no additional route, key, or response shape.
 | Contract interval and ownership | Event writes validate contract belongs to the same company and employee and the explicit date lies within the contract interval (`starts_on` and `ends_on` inclusive; open end has no upper limit). Cross-employee/company IDs cannot be used to resolve or mutate another person's rule. | Composite company/employee/contract FK and published route contract; failures remain non-enumerating. |
 | Chronology and ambiguity | Per-contract event version increments under `If-Match`; duplicate effective dates and inconsistent/backfilled event order are rejected or fail closed. Any overlap/gap ambiguity in the derived eligibility timeline leaves the as-of contract state unresolved. | The approved source is an effective-dated point-event stream; do not invent an `effective_to` field or interval model. |
 | Authorization and append-only | GET uses scoped `employee.read_sensitive`; POST uses scoped `employee.manage` plus `employee.read_sensitive`. Source is append-only, actor/operation recorded, and there is no update/delete or historical-correction path. | Route names and body/envelope fields follow the frozen #345 comment only. |
-| Missing or ambiguous as-of eligibility | A missing event for a higher-priority contract selector leaves the result unresolved even when a lower-priority company selector matches; no ledger, audit, or operation receipt is written. | Use the existing F28 fail-closed response; do not expose event existence across scope. |
+| Missing or ambiguous as-of eligibility | A missing event for a higher-priority contract selector leaves the result unresolved even when a lower-priority company selector matches; no ledger, audit, or operation receipt is written. | Compare protected event/ledger rows, all branch-actor audit rows, and branch-actor receipt counts before and after the unresolved accrual. |
 | No precedence invention | Contract eligibility resolves only whether the specifically selected contract is eligible as of the accrual date. It does not modify or add priority rules from #175; only existing approved precedence behavior may be referenced. | Do not assert a new tie-break or precedence order in this matrix. |
 
 ## Pinned implementation and source evidence
@@ -121,8 +121,9 @@ The source cases are now present in `api_integration_test.dart` under
 `F28 contract eligibility events are explicitly dated, scoped, and fail closed
 when missing`. They use only the frozen event request keys and response
 envelopes. The fixture verifies version 0 empty history, no-event resolver
-failure for a signed contract with unchanged ledger despite a lower-priority
-company fallback (status is not inferred and unknown is not false),
+failure for a signed contract with unchanged event/ledger rows, branch-actor
+audit/receipt snapshots, and no receipt for the accrual operation despite a
+lower-priority company fallback (status is not inferred and unknown is not false),
 eligible events on both inclusive contract bounds, as-of behavior unaffected
 by a later event, exact operation replay,
 duplicate-date/stale-version rejection, before/after-interval rejection,

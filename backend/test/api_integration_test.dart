@@ -29110,6 +29110,30 @@ void main() {
                 },
               )).single.first as int;
 
+          Future<List<dynamic>> branchActorAuditReceiptSnapshot(
+            int op,
+          ) async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.audit_event
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND user_id=CAST(@actor AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND user_id=CAST(@actor AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND user_id=CAST(@actor AS uuid)
+                       AND operation_id=CAST(@operation AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': branchActor,
+                  'operation': operation(op),
+                },
+              )).single.toList();
+
           final emptyHistory = await call(
             'GET',
             eligibilityPath,
@@ -29254,6 +29278,8 @@ void main() {
           expect(await protectedRows(), primaryCompanyBefore);
           expect(await receiptCount(42, companyId: companyB), 0);
           expect(await receiptCount(42), 0);
+          final noExplicitActorBefore =
+              await branchActorAuditReceiptSnapshot(14);
           final noExplicitEligibility = await call(
             'POST',
             accrualPath,
@@ -29270,6 +29296,10 @@ void main() {
           });
           expect(await protectedRows(), [0, 0, 0]);
           expect(await receiptCount(14, actor: branchActor), 0);
+          expect(
+            await branchActorAuditReceiptSnapshot(14),
+            noExplicitActorBefore,
+          );
 
           final startBody = {
             'eligibility': 'eligible',
