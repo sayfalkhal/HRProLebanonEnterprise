@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T01:21:17Z",
+  "updatedAt": "2026-12-04T05:54:27Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "المالك أكد Luna 6 High في #323. W1 دفع إصلاح helper fallback وفرع snapshot إلى #322 عند 154d82b؛ مراجعة M الساكنة جارية. #321 عند e28fed4 مصحح من ناحية GET/idempotency. #324 يغطي helper؛ بقية تغطية اللقطة والخصوصية وواجهة retry قيد التنسيق. الجاهزية 11/66، القبول 0/66، NOT RUN.",
-  "next": "إكمال مراجعة #322 عند 154d82b؛ تنسيق وتوسعة اختبارات #324 على الفروع الحالية، بما يشمل snapshot review_required، اكتمال marker، privacy، API-shaped widget وretry. لا تشغيل للاختبارات.",
+  "summary": "توقف تدفق التقارير بعد انتهاء جولات العمال المنفذة؛ لا توجد جلسات W1/W2/W3 مستمرة مؤكدة حالياً. PR #321 عند e28fed4، #322 عند 154d82b، و#324 عند 171fc81 دون تحديثات أحدث. M أعاد توجيه متابعة التسليم. 11/66 جاهزية، 0/66 قبول، الاختبارات NOT RUN.",
+  "next": "انتظار تأكيد استئناف W1/W2/W3 وتسليم commits فعلية. M يراجع PRs ويرصد GitHub. تحديث حالة العمال إلى active فقط بعد ورود تقرير مؤكد.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة commit #322 154d82b وتدقيق تنسيق اختبارات F26؛ تأكيد Luna 6 High مسجل من المالك.",
-      "updatedAt": "2026-12-04T01:21:17Z"
+      "task": "تشخيص انقطاع التقارير، متابعة PRs ومراجعة مصدرية مستقلة؛ الاختبارات NOT RUN.",
+      "updatedAt": "2026-12-04T05:54:27Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "دفع إصلاح fallback وفرع اللقطة عند review_required في #322@154d82b؛ مراجعة M المصدرية.",
-      "updatedAt": "2026-12-04T01:21:17Z"
+      "status": "unknown",
+      "task": "لا توجد جلسة مستمرة مؤكدة؛ آخر تسليم PR/تعليق مسجل، وإعادة توجيه المتابعة بانتظار تأكيد العامل.",
+      "updatedAt": "2026-12-04T05:54:27Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "#321@e28fed4 راجع response key وidempotency؛ نسق widget regression cases مع W3.",
-      "updatedAt": "2026-12-04T01:21:17Z"
+      "status": "unknown",
+      "task": "لا توجد جلسة مستمرة مؤكدة؛ آخر تسليم PR/تعليق مسجل، وإعادة توجيه المتابعة بانتظار تأكيد العامل.",
+      "updatedAt": "2026-12-04T05:54:27Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "active",
-      "task": "#324@171fc81 يغطي helper fallback؛ أضف/نسق snapshot, privacy, API-shaped widget, retry source cases. NOT RUN.",
-      "updatedAt": "2026-12-04T01:21:17Z"
+      "status": "unknown",
+      "task": "لا توجد جلسة مستمرة مؤكدة؛ آخر تسليم PR/تعليق مسجل، وإعادة توجيه المتابعة بانتظار تأكيد العامل.",
+      "updatedAt": "2026-12-04T05:54:27Z"
     }
   ],
   "items": [
@@ -2534,6 +2534,10 @@
     "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
   "events": [
+    {
+      "at": "2026-12-04T05:54:27Z",
+      "message": "بعد طلب المالك تسريع التنفيذ، تبيّن أن جولات العمال السابقة انتهت ولم تستمر في الخلفية. سجّلت حالات W1/W2/W3 unknown حتى وصول تأكيد فعلي، وأعدت توجيه مهام محددة. PRs لم تتغير منذ آخر SHA مسجل. الاختبارات NOT RUN."
+    },
     {
       "at": "2026-12-04T01:21:17Z",
       "message": "W1 دفع 154d82b إلى PR #322: helper يستمر إلى public reference عند استثناء الشركة، وschedule_timeline يحتفظ بفرع الموظف مع review_required. M بدأ المراجعة المصدرية. PR #324 الحالي يغطي الحالات الثلاث للـhelper؛ بقية الحالات لم تُكتب بعد. لا اختبارات."
