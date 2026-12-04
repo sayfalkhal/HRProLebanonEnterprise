@@ -109,10 +109,52 @@ rows before employee/company fixtures.
 - `employee_leave_balance_view_widget_test.dart` covers explicit leave type and
   as-of query values, unchanged decimal text, clearing a prior value on
   unresolved 409, and no balance request without sensitive read. It depends on
-  the profile tab/view in draft PR #339 and is source-only.
-- Opening review, accrual, adjustment, calculation, and append-only ledger API
-  assertions remain source work against W1's route/engine milestone; no tests
-  are executed while that implementation is still being wired.
+  the profile tab/view merged by PR #339 into `batch/B010` at `4fcdfa2` and is
+  source-only.
+- The annual accrual source case uses a fully explicit 12.50-day rule and
+  verifies period dates, policy/rule/version provenance, scale-6 ledger value,
+  first posting, exact operation replay, changed-input and stale-version
+  conflicts, duplicate-period no-op, old-version balance stability after a new
+  effective version, unresolved missing service history, and runtime
+  append-only update/delete rejection. It also compares leave, payroll, and
+  service-history side effects.
+- Opening-import sources cover pending preparation without a ledger row,
+  exact pending queue shape and decrypted provenance for manage+sensitive
+  callers, per-row `ledger_version` passed unchanged in `If-Match`, missing and
+  stale version conflicts, query rejection, permission denial, duplicate
+  pending prevention, distinct reviewer approval, submitter self-review
+  denial, rejected request without a ledger row, single opening per leave type,
+  same-operation replay, changed-input conflict, and source/reason encryption
+  at rest with no leakage into receipts or audit details.
+- Two independent `x-operation-id` preparations are submitted concurrently
+  for the same synthetic employee and leave type; the source assertions require
+  one 201 pending request, one generic 409, one request row, and no receipt for
+  the losing transaction.
+- A scoped ledger privilege failure is induced by revoking only the synthetic
+  test runtime role's SELECT on the ledger; the balance GET must map SQLSTATE
+  42501 to generic 403 without leaking the database error. The grant is
+  restored in `finally`.
+- Adjustment sources use an explicit `maximum_debt: 5.00` policy and show the
+  exact boundary adjustment to `-5.00` succeeds, while an additional `-0.01`
+  fails without a ledger, audit, or receipt write. They also cover exact replay,
+  changed-input and stale-version conflicts, invalid effective date, encrypted
+  source/reason, and no provenance leakage into the response, receipt, or audit.
+- Balance GET with a valid employee and an effective rule whose explicit
+  expiry/carryover/cap settings are pending #342 must return only the recorded
+  ledger total and leave ledger/audit counts unchanged. A separate
+  scheduled-workday policy with no effective schedule history must return
+  generic unresolved 409 without a balance. Contract selector policy creation
+  is asserted as 400 with no saved policy/receipt while #345 is unresolved.
+- These API sources depend on W1's migration/route milestone, now integrated
+  into `batch/B010` at #347 / `2dc6e23`. The fixture teardown removes opening
+  review, ledger, opening request, and policy rows in FK order; it disables
+  only the synthetic append-only cleanup triggers within the cleanup
+  transaction and restores them. Tests remain NOT RUN, so this records source
+  coverage only and no functional acceptance.
+- Exact proration/rounding and scheduled-holiday accrual calculations,
+  selector precedence/tie (other than contract reject), expiry/reset/cap
+  accrual combinations, and concurrent accrual/replay assertions remain to be
+  added against the resolved W1/#342 behavior.
 
 **Execution status:** all source tests above are **NOT RUN**.
 

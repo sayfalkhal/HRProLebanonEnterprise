@@ -148,53 +148,85 @@ void main() {
         await runtime.close();
         if (id case final String actor) {
           await owner.runTx((tx) async {
-            for (final table in [
-              'employee_leave_balance_ledger',
-              'company_leave_balance_policy',
-              'payroll_accounting_export',
-              'payroll_run_correction',
-              'payroll_run_income_tax_snapshot',
-              'company_payroll_tax_fx_rate',
-              'company_payroll_income_tax_policy',
-              'company_nssf_deduction_policy',
-              'payroll_run_payment',
-              'payroll_run_approved_legal_deduction',
-              'payroll_run_custom_deduction',
-              'payroll_run_custom_earning',
-              'payroll_run_incentive',
-              'payroll_run_bonus',
-              'payroll_run_commission',
-              'payroll_run_attendance',
-              'payroll_run_transition',
-              'payroll_run_issue',
-              'payroll_run_line',
-              'payroll_run',
-              'payroll_period',
-              'attendance_night_window',
-              'attendance_period_holiday_snapshot',
-              'attendance_period_holiday_snapshot_set',
-              'attendance_holiday_applicability_rule',
-              'attendance_holiday_applicability_review',
-              'attendance_company_holiday',
-              'attendance_device_employee_mapping',
-              'attendance_overtime_decision',
-              'attendance_overtime_request',
-              'attendance_correction_decision',
-              'attendance_correction',
-              'attendance_punch_assignment',
-              'attendance_punch',
-              'attendance_device_log',
-              'attendance_employee_mapping',
-              'attendance_device',
-              'attendance_period_event',
-              'attendance_period',
+            await tx.execute(
+              'ALTER TABLE hr.employee_service_history_event DISABLE TRIGGER employee_service_history_event_immutable',
+            );
+            // Append-only triggers are disabled only while deleting the
+            // synthetic balance and service-history fixtures. Transaction
+            // rollback restores them if any cleanup step fails.
+            await tx.execute('SAVEPOINT f28_ledger_test_cleanup');
+            for (final statement in [
+              'ALTER TABLE hr.employee_leave_balance_ledger DISABLE TRIGGER employee_leave_balance_ledger_immutable',
+              'ALTER TABLE hr.employee_leave_balance_opening_request DISABLE TRIGGER employee_leave_balance_opening_request_immutable',
+              'ALTER TABLE hr.employee_leave_balance_opening_review DISABLE TRIGGER employee_leave_balance_opening_review_immutable',
             ]) {
+              await tx.execute(statement);
+            }
+            try {
+              for (final table in [
+                'employee_leave_balance_opening_review',
+                'employee_leave_balance_ledger',
+                'employee_leave_balance_opening_request',
+                'company_leave_balance_policy',
+                'payroll_accounting_export',
+                'payroll_run_correction',
+                'payroll_run_income_tax_snapshot',
+                'company_payroll_tax_fx_rate',
+                'company_payroll_income_tax_policy',
+                'company_nssf_deduction_policy',
+                'payroll_run_payment',
+                'payroll_run_approved_legal_deduction',
+                'payroll_run_custom_deduction',
+                'payroll_run_custom_earning',
+                'payroll_run_incentive',
+                'payroll_run_bonus',
+                'payroll_run_commission',
+                'payroll_run_attendance',
+                'payroll_run_transition',
+                'payroll_run_issue',
+                'payroll_run_line',
+                'payroll_run',
+                'payroll_period',
+                'attendance_night_window',
+                'attendance_period_holiday_snapshot',
+                'attendance_period_holiday_snapshot_set',
+                'attendance_holiday_applicability_rule',
+                'attendance_holiday_applicability_review',
+                'attendance_company_holiday',
+                'attendance_device_employee_mapping',
+                'attendance_overtime_decision',
+                'attendance_overtime_request',
+                'attendance_correction_decision',
+                'attendance_correction',
+                'attendance_punch_assignment',
+                'attendance_punch',
+                'attendance_device_log',
+                'attendance_employee_mapping',
+                'attendance_device',
+                'attendance_period_event',
+                'attendance_period',
+              ]) {
+                await tx.execute(
+                  Sql.named(
+                    'DELETE FROM hr.$table WHERE company_id=CAST(@company AS uuid)',
+                  ),
+                  parameters: {'company': firstId},
+                );
+              }
+            } catch (_) {
+              await tx.execute('ROLLBACK TO SAVEPOINT f28_ledger_test_cleanup');
+              rethrow;
+            } finally {
               await tx.execute(
-                Sql.named(
-                  'DELETE FROM hr.$table WHERE company_id=CAST(@company AS uuid)',
-                ),
-                parameters: {'company': firstId},
+                'ALTER TABLE hr.employee_leave_balance_ledger ENABLE TRIGGER employee_leave_balance_ledger_immutable',
               );
+              await tx.execute(
+                'ALTER TABLE hr.employee_leave_balance_opening_request ENABLE TRIGGER employee_leave_balance_opening_request_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.employee_leave_balance_opening_review ENABLE TRIGGER employee_leave_balance_opening_review_immutable',
+              );
+              await tx.execute('RELEASE SAVEPOINT f28_ledger_test_cleanup');
             }
             for (final (extraActor, extraRole) in extraTestActors) {
               await tx.execute(
@@ -292,6 +324,9 @@ void main() {
                 parameters: {'company': firstId, 'employee': employeeId},
               );
             }
+            await tx.execute(
+              'ALTER TABLE hr.employee_service_history_event ENABLE TRIGGER employee_service_history_event_immutable',
+            );
             for (final branchId in extraBranchIds) {
               await tx.execute(
                 Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
@@ -27279,13 +27314,20 @@ void main() {
           String amount, {
           List<String> eligibleStates = const ['in_service'],
           Object basis = 'calendar_day',
+          String selectorKind = 'company',
+          String? selectorId,
         }) => {
           'schema_version': 1,
           'rules': [
             {
               'rule_id': 'f2800000-0000-4000-8000-000000000001',
               'priority': 10,
-              'selector': {'kind': 'company'},
+              'selector': selectorKind == 'company'
+                  ? {'kind': 'company'}
+                  : {
+                      'kind': selectorKind,
+                      'id': selectorId ?? 'f2800000-0000-4000-8000-000000000099',
+                    },
               'amount_per_period': amount,
               'unit': 'days',
               'eligible_service_states': eligibleStates,
@@ -27475,6 +27517,33 @@ void main() {
         expect(offBoundaryAnnualPolicy.body, {
           'error': 'invalid_leave_balance_policy',
         });
+        final unsupportedContractSelector = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': policyConfiguration(
+              '15',
+              selectorKind: 'contract',
+              selectorId: 'f2800000-0000-4000-8000-000000000099',
+            ),
+          },
+          headers: {'x-operation-id': operation(16)},
+        );
+        expect(unsupportedContractSelector.status, 400);
+        expect(unsupportedContractSelector.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+        expect(await policyReceiptCount(operation(16)), 0);
+        final noContractPolicy = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.company_leave_balance_policy
+            WHERE company_id=CAST(@company AS uuid) AND leave_type='annual'
+          '''),
+          parameters: {'company': company},
+        );
+        expect(noContractPolicy.single[0], 0);
 
         final malformedRequest = await client.postUrl(
           Uri.parse('http://127.0.0.1:${server.port}$path'),
@@ -27965,6 +28034,1426 @@ void main() {
               });
             }
           }
+        },
+      );
+
+      test(
+        'F28 annual accrual is exact, replay-safe, and append-only',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final prefix = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f2820000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final branchPath = '/v1/companies/$company/branches';
+          final employeesPath = '/v1/companies/$company/employees';
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': 'F28$prefix',
+              'name_ar': 'فرع استحقاق اصطناعي',
+              'name_en': 'Synthetic accrual branch',
+              'name_fr': 'Succursale d’accumulation synthétique',
+            },
+            headers: {'x-operation-id': operation(1)},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branch = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branch);
+          final employeeCreated = await call(
+            'POST',
+            employeesPath,
+            token: token,
+            body: {
+              'employee_no': 'F28$prefix',
+              'hire_date': '2039-01-01',
+              'branch_id': branch,
+              'personal': {
+                'name_ar': 'موظف استحقاق اصطناعي',
+                'name_en': 'Synthetic accrual employee',
+              },
+            },
+            headers: {'x-operation-id': operation(2)},
+          );
+          expect(employeeCreated.status, 201, reason: '${employeeCreated.body}');
+          final employee = employeeCreated.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final serviceStart = await call(
+            'POST',
+            '$employeesPath/$employee/service-history/events',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(3)},
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2039-01-01',
+              'reason': 'Synthetic F28 accrual eligibility',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f28-accrual-$suffix',
+              },
+            },
+          );
+          expect(serviceStart.status, 201, reason: '${serviceStart.body}');
+
+          const ruleId = 'f2820000-0000-4000-8000-000000000001';
+          Map<String, dynamic> configurationFor(
+            String amount, {
+            Map<String, dynamic> negativeBalance = const {
+              'mode': 'forbidden',
+            },
+          }) => {
+            'schema_version': 1,
+            'rules': [
+              {
+                'rule_id': ruleId,
+                'priority': 10,
+                'selector': {'kind': 'company'},
+                'amount_per_period': amount,
+                'unit': 'days',
+                'eligible_service_states': ['in_service'],
+                'cadence': {'kind': 'annual'},
+                'basis': 'calendar_day',
+                'proration': 'none',
+                'rounding': {'mode': 'half_up', 'scale': 2},
+                'carryover': {'mode': 'all'},
+                'expiry': {'mode': 'none'},
+                'balance_cap': {'mode': 'unlimited'},
+                'negative_balance': negativeBalance,
+              },
+            ],
+          };
+          final policy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'unpaid',
+              'effective_from': '2040-01-01',
+              'configuration': configurationFor('12.50'),
+            },
+            headers: {'x-operation-id': operation(4)},
+          );
+          expect(policy.status, 201, reason: '${policy.body}');
+          final policyId = policy.body['policy']['id'] as String;
+          final balancePath =
+              '/v1/companies/$company/employees/$employee/leave-balances';
+          final initialBalance = await call(
+            'GET',
+            '$balancePath?leave_type=unpaid&as_of=2040-12-31',
+            token: token,
+          );
+          expect(initialBalance.status, 200, reason: '${initialBalance.body}');
+          expect(initialBalance.body['balance'], '0');
+          expect(initialBalance.body['ledger_version'], 0);
+          expect(initialBalance.body['unit'], 'days');
+          await owner.execute(
+            Sql.named('REVOKE SELECT ON hr.employee_leave_balance_ledger FROM hr_dev_api'),
+          );
+          try {
+            final sqlPermissionFailure = await call(
+              'GET',
+              '$balancePath?leave_type=unpaid&as_of=2040-12-31',
+              token: token,
+            );
+            expect(sqlPermissionFailure.status, 403);
+            expect(sqlPermissionFailure.body, {'error': 'forbidden'});
+            expect(jsonEncode(sqlPermissionFailure.body), isNot(contains('42501')));
+            expect(jsonEncode(sqlPermissionFailure.body), isNot(contains('permission denied')));
+          } finally {
+            await owner.execute(
+              Sql.named(
+                'GRANT SELECT, INSERT ON hr.employee_leave_balance_ledger TO hr_dev_api',
+              ),
+            );
+            await owner.execute(
+              Sql.named(
+                'REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger FROM hr_dev_api',
+              ),
+            );
+          }
+
+          final accrualPath = '$balancePath/accruals';
+          final accrualBody = {
+            'leave_type': 'unpaid',
+            'through_date': '2040-12-31',
+          };
+          final firstAccrual = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: accrualBody,
+          );
+          expect(firstAccrual.status, 200, reason: '${firstAccrual.body}');
+          expect(firstAccrual.body['ledger_version'], 1);
+          final entries = firstAccrual.body['entries'] as List;
+          expect(entries, hasLength(1));
+          expect(entries.single, {
+            'id': entries.single['id'],
+            'event_type': 'accrual',
+            'effective_on': '2040-12-31',
+            'amount': '12.50',
+            'unit': 'days',
+            'ledger_version': 1,
+            'period_start': '2040-01-01',
+            'period_end': '2040-12-31',
+            'policy_id': policyId,
+            'policy_version': 1,
+            'balance': '12.500000',
+          });
+          final ledgerRows = await owner.execute(
+            Sql.named('''
+              SELECT ledger_version,event_type,amount::text,unit,effective_on::text,
+                period_start::text,period_end::text,policy_id::text,policy_version,
+                rule_id::text,operation_id::text,created_by::text
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              ORDER BY ledger_version
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(ledgerRows, hasLength(1));
+          expect(ledgerRows.single[0], 1);
+          expect(ledgerRows.single[1], 'accrual');
+          expect(ledgerRows.single[2], '12.500000');
+          expect(ledgerRows.single[3], 'days');
+          expect(ledgerRows.single[4], '2040-12-31');
+          expect(ledgerRows.single[5], '2040-01-01');
+          expect(ledgerRows.single[6], '2040-12-31');
+          expect(ledgerRows.single[7], policyId);
+          expect(ledgerRows.single[8], 1);
+          expect(ledgerRows.single[9], ruleId);
+          expect(ledgerRows.single[10], operation(5));
+          expect(ledgerRows.single[11], id);
+
+          Future<int> accruedAuditCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='employee.leave_balance_accrued'
+                    AND details->>'through_date'='2040-12-31'
+                '''),
+                parameters: {'company': company, 'actor': id},
+              )).single[0] as int;
+          final auditCountAfterCreate = await accruedAuditCount();
+          expect(auditCountAfterCreate, 1);
+
+          final replay = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: accrualBody,
+          );
+          expect(replay.status, 200, reason: '${replay.body}');
+          expect(replay.body, firstAccrual.body);
+          expect(await accruedAuditCount(), auditCountAfterCreate);
+
+          final changedReplay = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: {'leave_type': 'unpaid', 'through_date': '2041-12-31'},
+          );
+          expect(changedReplay.status, 409);
+          expect(changedReplay.body, {'error': 'employee_conflict'});
+          final staleVersion = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(6)},
+            body: accrualBody,
+          );
+          expect(staleVersion.status, 409);
+          expect(staleVersion.body, {'error': 'employee_conflict'});
+          final duplicatePeriod = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '1', 'x-operation-id': operation(7)},
+            body: accrualBody,
+          );
+          expect(duplicatePeriod.status, 200, reason: '${duplicatePeriod.body}');
+          expect(duplicatePeriod.body['entries'], isEmpty);
+          expect(duplicatePeriod.body['ledger_version'], 1);
+          expect(await accruedAuditCount(), auditCountAfterCreate + 1);
+          final nextPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'unpaid',
+              'effective_from': '2041-01-01',
+              'configuration': configurationFor('20.00'),
+            },
+            headers: {'x-operation-id': operation(8)},
+          );
+          expect(nextPolicy.status, 201, reason: '${nextPolicy.body}');
+          expect(nextPolicy.body['policy']['version'], 2);
+          final secondAccrual = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '1', 'x-operation-id': operation(9)},
+            body: {'leave_type': 'unpaid', 'through_date': '2041-12-31'},
+          );
+          expect(secondAccrual.status, 200, reason: '${secondAccrual.body}');
+          expect(secondAccrual.body['ledger_version'], 2);
+          final secondEntries = secondAccrual.body['entries'] as List;
+          expect(secondEntries, hasLength(1));
+          expect(secondEntries.single['amount'], '20.00');
+          expect(secondEntries.single['period_start'], '2041-01-01');
+          expect(secondEntries.single['period_end'], '2041-12-31');
+          expect(secondEntries.single['policy_id'], nextPolicy.body['policy']['id']);
+          expect(secondEntries.single['policy_version'], 2);
+          expect(secondEntries.single['balance'], '32.500000');
+          final historicalBalance = await call(
+            'GET',
+            '$balancePath?leave_type=unpaid&as_of=2040-12-31',
+            token: token,
+          );
+          expect(historicalBalance.status, 200);
+          expect(historicalBalance.body['balance'], '12.500000');
+          expect(historicalBalance.body['policy_version'], 1);
+          expect(historicalBalance.body['policy_effective_from'], '2040-01-01');
+
+          final noHistoryEmployeeCreated = await call(
+            'POST',
+            employeesPath,
+            token: token,
+            body: {
+              'employee_no': 'F28N$prefix',
+              'hire_date': '2039-01-01',
+              'branch_id': branch,
+              'personal': {
+                'name_ar': 'موظف بلا سجل خدمة',
+                'name_en': 'Employee with no service history',
+              },
+            },
+            headers: {'x-operation-id': operation(10)},
+          );
+          expect(noHistoryEmployeeCreated.status, 201,
+              reason: '${noHistoryEmployeeCreated.body}');
+          final noHistoryEmployee =
+              noHistoryEmployeeCreated.body['employee']['id'] as String;
+          employeeIds.add(noHistoryEmployee);
+          final unresolvedAccrual = await call(
+            'POST',
+            '/v1/companies/$company/employees/$noHistoryEmployee/leave-balances/accruals',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(11)},
+            body: accrualBody,
+          );
+          expect(unresolvedAccrual.status, 409);
+          expect(unresolvedAccrual.body, {'error': 'leave_balance_unresolved'});
+          final unresolvedLedger = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+            '''),
+            parameters: {'company': company, 'employee': noHistoryEmployee},
+          );
+          expect(unresolvedLedger.single[0], 0);
+          final unresolvedReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation(11),
+            },
+          );
+          expect(unresolvedReceipt.single[0], 0);
+          final ledgerCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(ledgerCount.single[0], 2);
+
+          final debtPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(12)},
+            body: {
+              'leave_type': 'unpaid',
+              'effective_from': '2042-01-01',
+              'configuration': configurationFor(
+                '20.00',
+                negativeBalance: {
+                  'mode': 'capped',
+                  'maximum_debt': '5.00',
+                },
+              ),
+            },
+          );
+          expect(debtPolicy.status, 201, reason: '${debtPolicy.body}');
+          final adjustmentPath = '$balancePath/adjustments';
+          final adjustmentSource = {
+            'kind': 'synthetic_adjustment',
+            'reference': 'f28-adjustment-$suffix',
+          };
+          final adjustmentReason = 'synthetic adjustment audit reason $suffix';
+          final adjustmentBody = {
+            'leave_type': 'unpaid',
+            'amount': '-37.50',
+            'unit': 'days',
+            'effective_on': '2042-01-01',
+            'source': adjustmentSource,
+            'reason': adjustmentReason,
+          };
+          final adjustment = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: adjustmentBody,
+          );
+          expect(adjustment.status, 201, reason: '${adjustment.body}');
+          expect(adjustment.body['ledger_version'], 3);
+          expect(adjustment.body['balance'], '-5.000000');
+          expect(adjustment.body, isNot(contains('source')));
+          expect(adjustment.body, isNot(contains('reason')));
+          expect(adjustment.body['entry'], {
+            'id': adjustment.body['entry']['id'],
+            'event_type': 'adjustment',
+            'effective_on': '2042-01-01',
+            'amount': '-37.50',
+            'unit': 'days',
+            'ledger_version': 3,
+          });
+          final adjustmentLedger = await owner.execute(
+            Sql.named('''
+              SELECT ledger_version,event_type,amount::text,unit,effective_on::text,
+                source_ciphertext,reason_ciphertext,operation_id::text,created_by::text
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+                AND event_type='adjustment'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(adjustmentLedger, hasLength(1));
+          expect(adjustmentLedger.single[0], 3);
+          expect(adjustmentLedger.single[1], 'adjustment');
+          expect(adjustmentLedger.single[2], '-37.500000');
+          expect(adjustmentLedger.single[3], 'days');
+          expect(adjustmentLedger.single[4], '2042-01-01');
+          expect(adjustmentLedger.single[5], isNotNull);
+          expect(adjustmentLedger.single[6], isNotNull);
+          expect(adjustmentLedger.single[7], operation(13));
+          expect(adjustmentLedger.single[8], id);
+          final encryptedAdjustment = await owner.execute(
+            Sql.named('''
+              SELECT encode(source_ciphertext,'base64'),
+                encode(reason_ciphertext,'base64')
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'operation': operation(13),
+            },
+          );
+          expect(encryptedAdjustment, hasLength(1));
+          expect(encryptedAdjustment.single[0],
+              isNot(contains(adjustmentSource['reference'])));
+          expect(encryptedAdjustment.single[1],
+              isNot(contains(adjustmentReason)));
+          final adjustmentAudit = await owner.execute(
+            Sql.named('''
+              SELECT details::text FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.leave_balance_adjusted'
+                AND details->>'id'=@entry
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'entry': adjustment.body['entry']['id'],
+            },
+          );
+          expect(adjustmentAudit, hasLength(1));
+          expect(adjustmentAudit.single[0], isNot(contains(adjustmentReason)));
+          expect(
+            adjustmentAudit.single[0],
+            isNot(contains(adjustmentSource['reference'])),
+          );
+          final adjustmentReceipt = await owner.execute(
+            Sql.named('''
+              SELECT response::text FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation(13),
+            },
+          );
+          expect(adjustmentReceipt, hasLength(1));
+          expect(adjustmentReceipt.single[0], isNot(contains(adjustmentReason)));
+          expect(
+            adjustmentReceipt.single[0],
+            isNot(contains(adjustmentSource['reference'])),
+          );
+          final adjustmentReplay = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: adjustmentBody,
+          );
+          expect(adjustmentReplay.status, 201);
+          expect(adjustmentReplay.body, adjustment.body);
+          final changedAdjustmentReplay = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: {...adjustmentBody, 'amount': '-37.51'},
+          );
+          expect(changedAdjustmentReplay.status, 409);
+          expect(changedAdjustmentReplay.body, {'error': 'employee_conflict'});
+          final staleAdjustment = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(14)},
+            body: adjustmentBody,
+          );
+          expect(staleAdjustment.status, 409);
+          expect(staleAdjustment.body, {'error': 'employee_conflict'});
+          final invalidAdjustmentDate = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '3', 'x-operation-id': operation(15)},
+            body: {...adjustmentBody, 'effective_on': '2042-02-30'},
+          );
+          expect(invalidAdjustmentDate.status, 400);
+          expect(invalidAdjustmentDate.body, {'error': 'invalid_leave_balance'});
+          final belowDebtBoundary = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '3', 'x-operation-id': operation(16)},
+            body: {
+              ...adjustmentBody,
+              'amount': '-0.01',
+              'effective_on': '2042-01-02',
+            },
+          );
+          expect(belowDebtBoundary.status, 409);
+          expect(belowDebtBoundary.body, {'error': 'employee_conflict'});
+          Future<int> adjustmentLedgerCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+                '''),
+                parameters: {'company': company, 'employee': employee},
+              )).single[0] as int;
+          expect(await adjustmentLedgerCount(), 3);
+          Future<int> adjustmentAuditCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='employee.leave_balance_adjusted'
+                '''),
+                parameters: {'company': company, 'actor': id},
+              )).single[0] as int;
+          expect(await adjustmentAuditCount(), 1);
+          for (final rejectedOperation in [14, 15, 16]) {
+            final noReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'operation': operation(rejectedOperation),
+              },
+            );
+            expect(noReceipt.single[0], 0);
+          }
+
+          await expectLater(
+            runtime.execute(
+              Sql.named('''
+                UPDATE hr.employee_leave_balance_ledger SET amount=99
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            ),
+            throwsA(isA<ServerException>()),
+          );
+          await expectLater(
+            runtime.execute(
+              Sql.named('''
+                DELETE FROM hr.employee_leave_balance_ledger
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            ),
+            throwsA(isA<ServerException>()),
+          );
+          final protectedSideEffects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_leave
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.employee_leave_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.payroll_run_line
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.employee_service_history_event
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid))
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(protectedSideEffects.single.toList(), [0, 0, 0, 1]);
+        },
+      );
+
+      test(
+        'F28 opening balance requires a distinct reviewer and preserves provenance privately',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final prefix = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f2830000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final branchPath = '/v1/companies/$company/branches';
+          final employeesPath = '/v1/companies/$company/employees';
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': 'F28$prefix',
+              'name_ar': 'فرع استيراد اصطناعي',
+              'name_en': 'Synthetic opening branch',
+              'name_fr': 'Succursale de solde initial synthétique',
+            },
+            headers: {'x-operation-id': operation(1)},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branch = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branch);
+          final employeeCreated = await call(
+            'POST',
+            employeesPath,
+            token: token,
+            body: {
+              'employee_no': 'F28$prefix',
+              'hire_date': '2039-01-01',
+              'branch_id': branch,
+              'personal': {
+                'name_ar': 'موظف استيراد اصطناعي',
+                'name_en': 'Synthetic opening employee',
+              },
+            },
+            headers: {'x-operation-id': operation(2)},
+          );
+          expect(employeeCreated.status, 201, reason: '${employeeCreated.body}');
+          final employee = employeeCreated.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final serviceStart = await call(
+            'POST',
+            '$employeesPath/$employee/service-history/events',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(10)},
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2039-01-01',
+              'reason': 'Synthetic F28 opening eligibility',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f28-opening-$suffix',
+              },
+            },
+          );
+          expect(serviceStart.status, 201, reason: '${serviceStart.body}');
+          final balancePath =
+              '/v1/companies/$company/employees/$employee/leave-balances';
+          final openingPath = '$balancePath/opening-imports';
+          Future<int> openingLedgerCount(String leaveType) async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid) AND leave_type=@type
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employee,
+                  'type': leaveType,
+                },
+              )).single[0] as int;
+          const sourceReference = 'f28-opening-provenance';
+          const reasonText = 'synthetic opening balance source record';
+          final openingBody = {
+            'leave_type': 'annual',
+            'amount': '5.75',
+            'unit': 'days',
+            'effective_on': '2039-01-01',
+            'source': {
+              'kind': 'synthetic_inventory',
+              'reference': '$sourceReference-$suffix',
+            },
+            'reason': '$reasonText-$suffix',
+          };
+          final preparationRace = await Future.wait([
+            call(
+              'POST',
+              openingPath,
+              token: token,
+              headers: {'x-operation-id': operation(3)},
+              body: openingBody,
+            ),
+            call(
+              'POST',
+              openingPath,
+              token: token,
+              headers: {'x-operation-id': operation(18)},
+              body: openingBody,
+            ),
+          ]);
+          expect(preparationRace.map((reply) => reply.status).toSet(), {
+            201,
+            409,
+          });
+          final successfulPreparationIndex = preparationRace.indexWhere(
+            (reply) => reply.status == 201,
+          );
+          final preparedOperation = operation(
+            successfulPreparationIndex == 0 ? 3 : 18,
+          );
+          final losingPreparationOperation = operation(
+            successfulPreparationIndex == 0 ? 18 : 3,
+          );
+          final prepared = preparationRace[successfulPreparationIndex];
+          final losingPreparation = preparationRace[1 - successfulPreparationIndex];
+          expect(prepared.status, 201, reason: '${prepared.body}');
+          expect(losingPreparation.body, {'error': 'employee_conflict'});
+          final request = prepared.body['request'] as Map<String, dynamic>;
+          final requestId = request['id'] as String;
+          expect(request['status'], 'pending');
+          expect(request['leave_type'], 'annual');
+          expect(request['amount'], '5.75');
+          expect(request['unit'], 'days');
+          expect(request['effective_on'], '2039-01-01');
+          expect(prepared.body, isNot(contains('reason')));
+          expect(prepared.body, isNot(contains('source')));
+
+          final openingQueue = await call(
+            'GET',
+            openingPath,
+            token: token,
+          );
+          expect(openingQueue.status, 200, reason: '${openingQueue.body}');
+          final queuedRequests = openingQueue.body['requests'] as List;
+          expect(queuedRequests, hasLength(1));
+          final queuedRequest = queuedRequests.single as Map<String, dynamic>;
+          expect(queuedRequest.keys.toSet(), {
+            'id',
+            'leave_type',
+            'amount',
+            'unit',
+            'effective_on',
+            'source',
+            'reason',
+            'submitted_by',
+            'submitted_at',
+            'status',
+            'ledger_version',
+          });
+          expect(queuedRequest['id'], requestId);
+          expect(queuedRequest['ledger_version'], 0);
+          expect(queuedRequest['source'], openingBody['source']);
+          expect(queuedRequest['reason'], openingBody['reason']);
+          expect(queuedRequest['status'], 'pending');
+          expect(
+            queuedRequest['ledger_version'],
+            (await openingLedgerCount('annual')),
+          );
+          final branchQueueRole = 'f28_opening_scope_$suffix';
+          final branchQueueActorName = 'f28_opening_scope_$suffix';
+          final branchQueuePasswordHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchQueueActor = await owner.runTx((tx) async {
+            final actorId = (await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@password_hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': branchQueueActorName,
+                'password_hash': branchQueuePasswordHash,
+              },
+            )).single.first as String;
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic opening queue reviewer')
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': actorId},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,
+                  role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branch,
+                'actor': actorId,
+                'role': branchQueueRole,
+                'creator': id,
+              },
+            );
+            return actorId;
+          });
+          extraTestActors.add((branchQueueActor, branchQueueRole));
+          final branchQueueLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {
+              'username': branchQueueActorName,
+              'password': secret,
+            },
+          );
+          expect(branchQueueLogin.status, 201,
+              reason: '${branchQueueLogin.body}');
+          final branchQueueToken = branchQueueLogin.body['token'] as String;
+          final scopedQueue = await call(
+            'GET',
+            openingPath,
+            token: branchQueueToken,
+          );
+          expect(scopedQueue.status, 200, reason: '${scopedQueue.body}');
+          expect(
+            (scopedQueue.body['requests'] as List).single['id'],
+            requestId,
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code=@role AND permission='employee.read_sensitive'
+            '''),
+            parameters: {'company': company, 'role': branchQueueRole},
+          );
+          try {
+            final branchQueueWithoutSensitive = await call(
+              'GET',
+              openingPath,
+              token: branchQueueToken,
+            );
+            expect(branchQueueWithoutSensitive.status, 403);
+            expect(branchQueueWithoutSensitive.body, {'error': 'forbidden'});
+            expect(jsonEncode(branchQueueWithoutSensitive.body),
+                isNot(contains('reference')));
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+          }
+          final invalidQueueFilter = await call(
+            'GET',
+            '$openingPath?leave_type=annual',
+            token: token,
+          );
+          expect(invalidQueueFilter.status, 400);
+          expect(invalidQueueFilter.body, {'error': 'invalid_leave_balance'});
+          final duplicatePending = await call(
+            'POST',
+            openingPath,
+            token: token,
+            headers: {'x-operation-id': operation(12)},
+            body: openingBody,
+          );
+          expect(duplicatePending.status, 409);
+          expect(duplicatePending.body, {'error': 'employee_conflict'});
+          expect(
+            (await call('GET', openingPath, token: token).then(
+              (response) => response.body['requests'] as List,
+            )),
+            hasLength(1),
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code='test_reader' AND permission='employee.manage'
+            '''),
+            parameters: {'company': company},
+          );
+          try {
+            final queueWithoutManage = await call(
+              'GET',
+              openingPath,
+              token: token,
+            );
+            expect(queueWithoutManage.status, 403);
+            expect(queueWithoutManage.body, {'error': 'forbidden'});
+            expect(jsonEncode(queueWithoutManage.body), isNot(contains('reason')));
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader','employee.manage')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company},
+            );
+          }
+          final missingIfMatch = await call(
+            'POST',
+            '$openingPath/$requestId/review',
+            token: token,
+            headers: {'x-operation-id': operation(17)},
+            body: {'decision': 'approve'},
+          );
+          expect(missingIfMatch.status, 400);
+          expect(missingIfMatch.body, {'error': 'invalid_leave_balance'});
+          expect(await openingLedgerCount('annual'), 0);
+
+          final privateRows = await owner.execute(
+            Sql.named('''
+              SELECT encode(source_ciphertext,'base64'),
+                encode(reason_ciphertext,'base64')
+              FROM hr.employee_leave_balance_opening_request
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND id=CAST(@request AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'request': requestId,
+            },
+          );
+          expect(privateRows, hasLength(1));
+          expect(privateRows.single[0], isNot(contains(sourceReference)));
+          expect(privateRows.single[1], isNot(contains(reasonText)));
+          final preparedReceipt = await owner.execute(
+            Sql.named('''
+              SELECT response::text FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': preparedOperation,
+            },
+          );
+          expect(preparedReceipt, hasLength(1));
+          expect(preparedReceipt.single[0], isNot(contains(reasonText)));
+          expect(preparedReceipt.single[0], isNot(contains(sourceReference)));
+          final preparedAudit = await owner.execute(
+            Sql.named('''
+              SELECT details::text FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.leave_balance_opening_prepared'
+                AND details->>'request_id'=@request
+            '''),
+            parameters: {'company': company, 'actor': id, 'request': requestId},
+          );
+          expect(preparedAudit, hasLength(1));
+          expect(preparedAudit.single[0], isNot(contains(reasonText)));
+          expect(preparedAudit.single[0], isNot(contains(sourceReference)));
+          final losingPreparationReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': losingPreparationOperation,
+            },
+          );
+          expect(losingPreparationReceipt.single[0], 0);
+          expect(await openingLedgerCount('annual'), 0);
+
+          final requesterSelfReview = await call(
+            'POST',
+            '$openingPath/$requestId/review',
+            token: token,
+            headers: {
+              'If-Match': '${queuedRequest['ledger_version']}',
+              'x-operation-id': operation(4),
+            },
+            body: {'decision': 'approve'},
+          );
+          expect(requesterSelfReview.status, 409);
+          expect(requesterSelfReview.body, {'error': 'employee_conflict'});
+          expect(await openingLedgerCount('annual'), 0);
+          final noSelfReview = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_opening_review
+              WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+            '''),
+            parameters: {'company': company, 'request': requestId},
+          );
+          expect(noSelfReview.single[0], 0);
+
+          final reviewerToken = await loginApprover();
+          final reviewPath = '$openingPath/$requestId/review';
+          final approveBody = {'decision': 'approve'};
+          final approved = await call(
+            'POST',
+            reviewPath,
+            token: reviewerToken,
+            headers: {
+              'If-Match': '${queuedRequest['ledger_version']}',
+              'x-operation-id': operation(5),
+            },
+            body: approveBody,
+          );
+          expect(approved.status, 200, reason: '${approved.body}');
+          expect(approved.body['request'], {
+            'id': requestId,
+            'status': 'approved',
+          });
+          expect(approved.body['ledger_version'], 1);
+          expect(approved.body['balance'], '5.750000');
+          expect(approved.body['entry'], {
+            'id': approved.body['entry']['id'],
+            'event_type': 'opening_balance',
+            'effective_on': '2039-01-01',
+            'amount': '5.75',
+            'unit': 'days',
+            'ledger_version': 1,
+          });
+          expect(await openingLedgerCount('annual'), 1);
+          final reviewRow = await owner.execute(
+            Sql.named('''
+              SELECT decision,ledger_version,reviewed_by::text
+              FROM hr.employee_leave_balance_opening_review
+              WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+            '''),
+            parameters: {'company': company, 'request': requestId},
+          );
+          expect(reviewRow, hasLength(1));
+          expect(reviewRow.single[0], 'approved');
+          expect(reviewRow.single[1], 1);
+          expect(reviewRow.single[2], approverId);
+          final approvalReceipt = await owner.execute(
+            Sql.named('''
+              SELECT response::text FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': approverId,
+              'operation': operation(5),
+            },
+          );
+          expect(approvalReceipt, hasLength(1));
+          expect(approvalReceipt.single[0], isNot(contains(reasonText)));
+          expect(approvalReceipt.single[0], isNot(contains(sourceReference)));
+          final approvedAudit = await owner.execute(
+            Sql.named('''
+              SELECT details::text FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.leave_balance_opening_approved'
+                AND details->>'request_id'=@request
+            '''),
+            parameters: {
+              'company': company,
+              'actor': approverId,
+              'request': requestId,
+            },
+          );
+          expect(approvedAudit, hasLength(1));
+          expect(approvedAudit.single[0], isNot(contains(reasonText)));
+          expect(approvedAudit.single[0], isNot(contains(sourceReference)));
+          final reductionPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(13)},
+            body: {
+              'leave_type': 'annual',
+              'effective_from': '2050-01-01',
+              'configuration': {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': 'f2830000-0000-4000-8000-000000000013',
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '10.00',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'half_up', 'scale': 2},
+                    'carryover': {
+                      'mode': 'none',
+                      'reset_anchor': 'calendar_year',
+                    },
+                    'expiry': {'mode': 'after_days', 'days': 30},
+                    'balance_cap': {
+                      'mode': 'maximum_balance',
+                      'maximum_units': '10.00',
+                    },
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              },
+            },
+          );
+          expect(reductionPolicy.status, 201,
+              reason: '${reductionPolicy.body}');
+          final ledgerBeforeReductionRead = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          final auditBeforeReductionRead = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          final balanceWithUnresolvedReductions = await call(
+            'GET',
+            '$balancePath?leave_type=annual&as_of=2050-12-31',
+            token: token,
+          );
+          expect(balanceWithUnresolvedReductions.status, 200,
+              reason: '${balanceWithUnresolvedReductions.body}');
+          expect(balanceWithUnresolvedReductions.body['balance'], '5.750000');
+          expect(balanceWithUnresolvedReductions.body['ledger_version'], 1);
+          expect(balanceWithUnresolvedReductions.body['policy_version'], 3);
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT event_type,count(*)::int FROM hr.employee_leave_balance_ledger
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'
+                GROUP BY event_type
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            )),
+            hasLength(1),
+          );
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            )).single[0],
+            ledgerBeforeReductionRead.single[0],
+          );
+          expect(
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.audit_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND resource_id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            )).single[0],
+            auditBeforeReductionRead.single[0],
+          );
+          final scheduledPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(14)},
+            body: {
+              'leave_type': 'personal',
+              'effective_from': '2050-01-01',
+              'configuration': {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': 'f2830000-0000-4000-8000-000000000014',
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '5.00',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': {
+                      'kind': 'scheduled_work_day',
+                      'holiday_treatment': 'count',
+                    },
+                    'proration': 'none',
+                    'rounding': {'mode': 'half_up', 'scale': 2},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              },
+            },
+          );
+          expect(scheduledPolicy.status, 201,
+              reason: '${scheduledPolicy.body}');
+          final scheduledRead = await call(
+            'GET',
+            '$balancePath?leave_type=personal&as_of=2050-12-31',
+            token: token,
+          );
+          expect(scheduledRead.status, 409);
+          expect(scheduledRead.body, {'error': 'leave_balance_unresolved'});
+          expect(scheduledRead.body, isNot(contains('balance')));
+          expect(await openingLedgerCount('personal'), 0);
+          final queueAfterApproval = await call(
+            'GET',
+            openingPath,
+            token: reviewerToken,
+          );
+          expect(queueAfterApproval.status, 200);
+          expect(queueAfterApproval.body['requests'], isEmpty);
+
+          final replay = await call(
+            'POST',
+            reviewPath,
+            token: reviewerToken,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: approveBody,
+          );
+          expect(replay.status, 200, reason: '${replay.body}');
+          expect(replay.body, approved.body);
+          final alteredReplay = await call(
+            'POST',
+            reviewPath,
+            token: reviewerToken,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: {'decision': 'reject'},
+          );
+          expect(alteredReplay.status, 409);
+          expect(alteredReplay.body, {'error': 'employee_conflict'});
+          expect(await openingLedgerCount('annual'), 1);
+          final secondOpening = await call(
+            'POST',
+            openingPath,
+            token: token,
+            headers: {'x-operation-id': operation(8)},
+            body: openingBody,
+          );
+          expect(secondOpening.status, 409);
+          expect(secondOpening.body, {'error': 'employee_conflict'});
+          final queueAfterAlreadyOpenedType = await call(
+            'GET',
+            openingPath,
+            token: reviewerToken,
+          );
+          expect(queueAfterAlreadyOpenedType.status, 200);
+          expect(queueAfterAlreadyOpenedType.body['requests'], isEmpty);
+          expect(await openingLedgerCount('annual'), 1);
+          final annualOpeningRequestCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_opening_request
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(annualOpeningRequestCount.single[0], 1);
+          final rejectedPreparationReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation(8),
+            },
+          );
+          expect(rejectedPreparationReceipt.single[0], 0);
+
+          final rejectBody = {
+            ...openingBody,
+            'leave_type': 'personal',
+            'amount': '2.25',
+          };
+          final rejectRequest = await call(
+            'POST',
+            openingPath,
+            token: token,
+            headers: {'x-operation-id': operation(6)},
+            body: rejectBody,
+          );
+          expect(rejectRequest.status, 201, reason: '${rejectRequest.body}');
+          final rejectId = rejectRequest.body['request']['id'] as String;
+          final queueWithRejectRequest = await call(
+            'GET',
+            openingPath,
+            token: reviewerToken,
+          );
+          expect(queueWithRejectRequest.status, 200);
+          final queuedRejectRequest =
+              (queueWithRejectRequest.body['requests'] as List).firstWhere(
+                    (row) => row['id'] == rejectId,
+                  )
+                  as Map<String, dynamic>;
+          expect(queuedRejectRequest['ledger_version'], 0);
+          final staleRejectReview = await call(
+            'POST',
+            '$openingPath/$rejectId/review',
+            token: reviewerToken,
+            headers: {'If-Match': '1', 'x-operation-id': operation(15)},
+            body: {'decision': 'reject'},
+          );
+          expect(staleRejectReview.status, 409);
+          expect(staleRejectReview.body, {'error': 'employee_conflict'});
+          final staleReviewRows = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_opening_review
+              WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+            '''),
+            parameters: {'company': company, 'request': rejectId},
+          );
+          expect(staleReviewRows.single[0], 0);
+          final staleReviewReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': approverId,
+              'operation': operation(15),
+            },
+          );
+          expect(staleReviewReceipt.single[0], 0);
+          final rejected = await call(
+            'POST',
+            '$openingPath/$rejectId/review',
+            token: reviewerToken,
+            headers: {
+              'If-Match': '${queuedRejectRequest['ledger_version']}',
+              'x-operation-id': operation(7),
+            },
+            body: {'decision': 'reject'},
+          );
+          expect(rejected.status, 200, reason: '${rejected.body}');
+          expect(rejected.body['request'], {
+            'id': rejectId,
+            'status': 'rejected',
+          });
+          expect(rejected.body['ledger_version'], 0);
+          expect(await openingLedgerCount('personal'), 0);
+          final rejectedReview = await owner.execute(
+            Sql.named('''
+              SELECT decision,ledger_version FROM hr.employee_leave_balance_opening_review
+              WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+            '''),
+            parameters: {'company': company, 'request': rejectId},
+          );
+          expect(rejectedReview, hasLength(1));
+          expect(rejectedReview.single[0], 'rejected');
+          expect(rejectedReview.single[1], isNull);
+          final rejectedAudit = await owner.execute(
+            Sql.named('''
+              SELECT details::text FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.leave_balance_opening_rejected'
+                AND details->>'request_id'=@request
+            '''),
+            parameters: {
+              'company': company,
+              'actor': approverId,
+              'request': rejectId,
+            },
+          );
+          expect(rejectedAudit, hasLength(1));
+          expect(rejectedAudit.single[0], isNot(contains(reasonText)));
+          expect(rejectedAudit.single[0], isNot(contains(sourceReference)));
         },
       );
 
