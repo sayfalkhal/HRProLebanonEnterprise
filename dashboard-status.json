@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:39:44Z",
+  "updatedAt": "2026-12-04T08:42:35Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 نشط. #324 تقدّم إلى b43dab6 (تحقق PR head): أصلح مفاتيح الاستعادة وأضاف تغطية snapshot metadata branch/unbranched؛ W3 يواصل بقية معايير #320. W1 يراجع المصدر. W2 يصلح mismatch صلاحية F28 UI/API في #326/#327. لا اختبارات؛ 66 بنداً محفوظ.",
+  "summary": "هدف B009 ثابت. #322 عند 18a8d73. #324 عند b43dab6: W1 راجعه؛ تصحيح مفاتيح الاستعادة سليم، بقي ضبط hr.actor_id في raw RLS test transaction، وW3 يصلحه. #326 عند d596f3f و#327 عند 1b2fcfd يطابقان بوابة F28 API؛ W1 يراجع تعديل backend لصلاحيات الشركة. W2 يتابع تحسين نص #321. الاختبارات NOT RUN؛ 66 بنداً محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة PRs #321–#327 وترتيب دمج B009؛ حفظ هدف 66 بنداً وتحديث اللوحة؛ إعداد النموذج OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "task": "مراجعة #321/#322/#324/#325–#327، إصلاحات المصدر وتنسيق الدمج التبعي؛ instructions main=a3639873، النموذج OWNER-CONFIRMED / RUNTIME UNVERIFIED.",
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "مراجعة PR #324 عند b049239 والتحقق من استعادة صفوف snapshot بمفتاح close_event_id؛ static-only.",
-      "updatedAt": "2026-12-04T08:38:03Z"
+      "task": "مراجعة PR #326 backend capability flags/serialization عند d596f3f؛ مراجعة static لـ#324 b43dab6 وجدت hr.actor_id ناقصاً في raw RLS test tx.",
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "إصلاح بوابة صلاحية F28 في #326/#327 لتطابق employee.read_sensitive للقراءة وemployee.manage+read_sensitive للحفظ؛ كتابة cases مصدرية، NOT RUN.",
-      "updatedAt": "2026-12-04T08:38:03Z"
+      "task": "#326/#327 permission gate corrected at d596f3f/1b2fcfd; next improve scoped wording in #321. No checks.",
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324 عند b43dab6: استعادة snapshot بمفتاح close_event_id، schedule-conflict consumer، ومراجعة branch/unbranched metadata؛ يكمل حالات #320 المطلوبة، NOT RUN.",
-      "updatedAt": "2026-12-04T08:39:44Z"
+      "task": "#324: add hr.actor_id to RLS-protected raw test tx identified by W1; continue remaining #320 source cases. NOT RUN.",
+      "updatedAt": "2026-12-04T08:42:35Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@b43dab6: missing snapshot recovery + schedule conflict + branch/unbranched metadata sources; remaining #320 cases under active work.",
+      "name": "#324@b43dab6: restore key and snapshot cases aligned; add transaction actor context for helper RLS read; remaining #320 cases in progress.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:39:44Z"
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2520,18 +2520,18 @@
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "in_progress",
-      "name": "#326 visibility permission needs employee.read_sensitive, not company.manage alone; W2 repairing gate and aligning #327 source coverage.",
+      "name": "#326@d596f3f: page navigation now uses canReadSensitive; save uses employee manage+sensitive; W1 reviews backend capability flags.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T08:38:03Z"
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#327 cleanup fixed at ace47d5; W2 adjusts navigation permission coverage after finding UI/API capability mismatch; NOT RUN.",
+      "name": "#327@1b2fcfd: API company capability flags + widget read-only/manage gates; source written, W2 cross-review pending, NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:38:03Z"
+      "updatedAt": "2026-12-04T08:42:35Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2596,6 +2596,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:42:35Z",
+      "message": "Verified heads #326=d596f3f8663913da6e8e1057e8ea346bdfec8e29 and #327=1b2fcfd7994af0647bb131566e37cac8e23a905f. W2 aligned policy-page visibility to employee.read_sensitive and write eligibility to employee.manage+read_sensitive. W1 assigned backend capability review. W1 also found missing hr.actor_id in one #324 RLS-protected helper source case; W3 fixing it. Tests NOT RUN."
+    },
     {
       "at": "2026-12-04T08:39:44Z",
       "message": "Verified PR #324 head b43dab6bfe2fd37ea17a78fd4758cc51a63aaa24. W3 added source assertions for branch/unbranched snapshot metadata and continues the remaining #320 cases; W1 final static review is pending. Tests NOT RUN."
@@ -2751,10 +2755,6 @@
     {
       "at": "2026-12-02T18:46:00Z",
       "message": "بدء B000. قراءة تعليمات main عند 55b8bc72233bd8cf317fb703bf184c99f60151de وفتح طلب قرار المالك #7. لم تُشغّل اختبارات أو build أو analyze."
-    },
-    {
-      "at": "2026-12-02T19:03:25Z",
-      "message": "قرار المالك: إعفاء متطلب Ruleset لـmain وتأكيد Luna 6 High. أنشئ فرع development من main عند 55b8bc7، وأطلقت جلسات العمال لمراجعة النطاق قراءة فقط. لا اختبارات أو build أو analyze."
     }
   ]
 }
