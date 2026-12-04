@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:22:58Z",
+  "updatedAt": "2026-12-04T10:28:20Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@03db0a6 needs legacy-close marker rejection, non-vacuous history exclusions and unauthorized target negatives; W3 is adding sources, NOT RUN.",
+      "name": "#324@9f09c0e adds legacy NULL-version marker rejection with no-mutation assertions, unrelated history fixtures and unauthorized branch/employee target negatives. W2 is reviewing whether history fixtures match the backend-filtered response contract; tests NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T10:22:19Z"
+      "updatedAt": "2026-12-04T10:28:20Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2544,10 +2544,10 @@
     {
       "id": "B009-F26-DB-STATIC-REVIEW",
       "status": "blocked",
-      "name": "#322 migration103 NULL-safe guards fixed at 989bb6c; #324 source regression pending. #325 migration104 now also held for sensitive permission receipt-replay fix/source case.",
+      "name": "#322@989bb6c null-safe guards and #324@9f09c0e regression are present. Hold integration until cross-review confirms non-vacuous history fixtures align with backend scope and trigger case is valid.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T10:22:19Z"
+      "updatedAt": "2026-12-04T10:28:20Z"
     },
     {
       "id": "B009-F29-UI-INVENTORY",
@@ -2592,10 +2592,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "#324 source expansion is pending for legacy-close marker rejection and W2-identified authorization/privacy negatives; NOT RUN.",
+      "name": "#324@9f09c0e contains stable-ID/as-of fail-closed, API-shaped status and category scoped source cases. Final review pending; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:28:20Z"
     },
     {
       "id": "B009-F28-CALCULATION-BLOCKER",
@@ -2607,11 +2607,11 @@
     },
     {
       "id": "B009-F26-RULE-TESTS",
-      "name": "#324 complete prior duplicate/replay/audit/closed-period source set; W3 adding legacy-close NULL-version regression and cross-reviewing before code-ready.",
+      "name": "#324@9f09c0e includes duplicate/effective conflict, replay, audit/immutability, closed-period rejection and legacy NULL-version snapshot marker no-mutation source. Privacy fixtures under cross-review; NOT RUN.",
       "status": "in_progress",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:28:20Z"
     },
     {
       "id": "B009-F28-ENGINE-LEDGER",
@@ -2748,7 +2748,8 @@
     "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220.",
     "F41: owner approved staged system work in #216. Service/termination history, source snapshots, policy-versioned preview scaffolding and an immutable settlement ledger can proceed; actual legal eligibility/formula/wage basis/offset/rounding and settlement payment activation remain blocked pending applicable official sources, qualified independent review and owner approval. Loan proof #300 and post-payment correction #212 remain separate dependencies.",
     "F26 migration103 nullable snapshot-version guard fix is published in #322@989bb6c (IS DISTINCT FROM 1, generic P0409); #322 remains on integration HOLD until #324 adds a legacy-close marker rejection/no-mutation source regression and W3 completes independent review.",
-    "F28: #325 cached configuration replay after sensitive permission revocation is fixed in source #325@9800e53 by adding employee.manage+employee.read_sensitive scopePermissions; W3 source regression/re-review pending. Keep migration104 integration held until regression lands."
+    "F28: #325 cached configuration replay after sensitive permission revocation is fixed in source #325@9800e53 by adding employee.manage+employee.read_sensitive scopePermissions; W3 source regression/re-review pending. Keep migration104 integration held until regression lands.",
+    "F26 #324@9f09c0e widget privacy fixtures now include unrelated rule history, but #321 `_holidayHistoryExpansion` currently displays every entry received; cross-review must confirm that these fixtures model an API leak worth client-side filtering or move the test to the backend-scoped API response contract. Hold merge until reconciled."
   ],
   "events": [
     {
@@ -3071,6 +3072,11 @@
       "date": "2026-12-04T10:22:58Z",
       "title": "F28 sensitive replay guard repaired",
       "body": "W1 pushed #325@9800e53 with scopePermissions employee.manage + employee.read_sensitive so idempotent receipt replays reauthorize current sensitive access. Static snippet verified. W3 receipt-replay source case pending; migration104 remains held. No tests/checks run."
+    },
+    {
+      "date": "2026-12-04T10:28:20Z",
+      "title": "F26 regression source update at 9f09c0e",
+      "body": "W3 advanced #324 to 9f09c0e with migration103 legacy NULL-version marker rejection/no-mutation source, non-vacuous unrelated-history fixtures and unauthorized branch/employee target negatives. Static review noticed #321 renders all provided history; W2 is checking whether the new widget privacy fixture belongs at the API boundary or needs a UI filter. Keep integration held pending that resolution. Tests NOT RUN; all 66 items retained."
     }
   ]
 }
