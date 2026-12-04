@@ -85,7 +85,12 @@ final class AttendanceRequest {
           request.method == 'GET') {
         final branchValue = request.uri.queryParameters['branch_id'];
         final employeeValue = request.uri.queryParameters['employee_id'];
-        if (branchValue != null && employeeValue != null) {
+        final employmentTypeValue =
+            request.uri.queryParameters['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length >
+            1) {
           throw const FormatException('Choose one holiday scope');
         }
         jsonReply(request.response, 200, {
@@ -94,6 +99,9 @@ final class AttendanceRequest {
             company: company,
             branch: branchValue == null ? null : _uuid(branchValue),
             employee: employeeValue == null ? null : _uuid(employeeValue),
+            employmentType: employmentTypeValue == null
+                ? null
+                : _uuid(employmentTypeValue),
           ),
         });
         return true;
@@ -212,7 +220,11 @@ final class AttendanceRequest {
         final body = await _body(request);
         final branchValue = body['branch_id'];
         final employeeValue = body['employee_id'];
-        if ((branchValue == null) == (employeeValue == null)) {
+        final employmentTypeValue = body['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length !=
+            1) {
           throw const FormatException('Choose one holiday rule target');
         }
         final applicability = body['applicability'];
@@ -226,6 +238,9 @@ final class AttendanceRequest {
           holiday: _uuid(segments[1]),
           branch: branchValue == null ? null : _uuid(branchValue),
           employee: employeeValue == null ? null : _uuid(employeeValue),
+          employmentType: employmentTypeValue == null
+              ? null
+              : _uuid(employmentTypeValue),
           operation: operationId(request),
           effectiveFrom: _date(body['effective_from'], 'effective_from'),
           applicability: applicability,
