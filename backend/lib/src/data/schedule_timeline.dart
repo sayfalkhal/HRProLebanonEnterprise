@@ -171,23 +171,21 @@ readScheduleHolidaysByEmployee(
   if (holidayRows.isEmpty) {
     return {for (final employee in employees) employee: {}};
   }
-  for (final employee in employees) {
-    for (final holiday in holidayRows) {
-      final hiddenTypeRule = await tx.execute(
-        Sql.named('''
-          SELECT hr.attendance_employee_has_hidden_type_holiday_rule(
-            CAST(@company AS uuid),CAST(@employee AS uuid),
-            CAST(@holiday AS uuid),CAST(@holiday_on AS date))
-        '''),
-        parameters: {
-          'company': company,
-          'employee': employee,
-          'holiday': holiday[0],
-          'holiday_on': holiday[1],
-        },
-      );
-      if (hiddenTypeRule.single[0] == true) throw const OperationDenied();
-    }
+  final hiddenTypeRule = await tx.execute(
+    Sql.named('''
+      SELECT hr.attendance_has_hidden_type_holiday_rule(
+        CAST(@company AS uuid),CAST(@employees AS uuid[]),
+        CAST(@from AS date),CAST(@to AS date))
+    '''),
+    parameters: {
+      'company': company,
+      'employees': employees,
+      'from': from,
+      'to': to,
+    },
+  );
+  if (hiddenTypeRule.single[0] == true) {
+    throw const OperationDenied();
   }
   final employmentTypeRows = await tx.execute(
     Sql.named('''

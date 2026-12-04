@@ -661,6 +661,16 @@ final class Attendance {
         parameters: {'company': company},
       );
       if (access.single[0] != true) throw const OperationDenied();
+      final activeType = await tx.execute(
+        Sql.named('''
+          SELECT hr.attendance_employment_type_is_active(
+            CAST(@company AS uuid),CAST(@employment_type AS uuid))
+        '''),
+        parameters: {'company': company, 'employment_type': employmentType},
+      );
+      if (activeType.single[0] != true) {
+        throw const AttendanceResourceNotFound();
+      }
     } else if (branch != null) {
       await _requireBranchAccess(tx, company, branch);
       await tx.execute(
@@ -876,6 +886,7 @@ final class Attendance {
         'holiday_branch_id_snapshot': employee == null
             ? branch
             : employeeBranch,
+        'employment_type_id': employmentType,
         'employment_type_id_at_close':
             employeeHoliday?['employment_type_id_at_close'] ??
                 resolved['employment_type_id_at_close'],

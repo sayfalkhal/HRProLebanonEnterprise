@@ -19,6 +19,36 @@ CREATE INDEX attendance_holiday_rule_type_lookup_idx
     company_id,holiday_id,employment_type_id,effective_from DESC)
   WHERE employment_type_id IS NOT NULL;
 
+-- Validate a requested type without granting read access to the catalog row.
+CREATE FUNCTION hr.attendance_employment_type_is_active(
+  p_company_id uuid,p_employment_type_id uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT p_company_id IS NOT NULL AND p_employment_type_id IS NOT NULL
+    AND hr.can_access(p_company_id,'employee.read_sensitive')
+    AND EXISTS (
+      SELECT 1 FROM hr.employment_type t
+      WHERE t.company_id=p_company_id AND t.id=p_employment_type_id
+        AND t.archived_at IS NULL
+    )
+$$;
+REVOKE ALL ON FUNCTION hr.attendance_employment_type_is_active(
+  uuid,uuid) FROM PUBLIC;
+
+-- The holiday resolver needs an employee's assignment only when the caller
+-- already has sensitive access to that employee; it must not fall back to the
+-- current catalog or bypass row scope.
+DROP POLICY employee_employment_type_assignment_read
+  ON hr.employee_employment_type_assignment;
+CREATE POLICY employee_employment_type_assignment_read
+  ON hr.employee_employment_type_assignment FOR SELECT
+  USING (
+    hr.can_access(company_id,'employee.read')
+    OR hr.can_access(company_id,'employee.manage')
+    OR hr.attendance_employee_has_access(
+      company_id,employee_id,'employee.read_sensitive')
+  );
+
 DROP POLICY attendance_holiday_rule_read
   ON hr.attendance_holiday_applicability_rule;
 CREATE POLICY attendance_holiday_rule_read
@@ -209,53 +239,49 @@ $$;
 REVOKE ALL ON FUNCTION hr.attendance_period_holiday_snapshot_guard() FROM PUBLIC;
 
 -- Branch-scoped readers must not silently miss a company-wide employment-type
--- rule through RLS and then compute a branch-only result. This helper exposes
--- only a boolean conflict signal when an inaccessible type rule matches the
--- employee's immutable as-of assignment.
-CREATE FUNCTION hr.attendance_employee_has_hidden_type_holiday_rule(
-  p_company_id uuid,p_employee_id uuid,p_holiday_id uuid,p_holiday_on date
+-- rule through RLS and then compute a branch-only result. This set-based helper
+-- exposes only a boolean signal and avoids one roundtrip per employee/holiday.
+CREATE FUNCTION hr.attendance_has_hidden_type_holiday_rule(
+  p_company_id uuid,p_employee_ids uuid[],p_from date,p_to date
 ) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
-  SELECT p_company_id IS NOT NULL AND p_employee_id IS NOT NULL
-    AND p_holiday_id IS NOT NULL AND p_holiday_on IS NOT NULL
+  SELECT p_company_id IS NOT NULL AND p_employee_ids IS NOT NULL
+    AND p_from IS NOT NULL AND p_to IS NOT NULL AND p_from<=p_to
     AND NOT hr.can_access(p_company_id,'employee.read_sensitive')
-    AND hr.attendance_employee_has_access(
-      p_company_id,p_employee_id,'employee.read_sensitive')
-    AND NOT EXISTS (
-      SELECT 1 FROM hr.attendance_holiday_applicability_rule direct_rule
-      WHERE direct_rule.company_id=p_company_id
-        AND direct_rule.holiday_id=p_holiday_id
-        AND direct_rule.employee_id=p_employee_id
-        AND direct_rule.effective_from<=p_holiday_on
-    )
-    AND (
-      EXISTS (
-        SELECT 1
-        FROM LATERAL (
-          SELECT a.employment_type_id
-          FROM hr.employee_employment_type_assignment a
-          WHERE a.company_id=p_company_id AND a.employee_id=p_employee_id
-            AND a.effective_from<=p_holiday_on
-          ORDER BY a.effective_from DESC,a.created_at DESC,a.id DESC
-          LIMIT 1
-        ) assignment
-        JOIN hr.attendance_holiday_applicability_rule r
-          ON r.company_id=p_company_id
-          AND r.holiday_id=p_holiday_id
-          AND r.employment_type_id=assignment.employment_type_id
-          AND r.effective_from<=p_holiday_on
-      )
-      OR (NOT EXISTS (
-        SELECT 1 FROM hr.employee_employment_type_assignment a
-        WHERE a.company_id=p_company_id AND a.employee_id=p_employee_id
-          AND a.effective_from<=p_holiday_on
-      ) AND EXISTS (
-        SELECT 1 FROM hr.attendance_holiday_applicability_rule r
-        WHERE r.company_id=p_company_id AND r.holiday_id=p_holiday_id
-          AND r.employment_type_id IS NOT NULL
-          AND r.effective_from<=p_holiday_on
-      ))
+    AND EXISTS (
+      SELECT 1
+      FROM unnest(p_employee_ids) scoped(employee_id)
+      JOIN hr.employee e ON e.company_id=p_company_id
+        AND e.id=scoped.employee_id
+      JOIN hr.attendance_company_holiday h ON h.company_id=p_company_id
+        AND h.holiday_on BETWEEN p_from AND p_to
+        AND (h.archived_at IS NULL OR h.holiday_on<=
+          (h.archived_at AT TIME ZONE 'Asia/Beirut')::date)
+      LEFT JOIN LATERAL (
+        SELECT a.employment_type_id
+        FROM hr.employee_employment_type_assignment a
+        WHERE a.company_id=p_company_id AND a.employee_id=e.id
+          AND a.effective_from<=h.holiday_on
+        ORDER BY a.effective_from DESC,a.created_at DESC,a.id DESC LIMIT 1
+      ) assignment ON true
+      WHERE hr.attendance_employee_has_access(
+          p_company_id,e.id,'employee.read_sensitive')
+        AND NOT EXISTS (
+          SELECT 1 FROM hr.attendance_holiday_applicability_rule direct_rule
+          WHERE direct_rule.company_id=p_company_id
+            AND direct_rule.holiday_id=h.id
+            AND direct_rule.employee_id=e.id
+            AND direct_rule.effective_from<=h.holiday_on
+        )
+        AND EXISTS (
+          SELECT 1 FROM hr.attendance_holiday_applicability_rule r
+          WHERE r.company_id=p_company_id AND r.holiday_id=h.id
+            AND r.employment_type_id IS NOT NULL
+            AND r.effective_from<=h.holiday_on
+            AND (assignment.employment_type_id IS NULL OR
+              assignment.employment_type_id=r.employment_type_id)
+        )
     )
 $$;
-REVOKE ALL ON FUNCTION hr.attendance_employee_has_hidden_type_holiday_rule(
-  uuid,uuid,uuid,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION hr.attendance_has_hidden_type_holiday_rule(
+  uuid,uuid[],date,date) FROM PUBLIC;
