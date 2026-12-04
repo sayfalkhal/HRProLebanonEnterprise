@@ -39,8 +39,9 @@ class _LeaveBalancePolicyPageState
   ];
 
   final _formKey = GlobalKey<FormState>();
-  final _configuration = TextEditingController();
   final _effectiveDateController = TextEditingController();
+  final List<_LeaveBalanceRuleDraft> _rules = [];
+  final Set<String> _eligibleStateErrors = {};
   DateTime? _effectiveFrom;
   String? _leaveType;
   String? _historyLeaveType;
@@ -65,8 +66,10 @@ class _LeaveBalancePolicyPageState
 
   @override
   void dispose() {
-    _configuration.dispose();
     _effectiveDateController.dispose();
+    for (final rule in _rules) {
+      rule.dispose();
+    }
     super.dispose();
   }
 
@@ -146,8 +149,8 @@ class _LeaveBalancePolicyPageState
     final selected = await showDatePicker(
       context: context,
       initialDate: _effectiveFrom ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: DateTime(1),
+      lastDate: DateTime(9999, 12, 31),
     );
     if (selected == null || !mounted) return;
     setState(() {
@@ -156,25 +159,30 @@ class _LeaveBalancePolicyPageState
     });
   }
 
-  Map<String, dynamic>? _parseConfiguration(String value) {
-    try {
-      final decoded = jsonDecode(value);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final token = ref.read(sessionProvider);
-    final configuration = _parseConfiguration(_configuration.text.trim());
-    if (token == null ||
-        _leaveType == null ||
-        _effectiveFrom == null ||
-        configuration == null) {
+    final missingEligibility = _rules
+        .where((rule) => rule.eligibleServiceStates.isEmpty)
+        .map((rule) => rule.ruleId)
+        .toSet();
+    if (missingEligibility.isNotEmpty) {
+      setState(() {
+        _eligibleStateErrors
+          ..clear()
+          ..addAll(missingEligibility);
+      });
       return;
     }
+    final token = ref.read(sessionProvider);
+    if (token == null ||
+        _leaveType == null ||
+        _effectiveFrom == null) {
+      return;
+    }
+    final configuration = {
+      'schema_version': 1,
+      'rules': [for (final rule in _rules) rule.toJson()],
+    };
     final effectiveFrom = _date(_effectiveFrom!);
     final configurationJson = jsonEncode(configuration);
     final samePendingRequest =
@@ -204,7 +212,14 @@ class _LeaveBalancePolicyPageState
             effectiveFrom: effectiveFrom,
             configuration: configuration,
           );
-      _configuration.clear();
+      for (final rule in _rules) {
+        rule.dispose();
+      }
+      _rules.clear();
+      _eligibleStateErrors.clear();
+      _leaveType = null;
+      _effectiveFrom = null;
+      _effectiveDateController.clear();
       _pendingLeaveType = null;
       _pendingEffectiveFrom = null;
       _pendingConfiguration = null;
@@ -224,6 +239,701 @@ class _LeaveBalancePolicyPageState
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _addRule() {
+    if (_saving) return;
+    setState(() {
+      _rules.add(_LeaveBalanceRuleDraft(ruleId: newOperationId()));
+    });
+  }
+
+  void _removeRule(_LeaveBalanceRuleDraft rule) {
+    if (_saving) return;
+    setState(() {
+      _rules.remove(rule);
+      _eligibleStateErrors.remove(rule.ruleId);
+    });
+    rule.dispose();
+  }
+
+  String _choiceLabel(BuildContext context, String value) => switch (value) {
+    'company' => _balancePolicyText(context, 'الشركة', 'Company', 'Entreprise'),
+    'employee' => _balancePolicyText(context, 'موظف', 'Employee', 'Employé'),
+    'contract' => _balancePolicyText(context, 'عقد', 'Contract', 'Contrat'),
+    'grade' => _balancePolicyText(context, 'درجة', 'Grade', 'Grade'),
+    'employment_type' => _balancePolicyText(
+      context,
+      'نوع التوظيف',
+      'Employment type',
+      'Type d’emploi',
+    ),
+    'days' => _balancePolicyText(context, 'أيام', 'Days', 'Jours'),
+    'hours' => _balancePolicyText(context, 'ساعات', 'Hours', 'Heures'),
+    'monthly' => _balancePolicyText(context, 'شهري', 'Monthly', 'Mensuel'),
+    'annual' => _balancePolicyText(context, 'سنوي', 'Annual', 'Annuel'),
+    'custom_days' => _balancePolicyText(
+      context,
+      'عدد أيام مخصص',
+      'Custom number of days',
+      'Nombre de jours personnalisé',
+    ),
+    'calendar_day' => _balancePolicyText(
+      context,
+      'أيام تقويمية',
+      'Calendar days',
+      'Jours calendaires',
+    ),
+    'scheduled_work_day' => _balancePolicyText(
+      context,
+      'أيام عمل مجدولة',
+      'Scheduled workdays',
+      'Jours ouvrés programmés',
+    ),
+    'count' => _balancePolicyText(
+      context,
+      'احتساب العطل الرسمية',
+      'Count company holidays',
+      'Compter les jours fériés de l’entreprise',
+    ),
+    'exclude_company_holidays' => _balancePolicyText(
+      context,
+      'استبعاد عطل الشركة',
+      'Exclude company holidays',
+      'Exclure les jours fériés de l’entreprise',
+    ),
+    'none' => _balancePolicyText(context, 'لا شيء', 'None', 'Aucun'),
+    'eligible_days' => _balancePolicyText(
+      context,
+      'الأيام المؤهلة',
+      'Eligible days',
+      'Jours admissibles',
+    ),
+    'down' => _balancePolicyText(context, 'لأسفل', 'Down', 'Inférieur'),
+    'half_up' => _balancePolicyText(context, 'نصف لأعلى', 'Half up', 'Demi-supérieur'),
+    'half_even' => _balancePolicyText(context, 'نصف للزوجي', 'Half even', 'Demi-pair'),
+    'up' => _balancePolicyText(context, 'لأعلى', 'Up', 'Supérieur'),
+    'all' => _balancePolicyText(context, 'الكل', 'All', 'Tout'),
+    'capped' => _balancePolicyText(context, 'بسقف', 'Capped', 'Plafonné'),
+    'calendar_year' => _balancePolicyText(
+      context,
+      'السنة التقويمية',
+      'Calendar year',
+      'Année civile',
+    ),
+    'calendar_month' => _balancePolicyText(
+      context,
+      'الشهر التقويمي',
+      'Calendar month',
+      'Mois civil',
+    ),
+    'policy_year' => _balancePolicyText(
+      context,
+      'سنة السياسة',
+      'Policy year',
+      'Année de la règle',
+    ),
+    'custom_period' => _balancePolicyText(
+      context,
+      'الفترة المخصصة',
+      'Custom period',
+      'Période personnalisée',
+    ),
+    'after_days' => _balancePolicyText(
+      context,
+      'بعد عدد أيام',
+      'After a number of days',
+      'Après un nombre de jours',
+    ),
+    'unlimited' => _balancePolicyText(
+      context,
+      'بلا حد',
+      'Unlimited',
+      'Sans limite',
+    ),
+    'maximum_balance' => _balancePolicyText(
+      context,
+      'حد أقصى للرصيد',
+      'Maximum balance',
+      'Solde maximal',
+    ),
+    'forbidden' => _balancePolicyText(
+      context,
+      'ممنوع',
+      'Forbidden',
+      'Interdit',
+    ),
+    'in_service' => _balancePolicyText(
+      context,
+      'في الخدمة',
+      'In service',
+      'En service',
+    ),
+    'terminated' => _balancePolicyText(
+      context,
+      'منتهية خدمته',
+      'Terminated',
+      'Sorti',
+    ),
+    _ => value,
+  };
+
+  Widget _enumField(
+    BuildContext context, {
+    required String key,
+    required String label,
+    required String? value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+  }) => DropdownButtonFormField<String>(
+    key: ValueKey(key),
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final option in options)
+        DropdownMenuItem(
+          value: option,
+          child: Text(_choiceLabel(context, option)),
+        ),
+    ],
+    onChanged: _saving ? null : onChanged,
+    validator: (selected) => selected == null
+        ? _balancePolicyText(
+            context,
+            'اختر قيمة صريحة.',
+            'Select an explicit value.',
+            'Sélectionnez une valeur explicite.',
+          )
+        : null,
+  );
+
+  Widget _ruleTextField(
+    BuildContext context, {
+    required String key,
+    required String label,
+    required TextEditingController controller,
+    required String? Function(String?) validator,
+    TextInputType? keyboardType,
+    int? maxLength,
+    String? helperText,
+  }) => TextFormField(
+    key: ValueKey(key),
+    controller: controller,
+    enabled: !_saving,
+    keyboardType: keyboardType,
+    maxLength: maxLength,
+    decoration: InputDecoration(labelText: label, helperText: helperText),
+    validator: validator,
+  );
+
+  String? _uuidValidation(BuildContext context, String? value) =>
+      RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+          ).hasMatch(value?.trim() ?? '')
+          ? null
+          : _balancePolicyText(
+              context,
+              'أدخل UUID صالحاً.',
+              'Enter a valid UUID.',
+              'Saisissez un UUID valide.',
+            );
+
+  String? _decimalValidation(BuildContext context, String? value) =>
+      RegExp(r'^(0|[1-9][0-9]*)(\.[0-9]{1,6})?$').hasMatch(value?.trim() ?? '')
+          ? null
+          : _balancePolicyText(
+              context,
+              'أدخل عدداً عشرياً غير سالب حتى 6 منازل، دون صيغة أسية.',
+              'Enter a non-negative decimal with up to 6 fractional places, without exponent notation.',
+              'Saisissez un décimal non négatif avec au plus 6 décimales, sans notation exponentielle.',
+            );
+
+  String? _integerValidation(
+    BuildContext context,
+    String? value, {
+    required int minimum,
+    required int maximum,
+  }) {
+    final parsed = int.tryParse(value?.trim() ?? '');
+    return parsed != null && parsed >= minimum && parsed <= maximum
+        ? null
+        : _balancePolicyText(
+            context,
+            'أدخل عدداً صحيحاً بين $minimum و$maximum.',
+            'Enter an integer from $minimum to $maximum.',
+            'Saisissez un entier entre $minimum et $maximum.',
+          );
+  }
+
+  Widget _ruleEditor(BuildContext context, _LeaveBalanceRuleDraft rule) {
+    final ruleNumber = _rules.indexOf(rule) + 1;
+    final selectorKind = rule.selectorKind;
+    final cadenceKind = rule.cadenceKind;
+    final carryoverMode = rule.carryoverMode;
+    final carryoverNeedsAnchor =
+        carryoverMode == 'none' || carryoverMode == 'capped';
+    final expiryMode = rule.expiryMode;
+    final balanceCapMode = rule.balanceCapMode;
+    final negativeBalanceMode = rule.negativeBalanceMode;
+    final scheduled = rule.basisKind == 'scheduled_work_day';
+    final gap = const SizedBox(height: 10);
+    final amountKeyboard = const TextInputType.numberWithOptions(decimal: true);
+    return Card(
+      key: ValueKey('leave-balance-rule-${rule.ruleId}'),
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _balancePolicyText(
+                      context,
+                      'قاعدة $ruleNumber',
+                      'Rule $ruleNumber',
+                      'Règle $ruleNumber',
+                    ),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('leave-balance-rule-remove-${rule.ruleId}'),
+                  tooltip: _balancePolicyText(
+                    context,
+                    'إزالة القاعدة',
+                    'Remove rule',
+                    'Supprimer la règle',
+                  ),
+                  onPressed: _saving ? null : () => _removeRule(rule),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+            _ruleTextField(
+              context,
+              key: 'leave-balance-rule-priority-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'الأولوية *',
+                'Priority *',
+                'Priorité *',
+              ),
+              controller: rule.priorityController,
+              keyboardType: TextInputType.number,
+              validator: (value) => _integerValidation(
+                context,
+                value,
+                minimum: 0,
+                maximum: 2147483647,
+              ),
+            ),
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-selector-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'نطاق الأهلية *',
+                'Eligibility selector *',
+                'Sélecteur d’admissibilité *',
+              ),
+              value: selectorKind,
+              options: const [
+                'company',
+                'employee',
+                'contract',
+                'grade',
+                'employment_type',
+              ],
+              onChanged: (value) => setState(() {
+                rule.selectorKind = value;
+                rule.selectorIdController.clear();
+              }),
+            ),
+            if (selectorKind != null && selectorKind != 'company') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-selector-id-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'معرّف الهدف UUID *',
+                  'Target UUID *',
+                  'UUID de la cible *',
+                ),
+                controller: rule.selectorIdController,
+                maxLength: 36,
+                helperText: _balancePolicyText(
+                  context,
+                  'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
+                  'The ID must belong to this company.',
+                  'L’identifiant doit appartenir à cette entreprise.',
+                ),
+                validator: (value) => _uuidValidation(context, value),
+              ),
+            ],
+            gap,
+            _ruleTextField(
+              context,
+              key: 'leave-balance-rule-amount-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'مقدار الاستحقاق لكل فترة *',
+                'Accrual amount per period *',
+                'Montant acquis par période *',
+              ),
+              controller: rule.amountController,
+              keyboardType: amountKeyboard,
+              maxLength: 32,
+              validator: (value) => _decimalValidation(context, value),
+            ),
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-unit-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'وحدة الرصيد *',
+                'Balance unit *',
+                'Unité du solde *',
+              ),
+              value: rule.unit,
+              options: const ['days', 'hours'],
+              onChanged: (value) => setState(() => rule.unit = value),
+            ),
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-cadence-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'تردد الاستحقاق *',
+                'Accrual cadence *',
+                'Périodicité d’acquisition *',
+              ),
+              value: cadenceKind,
+              options: const ['monthly', 'annual', 'custom_days'],
+              onChanged: (value) => setState(() {
+                rule.cadenceKind = value;
+                if (value != 'custom_days') {
+                  rule.customDaysController.clear();
+                }
+              }),
+            ),
+            if (cadenceKind == 'custom_days') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-custom-days-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'عدد أيام الفترة (1–3660) *',
+                  'Period days (1–3660) *',
+                  'Jours de période (1–3660) *',
+                ),
+                controller: rule.customDaysController,
+                keyboardType: TextInputType.number,
+                validator: (value) => _integerValidation(
+                  context,
+                  value,
+                  minimum: 1,
+                  maximum: 3660,
+                ),
+              ),
+            ],
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-basis-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'أساس الأيام *',
+                'Day-count basis *',
+                'Base de décompte des jours *',
+              ),
+              value: rule.basisKind,
+              options: const ['calendar_day', 'scheduled_work_day'],
+              onChanged: (value) => setState(() {
+                rule.basisKind = value;
+                if (value != 'scheduled_work_day') {
+                  rule.holidayTreatment = null;
+                }
+              }),
+            ),
+            if (scheduled) ...[
+              gap,
+              _enumField(
+                context,
+                key: 'leave-balance-rule-holiday-treatment-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'معالجة عطل الشركة *',
+                  'Company holiday treatment *',
+                  'Traitement des jours fériés *',
+                ),
+                value: rule.holidayTreatment,
+                options: const ['count', 'exclude_company_holidays'],
+                onChanged: (value) =>
+                    setState(() => rule.holidayTreatment = value),
+              ),
+            ],
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-proration-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'التناسب *',
+                'Proration *',
+                'Proratisation *',
+              ),
+              value: rule.proration,
+              options: const ['none', 'eligible_days'],
+              onChanged: (value) => setState(() => rule.proration = value),
+            ),
+            gap,
+            Text(
+              _balancePolicyText(
+                context,
+                'حالات الخدمة المؤهلة *',
+                'Eligible service states *',
+                'États de service admissibles *',
+              ),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            for (final state in const ['in_service', 'terminated'])
+              CheckboxListTile(
+                key: ValueKey('leave-balance-rule-state-${rule.ruleId}-$state'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: rule.eligibleServiceStates.contains(state),
+                title: Text(_choiceLabel(context, state)),
+                onChanged: _saving
+                    ? null
+                    : (checked) => setState(() {
+                        if (checked == true) {
+                          rule.eligibleServiceStates.add(state);
+                        } else {
+                          rule.eligibleServiceStates.remove(state);
+                        }
+                        _eligibleStateErrors.remove(rule.ruleId);
+                      }),
+              ),
+            if (_eligibleStateErrors.contains(rule.ruleId))
+              Text(
+                _balancePolicyText(
+                  context,
+                  'اختر حالة خدمة واحدة على الأقل.',
+                  'Select at least one service state.',
+                  'Sélectionnez au moins un état de service.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-rounding-mode-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'طريقة التقريب *',
+                'Rounding mode *',
+                'Mode d’arrondi *',
+              ),
+              value: rule.roundingMode,
+              options: const ['down', 'half_up', 'half_even', 'up'],
+              onChanged: (value) => setState(() => rule.roundingMode = value),
+            ),
+            gap,
+            _ruleTextField(
+              context,
+              key: 'leave-balance-rule-rounding-scale-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'مقياس التقريب (0–6) *',
+                'Rounding scale (0–6) *',
+                'Échelle d’arrondi (0–6) *',
+              ),
+              controller: rule.roundingScaleController,
+              keyboardType: TextInputType.number,
+              validator: (value) => _integerValidation(
+                context,
+                value,
+                minimum: 0,
+                maximum: 6,
+              ),
+            ),
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-carryover-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'ترحيل الرصيد *',
+                'Carryover *',
+                'Report du solde *',
+              ),
+              value: carryoverMode,
+              options: const ['all', 'none', 'capped'],
+              onChanged: (value) => setState(() {
+                rule.carryoverMode = value;
+                if (value != 'capped') rule.carryoverMaximumController.clear();
+                if (!carryoverNeedsAnchor || value == 'all') {
+                  rule.carryoverResetAnchor = null;
+                }
+              }),
+            ),
+            if (carryoverNeedsAnchor) ...[
+              gap,
+              _enumField(
+                context,
+                key: 'leave-balance-rule-carryover-reset-anchor-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'موعد إعادة ضبط الترحيل *',
+                  'Carryover reset anchor *',
+                  'Référence de réinitialisation du report *',
+                ),
+                value: rule.carryoverResetAnchor,
+                options: const [
+                  'calendar_year',
+                  'calendar_month',
+                  'policy_year',
+                  'custom_period',
+                ],
+                onChanged: (value) =>
+                    setState(() => rule.carryoverResetAnchor = value),
+              ),
+            ],
+            if (carryoverMode == 'capped') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-carryover-maximum-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'الحد الأعلى للترحيل *',
+                  'Carryover maximum *',
+                  'Maximum de report *',
+                ),
+                controller: rule.carryoverMaximumController,
+                keyboardType: amountKeyboard,
+                validator: (value) => _decimalValidation(context, value),
+              ),
+            ],
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-expiry-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'انتهاء الصلاحية *',
+                'Expiry *',
+                'Expiration *',
+              ),
+              value: expiryMode,
+              options: const ['none', 'after_days'],
+              onChanged: (value) => setState(() {
+                rule.expiryMode = value;
+                if (value != 'after_days') rule.expiryDaysController.clear();
+              }),
+            ),
+            if (expiryMode == 'after_days') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-expiry-days-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'أيام حتى الانتهاء (1–36500) *',
+                  'Days until expiry (1–36500) *',
+                  'Jours avant expiration (1–36500) *',
+                ),
+                controller: rule.expiryDaysController,
+                keyboardType: TextInputType.number,
+                validator: (value) => _integerValidation(
+                  context,
+                  value,
+                  minimum: 1,
+                  maximum: 36500,
+                ),
+              ),
+            ],
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-balance-cap-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'سقف الرصيد *',
+                'Balance cap *',
+                'Plafond du solde *',
+              ),
+              value: balanceCapMode,
+              options: const ['unlimited', 'maximum_balance'],
+              onChanged: (value) => setState(() {
+                rule.balanceCapMode = value;
+                if (value != 'maximum_balance') {
+                  rule.balanceMaximumController.clear();
+                }
+              }),
+            ),
+            if (balanceCapMode == 'maximum_balance') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-balance-maximum-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'الحد الأقصى للرصيد *',
+                  'Maximum balance *',
+                  'Solde maximal *',
+                ),
+                controller: rule.balanceMaximumController,
+                keyboardType: amountKeyboard,
+                validator: (value) => _decimalValidation(context, value),
+              ),
+            ],
+            gap,
+            _enumField(
+              context,
+              key: 'leave-balance-rule-negative-balance-${rule.ruleId}',
+              label: _balancePolicyText(
+                context,
+                'الرصيد السالب *',
+                'Negative balance *',
+                'Solde négatif *',
+              ),
+              value: negativeBalanceMode,
+              options: const ['forbidden', 'capped'],
+              onChanged: (value) => setState(() {
+                rule.negativeBalanceMode = value;
+                if (value != 'capped') rule.negativeMaximumDebtController.clear();
+              }),
+            ),
+            if (negativeBalanceMode == 'capped') ...[
+              gap,
+              _ruleTextField(
+                context,
+                key: 'leave-balance-rule-negative-maximum-${rule.ruleId}',
+                label: _balancePolicyText(
+                  context,
+                  'الحد الأقصى للدين *',
+                  'Maximum negative debt *',
+                  'Dette négative maximale *',
+                ),
+                controller: rule.negativeMaximumDebtController,
+                keyboardType: amountKeyboard,
+                validator: (value) => _decimalValidation(context, value),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -273,9 +983,9 @@ class _LeaveBalancePolicyPageState
           Text(
             _balancePolicyText(
               context,
-              'تُحفظ كل نسخة بتاريخ ونوع إجازة. الإعدادات محفوظة كما أدخلها المسؤول ولا تحتسب أرصدة أو استحقاقات.',
-              'Each version is stored by leave type and effective date. Configuration is kept as entered and does not calculate balances or entitlements.',
-              'Chaque version est enregistrée par type de congé et date d’effet. La configuration est conservée telle quelle et ne calcule aucun solde ni droit.',
+              'تُحفظ كل نسخة بتاريخ ونوع إجازة. لا تُملأ قيم الاستحقاق أو الإعدادات تلقائياً؛ القواعد غير المطابقة أو المتعارضة لا تنتج رصيداً.',
+              'Each version is stored by leave type and effective date. Accrual values are never prefilled; unmatched or conflicting rules produce no balance.',
+              'Chaque version est enregistrée par type de congé et date d’effet. Les valeurs ne sont jamais préremplies ; les règles absentes ou conflictuelles ne produisent aucun solde.',
             ),
           ),
           if (_error != null) ...[
@@ -359,37 +1069,55 @@ class _LeaveBalancePolicyPageState
                           : null,
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      key: const ValueKey(
-                        'leave-balance-policy-configuration',
-                      ),
-                      controller: _configuration,
-                      minLines: 4,
-                      maxLines: 10,
-                      decoration: InputDecoration(
-                        labelText: _balancePolicyText(
-                          context,
-                          'إعداد السياسة بصيغة JSON',
-                          'Policy configuration JSON',
-                          'Configuration JSON de la règle',
-                        ),
-                        helperText: _balancePolicyText(
-                          context,
-                          'أدخل كائناً JSON. لا تُفسّر هذه الشاشة حقوله.',
-                          'Enter a JSON object. This screen does not interpret its fields.',
-                          'Saisissez un objet JSON. Cet écran n’interprète pas ses champs.',
-                        ),
-                      ),
-                      validator: (value) =>
-                          _parseConfiguration(value?.trim() ?? '') == null
-                          ? _balancePolicyText(
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _balancePolicyText(
                               context,
-                              'أدخل كائناً JSON صالحاً.',
-                              'Enter a valid JSON object.',
-                              'Saisissez un objet JSON valide.',
-                            )
-                          : null,
+                              'قواعد الأهلية والاستحقاق',
+                              'Eligibility and accrual rules',
+                              'Règles d’admissibilité et d’acquisition',
+                            ),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('leave-balance-policy-add-rule'),
+                          onPressed: _saving ? null : _addRule,
+                          icon: const Icon(Icons.add),
+                          label: Text(
+                            _balancePolicyText(
+                              context,
+                              'إضافة قاعدة',
+                              'Add rule',
+                              'Ajouter une règle',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    Text(
+                      _balancePolicyText(
+                        context,
+                        'كل قاعدة تتطلب اختيارات صريحة. يجب أن تكون الأولوية واضحة؛ تعارض القواعد الأعلى أولوية لا ينتج رصيداً.',
+                        'Every rule requires explicit choices. Set priorities clearly; conflicting top-priority rules produce no balance.',
+                        'Chaque règle exige des choix explicites. Définissez les priorités ; les conflits au niveau supérieur ne produisent aucun solde.',
+                      ),
+                    ),
+                    if (_rules.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          _balancePolicyText(
+                            context,
+                            'لا توجد قواعد. حفظ قائمة فارغة لا ينشئ استحقاقاً.',
+                            'No rules. Saving an empty list creates no accrual.',
+                            'Aucune règle. Une liste vide ne crée aucune acquisition.',
+                          ),
+                        ),
+                      ),
+                    for (final rule in _rules) _ruleEditor(context, rule),
                     const SizedBox(height: 16),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
@@ -512,5 +1240,119 @@ class _LeaveBalancePolicyPageState
         ],
       ),
     );
+  }
+}
+
+final class _LeaveBalanceRuleDraft {
+  _LeaveBalanceRuleDraft({required this.ruleId});
+
+  final String ruleId;
+  final priorityController = TextEditingController();
+  final selectorIdController = TextEditingController();
+  final amountController = TextEditingController();
+  final customDaysController = TextEditingController();
+  final roundingScaleController = TextEditingController();
+  final carryoverMaximumController = TextEditingController();
+  final expiryDaysController = TextEditingController();
+  final balanceMaximumController = TextEditingController();
+  final negativeMaximumDebtController = TextEditingController();
+  final Set<String> eligibleServiceStates = {};
+
+  String? selectorKind;
+  String? unit;
+  String? cadenceKind;
+  String? basisKind;
+  String? holidayTreatment;
+  String? proration;
+  String? roundingMode;
+  String? carryoverMode;
+  String? carryoverResetAnchor;
+  String? expiryMode;
+  String? balanceCapMode;
+  String? negativeBalanceMode;
+
+  Map<String, dynamic> toJson() {
+    final selector = <String, dynamic>{'kind': selectorKind!};
+    if (selectorKind != 'company') {
+      selector['id'] = selectorIdController.text.trim();
+    }
+    final cadence = <String, dynamic>{'kind': cadenceKind!};
+    if (cadenceKind == 'custom_days') {
+      cadence['days'] = int.parse(customDaysController.text.trim());
+    }
+    final Object basis = basisKind == 'calendar_day'
+        ? 'calendar_day'
+        : {
+            'kind': 'scheduled_work_day',
+            'holiday_treatment': holidayTreatment!,
+          };
+    final Map<String, dynamic> carryover = switch (carryoverMode!) {
+      'all' => {'mode': 'all'},
+      'none' => {
+        'mode': 'none',
+        'reset_anchor': carryoverResetAnchor!,
+      },
+      _ => {
+        'mode': 'capped',
+        'maximum_units': carryoverMaximumController.text.trim(),
+        'reset_anchor': carryoverResetAnchor!,
+      },
+    };
+    final Map<String, dynamic> expiry = switch (expiryMode!) {
+      'none' => {'mode': 'none'},
+      _ => {
+        'mode': 'after_days',
+        'days': int.parse(expiryDaysController.text.trim()),
+      },
+    };
+    final Map<String, dynamic> balanceCap = switch (balanceCapMode!) {
+      'unlimited' => {'mode': 'unlimited'},
+      _ => {
+        'mode': 'maximum_balance',
+        'maximum_units': balanceMaximumController.text.trim(),
+      },
+    };
+    final Map<String, dynamic> negativeBalance =
+        switch (negativeBalanceMode!) {
+          'forbidden' => {'mode': 'forbidden'},
+          _ => {
+            'mode': 'capped',
+            'maximum_debt': negativeMaximumDebtController.text.trim(),
+          },
+        };
+    return {
+      'rule_id': ruleId,
+      'priority': int.parse(priorityController.text.trim()),
+      'selector': selector,
+      'amount_per_period': amountController.text.trim(),
+      'unit': unit!,
+      'cadence': cadence,
+      'basis': basis,
+      'proration': proration!,
+      'eligible_service_states': [
+        for (final state in const ['in_service', 'terminated'])
+          if (eligibleServiceStates.contains(state)) state,
+      ],
+      'rounding': {
+        'mode': roundingMode!,
+        'scale': int.parse(roundingScaleController.text.trim()),
+      },
+      'carryover': carryover,
+      'expiry': expiry,
+      'balance_cap': balanceCap,
+      'negative_balance': negativeBalance,
+    };
+  }
+
+  void dispose() {
+    priorityController.dispose();
+    selectorIdController.dispose();
+    amountController.dispose();
+    customDaysController.dispose();
+    roundingScaleController.dispose();
+    carryoverMaximumController.dispose();
+    expiryDaysController.dispose();
+    balanceMaximumController.dispose();
+    negativeMaximumDebtController.dispose();
   }
 }
