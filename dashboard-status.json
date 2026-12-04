@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:13:00Z",
+  "updatedAt": "2026-12-04T09:53:22Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -325,19 +325,19 @@
       "id": "F42",
       "name": "مطالبات المصاريف",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F43",
       "name": "السفر",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F44",
       "name": "الأهداف وKPI",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F45",
@@ -349,13 +349,13 @@
       "id": "F46",
       "name": "التدريب",
       "baseline": "P",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F47",
       "name": "سيارات الشركة",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F48",
@@ -1507,11 +1507,11 @@
     },
     {
       "id": "P3-F28-OWNER-POLICY",
-      "status": "blocked",
-      "name": "No accrual/carryover/limits/settlement contract exists; awaiting owner decision #171",
+      "status": "done",
+      "name": "Owner approved the configurable accrual policy and immutable ledger in #171; legal values still require sourced owner review under #203/#216.",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W2-F29-DESKTOP-INVENTORY",
@@ -1843,11 +1843,11 @@
     },
     {
       "id": "P3-F42-CLAIMS-SCOPE",
-      "status": "blocked",
-      "name": "Claim lifecycle, roles, receipt policy, payments and export contract await owner decision",
+      "status": "done",
+      "name": "Owner approved the claims workflow, permissions, independent payment ledger, receipt controls and accounting export in #220.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W1-F43-BACKEND-INVENTORY",
@@ -1875,11 +1875,11 @@
     },
     {
       "id": "P3-F43-TRAVEL-SCOPE",
-      "status": "blocked",
-      "name": "Travel request, approval, costs, payments and F42 linkage scope await owner decision",
+      "status": "done",
+      "name": "Owner approved staged travel requests, approvals, actual-cost claims and advances linked to #220 in #224.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W1-F44-BACKEND-INVENTORY",
@@ -1907,11 +1907,11 @@
     },
     {
       "id": "P3-F44-GOAL-KPI-CONTRACT",
-      "status": "blocked",
-      "name": "Goal hierarchy, measures, targets, weights, result/review roles and reporting await owner decision",
+      "status": "done",
+      "name": "Owner approved scoped measurable goals/KPIs, review/history, privacy and explicit formula safeguards in #228.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W1-F45-BACKEND-INVENTORY",
@@ -1955,11 +1955,11 @@
     },
     {
       "id": "P3-F46-TRAINING-SCOPE",
-      "status": "blocked",
-      "name": "Catalog/session/enrollment/attendance/result/follow-up scope awaits owner decision",
+      "status": "done",
+      "name": "Owner approved catalog, sessions, attendance, outcomes, follow-up, privacy and #220 expense linkage in #236.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W2-F47-DESKTOP-INVENTORY",
@@ -1979,11 +1979,11 @@
     },
     {
       "id": "P3-F47-FLEET-SCOPE",
-      "status": "blocked",
-      "name": "Vehicle fields, company/branch scope, assignment, maintenance, expenses and permissions await owner decision",
+      "status": "done",
+      "name": "Owner approved company fleet, assignments, maintenance, costs, privacy and #220 linkage in #238.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/238",
-      "updatedAt": "2026-12-03T10:50:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "P3-W2-F48-DESKTOP-INVENTORY",
@@ -2599,11 +2599,11 @@
     },
     {
       "id": "B009-F28-CALCULATION-BLOCKER",
-      "name": "Balance accrual, carryover, limits, settlement and consuming paths remain blocked pending owner policy contract #171; storage foundation continues independently.",
-      "status": "blocked",
+      "name": "Superseded: #171 explicitly approves the configurable accrual/ledger engine. Do not use the previous “awaiting #171” blocker.",
+      "status": "done",
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T10:11:00Z"
+      "updatedAt": "2026-12-04T09:53:22Z"
     },
     {
       "id": "B009-F26-RULE-TESTS",
@@ -2612,12 +2612,67 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
       "updatedAt": "2026-12-04T10:13:00Z"
+    },
+    {
+      "id": "B009-F28-ENGINE-LEDGER",
+      "status": "in_progress",
+      "name": "Implement configurable accrual policy evaluation and immutable balance ledger from #171; no legal defaults.",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/325",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F28-UI-LEDGER",
+      "status": "in_progress",
+      "name": "Inventory and design policy-version and ledger UI/API integration with approved F28/F29 contracts.",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/326",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F28-REGRESSION-SOURCES",
+      "status": "in_progress",
+      "name": "Expand F28/F29 test sources for policy precedence, accrual/ledger invariants and idempotent balance consumption; NOT RUN.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F42-CLAIMS-FOUNDATION",
+      "status": "in_progress",
+      "name": "Start claims data/API decomposition from approved #220, including append-only lifecycle/payment and receipt access controls.",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F43-TRAVEL-CONTRACT",
+      "status": "in_progress",
+      "name": "Decompose staged travel request/cost/advance contracts and explicit #220 claim linkage from #224.",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F44-GOALS-KPI-IMPLEMENTATION",
+      "status": "in_progress",
+      "name": "Decompose safe versioned goal/measurement/result and review model from #228; formula engine remains constrained to approved safe rules.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
+      "updatedAt": "2026-12-04T09:53:22Z"
+    },
+    {
+      "id": "B009-F46-F47-IMPLEMENTATION-PLAN",
+      "status": "in_progress",
+      "name": "Decompose training sessions/outcomes (#236) and fleet assignment/maintenance (#238), preserving existing records and #220 expense deduplication.",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
+      "updatedAt": "2026-12-04T09:53:22Z"
     }
   ],
   "blockers": [
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected.",
-    "F28 accrual, carryover, balance limits, and settlement have no approved data/policy contract; awaiting owner decision #171. F28-dependent balance-consuming paths are blocked; independent F29 inventory continues.",
     "F31 overtime policy defaults, payroll pay-basis/formula, self-approval/branch scope and revalidation of changed attendance potential await owner decision #179; existing explicitly configured flows continue.",
     "F29 employee self-service identity, requester/reviewer separation, withdrawal/cancellation, and closed-period effects await owner decision #181; leave balance enforcement separately awaits #171. Existing manager-entered workflow remains unchanged pending decision.",
     "F32 additional recurring component/catalog scope beyond current effective-dated compensation, run imports, and policy routes awaits owner decision #186; existing models continue.",
@@ -2631,18 +2686,19 @@
     "F39 owner decision #209 is applied; self-approval guard #302 and regression source #304 are merged (NOT RUN). Settlement proof awaits owner response #300; no installment settlement or partial-payment allocation is assumed. Reversal coordination remains #195/#212.",
     "F40 correction of partially or fully paid payroll runs, settlement deltas/refunds and export reconciliation await owner decision #212; current locked-unpaid correction path remains separate.",
     "F41 end-of-service calculation/settlement requires owner-approved legal source, eligibility, service history, wage basis and settlement scope (#216); F38 scope #207 is approved; loan proof #300 and post-payment correction #212 remain.",
-    "F42 has no claims API/model; approved requester/reviewer scope, receipt privacy/retention, amounts/currency, transitions, payment/payroll linkage and accounting export await owner decision #220. Independent F43 work continues.",
-    "F43 has no travel model; request/reviewer scope, trip data, costs, currency, advances, settlement and accounting linkage await owner decision #224 (F42 dependency #220).",
-    "F44 has no structured goals/KPI model. Goal scope, assignment, measurable results, target/weight calculation, privacy/review roles and reporting await owner decision #228; existing narrative performance review remains separate.",
     "F45 plan requires review cycles/self-evaluation/reviewer/feedback, but only a narrative/rating record exists; owner decision #232 is needed for scope, reviewer roles, score meaning and visibility.",
-    "F46 catalog/shared sessions/attendance/outcomes/follow-up exceed current individual training records; await scope decision #236.",
-    "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred.",
     "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct.",
     "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
     "F50 owner scope #248 is approved for authenticated in-app notifications only; recipient derivation and self-service depend on F49 identity binding #246. No external push/email provider or store release is approved.",
     "L06 PDF field-level text assertions are blocked only on an acceptable test extractor/seam: pdf_graphics conflicts with the existing archive constraint; alternatives raise licensing, platform or SDK issues. Owner choice requested in #283. Other L06 work continues.",
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap.",
-    "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
+    "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue.",
+    "F28: owner approved the configurable engine and ledger in #171; production legal values and F41 settlement activation still require official sources and independent owner review under #203/#216.",
+    "F42: scope approved in #220; implementation is starting. Currency/FX, caps, and payroll linkage must remain configurable/explicit, with no defaults and no duplicate settlement; F43 depends on its claim/payment contract.",
+    "F43: scope approved in #224; implement staged travel request first, then costs/advances integrated with F42/#220. No default per diem, FX, or eligibility rules.",
+    "F44: scope approved in #228; implementation may proceed with versioned measures/results and auditable manual input. No mixed-unit aggregation or unapproved formula/compensation effects.",
+    "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed.",
+    "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220."
   ],
   "events": [
     {
@@ -2920,6 +2976,11 @@
     {
       "at": "2026-12-02T21:24:27Z",
       "message": "أضاف W1 إلى عقد slice 2 خصائص الفروع `can_manage_employees`, `can_read_sensitive`, و`can_create_employee` مع بقاء branch-config وcompany flags عامة. أُعيد تكليف W2 بتحديث PR #44 لتمكين إنشاء موظف ضمن الفرع المصرح به وإبقاء النقل/status/archive حسب صلاحيات الصف."
+    },
+    {
+      "date": "2026-12-04T09:53:22Z",
+      "title": "Owner approvals applied: F42–F44 and F46–F47",
+      "body": "Updated dashboard: owner decisions #220, #224, #228, #236 and #238 were approved on 2026-12-03. These features are IN PROGRESS; stale “awaiting decision” blockers were removed and replaced with the remaining implementation boundaries/dependencies. Corrected F28: #171 is approved; engine/ledger implementation is in progress, with only production legal values and F41 activation awaiting sourced review. All 66 scope items retained. Tests/build/analyze/format/check/setup remain NOT RUN pending the owner gate."
     }
   ]
 }
