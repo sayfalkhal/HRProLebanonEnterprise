@@ -2408,9 +2408,10 @@ final class PayrollRuns {
         from: _dateText(starts),
         to: _dateText(ends),
       );
-      final scheduleHolidays = await readScheduleHolidays(
+      final scheduleHolidaysByEmployee = await readScheduleHolidaysByEmployee(
         tx,
         company: company,
+        employees: calculatedEmployeeIds,
         from: _dateText(starts),
         to: _dateText(ends),
       );
@@ -2432,6 +2433,8 @@ final class PayrollRuns {
       final totals = <String, Map<String, BigInt>>{};
       for (final employeeRow in employees) {
         final employee = employeeRow[0] as String;
+        final scheduleHolidays = scheduleHolidaysByEmployee[employee] ??
+            <String, Map<String, dynamic>>{};
         if (!attendanceByEmployee.containsKey(employee)) {
           await _insertIssue(
             tx,

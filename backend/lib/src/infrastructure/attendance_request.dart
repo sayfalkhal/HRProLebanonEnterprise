@@ -83,8 +83,26 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'holidays' &&
           request.method == 'GET') {
+        final branchValue = request.uri.queryParameters['branch_id'];
+        final employeeValue = request.uri.queryParameters['employee_id'];
+        final employmentTypeValue =
+            request.uri.queryParameters['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length >
+            1) {
+          throw const FormatException('Choose one holiday scope');
+        }
         jsonReply(request.response, 200, {
-          'holidays': await attendance.holidays(actor: actor, company: company),
+          'holidays': await attendance.holidays(
+            actor: actor,
+            company: company,
+            branch: branchValue == null ? null : _uuid(branchValue),
+            employee: employeeValue == null ? null : _uuid(employeeValue),
+            employmentType: employmentTypeValue == null
+                ? null
+                : _uuid(employmentTypeValue),
+          ),
         });
         return true;
       }
@@ -193,6 +211,42 @@ final class AttendanceRequest {
           reason: _text(body['reason'], 500, required: true),
         );
         jsonReply(request.response, 201, {'review': result});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'holidays' &&
+          segments[2] == 'applicability-rules' &&
+          request.method == 'POST') {
+        final body = await _body(request);
+        final branchValue = body['branch_id'];
+        final employeeValue = body['employee_id'];
+        final employmentTypeValue = body['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length !=
+            1) {
+          throw const FormatException('Choose one holiday rule target');
+        }
+        final applicability = body['applicability'];
+        if (applicability is! String ||
+            !{'applicable', 'not_applicable'}.contains(applicability)) {
+          throw const FormatException('Invalid holiday applicability');
+        }
+        final result = await attendance.createHolidayApplicabilityRule(
+          actor: actor,
+          company: company,
+          holiday: _uuid(segments[1]),
+          branch: branchValue == null ? null : _uuid(branchValue),
+          employee: employeeValue == null ? null : _uuid(employeeValue),
+          employmentType: employmentTypeValue == null
+              ? null
+              : _uuid(employmentTypeValue),
+          operation: operationId(request),
+          effectiveFrom: _date(body['effective_from'], 'effective_from'),
+          applicability: applicability,
+          reason: _text(body['reason'], 500, required: true),
+        );
+        jsonReply(request.response, 201, {'rule': result});
         return true;
       }
       if (segments.length == 2 &&
@@ -888,6 +942,8 @@ final class AttendanceRequest {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'attendance_conflict'});
+    } on AttendanceResourceNotFound {
+      jsonReply(request.response, 404, {'error': 'not_found'});
     } on AttendanceReportTooLarge {
       jsonReply(request.response, 413, {
         'error': 'attendance_report_too_large',

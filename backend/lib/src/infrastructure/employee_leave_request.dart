@@ -21,6 +21,10 @@ final class EmployeeLeaveRequest {
     '/v1/companies/($directoryUuid)/leaves/pay-policies\$',
     caseSensitive: false,
   );
+  static final _leaveBalancePolicyRoute = RegExp(
+    '/v1/companies/($directoryUuid)/leaves/balance-policies\$',
+    caseSensitive: false,
+  );
   static final _companyRoute = RegExp(
     '/v1/companies/($directoryUuid)/leaves\$',
     caseSensitive: false,
@@ -35,12 +39,17 @@ final class EmployeeLeaveRequest {
   Future<bool> handle(HttpRequest request) async {
     final calendarMatch = _companyCalendarRoute.matchAsPrefix(request.uri.path);
     final payPolicyMatch = _leavePayPolicyRoute.matchAsPrefix(request.uri.path);
+    final balancePolicyMatch = _leaveBalancePolicyRoute.matchAsPrefix(
+      request.uri.path,
+    );
     final companyMatch = _companyRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
     if ((calendarMatch == null ||
             calendarMatch.end != request.uri.path.length) &&
         (payPolicyMatch == null ||
             payPolicyMatch.end != request.uri.path.length) &&
+        (balancePolicyMatch == null ||
+            balancePolicyMatch.end != request.uri.path.length) &&
         (companyMatch == null || companyMatch.end != request.uri.path.length) &&
         (match == null || match.end != request.uri.path.length)) {
       return false;
@@ -50,9 +59,76 @@ final class EmployeeLeaveRequest {
     final company =
         (calendarMatch?.group(1) ??
                 payPolicyMatch?.group(1) ??
+                balancePolicyMatch?.group(1) ??
                 companyMatch?.group(1) ??
                 match!.group(1)!)
             .toLowerCase();
+    if (balancePolicyMatch != null) {
+      final token = bearerToken(request);
+      final actor = token == null ? null : await store.sessionUser(token);
+      if (actor == null) {
+        jsonReply(request.response, 401, {'error': 'unauthorized'});
+        return true;
+      }
+      try {
+        if (request.method == 'GET') {
+          final leaveType = request.uri.queryParameters['leave_type'];
+          if (leaveType != null && !_types.contains(leaveType)) {
+            throw const FormatException('Invalid leave type');
+          }
+          jsonReply(request.response, 200, {
+            'policies': await leaves.leaveBalancePolicies(
+              actor: actor,
+              company: company,
+              leaveType: leaveType,
+            ),
+          });
+          return true;
+        }
+        if (request.method == 'POST') {
+          final body = await _body(request);
+          final leaveType = body['leave_type'];
+          final configuration = body['configuration'];
+          if (leaveType is! String ||
+              !_types.contains(leaveType) ||
+              configuration is! Map<String, dynamic>) {
+            throw const FormatException('Invalid leave balance policy');
+          }
+          final policy = await leaves.createLeaveBalancePolicy(
+            actor: actor,
+            company: company,
+            operation: operationId(request),
+            leaveType: leaveType,
+            effectiveFrom: _date(body['effective_from'], 'effective_from'),
+            configuration: configuration,
+          );
+          jsonReply(request.response, 201, {'policy': policy});
+          return true;
+        }
+        jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+        return true;
+      } on OperationDenied {
+        jsonReply(request.response, 403, {'error': 'forbidden'});
+      } on OperationConflict {
+        jsonReply(request.response, 409, {'error': 'employee_conflict'});
+      } on ServerException catch (error) {
+        switch (error.code) {
+          case '23505' || 'P0409':
+            jsonReply(request.response, 409, {'error': 'employee_conflict'});
+          case '23514' || '22P02' || '22007':
+            jsonReply(request.response, 400, {
+              'error': 'invalid_leave_balance_policy',
+            });
+          default:
+            rethrow;
+        }
+      } on FormatException {
+        jsonReply(request.response, 400, {
+          'error': 'invalid_leave_balance_policy',
+        });
+      }
+      return true;
+    }
     if (payPolicyMatch != null) {
       final token = bearerToken(request);
       final actor = token == null ? null : await store.sessionUser(token);
@@ -202,6 +278,8 @@ final class EmployeeLeaveRequest {
         jsonReply(request.response, 400, {'error': 'invalid_leave_calendar'});
       } on OperationDenied {
         jsonReply(request.response, 403, {'error': 'forbidden'});
+      } on OperationConflict {
+        jsonReply(request.response, 409, {'error': 'employee_conflict'});
       }
       return true;
     }

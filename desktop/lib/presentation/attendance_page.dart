@@ -22,6 +22,8 @@ String _dateOnly(DateTime value) =>
 const _attendancePunchPageSize = 200;
 const _attendancePunchMaxOffset = 100000;
 
+enum _HolidayContextIssue { denied, conflict, unavailable }
+
 String _localTimestamp(DateTime value) {
   final offset = value.timeZoneOffset;
   final sign = offset.isNegative ? '-' : '+';
@@ -51,6 +53,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   late final TextEditingController _to;
   List<EmployeeRecord> _employees = [];
   List<BranchRecord> _branches = [];
+  List<EmploymentTypeRecord> _employmentTypes = [];
+  bool _employmentTypesUnavailable = false;
+  Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
   var _eventsHasMore = false;
   int? _eventsNextOffset;
@@ -62,6 +67,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String? _punchesEmployeeId;
   List<Map<String, dynamic>> _devices = [];
   List<Map<String, dynamic>> _holidays = [];
+  String _holidayContext = 'company';
+  String? _holidayContextTargetId;
+  bool _holidayLoading = false;
+  _HolidayContextIssue? _holidayLoadIssue;
+  int _holidayRequestGeneration = 0;
+  String? _holidaySessionToken;
+  _AttendanceHolidayRuleDraft? _pendingHolidayRuleDraft;
+  String? _pendingHolidayRuleDraftKey;
+  String? _pendingHolidayRuleOperationId;
   List<Map<String, dynamic>> _nightWindows = [];
   final Map<String, List<Map<String, dynamic>>> _deviceMappings = {};
   final Map<String, List<Map<String, dynamic>>> _deviceLogs = {};
@@ -97,6 +111,56 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   var _canManage = false;
   var _canReadSensitive = false;
   String? _error;
+
+  List<BranchRecord> get _holidayRuleBranches => _branches.where((branch) {
+    final capabilities = _employeeBranchCapabilities[branch.id];
+    return !branch.archived &&
+        ((_canManage && _canReadSensitive) ||
+            (capabilities?.canManageEmployees == true &&
+                capabilities?.canReadSensitive == true));
+  }).toList();
+
+  List<EmployeeRecord> get _holidayRuleEmployees => _employees.where((employee) {
+    return employee.status != 'archived' &&
+        (_canReadSensitive || employee.canReadSensitive) &&
+        _employeeCanManage(employee);
+  }).toList();
+
+  bool get _canShowHolidayCalendar =>
+      _canReadSensitive ||
+      _holidayRuleBranches.isNotEmpty ||
+      _holidayRuleEmployees.isNotEmpty;
+
+  bool get _canManageHolidayRuleContext {
+    if (_holidayContext == 'employment_type') {
+      return _canManage &&
+          _canReadSensitive &&
+          _holidayRuleEmploymentTypes.any(
+            (type) => type.id == _holidayContextTargetId,
+          );
+    }
+    if (_holidayContext == 'branch') {
+      return _holidayRuleBranches.any(
+        (branch) => branch.id == _holidayContextTargetId,
+      );
+    }
+    if (_holidayContext == 'employee') {
+      return _holidayRuleEmployees.any(
+        (employee) => employee.id == _holidayContextTargetId,
+      );
+    }
+    return false;
+  }
+
+  List<EmploymentTypeRecord> get _holidayRuleEmploymentTypes =>
+      _canManage && _canReadSensitive
+      ? _employmentTypes
+            .where(
+              (type) =>
+                  type.companyId == widget.company.id && !type.archived,
+            )
+            .toList()
+      : const [];
 
   bool get _canReadAnyAttendance =>
       _canReadSensitive || _branches.any((branch) => branch.canReadAttendance);
@@ -292,7 +356,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
 
   Future<void> _load() async {
     final generation = ++_punchesRequestGeneration;
+    _holidayRequestGeneration++;
     final token = ref.read(sessionProvider);
+    if (_holidaySessionToken != token) {
+      _holidaySessionToken = token;
+      _holidayContext = 'company';
+      _holidayContextTargetId = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    }
     final from = _from.text.trim();
     final to = _to.text.trim();
     if (token == null) {
@@ -300,6 +373,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         setState(() {
           _employees = [];
           _branches = [];
+          _employmentTypes = [];
+          _employmentTypesUnavailable = false;
+          _employeeBranchCapabilities = {};
           _events = [];
           _eventsHasMore = false;
           _eventsNextOffset = null;
@@ -310,6 +386,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _punchesEmployeeId = null;
           _devices = [];
           _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+          _holidayContext = 'company';
+          _holidayContextTargetId = null;
+          _pendingHolidayRuleDraft = null;
+          _pendingHolidayRuleDraftKey = null;
+          _pendingHolidayRuleOperationId = null;
           _nightWindows = [];
           _unmapped = [];
           _corrections = [];
@@ -350,6 +433,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _error = null;
       _employees = [];
       _branches = [];
+      _employeeBranchCapabilities = {};
       _events = [];
       _eventsHasMore = false;
       _eventsNextOffset = null;
@@ -360,6 +444,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _punchesEmployeeId = null;
       _devices = [];
       _holidays = [];
+      _holidayLoading = false;
+      _holidayLoadIssue = null;
       _nightWindows = [];
       _unmapped = [];
       _corrections = [];
@@ -391,6 +477,20 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final directory = await host.employees(token, widget.company.id);
       final branchDirectory = await host.listBranches(token, widget.company.id);
       final branches = branchDirectory.items.where((b) => !b.archived).toList();
+      var employmentTypes = <EmploymentTypeRecord>[];
+      var employmentTypesUnavailable = false;
+      if (directory.canManage && directory.canReadSensitive) {
+        try {
+          final typeDirectory = await host.employmentTypes(
+            token,
+            widget.company.id,
+          );
+          employmentTypes = typeDirectory.items;
+        } catch (_) {
+          employmentTypes = [];
+          employmentTypesUnavailable = true;
+        }
+      }
       final branchOnly = !directory.canReadSensitive;
       final readableBranches = branches
           .where((branch) => branch.canReadAttendance)
@@ -419,9 +519,6 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               .firstOrNull
               ?.id;
       final devices = await host.attendanceDevices(token, widget.company.id);
-      final holidays = directory.canReadSensitive
-          ? await host.attendanceHolidays(token, widget.company.id)
-          : <Map<String, dynamic>>[];
       final nightWindows = directory.canReadSensitive
           ? await host.attendanceNightWindows(token, widget.company.id)
           : <Map<String, dynamic>>[];
@@ -468,6 +565,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         setState(() {
           _employees = directory.items;
           _branches = branches;
+          _employmentTypes = employmentTypes;
+          _employmentTypesUnavailable = employmentTypesUnavailable;
+          _employeeBranchCapabilities = directory.branchCapabilities;
           _reportEmployeeId = reportEmployee;
           _reportBranchId = reportBranch;
           _correctionsBranchId = selectedBranch;
@@ -475,7 +575,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _canManage = directory.canManage;
           _canReadSensitive = directory.canReadSensitive;
           _devices = devices;
-          _holidays = holidays;
+          _holidays = [];
+          _holidayLoadIssue = null;
           _nightWindows = nightWindows;
           _events = (punchPage?.events ?? const <Map<String, dynamic>>[])
               .where(_eventCanRead)
@@ -499,6 +600,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _correctionsLoaded = true;
           _periods = periods;
         });
+        await _loadHolidayContext();
       }
     } catch (error) {
       if (mounted &&
@@ -533,6 +635,176 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _loading = false;
           _unmappedLoading = false;
           _correctionsLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadHolidayContext() async {
+    final generation = ++_holidayRequestGeneration;
+    final token = ref.read(sessionProvider);
+    final selectedContext = _holidayContext;
+    final selectedTargetId = _holidayContextTargetId;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+        });
+      }
+      return;
+    }
+
+    String? branchId;
+    String? employeeId;
+    if (selectedContext == 'company') {
+      if (!_canReadSensitive) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+    } else if (selectedContext == 'employment_type') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employmentTypesUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_canManage ||
+          !_canReadSensitive ||
+          !_holidayRuleEmploymentTypes.any(
+            (type) => type.id == selectedTargetId,
+          )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+    } else if (selectedContext == 'branch') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_holidayRuleBranches.any((branch) => branch.id == selectedTargetId)) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+      branchId = selectedTargetId;
+    } else if (selectedContext == 'employee') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_holidayRuleEmployees.any(
+        (employee) => employee.id == selectedTargetId,
+      )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+      employeeId = selectedTargetId;
+    } else {
+      if (mounted) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = _HolidayContextIssue.denied;
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _holidays = [];
+      _holidayLoading = true;
+      _holidayLoadIssue = null;
+    });
+    try {
+      final holidays = await ref
+          .read(hostProvider)
+          .attendanceHolidays(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            employeeId: employeeId,
+            employmentTypeId: selectedContext == 'employment_type'
+                ? selectedTargetId
+                : null,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _holidayRequestGeneration &&
+          _holidayContext == selectedContext &&
+          _holidayContextTargetId == selectedTargetId) {
+        setState(() {
+          _holidays = holidays;
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+        });
+      }
+    } catch (error) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _holidayRequestGeneration &&
+          _holidayContext == selectedContext &&
+          _holidayContextTargetId == selectedTargetId) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = switch (error) {
+            HostError(reason: ApiFailure.forbidden) =>
+              _HolidayContextIssue.denied,
+            HostError(reason: ApiFailure.conflict) =>
+              _HolidayContextIssue.conflict,
+            _ => _HolidayContextIssue.unavailable,
+          };
         });
       }
     }
@@ -1415,6 +1687,158 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     }
   }
 
+  String _holidayContextIssueText(_HolidayContextIssue issue) => switch (issue) {
+    _HolidayContextIssue.denied => _attendanceText(
+      context,
+      'ما عندك صلاحية لعرض انطباق العطلة بهذا النطاق.',
+      'You do not have permission to view holiday applicability in this scope.',
+      'Vous n’avez pas l’autorisation de consulter l’applicabilité à cette portée.',
+    ),
+    _HolidayContextIssue.conflict => _attendanceText(
+      context,
+      'تعذّر تحميل انطباق العطلة بسبب تعارض. لم يتم استخدام نطاق بديل.',
+      'Holiday applicability could not be loaded because of a conflict. No alternate scope was used.',
+      'L’applicabilité n’a pas pu être chargée en raison d’un conflit. Aucun autre périmètre n’a été utilisé.',
+    ),
+    _HolidayContextIssue.unavailable => _attendanceText(
+      context,
+      'تعذّر تحميل انطباق العطلة لهذا النطاق.',
+      'Could not load holiday applicability for this scope.',
+      'Impossible de charger l’applicabilité des jours fériés pour ce périmètre.',
+    ),
+  };
+
+  String _holidayRuleWriteErrorText(Object error) => switch (error) {
+    HostError(reason: ApiFailure.forbidden) => _attendanceText(
+      context,
+      'ما عندك صلاحية لإدارة انطباق العطلة بهذا النطاق.',
+      'You do not have permission to manage holiday applicability in this scope.',
+      'Vous n’avez pas l’autorisation de gérer l’applicabilité à cette portée.',
+    ),
+    HostError(reason: ApiFailure.conflict) => _attendanceText(
+      context,
+      'تعذّر حفظ القاعدة بسبب تعارض أو فترة حضور مقفلة. بقيت بيانات النموذج محفوظة.',
+      'The rule could not be saved because of a conflict or closed attendance period. Your form values were kept.',
+      'La règle n’a pas pu être enregistrée en raison d’un conflit ou d’une période de présence clôturée. Les valeurs du formulaire sont conservées.',
+    ),
+    _ => _attendanceText(
+      context,
+      'تعذّر حفظ قاعدة انطباق العطلة.',
+      'Could not save the holiday applicability rule.',
+      'Impossible d’enregistrer la règle d’applicabilité.',
+    ),
+  };
+
+  bool _holidayHasResolvedApplicability(Map<String, dynamic> holiday) =>
+      holiday['applicability_status'] == 'applicable' ||
+      holiday['applicability_status'] == 'not_applicable';
+
+  Future<void> _createHolidayApplicabilityRule(
+    Map<String, dynamic> holiday,
+  ) async {
+    if (!_canManageHolidayRuleContext ||
+        !_holidayHasResolvedApplicability(holiday) ||
+        _working) {
+      return;
+    }
+    final contextKey = '$_holidayContext|$_holidayContextTargetId|${holiday['id']}';
+    final selectedContext = _holidayContext;
+    final selectedTargetId = _holidayContextTargetId;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    final initial = _pendingHolidayRuleDraftKey == contextKey
+        ? _pendingHolidayRuleDraft
+        : null;
+    final value = await showDialog<_AttendanceHolidayRuleDraft>(
+      context: context,
+      builder: (_) => _AttendanceHolidayRuleDialog(
+        holiday: holiday,
+        initial: initial,
+      ),
+    );
+    if (value == null || !mounted) return;
+    if (ref.read(sessionProvider) != token ||
+        _holidayContext != selectedContext ||
+        _holidayContextTargetId != selectedTargetId ||
+        !_canManageHolidayRuleContext) {
+      return;
+    }
+    final branchId = selectedContext == 'branch'
+        ? selectedTargetId
+        : null;
+    final employeeId = selectedContext == 'employee'
+        ? selectedTargetId
+        : null;
+    final employmentTypeId = selectedContext == 'employment_type'
+        ? selectedTargetId
+        : null;
+    final pendingDraft = _pendingHolidayRuleDraft;
+    final isRetryOfSameRequest =
+        _pendingHolidayRuleDraftKey == contextKey &&
+        pendingDraft?.effectiveFrom == value.effectiveFrom &&
+        pendingDraft?.applicability == value.applicability &&
+        pendingDraft?.reason == value.reason &&
+        _pendingHolidayRuleOperationId != null;
+    final operationId = isRetryOfSameRequest
+        ? _pendingHolidayRuleOperationId!
+        : newOperationId();
+    setState(() {
+      _pendingHolidayRuleDraft = value;
+      _pendingHolidayRuleDraftKey = contextKey;
+      _pendingHolidayRuleOperationId = operationId;
+      _working = true;
+    });
+    try {
+      await ref
+          .read(hostProvider)
+          .createAttendanceHolidayApplicabilityRule(
+            token,
+            widget.company.id,
+            holiday['id'] as String,
+            operationId,
+            branchId: branchId,
+            employeeId: employeeId,
+            employmentTypeId: employmentTypeId,
+            effectiveFrom: value.effectiveFrom,
+            applicability: value.applicability,
+            reason: value.reason,
+          );
+      if (!mounted) return;
+      setState(() {
+        _pendingHolidayRuleDraft = null;
+        _pendingHolidayRuleDraftKey = null;
+        _pendingHolidayRuleOperationId = null;
+      });
+      await _loadHolidayContext();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _attendanceText(
+                context,
+                'تمت إضافة قاعدة انطباق العطلة.',
+                'Holiday applicability rule added.',
+                'Règle d’applicabilité du jour férié ajoutée.',
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _pendingHolidayRuleDraft = value;
+          _pendingHolidayRuleDraftKey = contextKey;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_holidayRuleWriteErrorText(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   Future<void> _createHoliday() async {
     if (!_canManage || !_canReadSensitive || _working) return;
     final value = await showDialog<_AttendanceHolidayDraft>(
@@ -1667,7 +2091,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             _attendanceText(
               context,
@@ -2603,7 +3027,178 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     ),
   );
 
-  Widget _attendanceHolidaysCard() => Card(
+  String _holidayApplicabilityLabel(Object? value) => switch (value) {
+    'applicable' => _attendanceText(
+      context,
+      'منطبقة',
+      'Applicable',
+      'Applicable',
+    ),
+    'not_applicable' => _attendanceText(
+      context,
+      'غير منطبقة',
+      'Not applicable',
+      'Non applicable',
+    ),
+    _ => _attendanceText(context, 'غير محسومة', 'Unresolved', 'Non résolue'),
+  };
+
+  String _holidayApplicabilitySourceLabel(Object? value) => switch (value) {
+    'company' => _attendanceText(
+      context,
+      'قرار الشركة',
+      'Company baseline',
+      'Décision de l’entreprise',
+    ),
+    'branch' => _attendanceText(
+      context,
+      'قاعدة الفرع',
+      'Branch rule',
+      'Règle de la succursale',
+    ),
+    'employee' => _attendanceText(
+      context,
+      'قاعدة الموظف',
+      'Employee rule',
+      'Règle de l’employé',
+    ),
+    _ => _attendanceText(
+      context,
+      'مصدر القرار',
+      'Decision source',
+      'Source de la décision',
+    ),
+  };
+
+  String _holidayHistoryKindLabel(Object? value) => switch (value) {
+    'company_review' => _attendanceText(
+      context,
+      'مراجعة الشركة',
+      'Company review',
+      'Révision de l’entreprise',
+    ),
+    'branch_rule' => _attendanceText(
+      context,
+      'قاعدة الفرع',
+      'Branch rule',
+      'Règle de la succursale',
+    ),
+    'employee_rule' => _attendanceText(
+      context,
+      'قاعدة الموظف',
+      'Employee rule',
+      'Règle de l’employé',
+    ),
+    _ => _attendanceText(
+      context,
+      'سجل الانطباق',
+      'Applicability history',
+      'Historique d’applicabilité',
+    ),
+  };
+
+  Widget _holidayHistoryExpansion(
+    Map<String, dynamic> holiday,
+    List<Map<String, dynamic>> history,
+  ) => ExpansionTile(
+    key: ValueKey('attendance-holiday-history-${holiday['id']}'),
+    title: Text(
+      _attendanceText(
+        context,
+        'سجل القواعد (${history.length})',
+        'Rule history (${history.length})',
+        'Historique des règles (${history.length})',
+      ),
+    ),
+    children: [
+      for (final entry in history)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.history),
+          title: Text(
+            '${_holidayHistoryKindLabel(entry['kind'])} · ${_holidayApplicabilityLabel(entry['applicability'])}',
+          ),
+          subtitle: Text(
+            [
+              if (entry['effective_from'] is String)
+                '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${entry['effective_from']}',
+              if (entry['created_at'] is String)
+                '${_attendanceText(context, 'سُجّل', 'Recorded', 'Enregistré')} ${entry['created_at']}',
+              if (entry['reason'] is String &&
+                  (entry['reason'] as String).trim().isNotEmpty)
+                '${_attendanceText(context, 'السبب', 'Reason', 'Motif')}: ${entry['reason']}',
+            ].join(' · '),
+          ),
+        ),
+    ],
+  );
+
+  Future<void> _selectHolidayContext(String? value) async {
+    if (value == null || value == _holidayContext || _working) return;
+    setState(() {
+      _holidayContext = value;
+      _holidayContextTargetId = null;
+      _holidays = [];
+      _holidayLoadIssue = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    });
+    await _loadHolidayContext();
+  }
+
+  Future<void> _selectHolidayContextTarget(String? value) async {
+    if (value == _holidayContextTargetId || _working) return;
+    setState(() {
+      _holidayContextTargetId = value;
+      _holidays = [];
+      _holidayLoadIssue = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    });
+    await _loadHolidayContext();
+  }
+
+  Widget _attendanceHolidaysCard() {
+    final ruleBranches = _holidayRuleBranches;
+    final ruleEmployees = _holidayRuleEmployees;
+    final ruleEmploymentTypes = _holidayRuleEmploymentTypes;
+    final contextItems = <DropdownMenuItem<String>>[
+      if (_canReadSensitive)
+        DropdownMenuItem(
+          value: 'company',
+          child: Text(_attendanceText(context, 'الشركة', 'Company', 'Entreprise')),
+        ),
+      if (ruleBranches.isNotEmpty)
+        DropdownMenuItem(
+          value: 'branch',
+          child: Text(_attendanceText(context, 'فرع', 'Branch', 'Succursale')),
+        ),
+      if (ruleEmployees.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employee',
+          child: Text(_attendanceText(context, 'موظف', 'Employee', 'Employé')),
+        ),
+      if (ruleEmploymentTypes.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employment_type',
+          child: Text(
+            _attendanceText(
+              context,
+              'نوع التوظيف',
+              'Employment type',
+              'Type d’emploi',
+            ),
+          ),
+        ),
+    ];
+    final contextValue = contextItems.any(
+      (item) => item.value == _holidayContext,
+    )
+        ? _holidayContext
+        : null;
+    return Card(
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -2624,7 +3219,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (_canManage && _canReadSensitive)
+              if (_holidayContext == 'company' &&
+                  _canManage &&
+                  _canReadSensitive)
                 Wrap(
                   spacing: 8,
                   children: [
@@ -2674,6 +3271,199 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
             ],
           ),
+          DropdownButtonFormField<String>(
+            key: const ValueKey('attendance-holiday-context'),
+            initialValue: contextValue,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _attendanceText(
+                context,
+                'نطاق تقويم العطل',
+                'Holiday calendar context',
+                'Contexte du calendrier des jours fériés',
+              ),
+            ),
+            items: contextItems,
+            onChanged: _working ? null : _selectHolidayContext,
+          ),
+          if (_holidayContext == 'branch') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-branch'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleBranches.any(
+                  (branch) => branch.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'الفرع',
+                    'Branch',
+                    'Succursale',
+                  ),
+                ),
+                items: [
+                  for (final branch in ruleBranches)
+                    DropdownMenuItem(
+                      value: branch.id,
+                      child: Text(
+                        '${branch.code} · ${branch.names[Localizations.localeOf(context).languageCode] ?? branch.names['en'] ?? branch.code}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext == 'employee') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employee'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmployees.any(
+                  (employee) => employee.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'الموظف',
+                    'Employee',
+                    'Employé',
+                  ),
+                ),
+                items: [
+                  for (final employee in ruleEmployees)
+                    DropdownMenuItem(
+                      value: employee.id,
+                      child: Text(employee.employeeNo),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext == 'employment_type') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employment-type'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmploymentTypes.any(
+                  (type) => type.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'نوع التوظيف',
+                    'Employment type',
+                    'Type d’emploi',
+                  ),
+                ),
+                items: [
+                  for (final type in ruleEmploymentTypes)
+                    DropdownMenuItem(
+                      value: type.id,
+                      child: Text(
+                        type.name(
+                          Localizations.localeOf(context).languageCode,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext != 'company' && contextValue != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تغيّر القاعدة الانطباق فقط؛ إعداد الدوام يحدد توقع العمل ولا يغيّر قرار العطلة.',
+                  'Scoped rules change applicability only; schedules determine expected work and do not change the holiday decision.',
+                  'Les règles ciblées modifient uniquement l’applicabilité ; les horaires déterminent le travail attendu sans modifier la décision sur le jour férié.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (contextValue == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'اختر نطاقاً متاحاً لعرض تقويم العطل.',
+                  'Select an available context to view the holiday calendar.',
+                  'Sélectionnez un contexte disponible pour afficher le calendrier.',
+                ),
+              ),
+            ),
+          if (_employmentTypesUnavailable &&
+              _canManage &&
+              _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل كتالوج أنواع التوظيف. يبقى تقويم الشركة متاحاً.',
+                  'Could not load the employment type catalogue. The company calendar remains available.',
+                  'Impossible de charger le catalogue des types d’emploi. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (_holidayContext != 'company' &&
+              contextValue != null &&
+              _holidayContextTargetId == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _holidayContext == 'branch'
+                    ? _attendanceText(
+                        context,
+                        'اختر فرعاً لعرض قواعده.',
+                        'Select a branch to view its rules.',
+                        'Sélectionnez une succursale pour afficher ses règles.',
+                      )
+                    : _holidayContext == 'employment_type'
+                    ? _attendanceText(
+                        context,
+                        'اختر نوع التوظيف لعرض قواعده.',
+                        'Select an employment type to view its rules.',
+                        'Sélectionnez un type d’emploi pour afficher ses règles.',
+                      )
+                    : _attendanceText(
+                        context,
+                        'اختر موظفاً لعرض قواعده.',
+                        'Select an employee to view their rules.',
+                        'Sélectionnez un employé pour afficher ses règles.',
+                      ),
+              ),
+            ),
+          if (_holidayLoading) const LinearProgressIndicator(),
+          if (_holidayLoadIssue case final issue?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                _holidayContextIssueText(issue),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           const SizedBox(height: 6),
           Text(
             _attendanceText(
@@ -2693,22 +3483,42 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (_holidays.isEmpty)
+          if (!_holidayLoading &&
+              _holidayLoadIssue == null &&
+              _holidays.isEmpty &&
+              contextValue != null &&
+              (_holidayContext == 'company' ||
+                  _holidayContextTargetId != null))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                _attendanceText(
-                  context,
-                  'ما في عطل مسجلة.',
-                  'No company holidays recorded.',
-                  'Aucun jour férié enregistré.',
-                ),
+                _holidayContext == 'company'
+                    ? _attendanceText(
+                        context,
+                        'ما في عطل مسجلة.',
+                        'No company holidays recorded.',
+                        'Aucun jour férié enregistré.',
+                      )
+                    : _attendanceText(
+                        context,
+                        'ما في عطلات لهذا النطاق.',
+                        'No holidays for this context.',
+                        'Aucun jour férié pour ce contexte.',
+                      ),
               ),
             )
-          else
+          else if (_holidays.isNotEmpty)
             ..._holidays.map((holiday) {
               final isPublicReference =
                   holiday['holiday_scope'] == 'public_reference';
+              final scoped = _holidayContext != 'company';
+              final rawHistory = holiday['applicability_rule_history'];
+              final history = rawHistory is List
+                  ? rawHistory
+                        .whereType<Map>()
+                        .map((entry) => Map<String, dynamic>.from(entry))
+                        .toList()
+                  : <Map<String, dynamic>>[];
               final subtitle = <String>[
                 if (isPublicReference) ...[
                   _applicabilityStatusLabel(
@@ -2730,15 +3540,27 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   holiday['work_required'] == true
                       ? _attendanceText(
                           context,
-                          'الدوام مطلوب',
-                          'Work required',
-                          'Travail requis',
+                          scoped
+                              ? 'أساس الشركة: الدوام مطلوب'
+                              : 'الدوام مطلوب',
+                          scoped
+                              ? 'Company baseline: work required'
+                              : 'Work required',
+                          scoped
+                              ? 'Référence de l’entreprise : travail requis'
+                              : 'Travail requis',
                         )
                       : _attendanceText(
                           context,
-                          'بلا دوام مجدول',
-                          'No work scheduled',
-                          'Aucun travail prévu',
+                          scoped
+                              ? 'أساس الشركة: لا دوام مجدول'
+                              : 'بلا دوام مجدول',
+                          scoped
+                              ? 'Company baseline: no work scheduled'
+                              : 'No work scheduled',
+                          scoped
+                              ? 'Référence de l’entreprise : aucun travail prévu'
+                              : 'Aucun travail prévu',
                         ),
                 ],
                 if (isPublicReference &&
@@ -2748,55 +3570,101 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     (holiday['applicability_review_reason'] as String)
                         .isNotEmpty)
                   '${_attendanceText(context, 'سبب المراجعة', 'Review reason', 'Motif de révision')}: ${holiday['applicability_review_reason']}',
+                if (scoped) ...[
+                  _holidayApplicabilityLabel(holiday['applicability_status']),
+                  _holidayApplicabilitySourceLabel(
+                    holiday['applicability_source'],
+                  ),
+                  if (holiday['applicability_effective_from'] is String)
+                    '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${holiday['applicability_effective_from']}',
+                ],
               ].join(' · ');
-              return ListTile(
-                key: ValueKey('attendance-holiday-${holiday['id']}'),
-                leading: const Icon(Icons.event_outlined),
-                title: Text(
-                  '${holiday['holiday_on']} · ${_holidayName(holiday)}',
-                ),
-                subtitle: Text(subtitle),
-                trailing: _canManage && _canReadSensitive
-                    ? Wrap(
-                        spacing: 4,
-                        children: [
-                          if (isPublicReference)
-                            IconButton(
-                              key: ValueKey(
-                                'attendance-holiday-review-${holiday['id']}',
-                              ),
-                              tooltip: _attendanceText(
-                                context,
-                                'مراجعة انطباقها على الشركة',
-                                'Review company applicability',
-                                'Vérifier l’applicabilité',
-                              ),
-                              onPressed: _working
-                                  ? null
-                                  : () => _reviewHolidayApplicability(holiday),
-                              icon: const Icon(Icons.fact_check_outlined),
-                            ),
+              final companyActions = _holidayContext == 'company' &&
+                      _canManage &&
+                      _canReadSensitive
+                  ? Wrap(
+                      spacing: 4,
+                      children: [
+                        if (isPublicReference)
                           IconButton(
+                            key: ValueKey(
+                              'attendance-holiday-review-${holiday['id']}',
+                            ),
                             tooltip: _attendanceText(
                               context,
-                              'أرشفة',
-                              'Archive',
-                              'Archiver',
+                              'مراجعة انطباقها على الشركة',
+                              'Review company applicability',
+                              'Vérifier l’applicabilité',
                             ),
                             onPressed: _working
                                 ? null
-                                : () => _archiveHoliday(holiday),
-                            icon: const Icon(Icons.archive_outlined),
+                                : () => _reviewHolidayApplicability(holiday),
+                            icon: const Icon(Icons.fact_check_outlined),
                           ),
-                        ],
-                      )
-                    : null,
+                        IconButton(
+                          tooltip: _attendanceText(
+                            context,
+                            'أرشفة',
+                            'Archive',
+                            'Archiver',
+                          ),
+                          onPressed: _working
+                              ? null
+                              : () => _archiveHoliday(holiday),
+                          icon: const Icon(Icons.archive_outlined),
+                        ),
+                      ],
+                    )
+                  : null;
+              final ruleAction = scoped &&
+                      _canManageHolidayRuleContext &&
+                      _holidayHasResolvedApplicability(holiday)
+                  ? IconButton(
+                      key: ValueKey(
+                        'attendance-holiday-rule-add-${holiday['id']}',
+                      ),
+                      tooltip: _attendanceText(
+                        context,
+                        'إضافة قاعدة انطباق',
+                        'Add applicability rule',
+                        'Ajouter une règle d’applicabilité',
+                      ),
+                      onPressed: _working
+                          ? null
+                          : () => _createHolidayApplicabilityRule(holiday),
+                      icon: const Icon(Icons.add_task),
+                    )
+                  : null;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    key: ValueKey('attendance-holiday-${holiday['id']}'),
+                    leading: const Icon(Icons.event_outlined),
+                    title: Text(
+                      '${holiday['holiday_on']} · ${_holidayName(holiday)}',
+                    ),
+                    subtitle: Text(subtitle),
+                    trailing: companyActions == null && ruleAction == null
+                        ? null
+                        : Wrap(
+                            spacing: 4,
+                            children: [
+                              if (ruleAction != null) ruleAction,
+                              if (companyActions != null) companyActions,
+                            ],
+                          ),
+                  ),
+                  if (scoped && history.isNotEmpty)
+                    _holidayHistoryExpansion(holiday, history),
+                ],
               );
             }),
         ],
       ),
     ),
   );
+  }
 
   String _errorText(Object error) =>
       error is HostError && error.reason == ApiFailure.forbidden
@@ -3226,9 +4094,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  if (_canReadSensitive) ...[
+                  if (_canShowHolidayCalendar) ...[
                     _attendanceHolidaysCard(),
                     const SizedBox(height: 12),
+                  ],
+                  if (_canReadSensitive) ...[
                     _attendanceNightWindowCard(),
                     const SizedBox(height: 12),
                   ],
@@ -6271,6 +7141,249 @@ class _AttendanceHolidayDialogState extends State<_AttendanceHolidayDialog> {
   );
 }
 
+class _AttendanceHolidayRuleDraft {
+  const _AttendanceHolidayRuleDraft({
+    required this.effectiveFrom,
+    required this.applicability,
+    required this.reason,
+  });
+
+  final String effectiveFrom;
+  final String applicability;
+  final String reason;
+}
+
+class _AttendanceHolidayRuleDialog extends StatefulWidget {
+  const _AttendanceHolidayRuleDialog({
+    required this.holiday,
+    this.initial,
+  });
+
+  final Map<String, dynamic> holiday;
+  final _AttendanceHolidayRuleDraft? initial;
+
+  @override
+  State<_AttendanceHolidayRuleDialog> createState() =>
+      _AttendanceHolidayRuleDialogState();
+}
+
+class _AttendanceHolidayRuleDialogState
+    extends State<_AttendanceHolidayRuleDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _effectiveFrom;
+  late final TextEditingController _reason;
+  late String _applicability;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    final holidayOn = widget.holiday['holiday_on'];
+    _effectiveFrom = TextEditingController(
+      text: initial?.effectiveFrom ??
+          (holidayOn is String ? holidayOn : ''),
+    );
+    _reason = TextEditingController(text: initial?.reason ?? '');
+    final baseline = widget.holiday['applicability_status'];
+    _applicability = initial?.applicability ??
+        (baseline == 'applicable' || baseline == 'not_applicable'
+            ? baseline as String
+            : 'not_applicable');
+  }
+
+  @override
+  void dispose() {
+    _effectiveFrom.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  bool _isStrictDate(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
+    final parts = value.split('-').map((part) => int.tryParse(part)).toList();
+    if (parts.any((part) => part == null)) return false;
+    final year = parts[0]!;
+    final month = parts[1]!;
+    final day = parts[2]!;
+    if (year < 1) return false;
+    final parsed = DateTime(year, month, day);
+    return parsed.year == year && parsed.month == month && parsed.day == day;
+  }
+
+  bool _isAllowedEffectiveDate(String value) {
+    final holidayOn = widget.holiday['holiday_on'];
+    return _isStrictDate(value) &&
+        holidayOn is String &&
+        _isStrictDate(holidayOn) &&
+        value.compareTo(holidayOn) <= 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        _attendanceText(
+          context,
+          'قاعدة انطباق محددة النطاق',
+          'Scoped applicability rule',
+          'Règle d’applicabilité ciblée',
+        ),
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${widget.holiday['holiday_on']} · ${_attendanceHolidayName(context, widget.holiday)}',
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _attendanceText(
+                    context,
+                    'تغيّر هذه القاعدة الانطباق لهذا الفرع أو الموظف فقط. إعداد الدوام يحدد توقع العمل. لا تُحسب بدلات أو حقوق قانونية.',
+                    'This rule changes applicability only for this branch or employee. Schedules determine expected work. No legal rights or premiums are calculated.',
+                    'Cette règle modifie uniquement l’applicabilité pour cette succursale ou cet employé. Les horaires déterminent le travail attendu. Aucun droit ni supplément légal n’est calculé.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey(
+                    'attendance-holiday-rule-effective-from',
+                  ),
+                  controller: _effectiveFrom,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'ساري من (YYYY-MM-DD)',
+                      'Effective from (YYYY-MM-DD)',
+                      'En vigueur le (AAAA-MM-JJ)',
+                    ),
+                  ),
+                  validator: (value) {
+                    final effectiveFrom = value?.trim() ?? '';
+                    if (!_isStrictDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
+                        'Enter a real date in YYYY-MM-DD format.',
+                        'Saisissez une date réelle au format AAAA-MM-JJ.',
+                      );
+                    }
+                    if (!_isAllowedEffectiveDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'لا يمكن أن يكون تاريخ سريان القاعدة بعد تاريخ العطلة.',
+                        'The rule effective date cannot be later than the holiday date.',
+                        'La date d’effet de la règle ne peut pas être postérieure au jour férié.',
+                      );
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey(
+                    'attendance-holiday-rule-applicability',
+                  ),
+                  initialValue: _applicability,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'الانطباق',
+                      'Applicability',
+                      'Applicabilité',
+                    ),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'applicable',
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'ينطبق',
+                          'Applicable',
+                          'Applicable',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'not_applicable',
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'لا ينطبق',
+                          'Not applicable',
+                          'Non applicable',
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _applicability = value ?? 'not_applicable',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('attendance-holiday-rule-reason'),
+                  controller: _reason,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'سبب القاعدة',
+                      'Rule reason',
+                      'Motif de la règle',
+                    ),
+                  ),
+                  validator: (value) => (value?.trim() ?? '').isNotEmpty
+                      ? null
+                      : _attendanceText(
+                          context,
+                          'اكتب سبب القاعدة.',
+                          'Enter a reason for the rule.',
+                          'Saisissez le motif de la règle.',
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('attendance-holiday-rule-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(_attendanceText(context, 'إلغاء', 'Cancel', 'Annuler')),
+        ),
+        FilledButton(
+          key: const ValueKey('attendance-holiday-rule-submit'),
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(
+              _AttendanceHolidayRuleDraft(
+                effectiveFrom: _effectiveFrom.text.trim(),
+                applicability: _applicability,
+                reason: _reason.text.trim(),
+              ),
+            );
+          },
+          child: Text(
+            _attendanceText(context, 'حفظ القاعدة', 'Save rule', 'Enregistrer'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AttendanceHolidayApplicabilityDraft {
   const _AttendanceHolidayApplicabilityDraft({
     required this.applicability,
@@ -6322,8 +7435,8 @@ class _AttendanceHolidayApplicabilityDialogState
       title: Text(
         _attendanceText(
           context,
-          'مراجعة انطباق العطلة على الشركة',
-          'Review holiday applicability',
+          'مراجعة الانطباق',
+          'Review applicability',
           'Vérifier l’applicabilité du jour férié',
         ),
       ),
@@ -6343,9 +7456,9 @@ class _AttendanceHolidayApplicabilityDialogState
                 Text(
                   _attendanceText(
                     context,
-                    'المصدر يثبت التاريخ ونطاقه فقط. القرار خاص بهذه الشركة ويُسجّل مع السبب. لا يُحسب بدل قانوني.',
-                    'The source records the date and its scope. This decision is specific to this company and is saved with its reason. No legal premium is calculated.',
-                    'La source établit la date et sa portée. Cette décision concerne cette entreprise et son motif est enregistré. Aucune majoration légale n’est calculée.',
+                    'المصدر يثبت التاريخ ونطاق المرجع. سجّل قرار الانطباق لهذا النطاق مع سببه. لا يُحسب بدل قانوني.',
+                    'The source records the date and reference scope. Record the applicability decision for this scope with its reason. No legal premium is calculated.',
+                    'La source établit la date et la portée de la référence. Enregistrez la décision d’applicabilité pour ce périmètre avec son motif. Aucune majoration légale n’est calculée.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -6355,9 +7468,9 @@ class _AttendanceHolidayApplicabilityDialogState
                   decoration: InputDecoration(
                     labelText: _attendanceText(
                       context,
-                      'قرار الشركة',
-                      'Company decision',
-                      'Décision de l’entreprise',
+                      'قرار الانطباق',
+                      'Applicability decision',
+                      'Décision d’applicabilité',
                     ),
                   ),
                   items: [
@@ -6366,9 +7479,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'ينطبق على الشركة',
-                          'Applicable to this company',
-                          'Applicable à cette entreprise',
+                          'ينطبق',
+                          'Applicable',
+                          'Applicable',
                         ),
                       ),
                     ),
@@ -6377,9 +7490,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'لا ينطبق على الشركة',
-                          'Not applicable to this company',
-                          'Non applicable à cette entreprise',
+                          'لا ينطبق',
+                          'Not applicable',
+                          'Non applicable',
                         ),
                       ),
                     ),
@@ -6402,9 +7515,9 @@ class _AttendanceHolidayApplicabilityDialogState
                     title: Text(
                       _attendanceText(
                         context,
-                        'الدوام مطلوب في هذه الشركة',
-                        'Work is scheduled by this company',
-                        'Le travail est prévu par cette entreprise',
+                        'الدوام مجدول في هذا النطاق',
+                        'Work is scheduled in this scope',
+                        'Le travail est prévu dans ce périmètre',
                       ),
                     ),
                   ),
