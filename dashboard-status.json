@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:29:00Z",
+  "updatedAt": "2026-12-04T09:31:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W2 مراجَع #324 diff الجاري ووجد source mismatches إضافية: both branch-only وsensitive-only employment-type history تتوقعان 200، بينما EmploymentTypes.history يتطلب company employee.read/manage. W3 يصحح الحالتين إلى 403 ويحافظ على authorized cases. W1 cross-reviews #321/#328؛ W1 دفع auth-negative #327@885f8b9. لا اختبارات.",
-  "next": "إكمال وتصحيح #324 sources، تدقيق #321/#328 و#327، ثم مراجعة كل stack ودمج تبعي بعد اكتمال التغطية. testGate locked.",
+  "summary": "تصحيح بعد مراجعة migration093: policy القديمة تسمح branch-scoped employee.read/manage على assignment، لذا mask Employees.list عند #329@38c7aff يسبب regression، و105 أسقطت هذا الحق. W1 يعيد union السياسة القديمة + scoped sensitive للوصول الداخلي resolver ويزيل/يضبط mask القائمة؛ تبقى Attendance.holidays metadata masked لغير الشركة. W3 يضبط source expectations. لا اختبارات.",
+  "next": "استعادة توافق 093 في #329، مراجعة W2 للتصحيح، إكمال #324/#327 sources، ثم integration بعد المراجعة. testGate locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "متابعة تصحيح/مراجعة source-contract mismatches في #324، ثم إدارة integration على B009.",
-      "updatedAt": "2026-12-04T09:29:00Z"
+      "task": "مراجعة policy 093/105 correction والحفاظ على صلاحيات legacy مع خصوصية Attendance.holidays، وتنسيق source updates.",
+      "updatedAt": "2026-12-04T09:31:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "مراجعة #321/#328 UI أمام API contract #329 ومراجعة denied/unavailable paths.",
-      "updatedAt": "2026-12-04T09:29:00Z"
+      "task": "إصلاح #329: restore migration093 row-scoped employee.read/manage assignment SELECT plus internal read_sensitive, remove/rework Employees.list regression mask.",
+      "updatedAt": "2026-12-04T09:31:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "مراجعة مستقلة لنسخة #324 الحالية بعد تصحيح توقعات history؛ البحث عن صلاحيات/مصادر mismatch.",
-      "updatedAt": "2026-12-04T09:29:00Z"
+      "task": "مراجعة مستقلّة لتصحيح W1 في #329 مقابل migration093/105؛ تحقق من union policy والـresolver.",
+      "updatedAt": "2026-12-04T09:31:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "تصحيح توقعات #324 history GET: 403 لفرع-only ولـsensitive-only؛ إضافة coverage privacy masks على list/holidays.",
-      "updatedAt": "2026-12-04T09:29:00Z"
+      "task": "تحديث #324 expectations: branch employee.read/manage retains list assignment; sensitive-only cannot list; Attendance.holidays metadata remains masked.",
+      "updatedAt": "2026-12-04T09:31:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:31:00Z",
+      "message": "تصحيح مهم بعد قراءة migration093: `employee_employment_type_assignment_read` كان يسمح employee_has_access(employee.read/manage) شاملاً صلاحيات الفروع. لذلك #329@38c7aff company-only Employees.list mask و105 policy replacement يسقطان حقاً سابقاً. أُسند لـW1 استعادة union (legacy row read/manage + scoped sensitive resolver) وإزالة regression mask، لـW2 cross-review، ولـW3 تحديث source expectations. قناع Attendance.holidays metadata يبقى company-sensitive فقط. 66 items محفوظة؛ لا اختبارات."
+    },
     {
       "at": "2026-12-04T09:29:00Z",
       "message": "W2 وجد mismatch إضافياً في #324 uncommitted diff: user بدور sensitive-only (بلا company employee.read/manage) متوقع له GET history 200 رغم أن `EmploymentTypes.history` يشترط الشركة employee.read/manage. أُسند إلى W3 تحويل الحالة إلى 403 مع حالة الشركة المصرح بها. branch-only mismatch أيضاً 403. لا اختبارات."
