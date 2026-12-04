@@ -22,7 +22,7 @@ const _balancePolicyCompany = Company('company-id', 'LB01', {
   'ar': 'شركة اختبار',
   'en': 'Test company',
   'fr': 'Société test',
-}, canManage: true);
+}, canManage: true, canManageEmployees: true, canReadSensitive: true);
 
 http.Response _policies(List<Map<String, dynamic>> rows) => http.Response(
   jsonEncode({'policies': rows}),
@@ -49,7 +49,7 @@ Map<String, dynamic> _policyRow({
 Future<void> _pumpBalancePolicyPage(
   WidgetTester tester,
   http.Client client,
-  {Key? pageKey},
+  {Company company = _balancePolicyCompany},
 ) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -66,10 +66,7 @@ Future<void> _pumpBalancePolicyPage(
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: LeaveBalancePolicyPage(
-          key: pageKey,
-          company: _balancePolicyCompany,
-        ),
+        home: LeaveBalancePolicyPage(company: company),
       ),
     ),
   );
@@ -90,13 +87,22 @@ Future<void> _selectBalanceHistoryType(
 Future<void> _fillBalancePolicyForm(
   WidgetTester tester, {
   required String date,
+  bool settleAnimations = true,
 }) async {
   await tester.tap(
     find.byKey(const ValueKey('leave-balance-policy-type')),
   );
-  await tester.pumpAndSettle();
+  if (settleAnimations) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   await tester.tap(find.text('Annual').last);
-  await tester.pumpAndSettle();
+  if (settleAnimations) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 
   await tester.ensureVisible(
     find.byKey(const ValueKey('leave-balance-policy-effective-date')),
@@ -104,10 +110,18 @@ Future<void> _fillBalancePolicyForm(
   await tester.tap(
     find.byKey(const ValueKey('leave-balance-policy-effective-date')),
   );
-  await tester.pumpAndSettle();
+  if (settleAnimations) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   final requestedDate = DateTime.parse(date);
   await tester.tap(find.text('${requestedDate.day}').last);
-  await tester.pumpAndSettle();
+  if (settleAnimations) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 
   await tester.enterText(
     find.byKey(const ValueKey('leave-balance-policy-configuration')),
@@ -135,6 +149,92 @@ void main() {
     response.complete(_policies(const []));
     await tester.pumpAndSettle();
     expect(find.text('No policy versions have been saved.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sensitive reader without employee management cannot add versions', (
+    tester,
+  ) async {
+    const sensitiveReaderCompany = Company('company-id', 'LB01', {
+      'ar': 'شركة اختبار',
+      'en': 'Test company',
+      'fr': 'Société test',
+    }, canReadSensitive: true);
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      return _policies(const []);
+    });
+    addTearDown(client.close);
+
+    await _pumpBalancePolicyPage(
+      tester,
+      client,
+      company: sensitiveReaderCompany,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'You can view policy history. Adding a version requires employee management and sensitive-data access.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('leave-balance-policy-type')), findsNothing);
+    expect(find.byKey(const ValueKey('leave-balance-policy-save')), findsNothing);
+    expect(find.text('No policy versions have been saved.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('calendar hides balance-policy navigation without sensitive read', (
+    tester,
+  ) async {
+    const managerWithoutSensitiveRead = Company('company-id', 'LB01', {
+      'ar': 'شركة اختبار',
+      'en': 'Test company',
+      'fr': 'Société test',
+    }, canManage: true, canManageEmployees: true);
+    final client = MockClient((request) async {
+      expect(request.url.path, '/v1/companies/company-id/leaves/calendar');
+      return http.Response(
+        jsonEncode({
+          'days': [],
+          'events': [],
+          'holidays': [],
+          'page': 1,
+          'total': 0,
+          'total_pages': 1,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_BalancePolicyTestSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LeaveCalendarPage(
+            company: managerWithoutSensitiveRead,
+            initialMonth: DateTime(2035, 6, 15),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('leave-calendar-balance-policies')),
+        findsNothing);
+    expect(find.text('Leave calendar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,49 +334,83 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('late history response from replaced page cannot replace newer rows', (
+  testWidgets('late filtered response cannot replace post-save history rows', (
     tester,
   ) async {
-    final oldResponse = Completer<http.Response>();
+    final delayedFilterResponse = Completer<http.Response>();
     var gets = 0;
-    final client = MockClient((request) {
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        return http.Response(
+          jsonEncode({'policy': {'id': 'saved-policy'}}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       gets++;
-      if (gets == 1) return oldResponse.future;
-      return Future.value(
-        _policies([
+      if (gets == 1) {
+        return _policies([
           _policyRow(
-            id: 'new-page-policy',
-            leaveType: 'annual',
-            version: 2,
-            effectiveFrom: '2041-01-01',
+            id: 'initial-history-policy',
+            leaveType: 'sick',
+            version: 1,
+            effectiveFrom: '2040-01-01',
           ),
-        ]),
-      );
+        ]);
+      }
+      if (gets == 2) {
+        expect(request.url.queryParameters, {'leave_type': 'annual'});
+        return delayedFilterResponse.future;
+      }
+      expect(request.url.queryParameters, {'leave_type': 'annual'});
+      return _policies([
+        _policyRow(
+          id: 'newer-post-save-policy',
+          leaveType: 'annual',
+          version: 2,
+          effectiveFrom: '2041-01-01',
+        ),
+      ]);
     });
     addTearDown(client.close);
 
     await _pumpBalancePolicyPage(tester, client);
-    await tester.pump();
-    await _pumpBalancePolicyPage(tester, client, pageKey: UniqueKey());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('leave-balance-policy-new-page-policy')),
-        findsOneWidget);
+    await _selectBalanceHistoryType(tester, 'Annual');
+    await tester.pump();
+    expect(gets, 2);
 
-    oldResponse.complete(
+    final today = DateTime.now();
+    await _fillBalancePolicyForm(
+      tester,
+      date: DateTime(today.year, today.month, 10).toIso8601String().substring(0, 10),
+      settleAnimations: false,
+    );
+    await tester.tap(find.byKey(const ValueKey('leave-balance-policy-save')));
+    await tester.pumpAndSettle();
+    expect(gets, 3);
+    expect(
+      find.byKey(const ValueKey('leave-balance-policy-newer-post-save-policy')),
+      findsOneWidget,
+    );
+
+    delayedFilterResponse.complete(
       _policies([
         _policyRow(
-          id: 'stale-replaced-page-policy',
-          leaveType: 'sick',
+          id: 'stale-filter-policy',
+          leaveType: 'annual',
           version: 1,
           effectiveFrom: '2040-01-01',
         ),
       ]),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('leave-balance-policy-new-page-policy')),
-        findsOneWidget);
     expect(
-      find.byKey(const ValueKey('leave-balance-policy-stale-replaced-page-policy')),
+      find.byKey(const ValueKey('leave-balance-policy-newer-post-save-policy')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('leave-balance-policy-stale-filter-policy')),
       findsNothing,
     );
     expect(tester.takeException(), isNull);
