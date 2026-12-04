@@ -28,11 +28,15 @@ class Company {
     this.names, {
     this.version = 1,
     this.canManage = false,
+    this.canManageEmployees = false,
+    this.canReadSensitive = false,
     this.profile = const {},
     this.canReadOrganization = false,
   });
   final int version;
   final bool canManage;
+  final bool canManageEmployees;
+  final bool canReadSensitive;
   final bool canReadOrganization;
   final Map<String, String> profile;
   static const profileKeys = [
@@ -56,6 +60,8 @@ class Company {
     },
     version: row['version'] as int? ?? 1,
     canManage: row['can_manage'] == true,
+    canManageEmployees: row['can_manage_employees'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
     canReadOrganization:
         row['can_read_organization'] == true ||
         row['can_manage_organization'] == true,

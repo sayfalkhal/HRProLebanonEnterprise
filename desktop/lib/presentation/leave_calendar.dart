@@ -354,7 +354,7 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
           ),
         ),
         actions: [
-          if (widget.company.canManage)
+          if (widget.company.canReadSensitive)
             IconButton(
               key: const ValueKey('leave-calendar-balance-policies'),
               tooltip: _leaveCalendarText(

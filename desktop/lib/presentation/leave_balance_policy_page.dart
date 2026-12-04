@@ -53,6 +53,9 @@ class _LeaveBalancePolicyPageState
   bool _saving = false;
   String? _error;
 
+  bool get _canWrite =>
+      widget.company.canManageEmployees && widget.company.canReadSensitive;
+
   @override
   void initState() {
     super.initState();
@@ -254,14 +257,15 @@ class _LeaveBalancePolicyPageState
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           ],
           const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+          if (_canWrite)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     Text(
                       _balancePolicyText(
                         context,
@@ -384,11 +388,25 @@ class _LeaveBalancePolicyPageState
                         ),
                       ),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          if (!_canWrite)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _balancePolicyText(
+                    context,
+                    'يمكنك عرض سجل السياسات. تتطلب إضافة نسخة صلاحية إدارة الموظفين وقراءة البيانات الحساسة.',
+                    'You can view policy history. Adding a version requires employee management and sensitive-data access.',
+                    'Vous pouvez consulter l’historique. L’ajout d’une version nécessite la gestion des employés et l’accès aux données sensibles.',
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           Text(
             _balancePolicyText(
