@@ -1,10 +1,11 @@
-# F28 balance engine and F29 consumer source-test matrix
+# F28 configurable accrual and immutable ledger source-test matrix
 
-**Status:** planning matrix only. Policy version storage and the desktop form in
-PRs #325–#327 preserve opaque configuration. They do not yet define accrual,
-carryover, ledger, reservation, or leave-consumption contracts. Keep these cases
-NOT IMPLEMENTED until the engine/API contracts land. Tests remain NOT RUN under
-the owner gate.
+**Status:** B010 source plan for #338. The B009 policy-version foundation and
+opaque editor in #325–#327 are already integrated; do not repeat their
+storage/UI cases. Issue #338 now specifies the balance and accrual routes below.
+W1 owns final configuration schema, response-key, transaction, and error
+validation; cases must match the version he posts to #338 before the test
+source is committed. Tests remain NOT RUN.
 
 No legal rate, accrual amount, rounding outcome, cap, negative-balance limit,
 eligibility precedence, or timing rule may be inferred by these tests. Each
@@ -24,22 +25,52 @@ sets every relevant choice explicitly.
 | Negative balance | disallowed, explicitly allowed with a configured limit, and at/beyond the limit | No negative balance without an explicit allowance; configured limits are enforced atomically | Pure rule tests + API/DB |
 | Effective versions | policy change within a period, on a boundary, and retroactive-looking input | Posted ledger rows remain unchanged; only future unposted accrual uses the later effective version; past-effective policy writes follow an explicit conflict rule | API/DB |
 | Opening import | first import, same `x-operation-id` replay, and altered payload under the same ID | One opening transaction per authorized source/scope; same payload replays; changed payload conflicts; actor/source/reviewer are audited | API/DB |
-| Adjustments and reversals | reasonless adjustment, authorized adjustment, reviewer separation, reversal replay | A reason and independent reviewer are required; reversal appends a compensating entry and never edits the original | API/DB |
+| Opening and adjustments | one-time opening import with explicit source/review metadata; authorized reasoned adjustment; repeated operation IDs | Opening source is explicit and reviewed; adjustments require the documented permission/reason; replay cannot create a duplicate entry | API/DB |
 | Immutable ledger | attempted update/delete through runtime role; cross-tenant and out-of-scope reads | Entries are append-only and visible only within authorized company/branch and sensitive scope | API/DB |
-| Idempotent balance transitions | reserve, release, consume, repeated operation IDs, concurrent duplicate attempts | A reservation is applied/released/consumed once; concurrent requests cannot double-debit or exceed available balance | API/DB |
+| Idempotent accrual | same-operation replay, changed input, stale ledger version, concurrent duplicate accrual requests | One accrual result per accepted period; retries do not duplicate ledger/audit rows and stale/changed writes fail atomically | API/DB |
 | Missing policy | leave type with no effective policy and employee with no eligible rule | Fail closed with a generic conflict and no balance/ledger/receipt mutation | API/DB |
 
-## F29 leave-request integration
+## Current route contract and source-case mapping
+
+- Preserve policy history at
+  `GET/POST /v1/companies/{company}/leaves/balance-policies`, with explicitly
+  effective-dated versions and an object-valued `configuration`. An empty
+  configuration remains valid history but never creates an accrual.
+- Balance reads use
+  `GET /v1/companies/{company}/employees/{employee}/leave-balances` with
+  explicit `leave_type` and `as_of`. Assert balance and unit, latest ledger
+  version, applied policy version, and effective date; no matching or
+  ambiguous policy returns a generic unresolved conflict and no calculated
+  amount.
+- Accrual writes use
+  `POST /v1/companies/{company}/employees/{employee}/leave-balances/accruals`
+  with explicit `leave_type`, `through_date`, `If-Match` ledger version, and
+  `x-operation-id`. Assert exact replay, changed-input conflict, stale-version
+  conflict, append-only period rows, and atomic no-side-effect failure.
+- Opening import and reasoned adjustments are covered only if W1 publishes a
+  specific append-only endpoint that enforces explicit source/amount/unit/date,
+  company/employee scope, review requirements, and idempotency in one
+  transaction. Do not invent an endpoint or reviewer rule.
+- Keep test numeric expectations tied to synthetic, fully specified policy
+  objects. Do not introduce Lebanon rates or default cadence, eligibility,
+  date source, rounding, caps, carryover, expiry, or negative-balance values.
+
+The first API source file should cover the case table above plus explicit
+policy-effective version selection on either side of a boundary, same-period
+single posting, and existing posted-row immutability after a later policy
+version. Each rejected or replayed operation must compare ledger, audit, and
+receipt snapshots before and after. Runtime source fixtures use synthetic
+company/employee data and clean ledger, adjustments, audit, and receipts before
+employee/company fixtures.
+
+## F29/EOS non-side-effect boundary for this task
 
 | Scenario | Required assertion once contracts land |
 | --- | --- |
-| Pending request and replay | A pending request does not consume balance; retrying request creation does not reserve twice. |
-| Approval | The approved decision and the explicitly contracted reserve/consume transition are atomic; a replay does not debit again. |
-| Rejection or cancellation | Any existing reservation is released once; no historical ledger entry is deleted or rewritten. |
-| Request edit after reservation | Stale reservations are not silently reused; behavior follows an explicit version/operation contract. |
-| Concurrent approvals | Duplicate/concurrent approval cannot double-consume or create a negative balance outside configured policy. |
-| No effective policy | Request decision cannot silently invent an entitlement or default balance; return the agreed generic conflict and preserve request/ledger state. |
-| Scope and privacy | Cross-company or unauthorized branch users cannot list balances, inspect ledger/review details, or mutate reservations. |
+| Accrual/read requests | Leave request rows, leave decisions/history, reservation/consumption state, and payroll rows do not change as a side effect of balance reads or accrual posting. |
+| No F29 consumption | This slice does not add a reserve, release, consume, approve, cancel, or leave-request balance binding. Keep those operations blocked pending #181. |
+| No end-of-service settlement | This slice does not calculate or post a termination/settlement payout, mutate F41 service-history events, or link the balance ledger to payroll. Keep those operations blocked pending #216 and legal review. |
+| Atomicity | A missing/tied policy, failed accrual, replay, or stale ledger version leaves leave-request/decision, payroll, audit, receipt, and ledger counts unchanged except for the explicitly successful accrual receipt/ledger/audit rows. |
 
 ## Current source coverage boundary
 
