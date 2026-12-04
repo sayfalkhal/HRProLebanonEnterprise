@@ -218,8 +218,7 @@ final class Employees {
       final assignedEmploymentTypeEmployeeVersion = employee.remove(
         'employment_type_employee_version',
       );
-      employee['employment_type_assignment'] = !canReadSensitive ||
-              employmentTypeAssignmentId == null
+      employee['employment_type_assignment'] = employmentTypeAssignmentId == null
           ? null
           : {
               'id': employmentTypeAssignmentId,
