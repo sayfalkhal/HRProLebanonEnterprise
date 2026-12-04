@@ -239,15 +239,21 @@ void main() {
     tester,
   ) async {
     final client = MockClient((request) async {
-      expect(request.url.path, '/v1/companies/company-id/leaves/calendar');
-      return _json({
-        'days': [],
-        'events': [],
-        'holidays': [],
-        'page': 1,
-        'total': 0,
-        'total_pages': 1,
-      });
+      if (request.url.path == '/v1/companies/company-id/leaves/calendar') {
+        return _json({
+          'days': [],
+          'events': [],
+          'holidays': [],
+          'page': 1,
+          'total': 0,
+          'total_pages': 1,
+        });
+      }
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/leaves/balance-policies',
+      );
+      return _json({'policies': []});
     });
     addTearDown(client.close);
     await _pumpCalendar(tester, client, company: _company);
@@ -261,5 +267,10 @@ void main() {
       find.byKey(const ValueKey('leave-calendar-balance-policies')),
       findsOneWidget,
     );
+    await tester.tap(
+      find.byKey(const ValueKey('leave-calendar-balance-policies')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Leave balance policies'), findsOneWidget);
   });
 }
