@@ -3,9 +3,11 @@
 **Status:** B010 source plan for #338. The B009 policy-version foundation and
 opaque editor in #325–#327 are already integrated; do not repeat their
 storage/UI cases. Issue #338 now specifies the balance and accrual routes below.
-W1 owns final configuration schema, response-key, transaction, and error
-validation; cases must match the version he posts to #338 before the test
-source is committed. Tests remain NOT RUN.
+W1's v1 contract and manager addenda are approved in #338 comments
+7420466934/7420528226/7420571998 and manager approval 7420587523. Tests must
+match that contract exactly. Tests remain NOT RUN.
+Model record: `OWNER-CONFIRMED / RUNTIME UNVERIFIED` under #121; High applies
+to these financial/security cases.
 
 No legal rate, accrual amount, rounding outcome, cap, negative-balance limit,
 eligibility precedence, or timing rule may be inferred by these tests. Each
@@ -30,6 +32,12 @@ sets every relevant choice explicitly.
 | Idempotent accrual | same-operation replay, changed input, stale ledger version, concurrent duplicate accrual requests | One accrual result per accepted period; retries do not duplicate ledger/audit rows and stale/changed writes fail atomically | API/DB |
 | Missing policy | leave type with no effective policy and employee with no eligible rule | Fail closed with a generic conflict and no balance/ledger/receipt mutation | API/DB |
 
+Rule configuration source cases additionally validate the required non-empty
+`eligible_service_states` (`in_service` and/or `terminated`), company selector
+match-all behavior, explicit scheduled-workday holiday handling, reset anchors
+for `none`/`capped` carryover, unit consistency across policy versions and
+ledger entries, and monthly/annual effective-date boundary validation.
+
 ## Current route contract and source-case mapping
 
 - Preserve policy history at
@@ -49,10 +57,16 @@ sets every relevant choice explicitly.
   with explicit `leave_type`, `through_date`, `If-Match` ledger version, and
   `x-operation-id`. Assert exact replay, changed-input conflict, stale-version
   conflict, append-only period rows, and atomic no-side-effect failure.
-- Opening import and reasoned adjustments are covered only if W1 publishes a
-  specific append-only endpoint that enforces explicit source/amount/unit/date,
-  company/employee scope, review requirements, and idempotency in one
-  transaction. Do not invent an endpoint or reviewer rule.
+- Opening preparation uses
+  `POST .../leave-balances/opening-imports`; the independent review action uses
+  `POST .../opening-imports/{request_id}/review`. Test distinct authenticated
+  preparer/reviewer, approve/reject, one-time import, `If-Match`, same-operation
+  replay, changed operation, ciphertext/provenance, and no ledger entry before
+  approval. Do not trust caller-supplied reviewer identity.
+- Adjustments use `POST .../leave-balances/adjustments` and require explicit
+  signed nonzero amount, unit, effective date, source, reason, current
+  `If-Match`, operation ID, and sensitive employee-management scope. Replay and
+  stale/changed input must not duplicate or mutate prior entries.
 - Keep test numeric expectations tied to synthetic, fully specified policy
   objects. Do not introduce Lebanon rates or default cadence, eligibility,
   date source, rounding, caps, carryover, expiry, or negative-balance values.
@@ -60,10 +74,15 @@ sets every relevant choice explicitly.
 The first API source file should cover the case table above plus explicit
 policy-effective version selection on either side of a boundary, same-period
 single posting, and existing posted-row immutability after a later policy
-version. Each rejected or replayed operation must compare ledger, audit, and
+version. Test complete periods only: monthly `effective_from` on day one,
+annual on January 1, custom days anchored to the version's effective date. Use
+synthetic F41 service events for eligibility; do not infer from mutable status,
+hire date, or `occurred_at`. Assert explicit numeric calculations only from
+fully specified policy objects and documented PostgreSQL numeric/rounding
+order. Each rejected or replayed operation must compare ledger, audit, and
 receipt snapshots before and after. Runtime source fixtures use synthetic
-company/employee data and clean ledger, adjustments, audit, and receipts before
-employee/company fixtures.
+company/employee data and clean ledger, opening, adjustment, audit, and receipt
+rows before employee/company fixtures.
 
 ## F29/EOS non-side-effect boundary for this task
 
