@@ -2495,7 +2495,7 @@ class HostClient {
   Future<Map<String, dynamic>> createCompanyLeaveBalancePolicy(
     String token,
     String company, {
-    required String idempotencyKey,
+    required String operationId,
     required String leaveType,
     required String effectiveFrom,
     required Map<String, dynamic> configuration,
@@ -2504,7 +2504,7 @@ class HostClient {
       'POST',
       '/v1/companies/$company/leaves/balance-policies',
       token: token,
-      headers: {'Idempotency-Key': idempotencyKey},
+      headers: {'x-operation-id': operationId},
       body: {
         'leave_type': leaveType,
         'effective_from': effectiveFrom,

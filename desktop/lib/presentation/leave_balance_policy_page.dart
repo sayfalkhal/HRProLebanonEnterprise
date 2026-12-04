@@ -166,7 +166,7 @@ class _LeaveBalancePolicyPageState
           .createCompanyLeaveBalancePolicy(
             token,
             widget.company.id,
-            idempotencyKey: idempotencyKey,
+            operationId: idempotencyKey,
             leaveType: _leaveType!,
             effectiveFrom: effectiveFrom,
             configuration: configuration,
