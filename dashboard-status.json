@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:53:22Z",
+  "updatedAt": "2026-12-04T09:56:21Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2663,11 +2663,35 @@
     },
     {
       "id": "B009-F46-F47-IMPLEMENTATION-PLAN",
-      "status": "in_progress",
-      "name": "Decompose training sessions/outcomes (#236) and fleet assignment/maintenance (#238), preserving existing records and #220 expense deduplication.",
+      "status": "done",
+      "name": "Static decomposition complete: existing employee training record is employee-scoped; F46 needs additive catalog/session/enrollment extensions. No fleet/vehicle model, API, or UI exists for F47. Source-only implementation can proceed under #236/#238; expense integration depends on F42.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
-      "updatedAt": "2026-12-04T09:53:22Z"
+      "updatedAt": "2026-12-04T09:56:21Z"
+    },
+    {
+      "id": "B009-F46-SESSION-FOUNDATION",
+      "status": "queued",
+      "name": "Additive catalog/session/enrollment foundation while preserving employee_training_record history; reserve migration 109 after dependency sequence.",
+      "worker": "W1 after F42",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
+      "updatedAt": "2026-12-04T09:56:21Z"
+    },
+    {
+      "id": "B009-F47-FLEET-FOUNDATION",
+      "status": "queued",
+      "name": "Greenfield vehicle identity/assignment/maintenance foundation; reserve migration 110 after dependency sequence. F42-linked expense deduplication remains a follow-on.",
+      "worker": "W2 after F43",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/238",
+      "updatedAt": "2026-12-04T09:56:21Z"
+    },
+    {
+      "id": "B009-F46-F47-REGRESSION-SOURCES",
+      "status": "queued",
+      "name": "After W1/W2 foundations, add source-only tests for privacy, branch isolation, assignment overlap and historical retention; NOT RUN.",
+      "worker": "W3 after F44",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
+      "updatedAt": "2026-12-04T09:56:21Z"
     }
   ],
   "blockers": [
