@@ -653,6 +653,7 @@ final class Attendance {
     String? employmentType,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    var canReadCompanyEmploymentType = false;
     if (employmentType != null) {
       final access = await tx.execute(
         Sql.named(
@@ -661,6 +662,7 @@ final class Attendance {
         parameters: {'company': company},
       );
       if (access.single[0] != true) throw const OperationDenied();
+      canReadCompanyEmploymentType = true;
       final activeType = await tx.execute(
         Sql.named('''
           SELECT hr.attendance_employment_type_is_active(
@@ -701,6 +703,13 @@ final class Attendance {
         parameters: {'company': company, 'employee': employee},
       );
       if (access.single[0] != true) throw const OperationDenied();
+      final companySensitiveAccess = await tx.execute(
+        Sql.named(
+          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+        ),
+        parameters: {'company': company},
+      );
+      canReadCompanyEmploymentType = companySensitiveAccess.single[0] == true;
       if (employeeBranch != null) {
         await tx.execute(
           Sql.named(
@@ -887,15 +896,19 @@ final class Attendance {
             ? branch
             : employeeBranch,
         'employment_type_id': employmentType,
-        'employment_type_id_at_close':
-            employeeHoliday?['employment_type_id_at_close'] ??
-                resolved['employment_type_id_at_close'],
-        'employment_type_assignment_id_at_close':
-            employeeHoliday?['employment_type_assignment_id_at_close'] ??
-                resolved['employment_type_assignment_id_at_close'],
+        'employment_type_id_at_close': canReadCompanyEmploymentType
+            ? employeeHoliday?['employment_type_id_at_close'] ??
+                  resolved['employment_type_id_at_close']
+            : null,
+        'employment_type_assignment_id_at_close': canReadCompanyEmploymentType
+            ? employeeHoliday?['employment_type_assignment_id_at_close'] ??
+                  resolved['employment_type_assignment_id_at_close']
+            : null,
         'employment_type_effective_from_at_close':
-            employeeHoliday?['employment_type_effective_from_at_close'] ??
-                resolved['employment_type_effective_from_at_close'],
+            canReadCompanyEmploymentType
+            ? employeeHoliday?['employment_type_effective_from_at_close'] ??
+                  resolved['employment_type_effective_from_at_close']
+            : null,
         'applicability_rule_history': rules,
         'applicability_review_reason': reviewReason?['reason'],
         'applicability_reviewed_by': row[14],
