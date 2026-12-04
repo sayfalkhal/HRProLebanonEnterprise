@@ -61,6 +61,84 @@ String _ruleId(WidgetTester tester) {
   );
 }
 
+Future<void> _fillRuleForSave(
+  WidgetTester tester, {
+  required Locale locale,
+  required String ruleId,
+  required String selectorId,
+}) async {
+  await _enterValue(tester, 'leave-balance-rule-priority-$ruleId', '10');
+  await _enterValue(
+    tester,
+    'leave-balance-rule-selector-id-$ruleId',
+    selectorId,
+  );
+  await _enterValue(tester, 'leave-balance-rule-amount-$ruleId', '5');
+  final labels = switch (locale.languageCode) {
+    'ar' => {
+      'days': 'أيام',
+      'annual': 'سنوي',
+      'calendar_day': 'أيام تقويمية',
+      'none': 'لا شيء',
+      'in_service': 'في الخدمة',
+      'down': 'لأسفل',
+      'all': 'الكل',
+      'unlimited': 'بلا حد',
+      'forbidden': 'ممنوع',
+    },
+    'fr' => {
+      'days': 'Jours',
+      'annual': 'Annuel',
+      'calendar_day': 'Jours calendaires',
+      'none': 'Aucun',
+      'in_service': 'En service',
+      'down': 'Inférieur',
+      'all': 'Tout',
+      'unlimited': 'Sans limite',
+      'forbidden': 'Interdit',
+    },
+    _ => {
+      'days': 'Days',
+      'annual': 'Annual',
+      'calendar_day': 'Calendar days',
+      'none': 'None',
+      'in_service': 'In service',
+      'down': 'Down',
+      'all': 'All',
+      'unlimited': 'Unlimited',
+      'forbidden': 'Forbidden',
+    },
+  };
+  for (final entry in {
+    'unit': 'days',
+    'cadence': 'annual',
+    'basis': 'calendar_day',
+    'proration': 'none',
+    'rounding-mode': 'down',
+    'carryover': 'all',
+    'expiry': 'none',
+    'balance-cap': 'unlimited',
+    'negative-balance': 'forbidden',
+  }.entries) {
+    await _selectOption(
+      tester,
+      'leave-balance-rule-${entry.key}-$ruleId',
+      labels[entry.value]!,
+    );
+  }
+  final serviceState = find.byKey(
+    ValueKey('leave-balance-rule-state-$ruleId-in_service'),
+  );
+  await tester.ensureVisible(serviceState);
+  await tester.tap(serviceState);
+  await tester.pumpAndSettle();
+  await _enterValue(
+    tester,
+    'leave-balance-rule-rounding-scale-$ruleId',
+    '0',
+  );
+}
+
 void main() {
   for (final locale in const [Locale('en'), Locale('ar'), Locale('fr')]) {
     testWidgets(
@@ -388,6 +466,164 @@ void main() {
           (rules.single as Map<String, dynamic>)['selector'],
           {'kind': 'contract', 'id': contractId},
         );
+        expect(
+          requests.every(
+            (request) =>
+                request.url.path ==
+                '/v1/companies/company-id/leaves/balance-policies',
+          ),
+          isTrue,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'non-contract selector keeps generic target copy and payload (${locale.languageCode})',
+      (tester) async {
+        const employeeId = '22222222-2222-4222-8222-222222222222';
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          expect(
+            request.url.path,
+            '/v1/companies/company-id/leaves/balance-policies',
+          );
+          if (request.method == 'GET') {
+            return http.Response(
+              jsonEncode({'policies': []}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final configuration = body['configuration'] as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'policy': {
+                'id': 'saved-policy',
+                'leave_type': body['leave_type'],
+                'version': 1,
+                'effective_from': body['effective_from'],
+                'configuration': configuration,
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_ContractSelectorSession.new),
+              hostProvider.overrideWithValue(
+                HostClient(
+                  Uri.parse('https://server200:8788'),
+                  client,
+                  allowLoopbackHttp: false,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: locale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: LeaveBalancePolicyPage(company: _company),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _selectOption(
+          tester,
+          'leave-balance-policy-type',
+          switch (locale.languageCode) {
+            'ar' => 'سنوية',
+            'fr' => 'Annuel',
+            _ => 'Annual',
+          },
+        );
+        final effectiveDate = find.byKey(
+          const ValueKey('leave-balance-policy-effective-date'),
+        );
+        await tester.ensureVisible(effectiveDate);
+        await tester.tap(effectiveDate);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(TextButton).last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('leave-balance-policy-add-rule')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('leave-balance-policy-add-rule')),
+        );
+        await tester.pumpAndSettle();
+        final ruleId = _ruleId(tester);
+        await _selectOption(
+          tester,
+          'leave-balance-rule-selector-$ruleId',
+          switch (locale.languageCode) {
+            'ar' => 'موظف',
+            'fr' => 'Employé',
+            _ => 'Employee',
+          },
+        );
+        expect(
+          find.text(
+            switch (locale.languageCode) {
+              'ar' => 'معرّف الهدف UUID *',
+              'fr' => 'UUID de la cible *',
+              _ => 'Target UUID *',
+            },
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            switch (locale.languageCode) {
+              'ar' => 'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
+              'fr' => 'L’identifiant doit appartenir à cette entreprise.',
+              _ => 'The ID must belong to this company.',
+            },
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            switch (locale.languageCode) {
+              'ar' => 'أدخل UUID لعقد موجود. تُحسم الأهلية من أحداث صريحة مؤرخة؛ ولا تُستنتج من حالة العقد.',
+              'fr' => 'Saisissez l’UUID d’un contrat existant. L’admissibilité repose sur des événements datés explicites ; le statut du contrat n’est pas déduit.',
+              _ => 'Enter an existing contract UUID. Eligibility uses explicit dated events; contract status is not inferred.',
+            },
+          ),
+          findsNothing,
+        );
+        await _fillRuleForSave(
+          tester,
+          locale: locale,
+          ruleId: ruleId,
+          selectorId: employeeId,
+        );
+        final save = find.byKey(
+          const ValueKey('leave-balance-policy-save'),
+        );
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        final posted = requests.singleWhere(
+          (request) => request.method == 'POST',
+        );
+        final postedBody = jsonDecode(posted.body) as Map<String, dynamic>;
+        final configuration = postedBody['configuration'] as Map<String, dynamic>;
+        final rules = configuration['rules'] as List;
+        final rule = rules.single as Map<String, dynamic>;
+        expect(rule['selector'], {'kind': 'employee', 'id': employeeId});
+        expect((rule['selector'] as Map<String, dynamic>).keys.toSet(), {
+          'kind',
+          'id',
+        });
         expect(
           requests.every(
             (request) =>
