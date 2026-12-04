@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-03T17:19:10Z",
+  "updatedAt": "2026-12-04T01:20:13Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "استلام المدير الجديد وفق #323 موثق بالتعليق 7386297118. main@a363987؛ استئناف B009. #321 و#322 مفتوحان وتحت HOLD لإصلاح مراجعة F26. فروع W1/W2 موجودة، ومصادر اختبارات W3 الخاصة بـF26 لم تُرفع بعد. Luna: OWNER-CONFIRMED / RUNTIME UNVERIFIED. تقدم التسليم 11/66 (16.7%)، القبول الوظيفي 0/66، الاختبارات NOT RUN.",
-  "next": "إصلاح الملاحظات المصدرية على #321/#322 وكتابة اختبارات F26 على فرع W3 مستقل. مراجعة متقاطعة قبل التكامل إلى batch/development. لا اختبارات حتى إذن المالك بعد اكتمال المراحل الست.",
+  "summary": "تأكيد المالك في #323: النموذج Luna 6 High. استلام B009 قائم على main@a363987. W1/W2 أتما إصلاحات أولية على PR #322/#321، وW3 فتح PR #324 لمصادر F26. المراجعة الساكنة لـM وجدت fallback العطلة غير مكتمل وتدقيق schedule snapshot جارٍ. جاهزية الكود 11/66 (16.7%)، القبول الوظيفي 0/66، الاختبارات NOT RUN.",
+  "next": "استكمال fallback في helper وتصحيح/تأكيد snapshot، استكمال حالات PR #324، مراجعة ساكنة متقاطعة. لا اختبارات أو دمج إلى main قبل البوابة وإذن المالك.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "استلام #323 وتنسيق مراجعات F26؛ الاختبارات NOT RUN؛ main دون تغيير.",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "task": "مراجعة مصدرية مستقلة لـPR #321/#322/#324، تثبيت عقد API ومتابعة قرارات المالك؛ الاختبارات NOT RUN.",
+      "updatedAt": "2026-12-04T01:20:13Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "إصلاح مراجعات #322: helper استحقاق العطلة والرواتب، فرع اللقطة عند review_required، عقد applicability_status. لا اختبارات.",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "task": "استكمال fallback من عطلة الشركة المستثناة إلى public reference المنطبق، والتحقق من فرع snapshot عند review_required في #322.",
+      "updatedAt": "2026-12-04T01:20:13Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "إصلاح #321: مواءمة قراءة applicability_status وإعادة استخدام operation ID لمحاولة الشبكة الملتبسة. لا اختبارات.",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "task": "راجع #321: حقول GET وoperation ID للمحاولة المتطابقة مصححة في e28fed4؛ تنسيق حالات regression مع W3.",
+      "updatedAt": "2026-12-04T01:20:13Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "كتابة مصادر تغطية F26 على فرع مستقل، حسب #320 وملاحظتي #321/#322. لا تنفيذ للاختبارات.",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "task": "وسّع PR #324: حالات #320 وواجهات GET/إعادة المحاولة؛ مصادر فقط وNOT RUN.",
+      "updatedAt": "2026-12-04T01:20:13Z"
     }
   ],
   "items": [
@@ -2480,26 +2480,26 @@
     {
       "id": "B009-F26-W1-REVIEW-FIX",
       "status": "in_progress",
-      "name": "إصلاح مراجعة API/التقويم واللقطة وفق #322؛ اختبارات NOT RUN",
+      "name": "استكمال fallback والتحقق من snapshot في #322؛ اختبارات NOT RUN",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "updatedAt": "2026-12-04T01:20:13Z"
     },
     {
       "id": "B009-F26-W2-REVIEW-FIX",
-      "status": "in_progress",
-      "name": "إصلاح عقد GET وإعادة المحاولة وفق #321؛ اختبارات NOT RUN",
+      "status": "code_ready",
+      "name": "مواءمة GET وإعادة المحاولة في #321، مراجعة مصدرية أولية؛ اختبارات NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "updatedAt": "2026-12-04T01:20:13Z"
     },
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "استعادة/كتابة حالات F26 من #320 و#321 و#322؛ NOT RUN",
+      "name": "مصادر regression لـF26 في #324، قيد التوسعة والمراجعة؛ NOT RUN",
       "worker": "W3",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-03T17:19:10Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
+      "updatedAt": "2026-12-04T01:20:13Z"
     }
   ],
   "blockers": [
@@ -2534,6 +2534,10 @@
     "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
   "events": [
+    {
+      "at": "2026-12-04T01:20:13Z",
+      "message": "المالك أكد Luna 6 High على #323 comment 7397706168. مراجعة M أكدت تصحيح GET/idempotency في #321، وbranch snapshot metadata في #322؛ helper fallback ما زال غير مكتمل ويجري إصلاحه. W3 يوسع PR #324. لا اختبارات."
+    },
     {
       "at": "2026-12-03T17:19:10Z",
       "message": "استلم M المشروع وفق #323 على main@a363987، وتحقق من refs B009/development وقرارات المالك. وزّع إصلاحات مراجعة F26 على W1/W2 ومصادر التغطية على W3. PR #321/#322 HOLD؛ الاختبارات NOT RUN. لا تغيير في نسب 11/66 و0/66."
