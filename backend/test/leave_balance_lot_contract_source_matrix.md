@@ -2,9 +2,10 @@
 
 **Scope:** approved owner decisions #342 comment 7421765628 and #345 comment
 7421766500, applied to the F28 v1 contract in #338. The lot section reflects
-W1's proposed migration113 schema and API seam; the effective-contract-event
-section remains semantic until W1 publishes that source. Fixtures must be
-synthetic. Tests are **NOT RUN**; this is not functional acceptance.
+W1's draft migration113 schema/API; the #345 event schema and API contract are
+published in comment 7423833560, while that implementation remains pending.
+Fixtures must be synthetic. Tests are **NOT RUN**; this is not functional
+acceptance.
 
 Model record: `OWNER-CONFIRMED / RUNTIME UNVERIFIED` under #121; High applies to
 these financial/security cases.
@@ -81,23 +82,33 @@ these financial/security cases.
 
 ## Contract-selector effective-history cases
 
-| Case | Source-level assertion | Contract detail to freeze before executable DB assertions |
+The owner-approved contract in #345 comment 7423833560 is an additive,
+append-only `hr.employee_contract_eligibility_event` source. W1's posted
+contract names `company_id`, `employee_id`, `contract_id`, explicit
+`effective_on`, `eligibility` (`eligible` or `ineligible`), per-contract
+`event_version`, operation UUID, actor, and recorded timestamp, with a
+company/employee/contract composite foreign key. No backfill is allowed.
+Collection/detail APIs and mutation payloads follow that comment's frozen
+schema; this matrix introduces no additional route, key, or response shape.
+
+| Case | Source-level assertion | Contract detail / source boundary |
 |---|---|---|
-| Explicit date boundary | Seed an explicit contract eligibility event and query/accrue on dates before, at, and after its effective date. Resolution follows the documented `effective_on` boundary convention and ignores the later event for earlier as-of dates. | Event types, transition model, and inclusive/exclusive boundary. |
-| As-of contract match | A contract selector resolves only when the explicit history proves that the referenced same-company, same-employee contract is eligible at the F28 selector evaluation date. | Linkage and selector evaluation date follow F28 period/proration rules. |
-| Event order / continuity | Valid explicit state changes in date order resolve; duplicate or invalid transitions, overlapping eligible intervals, contradictory same-date events, or a gap that leaves eligibility unknown fail closed. | Event ordering rules and any domain-specific state set; do not invent statuses. |
-| Missing history | Existing contract with no effective-dated event source is unresolved. Do not fall back to mutable `status`, `starts_on`/`ends_on` alone, `occurred_at`, or decrypted prior revisions. | Generic unresolved API error from existing F28 contract. |
-| Employee/company ownership | A contract event or rule whose contract belongs to another employee/company is rejected without disclosure. A cross-company target cannot be used to resolve or mutate the current employee’s rule. | Exact 403/404 mapping and route shape. |
-| Authorization and RLS | Reads/writes are constrained to current company/employee/branch permissions and sensitive access; cross-scope IDs cannot enumerate event existence. Event records are append-only and audited with actor and event identifiers. | Permission names, event table/trigger seam, and privacy projection. |
-| Fail-closed side effects | Any missing/ambiguous timeline or unauthorized target returns the generic conflict/denied shape and leaves ledger, contract-event history, audit, and operation receipt unchanged. | Exact counters/tables once W1 publishes the implementation. |
-| No precedence invention | Contract resolution does not alter the approved selector-priority rules. Tests assert only explicitly configured contract matches and leave unapproved tie/precedence behavior unresolved. | No new selector priority rule is inferred here. |
+| Explicit date boundary | A contract with an event before the evaluation date, on the date, and after it resolves from the latest event whose `effective_on` is at or before the accrual date. The later event cannot change an earlier as-of result. | The published event key is `effective_on`; policy resolution uses the accrual evaluation date. |
+| No inferred history / no backfill | A new or legacy contract without an explicit event remains unknown. Never infer eligibility from mutable current status, `occurred_at`, encrypted revisions, or current `starts_on`/`ends_on`; migration adds no historical events. | Effective status only comes from approved explicit events. |
+| Contract interval and ownership | Event writes validate contract belongs to the same company and employee and the explicit date lies within the contract interval (`starts_on` and `ends_on` inclusive; open end has no upper limit). Cross-employee/company IDs cannot be used to resolve or mutate another person's rule. | Composite company/employee/contract FK and published route contract; failures remain non-enumerating. |
+| Chronology and ambiguity | Per-contract event version increments under `If-Match`; duplicate effective dates and inconsistent/backfilled event order are rejected or fail closed. Any overlap/gap ambiguity in the derived eligibility timeline leaves the as-of contract state unresolved. | The approved source is an effective-dated point-event stream; do not invent an `effective_to` field or interval model. |
+| Authorization and append-only | GET uses scoped `employee.read_sensitive`; POST uses scoped `employee.manage` plus `employee.read_sensitive`. Source is append-only, actor/operation recorded, and there is no update/delete or historical-correction path. | Route names and body/envelope fields follow the frozen #345 comment only. |
+| Missing or ambiguous as-of eligibility | Missing events, an invalid date interval, or ambiguous history leaves the contract selector unresolved and the accrual operation writes no ledger, audit, or operation receipt. | Use the existing F28 fail-closed response; do not expose event existence across scope. |
+| No precedence invention | Contract eligibility resolves only whether the specifically selected contract is eligible as of the accrual date. It does not modify or add priority rules from #175; only existing approved precedence behavior may be referenced. | Do not assert a new tie-break or precedence order in this matrix. |
 
 ## Source status
 
 - Approved lot semantics: #342 owner decision; W1 migration113 source is in
   draft PR #354 at `db98b32`; it is not yet merged.
-- Approved effective-dated contract source: #345 owner decision; exact event
-  schema/status model is pending W1.
+- Approved effective-dated contract source: #345 owner decision; W1's
+  migration115 schema/API contract is published in comment 7423833560 but is
+  not yet integrated. This section is matrix-only; it adds no executable
+  assertions or guessed route/response fields.
 - Executable lot-allocation integration coverage is in
   `api_integration_test.dart`, including source-lot expiry, explicit negative
   allocation, same-key replay/input change, stale version, competing
