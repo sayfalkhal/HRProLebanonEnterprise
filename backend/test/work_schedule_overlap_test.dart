@@ -1,3 +1,4 @@
+import 'package:hrpro_backend/src/application/work_schedule_on_date.dart';
 import 'package:hrpro_backend/src/application/work_schedule_overlap.dart';
 import 'package:test/test.dart';
 
@@ -52,6 +53,81 @@ void main() {
         {...monday, 'override_kind': 'work'},
         earlierWeekday: 7,
         laterHoliday: holiday,
+      ),
+      hasLength(2),
+    );
+  });
+
+  test('schedule conflicts use only resolved holiday applicability', () {
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        monday,
+        earlierWeekday: 7,
+        laterHoliday: {
+          'public_reference': {
+            'applicability_status': 'review_required',
+            'work_required': false,
+          },
+        },
+      ),
+      hasLength(2),
+      reason: 'An unresolved reference must not suppress scheduled work.',
+    );
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        monday,
+        earlierWeekday: 7,
+        laterHoliday: {
+          'public_reference': {
+            'applicability_status': 'applicable',
+            'work_required': false,
+          },
+        },
+      ),
+      isEmpty,
+      reason: 'A resolved rest holiday suppresses the later shift.',
+    );
+  });
+
+  test('one-day work override preserves holiday applicability resolution', () {
+    const excludedHoliday = {
+      'public_reference': {
+        'applicability_status': 'not_applicable',
+        'work_required': false,
+      },
+    };
+    final oneDayWork = {...monday, 'override_kind': 'work'};
+    expect(applicableHolidayOnDate(excludedHoliday), isNull);
+    expect(holidayRequiresWork(oneDayWork, excludedHoliday), isFalse);
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        oneDayWork,
+        earlierWeekday: 7,
+        laterHoliday: excludedHoliday,
+      ),
+      hasLength(2),
+    );
+
+    const applicableRestHoliday = {
+      'public_reference': {
+        'applicability_status': 'applicable',
+        'work_required': false,
+      },
+    };
+    expect(applicableHolidayOnDate(applicableRestHoliday), {
+      'applicability_status': 'applicable',
+      'work_required': false,
+    });
+    expect(holidayRequiresWork(oneDayWork, applicableRestHoliday), isTrue);
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        oneDayWork,
+        earlierWeekday: 7,
+        laterHoliday: applicableRestHoliday,
       ),
       hasLength(2),
     );
