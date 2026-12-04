@@ -873,8 +873,12 @@ class HostClient {
     String company, {
     String? branchId,
     String? employeeId,
+    String? employmentTypeId,
   }) async {
-    if (branchId != null && employeeId != null) {
+    final targets = [branchId, employeeId, employmentTypeId]
+        .whereType<String>()
+        .length;
+    if (targets > 1) {
       throw ArgumentError('Choose one holiday applicability context.');
     }
     final body = await _request(
@@ -884,6 +888,7 @@ class HostClient {
       queryParameters: {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
+        if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
       },
     );
     return (body['holidays'] as List)
@@ -991,11 +996,15 @@ class HostClient {
     String operation, {
     String? branchId,
     String? employeeId,
+    String? employmentTypeId,
     required String effectiveFrom,
     required String applicability,
     required String reason,
   }) async {
-    if ((branchId == null) == (employeeId == null)) {
+    final targets = [branchId, employeeId, employmentTypeId]
+        .whereType<String>()
+        .length;
+    if (targets != 1) {
       throw ArgumentError('Choose exactly one holiday applicability target.');
     }
     final body = await _request(
@@ -1006,6 +1015,7 @@ class HostClient {
       body: {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
+        if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
         'effective_from': effectiveFrom,
         'applicability': applicability,
         'reason': reason,
