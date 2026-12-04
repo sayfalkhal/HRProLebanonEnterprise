@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:30:27Z",
+  "updatedAt": "2026-12-04T08:31:36Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -47,23 +47,23 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "راجع F28 stack؛ يتابع مراجعة #327 cleanup ace47d5 ويجهز تكامل B009 بعد اكتمال F26 source suite.",
-      "updatedAt": "2026-12-04T08:30:27Z"
+      "updatedAt": "2026-12-04T08:31:36Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "سلّم #325، مراجعات #326/#327 اكتملت؛ لا checks.",
-      "updatedAt": "2026-12-04T08:30:27Z"
+      "status": "active",
+      "task": "مراجعة source لـ#322 migrations/RLS/helpers كعمل مستقل أثناء استكمال W3؛ لا checks.",
+      "updatedAt": "2026-12-04T08:31:36Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "سلّم #326؛ أكد توافق contract مع #325، لا checks.",
-      "updatedAt": "2026-12-04T08:30:27Z"
+      "status": "active",
+      "task": "جرد read-only لـF29 UI والعقد المطلوب وفق #181، دون تعديل.",
+      "updatedAt": "2026-12-04T08:31:36Z"
     },
     {
       "id": "W3",
@@ -71,7 +71,7 @@
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
       "task": "#327 cleanup committed ace47d5; continue remaining F26 source coverage in #324, NOT RUN.",
-      "updatedAt": "2026-12-04T08:30:27Z"
+      "updatedAt": "2026-12-04T08:31:36Z"
     }
   ],
   "items": [
@@ -2540,6 +2540,22 @@
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323",
       "updatedAt": "2026-12-04T08:28:06Z"
+    },
+    {
+      "id": "B009-F26-DB-STATIC-REVIEW",
+      "status": "in_progress",
+      "name": "تدقيق migration/RLS/helper #322 مصدرّياً؛ NOT RUN",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
+      "updatedAt": "2026-12-04T08:31:36Z"
+    },
+    {
+      "id": "B009-F29-UI-INVENTORY",
+      "status": "in_progress",
+      "name": "جرد واجهة F29 وعقد API وفق #181 دون تغييرات",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/181",
+      "updatedAt": "2026-12-04T08:31:36Z"
     }
   ],
   "blockers": [
@@ -2572,6 +2588,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:31:36Z",
+      "message": "للاستفادة من الوقت بالتوازي: كُلّف W1 بمراجعة static لـmigration/RLS/helper في #322، وW2 بجرد F29 UI وعقد #181. W3 مستمر في حالات #324. لا اختبارات أو checks."
+    },
     {
       "at": "2026-12-04T08:30:27Z",
       "message": "W3 fixed F28 fixture cleanup in #327 at ace47d5; static-only. F28 API/UI/test PRs have no cross-layer mismatch in reviews. #324 still awaiting additional source cases required by #320; integration waits for complete review coverage."
