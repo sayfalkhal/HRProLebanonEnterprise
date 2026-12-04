@@ -26611,6 +26611,12 @@ void main() {
 
         await setPolicyPermission('employee.manage', false);
         try {
+          final sensitiveOnlyRead = await call('GET', path, token: token);
+          expect(
+            sensitiveOnlyRead.status,
+            200,
+            reason: '${sensitiveOnlyRead.body}',
+          );
           final deniedWrite = await call(
             'POST',
             path,
@@ -26624,8 +26630,32 @@ void main() {
           await setPolicyPermission('employee.manage', true);
         }
 
+        await setPolicyPermission('employee.read_sensitive', false);
+        try {
+          final deniedSensitiveWrite = await call(
+            'POST',
+            path,
+            token: token,
+            body: firstBody,
+            headers: {'x-operation-id': operation(12)},
+          );
+          expect(deniedSensitiveWrite.status, 403);
+          expect(deniedSensitiveWrite.body, {'error': 'forbidden'});
+        } finally {
+          await setPolicyPermission('employee.read_sensitive', true);
+        }
+
         final allBefore = await call('GET', path, token: token);
         expect(allBefore.status, 200, reason: '${allBefore.body}');
+        expect(allBefore.body['policies'], isEmpty);
+        final initialPolicyRows = await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.company_leave_balance_policy
+            WHERE company_id=CAST(@company AS uuid)
+          '''),
+          parameters: {'company': company},
+        );
+        expect(initialPolicyRows.single[0], 0);
         final annualBefore = await call(
           'GET',
           '$path?leave_type=annual',
@@ -26680,6 +26710,21 @@ void main() {
         expect(created.status, 201, reason: '${created.body}');
         expect(created.body['policy']['version'], 1);
         expect(created.body['policy']['configuration'], firstBody['configuration']);
+        final createdAudit = await owner.execute(
+          Sql.named('''
+            SELECT details->>'leave_type',details->>'version',
+              details->>'effective_from'
+            FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND action='company.leave_balance_policy_created'
+          '''),
+          parameters: {'company': company, 'actor': id!},
+        );
+        expect(createdAudit, hasLength(1));
+        expect(createdAudit.single[0], 'annual');
+        expect(createdAudit.single[1], '1');
+        expect(createdAudit.single[2], '2040-01-01');
         final replay = await call(
           'POST',
           path,
@@ -26734,6 +26779,26 @@ void main() {
         );
         expect(sickVersion.status, 201, reason: '${sickVersion.body}');
         expect(sickVersion.body['policy']['version'], 1);
+        final explicitEmptyConfiguration = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            'leave_type': 'other',
+            'effective_from': '2042-01-01',
+            'configuration': <String, dynamic>{},
+          },
+          headers: {'x-operation-id': operation(5)},
+        );
+        expect(
+          explicitEmptyConfiguration.status,
+          201,
+          reason: '${explicitEmptyConfiguration.body}',
+        );
+        expect(
+          explicitEmptyConfiguration.body['policy']['configuration'],
+          <String, dynamic>{},
+        );
 
         final annualHistory = await call(
           'GET',
