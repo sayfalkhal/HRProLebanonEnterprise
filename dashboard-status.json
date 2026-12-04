@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:09:00Z",
+  "updatedAt": "2026-12-04T10:11:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W2 مراجعة #324@e60294a وجدت مصادر backend لا تزال مطلوبة من #320: duplicate target/date، replay operation ID على rule POST، ciphertext/audit/append-only assertions، ورفض `/applicability-rules` بعد إغلاق الفترة (المغطى حالياً هو `/applicability`). W3 أضيفت له هذه الحالات. تصحيح: P0409 test صحيح مقابل #322@5aa5a43 (كل set guards تستخدم P0409).",
-  "next": "إغلاق المتبقي من #320 في #324، cross-review final heads، ثم تثبيت ترتيب الدمج على B009 مع بقاء التشغيل مقفلاً.",
+  "summary": "F28 is now IN PROGRESS overall, not wholly blocked: owner-approved storage-only policy foundation is implemented in #325, UI/history and permission split in #326, source regressions in #327; PRs remain open under static review and dependency-order integration. Only accrual, carryover, balance limits, settlement and balance-consuming calculations remain BLOCKED by missing owner contract #171. No tests run.",
+  "next": "Complete review of #326/#327 source heads and integrate approved storage-only foundation to batch/B009; keep calculation-dependent behavior blocked only at #171. Test gate remains locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -241,7 +241,7 @@
       "id": "F28",
       "name": "أرصدة الإجازات",
       "baseline": "N",
-      "status": "blocked"
+      "status": "in_progress"
     },
     {
       "id": "F29",
@@ -2512,26 +2512,26 @@
     {
       "id": "B009-F28-POLICY-FOUNDATION",
       "status": "code_ready",
-      "name": "#325 backend storage contract delivered; reviewed statically, NOT RUN; merge after dependency order",
+      "name": "#325 storage-only, append-only policy versions delivered; statically reviewed, PR remains open for dependency-order merge.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T08:28:06Z"
+      "updatedAt": "2026-12-04T10:11:00Z"
     },
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "in_progress",
-      "name": "W2 rechecks latest #326/#327 against owner-approved #171 foundation and permission/version/idempotency/immutable-history requirements.",
+      "name": "#326 read-only history/write permission split and stale/empty failed-load state implemented; cross-review pending.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T09:08:56Z"
+      "updatedAt": "2026-12-04T10:11:00Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
-      "status": "code_ready",
-      "name": "#327@1b2fcfd source covers API capability flags and read-only/manage UI gates; reviewed statically, NOT RUN.",
+      "status": "in_progress",
+      "name": "#327 auth negatives/positive, audit, explicit empty config, and no-default source assertions at @263be4f; cross-review pending.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:44:46Z"
+      "updatedAt": "2026-12-04T10:11:00Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2596,6 +2596,14 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
       "updatedAt": "2026-12-04T09:12:52Z"
+    },
+    {
+      "id": "B009-F28-CALCULATION-BLOCKER",
+      "name": "Balance accrual, carryover, limits, settlement and consuming paths remain blocked pending owner policy contract #171; storage foundation continues independently.",
+      "status": "blocked",
+      "worker": "M/W1/W2/W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
+      "updatedAt": "2026-12-04T10:11:00Z"
     }
   ],
   "blockers": [
@@ -2629,6 +2637,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T10:11:00Z",
+      "message": "Clarified F28 status per approved #171 solution: overall feature is IN PROGRESS because storage-only policy foundation #325, UI/history #326, and source coverage #327 are implemented and under review. Only accrual/carryover/limits/settlement and balance-consuming behavior remain BLOCKED pending owner decision #171. Added explicit subtask; all 66 scope items preserved; testGate remains locked."
+    },
     {
       "at": "2026-12-04T10:09:00Z",
       "message": "W2 #324 review identified remaining #320 backend source cases: duplicate same target/effective date, x-operation-id replay on rule POST, scoped-rule ciphertext/audit/append-only assertions, and closed-period `/applicability-rules` rejection. Assigned W3 to add feasible source coverage. P0409 review corrected: current #322@5aa5a43 migration103 set guard explicitly raises P0409, so #324 test matches dependency stack."
