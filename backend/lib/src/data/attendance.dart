@@ -650,9 +650,18 @@ final class Attendance {
     required String company,
     String? branch,
     String? employee,
+    String? employmentType,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    if (branch != null) {
+    if (employmentType != null) {
+      final access = await tx.execute(
+        Sql.named(
+          "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
+        ),
+        parameters: {'company': company},
+      );
+      if (access.single[0] != true) throw const OperationDenied();
+    } else if (branch != null) {
       await _requireBranchAccess(tx, company, branch);
       await tx.execute(
         Sql.named("SELECT set_config('hr.attendance_branch_id',@branch,true)"),
@@ -734,6 +743,16 @@ final class Attendance {
           );
     for (final row in rows) {
       final publicReference = row[6] == 'public_reference';
+      final scopeKey = row[6] == 'company'
+          ? 'company_holiday'
+          : 'public_reference';
+      final employeeHoliday = employee == null
+          ? null
+          : resolvedEmployeeHolidays![row[1] as String]?[scopeKey]
+                as Map<String, dynamic>?;
+      final employeeTypeAtHoliday =
+          employeeHoliday?['employment_type_id_at_close'] as String?;
+      final queriedEmploymentType = employmentType ?? employeeTypeAtHoliday;
       final reviewId = row[11] as String?;
       final reviewReason = reviewId == null
           ? null
@@ -743,7 +762,7 @@ final class Attendance {
               employee: 'attendance-holiday-review:$reviewId',
             );
       final rules = <Map<String, dynamic>>[];
-      if (branch != null || employee != null) {
+      if (branch != null || employee != null || employmentType != null) {
         if (publicReference && reviewId != null) {
           rules.add({
             'kind': 'company_review',
@@ -759,7 +778,8 @@ final class Attendance {
         final scopedRows = await tx.execute(
           Sql.named('''
             SELECT id::text,holiday_id::text,branch_id::text,employee_id::text,
-              effective_from::text,applicability,reason_ciphertext,
+              employment_type_id::text,effective_from::text,applicability,
+              reason_ciphertext,
               created_by::text,created_at::text
             FROM hr.attendance_holiday_applicability_rule
             WHERE company_id=CAST(@company AS uuid)
@@ -768,7 +788,10 @@ final class Attendance {
               AND ((CAST(@branch AS uuid) IS NOT NULL
                     AND branch_id=CAST(@branch AS uuid))
                 OR (CAST(@employee AS uuid) IS NOT NULL
-                    AND employee_id=CAST(@employee AS uuid)))
+                    AND (employee_id=CAST(@employee AS uuid)
+                      OR employment_type_id=CAST(@employee_type AS uuid)))
+                OR (CAST(@employee_type AS uuid) IS NOT NULL
+                    AND employment_type_id=CAST(@employee_type AS uuid)))
             ORDER BY effective_from DESC,created_at DESC,id DESC
           '''),
           parameters: {
@@ -777,25 +800,31 @@ final class Attendance {
             'holiday_on': row[1],
             'branch': branch ?? (employee == null ? null : await _employeeBranch(tx, company, employee)),
             'employee': employee,
+            'employee_type': queriedEmploymentType,
           },
         );
         for (final scoped in scopedRows) {
           final reason = await cipher.decrypt(
-            scoped[6] as List<int>,
+            scoped[7] as List<int>,
             company: company,
             employee: 'attendance-holiday-rule:${scoped[0]}',
           );
           rules.add({
-            'kind': scoped[2] == null ? 'employee_rule' : 'branch_rule',
+            'kind': scoped[2] != null
+                ? 'branch_rule'
+                : scoped[3] != null
+                ? 'employee_rule'
+                : 'employment_type_rule',
             'id': scoped[0],
             'holiday_id': scoped[1],
             'branch_id': scoped[2],
             'employee_id': scoped[3],
-            'effective_from': scoped[4],
-            'applicability': scoped[5],
+            'employment_type_id': scoped[4],
+            'effective_from': scoped[5],
+            'applicability': scoped[6],
             'reason': reason['reason'],
-            'created_by': scoped[7],
-            'created_at': scoped[8],
+            'created_by': scoped[8],
+            'created_at': scoped[9],
           });
         }
       }
@@ -805,7 +834,13 @@ final class Attendance {
       final employeeBranch = employee == null
           ? null
           : await _employeeBranch(tx, company, employee);
-      final resolved = branch != null
+      final resolved = employmentType != null
+          ? _resolveEmploymentTypeHolidayRules(
+              rules,
+              employmentType,
+              baseStatus,
+            )
+          : branch != null
           ? _resolveBranchHolidayRules(rules, branch, baseStatus)
           : employee == null
           ? <String, dynamic>{
@@ -841,6 +876,15 @@ final class Attendance {
         'holiday_branch_id_snapshot': employee == null
             ? branch
             : employeeBranch,
+        'employment_type_id_at_close':
+            employeeHoliday?['employment_type_id_at_close'] ??
+                resolved['employment_type_id_at_close'],
+        'employment_type_assignment_id_at_close':
+            employeeHoliday?['employment_type_assignment_id_at_close'] ??
+                resolved['employment_type_assignment_id_at_close'],
+        'employment_type_effective_from_at_close':
+            employeeHoliday?['employment_type_effective_from_at_close'] ??
+                resolved['employment_type_effective_from_at_close'],
         'applicability_rule_history': rules,
         'applicability_review_reason': reviewReason?['reason'],
         'applicability_reviewed_by': row[14],
@@ -1267,8 +1311,12 @@ final class Attendance {
     required String reason,
     String? branch,
     String? employee,
+    String? employmentType,
   }) {
-    if ((branch == null) == (employee == null) ||
+    if ([branch, employee, employmentType]
+            .where((value) => value != null)
+            .length !=
+        1 ||
         !{'applicable', 'not_applicable'}.contains(applicability) ||
         reason.trim().isEmpty) {
       throw const FormatException('Invalid scoped holiday applicability');
@@ -1278,6 +1326,7 @@ final class Attendance {
       holiday,
       branch,
       employee,
+      employmentType,
       effectiveFrom,
       applicability,
       cipher.fingerprint(reason),
@@ -1297,6 +1346,19 @@ final class Attendance {
       canonicalInput: canonical,
       mutate: (tx) async {
         await lockAttendanceCompany(tx, company);
+        if (employmentType != null) {
+          final typeRows = await tx.execute(
+            Sql.named('''
+              SELECT id::text FROM hr.employment_type
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@employment_type AS uuid)
+                AND archived_at IS NULL
+              FOR SHARE
+            '''),
+            parameters: {'company': company, 'employment_type': employmentType},
+          );
+          if (typeRows.isEmpty) throw const AttendanceResourceNotFound();
+        }
         final holidayRows = await tx.execute(
           Sql.named('''
             SELECT h.holiday_on::text,h.holiday_scope,h.work_required
@@ -1351,7 +1413,9 @@ final class Attendance {
           tx,
           company,
           holidayStart.single[0] as DateTime,
-          targetBranch == null ? null : [targetBranch],
+          employmentType != null || targetBranch == null
+              ? null
+              : [targetBranch],
         );
         final id = _uuidV4();
         final encryptedReason = await cipher.encrypt(
@@ -1362,13 +1426,16 @@ final class Attendance {
         final rows = await tx.execute(
           Sql.named('''
             INSERT INTO hr.attendance_holiday_applicability_rule(
-              id,company_id,holiday_id,branch_id,employee_id,effective_from,
+              id,company_id,holiday_id,branch_id,employee_id,
+              employment_type_id,effective_from,
               applicability,reason_ciphertext,created_by)
             VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@holiday AS uuid),
-              CAST(@branch AS uuid),CAST(@employee AS uuid),CAST(@effective AS date),
+              CAST(@branch AS uuid),CAST(@employee AS uuid),
+              CAST(@employment_type AS uuid),CAST(@effective AS date),
               @applicability,@reason,CAST(@actor AS uuid))
             RETURNING id::text,holiday_id::text,branch_id::text,employee_id::text,
-              effective_from::text,applicability,created_at::text
+              employment_type_id::text,effective_from::text,applicability,
+              created_at::text
           '''),
           parameters: {
             'id': id,
@@ -1376,6 +1443,7 @@ final class Attendance {
             'holiday': holiday,
             'branch': branch,
             'employee': employee,
+            'employment_type': employmentType,
             'effective': effectiveFrom,
             'applicability': applicability,
             'reason': encryptedReason,
@@ -1389,16 +1457,17 @@ final class Attendance {
           company,
           holiday,
           'attendance.holiday.applicability_rule_created',
-          '${branch ?? employee}:$effectiveFrom:$applicability',
+          '${branch ?? employee ?? employmentType}:$effectiveFrom:$applicability',
         );
         return {
           'id': row[0],
           'holiday_id': row[1],
           'branch_id': row[2],
           'employee_id': row[3],
-          'effective_from': row[4],
-          'applicability': row[5],
-          'created_at': row[6],
+          'employment_type_id': row[4],
+          'effective_from': row[5],
+          'applicability': row[6],
+          'created_at': row[7],
         };
       },
     );
@@ -1906,6 +1975,12 @@ final class Attendance {
                 'rule_effective_from':
                     day['holiday_applicability_effective_from'],
                 'branch_id_at_snapshot': day['holiday_branch_id_snapshot'],
+                'employment_type_id_at_close':
+                    day['holiday_employment_type_id_at_close'],
+                'employment_type_assignment_id_at_close':
+                    day['holiday_employment_type_assignment_id_at_close'],
+                'employment_type_effective_from_at_close':
+                    day['holiday_employment_type_effective_from_at_close'],
                 'work_required': day['holiday_work_required'],
               },
         ];
@@ -2500,6 +2575,12 @@ final class Attendance {
             holidayForDisplay?['applicability_effective_from'],
         'holiday_branch_id_snapshot':
             holidayForDisplay?['holiday_branch_id_snapshot'],
+        'holiday_employment_type_id_at_close':
+            holidayForDisplay?['employment_type_id_at_close'],
+        'holiday_employment_type_assignment_id_at_close':
+            holidayForDisplay?['employment_type_assignment_id_at_close'],
+        'holiday_employment_type_effective_from_at_close':
+            holidayForDisplay?['employment_type_effective_from_at_close'],
         'holiday_applicable': holidayForDisplay == null
             ? null
             : holidayForDisplay['applicability_status'] == 'applicable',
@@ -3623,12 +3704,17 @@ final class Attendance {
                     company_id,period_id,close_event_id,employee_id,holiday_id,
                     holiday_on,branch_id_at_close,base_applicability,
                     applicability,work_required,applicability_source,rule_id,
-                    rule_effective_from,created_by)
+                    rule_effective_from,employment_type_id_at_close,
+                    employment_type_assignment_id_at_close,
+                    employment_type_effective_from_at_close,created_by)
                   VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
                     CAST(@close_event AS uuid),CAST(@employee AS uuid),
                     CAST(@holiday AS uuid),CAST(@holiday_on AS date),
                     CAST(@branch AS uuid),@base,@applicability,@work_required,
                     @source,CAST(@rule AS uuid),CAST(@effective AS date),
+                    CAST(@employment_type AS uuid),
+                    CAST(@employment_type_assignment AS uuid),
+                    CAST(@employment_type_effective AS date),
                     CAST(@actor AS uuid))
                 '''),
                 parameters: {
@@ -3645,6 +3731,12 @@ final class Attendance {
                   'source': holidayValue['applicability_source'],
                   'rule': holidayValue['applicability_rule_id'],
                   'effective': holidayValue['applicability_effective_from'],
+                  'employment_type':
+                      holidayValue['employment_type_id_at_close'],
+                  'employment_type_assignment':
+                      holidayValue['employment_type_assignment_id_at_close'],
+                  'employment_type_effective':
+                      holidayValue['employment_type_effective_from_at_close'],
                   'actor': actor,
                 },
               );
@@ -4547,6 +4639,33 @@ final class Attendance {
     };
   }
 
+  Map<String, dynamic> _resolveEmploymentTypeHolidayRules(
+    List<Map<String, dynamic>> rules,
+    String employmentType,
+    String baseStatus,
+  ) {
+    final rule = rules
+        .where(
+          (item) =>
+              item['kind'] == 'employment_type_rule' &&
+              item['employment_type_id'] == employmentType,
+        )
+        .firstOrNull;
+    final applies = rule != null && baseStatus != 'review_required';
+    return {
+      'applicability_status': applies
+          ? rule['applicability']
+          : baseStatus,
+      'applicability_source': applies ? 'employment_type' : 'company',
+      'applicability_rule_id': applies ? rule['id'] : null,
+      'applicability_effective_from':
+          applies ? rule['effective_from'] : null,
+      'employment_type_id_at_close': null,
+      'employment_type_assignment_id_at_close': null,
+      'employment_type_effective_from_at_close': null,
+    };
+  }
+
   Map<String, dynamic> _resolvedHolidayFields(
     Map<String, dynamic>? byDate,
     String scope,
@@ -4564,6 +4683,11 @@ final class Attendance {
       'applicability_rule_id': holiday?['applicability_rule_id'],
       'applicability_effective_from':
           holiday?['applicability_effective_from'],
+      'employment_type_id_at_close': holiday?['employment_type_id_at_close'],
+      'employment_type_assignment_id_at_close':
+          holiday?['employment_type_assignment_id_at_close'],
+      'employment_type_effective_from_at_close':
+          holiday?['employment_type_effective_from_at_close'],
     };
   }
 

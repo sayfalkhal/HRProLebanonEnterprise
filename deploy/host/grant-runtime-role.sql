@@ -33,6 +33,8 @@ GRANT SELECT, INSERT ON hr.attendance_holiday_applicability_rule,
   hr.attendance_period_holiday_snapshot_set TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_holiday_branch_rule_may_apply(
   uuid,uuid,uuid,date) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.attendance_employee_has_hidden_type_holiday_rule(
+  uuid,uuid,uuid,date) TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_punch_assignment TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_overtime_request, hr.attendance_overtime_decision TO hrpro_api;
 GRANT SELECT, INSERT, UPDATE(archived_at) ON hr.attendance_company_holiday TO hrpro_api;
