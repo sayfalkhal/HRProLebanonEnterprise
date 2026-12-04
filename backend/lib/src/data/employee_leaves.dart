@@ -344,6 +344,7 @@ final class EmployeeLeaves {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'company.leave.balance.policy.create',
       leaveType,
