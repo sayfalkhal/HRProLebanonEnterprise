@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'employee_leave_balance_opening_workflow.dart';
 
 String _leaveBalanceText(String locale, String ar, String en, String fr) =>
     locale == 'ar'
@@ -304,6 +305,10 @@ final class _EmployeeLeaveBalanceViewState
             ),
           ),
         ],
+        EmployeeLeaveBalanceOpeningWorkflow(
+          company: widget.company,
+          employee: widget.employee,
+        ),
       ],
     );
   }

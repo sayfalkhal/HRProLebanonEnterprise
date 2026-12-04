@@ -2582,6 +2582,66 @@ class HostClient {
     queryParameters: {'leave_type': leaveType, 'as_of': asOf},
   );
 
+  Future<Map<String, dynamic>> prepareEmployeeLeaveBalanceOpening(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required String leaveType,
+    required String amount,
+    required String unit,
+    required String effectiveOn,
+    required Map<String, String> source,
+    required String reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports',
+    token: token,
+    headers: {'x-operation-id': operationId},
+    body: {
+      'leave_type': leaveType,
+      'amount': amount,
+      'unit': unit,
+      'effective_on': effectiveOn,
+      'source': source,
+      'reason': reason,
+    },
+  );
+
+  Future<List<Map<String, dynamic>>> employeeLeaveBalanceOpeningRequests(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports',
+      token: token,
+    );
+    return (body['requests'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> reviewEmployeeLeaveBalanceOpening(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String requestId, {
+    required String decision,
+    required int ledgerVersion,
+    required String operationId,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports/$requestId/review',
+    token: token,
+    headers: {
+      'if-match': '$ledgerVersion',
+      'x-operation-id': operationId,
+    },
+    body: {'decision': decision},
+  );
+
   Future<List<Map<String, dynamic>>> companyNightShiftAllowancePolicies(
     String token,
     String company,
