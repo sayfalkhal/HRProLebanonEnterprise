@@ -112,7 +112,8 @@ by a later event, exact operation replay,
 duplicate-date/stale-version rejection, before/after-interval rejection,
 employee and company isolation, a same-company contract owned by another
 employee becoming a nonmatch instead of masking a lower-priority company rule,
-append-only runtime privileges, and that
+an expired contract selector becoming a nonmatch with the company fallback
+selected, audit/event rollback checks, append-only runtime privileges, and that
 creating contract eligibility history leaves the #175 holiday-rule source
 unchanged. The test source depends on W1 migration115/routes and remains NOT
 RUN.

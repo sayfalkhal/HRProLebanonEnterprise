@@ -28799,6 +28799,20 @@ void main() {
             body: {'status': 'signed'},
           );
           expect(signedContract.status, 200, reason: '${signedContract.body}');
+          final currentContractStatus = await owner.execute(
+            Sql.named('''
+              SELECT status FROM hr.employee_contract
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND id=CAST(@contract AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contract,
+            },
+          );
+          expect(currentContractStatus.single.first, 'signed');
 
           final serviceStart = await call(
             'POST',
@@ -28869,12 +28883,18 @@ void main() {
                      AND contract_id=CAST(@contract AS uuid)),
                   (SELECT count(*)::int FROM hr.employee_leave_balance_ledger
                    WHERE company_id=CAST(@company AS uuid)
-                     AND employee_id=CAST(@employee AS uuid) AND leave_type='annual')
+                     AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'),
+                  (SELECT count(*)::int FROM hr.audit_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND user_id=CAST(@actor AS uuid)
+                     AND resource_id=CAST(@contract AS uuid)
+                     AND action='employee.contract_eligibility_recorded')
               '''),
               parameters: {
                 'company': company,
                 'employee': employee,
                 'contract': contract,
+                'actor': id!,
               },
             );
             return rows.single.toList();
@@ -28924,7 +28944,7 @@ void main() {
           expect(noExplicitEligibility.body, {
             'error': 'leave_balance_unresolved',
           });
-          expect(await protectedRows(), [0, 0]);
+          expect(await protectedRows(), [0, 0, 0]);
           expect(await receiptCount(14), 0);
 
           final startBody = {
@@ -28955,6 +28975,7 @@ void main() {
           );
           expect(replay.status, 201, reason: '${replay.body}');
           expect(replay.body, eligibleAtStart.body);
+          expect(await protectedRows(), [1, 0, 1]);
           final accrualWithExplicitEligibility = await call(
             'POST',
             accrualPath,
@@ -28968,6 +28989,7 @@ void main() {
           expect(accrualWithExplicitEligibility.status, 200,
               reason: '${accrualWithExplicitEligibility.body}');
           expect(accrualWithExplicitEligibility.body['ledger_version'], 1);
+          expect(await protectedRows(), [1, 1, 1]);
           final balanceBeforeFutureEvent = await call(
             'GET',
             balancePath,
@@ -28992,6 +29014,7 @@ void main() {
           expect(eligibleAtEnd.status, 201, reason: '${eligibleAtEnd.body}');
           expect(eligibleAtEnd.body['version'], 2);
           expect(eligibleAtEnd.body['event']['effective_on'], '2041-12-31');
+          expect(await protectedRows(), [2, 1, 2]);
           final historicalBalance = await call(
             'GET',
             balancePath,
@@ -29059,7 +29082,7 @@ void main() {
           );
           expect(outsideInterval.status, 400);
           expect(outsideInterval.body, {'error': 'invalid_contract_eligibility'});
-          expect(await protectedRows(), [2, 1]);
+          expect(await protectedRows(), [2, 1, 2]);
           expect(await receiptCount(10), 0);
           final afterInterval = await call(
             'POST',
@@ -29076,7 +29099,7 @@ void main() {
           );
           expect(afterInterval.status, 400);
           expect(afterInterval.body, {'error': 'invalid_contract_eligibility'});
-          expect(await protectedRows(), [2, 1]);
+          expect(await protectedRows(), [2, 1, 2]);
           expect(await receiptCount(11), 0);
           final wrongEmployeeContract = await call(
             'GET',
@@ -29100,7 +29123,7 @@ void main() {
           );
           expect(wrongEmployeeMutation.status, 409);
           expect(wrongEmployeeMutation.body, {'error': 'employee_conflict'});
-          expect(await protectedRows(), [2, 1]);
+          expect(await protectedRows(), [2, 1, 2]);
           expect(await receiptCount(13), 0);
           final finalHistory = await call(
             'GET',
@@ -29223,6 +29246,84 @@ void main() {
           expect(employeeFallbackAccrual.status, 200,
               reason: '${employeeFallbackAccrual.body}');
           expect(employeeFallbackAccrual.body['ledger_version'], 1);
+          const postEndCompanyRuleId =
+              'f3450000-0000-4000-8000-000000000005';
+          const postEndContractRuleId =
+              'f3450000-0000-4000-8000-000000000004';
+          final postEndPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(23)},
+            body: {
+              'leave_type': 'other',
+              'effective_from': '2042-01-01',
+              'configuration': {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': postEndContractRuleId,
+                    'priority': 20,
+                    'selector': {'kind': 'contract', 'id': contract},
+                    'amount_per_period': '12',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                  {
+                    'rule_id': postEndCompanyRuleId,
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '5',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              },
+            },
+          );
+          expect(postEndPolicy.status, 201, reason: '${postEndPolicy.body}');
+          final afterContractEndAccrual = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(24),
+            },
+            body: {
+              'leave_type': 'other',
+              'through_date': '2042-12-31',
+            },
+          );
+          expect(afterContractEndAccrual.status, 200,
+              reason: '${afterContractEndAccrual.body}');
+          final selectedRule = await owner.execute(
+            Sql.named('''
+              SELECT rule_id::text FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='other'
+              ORDER BY ledger_version
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(selectedRule, hasLength(1));
+          expect(selectedRule.single.first, postEndCompanyRuleId);
           expect(await holidayRuleSnapshot(), holidayRulesBefore);
           final appendOnlyGrants = await owner.execute('''
             SELECT has_table_privilege('hr_dev_api',
