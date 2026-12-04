@@ -189,11 +189,23 @@ void main() {
     final client = MockClient((request) async {
       if (request.method == 'GET') {
         expect(request.url.path, _eventsPath);
+        expect(request.url.queryParameters, isEmpty);
         getCount++;
+        final saved = posts.isNotEmpty
+            ? jsonDecode(posts.last.body) as Map<String, dynamic>
+            : null;
         return _json(
           {
             'version': getCount == 1 ? 0 : 1,
-            'events': getCount == 1 ? [] : [_event(1, 'eligible', '2026-12-15')],
+            'events': getCount == 1
+                ? []
+                : [
+                    _event(
+                      1,
+                      saved!['eligibility'] as String,
+                      saved['effective_on'] as String,
+                    ),
+                  ],
           },
           200,
         );
