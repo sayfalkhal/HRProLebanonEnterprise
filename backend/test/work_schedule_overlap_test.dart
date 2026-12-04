@@ -91,7 +91,7 @@ void main() {
     );
   });
 
-  test('one-day work override changes expected work without resolving a holiday', () {
+  test('one-day work override preserves holiday applicability resolution', () {
     const excludedHoliday = {
       'public_reference': {
         'applicability_status': 'not_applicable',
@@ -100,13 +100,34 @@ void main() {
     };
     final oneDayWork = {...monday, 'override_kind': 'work'};
     expect(applicableHolidayOnDate(excludedHoliday), isNull);
-    expect(holidayRequiresWork(oneDayWork, excludedHoliday), isTrue);
+    expect(holidayRequiresWork(oneDayWork, excludedHoliday), isFalse);
     expect(
       overnightShiftOverlaps(
         overnight,
         oneDayWork,
         earlierWeekday: 7,
         laterHoliday: excludedHoliday,
+      ),
+      hasLength(2),
+    );
+
+    const applicableRestHoliday = {
+      'public_reference': {
+        'applicability_status': 'applicable',
+        'work_required': false,
+      },
+    };
+    expect(applicableHolidayOnDate(applicableRestHoliday), {
+      'applicability_status': 'applicable',
+      'work_required': false,
+    });
+    expect(holidayRequiresWork(oneDayWork, applicableRestHoliday), isTrue);
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        oneDayWork,
+        earlierWeekday: 7,
+        laterHoliday: applicableRestHoliday,
       ),
       hasLength(2),
     );
