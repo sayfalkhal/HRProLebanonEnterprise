@@ -26833,6 +26833,117 @@ void main() {
           expect(transition.status, 200, reason: '${transition.body}');
         }
 
+        final snapshotHoliday = await createPublicReference(2);
+        final branchCreated = await call(
+          'POST',
+          '/v1/companies/$company/branches',
+          token: token,
+          body: {
+            'code': branchCode,
+            'name_ar': 'فرع لقطة اصطناعي',
+            'name_en': 'Synthetic snapshot branch',
+            'name_fr': 'Succursale synthétique de capture',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+        final branchId = branchCreated.body['branch']['id'] as String;
+        extraBranchIds.add(branchId);
+
+        Future<String> createSnapshotEmployee(String employeeNo, {String? branch}) async {
+          final created = await call(
+            'POST',
+            '/v1/companies/$company/employees',
+            token: token,
+            body: {
+              'employee_no': employeeNo,
+              'hire_date': date(2),
+              'branch_id': branch,
+              'personal': {'name_en': 'Synthetic holiday snapshot employee'},
+            },
+            headers: {'x-operation-id': operation()},
+          );
+          expect(created.status, 201, reason: '${created.body}');
+          final employeeId = created.body['employee']['id'] as String;
+          employeeIds.add(employeeId);
+          return employeeId;
+        }
+
+        final branchedEmployee = await createSnapshotEmployee(
+          'F26B${suffix.substring(0, 8).toUpperCase()}',
+          branch: branchId,
+        );
+        final unbranchedEmployee = await createSnapshotEmployee(
+          'F26U${suffix.substring(0, 8).toUpperCase()}',
+        );
+        final snapshotPeriod = await call(
+          'POST',
+          '$attendance/periods',
+          token: token,
+          body: {'starts_on': date(2), 'ends_on': date(2)},
+          headers: {'x-operation-id': operation()},
+        );
+        expect(snapshotPeriod.status, 201, reason: '${snapshotPeriod.body}');
+        final snapshotPeriodId = snapshotPeriod.body['period']['id'] as String;
+        for (final (event, session) in [
+          ('submitted', token),
+          ('approved', approverToken),
+          ('closed', token),
+        ]) {
+          final transition = await call(
+            'POST',
+            '$attendance/periods/$snapshotPeriodId/events',
+            token: session,
+            body: {'event': event, 'reason': 'Synthetic F26 snapshot check'},
+            headers: {'x-operation-id': operation()},
+          );
+          expect(transition.status, 200, reason: '${transition.body}');
+        }
+        Future<List<dynamic>> snapshotRow(String employeeId) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT s.branch_id_at_close::text,s.expected_row_count,
+                  ev.f26_holiday_snapshot_version,
+                  h.branch_id_at_close::text,h.base_applicability,
+                  h.applicability,h.applicability_source,h.rule_id::text,
+                  h.rule_effective_from::text
+                FROM hr.attendance_period_holiday_snapshot_set s
+                JOIN hr.attendance_period_holiday_snapshot h
+                  ON h.company_id=s.company_id AND h.period_id=s.period_id
+                  AND h.close_event_id=s.close_event_id
+                  AND h.employee_id=s.employee_id
+                JOIN hr.attendance_period_event ev
+                  ON ev.company_id=s.company_id AND ev.period_id=s.period_id
+                  AND ev.id=s.close_event_id
+                WHERE s.company_id=CAST(@company AS uuid)
+                  AND s.period_id=CAST(@period AS uuid)
+                  AND s.employee_id=CAST(@employee AS uuid)
+                  AND h.holiday_id=CAST(@holiday AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'period': snapshotPeriodId,
+                'employee': employeeId,
+                'holiday': snapshotHoliday,
+              },
+            )).single.toList();
+        final branchedSnapshot = await snapshotRow(branchedEmployee);
+        expect(branchedSnapshot[0], branchId);
+        expect(branchedSnapshot[1], 1);
+        expect(branchedSnapshot[2], 1);
+        expect(branchedSnapshot[3], branchId);
+        expect(branchedSnapshot[4], 'review_required');
+        expect(branchedSnapshot[5], 'review_required');
+        expect(branchedSnapshot[6], 'company');
+        expect(branchedSnapshot[7], isNull);
+        expect(branchedSnapshot[8], isNull);
+        final unbranchedSnapshot = await snapshotRow(unbranchedEmployee);
+        expect(unbranchedSnapshot[0], isNull);
+        expect(unbranchedSnapshot[2], 1);
+        expect(unbranchedSnapshot[3], isNull);
+        expect(unbranchedSnapshot[4], 'review_required');
+        expect(unbranchedSnapshot[5], 'review_required');
+
         final closedReviewOperation = operation();
         const closedReason = 'Synthetic closed-period review must not persist';
         final closedReview = await call(
