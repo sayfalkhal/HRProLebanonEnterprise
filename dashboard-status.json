@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T07:51:46Z",
+  "updatedAt": "2026-12-04T07:52:20Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "المالك اعتمد اتجاهات الحلول في #323@7405143866. W3 دفع #324@caf54b0 ويضيف API-shaped widget coverage واختبارات إعادة المحاولة بمعرف ثابت/متغير. W1 يختار أول slice Backend ضمن السياسة. W2 يراجع desktop slice. نموذج Luna 6 High مؤكد من المالك وفق استثناء #121؛ لا ادعاء تحقق runtime. 11/66 code-ready، 0/66 accepted، test gate locked.",
-  "next": "متابعة W1/W2 لتثبيت أول slices والعقود على issues، واستكمال W3 snapshot source coverage. M يراجع دون تنفيذ اختبارات، ويحدث قائمة العوائق التي حُسم اتجاهها.",
+  "summary": "اعتمد المالك اتجاهات الحلول في #323@7405143866. W1 بدأ F28 policy-version storage foundation بعقد منشور #323@7405161773؛ migration 104 سيبقى additive ومشروط ترتيبياً بـ#322 migration 103، دون احتساب أرصدة. W2 يجرد واجهة إعداد السياسة بعد عقد API. W3 دفع #324@caf54b0 ويتضمن helper/widget/snapshot source coverage. اختبارات NOT RUN.",
+  "next": "مراجعة M لعقد W1 وملكية/ترتيب migrations، W2 يسلّم جرد UI قبل تنفيذها، W3 يراجع كامل diff #324. لا تشغيل للاختبارات.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "تنسيق الحلول المعتمدة #323، مراجعة التسليمات وتحديد التفاصيل التي تتطلب قيمة/قراراً تفصيلياً.",
-      "updatedAt": "2026-12-04T07:51:46Z"
+      "task": "مراجعة عقد F28 وترتيب migrations 103/104، تنسيق توجيه المالك.",
+      "updatedAt": "2026-12-04T07:52:20Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "اختيار أول Backend/DB slice من الحلول المعتمدة ونشر العقد/نطاق الملفات على issue.",
-      "updatedAt": "2026-12-04T07:51:46Z"
+      "task": "F28 versioned policy storage only على migration 104 بعد #322/103، بلا حساب أرصدة أو قيم افتراضية.",
+      "updatedAt": "2026-12-04T07:52:20Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "اختيار Desktop/T01 slice مستقلة ونشر جرد/نطاق الملفات؛ استثناء #121 مطبق.",
-      "updatedAt": "2026-12-04T07:51:46Z"
+      "task": "جرد read-only لواجهة إعداد سياسة الإجازة بعد عقد W1؛ لا تغييرات متداخلة.",
+      "updatedAt": "2026-12-04T07:52:20Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324@caf54b0: حالات API-shaped applicability_status والـretry نفسها/المعدلة؛ استكمال snapshot source cases. NOT RUN.",
-      "updatedAt": "2026-12-04T07:51:46Z"
+      "task": "#324@caf54b0: source coverage helper, API-shaped UI/retry, and DB-gated snapshots; NOT RUN.",
+      "updatedAt": "2026-12-04T07:52:20Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@caf54b0: helper وwidget API/retry source cases؛ snapshot coverage جاري",
+      "name": "#324@caf54b0: helper, API-shaped widget/retry, DB-gated snapshot source cases؛ NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T07:51:46Z"
+      "updatedAt": "2026-12-04T07:52:20Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2508,6 +2508,14 @@
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323",
       "updatedAt": "2026-12-04T07:50:37Z"
+    },
+    {
+      "id": "B009-F28-POLICY-FOUNDATION",
+      "status": "in_progress",
+      "name": "تخزين إصدارات سياسة الأرصدة فقط، بلا استحقاق/احتساب قبل تفاصيل المالك؛ migration 104 بعد 103",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
+      "updatedAt": "2026-12-04T07:52:20Z"
     }
   ],
   "blockers": [
@@ -2540,6 +2548,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T07:52:20Z",
+      "message": "W1 نشر عقد F28 storage foundation على #323@7405161773؛ M أجاز التنفيذ additive migration 104 بعد migration 103 في #322، دون حساب أو default policy. W2 يجرد واجهة الإعداد. W3 أكد snapshot/widget/helper cases في #324@caf54b0؛ لا تشغيل."
+    },
     {
       "at": "2026-12-04T07:51:46Z",
       "message": "أكد المالك اعتماد الحلول على #323. W3 دفع #324@caf54b0 بحالات GET API-shaped وإعادة محاولة operation ID، دون تشغيلها. تحقق M من main@a363987 وتطبيق استثناء #121 لتأكيد Luna 6 High (OWNER-CONFIRMED / RUNTIME UNVERIFIED). W1/W2 يثبتان أول slices."
