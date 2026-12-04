@@ -27968,6 +27968,278 @@ void main() {
         },
       );
 
+      test(
+        'F28 annual accrual is exact, replay-safe, and append-only',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final prefix = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f2820000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final branchPath = '/v1/companies/$company/branches';
+          final employeesPath = '/v1/companies/$company/employees';
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': 'F28$prefix',
+              'name_ar': 'فرع استحقاق اصطناعي',
+              'name_en': 'Synthetic accrual branch',
+              'name_fr': 'Succursale d’accumulation synthétique',
+            },
+            headers: {'x-operation-id': operation(1)},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branch = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branch);
+          final employeeCreated = await call(
+            'POST',
+            employeesPath,
+            token: token,
+            body: {
+              'employee_no': 'F28$prefix',
+              'hire_date': '2039-01-01',
+              'branch_id': branch,
+              'personal': {
+                'name_ar': 'موظف استحقاق اصطناعي',
+                'name_en': 'Synthetic accrual employee',
+              },
+            },
+            headers: {'x-operation-id': operation(2)},
+          );
+          expect(employeeCreated.status, 201, reason: '${employeeCreated.body}');
+          final employee = employeeCreated.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final serviceStart = await call(
+            'POST',
+            '$employeesPath/$employee/service-history/events',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(3)},
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2039-01-01',
+              'reason': 'Synthetic F28 accrual eligibility',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f28-accrual-$suffix',
+              },
+            },
+          );
+          expect(serviceStart.status, 201, reason: '${serviceStart.body}');
+
+          const ruleId = 'f2820000-0000-4000-8000-000000000001';
+          final configuration = {
+            'schema_version': 1,
+            'rules': [
+              {
+                'rule_id': ruleId,
+                'priority': 10,
+                'selector': {'kind': 'company'},
+                'amount_per_period': '12.50',
+                'unit': 'days',
+                'eligible_service_states': ['in_service'],
+                'cadence': {'kind': 'annual'},
+                'basis': 'calendar_day',
+                'proration': 'none',
+                'rounding': {'mode': 'half_up', 'scale': 2},
+                'carryover': {'mode': 'all'},
+                'expiry': {'mode': 'none'},
+                'balance_cap': {'mode': 'unlimited'},
+                'negative_balance': {'mode': 'forbidden'},
+              },
+            ],
+          };
+          final policy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            body: {
+              'leave_type': 'unpaid',
+              'effective_from': '2040-01-01',
+              'configuration': configuration,
+            },
+            headers: {'x-operation-id': operation(4)},
+          );
+          expect(policy.status, 201, reason: '${policy.body}');
+          final policyId = policy.body['policy']['id'] as String;
+          final balancePath =
+              '/v1/companies/$company/employees/$employee/leave-balances';
+          final initialBalance = await call(
+            'GET',
+            '$balancePath?leave_type=unpaid&as_of=2040-12-31',
+            token: token,
+          );
+          expect(initialBalance.status, 200, reason: '${initialBalance.body}');
+          expect(initialBalance.body['balance'], '0');
+          expect(initialBalance.body['ledger_version'], 0);
+          expect(initialBalance.body['unit'], 'days');
+
+          final accrualPath = '$balancePath/accruals';
+          final accrualBody = {
+            'leave_type': 'unpaid',
+            'through_date': '2040-12-31',
+          };
+          final firstAccrual = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: accrualBody,
+          );
+          expect(firstAccrual.status, 200, reason: '${firstAccrual.body}');
+          expect(firstAccrual.body['ledger_version'], 1);
+          final entries = firstAccrual.body['entries'] as List;
+          expect(entries, hasLength(1));
+          expect(entries.single, {
+            'id': entries.single['id'],
+            'event_type': 'accrual',
+            'effective_on': '2040-12-31',
+            'amount': '12.50',
+            'unit': 'days',
+            'ledger_version': 1,
+            'period_start': '2040-01-01',
+            'period_end': '2040-12-31',
+            'policy_id': policyId,
+            'policy_version': 1,
+            'balance': '12.500000',
+          });
+          final ledgerRows = await owner.execute(
+            Sql.named('''
+              SELECT ledger_version,event_type,amount::text,unit,effective_on::text,
+                period_start::text,period_end::text,policy_id::text,policy_version,
+                rule_id::text,operation_id::text,created_by::text
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              ORDER BY ledger_version
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(ledgerRows, hasLength(1));
+          expect(ledgerRows.single[0], 1);
+          expect(ledgerRows.single[1], 'accrual');
+          expect(ledgerRows.single[2], '12.500000');
+          expect(ledgerRows.single[3], 'days');
+          expect(ledgerRows.single[4], '2040-12-31');
+          expect(ledgerRows.single[5], '2040-01-01');
+          expect(ledgerRows.single[6], '2040-12-31');
+          expect(ledgerRows.single[7], policyId);
+          expect(ledgerRows.single[8], 1);
+          expect(ledgerRows.single[9], ruleId);
+          expect(ledgerRows.single[10], operation(5));
+          expect(ledgerRows.single[11], id);
+
+          Future<int> accruedAuditCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='employee.leave_balance_accrued'
+                    AND details->>'through_date'='2040-12-31'
+                '''),
+                parameters: {'company': company, 'actor': id},
+              )).single[0] as int;
+          final auditCountAfterCreate = await accruedAuditCount();
+          expect(auditCountAfterCreate, 1);
+
+          final replay = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: accrualBody,
+          );
+          expect(replay.status, 200, reason: '${replay.body}');
+          expect(replay.body, firstAccrual.body);
+          expect(await accruedAuditCount(), auditCountAfterCreate);
+
+          final changedReplay = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: {'leave_type': 'unpaid', 'through_date': '2041-12-31'},
+          );
+          expect(changedReplay.status, 409);
+          expect(changedReplay.body, {'error': 'employee_conflict'});
+          final staleVersion = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(6)},
+            body: accrualBody,
+          );
+          expect(staleVersion.status, 409);
+          expect(staleVersion.body, {'error': 'employee_conflict'});
+          final duplicatePeriod = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {'If-Match': '1', 'x-operation-id': operation(7)},
+            body: accrualBody,
+          );
+          expect(duplicatePeriod.status, 200, reason: '${duplicatePeriod.body}');
+          expect(duplicatePeriod.body['entries'], isEmpty);
+          expect(duplicatePeriod.body['ledger_version'], 1);
+          expect(await accruedAuditCount(), auditCountAfterCreate + 1);
+          final ledgerCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(ledgerCount.single[0], 1);
+
+          await expectLater(
+            runtime.execute(
+              Sql.named('''
+                UPDATE hr.employee_leave_balance_ledger SET amount=99
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            ),
+            throwsA(isA<ServerException>()),
+          );
+          await expectLater(
+            runtime.execute(
+              Sql.named('''
+                DELETE FROM hr.employee_leave_balance_ledger
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            ),
+            throwsA(isA<ServerException>()),
+          );
+          final protectedSideEffects = await owner.execute(
+            Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_leave
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.employee_leave_history
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.payroll_run_line
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.employee_service_history_event
+                 WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid))
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(protectedSideEffects.single.toList(), [0, 0, 0, 1]);
+        },
+      );
+
       test('F26 company holiday applicability review is guarded by closed periods', () async {
         final login = await call(
           'POST',
