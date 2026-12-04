@@ -614,6 +614,9 @@ void main() {
           expect(companies, hasLength(1));
           expect(companies.single['id'], firstId);
           expect(companies.single['name_ar'], 'شركة تدريب ألف');
+          expect(companies.single['can_manage'], false);
+          expect(companies.single['can_manage_employees'], true);
+          expect(companies.single['can_read_sensitive'], true);
           expect(await runtime.execute('SELECT id FROM hr.company'), isEmpty);
           expect(
             (await call('DELETE', '/v1/session', token: token)).status,

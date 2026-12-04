@@ -20,13 +20,25 @@ const _company = Company('company-id', 'LB01', {
   'ar': 'شركة اختبار',
   'en': 'Test company',
   'fr': 'Société test',
-});
+}, canManageEmployees: true, canReadSensitive: true);
 
 const _managerCompany = Company('company-id', 'LB01', {
   'ar': 'شركة اختبار',
   'en': 'Test company',
   'fr': 'Société test',
-}, canManage: true);
+}, canManage: true, canManageEmployees: true, canReadSensitive: true);
+
+const _companyManageOnly = Company('company-id', 'LB01', {
+  'ar': 'شركة اختبار',
+  'en': 'Test company',
+  'fr': 'Société test',
+}, canManage: true, canManageEmployees: true);
+
+const _readOnlyCompany = Company('company-id', 'LB01', {
+  'ar': 'شركة اختبار',
+  'en': 'Test company',
+  'fr': 'Société test',
+}, canReadSensitive: true);
 
 http.Response _json(Object body, {int status = 200}) => http.Response(
   jsonEncode(body),
@@ -235,7 +247,7 @@ void main() {
     });
   });
 
-  testWidgets('shows balance policy navigation only to company managers', (
+  testWidgets('shows policy history only with sensitive access and gates writes', (
     tester,
   ) async {
     final client = MockClient((request) async {
@@ -256,11 +268,26 @@ void main() {
       return _json({'policies': []});
     });
     addTearDown(client.close);
-    await _pumpCalendar(tester, client, company: _company);
+    await _pumpCalendar(tester, client, company: _companyManageOnly);
     expect(
       find.byKey(const ValueKey('leave-calendar-balance-policies')),
       findsNothing,
     );
+
+    await _pumpCalendar(tester, client, company: _readOnlyCompany);
+    expect(
+      find.byKey(const ValueKey('leave-calendar-balance-policies')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('leave-calendar-balance-policies')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('view policy history'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('leave-balance-policy-save')), findsNothing);
 
     await _pumpCalendar(tester, client, company: _managerCompany);
     expect(
@@ -272,5 +299,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Leave balance policies'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('leave-balance-policy-save')),
+      findsOneWidget,
+    );
   });
 }
