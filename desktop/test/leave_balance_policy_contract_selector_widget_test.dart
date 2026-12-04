@@ -399,5 +399,99 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'malformed contract UUID blocks policy POST (${locale.languageCode})',
+      (tester) async {
+        var postCalls = 0;
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          expect(
+            request.url.path,
+            '/v1/companies/company-id/leaves/balance-policies',
+          );
+          if (request.method == 'GET') {
+            return http.Response(
+              jsonEncode({'policies': []}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          postCalls++;
+          return http.Response(
+            jsonEncode({'error': 'unexpected_post'}),
+            400,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_ContractSelectorSession.new),
+              hostProvider.overrideWithValue(
+                HostClient(
+                  Uri.parse('https://server200:8788'),
+                  client,
+                  allowLoopbackHttp: false,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: locale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: LeaveBalancePolicyPage(company: _company),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('leave-balance-policy-add-rule')),
+        );
+        await tester.pumpAndSettle();
+        final ruleId = _ruleId(tester);
+        await _selectOption(
+          tester,
+          'leave-balance-rule-selector-$ruleId',
+          switch (locale.languageCode) {
+            'ar' => 'عقد',
+            'fr' => 'Contrat',
+            _ => 'Contract',
+          },
+        );
+        await _enterValue(
+          tester,
+          'leave-balance-rule-selector-id-$ruleId',
+          'not-a-contract-uuid',
+        );
+        final save = find.byKey(
+          const ValueKey('leave-balance-policy-save'),
+        );
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(ValueKey('leave-balance-rule-selector-id-$ruleId')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            switch (locale.languageCode) {
+              'ar' => 'أدخل UUID صالحاً.',
+              'fr' => 'Saisissez un UUID valide.',
+              _ => 'Enter a valid UUID.',
+            },
+          ),
+          findsOneWidget,
+        );
+        expect(postCalls, 0);
+        expect(requests.map((request) => request.method), everyElement('GET'));
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }
