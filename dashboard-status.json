@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:50:00Z",
+  "updatedAt": "2026-12-04T09:52:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W3 review #327@885f8b9 found remaining source gaps: POST manage+without-sensitive negative, GET read-sensitive-only positive, audit event assertion, explicit empty config, and empty initial policy assertion. W1 is adding these after #329 P0409 correction; W3 adds #324 guard case. Recheck found #329 migration105 still has five old snapshot mismatch RAISEs at 23514, while 103 uses P0409; W1 correcting all row-guard conflicts. No tests.",
-  "next": "Close remaining P0409 mappings in 105, add #327 auth/audit/default absence source coverage, add #324 guard regression and re-review. Then integrate only after source work complete.",
+  "summary": "W1 دفع #329@df5b3f2: جميع snapshot row-guard mismatch RAISEs في migration105 أصبحت P0409→409؛ actor mismatch يبقى 42501 وقيود CHECK/FK 23514 تبقى 400. W2 يتحقق من اكتمال المواقع. W1 ينتقل لإضافة source gaps في #327؛ W3 يضيف #324 guard regression؛ W2 يراجع #325. لا اختبارات.",
+  "next": "Cross-review P0409 full matrix and source additions #324/#327; then finish #325/#326 review, integrate reviewed stack by dependency order.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review all snapshot P0409 sites and source gaps in #327/#324; manage completion/integration.",
-      "updatedAt": "2026-12-04T09:50:00Z"
+      "task": "مراجعة #329 P0409 وتصنيف الأخطاء، متابعة تغطية #324/#327 ومراحل integration.",
+      "updatedAt": "2026-12-04T09:52:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Finish P0409 on every mismatch RAISE in migration105; then fill #327 missing auth/audit/empty-config source cases.",
-      "updatedAt": "2026-12-04T09:50:00Z"
+      "task": "إضافة source coverage المفقودة إلى #327: permission negatives/positive, audit event, explicit empty config and no-default baseline.",
+      "updatedAt": "2026-12-04T09:52:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Audit #325 F28 policy/API against owner #171 and #326 UI, with no invented defaults/calculation.",
-      "updatedAt": "2026-12-04T09:50:00Z"
+      "task": "Review #325 against #171 and cross-check #329@df5b3f2 snapshot guard P0409 coverage.",
+      "updatedAt": "2026-12-04T09:52:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Add #324 source regression for snapshot guard P0409→409; continue #327 review handoff if needed.",
-      "updatedAt": "2026-12-04T09:50:00Z"
+      "task": "إضافة #324 source regression تمثل snapshot guard P0409→409، مع الاستمرار في مراجعة #327.",
+      "updatedAt": "2026-12-04T09:52:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:52:00Z",
+      "message": "W1 دفع #329@df5b3f2: replacement migration105 now uses P0409 for every snapshot row-guard mismatch (close event, branch, expected holiday, date, employee scope, employment assignment, rule scope). Actor mismatch remains 42501 and SQL CHECK/FK constraints remain 23514. W2 rechecks. W1 adds remaining #327 source cases; W3 adds #324 P0409 regression. No tests."
+    },
     {
       "at": "2026-12-04T09:50:00Z",
       "message": "Root rechecked #329 migration105 after W1 P0409 change: five existing row-guard mismatch RAISEs still 23514 (close event, set branch, expected holiday, date, employee scope); asked W1 to change all to P0409, leaving actor 42501 and SQL CHECK/FK 23514. W3 #327 audit found missing source cases: POST without read_sensitive despite manage, GET sensitive-only positive, audit event, empty config, initial no-default assertion. W1 will add after migration fix; W3 adds #324 guard source case. No tests."
