@@ -20575,8 +20575,23 @@ void main() {
                 value: managedEmploymentTypeId!,
                 operation: '49610000-0000-4000-a000-000000000003',
               );
-              expect(employmentAssignment.status, 201,
+              expect(employmentAssignment.status, 403,
                   reason: '${employmentAssignment.body}');
+              final companyManagedEmploymentAssignment = await call(
+                'POST',
+                '$companyPath/employees/$employmentEmployeeB/employment-types',
+                token: managerToken,
+                body: {
+                  'employment_type_id': managedEmploymentTypeId,
+                  'effective_from': '2035-01-01',
+                },
+                headers: {
+                  'if-match': '1',
+                  'x-operation-id': '49610000-0000-4000-a000-000000000004',
+                },
+              );
+              expect(companyManagedEmploymentAssignment.status, 201,
+                  reason: '${companyManagedEmploymentAssignment.body}');
               for (final (route, employee, field, expectedId) in [
                 ('job-titles', titleEmployeeB, 'job_title_id', managedTitleId!),
                 ('grades', gradeEmployeeB, 'grade_id', managedGradeId!),
