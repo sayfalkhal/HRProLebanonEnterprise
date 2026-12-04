@@ -50,7 +50,6 @@ final class EmployeeContractEligibilityEvents {
       },
     );
     return {
-      'contract_id': contract,
       'version': rows.isEmpty ? 0 : rows.last[1],
       'events': [
         for (final row in rows)
@@ -186,7 +185,6 @@ final class EmployeeContractEligibilityEvents {
       return {
         'event': {
           'id': eventId,
-          'contract_id': contract,
           'event_version': version,
           'effective_on': effectiveOn,
           'eligibility': eligibility,
