@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
+import '../application/leave_balance_configuration.dart';
 import '../security/field_cipher.dart';
 import 'schedule_timeline.dart';
 
@@ -390,81 +391,141 @@ final class EmployeeLeaves {
     required String leaveType,
     required String effectiveFrom,
     required Map<String, dynamic> configuration,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'employee.manage',
-    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
-    canonicalInput: jsonEncode([
-      'company.leave.balance.policy.create',
-      leaveType,
-      effectiveFrom,
-      configuration,
-    ]),
-    mutate: (tx) async {
-      await _requireSensitive(tx, company);
-      await tx.execute(
-        Sql.named('''
-          SELECT pg_advisory_xact_lock(hashtextextended(
-            CAST(@company AS text) || ':' || @leave_type,0))
-        '''),
-        parameters: {'company': company, 'leave_type': leaveType},
-      );
-      final versions = await tx.execute(
-        Sql.named('''
-          SELECT COALESCE(MAX(version),0)+1
-          FROM hr.company_leave_balance_policy
-          WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
-        '''),
-        parameters: {'company': company, 'leave_type': leaveType},
-      );
-      final version = versions.single[0] as int;
-      final id = _uuidV4();
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.company_leave_balance_policy(
-            company_id,id,leave_type,version,effective_from,
-            configuration,created_by)
-          VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@leave_type,
-            @version,CAST(@effective_from AS date),CAST(@configuration AS jsonb),
-            CAST(@actor AS uuid))
-        '''),
-        parameters: {
-          'company': company,
+  }) {
+    final rules = LeaveBalanceRule.parse(configuration);
+    LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, rules);
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'company.leave.balance.policy.create',
+        leaveType,
+        effectiveFrom,
+        configuration,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              CAST(@company AS text) || ':' || @leave_type,0))
+          '''),
+          parameters: {'company': company, 'leave_type': leaveType},
+        );
+        await _validateLeaveBalanceSelectors(tx, company, rules);
+        final versions = await tx.execute(
+          Sql.named('''
+            SELECT COALESCE(MAX(version),0)+1,MAX(effective_from)::text,
+              (SELECT configuration FROM hr.company_leave_balance_policy
+                WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
+                ORDER BY effective_from DESC,version DESC LIMIT 1)
+            FROM hr.company_leave_balance_policy
+            WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
+          '''),
+          parameters: {'company': company, 'leave_type': leaveType},
+        );
+        final version = versions.single[0] as int;
+        final latestEffectiveFrom = versions.single[1] as String?;
+        if (latestEffectiveFrom != null &&
+            effectiveFrom.compareTo(latestEffectiveFrom) <= 0) {
+          throw const OperationConflict();
+        }
+        final previousConfiguration = versions.single[2];
+        if (previousConfiguration != null) {
+          final parsedPrevious = LeaveBalanceRule.parse(
+            previousConfiguration is Map<String, dynamic>
+                ? previousConfiguration
+                : jsonDecode(previousConfiguration as String),
+          );
+          LeaveBalanceRule.validateEffectiveBoundary(
+            effectiveFrom,
+            parsedPrevious,
+            priorAnchor: latestEffectiveFrom,
+          );
+        }
+        final id = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.company_leave_balance_policy(
+              company_id,id,leave_type,version,effective_from,
+              configuration,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@leave_type,
+              @version,CAST(@effective_from AS date),CAST(@configuration AS jsonb),
+              CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'id': id,
+            'leave_type': leaveType,
+            'version': version,
+            'effective_from': effectiveFrom,
+            'configuration': jsonEncode(configuration),
+            'actor': actor,
+          },
+        );
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.audit_event(company_id,user_id,action,details)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+              'company.leave_balance_policy_created',CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,
+            'actor': actor,
+            'details': jsonEncode({
+              'leave_type': leaveType,
+              'version': version,
+              'effective_from': effectiveFrom,
+            }),
+          },
+        );
+        return {
           'id': id,
           'leave_type': leaveType,
           'version': version,
           'effective_from': effectiveFrom,
-          'configuration': jsonEncode(configuration),
-          'actor': actor,
-        },
-      );
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.audit_event(company_id,user_id,action,details)
-          VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
-            'company.leave_balance_policy_created',CAST(@details AS jsonb))
-        '''),
-        parameters: {
-          'company': company,
-          'actor': actor,
-          'details': jsonEncode({
-            'leave_type': leaveType,
-            'version': version,
-            'effective_from': effectiveFrom,
-          }),
-        },
-      );
-      return {
-        'id': id,
-        'leave_type': leaveType,
-        'version': version,
-        'effective_from': effectiveFrom,
-        'configuration': configuration,
+          'configuration': configuration,
+        };
+      },
+    );
+  }
+
+  Future<void> _validateLeaveBalanceSelectors(
+    Session tx,
+    String company,
+    List<LeaveBalanceRule> rules,
+  ) async {
+    for (final rule in rules) {
+      final selectorId = rule.selectorId;
+      if (selectorId == null) continue;
+      final query = switch (rule.selectorKind) {
+        'employee' => '''
+          SELECT id FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        'grade' => '''
+          SELECT id FROM hr.employee_grade
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        'employment_type' => '''
+          SELECT id FROM hr.employment_type
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        _ => throw const LeaveBalanceConfiguration(),
       };
-    },
-  );
+      final rows = await tx.execute(
+        Sql.named(query),
+        parameters: {'company': company, 'id': selectorId},
+      );
+      if (rows.isEmpty) throw const OperationConflict();
+    }
+  }
 
   Future<Map<String, dynamic>> setLeavePayPolicy({
     required String actor,
