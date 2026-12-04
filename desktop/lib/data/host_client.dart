@@ -2569,6 +2569,19 @@ class HostClient {
     return Map<String, dynamic>.from(body['policy'] as Map);
   }
 
+  Future<Map<String, dynamic>> employeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String leaveType,
+    required String asOf,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances',
+    token: token,
+    queryParameters: {'leave_type': leaveType, 'as_of': asOf},
+  );
+
   Future<List<Map<String, dynamic>>> companyNightShiftAllowancePolicies(
     String token,
     String company,

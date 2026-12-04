@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'employee_leave_balance_view.dart';
 
 String _profileText(String locale, String ar, String en, String fr) =>
     locale == 'ar'
@@ -168,6 +169,12 @@ final class _EmployeeProfileDialogState
       'Historique de service',
       Icons.timeline,
     ),
+    _ProfileTab(
+      'Leave Balance',
+      'رصيد الإجازة',
+      'Solde de congé',
+      Icons.account_balance_wallet_outlined,
+    ),
   ];
 
   late final TabController _controller;
@@ -320,6 +327,12 @@ final class _EmployeeProfileDialogState
       return _locked(locale);
     }
     if (index == 3) return _employmentTab(locale);
+    if (index == 22) {
+      return EmployeeLeaveBalanceView(
+        company: widget.company,
+        employee: widget.employee,
+      );
+    }
     if (_isRemote(index)) return _remoteBody(index, locale);
     final personal = widget.employee.personal;
     if (index != 3 && personal == null) return _locked(locale);
