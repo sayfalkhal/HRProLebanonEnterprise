@@ -1,3 +1,4 @@
+import 'package:hrpro_backend/src/application/work_schedule_on_date.dart';
 import 'package:hrpro_backend/src/application/work_schedule_overlap.dart';
 import 'package:test/test.dart';
 
@@ -87,6 +88,27 @@ void main() {
       ),
       isEmpty,
       reason: 'A resolved rest holiday suppresses the later shift.',
+    );
+  });
+
+  test('one-day work override changes expected work without resolving a holiday', () {
+    const excludedHoliday = {
+      'public_reference': {
+        'applicability_status': 'not_applicable',
+        'work_required': false,
+      },
+    };
+    final oneDayWork = {...monday, 'override_kind': 'work'};
+    expect(applicableHolidayOnDate(excludedHoliday), isNull);
+    expect(holidayRequiresWork(oneDayWork, excludedHoliday), isTrue);
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        oneDayWork,
+        earlierWeekday: 7,
+        laterHoliday: excludedHoliday,
+      ),
+      hasLength(2),
     );
   });
 

@@ -170,6 +170,7 @@ void main() {
               'attendance_night_window',
               'attendance_period_holiday_snapshot',
               'attendance_period_holiday_snapshot_set',
+              'attendance_holiday_applicability_rule',
               'attendance_holiday_applicability_review',
               'attendance_company_holiday',
               'attendance_device_employee_mapping',
@@ -26568,6 +26569,14 @@ void main() {
         var operationIndex = 0;
         String operation() =>
             'f26$prefix-0000-4000-a000-${(++operationIndex).toString().padLeft(12, '0')}';
+        Future<T> asRuntimeActor<T>(Future<T> Function(Session) action) =>
+            runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': id},
+              );
+              return action(tx);
+            });
         final fixtureDate = DateTime(2050, 1, 1).add(
           Duration(days: int.parse(suffix.substring(5, 9), radix: 16) % 30000),
         );
@@ -26879,6 +26888,318 @@ void main() {
         final unbranchedEmployee = await createSnapshotEmployee(
           'F26U${suffix.substring(0, 8).toUpperCase()}',
         );
+        final suspendedLeave = await call(
+          'POST',
+          '/v1/companies/$company/employees/$unbranchedEmployee/leaves',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'starts_on': date(2),
+            'ends_on': date(2),
+            'details': {'note': 'Synthetic suspended calendar employee'},
+          },
+          headers: {
+            'x-operation-id': operation(),
+            'if-match': '1',
+          },
+        );
+        expect(suspendedLeave.status, 201, reason: '${suspendedLeave.body}');
+        final suspendedStatus = await call(
+          'PATCH',
+          '/v1/companies/$company/employees/$unbranchedEmployee/status',
+          token: token,
+          body: {'status': 'suspended'},
+          headers: {
+            'x-operation-id': operation(),
+            'if-match': '1',
+          },
+        );
+        expect(suspendedStatus.status, 200,
+            reason: '${suspendedStatus.body}');
+        expect(suspendedStatus.body['employee']['status'], 'suspended');
+
+        final branchRule = await call(
+          'POST',
+          '$attendance/holidays/$openHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(0),
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic branch-history ambiguity case',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchRule.status, 201, reason: '${branchRule.body}');
+        final noSensitiveRole = 'f26_hidden_$prefix';
+        final noSensitiveUsername = 'f26_hidden_$prefix';
+        final managerPasswordHash = (await owner.execute(
+          Sql.named(
+            'SELECT password_hash FROM hr.app_user WHERE id=CAST(@actor AS uuid)',
+          ),
+          parameters: {'actor': id},
+        )).single[0] as String;
+        final noSensitiveUser = (await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.app_user(username,password_hash)
+            VALUES(@username,@password_hash) RETURNING id::text
+          '''),
+          parameters: {
+            'username': noSensitiveUsername,
+            'password_hash': managerPasswordHash,
+          },
+        )).single[0] as String;
+        try {
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.membership(company_id,user_id)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            '''),
+            parameters: {'company': company, 'actor': noSensitiveUser},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic limited holiday reader')
+            '''),
+            parameters: {'company': company, 'role': noSensitiveRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,'employee.read')
+            '''),
+            parameters: {'company': company, 'role': noSensitiveRole},
+          );
+          await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': noSensitiveUser,
+              'role': noSensitiveRole,
+            },
+          );
+          final limitedLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': noSensitiveUsername, 'password': secret},
+          );
+          expect(limitedLogin.status, 201);
+          final limitedToken = limitedLogin.body['token'] as String;
+          for (final query in [
+            '?branch_id=$branchId',
+            '?employee_id=$branchedEmployee',
+          ]) {
+            final hiddenScope = await call(
+              'GET',
+              '$attendance/holidays$query',
+              token: limitedToken,
+            );
+            expect(hiddenScope.status, 403);
+            expect(hiddenScope.body, {'error': 'forbidden'});
+          }
+        } finally {
+          for (final table in [
+            'operation_receipt',
+            'audit_event',
+            'session',
+          ]) {
+            await owner.execute(
+              Sql.named('DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)'),
+              parameters: {'actor': noSensitiveUser},
+            );
+          }
+          await owner.execute(
+            Sql.named(
+              'DELETE FROM hr.user_company_role WHERE user_id=CAST(@actor AS uuid)',
+            ),
+            parameters: {'actor': noSensitiveUser},
+          );
+          await owner.execute(
+            Sql.named('DELETE FROM hr.membership WHERE user_id=CAST(@actor AS uuid)'),
+            parameters: {'actor': noSensitiveUser},
+          );
+          await owner.execute(
+            Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+            parameters: {'actor': noSensitiveUser},
+          );
+          await owner.execute(
+            Sql.named('DELETE FROM hr.role_permission WHERE company_id=CAST(@company AS uuid) AND role_code=@role'),
+            parameters: {'company': company, 'role': noSensitiveRole},
+          );
+          await owner.execute(
+            Sql.named('DELETE FROM hr.company_role WHERE company_id=CAST(@company AS uuid) AND role_code=@role'),
+            parameters: {'company': company, 'role': noSensitiveRole},
+          );
+        }
+        final futureBranchHistory = await owner.execute(
+          Sql.named('''
+            INSERT INTO hr.employee_history(
+              company_id,employee_id,user_id,action,version,changed_fields,
+              occurred_at)
+            SELECT CAST(@company AS uuid),e.id,CAST(@actor AS uuid),'updated',
+              e.version,ARRAY['branch_id'],
+              CAST(@day AS date)::timestamp AT TIME ZONE 'Asia/Beirut'
+            FROM hr.employee e
+            WHERE e.company_id=CAST(@company AS uuid)
+              AND e.id=CAST(@employee AS uuid)
+            RETURNING id
+          '''),
+          parameters: {
+            'company': company,
+            'employee': branchedEmployee,
+            'actor': id,
+            'day': date(4),
+          },
+        );
+        final futureBranchHistoryId = futureBranchHistory.single[0] as int;
+        try {
+          await expectLater(
+            asRuntimeActor(
+              (tx) => readScheduleHolidaysByEmployee(
+                tx,
+                company: company,
+                employees: [branchedEmployee],
+                from: date(0),
+                to: date(0),
+              ),
+            ),
+            throwsA(isA<OperationConflict>()),
+          );
+          final directEmployeeRule = await call(
+            'POST',
+            '$attendance/holidays/$openHoliday/applicability-rules',
+            token: token,
+            body: {
+              'employee_id': branchedEmployee,
+              'effective_from': date(0),
+              'applicability': 'applicable',
+              'reason': 'Synthetic direct rule resolves ambiguity',
+            },
+            headers: {'x-operation-id': operation()},
+          );
+          expect(
+            directEmployeeRule.status,
+            201,
+            reason: '${directEmployeeRule.body}',
+          );
+          final resolvedDirectRule = await asRuntimeActor(
+            (tx) => readScheduleHolidaysByEmployee(
+              tx,
+              company: company,
+              employees: [branchedEmployee],
+              from: date(0),
+              to: date(0),
+            ),
+          );
+          final directHoliday = resolvedDirectRule[branchedEmployee]![date(0)]![
+            'public_reference'
+          ] as Map<String, dynamic>;
+          expect(directHoliday['applicability_source'], 'employee');
+          expect(directHoliday['applicability_status'], 'applicable');
+          expect(
+            directHoliday['applicability_rule_id'],
+            directEmployeeRule.body['rule']['id'],
+          );
+        } finally {
+          await owner.execute(
+            Sql.named('DELETE FROM hr.employee_history WHERE id=@id'),
+            parameters: {'id': futureBranchHistoryId},
+          );
+        }
+
+        final legacyHoliday = await createPublicReference(4);
+        final legacyReview = await call(
+          'POST',
+          '$attendance/holidays/$legacyHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': 'Synthetic legacy close baseline',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(legacyReview.status, 201, reason: '${legacyReview.body}');
+        final legacyPeriod = await call(
+          'POST',
+          '$attendance/periods',
+          token: token,
+          body: {'starts_on': date(4), 'ends_on': date(4)},
+          headers: {'x-operation-id': operation()},
+        );
+        expect(legacyPeriod.status, 201, reason: '${legacyPeriod.body}');
+        final legacyPeriodId = legacyPeriod.body['period']['id'] as String;
+        final legacyBranchRule = await call(
+          'POST',
+          '$attendance/holidays/$legacyHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(4),
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic rule ignored by a legacy close',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(
+          legacyBranchRule.status,
+          201,
+          reason: '${legacyBranchRule.body}',
+        );
+        final legacyCloseId = operation();
+        final legacyCloseReason = await cipher.encrypt(
+          {'reason': 'Synthetic pre-F26 close event'},
+          company: company,
+          employee: 'attendance-period:$legacyPeriodId:$legacyCloseId',
+        );
+        await owner.runTx((tx) async {
+          await tx.execute(
+            Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+            parameters: {'actor': id},
+          );
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.attendance_period_event(
+                id,company_id,period_id,event,reason_ciphertext,actor_id)
+              VALUES(CAST(@id AS uuid),CAST(@company AS uuid),
+                CAST(@period AS uuid),'closed',@reason,CAST(@actor AS uuid))
+            '''),
+            parameters: {
+              'id': legacyCloseId,
+              'company': company,
+              'period': legacyPeriodId,
+              'reason': legacyCloseReason,
+              'actor': id,
+            },
+          );
+        });
+        final legacyResolved = await asRuntimeActor(
+          (tx) => readScheduleHolidaysByEmployee(
+            tx,
+            company: company,
+            employees: [branchedEmployee],
+            from: date(4),
+            to: date(4),
+          ),
+        );
+        final legacyHolidayForEmployee = legacyResolved[branchedEmployee]![
+          date(4)
+        ]!['public_reference'] as Map<String, dynamic>;
+        expect(
+          legacyHolidayForEmployee['applicability_status'],
+          'applicable',
+        );
+        expect(legacyHolidayForEmployee['applicability_source'], 'company');
+        expect(legacyHolidayForEmployee['applicability_rule_id'], isNull);
+        expect(
+          legacyHolidayForEmployee['holiday_branch_id_snapshot'],
+          isNull,
+        );
+
         final snapshotPeriod = await call(
           'POST',
           '$attendance/periods',
@@ -26947,7 +27268,7 @@ void main() {
         expect(unbranchedSnapshot[4], 'review_required');
         expect(unbranchedSnapshot[5], 'review_required');
 
-        final resolvedSnapshots = await runtime.runTx(
+        final resolvedSnapshots = await asRuntimeActor(
           (tx) => readScheduleHolidaysByEmployee(
             tx,
             company: company,
@@ -26988,6 +27309,36 @@ void main() {
         expect(
           resolvedUnbranchedHoliday['holiday_branch_id_snapshot'],
           isNull,
+        );
+        final snapshotDate = DateTime.parse(date(2));
+        final calendarStart = date(2).substring(0, 7) + '-01';
+        final calendarEnd = DateTime(
+          snapshotDate.year,
+          snapshotDate.month + 1,
+          0,
+        ).toIso8601String().substring(0, 10);
+        final suspendedCalendar = await call(
+          'GET',
+          '/v1/companies/$company/leaves/calendar?from=$calendarStart&to=$calendarEnd',
+          token: token,
+        );
+        expect(suspendedCalendar.status, 200,
+            reason: '${suspendedCalendar.body}');
+        expect(
+          (suspendedCalendar.body['events'] as List).any(
+            (row) => row['employee_id'] == unbranchedEmployee,
+          ),
+          isTrue,
+        );
+        expect(
+          (suspendedCalendar.body['holiday_applicability_by_employee'] as List)
+              .any(
+                (row) =>
+                    row['employee_id'] == unbranchedEmployee &&
+                    row['holiday_id'] == snapshotHoliday &&
+                    row['applicability'] == 'review_required',
+              ),
+          isTrue,
         );
 
         final snapshotEmployeeVersion = (await owner.execute(
@@ -27074,13 +27425,6 @@ void main() {
                 },
               );
             });
-        final snapshotDate = DateTime.parse(date(2));
-        final calendarStart = date(2).substring(0, 7) + '-01';
-        final calendarEnd = DateTime(
-          snapshotDate.year,
-          snapshotDate.month + 1,
-          0,
-        ).toIso8601String().substring(0, 10);
         late dynamic incompleteCalendar;
         try {
           await owner.execute(
@@ -27164,9 +27508,9 @@ void main() {
         } finally {
           await owner.runTx((tx) async {
             await tx.execute(
-            Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
-            parameters: {'actor': id},
-          );
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': id},
+            );
             await tx.execute(
               Sql.named('''
                 INSERT INTO hr.attendance_period_holiday_snapshot_set(
@@ -27230,6 +27574,189 @@ void main() {
         }
         expect(missingMarkerCalendar.status, 409);
         expect(missingMarkerCalendar.body, {'error': 'employee_conflict'});
+
+        final recloseHoliday = await createPublicReference(3);
+        final reclosePeriod = await call(
+          'POST',
+          '$attendance/periods',
+          token: token,
+          body: {'starts_on': date(3), 'ends_on': date(3)},
+          headers: {'x-operation-id': operation()},
+        );
+        expect(reclosePeriod.status, 201, reason: '${reclosePeriod.body}');
+        final reclosePeriodId = reclosePeriod.body['period']['id'] as String;
+        Future<void> transition(String event, String session) async {
+          final response = await call(
+            'POST',
+            '$attendance/periods/$reclosePeriodId/events',
+            token: session,
+            body: {'event': event, 'reason': 'Synthetic F26 reclose check'},
+            headers: {'x-operation-id': operation()},
+          );
+          expect(response.status, 200, reason: '${response.body}');
+        }
+
+        await transition('submitted', token);
+        await transition('approved', approverToken);
+        await transition('closed', token);
+        final firstCloseId = (await owner.execute(
+          Sql.named('''
+            SELECT id::text FROM hr.attendance_period_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid) AND event='closed'
+            ORDER BY sequence DESC LIMIT 1
+          '''),
+          parameters: {'company': company, 'period': reclosePeriodId},
+        )).single[0] as String;
+        final firstCloseRows = await owner.execute(
+          Sql.named('''
+            SELECT employee_id::text,holiday_id::text,holiday_on::text,
+              branch_id_at_close::text,base_applicability,applicability,
+              work_required,applicability_source,rule_id::text,
+              rule_effective_from::text
+            FROM hr.attendance_period_holiday_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+            ORDER BY employee_id,holiday_id
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': firstCloseId,
+          },
+        );
+        final savedFirstCloseRows = firstCloseRows
+            .map((row) => row.toList())
+            .toList();
+        final savedFirstCloseMarkerCount = (await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int
+            FROM hr.attendance_period_holiday_snapshot_set
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': firstCloseId,
+          },
+        )).single[0] as int;
+        final firstCloseMarkers = await owner.execute(
+          Sql.named('''
+            SELECT employee_id::text,branch_id_at_close::text,
+              expected_row_count,
+              array_to_json(expected_holiday_ids)::text
+            FROM hr.attendance_period_holiday_snapshot_set
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+            ORDER BY employee_id
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': firstCloseId,
+          },
+        );
+        final savedFirstCloseMarkers = firstCloseMarkers
+            .map((row) => row.toList())
+            .toList();
+        await transition('reopened', token);
+        await transition('submitted', token);
+        await transition('approved', approverToken);
+        await transition('closed', token);
+        final closeVersions = await owner.execute(
+          Sql.named('''
+            SELECT id::text
+            FROM hr.attendance_period_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid) AND event='closed'
+                AND f26_holiday_snapshot_version=1
+            ORDER BY sequence
+          '''),
+          parameters: {'company': company, 'period': reclosePeriodId},
+        );
+        expect(closeVersions, hasLength(2));
+        final latestCloseId = closeVersions.last[0] as String;
+        expect(latestCloseId, isNot(firstCloseId));
+        final retainedFirstCloseRows = await owner.execute(
+          Sql.named('''
+            SELECT employee_id::text,holiday_id::text,holiday_on::text,
+              branch_id_at_close::text,base_applicability,applicability,
+              work_required,applicability_source,rule_id::text,
+              rule_effective_from::text
+            FROM hr.attendance_period_holiday_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+            ORDER BY employee_id,holiday_id
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': firstCloseId,
+          },
+        );
+        expect(
+          retainedFirstCloseRows.map((row) => row.toList()).toList(),
+          savedFirstCloseRows,
+        );
+        final retainedFirstCloseMarkers = await owner.execute(
+          Sql.named('''
+            SELECT employee_id::text,branch_id_at_close::text,
+              expected_row_count,
+              array_to_json(expected_holiday_ids)::text
+            FROM hr.attendance_period_holiday_snapshot_set
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+            ORDER BY employee_id
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': firstCloseId,
+          },
+        );
+        expect(
+          retainedFirstCloseMarkers.map((row) => row.toList()).toList(),
+          savedFirstCloseMarkers,
+        );
+        final latestCloseMarkerCount = (await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int
+            FROM hr.attendance_period_holiday_snapshot_set
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': latestCloseId,
+          },
+        )).single[0] as int;
+        expect(latestCloseMarkerCount, greaterThan(0));
+        expect(savedFirstCloseMarkerCount, latestCloseMarkerCount);
+        final latestSnapshotCount = (await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int
+            FROM hr.attendance_period_holiday_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': latestCloseId,
+            'holiday': recloseHoliday,
+          },
+        )).single[0] as int;
+        expect(latestSnapshotCount, savedFirstCloseMarkerCount);
 
         final closedReviewOperation = operation();
         const closedReason = 'Synthetic closed-period review must not persist';
