@@ -548,6 +548,41 @@ typedef EmployeeDirectoryResult = ({
   bool canCorrectOrganizationLink,
 });
 
+typedef EmployeeExpenseClaimsDirectory = ({
+  List<Map<String, dynamic>> claims,
+  bool canRead,
+  bool canCreateDraft,
+  bool canReviseDraft,
+  bool canWithdrawDraft,
+});
+
+Map<String, dynamic> _expenseClaimMetadata(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = [
+    'id',
+    'status',
+    'version',
+    'current_revision',
+    'branch_id_at_submission',
+    'submitted_by',
+    'created_at',
+    'updated_at',
+  ];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
+Map<String, dynamic> _expenseClaimMutationReceipt(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = ['id', 'status', 'version', 'revision'];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
 class EmployeeOrganizationLinkCorrectionCandidate {
   const EmployeeOrganizationLinkCorrectionCandidate({
     required this.employeeId,
@@ -3395,6 +3430,110 @@ class HostClient {
         .toList();
   }
 
+  Future<EmployeeExpenseClaimsDirectory> employeeExpenseClaims(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims',
+      token: token,
+    );
+    final rawClaims = body['claims'];
+    final rawCapabilities = body['capabilities'];
+    if (rawClaims is! List || rawCapabilities is! Map) {
+      throw const FormatException('Invalid expense claims response');
+    }
+    final capabilities = Map<String, dynamic>.from(rawCapabilities);
+    return (
+      claims: [
+        for (final row in rawClaims)
+          _expenseClaimMetadata(row as Map),
+      ],
+      canRead: capabilities['can_read'] == true,
+      canCreateDraft: capabilities['can_create_draft'] == true,
+      canReviseDraft: capabilities['can_revise_draft'] == true,
+      canWithdrawDraft: capabilities['can_withdraw_draft'] == true,
+    );
+  }
+
+  Future<Map<String, dynamic>> employeeExpenseClaimDetail(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body);
+  }
+
+  Future<Map<String, dynamic>> createEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${employee.version}',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> reviseEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/revisions',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> withdrawEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/withdraw',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
   Future<List<Map<String, dynamic>>> employeeAssets(
     String token,
     String company,
@@ -4201,6 +4340,8 @@ class HostClient {
           final body = jsonDecode(utf8.decode(response.bodyBytes));
           if (body case {'error': 'invalid_document'}) {
             code = 'invalid_document';
+          } else if (body case {'error': 'invalid_expense_claim'}) {
+            code = 'invalid_expense_claim';
           }
         } on FormatException {
           // Preserve the existing generic failure for legacy 400 responses.
