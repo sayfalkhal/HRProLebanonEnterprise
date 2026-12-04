@@ -109,7 +109,8 @@ rows before employee/company fixtures.
 - `employee_leave_balance_view_widget_test.dart` covers explicit leave type and
   as-of query values, unchanged decimal text, clearing a prior value on
   unresolved 409, and no balance request without sensitive read. It depends on
-  the profile tab/view in draft PR #339 and is source-only.
+  the profile tab/view merged by PR #339 into `batch/B010` at `4fcdfa2` and is
+  source-only.
 - The annual accrual source case uses a fully explicit 12.50-day rule and
   verifies period dates, policy/rule/version provenance, scale-6 ledger value,
   first posting, exact operation replay, changed-input and stale-version
