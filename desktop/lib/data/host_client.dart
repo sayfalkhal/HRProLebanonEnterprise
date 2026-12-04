@@ -2474,6 +2474,46 @@ class HostClient {
     },
   );
 
+  Future<List<Map<String, dynamic>>> companyLeaveBalancePolicies(
+    String token,
+    String company, {
+    String? leaveType,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      queryParameters: {
+        if (leaveType != null) 'leave_type': leaveType,
+      },
+    );
+    return (body['policies'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createCompanyLeaveBalancePolicy(
+    String token,
+    String company, {
+    required String idempotencyKey,
+    required String leaveType,
+    required String effectiveFrom,
+    required Map<String, dynamic> configuration,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {
+        'leave_type': leaveType,
+        'effective_from': effectiveFrom,
+        'configuration': configuration,
+      },
+    );
+    return Map<String, dynamic>.from(body['policy'] as Map);
+  }
+
   Future<List<Map<String, dynamic>>> companyNightShiftAllowancePolicies(
     String token,
     String company,

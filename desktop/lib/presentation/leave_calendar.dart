@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
 import '../data/host_client.dart';
+import 'leave_balance_policy_page.dart';
 import 'leave_management.dart';
 import 'leave_pay_policy_page.dart';
 
@@ -353,6 +354,23 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
           ),
         ),
         actions: [
+          if (widget.company.canManage)
+            IconButton(
+              key: const ValueKey('leave-calendar-balance-policies'),
+              tooltip: _leaveCalendarText(
+                context,
+                'إعدادات أرصدة الإجازات',
+                'Leave balance policies',
+                'Règles des soldes de congés',
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      LeaveBalancePolicyPage(company: widget.company),
+                ),
+              ),
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+            ),
           if (widget.company.canManage)
             IconButton(
               key: const ValueKey('leave-calendar-pay-policies'),
