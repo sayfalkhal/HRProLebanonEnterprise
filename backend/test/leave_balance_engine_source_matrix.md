@@ -101,8 +101,8 @@ rows before employee/company fixtures.
   treatment, and an annual effective date outside January 1. The accepted
   empty configuration object remains a separate history-only case.
 - The balance GET source case seeds an explicit F41 `service_started` event
-  matching the synthetic hire date, then reads a date before the first policy
-  version. It asserts generic unresolved 409 without balance fields, no
+  matching the synthetic hire date, then reads a date for which no effective
+  policy exists. It asserts generic unresolved 409 without balance fields, no
   service-history mutation, no ledger/leave/payroll rows, and denial for
   cross-company, company-without-sensitive, and branch-without-sensitive
   readers. Its synthetic event is removed by existing per-employee teardown.
