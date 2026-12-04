@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:22:19Z",
+  "updatedAt": "2026-12-04T10:22:58Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2511,11 +2511,11 @@
     },
     {
       "id": "B009-F28-POLICY-FOUNDATION",
-      "status": "blocked",
-      "name": "#325@9053501 has a sensitive-permission replay leak: cached policy config can replay after employee.read_sensitive is revoked because scopePermissions omits it. W1 adds manage+sensitive operation scope; W3 adds negative replay source case. Hold migration104 integration.",
+      "status": "in_progress",
+      "name": "#325@9800e53 rechecks employee.manage+employee.read_sensitive on idempotent receipt replay via scopePermissions; source verified. W3 receipt-replay denial case and independent cross-review pending; no tests/checks run.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T10:22:19Z"
+      "updatedAt": "2026-12-04T10:22:58Z"
     },
     {
       "id": "B009-F28-UI-INVENTORY",
@@ -2748,7 +2748,7 @@
     "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220.",
     "F41: owner approved staged system work in #216. Service/termination history, source snapshots, policy-versioned preview scaffolding and an immutable settlement ledger can proceed; actual legal eligibility/formula/wage basis/offset/rounding and settlement payment activation remain blocked pending applicable official sources, qualified independent review and owner approval. Loan proof #300 and post-payment correction #212 remain separate dependencies.",
     "F26 migration103 nullable snapshot-version guard fix is published in #322@989bb6c (IS DISTINCT FROM 1, generic P0409); #322 remains on integration HOLD until #324 adds a legacy-close marker rejection/no-mutation source regression and W3 completes independent review.",
-    "F28: #325 createLeaveBalancePolicy operation receipt replay can disclose cached configuration after `employee.read_sensitive` is revoked while `employee.manage` remains because operation scope omits the sensitive permission. W1 is adding both current scope permissions; W3 adds source regression; hold integration of migration104 pending review."
+    "F28: #325 cached configuration replay after sensitive permission revocation is fixed in source #325@9800e53 by adding employee.manage+employee.read_sensitive scopePermissions; W3 source regression/re-review pending. Keep migration104 integration held until regression lands."
   ],
   "events": [
     {
@@ -3066,6 +3066,11 @@
       "date": "2026-12-04T10:22:19Z",
       "title": "F28 sensitive replay blocker found",
       "body": "W1 static review found #325 createLeaveBalancePolicy checks employee.read_sensitive only inside mutation, but idempotent receipt replay bypasses that callback and can return cached configuration to a user retaining employee.manage only. W1 is adding scopePermissions for manage+sensitive; W3 adds API regression. W2 found #326 production source sound but gaps in widget coverage. Hold migration104 integration. No tests run; one prior accidental git diff --check remains disclosed; 66 items preserved."
+    },
+    {
+      "date": "2026-12-04T10:22:58Z",
+      "title": "F28 sensitive replay guard repaired",
+      "body": "W1 pushed #325@9800e53 with scopePermissions employee.manage + employee.read_sensitive so idempotent receipt replays reauthorize current sensitive access. Static snippet verified. W3 receipt-replay source case pending; migration104 remains held. No tests/checks run."
     }
   ]
 }
