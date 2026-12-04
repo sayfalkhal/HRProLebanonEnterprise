@@ -3440,6 +3440,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         'Select a branch to view its rules.',
                         'Sélectionnez une succursale pour afficher ses règles.',
                       )
+                    : _holidayContext == 'employment_type'
+                    ? _attendanceText(
+                        context,
+                        'اختر نوع التوظيف لعرض قواعده.',
+                        'Select an employment type to view its rules.',
+                        'Sélectionnez un type d’emploi pour afficher ses règles.',
+                      )
                     : _attendanceText(
                         context,
                         'اختر موظفاً لعرض قواعده.',
