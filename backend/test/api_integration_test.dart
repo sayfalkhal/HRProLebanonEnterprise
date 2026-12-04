@@ -27671,7 +27671,7 @@ void main() {
             },
             body: {
               'event_type': 'service_started',
-              'effective_on': '2038-01-01',
+              'effective_on': '2039-01-01',
               'reason': 'Synthetic balance eligibility fixture',
               'source': {
                 'kind': 'synthetic_test_fixture',
