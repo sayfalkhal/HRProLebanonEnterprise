@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:18:25Z",
+  "updatedAt": "2026-12-04T10:22:19Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@03db0a6 source gaps identified: non-vacuous scoped-history privacy, unauthorized target negatives, and legacy-close NULL-version marker rejection. W3 is adding these; NOT RUN.",
+      "name": "#324@03db0a6 needs legacy-close marker rejection, non-vacuous history exclusions and unauthorized target negatives; W3 is adding sources, NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T10:18:25Z"
+      "updatedAt": "2026-12-04T10:22:19Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2511,27 +2511,27 @@
     },
     {
       "id": "B009-F28-POLICY-FOUNDATION",
-      "status": "code_ready",
-      "name": "#325@9053501 storage-only migration104 follows migration103; immutable, opaque configuration with no legal defaults. Static API/schema review complete; sequence review pending.",
+      "status": "blocked",
+      "name": "#325@9053501 has a sensitive-permission replay leak: cached policy config can replay after employee.read_sensitive is revoked because scopePermissions omits it. W1 adds manage+sensitive operation scope; W3 adds negative replay source case. Hold migration104 integration.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T10:12:54Z"
+      "updatedAt": "2026-12-04T10:22:19Z"
     },
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "code_ready",
-      "name": "#326@094ebed cross-reviewed against #325: read-sensitive history, manage+sensitive write, correct endpoint/body/response; explicit date required, no defaults.",
+      "name": "#326@094ebed static production review passed: generation guard, clearing/error state, read/write permission split and explicit date. W3 is adding missing stale/error/empty/retry/calendar source cases in #327.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T10:12:54Z"
+      "updatedAt": "2026-12-04T10:22:19Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#327@e3c6f4a contains auth/default/audit/empty-config sources plus F28/F29 engine matrix. No source mismatch found. One accidental `git diff --check` is logged; tests NOT RUN.",
+      "name": "#327@e3c6f4a matrix is present. Add operation-receipt replay denial after sensitive access is revoked, plus #326 stale response/error/empty/retry effective-date/calendar widget sources. One accidental git diff --check remains logged; tests NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T10:12:54Z"
+      "updatedAt": "2026-12-04T10:22:19Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2544,10 +2544,10 @@
     {
       "id": "B009-F26-DB-STATIC-REVIEW",
       "status": "blocked",
-      "name": "#322 guard source fix is at 989bb6c, but integration remains on hold pending #324 legacy-close source regression and independent static review.",
+      "name": "#322 migration103 NULL-safe guards fixed at 989bb6c; #324 source regression pending. #325 migration104 now also held for sensitive permission receipt-replay fix/source case.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T10:18:25Z"
+      "updatedAt": "2026-12-04T10:22:19Z"
     },
     {
       "id": "B009-F29-UI-INVENTORY",
@@ -2747,7 +2747,8 @@
     "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed.",
     "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220.",
     "F41: owner approved staged system work in #216. Service/termination history, source snapshots, policy-versioned preview scaffolding and an immutable settlement ledger can proceed; actual legal eligibility/formula/wage basis/offset/rounding and settlement payment activation remain blocked pending applicable official sources, qualified independent review and owner approval. Loan proof #300 and post-payment correction #212 remain separate dependencies.",
-    "F26 migration103 nullable snapshot-version guard fix is published in #322@989bb6c (IS DISTINCT FROM 1, generic P0409); #322 remains on integration HOLD until #324 adds a legacy-close marker rejection/no-mutation source regression and W3 completes independent review."
+    "F26 migration103 nullable snapshot-version guard fix is published in #322@989bb6c (IS DISTINCT FROM 1, generic P0409); #322 remains on integration HOLD until #324 adds a legacy-close marker rejection/no-mutation source regression and W3 completes independent review.",
+    "F28: #325 createLeaveBalancePolicy operation receipt replay can disclose cached configuration after `employee.read_sensitive` is revoked while `employee.manage` remains because operation scope omits the sensitive permission. W1 is adding both current scope permissions; W3 adds source regression; hold integration of migration104 pending review."
   ],
   "events": [
     {
@@ -3060,6 +3061,11 @@
       "date": "2026-12-04T10:18:25Z",
       "title": "Migration103 NULL-safe guards published",
       "body": "W1 pushed #322@989bb6c; both marker and child snapshot trigger guards now reject NULL legacy-close versions with IS DISTINCT FROM 1 and generic P0409. #322 still held pending W3 #324 source regression and independent review. Tests NOT RUN; all 66 scope items retained."
+    },
+    {
+      "date": "2026-12-04T10:22:19Z",
+      "title": "F28 sensitive replay blocker found",
+      "body": "W1 static review found #325 createLeaveBalancePolicy checks employee.read_sensitive only inside mutation, but idempotent receipt replay bypasses that callback and can return cached configuration to a user retaining employee.manage only. W1 is adding scopePermissions for manage+sensitive; W3 adds API regression. W2 found #326 production source sound but gaps in widget coverage. Hold migration104 integration. No tests run; one prior accidental git diff --check remains disclosed; 66 items preserved."
     }
   ]
 }
