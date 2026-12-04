@@ -28104,7 +28104,12 @@ void main() {
           expect(serviceStart.status, 201, reason: '${serviceStart.body}');
 
           const ruleId = 'f2820000-0000-4000-8000-000000000001';
-          Map<String, dynamic> configurationFor(String amount) => {
+          Map<String, dynamic> configurationFor(
+            String amount, {
+            Map<String, dynamic> negativeBalance = const {
+              'mode': 'forbidden',
+            },
+          }) => {
             'schema_version': 1,
             'rules': [
               {
@@ -28121,7 +28126,7 @@ void main() {
                 'carryover': {'mode': 'all'},
                 'expiry': {'mode': 'none'},
                 'balance_cap': {'mode': 'unlimited'},
-                'negative_balance': {'mode': 'forbidden'},
+                'negative_balance': negativeBalance,
               },
             ],
           };
@@ -28385,6 +28390,224 @@ void main() {
             parameters: {'company': company, 'employee': employee},
           );
           expect(ledgerCount.single[0], 2);
+
+          final debtPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(12)},
+            body: {
+              'leave_type': 'unpaid',
+              'effective_from': '2042-01-01',
+              'configuration': configurationFor(
+                '20.00',
+                negativeBalance: {
+                  'mode': 'capped',
+                  'maximum_debt': '5.00',
+                },
+              ),
+            },
+          );
+          expect(debtPolicy.status, 201, reason: '${debtPolicy.body}');
+          final adjustmentPath = '$balancePath/adjustments';
+          final adjustmentSource = {
+            'kind': 'synthetic_adjustment',
+            'reference': 'f28-adjustment-$suffix',
+          };
+          final adjustmentReason = 'synthetic adjustment audit reason $suffix';
+          final adjustmentBody = {
+            'leave_type': 'unpaid',
+            'amount': '-37.50',
+            'unit': 'days',
+            'effective_on': '2042-01-01',
+            'source': adjustmentSource,
+            'reason': adjustmentReason,
+          };
+          final adjustment = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: adjustmentBody,
+          );
+          expect(adjustment.status, 201, reason: '${adjustment.body}');
+          expect(adjustment.body['ledger_version'], 3);
+          expect(adjustment.body['balance'], '-5.000000');
+          expect(adjustment.body, isNot(contains('source')));
+          expect(adjustment.body, isNot(contains('reason')));
+          expect(adjustment.body['entry'], {
+            'id': adjustment.body['entry']['id'],
+            'event_type': 'adjustment',
+            'effective_on': '2042-01-01',
+            'amount': '-37.50',
+            'unit': 'days',
+            'ledger_version': 3,
+          });
+          final adjustmentLedger = await owner.execute(
+            Sql.named('''
+              SELECT ledger_version,event_type,amount::text,unit,effective_on::text,
+                source_ciphertext,reason_ciphertext,operation_id::text,created_by::text
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+                AND event_type='adjustment'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(adjustmentLedger, hasLength(1));
+          expect(adjustmentLedger.single[0], 3);
+          expect(adjustmentLedger.single[1], 'adjustment');
+          expect(adjustmentLedger.single[2], '-37.500000');
+          expect(adjustmentLedger.single[3], 'days');
+          expect(adjustmentLedger.single[4], '2042-01-01');
+          expect(adjustmentLedger.single[5], isNotNull);
+          expect(adjustmentLedger.single[6], isNotNull);
+          expect(adjustmentLedger.single[7], operation(13));
+          expect(adjustmentLedger.single[8], id);
+          final encryptedAdjustment = await owner.execute(
+            Sql.named('''
+              SELECT encode(source_ciphertext,'base64'),
+                encode(reason_ciphertext,'base64')
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'operation': operation(13),
+            },
+          );
+          expect(encryptedAdjustment, hasLength(1));
+          expect(encryptedAdjustment.single[0],
+              isNot(contains(adjustmentSource['reference'])));
+          expect(encryptedAdjustment.single[1],
+              isNot(contains(adjustmentReason)));
+          final adjustmentAudit = await owner.execute(
+            Sql.named('''
+              SELECT details::text FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.leave_balance_adjusted'
+                AND details->>'id'=@entry
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'entry': adjustment.body['entry']['id'],
+            },
+          );
+          expect(adjustmentAudit, hasLength(1));
+          expect(adjustmentAudit.single[0], isNot(contains(adjustmentReason)));
+          expect(
+            adjustmentAudit.single[0],
+            isNot(contains(adjustmentSource['reference'])),
+          );
+          final adjustmentReceipt = await owner.execute(
+            Sql.named('''
+              SELECT response::text FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation(13),
+            },
+          );
+          expect(adjustmentReceipt, hasLength(1));
+          expect(adjustmentReceipt.single[0], isNot(contains(adjustmentReason)));
+          expect(
+            adjustmentReceipt.single[0],
+            isNot(contains(adjustmentSource['reference'])),
+          );
+          final adjustmentReplay = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: adjustmentBody,
+          );
+          expect(adjustmentReplay.status, 201);
+          expect(adjustmentReplay.body, adjustment.body);
+          final changedAdjustmentReplay = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(13)},
+            body: {...adjustmentBody, 'amount': '-37.51'},
+          );
+          expect(changedAdjustmentReplay.status, 409);
+          expect(changedAdjustmentReplay.body, {'error': 'employee_conflict'});
+          final staleAdjustment = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '2', 'x-operation-id': operation(14)},
+            body: adjustmentBody,
+          );
+          expect(staleAdjustment.status, 409);
+          expect(staleAdjustment.body, {'error': 'employee_conflict'});
+          final invalidAdjustmentDate = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '3', 'x-operation-id': operation(15)},
+            body: {...adjustmentBody, 'effective_on': '2042-02-30'},
+          );
+          expect(invalidAdjustmentDate.status, 400);
+          expect(invalidAdjustmentDate.body, {'error': 'invalid_leave_balance'});
+          final belowDebtBoundary = await call(
+            'POST',
+            adjustmentPath,
+            token: token,
+            headers: {'If-Match': '3', 'x-operation-id': operation(16)},
+            body: {
+              ...adjustmentBody,
+              'amount': '-0.01',
+              'effective_on': '2042-01-02',
+            },
+          );
+          expect(belowDebtBoundary.status, 409);
+          expect(belowDebtBoundary.body, {'error': 'employee_conflict'});
+          Future<int> adjustmentLedgerCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid) AND leave_type='unpaid'
+                '''),
+                parameters: {'company': company, 'employee': employee},
+              )).single[0] as int;
+          expect(await adjustmentLedgerCount(), 3);
+          Future<int> adjustmentAuditCount() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND action='employee.leave_balance_adjusted'
+                '''),
+                parameters: {'company': company, 'actor': id},
+              )).single[0] as int;
+          expect(await adjustmentAuditCount(), 1);
+          for (final rejectedOperation in [14, 15, 16]) {
+            final noReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'operation': operation(rejectedOperation),
+              },
+            );
+            expect(noReceipt.single[0], 0);
+          }
 
           await expectLater(
             runtime.execute(

@@ -130,6 +130,11 @@ rows before employee/company fixtures.
   test runtime role's SELECT on the ledger; the balance GET must map SQLSTATE
   42501 to generic 403 without leaking the database error. The grant is
   restored in `finally`.
+- Adjustment sources use an explicit `maximum_debt: 5.00` policy and show the
+  exact boundary adjustment to `-5.00` succeeds, while an additional `-0.01`
+  fails without a ledger, audit, or receipt write. They also cover exact replay,
+  changed-input and stale-version conflicts, invalid effective date, encrypted
+  source/reason, and no provenance leakage into the response, receipt, or audit.
 - Balance GET with a valid employee and an effective rule whose explicit
   expiry/carryover/cap settings are pending #342 must return only the recorded
   ledger total and leave ledger/audit counts unchanged. A separate
@@ -141,10 +146,10 @@ rows before employee/company fixtures.
   rows in FK order; it disables only the synthetic append-only cleanup
   triggers within the cleanup transaction and restores them. No route tests
   have been executed.
-- Adjustment API sources, exact proration/rounding and scheduled-holiday
-  accrual calculations, selector precedence/tie (other than contract reject),
-  expiry/reset/cap accrual combinations, and concurrent duplicate-request
-  assertions remain to be added against the resolved W1/#342 behavior.
+- Exact proration/rounding and scheduled-holiday accrual calculations,
+  selector precedence/tie (other than contract reject), expiry/reset/cap
+  accrual combinations, and concurrent duplicate-request assertions remain to
+  be added against the resolved W1/#342 behavior.
 
 **Execution status:** all source tests above are **NOT RUN**.
 
