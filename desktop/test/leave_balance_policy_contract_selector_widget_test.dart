@@ -66,9 +66,9 @@ void main() {
     testWidgets(
       'contract target guidance is localized without loading contract records (${locale.languageCode})',
       (tester) async {
-        final requests = <Uri>[];
+        final requests = <http.Request>[];
         final client = MockClient((request) async {
-          requests.add(request.url);
+          requests.add(request);
           expect(request.method, 'GET');
           expect(
             request.url.path,
@@ -146,6 +146,11 @@ void main() {
           findsOneWidget,
         );
         expect(requests, hasLength(1));
+        expect(requests.single.method, 'GET');
+        expect(
+          requests.single.url.path,
+          '/v1/companies/company-id/leaves/balance-policies',
+        );
         expect(tester.takeException(), isNull);
       },
     );
