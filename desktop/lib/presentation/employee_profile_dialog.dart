@@ -211,7 +211,8 @@ final class _EmployeeProfileDialogState
     });
   }
 
-  bool _isRemote(int index) => index == 3 || index == 4 || index >= 9;
+  bool _isRemote(int index) =>
+      index == 3 || index == 4 || (index >= 9 && index != 22);
 
   Future<Object> _fetchTab(int index) async {
     final token = ref.read(sessionProvider);
