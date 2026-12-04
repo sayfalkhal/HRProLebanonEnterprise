@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:12:54Z",
+  "updatedAt": "2026-12-04T10:15:33Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2568,18 +2568,18 @@
     {
       "id": "B009-F26-CATEGORY-CONTRACT-SCHEMA",
       "status": "in_progress",
-      "name": "Stable company employment_type UUID/as-of lookup continues in #329. Missing effective assignment fails closed; branch+type rule conflict fails generically. Contract active-history meaning remains an unanswered narrow owner clarification in #175.",
+      "name": "Employment_type stable company UUID/as-of path is implemented with generic conflict for simultaneous branch+type and fail-closed missing history. Contract effective-state meaning still awaits narrow owner reply #175; do not infer.",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T10:12:54Z"
+      "updatedAt": "2026-12-04T10:15:33Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-BACKEND",
       "status": "in_progress",
-      "name": "#329@877dbe5 adds least-privilege hr_dev_api grants in source. Final PR still stacks on old #322 without #325 migration104; rebase/integration order review pending.",
+      "name": "#329@3071d8d adds audited least-privilege hr_dev_api privileges for F26 functions/tables; W1 statically checks the grants. PR depends on latest #322 and #325 migration104; no rebase/integration yet.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T10:12:54Z"
+      "updatedAt": "2026-12-04T10:15:33Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
@@ -3044,6 +3044,11 @@
       "date": "2026-12-04T10:12:54Z",
       "title": "Recovery findings rechecked at current PR heads",
       "body": "Static review confirmed the specific #321/#322 holds against old refs are corrected at current heads #321@03f851f and #322@5aa5a43. #324 advanced to 03db0a6 with SocketException retry coverage; #327 advanced to e3c6f4a with F28/F29 source matrix; #329 advanced to 877dbe5 with hr_dev_api F26 grants. #326/#328 cross-review found no API/permission mismatch. #322 full independent review and #329 dependency sequence remain pending. Migration order remains 103→104→105. The only accidental prohibited operation was one git diff --check, documented in #327; no test/build/analyze/format/codegen/setup ran. All 66 scope items preserved."
+    },
+    {
+      "date": "2026-12-04T10:15:33Z",
+      "title": "F26 dev-role grants added to #329",
+      "body": "W1 published #329@3071d8d with additional least-privilege hr_dev_api grants for directly called F26 branch/type validation and scope helpers, on top of #329@877dbe5 grants. W1 is statically comparing with the production runtime grant file; no dev DB/setup/check run. Dependency remains migration103 #322 → migration104 #325 → migration105 #329; no rebase yet."
     }
   ]
 }
