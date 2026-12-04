@@ -222,7 +222,13 @@ void main() {
   MockClient holidayPageClient({
     required bool canManage,
     required List<Map<String, dynamic>> Function() holidays,
+    bool canReadSensitive = true,
     bool includeRuleBranch = false,
+    List<Map<String, dynamic>> employmentTypes = const [],
+    int employmentTypesStatus = 200,
+    void Function(http.Request request)? onHolidayRead,
+    Future<http.Response> Function(http.Request request)? onHolidayReadResponse,
+    void Function(http.Request request)? onEmploymentTypesRead,
     Future<http.Response> Function(http.Request request)? onCreate,
     Future<http.Response> Function(http.Request request)? onArchive,
     Future<http.Response> Function(http.Request request)? onImport,
@@ -236,7 +242,7 @@ void main() {
         'branches': <Map<String, dynamic>>[],
         'organization_units': <Map<String, dynamic>>[],
         'can_manage': canManage,
-        'can_read_sensitive': true,
+        'can_read_sensitive': canReadSensitive,
       });
     }
     if (path == '/v1/companies/company-id/branches') {
@@ -253,6 +259,8 @@ void main() {
                   'archived': false,
                   'can_read_attendance': true,
                   'can_manage_attendance': true,
+                  'can_manage_employees': true,
+                  'can_read_sensitive': true,
                 },
               ]
             : <Map<String, dynamic>>[],
@@ -262,10 +270,21 @@ void main() {
     if (path == '/v1/companies/company-id/attendance/devices') {
       return _attendanceJson({'devices': <Map<String, dynamic>>[]});
     }
+    if (path == '/v1/companies/company-id/employment-types') {
+      onEmploymentTypesRead?.call(request);
+      return _attendanceJson({
+        'employment_types': employmentTypes,
+        'can_manage': canManage,
+      }, status: employmentTypesStatus);
+    }
     if (path == '/v1/companies/company-id/attendance/holidays') {
       if (request.method == 'POST') {
         if (onCreate == null) fail('Unexpected holiday create request');
         return onCreate!(request);
+      }
+      onHolidayRead?.call(request);
+      if (onHolidayReadResponse != null) {
+        return onHolidayReadResponse(request);
       }
       return _attendanceJson({'holidays': holidays()});
     }
@@ -1595,14 +1614,29 @@ void main() {
         'applicability_status': 'applicable',
         'applicability_source': 'company',
         'applicability_effective_from': null,
-        'applicability_rule_history': <Map<String, dynamic>>[],
+        'applicability_rule_history': <Map<String, dynamic>>[
+          {
+            'kind': 'branch_rule',
+            'id': 'visible-branch-rule-id',
+            'branch_id': 'synthetic-rule-branch',
+            'employee_id': null,
+            'employment_type_id': null,
+            'effective_from': '2032-08-05',
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic visible branch reason',
+          },
+        ],
       };
       final operationIds = <String>[];
+      final holidayReads = <Map<String, String>>[];
       var attempts = 0;
       final client = holidayPageClient(
         canManage: true,
         includeRuleBranch: true,
         holidays: () => [holiday],
+        onHolidayRead: (request) => holidayReads.add(
+          Map<String, String>.from(request.url.queryParameters),
+        ),
         onRuleCreate: (request) async {
           attempts++;
           operationIds.add(request.headers['x-operation-id']!);
@@ -1637,12 +1671,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('SYN-01 · Synthetic branch').last);
       await tester.pumpAndSettle();
+      expect(
+        holidayReads.any(
+          (query) => query.length == 1 &&
+              query['branch_id'] == 'synthetic-rule-branch',
+        ),
+        isTrue,
+      );
 
       final addRule = find.byKey(
         const ValueKey('attendance-holiday-rule-add-synthetic-scoped-holiday'),
       );
       expect(addRule, findsOneWidget);
       expect(find.text('Applicable · Company'), findsWidgets);
+      final historyExpansion = find.byKey(
+        const ValueKey('attendance-holiday-history-synthetic-scoped-holiday'),
+      );
+      expect(historyExpansion, findsOneWidget);
+      await tester.tap(historyExpansion);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Synthetic visible branch reason'), findsOneWidget);
+      expect(find.textContaining('unrelated employee reason'), findsNothing);
+      expect(find.textContaining('unrelated employment type reason'), findsNothing);
       await tester.tap(addRule);
       await tester.pumpAndSettle();
       expect(
@@ -1676,6 +1726,479 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('employment type rules send only the catalog UUID target', (
+    tester,
+  ) async {
+    final type = {
+      'id': '30000000-0000-4000-a000-000000000301',
+      'company_id': 'company-id',
+      'code': 'PRIVATE_TYPE_CODE',
+      'classification': 'contractor',
+      'name_ar': 'نوع اصطناعي خاص',
+      'name_en': 'Synthetic employment type',
+      'name_fr': 'Type d’emploi synthétique',
+      'archived': false,
+    };
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-type-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_source': 'company',
+      'applicability_effective_from': null,
+      'applicability_rule_history': <Map<String, dynamic>>[
+        {
+          'kind': 'employment_type_rule',
+          'id': 'visible-type-rule-id',
+          'employment_type_id': type['id'],
+          'effective_from': '2032-08-05',
+          'applicability': 'not_applicable',
+          'reason': 'Synthetic visible type reason',
+        },
+      ],
+    };
+    final holidayQueries = <Map<String, String>>[];
+    Map<String, dynamic>? postedRule;
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [type],
+      holidays: () => [holiday],
+      onHolidayRead: (request) => holidayQueries.add(
+        Map<String, String>.from(request.url.queryParameters),
+      ),
+      onRuleCreate: (request) async {
+        postedRule = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(request.url.queryParameters, isEmpty);
+        return _attendanceJson({
+          'rule': {
+            'id': '40000000-0000-4000-a000-000000000401',
+            'holiday_id': holiday['id'],
+            'employment_type_id': postedRule!['employment_type_id'],
+            'branch_id': null,
+            'employee_id': null,
+            'effective_from': postedRule!['effective_from'],
+            'applicability': postedRule!['applicability'],
+            'created_at': '2032-01-01T00:00:00Z',
+          },
+        }, status: 201);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employment type').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic employment type').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      holidayQueries.where((query) => query.containsKey('employment_type_id')),
+      isNotEmpty,
+    );
+    expect(
+      holidayQueries
+          .where((query) => query.containsKey('employment_type_id'))
+          .every(
+            (query) => query.length == 1 &&
+                query['employment_type_id'] == type['id'],
+          ),
+      isTrue,
+    );
+    expect(find.text('Synthetic employment type'), findsWidgets);
+    expect(find.text('PRIVATE_TYPE_CODE'), findsNothing);
+    expect(find.text('contractor'), findsNothing);
+    final historyExpansion = find.byKey(
+      const ValueKey('attendance-holiday-history-synthetic-type-holiday'),
+    );
+    expect(historyExpansion, findsOneWidget);
+    await tester.tap(historyExpansion);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Synthetic visible type reason'), findsOneWidget);
+    expect(find.textContaining('unrelated branch reason'), findsNothing);
+    expect(find.textContaining('unrelated employee reason'), findsNothing);
+
+    final addRule = find.byKey(
+      const ValueKey('attendance-holiday-rule-add-synthetic-type-holiday'),
+    );
+    expect(addRule, findsOneWidget);
+    await tester.tap(addRule);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+      '2032-08-05',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Synthetic type-scoped reason',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+
+    expect(postedRule, isNotNull);
+    expect(postedRule!.keys.toSet(), {
+      'employment_type_id',
+      'effective_from',
+      'applicability',
+      'reason',
+    });
+    expect(postedRule!['employment_type_id'], type['id']);
+    expect(postedRule!['reason'], 'Synthetic type-scoped reason');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('employment type context without a target prompts without denial', (
+    tester,
+  ) async {
+    var employmentTypeHolidayReads = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [
+        {
+          'id': '30000000-0000-4000-a000-000000000302',
+          'company_id': 'company-id',
+          'code': 'EMPTY_TARGET_TYPE',
+          'classification': 'full_time',
+          'name_ar': 'نوع هدف فارغ',
+          'name_en': 'Empty target type',
+          'name_fr': 'Type cible vide',
+          'archived': false,
+        },
+      ],
+      holidays: () => const [],
+      onHolidayRead: (request) {
+        if (request.url.queryParameters.containsKey('employment_type_id')) {
+          employmentTypeHolidayReads++;
+        }
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employment type').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select an employment type to view its rules.'),
+        findsOneWidget);
+    expect(
+      find.text('You do not have permission to view holiday applicability in this scope.'),
+      findsNothing,
+    );
+    expect(employmentTypeHolidayReads, 0);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('employment type calendar exposes its loading state', (
+    tester,
+  ) async {
+    final type = {
+      'id': '30000000-0000-4000-a000-000000000306',
+      'company_id': 'company-id',
+      'code': 'LOADING_TYPE',
+      'classification': 'full_time',
+      'name_ar': 'نوع التحميل',
+      'name_en': 'Loading type',
+      'name_fr': 'Type de chargement',
+      'archived': false,
+    };
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-loading-type-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_rule_history': <Map<String, dynamic>>[],
+    };
+    final response = Completer<http.Response>();
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [type],
+      holidays: () => [holiday],
+      onHolidayReadResponse: (request) =>
+          request.url.queryParameters.containsKey('employment_type_id')
+          ? response.future
+          : Future.value(_attendanceJson({'holidays': [holiday]})),
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employment type').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Loading type').last);
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    response.complete(_attendanceJson({'holidays': [holiday]}));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scoped rule validation prevents writes and 409 feedback is generic', (
+    tester,
+  ) async {
+    final type = {
+      'id': '30000000-0000-4000-a000-000000000303',
+      'company_id': 'company-id',
+      'code': 'VALIDATION_TYPE',
+      'classification': 'fixed_term',
+      'name_ar': 'نوع التحقق',
+      'name_en': 'Validation type',
+      'name_fr': 'Type de validation',
+      'archived': false,
+    };
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-validation-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_rule_history': <Map<String, dynamic>>[],
+    };
+    var attempts = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [type],
+      holidays: () => [holiday],
+      onRuleCreate: (_) async {
+        attempts++;
+        return _attendanceJson({'error': 'employee_conflict'}, status: 409);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employment type').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Validation type').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-holiday-rule-add-synthetic-validation-holiday')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+    expect(find.text('Enter a reason for the rule.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+      '2032-08-06',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Synthetic invalid date reason',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+    expect(
+      find.text('The rule effective date cannot be later than the holiday date.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+      '2032-08-05',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(
+      find.text(
+        'The rule could not be saved because of a conflict or closed attendance period. Your form values were kept.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextFormField>(
+        find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      ).controller!.text,
+      'Synthetic invalid date reason',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch-only users do not see the employment type context', (
+    tester,
+  ) async {
+    var employmentTypeReads = 0;
+    final client = holidayPageClient(
+      canManage: false,
+      canReadSensitive: false,
+      includeRuleBranch: true,
+      holidays: () => const [],
+      onEmploymentTypesRead: (_) => employmentTypeReads++,
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    expect(find.text('Branch'), findsOneWidget);
+    expect(find.text('Employment type'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
+      findsNothing,
+    );
+    expect(employmentTypeReads, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('employment type catalog failure stays visible with company calendar', (
+    tester,
+  ) async {
+    final holiday = _companyHoliday(
+      id: 'synthetic-catalog-failure-holiday',
+      date: '2032-08-05',
+    );
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypesStatus: 503,
+      holidays: () => [holiday],
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    expect(
+      find.text(
+        'Could not load the employment type catalogue. The company calendar remains available.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Arabic employment type rule UI remains RTL', (tester) async {
+    final type = {
+      'id': '30000000-0000-4000-a000-000000000304',
+      'company_id': 'company-id',
+      'code': 'AR_TYPE_PRIVATE',
+      'classification': 'temporary',
+      'name_ar': 'نوع التوظيف الاصطناعي',
+      'name_en': 'Synthetic Arabic type',
+      'name_fr': 'Type arabe synthétique',
+      'archived': false,
+    };
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-arabic-type-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_rule_history': <Map<String, dynamic>>[],
+    };
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [type],
+      holidays: () => [holiday],
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client, locale: const Locale('ar'));
+
+    expect(
+      Directionality.of(
+        tester.element(find.byKey(const ValueKey('attendance-holiday-context'))),
+      ),
+      TextDirection.rtl,
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نوع التوظيف').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نوع التوظيف الاصطناعي').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-holiday-rule-add-synthetic-arabic-type-holiday')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('قاعدة انطباق محددة النطاق'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('French employment type rule conflict feedback is localized', (
+    tester,
+  ) async {
+    final type = {
+      'id': '30000000-0000-4000-a000-000000000305',
+      'company_id': 'company-id',
+      'code': 'FR_TYPE_PRIVATE',
+      'classification': 'part_time',
+      'name_ar': 'نوع فرنسي اصطناعي',
+      'name_en': 'Synthetic French type',
+      'name_fr': 'Type français synthétique',
+      'archived': false,
+    };
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-french-type-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_rule_history': <Map<String, dynamic>>[],
+    };
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: [type],
+      holidays: () => [holiday],
+      onRuleCreate: (_) async =>
+          _attendanceJson({'error': 'employee_conflict'}, status: 409),
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client, locale: const Locale('fr'));
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type d’emploi').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type français synthétique').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-holiday-rule-add-synthetic-french-type-holiday')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Règle d’applicabilité ciblée'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+      '2032-08-05',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Motif synthétique',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'La règle n’a pas pu être enregistrée en raison d’un conflit ou d’une période de présence clôturée. Les valeurs du formulaire sont conservées.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('rotates a failed holiday rule operation ID after editing its draft', (
     tester,
