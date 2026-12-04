@@ -242,7 +242,7 @@ class _LeaveBalancePolicyPageState
   }
 
   void _addRule() {
-    if (_saving) return;
+    if (_saving || _rules.length >= 256) return;
     setState(() {
       _rules.add(_LeaveBalanceRuleDraft(ruleId: newOperationId()));
     });
@@ -440,13 +440,13 @@ class _LeaveBalancePolicyPageState
             );
 
   String? _decimalValidation(BuildContext context, String? value) =>
-      RegExp(r'^(0|[1-9][0-9]*)(\.[0-9]{1,6})?$').hasMatch(value?.trim() ?? '')
+      RegExp(r'^(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$').hasMatch(value?.trim() ?? '')
           ? null
           : _balancePolicyText(
               context,
-              'أدخل عدداً عشرياً غير سالب حتى 6 منازل، دون صيغة أسية.',
-              'Enter a non-negative decimal with up to 6 fractional places, without exponent notation.',
-              'Saisissez un décimal non négatif avec au plus 6 décimales, sans notation exponentielle.',
+              'أدخل عدداً غير سالب حتى 18 رقماً صحيحاً و6 منازل عشرية، دون صيغة أسية.',
+              'Enter a non-negative decimal with up to 18 integer digits and 6 fractional places, without exponent notation.',
+              'Saisissez un décimal non négatif avec au plus 18 chiffres entiers et 6 décimales, sans notation exponentielle.',
             );
 
   String? _integerValidation(
@@ -528,7 +528,7 @@ class _LeaveBalancePolicyPageState
                 context,
                 value,
                 minimum: 0,
-                maximum: 2147483647,
+                maximum: 1000000,
               ),
             ),
             gap,
@@ -1084,7 +1084,9 @@ class _LeaveBalancePolicyPageState
                         ),
                         OutlinedButton.icon(
                           key: const ValueKey('leave-balance-policy-add-rule'),
-                          onPressed: _saving ? null : _addRule,
+                          onPressed: _saving || _rules.length >= 256
+                              ? null
+                              : _addRule,
                           icon: const Icon(Icons.add),
                           label: Text(
                             _balancePolicyText(
@@ -1100,9 +1102,9 @@ class _LeaveBalancePolicyPageState
                     Text(
                       _balancePolicyText(
                         context,
-                        'كل قاعدة تتطلب اختيارات صريحة. يجب أن تكون الأولوية واضحة؛ تعارض القواعد الأعلى أولوية لا ينتج رصيداً.',
-                        'Every rule requires explicit choices. Set priorities clearly; conflicting top-priority rules produce no balance.',
-                        'Chaque règle exige des choix explicites. Définissez les priorités ; les conflits au niveau supérieur ne produisent aucun solde.',
+                        'كل قاعدة تتطلب اختيارات صريحة. الحد الأقصى 256 قاعدة. يجب أن تكون الأولوية واضحة؛ تعارض القواعد الأعلى أولوية لا ينتج رصيداً.',
+                        'Every rule requires explicit choices. Up to 256 rules are allowed. Set priorities clearly; conflicting top-priority rules produce no balance.',
+                        'Chaque règle exige des choix explicites. 256 règles au maximum. Définissez les priorités ; les conflits au niveau supérieur ne produisent aucun solde.',
                       ),
                     ),
                     if (_rules.isEmpty)
