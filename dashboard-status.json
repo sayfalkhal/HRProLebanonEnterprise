@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:37:13Z",
+  "updatedAt": "2026-12-04T08:38:03Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 ثابت ونشط من نقطة التسليم الحالية. #322 أصلح fallback العطلات و409 لتعارض snapshot. #324 عند b049239 يضيف حالات snapshot والاستعادة ومستهلك تعارض الجدول؛ مراجعة المصدر مستمرة. F28 #325–#327 جاهز للمراجعة النهائية. الاختبارات NOT RUN؛ النطاق 66 محفوظ.",
+  "summary": "هدف B009 ثابت ونشط. W1 أصلح #322 وراجع تعارض F26؛ #324 عند b049239 بانتظار المراجعة. اكتشف W2 عدم تطابق بوابة F28: UI uses company.manage بينما API يتطلب employee.read_sensitive؛ W2 يصلح #326/#327. W3 يواصل تغطية F26. الاختبارات NOT RUN والنطاق 66 محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -54,16 +54,16 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "مراجعة تحديث #324 عند b049239؛ أكد تطابق #322 وإصلاح 409؛ مراجعة مصدرية فقط.",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "task": "مراجعة PR #324 عند b049239 والتحقق من استعادة صفوف snapshot بمفتاح close_event_id؛ static-only.",
+      "updatedAt": "2026-12-04T08:38:03Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "مراجعة cross-layer لـ#325/#326/#327، مع تركيز على auth/API/UI واختبارات المصدر؛ NOT RUN.",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "task": "إصلاح بوابة صلاحية F28 في #326/#327 لتطابق employee.read_sensitive للقراءة وemployee.manage+read_sensitive للحفظ؛ كتابة cases مصدرية، NOT RUN.",
+      "updatedAt": "2026-12-04T08:38:03Z"
     },
     {
       "id": "W3",
@@ -2519,19 +2519,19 @@
     },
     {
       "id": "B009-F28-UI-INVENTORY",
-      "status": "code_ready",
-      "name": "#326 UI delivered and client/backend contract reviewed; NOT RUN",
+      "status": "in_progress",
+      "name": "#326 visibility permission needs employee.read_sensitive, not company.manage alone; W2 repairing gate and aligning #327 source coverage.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T08:28:06Z"
+      "updatedAt": "2026-12-04T08:38:03Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#327 cleanup fixed at ace47d5; W2 final source cross-review pending, NOT RUN.",
+      "name": "#327 cleanup fixed at ace47d5; W2 adjusts navigation permission coverage after finding UI/API capability mismatch; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "updatedAt": "2026-12-04T08:38:03Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2596,6 +2596,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:38:03Z",
+      "message": "W2 F28 cross-review found UI navigation gate company.manage does not align with API employee.read_sensitive GET / employee.manage+read_sensitive POST. Assigned W2 to align #326 navigation and #327 source permission coverage; API authorization unchanged. Tests remain NOT RUN."
+    },
     {
       "at": "2026-12-04T08:37:13Z",
       "message": "Confirmed latest main instructions at a363987308b50d7454629aa4442cff11e601c9e8; Luna 6 High recorded OWNER-CONFIRMED / RUNTIME UNVERIFIED. W1 assigned final #324 static review, W2 assigned final F28 cross-review, W3 pushed #324 at b049239 with corrected close_event_id restore keys and schedule-conflict source cases. Tests remain NOT RUN."
@@ -2751,10 +2755,6 @@
     {
       "at": "2026-12-02T19:10:00Z",
       "message": "أُغلق B000 بعد قرار المالك. بدأ B002 على F04: فرع W1 المعزول task/B002-W1-F04 من development@55b8bc7، وIssue #8. الاختبارات NOT RUN."
-    },
-    {
-      "at": "2026-12-02T19:17:00Z",
-      "message": "ثُبّت عقد API لـF04 في Issue #8، وأُطلقت فروع W2 للواجهة وW3 للاختبارات في مساحات منفصلة. الاختبارات ستظل NOT RUN."
     }
   ]
 }
