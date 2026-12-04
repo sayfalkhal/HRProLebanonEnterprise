@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:04:07Z",
+  "updatedAt": "2026-12-04T09:05:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1/W2/W3 جميعهم يعملون. W2 دفع #328 UI@69c519f: اختيار type بلا target صار فارغاً مع catalog error message. مراجعة M وجدت نص target-null ما زال يقول «اختر موظفاً»؛ W2 يصلح localized copy. W1 #329 backend/M105، W3 يضيف tests في #324. No tests/checks.",
+  "summary": "جميع العمال نشطون. #328 UI عند 70a52a0: selector type بلا target يعرض prompt AR/EN/FR صحيح، وتعطّل catalog يظهر رسالة لا يخفي تقويم الشركة. W1 يبني #329/M105؛ W3 يضيف tests في #324؛ F28 #325–#327 وF26 الحالي لا تزال مراجعتها/دمجها تبعياً بعد. No tests/checks.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -62,8 +62,8 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "#328@69c519f: fix final localized target-null prompt for employment_type (currently says employee); W3 covers it in source test.",
-      "updatedAt": "2026-12-04T09:04:07Z"
+      "task": "#328 UI@70a52a0: selector/prompt/error-state code delivered; complete static source handoff and coordinate W3 widget assertions. No checks.",
+      "updatedAt": "2026-12-04T09:05:00Z"
     },
     {
       "id": "W3",
@@ -2584,10 +2584,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
       "status": "in_progress",
-      "name": "PR #328@69c519f: target-null/loading error handling fixed; M found target-null prompt still says employee for employment_type; W2 fixing localized copy.",
+      "name": "PR #328@70a52a0: stable UUID selector, target-null localized prompt, and catalog-load unavailable message; W3 widget source assertions pending.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T09:04:07Z"
+      "updatedAt": "2026-12-04T09:05:00Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:05:00Z",
+      "message": "Verified PR #328 head 70a52a0abc3d6c99bc6d130cec28b69cf1c49a57. W2 added the correct localized employment-type target prompt and unavailable catalog state. UI files remain source-only; W3 will assert both. #329 backend and #324 category test coverage continue."
+    },
     {
       "at": "2026-12-04T09:04:07Z",
       "message": "Verified #328 head 69c519fd4b3028bef3a36335cc99af31fb9ee6b4: null type target no longer denied and catalog failure now shows localized unavailable while calendar remains. M found remaining target prompt uses employee text for employment_type; assigned W2 fix and W3 assertion. Backend #329 and tests #324 continue."
@@ -2784,10 +2788,6 @@
     {
       "at": "2026-12-02T21:10:40Z",
       "message": "أُكملت مزامنة F15 من development إلى batch/B008 في PR #42. خيار حذف فرع المصدر حذف development؛ أعاد M إنشاء development عند الدمج الصحيح 53f273b، والتحقق يؤكد بقاء main عند 55b8bc7. W1 بدأ تنفيذ scope_branch_ids في 092، W2 أكمل جرد UI، وW3 يكتب grants/tests في B008؛ الاختبارات NOT RUN."
-    },
-    {
-      "at": "2026-12-02T21:06:20Z",
-      "message": "وافق المدير على تصميم idempotency متعدد الفروع: إيصال NULL للمسارات company-only، وقائمة scopes محفوظة ومفوضة مجدداً عند replay؛ source+target مطلوبان للنقل والعمليات الجماعية تتطلب حصر جميع الفروع أو صلاحية الشركة. W1 بدأ migration 092، W2 أكمل جرد UI، وW3 يعدل فرع الاختبارات ليشمل رأس B008 الأخير. الاختبارات NOT RUN."
     }
   ]
 }
