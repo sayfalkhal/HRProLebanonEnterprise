@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:31:00Z",
+  "updatedAt": "2026-12-04T09:33:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "تصحيح بعد مراجعة migration093: policy القديمة تسمح branch-scoped employee.read/manage على assignment، لذا mask Employees.list عند #329@38c7aff يسبب regression، و105 أسقطت هذا الحق. W1 يعيد union السياسة القديمة + scoped sensitive للوصول الداخلي resolver ويزيل/يضبط mask القائمة؛ تبقى Attendance.holidays metadata masked لغير الشركة. W3 يضبط source expectations. لا اختبارات.",
-  "next": "استعادة توافق 093 في #329، مراجعة W2 للتصحيح، إكمال #324/#327 sources، ثم integration بعد المراجعة. testGate locked.",
+  "summary": "W1 دفع #329@9bd4592 وصحح RLS بعد مراجعة 093: يحافظ بالضبط على hr.employee_has_access(employee.read/manage) للفروع كما كان، ويضيف attendance_employee_has_access(read_sensitive) فقط لمسار resolver. أزال regression mask من Employees.list؛ حق الوصول السابق محفوظ. W2 يعيد تدقيق السياسة، W3 يضبط اختبارات المصدر. قناع Attendance.holidays يبقى company-sensitive. لا اختبارات.",
+  "next": "إكمال cross-review #329 وsource expectations، مراجعة #321/#328 UI و#327، ثم دمج التبعيات داخل B009 عند اكتمال كل المصادر.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة policy 093/105 correction والحفاظ على صلاحيات legacy مع خصوصية Attendance.holidays، وتنسيق source updates.",
-      "updatedAt": "2026-12-04T09:31:00Z"
+      "task": "مراجعة سياسة 105 النهائية مقابل 093 وضمان بقاء 66 scope items؛ تنسيق دمج التبعيات.",
+      "updatedAt": "2026-12-04T09:33:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "إصلاح #329: restore migration093 row-scoped employee.read/manage assignment SELECT plus internal read_sensitive, remove/rework Employees.list regression mask.",
-      "updatedAt": "2026-12-04T09:31:00Z"
+      "task": "إكمال cross-review لـ#321/#328 UI مقابل عقد API #329; stable ID, auth and failure states.",
+      "updatedAt": "2026-12-04T09:33:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "مراجعة مستقلّة لتصحيح W1 في #329 مقابل migration093/105؛ تحقق من union policy والـresolver.",
-      "updatedAt": "2026-12-04T09:31:00Z"
+      "task": "إعادة مراجعة #329@9bd4592: تطابق helper/legacy RLS في migration093 وعدم توسيع الوصول.",
+      "updatedAt": "2026-12-04T09:33:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "تحديث #324 expectations: branch employee.read/manage retains list assignment; sensitive-only cannot list; Attendance.holidays metadata remains masked.",
-      "updatedAt": "2026-12-04T09:31:00Z"
+      "task": "تحديث #324 source tests مع الحفاظ على branch employee.read/manage list assignment؛ history GET بدون company permission 403؛ holiday metadata masked.",
+      "updatedAt": "2026-12-04T09:33:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:33:00Z",
+      "message": "W1 دفع #329@9bd4592 لإصلاح RLS: سياسة assignment read تستعيد `hr.employee_has_access` كما في migration093 للفروع (read/manage)، وتُبقي `attendance_employee_has_access(read_sensitive)` كمسار إضافي داخلي للـF26 resolver. أزيل قناع Employees.list الذي كان سيكسر سلوك 093. W2 يراجع، W3 يحدث source assertions. لا tests."
+    },
     {
       "at": "2026-12-04T09:31:00Z",
       "message": "تصحيح مهم بعد قراءة migration093: `employee_employment_type_assignment_read` كان يسمح employee_has_access(employee.read/manage) شاملاً صلاحيات الفروع. لذلك #329@38c7aff company-only Employees.list mask و105 policy replacement يسقطان حقاً سابقاً. أُسند لـW1 استعادة union (legacy row read/manage + scoped sensitive resolver) وإزالة regression mask، لـW2 cross-review، ولـW3 تحديث source expectations. قناع Attendance.holidays metadata يبقى company-sensitive فقط. 66 items محفوظة؛ لا اختبارات."
