@@ -74,9 +74,9 @@ function itemCard(i){
  if(v!==null){const track=el('div',undefined,'item-track'),fill=el('div',undefined,'item-fill');fill.style.width=v+'%';track.setAttribute('role','progressbar');track.setAttribute('aria-label',i.name);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(v));track.append(fill);r.append(track);}
  else r.append(el('small','بانتظار توزيع نقاط قياس موثقة','item-meta'));
  if(p?.blocker){const x=el('div',p.blocker,'item-meta'),a=safeLink(p.blockerUrl,'التفاصيل');if(a)x.append(' ',a);r.append(x);}
- if(p?.firstRecordedAt)r.append(el('small','بداية موثقة من السجل: '+stamp(p.firstRecordedAt),'item-meta'));
+ if(p?.firstRecordedAt){r.append(el('small','أول نقطة زمنية مسجلة للقياس: '+stamp(p.firstRecordedAt),'item-meta'));const ms=Date.parse(p.lastRecordedAt)-Date.parse(p.firstRecordedAt);if(Number.isFinite(ms)&&ms>=0){const mins=Math.floor(ms/60000);r.append(el('small','الفاصل الزمني حتى آخر تسليم: '+Math.floor(mins/60)+' س '+(mins%60)+' د (ليس ساعات عمل)','item-meta'));}}
  if(p?.reviewWaitMinutes!=null&&Number.isFinite(p.reviewWaitMinutes)&&p.reviewWaitMinutes>=0)r.append(el('small','انتظار المراجعة المسجل: '+p.reviewWaitMinutes+' دقيقة','item-meta'));
- if(p?.checkpoints?.length){const details=el('details'),sum=el('summary','نقاط التسليم والأدلة');details.append(sum);for(const x of p.checkpoints){const line=el('div',(x.status==='earned'?'✓ ':'○ ')+x.label+' — '+x.weight+'%','point');const a=safeLink(x.evidence,'الدليل'),b=safeLink(x.integrationEvidence,'الدمج');if(a)line.append(a);if(b)line.append(b);details.append(line);}r.append(details);}
+ if(p?.checkpoints?.length){const details=el('details'),sum=el('summary','نقاط التسليم والأدلة');details.append(sum);for(const x of p.checkpoints){const line=el('div',(x.status==='earned'?'✓ ':'○ ')+x.label+' — '+x.weight+'%','point');const a=safeLink(x.evidence,'الدليل'),b=safeLink(x.integrationEvidence,'الدمج');if(a)line.append(a);const extra=safeLink(x.additionalEvidence,'دليل إضافي');if(extra)line.append(extra);if(b)line.append(b);details.append(line);}r.append(details);}
  return r;
 }
 let lastItems=[];

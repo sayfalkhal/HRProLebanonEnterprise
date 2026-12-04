@@ -359,7 +359,8 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/330"
           },
           {
             "id": "database-remaining",
@@ -374,7 +375,8 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/330"
           },
           {
             "id": "backend-remaining",
@@ -389,7 +391,8 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/328"
           },
           {
             "id": "ui-remaining",
@@ -404,7 +407,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z"
           },
           {
             "id": "sources-remaining",
@@ -422,7 +425,8 @@
         ],
         "blocker": "#175: تحديد العقد وتاريخه وأولوية تعارض الفرع ونوع التوظيف.",
         "blockerUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-        "firstRecordedAt": "2026-12-03T12:40:00Z"
+        "firstRecordedAt": "2026-12-03T13:00:10Z",
+        "lastRecordedAt": "2026-12-04T11:13:48Z"
       }
     },
     {
@@ -467,7 +471,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/325",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z"
           },
           {
             "id": "database-remaining",
@@ -482,7 +486,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/325",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z"
           },
           {
             "id": "backend-remaining",
@@ -497,7 +501,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/326",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z"
           },
           {
             "id": "ui-remaining",
@@ -512,7 +516,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/331",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:13:48Z"
           },
           {
             "id": "sources-remaining",
@@ -530,7 +534,8 @@
         ],
         "blocker": "المحرك والدفتر والتغطية لم تكتمل؛ القيم القانونية لا تُفترض.",
         "blockerUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-        "firstRecordedAt": "2026-12-04T09:53:22Z"
+        "firstRecordedAt": "2026-12-04T09:53:22Z",
+        "lastRecordedAt": "2026-12-04T11:13:48Z"
       }
     },
     {
@@ -641,7 +646,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/332",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/335",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:51:35Z"
           },
           {
             "id": "database-remaining",
@@ -656,7 +661,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/332",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/335",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:51:35Z"
           },
           {
             "id": "backend-remaining",
@@ -671,7 +676,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/334",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/335",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:51:35Z"
           },
           {
             "id": "ui-remaining",
@@ -686,7 +691,7 @@
             "status": "earned",
             "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/333",
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/335",
-            "at": "2026-12-04T11:53:51Z"
+            "at": "2026-12-04T11:51:35Z"
           },
           {
             "id": "sources-remaining",
@@ -704,26 +709,39 @@
         ],
         "blocker": "#216: الصيغ والأهلية القانونية والدفع بانتظار المصادر الرسمية والمراجعة والموافقة.",
         "blockerUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
-        "firstRecordedAt": "2026-12-04T11:21:06Z"
+        "firstRecordedAt": "2026-12-04T11:21:06Z",
+        "lastRecordedAt": "2026-12-04T11:51:35Z"
       }
     },
     {
       "id": "F42",
       "name": "مطالبات المصاريف",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F42: scope approved in #220; implementation is starting. Currency/FX, caps, and payroll linkage must remain configurable/explicit, with no defaults and no duplicate settlement; F43 depends on its claim/payment contract."
+      }
     },
     {
       "id": "F43",
       "name": "السفر",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F43: scope approved in #224; implement staged travel request first, then costs/advances integrated with F42/#220. No default per diem, FX, or eligibility rules."
+      }
     },
     {
       "id": "F44",
       "name": "الأهداف وKPI",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F44: scope approved in #228; implementation may proceed with versioned measures/results and auditable manual input. No mixed-unit aggregation or unapproved formula/compensation effects."
+      }
     },
     {
       "id": "F45",
@@ -735,19 +753,31 @@
       "id": "F46",
       "name": "التدريب",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed."
+      }
     },
     {
       "id": "F47",
       "name": "سيارات الشركة",
       "baseline": "N",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220."
+      }
     },
     {
       "id": "F48",
       "name": "التقارير وملخصات العمل",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct."
+      }
     },
     {
       "id": "F49",
@@ -827,7 +857,11 @@
       "id": "T01",
       "name": "التدقيق والأمان",
       "baseline": "P",
-      "status": "in_progress"
+      "status": "in_progress",
+      "progressV2": {
+        "basis": "unmeasured",
+        "blocker": "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
+      }
     },
     {
       "id": "T02",
