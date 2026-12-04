@@ -57,6 +57,39 @@ void main() {
     );
   });
 
+  test('schedule conflicts use only resolved holiday applicability', () {
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        monday,
+        earlierWeekday: 7,
+        laterHoliday: {
+          'public_reference': {
+            'applicability_status': 'review_required',
+            'work_required': false,
+          },
+        },
+      ),
+      hasLength(2),
+      reason: 'An unresolved reference must not suppress scheduled work.',
+    );
+    expect(
+      overnightShiftOverlaps(
+        overnight,
+        monday,
+        earlierWeekday: 7,
+        laterHoliday: {
+          'public_reference': {
+            'applicability_status': 'applicable',
+            'work_required': false,
+          },
+        },
+      ),
+      isEmpty,
+      reason: 'A resolved rest holiday suppresses the later shift.',
+    );
+  });
+
   test('accepts a reduced old conflict and rejects newly covered minutes', () {
     expect(
       introducedShiftOverlap(

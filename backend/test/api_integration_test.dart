@@ -27008,7 +27008,7 @@ void main() {
                     CAST(@branch AS uuid),@base,@applicability,@work_required,
                     @source,CAST(@rule AS uuid),CAST(@effective AS date),
                     CAST(@actor AS uuid),@created_at)
-                  ON CONFLICT (company_id,period_id,employee_id,holiday_id)
+                  ON CONFLICT (company_id,close_event_id,employee_id,holiday_id)
                   DO NOTHING
                 '''),
                 parameters: {
@@ -27133,7 +27133,7 @@ void main() {
                   CAST(@close_event AS uuid),CAST(@employee AS uuid),
                   CAST(@branch AS uuid),@expected_count,
                   CAST(@holidays AS uuid[]),CAST(@actor AS uuid),@created_at)
-                ON CONFLICT (company_id,period_id,employee_id) DO NOTHING
+                ON CONFLICT (company_id,close_event_id,employee_id) DO NOTHING
               '''),
               parameters: {
                 'company': company,
@@ -27161,7 +27161,7 @@ void main() {
                   CAST(@branch AS uuid),@base,@applicability,@work_required,
                   @source,CAST(@rule AS uuid),CAST(@effective AS date),
                   CAST(@actor AS uuid),@created_at)
-                ON CONFLICT (company_id,period_id,employee_id,holiday_id)
+                ON CONFLICT (company_id,close_event_id,employee_id,holiday_id)
                 DO NOTHING
               '''),
               parameters: {
