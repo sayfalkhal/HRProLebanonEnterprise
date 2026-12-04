@@ -46,6 +46,10 @@ CREATE POLICY employee_employment_type_assignment_read
     hr.can_access(company_id,'employee.read')
     OR hr.can_access(company_id,'employee.manage')
     OR hr.attendance_employee_has_access(
+      company_id,employee_id,'employee.read')
+    OR hr.attendance_employee_has_access(
+      company_id,employee_id,'employee.manage')
+    OR hr.attendance_employee_has_access(
       company_id,employee_id,'employee.read_sensitive')
   );
 
