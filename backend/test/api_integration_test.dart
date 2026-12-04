@@ -27486,6 +27486,125 @@ void main() {
             },
           );
         });
+        final legacyGuardOperation = operation();
+        Future<int> legacyGuardCount(String table) async =>
+            (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.$table
+                WHERE company_id=CAST(@company AS uuid)
+                  AND close_event_id=CAST(@close AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'close': legacyCloseId,
+              },
+            )).single[0] as int;
+        final legacyMarkerBefore = await legacyGuardCount(
+          'attendance_period_holiday_snapshot_set',
+        );
+        final legacyChildrenBefore = await legacyGuardCount(
+          'attendance_period_holiday_snapshot',
+        );
+        final legacyReceiptBefore = await receiptCount(
+          company,
+          id!,
+          legacyGuardOperation,
+        );
+        final legacyAuditBefore = (await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND resource_id=CAST(@period AS text)
+          '''),
+          parameters: {
+            'company': company,
+            'actor': id,
+            'period': legacyPeriodId,
+          },
+        )).single[0] as int;
+        late int legacyMarkerAfter;
+        try {
+          await expectLater(
+            runtime.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': id},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.attendance_period_holiday_snapshot_set(
+                    company_id,period_id,close_event_id,employee_id,
+                    branch_id_at_close,expected_row_count,expected_holiday_ids,
+                    created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                    CAST(@close AS uuid),CAST(@employee AS uuid),
+                    CAST(@branch AS uuid),1,ARRAY[CAST(@holiday AS uuid)],
+                    CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'period': legacyPeriodId,
+                  'close': legacyCloseId,
+                  'employee': branchedEmployee,
+                  'branch': branchId,
+                  'holiday': legacyHoliday,
+                  'actor': id,
+                },
+              );
+            }),
+            throwsA(
+              isA<ServerException>().having(
+                (error) => error.code,
+                'code',
+                'P0409',
+              ),
+            ),
+          );
+          legacyMarkerAfter = await legacyGuardCount(
+            'attendance_period_holiday_snapshot_set',
+          );
+        } finally {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_period_holiday_snapshot
+              WHERE company_id=CAST(@company AS uuid)
+                AND close_event_id=CAST(@close AS uuid)
+            '''),
+            parameters: {'company': company, 'close': legacyCloseId},
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_period_holiday_snapshot_set
+              WHERE company_id=CAST(@company AS uuid)
+                AND close_event_id=CAST(@close AS uuid)
+            '''),
+            parameters: {'company': company, 'close': legacyCloseId},
+          );
+        }
+        expect(legacyMarkerAfter, legacyMarkerBefore);
+        expect(
+          await legacyGuardCount('attendance_period_holiday_snapshot'),
+          legacyChildrenBefore,
+        );
+        expect(
+          await receiptCount(company, id!, legacyGuardOperation),
+          legacyReceiptBefore,
+        );
+        final legacyAuditAfter = (await owner.execute(
+          Sql.named('''
+            SELECT count(*)::int FROM hr.audit_event
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND resource_id=CAST(@period AS text)
+          '''),
+          parameters: {
+            'company': company,
+            'actor': id,
+            'period': legacyPeriodId,
+          },
+        )).single[0] as int;
+        expect(legacyAuditAfter, legacyAuditBefore);
         final legacyResolved = await asRuntimeActor(
           (tx) => readScheduleHolidaysByEmployee(
             tx,

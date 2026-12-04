@@ -226,6 +226,9 @@ void main() {
     required List<Map<String, dynamic>> Function() holidays,
     bool canReadSensitive = true,
     bool includeRuleBranch = false,
+    List<Map<String, dynamic>> directoryEmployees = const [],
+    List<Map<String, dynamic>> directoryBranches = const [],
+    List<Map<String, dynamic>> branchDirectory = const [],
     List<Map<String, dynamic>> employmentTypes = const [],
     int employmentTypesStatus = 200,
     void Function(http.Request request)? onHolidayRead,
@@ -242,8 +245,8 @@ void main() {
     final path = request.url.path;
     if (path == '/v1/companies/company-id/employees') {
       return _attendanceJson({
-        'employees': <Map<String, dynamic>>[],
-        'branches': <Map<String, dynamic>>[],
+        'employees': directoryEmployees,
+        'branches': directoryBranches,
         'organization_units': <Map<String, dynamic>>[],
         'can_manage': canManage,
         'can_read_sensitive': canReadSensitive,
@@ -251,7 +254,9 @@ void main() {
     }
     if (path == '/v1/companies/company-id/branches') {
       return _attendanceJson({
-        'branches': includeRuleBranch
+        'branches': branchDirectory.isNotEmpty
+            ? branchDirectory
+            : includeRuleBranch
             ? [
                 {
                   'id': 'synthetic-rule-branch',
@@ -1632,6 +1637,36 @@ void main() {
             'applicability': 'not_applicable',
             'reason': 'Synthetic visible branch reason',
           },
+          {
+            'kind': 'branch_rule',
+            'id': 'hidden-other-branch-rule-id',
+            'branch_id': 'unauthorized-branch-id',
+            'employee_id': null,
+            'employment_type_id': null,
+            'effective_from': '2032-08-05',
+            'applicability': 'applicable',
+            'reason': 'Synthetic unrelated branch reason',
+          },
+          {
+            'kind': 'employee_rule',
+            'id': 'hidden-employee-rule-id',
+            'branch_id': null,
+            'employee_id': 'unauthorized-employee-id',
+            'employment_type_id': null,
+            'effective_from': '2032-08-05',
+            'applicability': 'applicable',
+            'reason': 'Synthetic unrelated employee reason',
+          },
+          {
+            'kind': 'employment_type_rule',
+            'id': 'hidden-type-rule-id',
+            'branch_id': null,
+            'employee_id': null,
+            'employment_type_id': 'unauthorized-employment-type-id',
+            'effective_from': '2032-08-05',
+            'applicability': 'applicable',
+            'reason': 'Synthetic unrelated employment type reason',
+          },
         ],
       };
       final operationIds = <String>[];
@@ -1698,8 +1733,15 @@ void main() {
       await tester.tap(historyExpansion);
       await tester.pumpAndSettle();
       expect(find.textContaining('Synthetic visible branch reason'), findsOneWidget);
-      expect(find.textContaining('unrelated employee reason'), findsNothing);
-      expect(find.textContaining('unrelated employment type reason'), findsNothing);
+      expect(
+        find.textContaining('Synthetic unrelated branch reason'),
+        findsNothing,
+      );
+      expect(find.textContaining('Synthetic unrelated employee reason'), findsNothing);
+      expect(
+        find.textContaining('Synthetic unrelated employment type reason'),
+        findsNothing,
+      );
       await tester.tap(addRule);
       await tester.pumpAndSettle();
       expect(
@@ -1761,6 +1803,36 @@ void main() {
           'effective_from': '2032-08-05',
           'applicability': 'not_applicable',
           'reason': 'Synthetic visible type reason',
+        },
+        {
+          'kind': 'branch_rule',
+          'id': 'hidden-type-branch-rule-id',
+          'branch_id': 'unauthorized-branch-id',
+          'employee_id': null,
+          'employment_type_id': null,
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated branch reason',
+        },
+        {
+          'kind': 'employee_rule',
+          'id': 'hidden-type-employee-rule-id',
+          'branch_id': null,
+          'employee_id': 'unauthorized-employee-id',
+          'employment_type_id': null,
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated employee reason',
+        },
+        {
+          'kind': 'employment_type_rule',
+          'id': 'hidden-other-type-rule-id',
+          'branch_id': null,
+          'employee_id': null,
+          'employment_type_id': 'unauthorized-employment-type-id',
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated employment type reason',
         },
       ],
     };
@@ -1825,8 +1897,18 @@ void main() {
     await tester.tap(historyExpansion);
     await tester.pumpAndSettle();
     expect(find.textContaining('Synthetic visible type reason'), findsOneWidget);
-    expect(find.textContaining('unrelated branch reason'), findsNothing);
-    expect(find.textContaining('unrelated employee reason'), findsNothing);
+    expect(
+      find.textContaining('Synthetic unrelated branch reason'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Synthetic unrelated employee reason'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Synthetic unrelated employment type reason'),
+      findsNothing,
+    );
 
     final addRule = find.byKey(
       const ValueKey('attendance-holiday-rule-add-synthetic-type-holiday'),
@@ -1854,6 +1936,210 @@ void main() {
     });
     expect(postedRule!['employment_type_id'], type['id']);
     expect(postedRule!['reason'], 'Synthetic type-scoped reason');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('employee history and target options remain employee scoped', (
+    tester,
+  ) async {
+    const allowedEmployeeId = 'synthetic-allowed-employee';
+    const deniedEmployeeId = 'synthetic-denied-employee';
+    const allowedBranchId = 'synthetic-allowed-branch';
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-employee-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_source': 'company',
+      'applicability_effective_from': null,
+      'applicability_rule_history': <Map<String, dynamic>>[
+        {
+          'kind': 'employee_rule',
+          'id': 'visible-employee-rule-id',
+          'branch_id': null,
+          'employee_id': allowedEmployeeId,
+          'employment_type_id': null,
+          'effective_from': '2032-08-05',
+          'applicability': 'not_applicable',
+          'reason': 'Synthetic visible employee reason',
+        },
+        {
+          'kind': 'employee_rule',
+          'id': 'hidden-other-employee-rule-id',
+          'branch_id': null,
+          'employee_id': deniedEmployeeId,
+          'employment_type_id': null,
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated employee reason',
+        },
+        {
+          'kind': 'branch_rule',
+          'id': 'hidden-employee-branch-rule-id',
+          'branch_id': 'unauthorized-branch-id',
+          'employee_id': null,
+          'employment_type_id': null,
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated branch reason',
+        },
+        {
+          'kind': 'employment_type_rule',
+          'id': 'hidden-employee-type-rule-id',
+          'branch_id': null,
+          'employee_id': null,
+          'employment_type_id': 'unauthorized-employment-type-id',
+          'effective_from': '2032-08-05',
+          'applicability': 'applicable',
+          'reason': 'Synthetic unrelated employment type reason',
+        },
+      ],
+    };
+    final holidayQueries = <Map<String, String>>[];
+    var ruleWrites = 0;
+    final client = holidayPageClient(
+      canManage: false,
+      canReadSensitive: false,
+      directoryEmployees: [
+        {
+          'id': allowedEmployeeId,
+          'employee_no': 'ALLOW-01',
+          'status': 'active',
+          'hire_date': '2020-01-01',
+          'version': 1,
+          'branch_id': allowedBranchId,
+          'can_manage': true,
+          'can_read_sensitive': true,
+          'personal': {'name_en': 'Allowed synthetic employee'},
+        },
+        {
+          'id': deniedEmployeeId,
+          'employee_no': 'DENY-99',
+          'status': 'active',
+          'hire_date': '2020-01-01',
+          'version': 1,
+          'branch_id': allowedBranchId,
+          'can_manage': false,
+          'can_read_sensitive': false,
+          'personal': {'name_en': 'Hidden synthetic employee'},
+        },
+      ],
+      directoryBranches: [
+        {
+          'id': allowedBranchId,
+          'code': 'ALLOW-BR',
+          'name_ar': 'فرع مسموح',
+          'name_en': 'Allowed branch',
+          'name_fr': 'Succursale autorisée',
+          'version': 1,
+          'archived': false,
+          'can_manage_employees': true,
+          'can_read_sensitive': true,
+          'can_create_employee': false,
+        },
+      ],
+      branchDirectory: [
+        {
+          'id': allowedBranchId,
+          'code': 'ALLOW-BR',
+          'name_ar': 'فرع مسموح',
+          'name_en': 'Allowed branch',
+          'name_fr': 'Succursale autorisée',
+          'version': 1,
+          'archived': false,
+          'can_read_attendance': true,
+          'can_manage_attendance': true,
+        },
+        {
+          'id': 'unauthorized-branch-id',
+          'code': 'DENY-BR',
+          'name_ar': 'فرع مخفي',
+          'name_en': 'Hidden branch',
+          'name_fr': 'Succursale cachée',
+          'version': 1,
+          'archived': false,
+          'can_read_attendance': false,
+          'can_manage_attendance': false,
+        },
+      ],
+      holidays: () => [holiday],
+      onHolidayRead: (request) => holidayQueries.add(
+        Map<String, String>.from(request.url.queryParameters),
+      ),
+      onRuleCreate: (request) async {
+        ruleWrites++;
+        return _attendanceJson({'error': 'unexpected_write'}, status: 500);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    expect(find.text('ALLOW-BR · Allowed branch'), findsOneWidget);
+    expect(find.text('DENY-BR · Hidden branch'), findsNothing);
+    await tester.tap(find.text('ALLOW-BR · Allowed branch').last);
+    await tester.pumpAndSettle();
+    expect(
+      holidayQueries.any(
+        (query) => query.length == 1 && query['branch_id'] == allowedBranchId,
+      ),
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employee').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    expect(find.text('ALLOW-01'), findsOneWidget);
+    expect(find.text('DENY-99'), findsNothing);
+    await tester.tap(find.text('ALLOW-01').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      holidayQueries.any(
+        (query) => query.length == 1 && query['employee_id'] == allowedEmployeeId,
+      ),
+      isTrue,
+    );
+    expect(
+      holidayQueries.any((query) => query.values.contains(deniedEmployeeId)),
+      isFalse,
+    );
+    expect(
+      holidayQueries.any(
+        (query) => query.values.contains('unauthorized-branch-id'),
+      ),
+      isFalse,
+    );
+    final historyExpansion = find.byKey(
+      const ValueKey('attendance-holiday-history-synthetic-employee-holiday'),
+    );
+    expect(historyExpansion, findsOneWidget);
+    await tester.tap(historyExpansion);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Synthetic visible employee reason'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Synthetic unrelated employee reason'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Synthetic unrelated branch reason'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Synthetic unrelated employment type reason'),
+      findsNothing,
+    );
+    expect(ruleWrites, 0);
     expect(tester.takeException(), isNull);
   });
 
