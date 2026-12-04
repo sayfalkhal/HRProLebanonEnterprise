@@ -26575,6 +26575,55 @@ void main() {
           },
         };
 
+        Future<void> setPolicyPermission(
+          String permission,
+          bool granted,
+        ) async {
+          if (granted) {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),'test_reader',@permission)
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'permission': permission},
+            );
+          } else {
+            await owner.execute(
+              Sql.named('''
+                DELETE FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid)
+                  AND role_code='test_reader' AND permission=@permission
+              '''),
+              parameters: {'company': company, 'permission': permission},
+            );
+          }
+        }
+
+        await setPolicyPermission('employee.read_sensitive', false);
+        try {
+          final deniedRead = await call('GET', path, token: token);
+          expect(deniedRead.status, 403);
+          expect(deniedRead.body, {'error': 'forbidden'});
+        } finally {
+          await setPolicyPermission('employee.read_sensitive', true);
+        }
+
+        await setPolicyPermission('employee.manage', false);
+        try {
+          final deniedWrite = await call(
+            'POST',
+            path,
+            token: token,
+            body: firstBody,
+            headers: {'x-operation-id': operation(11)},
+          );
+          expect(deniedWrite.status, 403);
+          expect(deniedWrite.body, {'error': 'forbidden'});
+        } finally {
+          await setPolicyPermission('employee.manage', true);
+        }
+
         final allBefore = await call('GET', path, token: token);
         expect(allBefore.status, 200, reason: '${allBefore.body}');
         final annualBefore = await call(
