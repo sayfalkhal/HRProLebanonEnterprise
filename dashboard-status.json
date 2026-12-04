@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:28:00Z",
+  "updatedAt": "2026-12-04T09:29:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1 دفع #327@885f8b9 وأضاف auth-negative source cases: GET بلا employee.read_sensitive => 403؛ POST بلا employee.manage مع بقاء الحساسية => 403، مع استعادة صلاحيات fixtures. W1 يراجع الآن توافق #321/#328 UI مع عقد #329. W2 يراجع مصادر #324، W3 يعدلها ويغطي الخصوصية. لا تشغيل اختبارات.",
-  "next": "مراجعة source heads #324/#327/#329، معالجة أي mismatch، ثم integration تبعي إلى batch/B009 ثم development بعد اكتمال المصدر؛ بوابة التشغيل مقفلة.",
+  "summary": "W2 مراجَع #324 diff الجاري ووجد source mismatches إضافية: both branch-only وsensitive-only employment-type history تتوقعان 200، بينما EmploymentTypes.history يتطلب company employee.read/manage. W3 يصحح الحالتين إلى 403 ويحافظ على authorized cases. W1 cross-reviews #321/#328؛ W1 دفع auth-negative #327@885f8b9. لا اختبارات.",
+  "next": "إكمال وتصحيح #324 sources، تدقيق #321/#328 و#327، ثم مراجعة كل stack ودمج تبعي بعد اكتمال التغطية. testGate locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة التغييرات المصدرية وتنسيق تسليم #324/#327/#329؛ لا دمج قبل اكتمال coverage والمراجعة.",
-      "updatedAt": "2026-12-04T09:28:00Z"
+      "task": "متابعة تصحيح/مراجعة source-contract mismatches في #324، ثم إدارة integration على B009.",
+      "updatedAt": "2026-12-04T09:29:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Cross-review #321/#328 UI against #329 API/auth: company-scoped stable-ID selector, denied/unavailable paths and data exposure.",
-      "updatedAt": "2026-12-04T09:28:00Z"
+      "task": "مراجعة #321/#328 UI أمام API contract #329 ومراجعة denied/unavailable paths.",
+      "updatedAt": "2026-12-04T09:29:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "مراجعة مستقلة لتحديث W3 في #324 وتصحيح branch-only history source expectation إلى 403.",
-      "updatedAt": "2026-12-04T09:28:00Z"
+      "task": "مراجعة مستقلة لنسخة #324 الحالية بعد تصحيح توقعات history؛ البحث عن صلاحيات/مصادر mismatch.",
+      "updatedAt": "2026-12-04T09:29:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "إكمال #324 source coverage لفرع-only history 403 وprivacy masks على Attendance.holidays/Employees.list.",
-      "updatedAt": "2026-12-04T09:28:00Z"
+      "task": "تصحيح توقعات #324 history GET: 403 لفرع-only ولـsensitive-only؛ إضافة coverage privacy masks على list/holidays.",
+      "updatedAt": "2026-12-04T09:29:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:29:00Z",
+      "message": "W2 وجد mismatch إضافياً في #324 uncommitted diff: user بدور sensitive-only (بلا company employee.read/manage) متوقع له GET history 200 رغم أن `EmploymentTypes.history` يشترط الشركة employee.read/manage. أُسند إلى W3 تحويل الحالة إلى 403 مع حالة الشركة المصرح بها. branch-only mismatch أيضاً 403. لا اختبارات."
+    },
     {
       "at": "2026-12-04T09:28:00Z",
       "message": "W1 دفع #327@885f8b9 بمصدري رفض auth: GET بلا employee.read_sensitive => 403؛ POST بلا employee.manage مع استمرار sensitive => 403، واستعادة grants في fixtures. W1 بدأ cross-review #321/#328 UI مقابل API #329؛ W2 يراجع #324، W3 يغطي source mismatch/privacy. لم تُشغّل اختبارات."
