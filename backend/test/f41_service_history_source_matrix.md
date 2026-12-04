@@ -46,6 +46,24 @@ reinterpreted as an authoritative service interval.
 | Unknown/missing source | Missing effective date/source is rejected or remains explicitly unknown as the contract dictates; it is never filled from `occurred_at`, current employee status, or another subsystem. |
 | Legal estimate boundary | These source cases assert date/provenance storage and validation only. They do not assert eligibility, service-credit rules, compensation basis, rates, deductions, rounding, or settlement amounts before an applicable legal source, independent specialist review, and owner approval. |
 
+## Existing source coverage boundary
+
+`backend/test/api_integration_test.dart` already has an employee lifecycle case
+named `employee files encrypt private fields, enforce sensitive access, retain
+history, and support rehire`. It changes employee status to `terminated`, then
+back to `active` with a replacement `hire_date`, and checks the current
+`hire_date`, version, and `employee_history.action` sequence (`terminated`,
+`rehired`, and other profile/status actions). That is useful baseline coverage
+for status history, authorization, and profile rehire behavior. It does not
+establish an independent service interval, distinguish a service-effective
+date from `occurred_at`, validate interval boundaries, or prove that the
+historical `hire_date` was not reinterpreted as a service date.
+
+Other existing `effective_on` cases in the integration suite belong to benefit
+enrollment and other domain histories. They do not satisfy F41's employee
+service-history contract. Keep the new cases isolated from those existing
+domains and bind them to the schema/API fields W1 publishes.
+
 ## Synthetic fixture and cleanup requirements
 
 - Use generated employees, companies/branches, events, users, and credentials; do not use real employee data or secrets.
