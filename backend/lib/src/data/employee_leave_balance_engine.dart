@@ -1283,7 +1283,7 @@ final class EmployeeLeaveBalanceEngine {
               AND archived_at IS NULL),
           (hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
             OR hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')),
-          hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive'),
+          hr.attendance_employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive'),
           hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')
       '''),
       parameters: {'company': company, 'employee': employee},

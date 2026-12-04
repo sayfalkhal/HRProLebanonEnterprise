@@ -64,7 +64,7 @@ CREATE UNIQUE INDEX employee_leave_balance_accrual_period_idx
 ALTER TABLE hr.employee_leave_balance_ledger ENABLE ROW LEVEL SECURITY;
 CREATE POLICY employee_leave_balance_ledger_read
   ON hr.employee_leave_balance_ledger FOR SELECT USING (
-    hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND (hr.employee_has_access(company_id,employee_id,'employee.read')
       OR hr.employee_has_access(company_id,employee_id,'employee.manage'))
   );
@@ -72,7 +72,7 @@ CREATE POLICY employee_leave_balance_ledger_append
   ON hr.employee_leave_balance_ledger FOR INSERT WITH CHECK (
     created_by=hr.actor_id()
     AND hr.employee_has_access(company_id,employee_id,'employee.manage')
-    AND hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    AND hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
   );
 
 CREATE FUNCTION hr.leave_balance_policies_for_employee(
@@ -85,7 +85,8 @@ RETURNS TABLE(
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
 BEGIN
-  IF NOT hr.employee_has_access(p_company_id,p_employee_id,'employee.read_sensitive')
+  IF NOT hr.attendance_employee_has_access(
+      p_company_id,p_employee_id,'employee.read_sensitive')
     OR NOT (hr.employee_has_access(p_company_id,p_employee_id,'employee.read')
       OR hr.employee_has_access(p_company_id,p_employee_id,'employee.manage')) THEN
     RAISE EXCEPTION 'leave balance access denied' USING ERRCODE='42501';
@@ -133,7 +134,7 @@ CREATE UNIQUE INDEX employee_leave_balance_opening_request_ledger_idx
 ALTER TABLE hr.employee_leave_balance_opening_request ENABLE ROW LEVEL SECURITY;
 CREATE POLICY employee_leave_balance_opening_request_read
   ON hr.employee_leave_balance_opening_request FOR SELECT USING (
-    hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND (hr.employee_has_access(company_id,employee_id,'employee.read')
       OR hr.employee_has_access(company_id,employee_id,'employee.manage'))
   );
@@ -141,7 +142,7 @@ CREATE POLICY employee_leave_balance_opening_request_append
   ON hr.employee_leave_balance_opening_request FOR INSERT WITH CHECK (
     submitted_by=hr.actor_id()
     AND hr.employee_has_access(company_id,employee_id,'employee.manage')
-    AND hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    AND hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
   );
 
 CREATE TABLE hr.employee_leave_balance_opening_review (
@@ -164,7 +165,7 @@ CREATE TABLE hr.employee_leave_balance_opening_review (
 ALTER TABLE hr.employee_leave_balance_opening_review ENABLE ROW LEVEL SECURITY;
 CREATE POLICY employee_leave_balance_opening_review_read
   ON hr.employee_leave_balance_opening_review FOR SELECT USING (
-    hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND (hr.employee_has_access(company_id,employee_id,'employee.read')
       OR hr.employee_has_access(company_id,employee_id,'employee.manage'))
   );
@@ -172,7 +173,7 @@ CREATE POLICY employee_leave_balance_opening_review_append
   ON hr.employee_leave_balance_opening_review FOR INSERT WITH CHECK (
     reviewed_by=hr.actor_id()
     AND hr.employee_has_access(company_id,employee_id,'employee.manage')
-    AND hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
+    AND hr.attendance_employee_has_access(company_id,employee_id,'employee.read_sensitive')
   );
 
 CREATE FUNCTION hr.guard_employee_leave_balance_ledger()
@@ -202,7 +203,7 @@ BEGIN
     RAISE EXCEPTION 'leave balance operation mismatch' USING ERRCODE='P0409';
   END IF;
   IF NOT hr.employee_has_access(NEW.company_id,NEW.employee_id,'employee.manage')
-    OR NOT hr.employee_has_access(
+    OR NOT hr.attendance_employee_has_access(
       NEW.company_id,NEW.employee_id,'employee.read_sensitive') THEN
     RAISE EXCEPTION 'leave balance access denied' USING ERRCODE='42501';
   END IF;
@@ -290,7 +291,7 @@ BEGIN
     RAISE EXCEPTION 'leave balance opening submitter mismatch' USING ERRCODE='42501';
   END IF;
   IF NOT hr.employee_has_access(NEW.company_id,NEW.employee_id,'employee.manage')
-    OR NOT hr.employee_has_access(
+    OR NOT hr.attendance_employee_has_access(
       NEW.company_id,NEW.employee_id,'employee.read_sensitive') THEN
     RAISE EXCEPTION 'leave balance opening access denied' USING ERRCODE='42501';
   END IF;
