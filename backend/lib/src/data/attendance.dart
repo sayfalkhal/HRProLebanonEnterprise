@@ -823,6 +823,15 @@ final class Attendance {
           },
         );
         for (final scoped in scopedRows) {
+          // Employee-scoped readers can resolve their own schedule, but the
+          // type rule catalog is company-wide sensitive data. The resolver
+          // above keeps its internal inputs intact; omit hidden type rules
+          // from this response-only history projection.
+          if (employee != null &&
+              !canReadCompanyEmploymentType &&
+              scoped[4] != null) {
+            continue;
+          }
           final reason = await cipher.decrypt(
             scoped[7] as List<int>,
             company: company,
