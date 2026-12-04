@@ -119,19 +119,32 @@ rows before employee/company fixtures.
   append-only update/delete rejection. It also compares leave, payroll, and
   service-history side effects.
 - Opening-import sources cover pending preparation without a ledger row,
-  distinct reviewer approval, submitter self-review denial, rejected request
-  without a ledger row, single opening per leave type, same-operation replay,
-  changed-input conflict, and source/reason absence from ciphertext plaintext,
-  receipts, and audit details.
+  exact pending queue shape and decrypted provenance for manage+sensitive
+  callers, per-row `ledger_version` passed unchanged in `If-Match`, missing and
+  stale version conflicts, query rejection, permission denial, duplicate
+  pending prevention, distinct reviewer approval, submitter self-review
+  denial, rejected request without a ledger row, single opening per leave type,
+  same-operation replay, changed-input conflict, and source/reason encryption
+  at rest with no leakage into receipts or audit details.
+- A scoped ledger privilege failure is induced by revoking only the synthetic
+  test runtime role's SELECT on the ledger; the balance GET must map SQLSTATE
+  42501 to generic 403 without leaking the database error. The grant is
+  restored in `finally`.
+- Balance GET with a valid employee and an effective rule whose explicit
+  expiry/carryover/cap settings are pending #342 must return only the recorded
+  ledger total and leave ledger/audit counts unchanged. A separate
+  scheduled-workday policy with no effective schedule history must return
+  generic unresolved 409 without a balance. Contract selector policy creation
+  is asserted as 400 with no saved policy/receipt while #345 is unresolved.
 - These API sources depend on W1's unmerged migration/route milestone. The
   fixture teardown removes opening review, ledger, opening request, and policy
   rows in FK order; it disables only the synthetic append-only cleanup
   triggers within the cleanup transaction and restores them. No route tests
   have been executed.
 - Adjustment API sources, exact proration/rounding and scheduled-holiday
-  calculations, selector precedence/tie, expiry/reset/cap combinations, and
-  concurrent duplicate-request assertions remain to be added against the
-  resolved W1/#342 behavior.
+  accrual calculations, selector precedence/tie (other than contract reject),
+  expiry/reset/cap accrual combinations, and concurrent duplicate-request
+  assertions remain to be added against the resolved W1/#342 behavior.
 
 **Execution status:** all source tests above are **NOT RUN**.
 
