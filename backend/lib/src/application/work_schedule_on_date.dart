@@ -32,6 +32,11 @@ Map<String, dynamic>? applicableHolidayOnDate(Map<String, dynamic>? holiday) {
     if (status == null || status == 'applicable') {
       return Map<String, dynamic>.from(companyHoliday);
     }
+    final publicReference = holiday['public_reference'];
+    return publicReference is Map &&
+            publicReference['applicability_status'] == 'applicable'
+        ? Map<String, dynamic>.from(publicReference)
+        : null;
   }
   final publicReference = holiday['public_reference'];
   if (publicReference is Map) {
@@ -39,10 +44,15 @@ Map<String, dynamic>? applicableHolidayOnDate(Map<String, dynamic>? holiday) {
         ? Map<String, dynamic>.from(publicReference)
         : null;
   }
-  return holiday['holiday_scope'] == 'public_reference' &&
-          holiday['applicability_status'] != 'applicable'
-      ? null
-      : holiday;
+  final scope = holiday['holiday_scope'];
+  final status = holiday['applicability_status'];
+  if (scope == 'public_reference') {
+    return status == 'applicable' ? holiday : null;
+  }
+  if (scope == 'company') {
+    return status == null || status == 'applicable' ? holiday : null;
+  }
+  return holiday;
 }
 
 Map<String, dynamic>? holidayForDisplayOnDate(Map<String, dynamic>? holiday) {
