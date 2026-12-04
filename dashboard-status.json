@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T05:56:36Z",
+  "updatedAt": "2026-12-04T07:16:43Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2506,7 +2506,6 @@
     "L04 final retention schedule, legal holds and destruction of live data/backups remain deferred by owner decision; track in Issue #103. Non-destructive archival continues.",
     "F25 employee shift request/approval flow needs owner decision #164; only request/withdraw/reviewer decision workflows and their dependencies are paused. Existing direct group assignment and swap are unaffected.",
     "F28 accrual, carryover, balance limits, and settlement have no approved data/policy contract; awaiting owner decision #171. F28-dependent balance-consuming paths are blocked; independent F29 inventory continues.",
-    "F26 owner approved branch/contract/category/employee applicability in #175. Exact meaning of employee category is awaiting clarification there; only category-specific rule modeling is blocked. Branch and explicit employee applicability proceed under #311.",
     "F31 overtime policy defaults, payroll pay-basis/formula, self-approval/branch scope and revalidation of changed attendance potential await owner decision #179; existing explicitly configured flows continue.",
     "F29 employee self-service identity, requester/reviewer separation, withdrawal/cancellation, and closed-period effects await owner decision #181; leave balance enforcement separately awaits #171. Existing manager-entered workflow remains unchanged pending decision.",
     "F32 additional recurring component/catalog scope beyond current effective-dated compensation, run imports, and policy routes awaits owner decision #186; existing models continue.",
@@ -2525,7 +2524,6 @@
     "F44 has no structured goals/KPI model. Goal scope, assignment, measurable results, target/weight calculation, privacy/review roles and reporting await owner decision #228; existing narrative performance review remains separate.",
     "F45 plan requires review cycles/self-evaluation/reviewer/feedback, but only a narrative/rating record exists; owner decision #232 is needed for scope, reviewer roles, score meaning and visibility.",
     "F46 catalog/shared sessions/attendance/outcomes/follow-up exceed current individual training records; await scope decision #236.",
-    "B000: public GitHub metadata reports main `protected:false`; detailed rules endpoint denied with HTTP 403. No main merge/push will be made; protection request tracked in #234.",
     "F47 fleet vehicle identity, scope, assignment/return, maintenance, expenses, permissions, history and reporting await owner decision #238; no vehicle rules are inferred.",
     "F48: exact report inventory, filter/row-scope permissions, export formats and cross-report data-matching expectations await owner decision #242; existing feature-local reports remain distinct.",
     "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
@@ -2534,6 +2532,10 @@
     "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
   ],
   "events": [
+    {
+      "at": "2026-12-04T07:16:43Z",
+      "message": "بناءً على #175 comment 7379554373، توضيح employment type stable ID حُسم، وأزيل عائق F26 القديم الخاص بتعريف category. وبناء على إعفاء المالك #234، أزيل عائق حماية main القديم. بقيت العوائق الأخرى كما هي حيث لم يظهر قرار حاسم جديد."
+    },
     {
       "at": "2026-12-04T05:56:36Z",
       "message": "W3 دفع PR #324 إلى 0055f66 بخمس حالات helper (legacy, fallback، review_required، واستثناء nested/flat). W2 أكمل مراجعة cross-layer لـ#321/#322 دون فجوة ملموسة. تبقى snapshot وواجهة widget/retry coverage قيد العمل. الاختبارات لم تُشغّل."
