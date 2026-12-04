@@ -2061,9 +2061,10 @@ void main() {
     addTearDown(client.close);
     await pumpHolidayPage(tester, client);
 
-    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
-    await tester.pumpAndSettle();
-    expect(find.text('Employment type'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-context')),
+      findsNothing,
+    );
     expect(
       find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
       findsNothing,
