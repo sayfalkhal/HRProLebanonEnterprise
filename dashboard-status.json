@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T05:55:33Z",
+  "updatedAt": "2026-12-04T05:56:36Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "المالك أكد Luna 6 High. دفع W1 commit 1850cfd إلى #322 لمعالجة استثناء company holiday المتداخل والمسطح، مع fallback للمرجع العام المنطبق وحفظ legacy. M راجع diff ساكناً. W3 أضاف حالات regression إلى #324، ويواصل branch snapshot cases. W2 بدأ مراجعة cross-layer مستقلة. 11/66 code-ready، 0/66 accepted؛ NOT RUN.",
-  "next": "مراجعة cross-layer من W2، استكمال W3 snapshot cases ورفع SHA، ثم مراجعة M وتنسيق التكامل إلى batch/development. لا تشغيل للاختبارات.",
+  "summary": "العمل مستمر. W1 أنهى إصلاحات #322 عند 1850cfd، وW2 أكمل مراجعة cross-layer دون فجوة ملموسة. W3 حدّث #324 إلى 0055f66 بخمس حالات helper؛ حالات snapshot والواجهة لا تزال مطلوبة. 11/66 جاهزية كود، 0/66 قبول وظيفي؛ بوابة الاختبار مغلقة.",
+  "next": "W3 يستكمل تغطية snapshot وAPI-shaped widget/retry. M يراجع PR #324 ثم #321/#322 مجدداً عند اكتمال المصادر. لا تشغيل للاختبارات.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "راجع commit #322@1850cfd؛ يدير مراجعة W2 للتكامل وتغطية W3، واللوحة.",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "task": "مراجعة PR #324 عند 0055f66 وتنسيق اكتمال التغطية؛ لا اختبارات.",
+      "updatedAt": "2026-12-04T05:56:36Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "idle",
-      "task": "سلّم إصلاحات #322@1850cfd؛ متاح لتبعيات جديدة بعد مراجعة M.",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "task": "سلّم #322 عند 1850cfd، دون checks؛ ينتظر نتيجة المراجعة المصدرية.",
+      "updatedAt": "2026-12-04T05:56:36Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "مراجعة مصدرية cross-layer لعمل #322 الحالي ثم عقد UI #321؛ لا checks.",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "status": "idle",
+      "task": "أكمل مراجعة cross-layer لـ#322 و#321 دون فجوة ملموسة؛ لم يشغل اختبارات.",
+      "updatedAt": "2026-12-04T05:56:36Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "وسّع PR #324 لحالات nested/flat excluded holiday وbranch snapshot؛ مصادر فقط وNOT RUN.",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "task": "#324@0055f66: خمس حالات helper مكتوبة؛ أضف snapshot وwidget API/retry coverage. NOT RUN.",
+      "updatedAt": "2026-12-04T05:56:36Z"
     }
   ],
   "items": [
@@ -2480,26 +2480,26 @@
     {
       "id": "B009-F26-W1-REVIEW-FIX",
       "status": "code_ready",
-      "name": "تصحيح helper fallback المتداخل/المسطح وbranch snapshot في #322@1850cfd؛ مراجعة ساكنة فقط",
+      "name": "إصلاح fallback وbranch snapshot في #322@1850cfd؛ مراجعة W2 ساكنة دون فجوة",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "updatedAt": "2026-12-04T05:56:36Z"
     },
     {
       "id": "B009-F26-W2-REVIEW-FIX",
-      "status": "in_progress",
-      "name": "مراجعة cross-layer مستقلة لـ#322 ومواءمة #321؛ NOT RUN",
+      "status": "code_ready",
+      "name": "مراجعة cross-layer لـ#321/#322 مكتملة؛ لا checks",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "updatedAt": "2026-12-04T05:56:36Z"
     },
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324: حالات excluded holiday أضيفت؛ branch snapshot cases قيد العمل، NOT RUN",
+      "name": "#324@0055f66: خمس حالات helper؛ snapshot وwidget tests ما زالت مطلوبة، NOT RUN",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T05:55:33Z"
+      "updatedAt": "2026-12-04T05:56:36Z"
     }
   ],
   "blockers": [
@@ -2535,12 +2535,8 @@
   ],
   "events": [
     {
-      "at": "2026-12-04T05:55:33Z",
-      "message": "بعد ملاحظة المالك في #7402838568، دفع W1 commit 1850cfd لاستثناء nested/flat not_applicable مع fallback آمن وlegacy. راجع M diff ساكناً. أكد W3 إضافة regression cases في #324 ويعمل على snapshot cases. بدأ W2 cross-layer review. لا تشغيل tests."
-    },
-    {
-      "at": "2026-12-04T05:54:27Z",
-      "message": "بعد طلب المالك تسريع التنفيذ، تبيّن أن جولات العمال السابقة انتهت ولم تستمر في الخلفية. سجّلت حالات W1/W2/W3 unknown حتى وصول تأكيد فعلي، وأعدت توجيه مهام محددة. PRs لم تتغير منذ آخر SHA مسجل. الاختبارات NOT RUN."
+      "at": "2026-12-04T05:56:36Z",
+      "message": "W3 دفع PR #324 إلى 0055f66 بخمس حالات helper (legacy, fallback، review_required، واستثناء nested/flat). W2 أكمل مراجعة cross-layer لـ#321/#322 دون فجوة ملموسة. تبقى snapshot وواجهة widget/retry coverage قيد العمل. الاختبارات لم تُشغّل."
     },
     {
       "at": "2026-12-04T01:21:17Z",
