@@ -307,6 +307,9 @@ final class EmployeeLeaveBalanceEngine {
       // Serialize prepare requests for this employee/leave type so the
       // pending check remains authoritative under concurrent submissions.
       await _lockLedger(tx, company, employee, leaveType);
+      if (await _ledgerVersion(tx, company, employee, leaveType) != 0) {
+        throw const OperationConflict();
+      }
       final pending = await tx.execute(
         Sql.named('''
           SELECT 1 FROM hr.employee_leave_balance_opening_request r
