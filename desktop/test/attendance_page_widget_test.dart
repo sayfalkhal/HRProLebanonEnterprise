@@ -222,9 +222,11 @@ void main() {
   MockClient holidayPageClient({
     required bool canManage,
     required List<Map<String, dynamic>> Function() holidays,
+    bool includeRuleBranch = false,
     Future<http.Response> Function(http.Request request)? onCreate,
     Future<http.Response> Function(http.Request request)? onArchive,
     Future<http.Response> Function(http.Request request)? onImport,
+    Future<http.Response> Function(http.Request request)? onRuleCreate,
   }) => MockClient((request) async {
     expect(request.headers['authorization'], 'Bearer attendance-test-session');
     final path = request.url.path;
@@ -239,7 +241,21 @@ void main() {
     }
     if (path == '/v1/companies/company-id/branches') {
       return _attendanceJson({
-        'branches': <Map<String, dynamic>>[],
+        'branches': includeRuleBranch
+            ? [
+                {
+                  'id': 'synthetic-rule-branch',
+                  'code': 'SYN-01',
+                  'name_ar': 'فرع اصطناعي',
+                  'name_en': 'Synthetic branch',
+                  'name_fr': 'Succursale synthétique',
+                  'version': 1,
+                  'archived': false,
+                  'can_read_attendance': true,
+                  'can_manage_attendance': true,
+                },
+              ]
+            : <Map<String, dynamic>>[],
         'can_manage': canManage,
       });
     }
@@ -252,6 +268,10 @@ void main() {
         return onCreate!(request);
       }
       return _attendanceJson({'holidays': holidays()});
+    }
+    if (path.endsWith('/applicability-rules') && request.method == 'POST') {
+      if (onRuleCreate == null) fail('Unexpected holiday rule create request');
+      return onRuleCreate!(request);
     }
     if (path ==
         '/v1/companies/company-id/attendance/holidays/calendar-import') {
@@ -1564,6 +1584,170 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+    'uses API applicability_status and retries an unchanged scoped rule with the same operation ID',
+    (tester) async {
+      final holiday = {
+        ..._companyHoliday(id: 'synthetic-scoped-holiday'),
+        'holiday_scope': 'public_reference',
+        'applicability_status': 'applicable',
+        'applicability_source': 'company',
+        'applicability_effective_from': null,
+        'applicability_rule_history': <Map<String, dynamic>>[],
+      };
+      final operationIds = <String>[];
+      var attempts = 0;
+      final client = holidayPageClient(
+        canManage: true,
+        includeRuleBranch: true,
+        holidays: () => [holiday],
+        onRuleCreate: (request) async {
+          attempts++;
+          operationIds.add(request.headers['x-operation-id']!);
+          if (attempts == 1) {
+            return _attendanceJson({'error': 'synthetic_unavailable'}, status: 500);
+          }
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(request.url.queryParameters, isEmpty);
+          expect(body['branch_id'], 'synthetic-rule-branch');
+          expect(body.containsKey('employee_id'), isFalse);
+          return _attendanceJson({
+            'rule': {
+              'id': 'synthetic-rule-id',
+              'holiday_id': holiday['id'],
+              'branch_id': body['branch_id'],
+              'employee_id': null,
+              'effective_from': body['effective_from'],
+              'applicability': body['applicability'],
+              'created_at': '2032-01-01T00:00:00Z',
+            },
+          }, status: 201);
+        },
+      );
+      addTearDown(client.close);
+      await pumpHolidayPage(tester, client);
+
+      await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Branch').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SYN-01 · Synthetic branch').last);
+      await tester.pumpAndSettle();
+
+      final addRule = find.byKey(
+        const ValueKey('attendance-holiday-rule-add-synthetic-scoped-holiday'),
+      );
+      expect(addRule, findsOneWidget);
+      expect(find.text('Applicable · Company'), findsWidgets);
+      await tester.tap(addRule);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextFormField>(
+          find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
+        ).controller!.text,
+        '2032-08-05',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+        'Synthetic audited rule',
+      );
+      await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+      await tester.pumpAndSettle();
+      expect(attempts, 1);
+
+      await tester.tap(addRule);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextFormField>(
+          find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+        ).controller!.text,
+        'Synthetic audited rule',
+      );
+      await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(operationIds, hasLength(2));
+      expect(operationIds.first, isNotEmpty);
+      expect(operationIds[1], operationIds.first);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('rotates a failed holiday rule operation ID after editing its draft', (
+    tester,
+  ) async {
+    final holiday = {
+      ..._companyHoliday(id: 'synthetic-edited-holiday'),
+      'holiday_scope': 'public_reference',
+      'applicability_status': 'applicable',
+      'applicability_source': 'company',
+      'applicability_effective_from': null,
+      'applicability_rule_history': <Map<String, dynamic>>[],
+    };
+    final operationIds = <String>[];
+    var attempts = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      includeRuleBranch: true,
+      holidays: () => [holiday],
+      onRuleCreate: (request) async {
+        attempts++;
+        operationIds.add(request.headers['x-operation-id']!);
+        if (attempts == 1) {
+          return _attendanceJson({'error': 'synthetic_unavailable'}, status: 500);
+        }
+        return _attendanceJson({
+          'rule': {
+            'id': 'synthetic-edited-rule-id',
+            'holiday_id': holiday['id'],
+            'branch_id': 'synthetic-rule-branch',
+            'employee_id': null,
+            'effective_from': '2032-08-05',
+            'applicability': 'applicable',
+            'created_at': '2032-01-01T00:00:00Z',
+          },
+        }, status: 201);
+      },
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context-target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SYN-01 · Synthetic branch').last);
+    await tester.pumpAndSettle();
+    final addRule = find.byKey(
+      const ValueKey('attendance-holiday-rule-add-synthetic-edited-holiday'),
+    );
+    await tester.tap(addRule);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Original synthetic reason',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(addRule);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Edited synthetic reason',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(operationIds, hasLength(2));
+    expect(operationIds.first, isNot(operationIds.last));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('rejects invalid holiday date, names, and public source in French', (
