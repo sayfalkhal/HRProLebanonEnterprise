@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T21:02:45Z",
+  "updatedAt": "2026-12-04T21:04:00Z",
   "currentPhase": 3,
   "currentSubphase": "F28",
   "currentBatch": "B010 · F28 · resume #337; batch/B010@018e3fe8907288ee5c42bf971ec433a81626268b; development@bbc0f05ea9f8f36dc8751571a0b56240035b9193; main@cb3e3a101c556bdf3d1cc3b6bea36c3a3f9e06a3",
-  "summary": "B010/F28 resumed under owner directive #337. Manager manually reviewed PR #355 at 24e8c373 (retry operation-ID preservation and localized accrual result UI; no source blocker), PR #354 at db98b32 (migration113 lot ledger; reviewed), and PR #353 at 38a9fb9 (lot/reset source matrix; reviewed). W1 opened PR #356 for approved #345 effective-dated contract eligibility, based on #354/113; after review found the policy-write validator still rejected contract selectors, W1 added company-scoped contract validation in a0c7c57. Manager is re-reviewing #356. W3 is adding #345 API cases to #353 from frozen contract 7423833560, NOT RUN. F28 points stay 64.0%, project stays 18.7%, 66/66 retained, 11/66 code-ready, 0/66 functional acceptance. Tests, builds, analyze, format, checks, codegen, and test-environment setup remain locked until phase six completion and owner permission. The accidental git diff --check disclosure remains at #337/7423683029; no repeat checks.",
-  "next": "M: finish source review of #356 head a0c7c57 and #355, review W3 API cases when pushed, then refresh GitHub owner replies and dashboard. W1: continue the approved #345 integration work, keep #356 stacked on #354/113 and document dependency on #351/114; no tests/checks. W2: finalize independent F28 UI source review/follow-up while candidate-lot read route remains pending owner approval. W3: finish and push #345 API source cases to #353 using frozen schema; NOT RUN.",
+  "summary": "B010/F28 resumed under owner directive #337. Manager manually reviewed PR #355 at 24e8c373 (retry operation-ID preservation and localized accrual result UI; no source blocker), PR #354 at db98b32 (migration113 lot ledger; reviewed), and PR #353 at 38a9fb9 (lot/reset source matrix; reviewed). W1 opened PR #356 for approved #345 effective-dated contract eligibility, based on #354/113; after review found the policy-write validator still rejected contract selectors, W1 added company-scoped contract validation in a0c7c57. Manager is re-reviewing #356. W3 is adding #345 API cases to #353 from frozen contract 7423833560, NOT RUN. F28 points stay 64.0%, project stays 18.7%, 66/66 retained, 11/66 code-ready, 0/66 functional acceptance. Tests, builds, analyze, format, checks, codegen, and test-environment setup remain locked until phase six completion and owner permission. The accidental git diff --check disclosure remains at #337/7423683029; no repeat checks. W1 fixed manager-raised resolver edge and pushed #356 commit 0586f4f: a same-company contract selector belonging to another employee is now a known non-match, while missing in-interval history for the selected employee remains unknown. Manager re-review is in progress; W3 was asked for distinct source cases. No score or acceptance change.",
+  "next": "M: re-review #356 at 0586f4f and review W3 cases when pushed. W1: continue #345 source cleanup and manager follow-up, no checks. W2: complete independent UI source review/coverage on #355. W3: add explicit cross-employee contract-selector non-match vs missing-history API cases to #353; NOT RUN.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,16 +46,16 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager reviewing #356 at a0c7c57 after policy-write selector fix; #355 manually reviewed at 24e8c37; monitoring W3 #345 source handoff. No app checks run.",
-      "updatedAt": "2026-12-04T21:02:45Z"
+      "task": "Re-reviewing W1 #356 resolver correction at 0586f4f; #355 manager review is complete. Following W3 #345 source handoff. No checks.",
+      "updatedAt": "2026-12-04T21:04:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #356 adds #345 migration115, eligibility event API and interval-first resolver, stacked on #354/113; fixed policy-write contract selector validation at a0c7c57. Requires #351/114 before integration. No checks.",
-      "updatedAt": "2026-12-04T21:02:45Z"
+      "task": "#356 now at 0586f4f: contract selectors owned by another employee are a known non-match; missing in-interval event remains unknown. Manager re-review ongoing; no tests/checks.",
+      "updatedAt": "2026-12-04T21:04:00Z"
     },
     {
       "id": "W2",
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Adding API source cases for approved #345 contract eligibility on PR #353 using frozen schema 7423833560; NOT RUN. Existing lot/reset sources at 38a9fb9 reviewed.",
-      "updatedAt": "2026-12-04T21:02:45Z"
+      "task": "Adding #345 API source cases to #353 from frozen contract 7423833560, including cross-employee contract non-match vs owned missing-history distinction. NOT RUN.",
+      "updatedAt": "2026-12-04T21:04:00Z"
     }
   ],
   "items": [
@@ -3321,19 +3321,19 @@
     {
       "id": "B010-F28-CONTRACT-ELIGIBILITY",
       "status": "in_progress",
-      "name": "W1 PR #356 at a0c7c57 implements approved #345 eligibility events, resolver, API and contract-selector persistence validation. Manager source re-review in progress; base is #354/113, requires #351/114 before integration; NOT RUN.",
+      "name": "W1 PR #356 at 0586f4f implements approved #345 events, API, selector persistence and cross-employee contract non-match. Manager re-review ongoing; base #354/113; requires #351/114 before integration; NOT RUN.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/356",
-      "updatedAt": "2026-12-04T21:02:45Z",
-      "branch": "task/B010-W1-F28-contract-eligibility@a0c7c57"
+      "updatedAt": "2026-12-04T21:04:00Z",
+      "branch": "task/B010-W1-F28-contract-eligibility@0586f4f"
     },
     {
       "id": "B010-F28-CONTRACT-SOURCES",
       "status": "in_progress",
-      "name": "W3 adds API integration source cases for PR #356 from frozen #345 contract comment 7423833560; no guessed keys; NOT RUN.",
+      "name": "W3 adding API source cases distinguishing a valid other-employee contract selector (non-match) from missing in-interval history (unknown), per PR #356/0586f4f; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/353",
-      "updatedAt": "2026-12-04T21:02:45Z",
+      "updatedAt": "2026-12-04T21:04:00Z",
       "branch": "task/B010-W3-F28-lot-source-tests@38a9fb9"
     }
   ],
@@ -3969,6 +3969,11 @@
       "date": "2026-12-04T21:02:45Z",
       "title": "Reviewed accrual retry UI and advanced approved contract eligibility source",
       "body": "W2 pushed PR #355 at 24e8c37; manager manual review found no blocker in same-input operation-ID retry, intentional input invalidation, version refresh and AR/EN/FR server-result rendering. W1 pushed PR #356 at a0c7c57 with #345 migration115/events/resolver and a correction to persist contract selectors in policy writes; manager is re-reviewing. W3 continues API source cases on #353 from frozen contract 7423833560. #356 is based on #354/113 and requires #351/114 before integration. No tests/build/checks run; source tests NOT RUN. No score change; F28 64.0%, total 18.7%, 66/66 in scope, 11/66 code-ready, 0/66 functional acceptance. Latest main instruction SHAs: AGENTS 1b98655, plan b672bd6, baseline 9df652d, protocol 80ff91f, dashboard guide a3821cf."
+    },
+    {
+      "date": "2026-12-04T21:04:00Z",
+      "title": "Corrected cross-employee contract selector resolution",
+      "body": "Manager review found that a same-company contract selector owned by another employee could be treated as unknown. W1 corrected #356 at 0586f4f: other-employee contract is a known non-match; missing in-interval event for the selected employee remains unknown. M is re-reviewing; W3 is adding separate source cases to #353. No tests/checks run; scores remain F28 64.0%, total 18.7%, 66/66 scope, 11/66 code-ready, 0/66 functional acceptance."
     }
   ],
   "progressV2": {
