@@ -149,6 +149,7 @@ void main() {
         if (id case final String actor) {
           await owner.runTx((tx) async {
             for (final table in [
+              'employee_leave_balance_ledger',
               'company_leave_balance_policy',
               'payroll_accounting_export',
               'payroll_run_correction',
@@ -27274,12 +27275,35 @@ void main() {
         String operation(int index) =>
             'f2800000-0000-4000-a000-${prefix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
         final path = '/v1/companies/$company/leaves/balance-policies';
+        Map<String, dynamic> policyConfiguration(
+          String amount, {
+          List<String> eligibleStates = const ['in_service'],
+          Object basis = 'calendar_day',
+        }) => {
+          'schema_version': 1,
+          'rules': [
+            {
+              'rule_id': 'f2800000-0000-4000-8000-000000000001',
+              'priority': 10,
+              'selector': {'kind': 'company'},
+              'amount_per_period': amount,
+              'unit': 'days',
+              'eligible_service_states': eligibleStates,
+              'cadence': {'kind': 'annual'},
+              'basis': basis,
+              'proration': 'none',
+              'rounding': {'mode': 'down', 'scale': 0},
+              'carryover': {'mode': 'all'},
+              'expiry': {'mode': 'none'},
+              'balance_cap': {'mode': 'unlimited'},
+              'negative_balance': {'mode': 'forbidden'},
+            },
+          ],
+        };
         final firstBody = {
           'leave_type': 'annual',
           'effective_from': '2040-01-01',
-          'configuration': {
-            'carry_forward': {'maximum_days': 5},
-          },
+          'configuration': policyConfiguration('15'),
         };
 
         Future<void> setPolicyPermission(
@@ -27406,6 +27430,51 @@ void main() {
         expect(invalidConfiguration.body, {
           'error': 'invalid_leave_balance_policy',
         });
+        final missingServiceState = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': policyConfiguration('15', eligibleStates: const []),
+          },
+          headers: {'x-operation-id': operation(13)},
+        );
+        expect(missingServiceState.status, 400);
+        expect(missingServiceState.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+        final scheduledBasisWithoutHolidayRule = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': policyConfiguration(
+              '15',
+              basis: {'kind': 'scheduled_work_day'},
+            ),
+          },
+          headers: {'x-operation-id': operation(14)},
+        );
+        expect(scheduledBasisWithoutHolidayRule.status, 400);
+        expect(scheduledBasisWithoutHolidayRule.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+        final offBoundaryAnnualPolicy = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'effective_from': '2040-01-02',
+          },
+          headers: {'x-operation-id': operation(15)},
+        );
+        expect(offBoundaryAnnualPolicy.status, 400);
+        expect(offBoundaryAnnualPolicy.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
 
         final malformedRequest = await client.postUrl(
           Uri.parse('http://127.0.0.1:${server.port}$path'),
@@ -27484,7 +27553,7 @@ void main() {
           token: token,
           body: {
             ...firstBody,
-            'configuration': {'carry_forward': false},
+            'configuration': policyConfiguration('16'),
           },
           headers: {'x-operation-id': firstOperation},
         );
@@ -27505,7 +27574,7 @@ void main() {
           body: {
             ...firstBody,
             'effective_from': '2041-01-01',
-            'configuration': {'carry_forward': false},
+            'configuration': policyConfiguration('20'),
           },
           headers: {'x-operation-id': operation(3)},
         );
@@ -27603,6 +27672,301 @@ void main() {
         expect(persisted.map((row) => row[0]), [1, 2]);
         expect(jsonDecode(persisted.first[1] as String), firstBody['configuration']);
       });
+
+      test(
+        'F28 balance GET fails closed without a unique policy and denies missing employee sensitivity',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final prefix = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f2810000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final employeePath = '/v1/companies/$company/employees';
+          final branchPath = '/v1/companies/$company/branches';
+          final balancePath = (String employee) =>
+              '/v1/companies/$company/employees/$employee/leave-balances?leave_type=annual&as_of=2039-12-31';
+
+          final branchCreated = await call(
+            'POST',
+            branchPath,
+            token: token,
+            body: {
+              'code': 'F28$prefix',
+              'name_ar': 'فرع رصيد اصطناعي',
+              'name_en': 'Synthetic balance branch',
+              'name_fr': 'Succursale de solde synthétique',
+            },
+            headers: {'x-operation-id': operation(1)},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branchId = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branchId);
+          final createdEmployee = await call(
+            'POST',
+            employeePath,
+            token: token,
+            body: {
+              'employee_no': 'F28$prefix',
+              'hire_date': '2039-01-01',
+              'branch_id': branchId,
+              'personal': {
+                'name_ar': 'موظف رصيد اصطناعي',
+                'name_en': 'Synthetic balance employee',
+              },
+            },
+            headers: {'x-operation-id': operation(2)},
+          );
+          expect(createdEmployee.status, 201, reason: '${createdEmployee.body}');
+          final employee = createdEmployee.body['employee']['id'] as String;
+          employeeIds.add(employee);
+
+          // The balance resolver derives eligibility from explicit F41 events;
+          // seed that history so the following 409 isolates the absence of an
+          // effective policy instead of an unresolved service state.
+          final serviceStarted = await call(
+            'POST',
+            '$employeePath/$employee/service-history/events',
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(3),
+            },
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2039-01-01',
+              'reason': 'Synthetic balance eligibility fixture',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f28-balance-$suffix',
+              },
+            },
+          );
+          expect(serviceStarted.status, 201, reason: '${serviceStarted.body}');
+          expect(serviceStarted.body['version'], 1);
+
+          Future<List<int>> protectedSideEffects() async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.employee_leave
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.employee_leave_history
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.payroll_run_line
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid)),
+                  (SELECT count(*)::int FROM hr.employee_service_history_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid))
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            );
+            return rows.single.toList().cast<int>();
+          }
+
+          final before = await protectedSideEffects();
+          expect(before, [0, 0, 0, 0, 1]);
+          final unresolved = await call(
+            'GET',
+            balancePath(employee),
+            token: token,
+          );
+          expect(unresolved.status, 409);
+          expect(unresolved.body, {'error': 'leave_balance_unresolved'});
+          for (final key in [
+            'balance',
+            'unit',
+            'ledger_version',
+            'policy_version',
+            'policy_effective_from',
+          ]) {
+            expect(unresolved.body, isNot(contains(key)));
+          }
+          expect(await protectedSideEffects(), before);
+
+          final otherCompany = (await owner.execute(
+            Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+          )).single.first as String;
+          final crossCompany = await call(
+            'GET',
+            '/v1/companies/$otherCompany/employees/$employee/leave-balances?leave_type=annual&as_of=2039-12-31',
+            token: token,
+          );
+          expect(crossCompany.status, 403);
+          expect(crossCompany.body, {'error': 'forbidden'});
+          expect(crossCompany.body, isNot(contains('balance')));
+          expect(await protectedSideEffects(), before);
+
+          Future<void> setCompanySensitive(bool granted) async {
+            if (granted) {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),'test_reader','employee.read_sensitive')
+                  ON CONFLICT DO NOTHING
+                '''),
+                parameters: {'company': company},
+              );
+            } else {
+              await owner.execute(
+                Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND role_code='test_reader'
+                    AND permission='employee.read_sensitive'
+                '''),
+                parameters: {'company': company},
+              );
+            }
+          }
+
+          await setCompanySensitive(false);
+          try {
+            final companyManagerWithoutSensitive = await call(
+              'GET',
+              balancePath(employee),
+              token: token,
+            );
+            expect(companyManagerWithoutSensitive.status, 403);
+            expect(companyManagerWithoutSensitive.body, {'error': 'forbidden'});
+            expect(
+              companyManagerWithoutSensitive.body,
+              isNot(contains('balance')),
+            );
+            expect(await protectedSideEffects(), before);
+          } finally {
+            await setCompanySensitive(true);
+          }
+
+          String? branchActor;
+          final branchActorName = 'f28_balance_scope_$suffix';
+          final role = 'f28_balance_scope_$suffix';
+          try {
+            final passwordHash = (await owner.execute(
+              Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': id},
+            )).single.first as String;
+            branchActor = (await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@password_hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': branchActorName,
+                'password_hash': passwordHash,
+              },
+            )).single.first as String;
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic F28 branch manager')
+                '''),
+                parameters: {'company': company, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.manage')
+                '''),
+                parameters: {'company': company, 'role': role},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': branchActor},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,
+                    role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchId,
+                  'actor': branchActor,
+                  'role': role,
+                  'creator': id,
+                },
+              );
+            });
+            final branchLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': branchActorName, 'password': secret},
+            );
+            expect(branchLogin.status, 201, reason: '${branchLogin.body}');
+            final branchToken = branchLogin.body['token'] as String;
+            final branchManagerWithoutSensitive = await call(
+              'GET',
+              balancePath(employee),
+              token: branchToken,
+            );
+            expect(branchManagerWithoutSensitive.status, 403);
+            expect(branchManagerWithoutSensitive.body, {'error': 'forbidden'});
+            expect(
+              branchManagerWithoutSensitive.body,
+              isNot(contains('balance')),
+            );
+            expect(await protectedSideEffects(), before);
+          } finally {
+            if (branchActor != null) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role_version',
+                  'user_branch_role',
+                  'user_company_role',
+                  'permission_grant',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named(
+                      'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                    ),
+                    parameters: {'actor': branchActor},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': role},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.company_role
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': role},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': branchActor},
+                );
+              });
+            }
+          }
+        },
+      );
 
       test('F26 company holiday applicability review is guarded by closed periods', () async {
         final login = await call(
