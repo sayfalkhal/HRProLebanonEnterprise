@@ -925,7 +925,9 @@ void main() {
     await tester.ensureVisible(holidayReviewButton);
     await tester.tap(holidayReviewButton);
     await tester.pumpAndSettle();
-    expect(find.text('Review holiday applicability'), findsOneWidget);
+    expect(find.text('Review applicability'), findsOneWidget);
+    expect(find.text('Company decision'), findsNothing);
+    expect(find.textContaining('specific to this company'), findsNothing);
     expect(
       find.textContaining('No legal premium is calculated'),
       findsOneWidget,
@@ -934,7 +936,7 @@ void main() {
       find.byKey(const ValueKey('attendance-holiday-applicability')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Applicable to this company').last);
+    await tester.tap(find.text('Applicable').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('attendance-holiday-review-reason')),
