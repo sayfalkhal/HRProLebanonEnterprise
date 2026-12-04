@@ -2248,6 +2248,58 @@ class HostClient {
         .toList();
   }
 
+  Future<Map<String, dynamic>> employeeContractEligibilityEvents(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    Map<String, dynamic> contract,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/contracts/${contract['id']}/eligibility-events',
+      token: token,
+    );
+    final rawEvents = body['events'];
+    final version = body['version'];
+    if (rawEvents is! List || version is! int || version < 0) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return {
+      'version': version,
+      'events': rawEvents
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+    };
+  }
+
+  Future<Map<String, dynamic>> addEmployeeContractEligibilityEvent(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    Map<String, dynamic> contract,
+    String operation,
+    int version, {
+    required String eligibility,
+    required String effectiveOn,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/contracts/${contract['id']}/eligibility-events',
+      token: token,
+      body: {'eligibility': eligibility, 'effective_on': effectiveOn},
+      headers: {'x-operation-id': operation, 'if-match': '$version'},
+    );
+    final event = body['event'];
+    final newVersion = body['version'];
+    if (event is! Map || newVersion is! int || newVersion < 1) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return {
+      'event': Map<String, dynamic>.from(event),
+      'version': newVersion,
+    };
+  }
+
   Future<Map<String, dynamic>> addEmployeeContractRevision(
     String token,
     String company,

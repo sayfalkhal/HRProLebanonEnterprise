@@ -10,6 +10,7 @@ import '../data/host_client.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'employee_documents.dart';
 import 'employee_contract_templates.dart';
+import 'employee_contract_eligibility.dart';
 
 String _contractText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -913,6 +914,22 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
     }
   }
 
+  Future<void> _showEligibilityHistory(
+    Map<String, dynamic> contract,
+  ) async {
+    final employee = _selected;
+    if (employee == null || !employee.canReadSensitive) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EmployeeContractEligibilityDialog(
+        company: widget.company,
+        employee: employee,
+        contract: contract,
+        canManage: employee.canManage,
+      ),
+    );
+  }
+
   Future<void> _changeStatus(
     Map<String, dynamic> contract,
     String status,
@@ -1303,6 +1320,8 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
                   onStatus: (status) => _changeStatus(contract, status),
                   onRevision: (type) => _addRevision(contract, type),
                   onHistory: () => _showRevisionHistory(contract),
+                  canReadEligibility: employee?.canReadSensitive == true,
+                  onEligibility: () => _showEligibilityHistory(contract),
                   onRenew: () => _renew(contract),
                   onAttachSignedFile: () => _attachSignedContractFile(contract),
                   onDownloadSignedFile: _downloadSignedContractFile,
@@ -1395,6 +1414,8 @@ class _ContractCard extends StatelessWidget {
     required this.onStatus,
     required this.onRevision,
     required this.onHistory,
+    required this.canReadEligibility,
+    required this.onEligibility,
     required this.onRenew,
     required this.onAttachSignedFile,
     required this.onDownloadSignedFile,
@@ -1409,6 +1430,8 @@ class _ContractCard extends StatelessWidget {
   final ValueChanged<String> onStatus;
   final ValueChanged<String> onRevision;
   final VoidCallback onHistory;
+  final bool canReadEligibility;
+  final VoidCallback onEligibility;
   final VoidCallback onRenew;
   final VoidCallback onAttachSignedFile;
   final ValueChanged<Map<String, dynamic>> onDownloadSignedFile;
@@ -1655,6 +1678,30 @@ class _ContractCard extends StatelessWidget {
                     icon: const Icon(Icons.download_outlined),
                   ),
                 ),
+            ],
+            if (canReadEligibility) ...[
+              const Divider(height: 22),
+              Text(
+                _contractText(
+                  context,
+                  'أحداث الأهلية منفصلة عن حالة العقد ونسخه.',
+                  'Eligibility events are separate from contract status and versions.',
+                  'Les événements d’éligibilité sont distincts du statut et des versions.',
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('contract-eligibility-history'),
+                onPressed: onEligibility,
+                icon: const Icon(Icons.fact_check_outlined),
+                label: Text(
+                  _contractText(
+                    context,
+                    'سجل الأهلية',
+                    'Eligibility history',
+                    'Historique d’éligibilité',
+                  ),
+                ),
+              ),
             ],
             const SizedBox(height: 8),
             Wrap(
