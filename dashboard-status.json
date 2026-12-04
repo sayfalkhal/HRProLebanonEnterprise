@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:58:29Z",
+  "updatedAt": "2026-12-04T09:59:35Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2695,11 +2695,11 @@
     },
     {
       "id": "B009-F41-SERVICE-HISTORY",
-      "status": "in_progress",
-      "name": "Inventory existing employment/termination/contract/salary history and define additive service timeline with source provenance; do not infer legal eligibility.",
+      "status": "done",
+      "name": "Static inventory complete: employee_history logs terminated/rehired event times but has no explicit effective service-date timeline; encrypted effective-dated compensation exists separately. No legal inference.",
       "worker": "M",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/213",
-      "updatedAt": "2026-12-04T09:58:29Z"
+      "updatedAt": "2026-12-04T09:59:35Z"
     },
     {
       "id": "B009-F41-LEGAL-SOURCE-GATE",
@@ -2708,6 +2708,14 @@
       "worker": "M/Owner",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
       "updatedAt": "2026-12-04T09:58:29Z"
+    },
+    {
+      "id": "B009-F41-SERVICE-TIMELINE",
+      "status": "queued",
+      "name": "Add service/termination/re-hire effective-date timeline with source provenance and auditable versions; retain existing history; no legal eligibility/calculation. Reserve migration 111 after current sequence.",
+      "worker": "W1 after F42",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
+      "updatedAt": "2026-12-04T09:59:35Z"
     }
   ],
   "blockers": [
