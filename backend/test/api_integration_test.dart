@@ -28198,6 +28198,33 @@ void main() {
             branchScopedSnapshot['employment_type_effective_from_at_close'],
             isNull,
           );
+          final employeeScopedHoliday =
+              (branchEmployeeHolidays.body['holidays'] as List).singleWhere(
+                    (row) => row['id'] == openHoliday,
+                  )
+                  as Map<String, dynamic>;
+          final employeeScopedHistory =
+              employeeScopedHoliday['applicability_rule_history'] as List;
+          expect(
+            employeeScopedHistory
+                .where((row) => row['kind'] == 'branch_rule')
+                .every((row) =>
+                    row['branch_id'] == branchId &&
+                    row['employee_id'] == null &&
+                    row['employment_type_id'] == null),
+            isTrue,
+          );
+          final directEmployeeHistory = employeeScopedHistory
+              .where((row) => row['kind'] == 'employee_rule')
+              .toList();
+          expect(directEmployeeHistory, hasLength(1));
+          expect(directEmployeeHistory.single['employee_id'], branchedEmployee);
+          expect(
+            employeeScopedHistory.where(
+              (row) => row['kind'] == 'employment_type_rule',
+            ),
+            isEmpty,
+          );
           final companySensitiveEmployeeHolidays = await call(
             'GET',
             '$attendance/holidays?employee_id=$branchedEmployee',

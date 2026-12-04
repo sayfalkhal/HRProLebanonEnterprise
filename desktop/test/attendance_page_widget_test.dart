@@ -1637,36 +1637,6 @@ void main() {
             'applicability': 'not_applicable',
             'reason': 'Synthetic visible branch reason',
           },
-          {
-            'kind': 'branch_rule',
-            'id': 'hidden-other-branch-rule-id',
-            'branch_id': 'unauthorized-branch-id',
-            'employee_id': null,
-            'employment_type_id': null,
-            'effective_from': '2032-08-05',
-            'applicability': 'applicable',
-            'reason': 'Synthetic unrelated branch reason',
-          },
-          {
-            'kind': 'employee_rule',
-            'id': 'hidden-employee-rule-id',
-            'branch_id': null,
-            'employee_id': 'unauthorized-employee-id',
-            'employment_type_id': null,
-            'effective_from': '2032-08-05',
-            'applicability': 'applicable',
-            'reason': 'Synthetic unrelated employee reason',
-          },
-          {
-            'kind': 'employment_type_rule',
-            'id': 'hidden-type-rule-id',
-            'branch_id': null,
-            'employee_id': null,
-            'employment_type_id': 'unauthorized-employment-type-id',
-            'effective_from': '2032-08-05',
-            'applicability': 'applicable',
-            'reason': 'Synthetic unrelated employment type reason',
-          },
         ],
       };
       final operationIds = <String>[];
@@ -1734,13 +1704,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Synthetic visible branch reason'), findsOneWidget);
       expect(
-        find.textContaining('Synthetic unrelated branch reason'),
-        findsNothing,
-      );
-      expect(find.textContaining('Synthetic unrelated employee reason'), findsNothing);
-      expect(
-        find.textContaining('Synthetic unrelated employment type reason'),
-        findsNothing,
+        holidayReads
+            .where((query) => query.containsKey('branch_id'))
+            .every((query) =>
+                query.length == 1 &&
+                query['branch_id'] == 'synthetic-rule-branch'),
+        isTrue,
       );
       await tester.tap(addRule);
       await tester.pumpAndSettle();
@@ -1803,36 +1772,6 @@ void main() {
           'effective_from': '2032-08-05',
           'applicability': 'not_applicable',
           'reason': 'Synthetic visible type reason',
-        },
-        {
-          'kind': 'branch_rule',
-          'id': 'hidden-type-branch-rule-id',
-          'branch_id': 'unauthorized-branch-id',
-          'employee_id': null,
-          'employment_type_id': null,
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated branch reason',
-        },
-        {
-          'kind': 'employee_rule',
-          'id': 'hidden-type-employee-rule-id',
-          'branch_id': null,
-          'employee_id': 'unauthorized-employee-id',
-          'employment_type_id': null,
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated employee reason',
-        },
-        {
-          'kind': 'employment_type_rule',
-          'id': 'hidden-other-type-rule-id',
-          'branch_id': null,
-          'employee_id': null,
-          'employment_type_id': 'unauthorized-employment-type-id',
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated employment type reason',
         },
       ],
     };
@@ -1898,16 +1837,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Synthetic visible type reason'), findsOneWidget);
     expect(
-      find.textContaining('Synthetic unrelated branch reason'),
-      findsNothing,
-    );
-    expect(
-      find.textContaining('Synthetic unrelated employee reason'),
-      findsNothing,
-    );
-    expect(
-      find.textContaining('Synthetic unrelated employment type reason'),
-      findsNothing,
+      holidayQueries
+          .where((query) => query.containsKey('employment_type_id'))
+          .every((query) =>
+              query.length == 1 &&
+              query['employment_type_id'] == type['id']),
+      isTrue,
     );
 
     final addRule = find.byKey(
@@ -1961,36 +1896,6 @@ void main() {
           'effective_from': '2032-08-05',
           'applicability': 'not_applicable',
           'reason': 'Synthetic visible employee reason',
-        },
-        {
-          'kind': 'employee_rule',
-          'id': 'hidden-other-employee-rule-id',
-          'branch_id': null,
-          'employee_id': deniedEmployeeId,
-          'employment_type_id': null,
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated employee reason',
-        },
-        {
-          'kind': 'branch_rule',
-          'id': 'hidden-employee-branch-rule-id',
-          'branch_id': 'unauthorized-branch-id',
-          'employee_id': null,
-          'employment_type_id': null,
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated branch reason',
-        },
-        {
-          'kind': 'employment_type_rule',
-          'id': 'hidden-employee-type-rule-id',
-          'branch_id': null,
-          'employee_id': null,
-          'employment_type_id': 'unauthorized-employment-type-id',
-          'effective_from': '2032-08-05',
-          'applicability': 'applicable',
-          'reason': 'Synthetic unrelated employment type reason',
         },
       ],
     };
@@ -2128,16 +2033,12 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('Synthetic unrelated employee reason'),
-      findsNothing,
-    );
-    expect(
-      find.textContaining('Synthetic unrelated branch reason'),
-      findsNothing,
-    );
-    expect(
-      find.textContaining('Synthetic unrelated employment type reason'),
-      findsNothing,
+      holidayQueries
+          .where((query) => query.containsKey('employee_id'))
+          .every((query) =>
+              query.length == 1 &&
+              query['employee_id'] == allowedEmployeeId),
+      isTrue,
     );
     expect(ruleWrites, 0);
     expect(tester.takeException(), isNull);
