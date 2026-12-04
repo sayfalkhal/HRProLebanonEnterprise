@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T07:18:12Z",
+  "updatedAt": "2026-12-04T07:50:37Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "العمل مستمر. W1 أنهى إصلاحات #322 عند 1850cfd، وW2 أكمل مراجعة cross-layer دون فجوة ملموسة. W3 حدّث #324 إلى 0055f66 بخمس حالات helper؛ حالات snapshot والواجهة لا تزال مطلوبة. 11/66 جاهزية كود، 0/66 قبول وظيفي؛ بوابة الاختبار مغلقة.",
-  "next": "W3 يستكمل تغطية snapshot وAPI-shaped widget/retry. M يراجع PR #324 ثم #321/#322 مجدداً عند اكتمال المصادر. لا تشغيل للاختبارات.",
+  "summary": "اعتمد المالك اتجاهات الحلول في #323 comment 7405143866. W1/W2/W3 بدأوا توزيع slices للتصميم والتنفيذ ضمن الحدود المعتمدة. تفاصيل القيم القانونية/سياسات الشركة تظل غير مفترضة. F26 revisions مستمرة. جاهزية الكود 11/66، قبول وظيفي 0/66، test gate locked.",
+  "next": "W1 ينشر عقد Backend/DB لأول slice؛ W2 يحدد Desktop/T01 slice مستقلة أو ينتظر عقد API؛ W3 يكمل #324 ويجهز تغطية source فقط. M يتابع الحالات والقرارات التفصيلية ويحدث اللوحة.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة PR #324 عند 0055f66 وتنسيق اكتمال التغطية؛ لا اختبارات.",
-      "updatedAt": "2026-12-04T05:56:36Z"
+      "task": "تطبيق اعتماد المالك #323@7405143866، تقسيم slices وتحديد تفاصيل السياسات المتبقية ومراجعة تسليمات العمال.",
+      "updatedAt": "2026-12-04T07:50:37Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "idle",
-      "task": "سلّم #322 عند 1850cfd، دون checks؛ ينتظر نتيجة المراجعة المصدرية.",
-      "updatedAt": "2026-12-04T05:56:36Z"
+      "status": "active",
+      "task": "اختيار Backend/DB slice معتمدة، طرح العقد على issue وتحديد قواعد المالك غير المحسومة.",
+      "updatedAt": "2026-12-04T07:50:37Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "idle",
-      "task": "أكمل مراجعة cross-layer لـ#322 و#321 دون فجوة ملموسة؛ لم يشغل اختبارات.",
-      "updatedAt": "2026-12-04T05:56:36Z"
+      "status": "active",
+      "task": "تحديد Desktop أو T01 slice مستقلة وفق #323/#290، وتنسيق عقود API عند الحاجة.",
+      "updatedAt": "2026-12-04T07:50:37Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324@0055f66: خمس حالات helper مكتوبة؛ أضف snapshot وwidget API/retry coverage. NOT RUN.",
-      "updatedAt": "2026-12-04T05:56:36Z"
+      "task": "استكمال #324 على المصدر وتهيئة تغطية مصدرية لأي عقد جاهز؛ NOT RUN.",
+      "updatedAt": "2026-12-04T07:50:37Z"
     }
   ],
   "items": [
@@ -2500,6 +2500,14 @@
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
       "updatedAt": "2026-12-04T05:56:36Z"
+    },
+    {
+      "id": "B009-323-APPROVED-SOLUTIONS",
+      "status": "in_progress",
+      "name": "تطبيق اتجاهات الحلول المعتمدة من المالك عبر slices مستقلة مع إبقاء القيم القانونية معلقة",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323",
+      "updatedAt": "2026-12-04T07:50:37Z"
     }
   ],
   "blockers": [
@@ -2532,6 +2540,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T07:50:37Z",
+      "message": "اعتمد المالك الحلول المقترحة وسجل M حدودها على #323 comment 7405143866. وزّع M مهام slices على W1/W2/W3. التقدم الرسمي لا يتغير قبل تسليم code/tests المكتوبة؛ لا اختبار أو build/analyze/format/codegen أو setup."
+    },
     {
       "at": "2026-12-04T07:18:12Z",
       "message": "صُحح وصف T01 في قائمة العوائق: القرار #290 حسم حدود passwordless وrecovery code؛ المتبقي تصميم استعادة host غير تدميري وفجوة توافق الحسابات passwordless، وليس انتظار قرار المالك."
