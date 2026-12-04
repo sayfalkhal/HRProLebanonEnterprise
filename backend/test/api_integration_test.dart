@@ -28743,14 +28743,39 @@ void main() {
             },
             'reason': '$reasonText-$suffix',
           };
-          final prepared = await call(
-            'POST',
-            openingPath,
-            token: token,
-            headers: {'x-operation-id': operation(3)},
-            body: openingBody,
+          final preparationRace = await Future.wait([
+            call(
+              'POST',
+              openingPath,
+              token: token,
+              headers: {'x-operation-id': operation(3)},
+              body: openingBody,
+            ),
+            call(
+              'POST',
+              openingPath,
+              token: token,
+              headers: {'x-operation-id': operation(18)},
+              body: openingBody,
+            ),
+          ]);
+          expect(preparationRace.map((reply) => reply.status).toSet(), {
+            201,
+            409,
+          });
+          final successfulPreparationIndex = preparationRace.indexWhere(
+            (reply) => reply.status == 201,
           );
+          final preparedOperation = operation(
+            successfulPreparationIndex == 0 ? 3 : 18,
+          );
+          final losingPreparationOperation = operation(
+            successfulPreparationIndex == 0 ? 18 : 3,
+          );
+          final prepared = preparationRace[successfulPreparationIndex];
+          final losingPreparation = preparationRace[1 - successfulPreparationIndex];
           expect(prepared.status, 201, reason: '${prepared.body}');
+          expect(losingPreparation.body, {'error': 'employee_conflict'});
           final request = prepared.body['request'] as Map<String, dynamic>;
           final requestId = request['id'] as String;
           expect(request['status'], 'pending');
@@ -28985,7 +29010,7 @@ void main() {
             parameters: {
               'company': company,
               'actor': id,
-              'operation': operation(3),
+              'operation': preparedOperation,
             },
           );
           expect(preparedReceipt, hasLength(1));
@@ -29004,6 +29029,20 @@ void main() {
           expect(preparedAudit, hasLength(1));
           expect(preparedAudit.single[0], isNot(contains(reasonText)));
           expect(preparedAudit.single[0], isNot(contains(sourceReference)));
+          final losingPreparationReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': losingPreparationOperation,
+            },
+          );
+          expect(losingPreparationReceipt.single[0], 0);
           expect(await openingLedgerCount('annual'), 0);
 
           final requesterSelfReview = await call(

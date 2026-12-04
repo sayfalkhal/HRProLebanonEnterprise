@@ -126,6 +126,10 @@ rows before employee/company fixtures.
   denial, rejected request without a ledger row, single opening per leave type,
   same-operation replay, changed-input conflict, and source/reason encryption
   at rest with no leakage into receipts or audit details.
+- Two independent `x-operation-id` preparations are submitted concurrently
+  for the same synthetic employee and leave type; the source assertions require
+  one 201 pending request, one generic 409, one request row, and no receipt for
+  the losing transaction.
 - A scoped ledger privilege failure is induced by revoking only the synthetic
   test runtime role's SELECT on the ledger; the balance GET must map SQLSTATE
   42501 to generic 403 without leaking the database error. The grant is
@@ -148,8 +152,8 @@ rows before employee/company fixtures.
   have been executed.
 - Exact proration/rounding and scheduled-holiday accrual calculations,
   selector precedence/tie (other than contract reject), expiry/reset/cap
-  accrual combinations, and concurrent duplicate-request assertions remain to
-  be added against the resolved W1/#342 behavior.
+  accrual combinations, and concurrent accrual/replay assertions remain to be
+  added against the resolved W1/#342 behavior.
 
 **Execution status:** all source tests above are **NOT RUN**.
 
