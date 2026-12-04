@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:06:38Z",
+  "updatedAt": "2026-12-04T09:08:05Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "كل العمال نشطون. W2 أنهى static review #328@70a52a0 بلا عيب، وانتقل لمراجعة widget test sources في #324 بالتوازي مع W3. W1 يكتب backend #329/M105؛ W3 يضيف API/widget cases لـemployment_type في #324؛ F28 ينتظر integration بعد التبعيات. No tests/checks.",
+  "summary": "جميع العمال نشطون. #328 UI reviewed at 70a52a0, no defects. مراجعة W2 لـ#324 وجدت فجوات widget محددة: branch_id query assertion، privacy مع history غير فارغ، generic 409، invalid scoped reason/date لا يرسل، permission/empty/loading/error وAR/FR/RTL. كلفت W3 بإغلاقها مع type UUID tests. W1 يبني #329. Tests NOT RUN.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -62,16 +62,16 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "مراجعة مستقلة لـdesktop widget test sources في #324 الحالية وتحديثات W3: privacy/context/payload/validation/loading/errors/RTL; no edits/checks.",
-      "updatedAt": "2026-12-04T09:06:38Z"
+      "task": "Independent source review of #324 widget suite: enumerated missing acceptance; recheck W3 updates when pushed. No edits/checks.",
+      "updatedAt": "2026-12-04T09:08:05Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Extend #324 tests for employment-type API/widget contract, plus pending selection/unavailable catalog states from #328; NOT RUN.",
-      "updatedAt": "2026-12-04T09:02:37Z"
+      "task": "Add all #320 widget gaps from W2 review plus employment-type API/widget tests to #324; source-only, NOT RUN.",
+      "updatedAt": "2026-12-04T09:08:05Z"
     }
   ],
   "items": [
@@ -2488,18 +2488,18 @@
     {
       "id": "B009-F26-W2-REVIEW-FIX",
       "status": "in_progress",
-      "name": "W2 delivered #321@03f851f + #328@70a52a0, then assigned independent #324 widget-test source review.",
+      "name": "W2 static review of #324 widget sources found missing branch query/history privacy/409/form/localization/error coverage; recheck after W3 patch.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-04T09:06:38Z"
+      "updatedAt": "2026-12-04T09:08:05Z"
     },
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@7ca9798: W1 found one resolver expectation mismatch; W3 fixed/pushed. W3 now adds employment-type API/widget source coverage; W1 re-review after.",
+      "name": "#324@7ca9798: add branch_id query assertion, scoped-history privacy, generic 409, invalid form no request, permission/empty/loading/error, AR/FR/RTL, plus employment-type cases.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:56:56Z"
+      "updatedAt": "2026-12-04T09:08:05Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2592,10 +2592,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "W3 extends #324 API/widget sources for type contract and UX states (empty target, unavailable catalog); NOT RUN.",
+      "name": "W3 extends #324 for employment_type ID/as-of/permissions/snapshot and all outstanding #320 widget gaps; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T09:02:37Z"
+      "updatedAt": "2026-12-04T09:08:05Z"
     }
   ],
   "blockers": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:08:05Z",
+      "message": "W2 reviewed current #324 widget sources and identified concrete gaps: branch GET query not asserted, history fixtures empty (no privacy proof), scoped 409/form validation not covered, permission/empty/loading/error and AR/FR/RTL rule states missing. W3 assigned these plus employment-type source cases. All remain NOT RUN."
+    },
     {
       "at": "2026-12-04T09:06:38Z",
       "message": "W2 completed static review of #328@70a52a0 with no further defect. Assigned W2 an independent review of #324 widget test sources, while W3 extends API/widget coverage and W1 implements backend #329. All three remain active."
@@ -2784,10 +2788,6 @@
     {
       "at": "2026-12-02T21:20:31Z",
       "message": "PR #43 أضاف grants واختبارات slice 1 ثم دُمج في batch/B008 عند e33ac2e؛ اختبارات NOT RUN. W1 يكتب 092 لحدود إيصالات idempotency وdirectory/employee core، W2 يحدّث directory/profile/transfer، وW3 يبدأ اختبارات slice 2 في ملف الاختبار المملوك له."
-    },
-    {
-      "at": "2026-12-02T21:15:26Z",
-      "message": "نشر W1 عقد slice 2 للـemployee/branch/org في #35، وأضيف per-row can_read_sensitive مع بقاء القدرات العامة company-only. بدأ W2 ربط directory/profile/transfer. W3 فتح PR #43 للـruntime grants واختبارات F07؛ M طلب تعديل حالة revoke للعضو المعطّل بما يطابق العقد. الاختبارات NOT RUN."
     }
   ]
 }
