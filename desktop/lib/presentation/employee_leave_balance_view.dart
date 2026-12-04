@@ -267,8 +267,13 @@ final class _EmployeeLeaveBalanceViewState
       lastDate: DateTime(9999, 12, 31),
     );
     if (selected == null || !mounted) return;
+    final selectedDate = DateTime(selected.year, selected.month, selected.day);
+    if (_accrualThroughDate != null &&
+        _date(_accrualThroughDate!) == _date(selectedDate)) {
+      return;
+    }
     setState(() {
-      _accrualThroughDate = DateTime(selected.year, selected.month, selected.day);
+      _accrualThroughDate = selectedDate;
       _accrualError = null;
       _accrualResponse = null;
       _accrualResponseLeaveType = null;
@@ -595,6 +600,7 @@ final class _EmployeeLeaveBalanceViewState
           onChanged: _loading || _accruing
               ? null
               : (value) => setState(() {
+                  if (value == _leaveType) return;
                   _leaveType = value;
                   _balance = null;
                   _error = null;
@@ -689,6 +695,21 @@ final class _EmployeeLeaveBalanceViewState
                           : '${_leaveBalanceText(_locale, 'الاستحقاق حتى', 'Accrue through', 'Acquis jusqu’au')} ${_date(_accrualThroughDate!)}',
                     ),
                   ),
+                  if (_leaveType != null &&
+                      _accrualThroughDate != null &&
+                      !_hasAccrualVersion)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _leaveBalanceText(
+                          _locale,
+                          'حمّل رصيداً محسوباً لنوع الإجازة نفسه للحصول على نسخة دفتر الحركات. إذا كان أحدث تاريخ غير محسوم، اختر تاريخاً سابقاً قابلاً للحسم وحمّله. لن تُستخدم نسخة افتراضية.',
+                          'Load a resolved balance for this same leave type to obtain the ledger version. If the latest as-of date is unresolved, choose and load an earlier resolved date. No default version is used.',
+                          'Chargez un solde résolu pour ce même type de congé afin d’obtenir la version du registre. Si la date la plus récente n’est pas résolue, choisissez et chargez une date antérieure résolue. Aucune version par défaut ne sera utilisée.',
+                        ),
+                        key: const ValueKey('employee-leave-balance-accrual-version-help'),
+                      ),
+                    ),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: FilledButton.icon(
