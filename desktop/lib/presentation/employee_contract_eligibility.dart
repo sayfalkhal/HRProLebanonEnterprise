@@ -162,6 +162,14 @@ class _EmployeeContractEligibilityDialogState
         'L’historique a changé et a été rechargé. Vérifiez-le avant de réessayer.',
       );
     }
+    if (write) {
+      return _eligibilityText(
+        context,
+        'تعذّر تسجيل حدث الأهلية. راجع السجل ثم أعد المحاولة بالقيم نفسها.',
+        'Could not record the eligibility event. Review the history, then retry with the same values.',
+        'Impossible d’enregistrer l’événement. Vérifiez l’historique, puis réessayez avec les mêmes valeurs.',
+      );
+    }
     return _eligibilityText(
       context,
       'تعذّر تحميل سجل الأهلية. يمكنك إعادة المحاولة.',
