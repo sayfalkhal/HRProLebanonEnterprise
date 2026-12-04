@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:17:31Z",
+  "updatedAt": "2026-12-04T10:18:25Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2479,11 +2479,11 @@
     },
     {
       "id": "B009-F26-W1-REVIEW-FIX",
-      "status": "in_progress",
-      "name": "New static finding: migration103 marker and child triggers compare nullable snapshot_version using <> 1; NULL legacy-close version bypasses IF. W1 to change both to IS DISTINCT FROM 1 (generic P0409). #329 grants at 3071d8d reviewed next; no merge until source fix.",
+      "status": "code_ready",
+      "name": "#322@989bb6c fixes both nullable legacy snapshot-version guards with IS DISTINCT FROM 1/P0409. Earlier helper/fallback and branch metadata fixes remain. No tests run; #322 still held for W3 source regression/review.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:18:25Z"
     },
     {
       "id": "B009-F26-W2-REVIEW-FIX",
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@03db0a6 sources cover API shape/retry and fallback/snapshot; add non-vacuous unrelated history exclusions, unauthorized target negatives, and legacy-close NULL snapshot marker rejection. Tests NOT RUN.",
+      "name": "#324@03db0a6 source gaps identified: non-vacuous scoped-history privacy, unauthorized target negatives, and legacy-close NULL-version marker rejection. W3 is adding these; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:18:25Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2544,10 +2544,10 @@
     {
       "id": "B009-F26-DB-STATIC-REVIEW",
       "status": "blocked",
-      "name": "Do not integrate #322 while migration103 trigger allows NULL snapshot_version to bypass legacy-close marker guard. W1 fixes both nullable checks; W3 writes source regression.",
+      "name": "#322 guard source fix is at 989bb6c, but integration remains on hold pending #324 legacy-close source regression and independent static review.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:18:25Z"
     },
     {
       "id": "B009-F29-UI-INVENTORY",
@@ -2576,10 +2576,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-BACKEND",
       "status": "in_progress",
-      "name": "#329@3071d8d includes F26 hr_dev_api grants, stable UUID/as-of resolver, generic branch/type conflict. Await #322 NULL-guard fix and migration104 integration before rebase/merge.",
+      "name": "#329@3071d8d has F26 least-privilege hr_dev_api grants. Stack/rebase follows #322 current head and #325 migration104 only after #322 migration103 lands.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T10:17:31Z"
+      "updatedAt": "2026-12-04T10:18:25Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
@@ -2747,7 +2747,7 @@
     "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed.",
     "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220.",
     "F41: owner approved staged system work in #216. Service/termination history, source snapshots, policy-versioned preview scaffolding and an immutable settlement ledger can proceed; actual legal eligibility/formula/wage basis/offset/rounding and settlement payment activation remain blocked pending applicable official sources, qualified independent review and owner approval. Loan proof #300 and post-payment correction #212 remain separate dependencies.",
-    "F26 migration103 permits an F26 snapshot-set marker on a legacy closed event with NULL f26_holiday_snapshot_version: both trigger guards use `<> 1`, whose NULL result is not rejected by PL/pgSQL IF. W1 is changing both to `IS DISTINCT FROM 1`; W3 is adding a source regression. No #322/#321 integration until resolved."
+    "F26 migration103 nullable snapshot-version guard fix is published in #322@989bb6c (IS DISTINCT FROM 1, generic P0409); #322 remains on integration HOLD until #324 adds a legacy-close marker rejection/no-mutation source regression and W3 completes independent review."
   ],
   "events": [
     {
@@ -3055,6 +3055,11 @@
       "date": "2026-12-04T10:17:31Z",
       "title": "New migration103 NULL guard blocker found",
       "body": "W3 full static review found that legacy attendance close events have NULL f26_holiday_snapshot_version; migration103 guards using `<> 1` do not reject NULL. W1 assigned to change both marker/child guards to `IS DISTINCT FROM 1`; W3 assigned source regression. This supersedes earlier narrow re-review clearance for integration; hold #322 until fixed. W2 found no #321 production defect and identified two additional test fixture gaps for W3. No tests/setup run; one prior accidental git diff --check remains disclosed. All 66 scope items retained."
+    },
+    {
+      "date": "2026-12-04T10:18:25Z",
+      "title": "Migration103 NULL-safe guards published",
+      "body": "W1 pushed #322@989bb6c; both marker and child snapshot trigger guards now reject NULL legacy-close versions with IS DISTINCT FROM 1 and generic P0409. #322 still held pending W3 #324 source regression and independent review. Tests NOT RUN; all 66 scope items retained."
     }
   ]
 }
