@@ -157,6 +157,7 @@ void main() {
             await tx.execute('SAVEPOINT f28_ledger_test_cleanup');
             await tx.execute('SET CONSTRAINTS ALL DEFERRED');
             for (final statement in [
+              'ALTER TABLE hr.employee_contract_eligibility_event DISABLE TRIGGER employee_contract_eligibility_event_immutable',
               'ALTER TABLE hr.employee_leave_balance_ledger DISABLE TRIGGER employee_leave_balance_ledger_immutable',
               'ALTER TABLE hr.employee_leave_balance_lot DISABLE TRIGGER employee_leave_balance_lot_immutable',
               'ALTER TABLE hr.employee_leave_balance_lot_allocation DISABLE TRIGGER employee_leave_balance_lot_allocation_immutable',
@@ -222,6 +223,9 @@ void main() {
               await tx.execute('ROLLBACK TO SAVEPOINT f28_ledger_test_cleanup');
               rethrow;
             } finally {
+              await tx.execute(
+                'ALTER TABLE hr.employee_contract_eligibility_event ENABLE TRIGGER employee_contract_eligibility_event_immutable',
+              );
               await tx.execute(
                 'ALTER TABLE hr.employee_leave_balance_ledger ENABLE TRIGGER employee_leave_balance_ledger_immutable',
               );
@@ -314,6 +318,7 @@ void main() {
                 'employee_service_history_event',
                 'employee_history',
                 'employee_contract_revision',
+                'employee_contract_eligibility_event',
                 'employee_contract_approval_event',
                 'employee_contract_history',
                 'employee_contract',
@@ -28657,6 +28662,471 @@ void main() {
             parameters: {'company': company, 'employee': employee},
           );
           expect(protectedSideEffects.single.toList(), [0, 0, 0, 1]);
+        },
+      );
+
+      test(
+        'F28 contract eligibility events are explicitly dated, scoped, and fail closed when missing',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          String operation(int index) =>
+              'f3450000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final employeesPath = '/v1/companies/$company/employees';
+          final prefix = suffix.substring(0, 8).toUpperCase();
+          Future<List<List<dynamic>>> holidayRuleSnapshot() async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT id::text,holiday_id::text,branch_id::text,employee_id::text,
+                  employment_type_id::text,effective_from::text,applicability
+                FROM hr.attendance_holiday_applicability_rule
+                WHERE company_id=CAST(@company AS uuid)
+                ORDER BY id
+              '''),
+              parameters: {'company': company},
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          final holidayRulesBefore = await holidayRuleSnapshot();
+          final companyB = (await owner.execute(
+            Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+          )).single.first as String;
+
+          Future<String> createEmployee(String employeeNo, int op) async {
+            final created = await call(
+              'POST',
+              employeesPath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2040-01-01',
+                'personal': {
+                  'name_ar': 'موظف أهلية عقد اصطناعي',
+                  'name_en': 'Synthetic contract eligibility employee',
+                },
+              },
+              headers: {'x-operation-id': operation(op)},
+            );
+            expect(created.status, 201, reason: '${created.body}');
+            final employee = created.body['employee']['id'] as String;
+            employeeIds.add(employee);
+            return employee;
+          }
+
+          final employee = await createEmployee('F345A$prefix', 1);
+          final otherEmployee = await createEmployee('F345B$prefix', 2);
+          const contractDetails = {
+            'position_title': 'Synthetic contract eligibility role',
+            'work_location': 'Synthetic test office',
+            'salary_amount': '1000.00',
+            'salary_currency': 'USD',
+            'pay_frequency': 'monthly',
+            'allowances': <Map<String, String>>[],
+            'work_hours_per_week': 40,
+            'annual_leave_days': 15,
+            'work_schedule': 'Synthetic schedule',
+            'terms': 'Synthetic contract eligibility terms',
+            'additional_clauses': '',
+            'signed': false,
+          };
+          final createdContract = await call(
+            'POST',
+            '$employeesPath/$employee/contracts',
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(3),
+            },
+            body: {
+              'contract_type': 'fixed_term',
+              'starts_on': '2040-01-01',
+              'ends_on': '2041-12-31',
+              'details': contractDetails,
+            },
+          );
+          expect(createdContract.status, 201, reason: '${createdContract.body}');
+          final contract = createdContract.body['contract']['id'] as String;
+          final eligibilityPath =
+              '$employeesPath/$employee/contracts/$contract/eligibility-events';
+          final approverLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': approverUser, 'password': secret},
+          );
+          expect(approverLogin.status, 201);
+          final approverToken = approverLogin.body['token'] as String;
+          final contractApprovalPath =
+              '$employeesPath/$employee/contracts/$contract/approvals';
+          final submittedContract = await call(
+            'POST',
+            contractApprovalPath,
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(16),
+            },
+            body: {'decision': 'submit'},
+          );
+          expect(submittedContract.status, 201,
+              reason: '${submittedContract.body}');
+          final approvedContract = await call(
+            'POST',
+            contractApprovalPath,
+            token: approverToken,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(17),
+            },
+            body: {'decision': 'approve'},
+          );
+          expect(approvedContract.status, 200,
+              reason: '${approvedContract.body}');
+          final signedContract = await call(
+            'PATCH',
+            '$employeesPath/$employee/contracts/$contract/status',
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(18),
+            },
+            body: {'status': 'signed'},
+          );
+          expect(signedContract.status, 200, reason: '${signedContract.body}');
+
+          final serviceStart = await call(
+            'POST',
+            '$employeesPath/$employee/service-history/events',
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(4),
+            },
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2040-01-01',
+              'reason': 'Synthetic service history for contract selector',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f345-service-$suffix',
+              },
+            },
+          );
+          expect(serviceStart.status, 201, reason: '${serviceStart.body}');
+
+          final policyConfiguration = {
+            'schema_version': 1,
+            'rules': [
+              {
+                'rule_id': 'f3450000-0000-4000-8000-000000000001',
+                'priority': 10,
+                'selector': {'kind': 'contract', 'id': contract},
+                'amount_per_period': '12',
+                'unit': 'days',
+                'eligible_service_states': ['in_service'],
+                'cadence': {'kind': 'annual'},
+                'basis': 'calendar_day',
+                'proration': 'none',
+                'rounding': {'mode': 'down', 'scale': 0},
+                'carryover': {'mode': 'all'},
+                'expiry': {'mode': 'none'},
+                'balance_cap': {'mode': 'unlimited'},
+                'negative_balance': {'mode': 'forbidden'},
+              },
+            ],
+          };
+          final policy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(5)},
+            body: {
+              'leave_type': 'annual',
+              'effective_from': '2040-01-01',
+              'configuration': policyConfiguration,
+            },
+          );
+          expect(policy.status, 201, reason: '${policy.body}');
+          final balancePath =
+              '$employeesPath/$employee/leave-balances?leave_type=annual&as_of=2040-12-31';
+          final accrualPath = '$employeesPath/$employee/leave-balances/accruals';
+          final accrualBody = {
+            'leave_type': 'annual',
+            'through_date': '2040-12-31',
+          };
+          Future<List<dynamic>> protectedRows() async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.employee_contract_eligibility_event
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND contract_id=CAST(@contract AS uuid)),
+                  (SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                   WHERE company_id=CAST(@company AS uuid)
+                     AND employee_id=CAST(@employee AS uuid) AND leave_type='annual')
+              '''),
+              parameters: {
+                'company': company,
+                'employee': employee,
+                'contract': contract,
+              },
+            );
+            return rows.single.toList();
+          }
+
+          Future<int> receiptCount(int op) async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': id!,
+                  'operation': operation(op),
+                },
+              )).single.first as int;
+
+          final emptyHistory = await call(
+            'GET',
+            eligibilityPath,
+            token: token,
+          );
+          expect(emptyHistory.status, 200, reason: '${emptyHistory.body}');
+          expect(emptyHistory.body['events'], isEmpty);
+          expect(emptyHistory.body['version'], 0);
+          final foreignCompanyHistory = await call(
+            'GET',
+            '/v1/companies/$companyB/employees/$employee/contracts/$contract/eligibility-events',
+            token: token,
+          );
+          expect(foreignCompanyHistory.status, 403);
+          expect(foreignCompanyHistory.body, {'error': 'forbidden'});
+          final noExplicitEligibility = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(14),
+            },
+            body: accrualBody,
+          );
+          expect(noExplicitEligibility.status, 409);
+          expect(noExplicitEligibility.body, {
+            'error': 'leave_balance_unresolved',
+          });
+          expect(await protectedRows(), [0, 0]);
+          expect(await receiptCount(14), 0);
+
+          final startBody = {
+            'eligibility': 'eligible',
+            'effective_on': '2040-01-01',
+          };
+          final startHeaders = {
+            'If-Match': '0',
+            'x-operation-id': operation(6),
+          };
+          final eligibleAtStart = await call(
+            'POST',
+            eligibilityPath,
+            token: token,
+            headers: startHeaders,
+            body: startBody,
+          );
+          expect(eligibleAtStart.status, 201, reason: '${eligibleAtStart.body}');
+          expect(eligibleAtStart.body['version'], 1);
+          expect(eligibleAtStart.body['event']['eligibility'], 'eligible');
+          expect(eligibleAtStart.body['event']['effective_on'], '2040-01-01');
+          final replay = await call(
+            'POST',
+            eligibilityPath,
+            token: token,
+            headers: startHeaders,
+            body: startBody,
+          );
+          expect(replay.status, 201, reason: '${replay.body}');
+          expect(replay.body, eligibleAtStart.body);
+          final accrualWithExplicitEligibility = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(15),
+            },
+            body: accrualBody,
+          );
+          expect(accrualWithExplicitEligibility.status, 200,
+              reason: '${accrualWithExplicitEligibility.body}');
+          expect(accrualWithExplicitEligibility.body['ledger_version'], 1);
+          final balanceBeforeFutureEvent = await call(
+            'GET',
+            balancePath,
+            token: token,
+          );
+          expect(balanceBeforeFutureEvent.status, 200,
+              reason: '${balanceBeforeFutureEvent.body}');
+
+          final eligibleAtEnd = await call(
+            'POST',
+            eligibilityPath,
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(7),
+            },
+            body: {
+              'eligibility': 'ineligible',
+              'effective_on': '2041-12-31',
+            },
+          );
+          expect(eligibleAtEnd.status, 201, reason: '${eligibleAtEnd.body}');
+          expect(eligibleAtEnd.body['version'], 2);
+          expect(eligibleAtEnd.body['event']['effective_on'], '2041-12-31');
+          final historicalBalance = await call(
+            'GET',
+            balancePath,
+            token: token,
+          );
+          expect(historicalBalance.status, 200,
+              reason: '${historicalBalance.body}');
+          expect(historicalBalance.body['balance'],
+              balanceBeforeFutureEvent.body['balance']);
+          expect(historicalBalance.body['ledger_version'],
+              balanceBeforeFutureEvent.body['ledger_version']);
+
+          Future<void> expectConflictWithoutWrite({
+            required int op,
+            required String version,
+            required String effectiveOn,
+          }) async {
+            final before = await protectedRows();
+            final rejected = await call(
+              'POST',
+              eligibilityPath,
+              token: token,
+              headers: {
+                'If-Match': version,
+                'x-operation-id': operation(op),
+              },
+              body: {
+                'eligibility': 'eligible',
+                'effective_on': effectiveOn,
+              },
+            );
+            expect(rejected.status, 409, reason: '${rejected.body}');
+            expect(rejected.body, {'error': 'employee_conflict'});
+            expect(await protectedRows(), before);
+            expect(await receiptCount(op), 0);
+          }
+
+          await expectConflictWithoutWrite(
+            op: 8,
+            version: '2',
+            effectiveOn: '2041-12-31',
+          );
+          await expectConflictWithoutWrite(
+            op: 9,
+            version: '0',
+            effectiveOn: '2041-06-01',
+          );
+          await expectConflictWithoutWrite(
+            op: 12,
+            version: '2',
+            effectiveOn: '2041-01-01',
+          );
+          final outsideInterval = await call(
+            'POST',
+            eligibilityPath,
+            token: token,
+            headers: {
+              'If-Match': '2',
+              'x-operation-id': operation(10),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2039-12-31',
+            },
+          );
+          expect(outsideInterval.status, 400);
+          expect(outsideInterval.body, {'error': 'invalid_contract_eligibility'});
+          expect(await protectedRows(), [2, 1]);
+          expect(await receiptCount(10), 0);
+          final afterInterval = await call(
+            'POST',
+            eligibilityPath,
+            token: token,
+            headers: {
+              'If-Match': '2',
+              'x-operation-id': operation(11),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2042-01-01',
+            },
+          );
+          expect(afterInterval.status, 400);
+          expect(afterInterval.body, {'error': 'invalid_contract_eligibility'});
+          expect(await protectedRows(), [2, 1]);
+          expect(await receiptCount(11), 0);
+          final wrongEmployeeContract = await call(
+            'GET',
+            '$employeesPath/$otherEmployee/contracts/$contract/eligibility-events',
+            token: token,
+          );
+          expect(wrongEmployeeContract.status, 409);
+          expect(wrongEmployeeContract.body, {'error': 'employee_conflict'});
+          final wrongEmployeeMutation = await call(
+            'POST',
+            '$employeesPath/$otherEmployee/contracts/$contract/eligibility-events',
+            token: token,
+            headers: {
+              'If-Match': '2',
+              'x-operation-id': operation(13),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2041-11-30',
+            },
+          );
+          expect(wrongEmployeeMutation.status, 409);
+          expect(wrongEmployeeMutation.body, {'error': 'employee_conflict'});
+          expect(await protectedRows(), [2, 1]);
+          expect(await receiptCount(13), 0);
+          final finalHistory = await call(
+            'GET',
+            eligibilityPath,
+            token: token,
+          );
+          expect(finalHistory.status, 200);
+          expect(finalHistory.body['version'], 2);
+          final eventDates = (finalHistory.body['events'] as List)
+              .map((event) => event['effective_on'])
+              .toList();
+          expect(eventDates, ['2040-01-01', '2041-12-31']);
+          expect(
+            (finalHistory.body['events'] as List)
+                .map((event) => event['eligibility'])
+                .toList(),
+            ['eligible', 'ineligible'],
+          );
+          expect(await holidayRuleSnapshot(), holidayRulesBefore);
+          final appendOnlyGrants = await owner.execute('''
+            SELECT has_table_privilege('hr_dev_api',
+                     'hr.employee_contract_eligibility_event','UPDATE'),
+                   has_table_privilege('hr_dev_api',
+                     'hr.employee_contract_eligibility_event','DELETE')
+          ''');
+          expect(appendOnlyGrants.single.toList(), [false, false]);
         },
       );
 

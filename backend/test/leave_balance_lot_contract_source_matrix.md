@@ -3,7 +3,8 @@
 **Scope:** approved owner decisions #342 comment 7421765628 and #345 comment
 7421766500, applied to the F28 v1 contract in #338. The lot section reflects
 W1's draft migration113 schema/API; the #345 event schema and API contract are
-published in comment 7423833560, while that implementation remains pending.
+published in comment 7423833560, with implementation in the unmerged W1 branch
+`task/B010-W1-F28-contract-eligibility`.
 Fixtures must be synthetic. Tests are **NOT RUN**; this is not functional
 acceptance.
 
@@ -101,14 +102,28 @@ schema; this matrix introduces no additional route, key, or response shape.
 | Missing or ambiguous as-of eligibility | Missing events, an invalid date interval, or ambiguous history leaves the contract selector unresolved and the accrual operation writes no ledger, audit, or operation receipt. | Use the existing F28 fail-closed response; do not expose event existence across scope. |
 | No precedence invention | Contract eligibility resolves only whether the specifically selected contract is eligible as of the accrual date. It does not modify or add priority rules from #175; only existing approved precedence behavior may be referenced. | Do not assert a new tie-break or precedence order in this matrix. |
 
+The source cases are now present in `api_integration_test.dart` under
+`F28 contract eligibility events are explicitly dated, scoped, and fail closed
+when missing`. They use only the frozen event request keys and response
+envelopes. The fixture verifies version 0 empty history, no-event resolver
+failure for a signed contract with unchanged ledger (status is not inferred),
+eligible events on both inclusive contract bounds, as-of behavior unaffected
+by a later event, exact operation replay,
+duplicate-date/stale-version rejection, before/after-interval rejection,
+employee and company isolation, append-only runtime privileges, and that
+creating contract eligibility history leaves the #175 holiday-rule source
+unchanged. The test source depends on W1 migration115/routes and remains NOT
+RUN.
+
 ## Source status
 
 - Approved lot semantics: #342 owner decision; W1 migration113 source is in
   draft PR #354 at `db98b32`; it is not yet merged.
 - Approved effective-dated contract source: #345 owner decision; W1's
   migration115 schema/API contract is published in comment 7423833560 but is
-  not yet integrated. This section is matrix-only; it adds no executable
-  assertions or guessed route/response fields.
+  in the unmerged branch `task/B010-W1-F28-contract-eligibility`. Contract-event
+  API assertions are written against that frozen contract and remain dependent
+  on W1 migration115/routes.
 - Executable lot-allocation integration coverage is in
   `api_integration_test.dart`, including source-lot expiry, explicit negative
   allocation, same-key replay/input change, stale version, competing
