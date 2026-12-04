@@ -28817,6 +28817,86 @@ void main() {
           );
           expect(branchLogin.status, 201, reason: '${branchLogin.body}');
           final branchToken = branchLogin.body['token'] as String;
+          Future<(String, String)> createBranchCapabilityActor({
+            required String label,
+            required List<String> permissions,
+          }) async {
+            final actorName = 'f345_${label}_$prefix';
+            final role = 'f345_${label}_$prefix';
+            final actorRows = await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@hash) RETURNING id::text
+              '''),
+              parameters: {'username': actorName, 'hash': managerHash},
+            );
+            final actor = actorRows.single.first as String;
+            extraTestActors.add((actor, role));
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': actor},
+            );
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,@title)
+              '''),
+              parameters: {
+                'company': company,
+                'role': role,
+                'title': 'Synthetic $label contract eligibility role',
+              },
+            );
+            for (final permission in permissions) {
+              await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,@permission)
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': role,
+                  'permission': permission,
+                },
+              );
+            }
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(
+                  company_id,branch_id,user_id,role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': targetBranch,
+                'actor': actor,
+                'role': role,
+                'creator': id,
+              },
+            );
+            final actorLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': actorName, 'password': secret},
+            );
+            expect(actorLogin.status, 201, reason: '${actorLogin.body}');
+            return (actor, actorLogin.body['token'] as String);
+          }
+
+          final (sensitiveOnlyActor, sensitiveOnlyToken) =
+              await createBranchCapabilityActor(
+            label: 'sensitive_only',
+            permissions: ['employee.read_sensitive'],
+          );
+          final (manageOnlyActor, manageOnlyToken) =
+              await createBranchCapabilityActor(
+            label: 'manage_only',
+            permissions: ['employee.manage'],
+          );
           const contractDetails = {
             'position_title': 'Synthetic contract eligibility role',
             'work_location': 'Synthetic test office',
@@ -29027,6 +29107,71 @@ void main() {
               reason: '${scopedEmptyHistory.body}');
           expect(scopedEmptyHistory.body['events'], isEmpty);
           expect(scopedEmptyHistory.body['version'], 0);
+          final sensitiveOnlyHistory = await call(
+            'GET',
+            eligibilityPath,
+            token: sensitiveOnlyToken,
+          );
+          expect(sensitiveOnlyHistory.status, 200,
+              reason: '${sensitiveOnlyHistory.body}');
+          expect(sensitiveOnlyHistory.body['events'], isEmpty);
+          expect(sensitiveOnlyHistory.body['version'], 0);
+          final sensitiveOnlyBefore = await protectedRows(
+            auditActor: sensitiveOnlyActor,
+          );
+          final sensitiveOnlyPost = await call(
+            'POST',
+            eligibilityPath,
+            token: sensitiveOnlyToken,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(40),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2040-01-01',
+            },
+          );
+          expect(sensitiveOnlyPost.status, 403,
+              reason: '${sensitiveOnlyPost.body}');
+          expect(sensitiveOnlyPost.body, {'error': 'forbidden'});
+          expect(
+            await protectedRows(auditActor: sensitiveOnlyActor),
+            sensitiveOnlyBefore,
+          );
+          expect(await receiptCount(40, actor: sensitiveOnlyActor), 0);
+          final manageOnlyBefore = await protectedRows(
+            auditActor: manageOnlyActor,
+          );
+          final manageOnlyHistory = await call(
+            'GET',
+            eligibilityPath,
+            token: manageOnlyToken,
+          );
+          expect(manageOnlyHistory.status, 403,
+              reason: '${manageOnlyHistory.body}');
+          expect(manageOnlyHistory.body, {'error': 'forbidden'});
+          final manageOnlyPost = await call(
+            'POST',
+            eligibilityPath,
+            token: manageOnlyToken,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(41),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2040-01-01',
+            },
+          );
+          expect(manageOnlyPost.status, 403,
+              reason: '${manageOnlyPost.body}');
+          expect(manageOnlyPost.body, {'error': 'forbidden'});
+          expect(
+            await protectedRows(auditActor: manageOnlyActor),
+            manageOnlyBefore,
+          );
+          expect(await receiptCount(41, actor: manageOnlyActor), 0);
           final foreignCompanyHistory = await call(
             'GET',
             '/v1/companies/$companyB/employees/$employee/contracts/$contract/eligibility-events',
@@ -29089,6 +29234,30 @@ void main() {
           expect(replay.status, 201, reason: '${replay.body}');
           expect(replay.body, eligibleAtStart.body);
           expect(await protectedRows(auditActor: branchActor), [1, 0, 1]);
+          final eligibilityAuditRows = await owner.execute(
+            Sql.named('''
+              SELECT resource_id::text,details::text
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND action='employee.contract_eligibility_recorded'
+                AND resource_id=CAST(@contract AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': branchActor,
+              'contract': contract,
+            },
+          );
+          expect(eligibilityAuditRows, hasLength(1));
+          expect(eligibilityAuditRows.single[0], contract);
+          expect(jsonDecode(eligibilityAuditRows.single[1] as String), {
+            'employee_id': employee,
+            'event_id': eligibleAtStart.body['event']['id'],
+            'event_version': 1,
+            'effective_on': '2040-01-01',
+            'eligibility': 'eligible',
+          });
           final accrualWithExplicitEligibility = await call(
             'POST',
             accrualPath,

@@ -119,7 +119,13 @@ unchanged. The test source depends on W1 migration115/routes and remains NOT
 RUN. A synthetic branch role with row-scoped manage+sensitive permissions reads
 and appends the in-scope employee's events, accrues through that contract rule,
 and is denied out-of-branch GET, POST, and accrual without receipts or side
-effects.
+effects. Separate in-scope branch actors cover the permission split:
+`employee.read_sensitive` alone can GET but cannot POST, while
+`employee.manage` alone can neither GET nor POST; rejected mutations leave
+event, ledger, audit, and receipt counts unchanged. The successful append also
+asserts exactly one audit row with the contract UUID as resource and only the
+approved employee/event/version/date/eligibility fields and values; replay
+leaves that audit count at one.
 
 ## Source status
 
