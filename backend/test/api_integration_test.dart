@@ -1655,6 +1655,8 @@ void main() {
               'f4100000-0000-4000-a000-000000000015';
           const invalidDateOperation =
               'f4100000-0000-4000-a000-000000000016';
+          const invalidDateSyntaxOperation =
+              'f4100000-0000-4000-a000-000000000017';
           final reason = 'SYNTH_PRIVATE_SERVICE_REASON_$suffix';
           final sourceReference = 'SYNTH_PRIVATE_SOURCE_REF_$suffix';
           final branchCode = 'F41$prefix';
@@ -1839,6 +1841,7 @@ void main() {
             required String operation,
             required Map<String, dynamic> body,
             required String expectedVersion,
+            int expectedStatus = 409,
           }) async {
             final beforeEvents = await eventCount();
             final beforeAudit = await eventAuditCount();
@@ -1852,7 +1855,7 @@ void main() {
                 'if-match': expectedVersion,
               },
             );
-            expect(rejected.status, 409, reason: '${rejected.body}');
+            expect(rejected.status, expectedStatus, reason: '${rejected.body}');
             expect(rejected.body.toString(), isNot(contains(reason)));
             expect(rejected.body.toString(), isNot(contains(sourceReference)));
             expect(await eventCount(), beforeEvents);
@@ -1888,6 +1891,17 @@ void main() {
               'effective_on': '2020-03-03',
               'reason': 'Synthetic end before service start',
               'source': {'kind': 'manual', 'reference': 'SYNTH-INVALID-DATE'},
+            },
+          );
+          await expectRejectedWithoutEffects(
+            operation: invalidDateSyntaxOperation,
+            expectedVersion: '1',
+            expectedStatus: 400,
+            body: {
+              'event_type': 'terminated',
+              'effective_on': '2021-02-29',
+              'reason': 'Synthetic invalid calendar date',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-BAD-DATE'},
             },
           );
 
