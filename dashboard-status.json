@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:59:35Z",
+  "updatedAt": "2026-12-04T10:05:14Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2480,26 +2480,26 @@
     {
       "id": "B009-F26-W1-REVIEW-FIX",
       "status": "in_progress",
-      "name": "#322@18a8d73 source fix done; F26 branch/employee support reviewed, owner-approved contract/category employment-type schema inventory active before F26 code-ready.",
+      "name": "#322/#329 recovery review active: shared holiday-resolution helper must honor explicit not_applicable with legacy fallback; unresolved snapshot child must retain actual roster branch; same-company active employment-type target validation and runtime grant coverage also under review.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T08:48:09Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F26-W2-REVIEW-FIX",
       "status": "in_progress",
-      "name": "W2 static review of #324 widget sources found missing branch query/history privacy/409/form/localization/error coverage; recheck after W3 patch.",
+      "name": "On current #321 head the API projection appears aligned to applicability_status; static verify continues. Recovery fix still required for retrying unchanged draft with same x-operation-id after ambiguous failure; rotate only for intentional input changes.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-04T09:08:05Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@7ca9798: add branch_id query assertion, scoped-history privacy, generic 409, invalid form no request, permission/empty/loading/error, AR/FR/RTL, plus employment-type cases.",
+      "name": "#324 source at f3ce151 includes replay/conflict/audit/append-only/closed-period and employment-type cases. W3 resumes source-only F26 coverage and cross-reviews #327; tests remain NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T09:08:05Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2512,26 +2512,26 @@
     {
       "id": "B009-F28-POLICY-FOUNDATION",
       "status": "code_ready",
-      "name": "#325 storage-only, append-only policy versions delivered; statically reviewed, PR remains open for dependency-order merge.",
+      "name": "#325 storage-only effective-dated policy versions, additive migration104; keep opaque/no legal defaults and integrate only after migration103.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T10:11:00Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "in_progress",
-      "name": "#326 read-only history/write permission split and stale/empty failed-load state implemented; cross-review pending.",
+      "name": "#326 has explicit effective date and read/write permission split; cross-review current head against #325 API and owner #171 contract.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T10:11:00Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#327 auth negatives/positive, audit, explicit empty config, and no-default source assertions at @263be4f; cross-review pending.",
+      "name": "#327 has sensitive-auth, no-default, audit, and empty-config source cases; cross-review and preserve NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T10:11:00Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2544,10 +2544,10 @@
     {
       "id": "B009-F26-DB-STATIC-REVIEW",
       "status": "in_progress",
-      "name": "W1 reviews additive employment-type applicability target using migration 089 assignment history; contract effective-state evidence unresolved; #324 final review pending.",
+      "name": "Repair/re-review #322 helper and #329 snapshot branch history on current heads; no integration until source HOLDs are closed.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/322",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F29-UI-INVENTORY",
@@ -2568,34 +2568,34 @@
     {
       "id": "B009-F26-CATEGORY-CONTRACT-SCHEMA",
       "status": "in_progress",
-      "name": "W1 implements employment_type stable UUID/as-of source in stacked #328 (migration 105); W2 UI stacked #329; W3 tests on #324. Contract selector and overlap precedence only await #175 comment 7406572211.",
+      "name": "Employment-type stable UUID/as-of implementation continues; fail closed if no historical assignment. Contract effective-state semantics and simultaneous branch/type precedence remain limited to the open clarification in #175.",
       "worker": "W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T08:56:56Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-BACKEND",
       "status": "in_progress",
-      "name": "#329@715f6a9 draft: migration105/API/snapshot added; M found per employee×holiday query loop and missing same-company active type GET validation; W1 fixing.",
+      "name": "#329 source repair/review continues: ensure active same-company target, assignment history, snapshot semantics and runtime role grants; no current-type fallback.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T09:12:52Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
       "status": "in_progress",
-      "name": "PR #328@70a52a0 passed manager/W2 static UI review with no concrete defect; waiting on backend #329 and W3 source tests before integration.",
+      "name": "#328 remains stacked on #321; re-review after #321 response-shape and retry-idempotency repair; no test run.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T09:06:38Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "#324@b781243 API source cases added; W3 adds invalid/foreign/archived type target cases and outstanding widget acceptance, NOT RUN.",
+      "name": "#324 source cases at f3ce151; finish effective-type missing/foreign/archived/same-company target and fail-closed histories. NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T09:12:52Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F28-CALCULATION-BLOCKER",
@@ -2607,11 +2607,11 @@
     },
     {
       "id": "B009-F26-RULE-TESTS",
-      "name": "Add duplicate effective-date rejection, applicability-rule operation replay, ciphertext/audit/append-only verification, and closed-period rule endpoint source coverage.",
+      "name": "#324 source at f3ce151 includes duplicate effective-date conflict, operation replay, ciphertext/audit/append-only and closed-period rule rejection. Cross-review pending; NOT RUN.",
       "status": "in_progress",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
-      "updatedAt": "2026-12-04T10:13:00Z"
+      "updatedAt": "2026-12-04T10:05:14Z"
     },
     {
       "id": "B009-F28-ENGINE-LEDGER",
@@ -3034,6 +3034,11 @@
       "date": "2026-12-04T09:58:29Z",
       "title": "F41 staged approval applied",
       "body": "Owner decision #216 is approved. F41 changed from BLOCKED to IN PROGRESS for service/termination history, source provenance, versioned preview scaffolding and immutable settlement design. Production legal calculations and settlement activation remain specifically blocked until official sources, independent qualified review and owner approval. All 66 scope items preserved; no tests/build/analyze/format/check/setup run."
+    },
+    {
+      "date": "2026-12-04T10:05:14Z",
+      "title": "B009 recovery resumed from current handoff",
+      "body": "Resumed static recovery of #321–#327 and F26/F28 from current PR heads without restarting. #321/#322 remain on integration HOLD until shared API projection/retry idempotency and holiday resolver/snapshot branch findings are closed. #324/#327 remain source-only; #325 migration104 follows #322 migration103; #329 migration105 must be dependency-rebased after migration104. #175 category selector is stable employment_type UUID with as-of fail-closed; contract effective-state and branch/type overlap remain a narrow open owner clarification. Tests/build/analyze/format/check/codegen/setup NOT RUN. All 66 items retained."
     }
   ]
 }
