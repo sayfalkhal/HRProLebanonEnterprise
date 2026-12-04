@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T07:53:22Z",
+  "updatedAt": "2026-12-04T08:28:06Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "اتجاهات الحلول معتمدة في #323. W1 يجهز F28 versioned storage فقط، بلا احتساب. W2 نشر جرد F28 UI والملفات المقترحة وينتظر عقد API من W1. W3 سلّم #324@caf54b0 بحالات helper/snapshot/widget API/retry؛ حالات أخرى للأمان والاعتمادية لا تزال مطلوب كتابتها. الاختبارات NOT RUN.",
-  "next": "W1 ينشر عقد F28 ومراجعة M له؛ W2 يتابع مع W1 ويبدأ بعد تثبيت API. M يراجع #324 ويحدد أولويات حالات W3 المتبقية دون تشغيلها.",
+  "summary": "هدف التنفيذ النشط: إكمال شرائح B009 F26/F28 ومراجعتها وتكاملها إلى batch ثم development، main بلا تغيير. #321/#322/#324 تحت استكمال تغطية F26. #325/#326/#327 مراجعتها المصدرية جيدة، مع تعديل توصيف صلاحيات GET في وصف #325. W3 دفع #327@e5446c2 ويكمل فجوات #324. لا اختبارات.",
+  "next": "W3 يكمل legacy/incomplete snapshot, helper privacy, branch ambiguity, suspended leave calendar, schedule-conflict source coverage. M يراجع ثم يدمج المدروس بالترتيب #322/#321/#324 ثم #325/#326/#327 إلى batch/development.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة عقد F28 وتسليم #324، تحديد الأولويات ومتابعة اعتماد المالك.",
-      "updatedAt": "2026-12-04T07:53:22Z"
+      "task": "يعمل نحو هدف B009 F26/F28؛ راجع العقود، وصحح وصف صلاحيات #325، ينتظر اكتمال مراجعة #324 قبل الدمج.",
+      "updatedAt": "2026-12-04T08:28:06Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "F28 versioned policy storage فقط؛ نشر عقد API/DB على #323 قبل edits، migration 104 additive.",
-      "updatedAt": "2026-12-04T07:53:22Z"
+      "status": "idle",
+      "task": "سلم PR #325@9053501؛ مراجعة source لـ#326/#327 اكتملت دون blocker.",
+      "updatedAt": "2026-12-04T08:28:06Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "سلّم جرد F28 UI على #323@7405209931؛ يتابع عقد W1، لا edits قبل ثبات API.",
-      "updatedAt": "2026-12-04T07:53:22Z"
+      "status": "idle",
+      "task": "سلم PR #326@9425986؛ مراجعة #325/#326 API contract اكتملت دون mismatch.",
+      "updatedAt": "2026-12-04T08:28:06Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "#324@caf54b0 source coverage delivered; other F26 cases listed for follow-on; tests NOT RUN.",
-      "updatedAt": "2026-12-04T07:53:22Z"
+      "status": "active",
+      "task": "#327@e5446c2 source review done؛ استكمال فجوات #324 من #320 دون تشغيل الاختبارات.",
+      "updatedAt": "2026-12-04T08:28:06Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@caf54b0: helper, API-shaped widget/retry, DB-gated snapshot source cases؛ NOT RUN",
+      "name": "#324: helper/snapshot/widget done; remaining legacy/incomplete/privacy/branch ambiguity/suspended calendar/schedule-conflict sources pending",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T07:52:20Z"
+      "updatedAt": "2026-12-04T08:28:06Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2511,19 +2511,35 @@
     },
     {
       "id": "B009-F28-POLICY-FOUNDATION",
-      "status": "in_progress",
-      "name": "تخزين إصدارات سياسة الأرصدة فقط، بلا استحقاق/احتساب قبل تفاصيل المالك؛ migration 104 بعد 103",
+      "status": "code_ready",
+      "name": "#325 backend storage contract delivered; reviewed statically, NOT RUN; merge after dependency order",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
-      "updatedAt": "2026-12-04T07:52:20Z"
+      "updatedAt": "2026-12-04T08:28:06Z"
     },
     {
       "id": "B009-F28-UI-INVENTORY",
       "status": "code_ready",
-      "name": "جرد واجهة F28 وملفات التنفيذ المقترحة منشور على #323؛ بانتظار عقد API",
+      "name": "#326 UI delivered and client/backend contract reviewed; NOT RUN",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T07:53:22Z"
+      "updatedAt": "2026-12-04T08:28:06Z"
+    },
+    {
+      "id": "B009-F28-TEST-SOURCES",
+      "status": "code_ready",
+      "name": "#327@e5446c2 API/widget source coverage for F28; NOT RUN; static review done",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
+      "updatedAt": "2026-12-04T08:28:06Z"
+    },
+    {
+      "id": "B009-INTEGRATION-REVIEW",
+      "status": "in_progress",
+      "name": "M static review and dependency-ordered integration of F26/F28 PRs to batch/development; main unchanged",
+      "worker": "M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323",
+      "updatedAt": "2026-12-04T08:28:06Z"
     }
   ],
   "blockers": [
@@ -2556,6 +2572,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:28:06Z",
+      "message": "M set a fixed goal to finish B009 F26/F28 source review and integrate reviewed PRs to batch then development, not main. W1/W2 reviewed F28 contract with no mismatch; W3 improved #327@e5446c2. #324 still lacks several #320 regression sources, so F26 integration remains on hold pending them. PR #325 description corrected to distinguish GET sensitive-read from POST manager+read-sensitive. No checks/tests."
+    },
     {
       "at": "2026-12-04T07:53:22Z",
       "message": "W2 نشر جرد واجهة F28 والملفات المقترحة في #323@7405209931. W3 سلّم PR #324@caf54b0، ويشمل helper/snapshot/widget API/retry source cases؛ بعض تغطية F26 الأمنية/الاعتمادية لا تزال مطلوبة. لا تشغيل tests."
