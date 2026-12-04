@@ -23,6 +23,14 @@ GRANT SELECT, INSERT, UPDATE(payload_ciphertext,updated_at)
 GRANT SELECT, INSERT ON hr.employee_history TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_service_history_event TO hrpro_api;
 REVOKE UPDATE, DELETE ON hr.employee_service_history_event FROM hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_leave_balance_ledger,
+  hr.employee_leave_balance_opening_request,
+  hr.employee_leave_balance_opening_review TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
+  uuid,uuid,text) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
+  hr.employee_leave_balance_opening_request,
+  hr.employee_leave_balance_opening_review FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
