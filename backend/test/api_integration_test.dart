@@ -267,6 +267,7 @@ void main() {
                 'employee_document',
                 'employee_leave_history',
                 'employee_leave',
+                'employee_service_history_event',
                 'employee_history',
                 'employee_contract_revision',
                 'employee_contract_approval_event',
@@ -1618,6 +1619,629 @@ void main() {
             },
           );
           expect(counts.single.toList(), [1, 1, 1, 2]);
+        },
+      );
+
+      test(
+        'employee service history stores explicit versioned intervals with scoped access and encrypted provenance',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final employeePath = '/v1/companies/$company/employees';
+          final servicePath = (String employee) =>
+              '$employeePath/$employee/service-history';
+          final companyB = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final prefix = suffix.substring(0, 10).toUpperCase();
+          const branchOperation = 'f4100000-0000-4000-a000-000000000001';
+          const inScopeCreateOperation =
+              'f4100000-0000-4000-a000-000000000002';
+          const outOfScopeCreateOperation =
+              'f4100000-0000-4000-a000-000000000003';
+          const startOperation = 'f4100000-0000-4000-a000-000000000010';
+          const invalidSequenceOperation =
+              'f4100000-0000-4000-a000-000000000012';
+          const staleVersionOperation =
+              'f4100000-0000-4000-a000-000000000013';
+          const outOfOrderOperation =
+              'f4100000-0000-4000-a000-000000000014';
+          const scopedDeniedOperation =
+              'f4100000-0000-4000-a000-000000000015';
+          const invalidDateOperation =
+              'f4100000-0000-4000-a000-000000000016';
+          const invalidDateSyntaxOperation =
+              'f4100000-0000-4000-a000-000000000017';
+          final reason = 'SYNTH_PRIVATE_SERVICE_REASON_$suffix';
+          final sourceReference = 'SYNTH_PRIVATE_SOURCE_REF_$suffix';
+          final branchCode = 'F41$prefix';
+          final branchCreated = await call(
+            'POST',
+            '/v1/companies/$company/branches',
+            token: token,
+            body: {
+              'code': branchCode,
+              'name_ar': 'فرع سجل خدمة اصطناعي',
+              'name_en': 'Synthetic service-history branch',
+              'name_fr': 'Succursale synthétique historique de service',
+            },
+            headers: {'x-operation-id': branchOperation},
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branchId = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branchId);
+
+          Future<String> createEmployee({
+            required String employeeNo,
+            String? branch,
+            required String operation,
+          }) async {
+            final created = await call(
+              'POST',
+              employeePath,
+              token: token,
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2030-05-06',
+                'branch_id': branch,
+                'personal': {
+                  'name_ar': 'موظف سجل خدمة اصطناعي',
+                  'name_en': 'Synthetic service-history employee',
+                },
+              },
+              headers: {'x-operation-id': operation},
+            );
+            expect(created.status, 201, reason: '${created.body}');
+            final employeeId = created.body['employee']['id'] as String;
+            employeeIds.add(employeeId);
+            return employeeId;
+          }
+
+          final employee = await createEmployee(
+            employeeNo: 'F41I$prefix',
+            branch: branchId,
+            operation: inScopeCreateOperation,
+          );
+          final outsideEmployee = await createEmployee(
+            employeeNo: 'F41O$prefix',
+            operation: outOfScopeCreateOperation,
+          );
+          final historyPath = servicePath(employee);
+          final emptyHistory = await call('GET', historyPath, token: token);
+          expect(emptyHistory.status, 200, reason: '${emptyHistory.body}');
+          expect(emptyHistory.body['version'], 0);
+          expect(emptyHistory.body['events'], isEmpty);
+
+          final employeeBefore = (await owner.execute(
+            Sql.named('''
+              SELECT status,hire_date::text FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.toList();
+          final employeeHistoryCountBefore = (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_history
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.first as int;
+
+          Future<int> eventCount() async => (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_service_history_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.first as int;
+
+          Future<int> eventAuditCount() async => (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.service_history_event_created'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.first as int;
+
+          expect(await eventCount(), 0);
+          expect(await eventAuditCount(), 0);
+
+          Future<List<List<dynamic>>> receiptSnapshot(String operation) async {
+            final rows = await owner.execute(
+              Sql.named('''
+                SELECT encode(request_digest,'hex'),response::text
+                FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': id,
+                'operation': operation,
+              },
+            );
+            return rows.map((row) => row.toList()).toList();
+          }
+
+          final startBody = {
+            'event_type': 'service_started',
+            'effective_on': '2020-03-04',
+            'reason': reason,
+            'source': {'kind': 'manual', 'reference': sourceReference},
+          };
+          final startHeaders = {
+            'x-operation-id': startOperation,
+            'if-match': '0',
+          };
+          final started = await call(
+            'POST',
+            '$historyPath/events',
+            token: token,
+            body: startBody,
+            headers: startHeaders,
+          );
+          expect(started.status, 201, reason: '${started.body}');
+          expect(started.body['version'], 1);
+          final startEvent = Map<String, dynamic>.from(started.body['event']);
+          expect(startEvent['event_version'], 1);
+          expect(startEvent['event_type'], 'service_started');
+          expect(startEvent['effective_on'], '2020-03-04');
+          expect(startEvent['reason'], reason);
+          expect(startEvent['source'], {
+            'kind': 'manual',
+            'reference': sourceReference,
+          });
+          expect(startEvent['created_at'], isNotNull);
+          expect(startEvent['created_at'], isNot(startsWith('2020-03-04')));
+          expect(startEvent['created_by'], id);
+          final startReceipt = await receiptSnapshot(startOperation);
+          expect(startReceipt, hasLength(1));
+          expect(startReceipt.single[1], isNot(contains(reason)));
+          expect(startReceipt.single[1], isNot(contains(sourceReference)));
+          final startEventCount = await eventCount();
+          final startAuditCount = await eventAuditCount();
+
+          final exactReplay = await call(
+            'POST',
+            '$historyPath/events',
+            token: token,
+            body: startBody,
+            headers: startHeaders,
+          );
+          expect(exactReplay.status, 201, reason: '${exactReplay.body}');
+          expect(exactReplay.body, started.body);
+          expect(await eventCount(), startEventCount);
+          expect(await eventAuditCount(), startAuditCount);
+          expect(await receiptSnapshot(startOperation), startReceipt);
+
+          final changedReplay = await call(
+            'POST',
+            '$historyPath/events',
+            token: token,
+            body: {...startBody, 'effective_on': '2020-03-05'},
+            headers: startHeaders,
+          );
+          expect(changedReplay.status, 409, reason: '${changedReplay.body}');
+          expect(await eventCount(), startEventCount);
+          expect(await eventAuditCount(), startAuditCount);
+          expect(await receiptSnapshot(startOperation), startReceipt);
+
+          Future<void> expectRejectedWithoutEffects({
+            required String operation,
+            required Map<String, dynamic> body,
+            required String expectedVersion,
+            int expectedStatus = 409,
+          }) async {
+            final beforeEvents = await eventCount();
+            final beforeAudit = await eventAuditCount();
+            final rejected = await call(
+              'POST',
+              '$historyPath/events',
+              token: token,
+              body: body,
+              headers: {
+                'x-operation-id': operation,
+                'if-match': expectedVersion,
+              },
+            );
+            expect(rejected.status, expectedStatus, reason: '${rejected.body}');
+            expect(rejected.body.toString(), isNot(contains(reason)));
+            expect(rejected.body.toString(), isNot(contains(sourceReference)));
+            expect(await eventCount(), beforeEvents);
+            expect(await eventAuditCount(), beforeAudit);
+            expect(await receiptSnapshot(operation), isEmpty);
+          }
+
+          await expectRejectedWithoutEffects(
+            operation: invalidSequenceOperation,
+            expectedVersion: '1',
+            body: {
+              'event_type': 'rehired',
+              'effective_on': '2021-04-01',
+              'reason': 'Synthetic invalid rehire sequence',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-INVALID-SEQ'},
+            },
+          );
+          await expectRejectedWithoutEffects(
+            operation: staleVersionOperation,
+            expectedVersion: '0',
+            body: {
+              'event_type': 'terminated',
+              'effective_on': '2022-08-09',
+              'reason': 'Synthetic stale version',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-STALE'},
+            },
+          );
+          await expectRejectedWithoutEffects(
+            operation: invalidDateOperation,
+            expectedVersion: '1',
+            body: {
+              'event_type': 'terminated',
+              'effective_on': '2020-03-03',
+              'reason': 'Synthetic end before service start',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-INVALID-DATE'},
+            },
+          );
+          await expectRejectedWithoutEffects(
+            operation: invalidDateSyntaxOperation,
+            expectedVersion: '1',
+            expectedStatus: 400,
+            body: {
+              'event_type': 'terminated',
+              'effective_on': '2021-02-29',
+              'reason': 'Synthetic invalid calendar date',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-BAD-DATE'},
+            },
+          );
+
+          Future<Map<String, dynamic>> postEvent({
+            required String operation,
+            required String expectedVersion,
+            required String type,
+            required String effectiveOn,
+            required String reasonText,
+            required String reference,
+          }) async {
+            final response = await call(
+              'POST',
+              '$historyPath/events',
+              token: token,
+              body: {
+                'event_type': type,
+                'effective_on': effectiveOn,
+                'reason': reasonText,
+                'source': {'kind': 'manual', 'reference': reference},
+              },
+              headers: {
+                'x-operation-id': operation,
+                'if-match': expectedVersion,
+              },
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return Map<String, dynamic>.from(response.body);
+          }
+
+          final terminated = await postEvent(
+            operation: 'f4100000-0000-4000-a000-000000000020',
+            expectedVersion: '1',
+            type: 'terminated',
+            effectiveOn: '2022-08-09',
+            reasonText: 'Synthetic termination reason',
+            reference: 'SYNTH-TERMINATION-REF',
+          );
+          expect(terminated['version'], 2);
+          await expectRejectedWithoutEffects(
+            operation: outOfOrderOperation,
+            expectedVersion: '2',
+            body: {
+              'event_type': 'rehired',
+              'effective_on': '2022-08-08',
+              'reason': 'Synthetic out-of-order rehire',
+              'source': {'kind': 'manual', 'reference': 'SYNTH-OUT-OF-ORDER'},
+            },
+          );
+          final rehired = await postEvent(
+            operation: 'f4100000-0000-4000-a000-000000000021',
+            expectedVersion: '2',
+            type: 'rehired',
+            effectiveOn: '2024-02-03',
+            reasonText: 'Synthetic rehire reason',
+            reference: 'SYNTH-REHIRE-REF',
+          );
+          expect(rehired['version'], 3);
+          final finalTermination = await postEvent(
+            operation: 'f4100000-0000-4000-a000-000000000022',
+            expectedVersion: '3',
+            type: 'terminated',
+            effectiveOn: '2025-07-08',
+            reasonText: 'Synthetic final termination reason',
+            reference: 'SYNTH-FINAL-TERMINATION-REF',
+          );
+          expect(finalTermination['version'], 4);
+
+          final history = await call('GET', historyPath, token: token);
+          expect(history.status, 200, reason: '${history.body}');
+          expect(history.body['version'], 4);
+          final events = (history.body['events'] as List)
+              .cast<Map<String, dynamic>>()
+            ..sort(
+              (left, right) =>
+                  (left['event_version'] as int).compareTo(
+                    right['event_version'] as int,
+                  ),
+            );
+          expect(events.map((event) => event['event_version']), [1, 2, 3, 4]);
+          expect(events.map((event) => event['event_type']), [
+            'service_started',
+            'terminated',
+            'rehired',
+            'terminated',
+          ]);
+          expect(events.map((event) => event['effective_on']), [
+            '2020-03-04',
+            '2022-08-09',
+            '2024-02-03',
+            '2025-07-08',
+          ]);
+          expect(await eventCount(), 4);
+          expect(await eventAuditCount(), 4);
+
+          final encryptedFields = await owner.execute(
+            Sql.named('''
+              SELECT reason_ciphertext::text,source_ciphertext::text
+              FROM hr.employee_service_history_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+              ORDER BY event_version
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(encryptedFields, hasLength(4));
+          for (final row in encryptedFields) {
+            expect(row[0], isNot(contains(reason)));
+            expect(row[1], isNot(contains(sourceReference)));
+          }
+          final auditRows = await owner.execute(
+            Sql.named('''
+              SELECT action,resource_id::text,details::text
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND resource_id=CAST(@employee AS uuid)
+                AND action='employee.service_history_event_created'
+              ORDER BY id
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(auditRows, hasLength(4));
+          for (final row in auditRows) {
+            expect(row[0], 'employee.service_history_event_created');
+            expect(row[1], employee);
+            final detailsText = row[2] as String;
+            expect(detailsText, isNot(contains(reason)));
+            expect(detailsText, isNot(contains(sourceReference)));
+            final details = jsonDecode(detailsText) as Map<String, dynamic>;
+            expect(details.keys, containsAll([
+              'event_id',
+              'event_type',
+              'effective_on',
+              'event_version',
+            ]));
+            expect(details.containsKey('reason'), isFalse);
+            expect(details.containsKey('source'), isFalse);
+          }
+
+          final employeeAfter = (await owner.execute(
+            Sql.named('''
+              SELECT status,hire_date::text FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.toList();
+          expect(employeeAfter, employeeBefore);
+          final employeeHistoryCountAfter = (await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_history
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          )).single.first as int;
+          expect(employeeHistoryCountAfter, employeeHistoryCountBefore);
+
+          final appendOnlyPrivileges = await owner.execute('''
+            SELECT has_table_privilege('hr_dev_api',
+                     'hr.employee_service_history_event','UPDATE'),
+                   has_table_privilege('hr_dev_api',
+                     'hr.employee_service_history_event','DELETE')
+          ''');
+          expect(appendOnlyPrivileges.single.toList(), [false, false]);
+          expect(
+            await runtime.execute(
+              Sql.named('''
+                SELECT id FROM hr.employee_service_history_event
+                WHERE company_id=CAST(@company AS uuid)
+                  AND employee_id=CAST(@employee AS uuid)
+              '''),
+              parameters: {'company': company, 'employee': employee},
+            ),
+            isEmpty,
+          );
+
+          final managerForeignRead = await call(
+            'GET',
+            '/v1/companies/$companyB/employees/$employee/service-history',
+            token: token,
+          );
+          expect(managerForeignRead.status, 403);
+          expect(managerForeignRead.body.toString(), isNot(contains(reason)));
+          expect(
+            managerForeignRead.body.toString(),
+            isNot(contains(sourceReference)),
+          );
+
+          String? scopedActorId;
+          final scopedActorName = 'f41_scope_$suffix';
+          final scopedRole = 'f41_scope_$suffix';
+          try {
+            final actorPasswordHash = (await owner.execute(
+              Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': id},
+            )).single.first as String;
+            scopedActorId = (await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@password_hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': scopedActorName,
+                'password_hash': actorPasswordHash,
+              },
+            )).single.first as String;
+            await owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,'Synthetic F41 scoped reader')
+                '''),
+                parameters: {'company': company, 'role': scopedRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,'employee.read'),
+                    (CAST(@company AS uuid),@role,'employee.read_sensitive')
+                '''),
+                parameters: {'company': company, 'role': scopedRole},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': scopedActorId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,
+                    role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'branch': branchId,
+                  'actor': scopedActorId,
+                  'role': scopedRole,
+                  'creator': id,
+                },
+              );
+            });
+            final scopedLogin = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': scopedActorName, 'password': secret},
+            );
+            expect(scopedLogin.status, 201, reason: '${scopedLogin.body}');
+            final scopedToken = scopedLogin.body['token'] as String;
+            final scopedRead = await call(
+              'GET',
+              historyPath,
+              token: scopedToken,
+            );
+            expect(scopedRead.status, 200, reason: '${scopedRead.body}');
+            expect(scopedRead.body['events'], hasLength(4));
+            final outsideRead = await call(
+              'GET',
+              servicePath(outsideEmployee),
+              token: scopedToken,
+            );
+            expect(outsideRead.status, 403);
+            expect(outsideRead.body.toString(), isNot(contains(reason)));
+            final scopedWrite = await call(
+              'POST',
+              '$historyPath/events',
+              token: scopedToken,
+              body: {
+                'event_type': 'terminated',
+                'effective_on': '2026-01-01',
+                'reason': 'Synthetic scoped write denial',
+                'source': {'kind': 'manual', 'reference': 'SYNTH-SCOPED-DENY'},
+              },
+              headers: {
+                'x-operation-id': scopedDeniedOperation,
+                'if-match': '4',
+              },
+            );
+            expect(scopedWrite.status, 403);
+            expect(scopedWrite.body.toString(), isNot(contains(reason)));
+            expect(await eventCount(), 4);
+            expect(await eventAuditCount(), 4);
+            final deniedReceipt = await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.operation_receipt
+                WHERE company_id=CAST(@company AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+                  AND operation_id=CAST(@operation AS uuid)
+              '''),
+              parameters: {
+                'company': company,
+                'actor': scopedActorId,
+                'operation': scopedDeniedOperation,
+              },
+            );
+            expect(deniedReceipt.single.first, 0);
+          } finally {
+            if (scopedActorId != null) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt',
+                  'audit_event',
+                  'session',
+                  'user_branch_role',
+                  'user_company_role',
+                  'permission_grant',
+                  'membership',
+                ]) {
+                  await tx.execute(
+                    Sql.named(
+                      'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                    ),
+                    parameters: {'actor': scopedActorId},
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.role_permission
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': scopedRole},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    DELETE FROM hr.company_role
+                    WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                  '''),
+                  parameters: {'company': company, 'role': scopedRole},
+                );
+                await tx.execute(
+                  Sql.named('DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)'),
+                  parameters: {'actor': scopedActorId},
+                );
+              });
+            }
+          }
         },
       );
 
