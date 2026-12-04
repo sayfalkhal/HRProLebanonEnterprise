@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T07:16:43Z",
+  "updatedAt": "2026-12-04T07:18:12Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
@@ -2529,9 +2529,13 @@
     "F49 self-service account identity binding, account lifecycle and provisioning await owner decision #246; related leave and employee-payslip rules remain #181/#195.",
     "F50 owner scope #248 is approved for authenticated in-app notifications only; recipient derivation and self-service depend on F49 identity binding #246. No external push/email provider or store release is approved.",
     "L06 PDF field-level text assertions are blocked only on an acceptable test extractor/seam: pdf_graphics conflicts with the existing archive constraint; alternatives raise licensing, platform or SDK issues. Owner choice requested in #283. Other L06 work continues.",
-    "T01 host-local interactive operator and recovery design depends on owner decision about passwordless accounts and one-time recovery code #290; unrelated T01 work continues."
+    "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T07:18:12Z",
+      "message": "صُحح وصف T01 في قائمة العوائق: القرار #290 حسم حدود passwordless وrecovery code؛ المتبقي تصميم استعادة host غير تدميري وفجوة توافق الحسابات passwordless، وليس انتظار قرار المالك."
+    },
     {
       "at": "2026-12-04T07:16:43Z",
       "message": "بناءً على #175 comment 7379554373، توضيح employment type stable ID حُسم، وأزيل عائق F26 القديم الخاص بتعريف category. وبناء على إعفاء المالك #234، أزيل عائق حماية main القديم. بقيت العوائق الأخرى كما هي حيث لم يظهر قرار حاسم جديد."
