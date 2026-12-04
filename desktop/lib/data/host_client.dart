@@ -3710,6 +3710,43 @@ class HostClient {
     return (body['history'] as List).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> employeeServiceHistory(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/service-history',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> createEmployeeServiceEvent(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation,
+    int serviceHistoryVersion, {
+    required String eventType,
+    required String effectiveOn,
+    required String reason,
+    required String sourceKind,
+    required String sourceReference,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/service-history/events',
+    token: token,
+    body: {
+      'event_type': eventType,
+      'effective_on': effectiveOn,
+      'reason': reason,
+      'source': {'kind': sourceKind, 'reference': sourceReference},
+    },
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$serviceHistoryVersion',
+    },
+  );
+
   Future<Map<String, dynamic>> employeeBenefitsCatalog(
     String token,
     String company, {
