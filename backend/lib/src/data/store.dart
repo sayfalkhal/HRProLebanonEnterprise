@@ -112,7 +112,12 @@ class Store {
     await _actor(tx, userId);
     final rows = await tx.execute("""
       SELECT id::text,code,name_ar,name_en,name_fr,version,tax_number,registration_number,
-        nssf_number,address,phone,currency,version,hr.can_access(id,'company.manage') AS can_manage,\n        (hr.can_access(id,'organization.read') OR hr.can_access(id,'organization.manage')) AS can_read_organization,\n        hr.can_access(id,'organization.manage') AS can_manage_organization
+        nssf_number,address,phone,currency,version,
+        hr.can_access(id,'company.manage') AS can_manage,
+        hr.can_access(id,'employee.manage') AS can_manage_employees,
+        hr.can_access(id,'employee.read_sensitive') AS can_read_sensitive,
+        (hr.can_access(id,'organization.read') OR hr.can_access(id,'organization.manage')) AS can_read_organization,
+        hr.can_access(id,'organization.manage') AS can_manage_organization
       FROM hr.company ORDER BY code
     """);
     final creator = await tx.execute(

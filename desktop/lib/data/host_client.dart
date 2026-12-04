@@ -28,11 +28,15 @@ class Company {
     this.names, {
     this.version = 1,
     this.canManage = false,
+    this.canManageEmployees = false,
+    this.canReadSensitive = false,
     this.profile = const {},
     this.canReadOrganization = false,
   });
   final int version;
   final bool canManage;
+  final bool canManageEmployees;
+  final bool canReadSensitive;
   final bool canReadOrganization;
   final Map<String, String> profile;
   static const profileKeys = [
@@ -56,6 +60,8 @@ class Company {
     },
     version: row['version'] as int? ?? 1,
     canManage: row['can_manage'] == true,
+    canManageEmployees: row['can_manage_employees'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
     canReadOrganization:
         row['can_read_organization'] == true ||
         row['can_manage_organization'] == true,
@@ -2473,6 +2479,46 @@ class HostClient {
       'effective_from': effectiveFrom,
     },
   );
+
+  Future<List<Map<String, dynamic>>> companyLeaveBalancePolicies(
+    String token,
+    String company, {
+    String? leaveType,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      queryParameters: {
+        if (leaveType != null) 'leave_type': leaveType,
+      },
+    );
+    return (body['policies'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createCompanyLeaveBalancePolicy(
+    String token,
+    String company, {
+    required String operationId,
+    required String leaveType,
+    required String effectiveFrom,
+    required Map<String, dynamic> configuration,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      headers: {'x-operation-id': operationId},
+      body: {
+        'leave_type': leaveType,
+        'effective_from': effectiveFrom,
+        'configuration': configuration,
+      },
+    );
+    return Map<String, dynamic>.from(body['policy'] as Map);
+  }
 
   Future<List<Map<String, dynamic>>> companyNightShiftAllowancePolicies(
     String token,
