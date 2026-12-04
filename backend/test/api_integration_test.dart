@@ -147,6 +147,7 @@ void main() {
         if (id case final String actor) {
           await owner.runTx((tx) async {
             for (final table in [
+              'company_leave_balance_policy',
               'payroll_accounting_export',
               'payroll_run_correction',
               'payroll_run_income_tax_snapshot',
