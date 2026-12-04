@@ -125,7 +125,10 @@ effects. Separate in-scope branch actors cover the permission split:
 event, ledger, audit, and receipt counts unchanged. The successful append also
 asserts exactly one audit row with the contract UUID as resource and only the
 approved employee/event/version/date/eligibility fields and values; replay
-leaves that audit count at one.
+leaves that audit count at one. Response assertions pin the exact `{events,
+version}` and `{event,version}` envelopes and the event keys `id`,
+`event_version`, `effective_on`, `eligibility`, `actor_id`, and `recorded_at`,
+including their values across create and subsequent GET.
 
 ## Source status
 

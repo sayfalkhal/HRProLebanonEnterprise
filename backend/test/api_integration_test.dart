@@ -29096,6 +29096,7 @@ void main() {
             token: token,
           );
           expect(emptyHistory.status, 200, reason: '${emptyHistory.body}');
+          expect(emptyHistory.body.keys.toSet(), {'events', 'version'});
           expect(emptyHistory.body['events'], isEmpty);
           expect(emptyHistory.body['version'], 0);
           final scopedEmptyHistory = await call(
@@ -29105,6 +29106,7 @@ void main() {
           );
           expect(scopedEmptyHistory.status, 200,
               reason: '${scopedEmptyHistory.body}');
+          expect(scopedEmptyHistory.body.keys.toSet(), {'events', 'version'});
           expect(scopedEmptyHistory.body['events'], isEmpty);
           expect(scopedEmptyHistory.body['version'], 0);
           final sensitiveOnlyHistory = await call(
@@ -29114,6 +29116,7 @@ void main() {
           );
           expect(sensitiveOnlyHistory.status, 200,
               reason: '${sensitiveOnlyHistory.body}');
+          expect(sensitiveOnlyHistory.body.keys.toSet(), {'events', 'version'});
           expect(sensitiveOnlyHistory.body['events'], isEmpty);
           expect(sensitiveOnlyHistory.body['version'], 0);
           final sensitiveOnlyBefore = await protectedRows(
@@ -29212,9 +29215,24 @@ void main() {
             body: startBody,
           );
           expect(eligibleAtStart.status, 201, reason: '${eligibleAtStart.body}');
+          expect(eligibleAtStart.body.keys.toSet(), {'event', 'version'});
           expect(eligibleAtStart.body['version'], 1);
-          expect(eligibleAtStart.body['event']['eligibility'], 'eligible');
-          expect(eligibleAtStart.body['event']['effective_on'], '2040-01-01');
+          final createdEvent =
+              eligibleAtStart.body['event'] as Map<String, dynamic>;
+          expect(createdEvent.keys.toSet(), {
+            'id',
+            'event_version',
+            'effective_on',
+            'eligibility',
+            'actor_id',
+            'recorded_at',
+          });
+          expect(createdEvent['id'], isA<int>());
+          expect(createdEvent['event_version'], 1);
+          expect(createdEvent['effective_on'], '2040-01-01');
+          expect(createdEvent['eligibility'], 'eligible');
+          expect(createdEvent['actor_id'], branchActor);
+          expect(createdEvent['recorded_at'], isA<String>());
           final scopedHistoryAfterWrite = await call(
             'GET',
             eligibilityPath,
@@ -29222,8 +29240,15 @@ void main() {
           );
           expect(scopedHistoryAfterWrite.status, 200,
               reason: '${scopedHistoryAfterWrite.body}');
+          expect(scopedHistoryAfterWrite.body.keys.toSet(), {
+            'events',
+            'version',
+          });
           expect(scopedHistoryAfterWrite.body['version'], 1);
-          expect((scopedHistoryAfterWrite.body['events'] as List), hasLength(1));
+          final scopedEvents =
+              scopedHistoryAfterWrite.body['events'] as List<dynamic>;
+          expect(scopedEvents, hasLength(1));
+          expect(scopedEvents.single, createdEvent);
           final replay = await call(
             'POST',
             eligibilityPath,
@@ -29294,8 +29319,16 @@ void main() {
             },
           );
           expect(eligibleAtEnd.status, 201, reason: '${eligibleAtEnd.body}');
+          expect(eligibleAtEnd.body.keys.toSet(), {'event', 'version'});
           expect(eligibleAtEnd.body['version'], 2);
-          expect(eligibleAtEnd.body['event']['effective_on'], '2041-12-31');
+          final endEvent = eligibleAtEnd.body['event'] as Map<String, dynamic>;
+          expect(endEvent.keys.toSet(), createdEvent.keys.toSet());
+          expect(endEvent['id'], isA<int>());
+          expect(endEvent['event_version'], 2);
+          expect(endEvent['effective_on'], '2041-12-31');
+          expect(endEvent['eligibility'], 'ineligible');
+          expect(endEvent['actor_id'], branchActor);
+          expect(endEvent['recorded_at'], isA<String>());
           expect(await protectedRows(auditActor: branchActor), [2, 1, 2]);
           final historicalBalance = await call(
             'GET',
@@ -29413,13 +29446,41 @@ void main() {
             token: token,
           );
           expect(finalHistory.status, 200);
+          expect(finalHistory.body.keys.toSet(), {'events', 'version'});
           expect(finalHistory.body['version'], 2);
+          for (final event in finalHistory.body['events'] as List<dynamic>) {
+            expect((event as Map<String, dynamic>).keys.toSet(), {
+              'id',
+              'event_version',
+              'effective_on',
+              'eligibility',
+              'actor_id',
+              'recorded_at',
+            });
+          }
           final eventDates = (finalHistory.body['events'] as List)
               .map((event) => event['effective_on'])
               .toList();
           expect(eventDates, ['2040-01-01', '2041-12-31']);
+          final finalEvents = finalHistory.body['events'] as List<dynamic>;
           expect(
-            (finalHistory.body['events'] as List)
+            finalEvents
+                .map((event) => (event as Map<String, dynamic>)['event_version'])
+                .toList(),
+            [1, 2],
+          );
+          expect(
+            finalEvents
+                .map((event) => (event as Map<String, dynamic>)['actor_id'])
+                .toList(),
+            [branchActor, branchActor],
+          );
+          for (final event in finalEvents) {
+            expect((event as Map<String, dynamic>)['id'], isA<int>());
+            expect(event['recorded_at'], isA<String>());
+          }
+          expect(
+            finalEvents
                 .map((event) => event['eligibility'])
                 .toList(),
             ['eligible', 'ineligible'],
