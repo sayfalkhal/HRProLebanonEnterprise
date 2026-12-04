@@ -193,6 +193,7 @@ void main() {
     http.Client client,
     Locale locale, {
     AttendanceImportFiles? importFiles,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -216,7 +217,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   MockClient holidayPageClient({
@@ -229,6 +230,8 @@ void main() {
     void Function(http.Request request)? onHolidayRead,
     Future<http.Response> Function(http.Request request)? onHolidayReadResponse,
     void Function(http.Request request)? onEmploymentTypesRead,
+    Future<http.Response> Function(http.Request request)?
+    onEmploymentTypesReadResponse,
     Future<http.Response> Function(http.Request request)? onCreate,
     Future<http.Response> Function(http.Request request)? onArchive,
     Future<http.Response> Function(http.Request request)? onImport,
@@ -272,6 +275,9 @@ void main() {
     }
     if (path == '/v1/companies/company-id/employment-types') {
       onEmploymentTypesRead?.call(request);
+      if (onEmploymentTypesReadResponse != null) {
+        return onEmploymentTypesReadResponse(request);
+      }
       return _attendanceJson({
         'employment_types': employmentTypes,
         'can_manage': canManage,
@@ -1996,6 +2002,15 @@ void main() {
     expect(find.text('Enter a reason for the rule.'), findsOneWidget);
 
     await tester.enterText(
+      find.byKey(const ValueKey('attendance-holiday-rule-reason')),
+      'Synthetic reason with no effective date',
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-rule-submit')));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+    expect(find.text('Select an effective date.'), findsOneWidget);
+
+    await tester.enterText(
       find.byKey(const ValueKey('attendance-holiday-rule-effective-from')),
       '2032-08-06',
     );
@@ -2030,6 +2045,117 @@ void main() {
       ).controller!.text,
       'Synthetic invalid date reason',
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company managers without sensitive read cannot select employment type', (
+    tester,
+  ) async {
+    var employmentTypeReads = 0;
+    final client = holidayPageClient(
+      canManage: true,
+      canReadSensitive: false,
+      holidays: () => const [],
+      onEmploymentTypesRead: (_) => employmentTypeReads++,
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    expect(find.text('Employment type'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
+      findsNothing,
+    );
+    expect(employmentTypeReads, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty employment type catalogue keeps the company calendar available', (
+    tester,
+  ) async {
+    var employmentTypeReads = 0;
+    final holiday = _companyHoliday(
+      id: 'synthetic-empty-catalog-holiday',
+      date: '2032-08-05',
+    );
+    final client = holidayPageClient(
+      canManage: true,
+      employmentTypes: const [],
+      holidays: () => [holiday],
+      onEmploymentTypesRead: (_) => employmentTypeReads++,
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    expect(employmentTypeReads, 1);
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not load the employment type catalogue. The company calendar remains available.',
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    expect(find.text('Employment type'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('employment type catalogue request exposes initial loading state', (
+    tester,
+  ) async {
+    final catalogResponse = Completer<http.Response>();
+    final holiday = _companyHoliday(
+      id: 'synthetic-pending-catalog-holiday',
+      date: '2032-08-05',
+    );
+    final client = holidayPageClient(
+      canManage: true,
+      holidays: () => [holiday],
+      onEmploymentTypesReadResponse: (_) => catalogResponse.future,
+    );
+    addTearDown(client.close);
+    tester.view.physicalSize = const Size(1600, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await pumpAttendanceLocale(
+      tester,
+      client,
+      const Locale('en'),
+      settle: false,
+    );
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.textContaining('Synthetic company holiday'), findsNothing);
+    catalogResponse.complete(
+      _attendanceJson({
+        'employment_types': [
+          {
+            'id': '30000000-0000-4000-a000-000000000307',
+            'company_id': 'company-id',
+            'code': 'PENDING_TYPE',
+            'classification': 'full_time',
+            'name_ar': 'نوع مكتمل',
+            'name_en': 'Loaded type',
+            'name_fr': 'Type chargé',
+            'archived': false,
+          },
+        ],
+        'can_manage': true,
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Synthetic company holiday'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
