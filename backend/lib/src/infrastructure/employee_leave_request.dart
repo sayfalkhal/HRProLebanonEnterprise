@@ -202,6 +202,8 @@ final class EmployeeLeaveRequest {
         jsonReply(request.response, 400, {'error': 'invalid_leave_calendar'});
       } on OperationDenied {
         jsonReply(request.response, 403, {'error': 'forbidden'});
+      } on OperationConflict {
+        jsonReply(request.response, 409, {'error': 'employee_conflict'});
       }
       return true;
     }

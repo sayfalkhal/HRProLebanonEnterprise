@@ -18,6 +18,10 @@ final class AttendanceReportTooLarge implements Exception {
   const AttendanceReportTooLarge();
 }
 
+final class AttendanceResourceNotFound implements Exception {
+  const AttendanceResourceNotFound();
+}
+
 String _dateKey(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-'
     '${value.month.toString().padLeft(2, '0')}-'
@@ -644,9 +648,51 @@ final class Attendance {
   Future<List<Map<String, dynamic>>> holidays({
     required String actor,
     required String company,
+    String? branch,
+    String? employee,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireRead(tx, company);
+    if (branch != null) {
+      await _requireBranchAccess(tx, company, branch);
+      await tx.execute(
+        Sql.named("SELECT set_config('hr.attendance_branch_id',@branch,true)"),
+        parameters: {'branch': branch},
+      );
+    } else if (employee != null) {
+      final employeeRows = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid)
+            AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+          FOR KEY SHARE
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (employeeRows.isEmpty) throw const AttendanceResourceNotFound();
+      final employeeBranch = employeeRows.single[0] as String?;
+      final access = await tx.execute(
+        Sql.named('''
+          SELECT hr.attendance_employee_has_access(
+              CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')
+            AND (hr.attendance_employee_has_access(
+                CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
+              OR hr.attendance_employee_has_access(
+                CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage'))
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (access.single[0] != true) throw const OperationDenied();
+      if (employeeBranch != null) {
+        await tx.execute(
+          Sql.named(
+            "SELECT set_config('hr.attendance_branch_id',@branch,true)",
+          ),
+          parameters: {'branch': employeeBranch},
+        );
+      }
+    } else {
+      await _requireRead(tx, company);
+    }
     final rows = await tx.execute(
       Sql.named('''
         SELECT h.id::text,h.holiday_on::text,h.name_ar,h.name_en,h.name_fr,
@@ -670,6 +716,22 @@ final class Attendance {
       parameters: {'company': company},
     );
     final result = <Map<String, dynamic>>[];
+    String? firstDate;
+    String? lastDate;
+    if (employee != null && rows.isNotEmpty) {
+      final dates = [for (final row in rows) row[1] as String]..sort();
+      firstDate = dates.first;
+      lastDate = dates.last;
+    }
+    final resolvedEmployeeHolidays = employee == null || rows.isEmpty
+        ? null
+        : await readScheduleHolidays(
+            tx,
+            company: company,
+            from: firstDate!,
+            to: lastDate!,
+            employee: employee,
+          );
     for (final row in rows) {
       final publicReference = row[6] == 'public_reference';
       final reviewId = row[11] as String?;
@@ -679,6 +741,83 @@ final class Attendance {
               row[13] as List<int>,
               company: company,
               employee: 'attendance-holiday-review:$reviewId',
+            );
+      final rules = <Map<String, dynamic>>[];
+      if (branch != null || employee != null) {
+        if (publicReference && reviewId != null) {
+          rules.add({
+            'kind': 'company_review',
+            'id': reviewId,
+            'holiday_id': row[0],
+            'applicability': row[12],
+            'work_required': row[5],
+            'reason': reviewReason?['reason'],
+            'reviewed_by': row[14],
+            'created_at': row[15],
+          });
+        }
+        final scopedRows = await tx.execute(
+          Sql.named('''
+            SELECT id::text,holiday_id::text,branch_id::text,employee_id::text,
+              effective_from::text,applicability,reason_ciphertext,
+              created_by::text,created_at::text
+            FROM hr.attendance_holiday_applicability_rule
+            WHERE company_id=CAST(@company AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+              AND effective_from<=CAST(@holiday_on AS date)
+              AND ((CAST(@branch AS uuid) IS NOT NULL
+                    AND branch_id=CAST(@branch AS uuid))
+                OR (CAST(@employee AS uuid) IS NOT NULL
+                    AND employee_id=CAST(@employee AS uuid)))
+            ORDER BY effective_from DESC,created_at DESC,id DESC
+          '''),
+          parameters: {
+            'company': company,
+            'holiday': row[0],
+            'holiday_on': row[1],
+            'branch': branch ?? (employee == null ? null : await _employeeBranch(tx, company, employee)),
+            'employee': employee,
+          },
+        );
+        for (final scoped in scopedRows) {
+          final reason = await cipher.decrypt(
+            scoped[6] as List<int>,
+            company: company,
+            employee: 'attendance-holiday-rule:${scoped[0]}',
+          );
+          rules.add({
+            'kind': scoped[2] == null ? 'employee_rule' : 'branch_rule',
+            'id': scoped[0],
+            'holiday_id': scoped[1],
+            'branch_id': scoped[2],
+            'employee_id': scoped[3],
+            'effective_from': scoped[4],
+            'applicability': scoped[5],
+            'reason': reason['reason'],
+            'created_by': scoped[7],
+            'created_at': scoped[8],
+          });
+        }
+      }
+      final baseStatus = publicReference
+          ? (row[12] as String? ?? 'review_required')
+          : 'applicable';
+      final employeeBranch = employee == null
+          ? null
+          : await _employeeBranch(tx, company, employee);
+      final resolved = branch != null
+          ? _resolveBranchHolidayRules(rules, branch, baseStatus)
+          : employee == null
+          ? <String, dynamic>{
+              'applicability_status': baseStatus,
+              'applicability_source': 'company',
+              'applicability_rule_id': null,
+              'applicability_effective_from': null,
+            }
+          : _resolvedHolidayFields(
+              resolvedEmployeeHolidays![row[1] as String],
+              row[6] as String,
+              baseStatus,
             );
       result.add({
         'id': row[0],
@@ -693,9 +832,16 @@ final class Attendance {
         'public_source_scope': row[8],
         'public_date_status': row[9],
         'created_at': row[10],
-        'applicability_status': publicReference
-            ? row[12] ?? 'review_required'
-            : 'applicable',
+        'base_applicability_status': baseStatus,
+        'applicability_status': resolved['applicability_status'],
+        'applicability_source': resolved['applicability_source'],
+        'applicability_rule_id': resolved['applicability_rule_id'],
+        'applicability_effective_from':
+            resolved['applicability_effective_from'],
+        'holiday_branch_id_snapshot': employee == null
+            ? branch
+            : employeeBranch,
+        'applicability_rule_history': rules,
         'applicability_review_reason': reviewReason?['reason'],
         'applicability_reviewed_by': row[14],
         'applicability_reviewed_at': row[15],
@@ -1110,6 +1256,153 @@ final class Attendance {
       };
     },
   );
+
+  Future<Map<String, dynamic>> createHolidayApplicabilityRule({
+    required String actor,
+    required String company,
+    required String holiday,
+    required String operation,
+    required String effectiveFrom,
+    required String applicability,
+    required String reason,
+    String? branch,
+    String? employee,
+  }) {
+    if ((branch == null) == (employee == null) ||
+        !{'applicable', 'not_applicable'}.contains(applicability) ||
+        reason.trim().isEmpty) {
+      throw const FormatException('Invalid scoped holiday applicability');
+    }
+    final canonical = jsonEncode([
+      'attendance.holiday.applicability.rule.create',
+      holiday,
+      branch,
+      employee,
+      effectiveFrom,
+      applicability,
+      cipher.fingerprint(reason),
+    ]);
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopeBranches: employee == null && branch != null ? [branch] : null,
+      scopeEmployee: employee,
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      scopeAnyPermissions: employee == null
+          ? null
+          : const ['employee.read', 'employee.manage'],
+      requireActiveBranches: true,
+      canonicalInput: canonical,
+      mutate: (tx) async {
+        await lockAttendanceCompany(tx, company);
+        final holidayRows = await tx.execute(
+          Sql.named('''
+            SELECT h.holiday_on::text,h.holiday_scope,h.work_required
+            FROM hr.attendance_company_holiday h
+            WHERE h.company_id=CAST(@company AS uuid)
+              AND h.id=CAST(@holiday AS uuid) AND h.archived_at IS NULL
+            FOR UPDATE
+          '''),
+          parameters: {'company': company, 'holiday': holiday},
+        );
+        if (holidayRows.isEmpty) throw const AttendanceResourceNotFound();
+        final holidayDate = holidayRows.single[0] as String;
+        if (effectiveFrom.compareTo(holidayDate) > 0) {
+          throw const FormatException(
+            'Effective date cannot follow the holiday date',
+          );
+        }
+        final baseReview = await tx.execute(
+          Sql.named('''
+            SELECT applicability
+            FROM hr.attendance_holiday_applicability_review
+            WHERE company_id=CAST(@company AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+            ORDER BY created_at DESC,id DESC LIMIT 1
+          '''),
+          parameters: {'company': company, 'holiday': holiday},
+        );
+        if (holidayRows.single[1] == 'public_reference' &&
+            baseReview.isEmpty) {
+          throw const OperationConflict();
+        }
+        final holidayStart = await tx.execute(
+          Sql.named(
+            "SELECT CAST(@day AS date)::timestamp AT TIME ZONE 'Asia/Beirut'",
+          ),
+          parameters: {'day': holidayDate},
+        );
+        String? targetBranch = branch;
+        if (employee != null) {
+          final branchRows = await tx.execute(
+                Sql.named('''
+                  SELECT branch_id::text FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+                '''),
+                parameters: {'company': company, 'employee': employee},
+              );
+          if (branchRows.isEmpty) throw const AttendanceResourceNotFound();
+          targetBranch = branchRows.single[0] as String?;
+        }
+        await _requireOpenPeriodForBranches(
+          tx,
+          company,
+          holidayStart.single[0] as DateTime,
+          targetBranch == null ? null : [targetBranch],
+        );
+        final id = _uuidV4();
+        final encryptedReason = await cipher.encrypt(
+          {'reason': reason.trim()},
+          company: company,
+          employee: 'attendance-holiday-rule:$id',
+        );
+        final rows = await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.attendance_holiday_applicability_rule(
+              id,company_id,holiday_id,branch_id,employee_id,effective_from,
+              applicability,reason_ciphertext,created_by)
+            VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@holiday AS uuid),
+              CAST(@branch AS uuid),CAST(@employee AS uuid),CAST(@effective AS date),
+              @applicability,@reason,CAST(@actor AS uuid))
+            RETURNING id::text,holiday_id::text,branch_id::text,employee_id::text,
+              effective_from::text,applicability,created_at::text
+          '''),
+          parameters: {
+            'id': id,
+            'company': company,
+            'holiday': holiday,
+            'branch': branch,
+            'employee': employee,
+            'effective': effectiveFrom,
+            'applicability': applicability,
+            'reason': encryptedReason,
+            'actor': actor,
+          },
+        );
+        final row = rows.single;
+        await _audit(
+          tx,
+          actor,
+          company,
+          holiday,
+          'attendance.holiday.applicability_rule_created',
+          '${branch ?? employee}:$effectiveFrom:$applicability',
+        );
+        return {
+          'id': row[0],
+          'holiday_id': row[1],
+          'branch_id': row[2],
+          'employee_id': row[3],
+          'effective_from': row[4],
+          'applicability': row[5],
+          'created_at': row[6],
+        };
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> list({
     required String actor,
@@ -1599,7 +1892,23 @@ final class Attendance {
         ..['approved_overtime'] = approvedOvertime
         ..['overtime_unresolved_minutes'] = unresolvedOvertimeMinutes
         ..['overtime_snapshot_invalid'] = invalidOvertimeSnapshot
-        ..['night_shift_allowance_records'] = nightShiftAllowanceRecords;
+        ..['night_shift_allowance_records'] = nightShiftAllowanceRecords
+        ..['holiday_applicability_snapshots'] = [
+          for (final day in reportDays)
+            if (day['holiday_id'] != null)
+              {
+                'holiday_id': day['holiday_id'],
+                'holiday_on': day['date'],
+                'holiday_applicability': day['holiday_applicability_status'],
+                'base_applicability': day['holiday_base_applicability_status'],
+                'applicability_source': day['holiday_applicability_source'],
+                'rule_id': day['holiday_applicability_rule_id'],
+                'rule_effective_from':
+                    day['holiday_applicability_effective_from'],
+                'branch_id_at_snapshot': day['holiday_branch_id_snapshot'],
+                'work_required': day['holiday_work_required'],
+              },
+        ];
       summaries.add({
         'employee_id': employee[0],
         'employee_no': employee[1],
@@ -1809,6 +2118,7 @@ final class Attendance {
       company: company,
       from: from,
       to: to,
+      employee: employee,
     );
     final leaveRows = await tx.execute(
       Sql.named('''
@@ -1958,17 +2268,22 @@ final class Attendance {
     for (final day in dayKeys) {
       final scheduled = scheduleFor(day);
       final holidayEntries = holidaysByDay[day];
-      final companyHoliday =
+      final companyHolidayCandidate =
           holidayEntries?['company_holiday'] as Map<String, dynamic>?;
       final publicHolidayReference =
           holidayEntries?['public_reference'] as Map<String, dynamic>?;
       final referenceNeedsReview =
           publicHolidayReference != null &&
           publicHolidayReference['applicability_status'] != 'applicable';
+      final companyHoliday = companyHolidayCandidate != null &&
+              companyHolidayCandidate['applicability_status'] == 'applicable'
+          ? companyHolidayCandidate
+          : null;
       final holiday =
           companyHoliday ??
           (referenceNeedsReview ? null : publicHolidayReference);
-      final holidayForDisplay = holiday ?? publicHolidayReference;
+      final holidayForDisplay =
+          holiday ?? companyHolidayCandidate ?? publicHolidayReference;
       final overrideKind = scheduled?['override_kind'];
       final holidayWorkRequired = holidayRequiresWork(scheduled, holiday);
       final weekday = DateTime.parse('${day}T00:00:00Z').weekday;
@@ -2166,17 +2481,28 @@ final class Attendance {
         'holiday_name_ar': holidayForDisplay?['name_ar'],
         'holiday_name_en': holidayForDisplay?['name_en'],
         'holiday_name_fr': holidayForDisplay?['name_fr'],
+        'holiday_id': holidayForDisplay?['id'],
         'holiday_scope': holidayForDisplay?['holiday_scope'],
         'holiday_source_reference': publicHolidayReference?['source_reference'],
         'holiday_public_source_scope':
             publicHolidayReference?['public_source_scope'],
         'holiday_public_date_status':
             publicHolidayReference?['public_date_status'],
+        'holiday_base_applicability_status':
+            holidayForDisplay?['base_applicability_status'],
         'holiday_applicability_status':
-            publicHolidayReference?['applicability_status'],
-        'holiday_applicable': publicHolidayReference == null
+            holidayForDisplay?['applicability_status'],
+        'holiday_applicability_source':
+            holidayForDisplay?['applicability_source'],
+        'holiday_applicability_rule_id':
+            holidayForDisplay?['applicability_rule_id'],
+        'holiday_applicability_effective_from':
+            holidayForDisplay?['applicability_effective_from'],
+        'holiday_branch_id_snapshot':
+            holidayForDisplay?['holiday_branch_id_snapshot'],
+        'holiday_applicable': holidayForDisplay == null
             ? null
-            : !referenceNeedsReview,
+            : holidayForDisplay['applicability_status'] == 'applicable',
         'holiday_public_reference_present': publicHolidayReference != null,
         'holiday_work_required': holiday == null ? null : holidayWorkRequired,
         'schedule_override_kind': ?overrideKind,
@@ -3137,12 +3463,15 @@ final class Attendance {
       await lockAttendanceCompany(tx, company);
       final locked = await tx.execute(
         Sql.named('''
-          SELECT id FROM hr.attendance_period
+          SELECT starts_on::text,ends_on::text FROM hr.attendance_period
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@period AS uuid)
+          FOR UPDATE
         '''),
         parameters: {'company': company, 'period': period},
       );
       if (locked.isEmpty) throw const OperationConflict();
+      final periodStarts = locked.single[0] as String;
+      final periodEnds = locked.single[1] as String;
       final latest = await tx.execute(
         Sql.named('''
           SELECT event,actor_id::text FROM hr.attendance_period_event
@@ -3162,6 +3491,8 @@ final class Attendance {
         _ => false,
       };
       if (!valid) throw const OperationConflict();
+      Map<String, Map<String, Map<String, dynamic>>>? holidaySnapshots;
+      final snapshotBranches = <String, String?>{};
       if (event == 'closed') {
         final pending = await tx.execute(
           Sql.named('''
@@ -3206,6 +3537,25 @@ final class Attendance {
           parameters: {'company': company, 'period': period},
         );
         if (pending.single[0] == true) throw const OperationConflict();
+        final employeeRows = await tx.execute(
+          Sql.named('''
+            SELECT id::text,branch_id::text FROM hr.employee
+            WHERE company_id=CAST(@company AS uuid)
+            ORDER BY id
+          '''),
+          parameters: {'company': company},
+        );
+        final employees = [for (final row in employeeRows) row[0] as String];
+        for (final row in employeeRows) {
+          snapshotBranches[row[0] as String] = row[1] as String?;
+        }
+        holidaySnapshots = await readScheduleHolidaysByEmployee(
+          tx,
+          company: company,
+          employees: employees,
+          from: periodStarts,
+          to: periodEnds,
+        );
       }
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
@@ -3216,9 +3566,10 @@ final class Attendance {
       await tx.execute(
         Sql.named('''
           INSERT INTO hr.attendance_period_event(
-            id,company_id,period_id,event,reason_ciphertext,actor_id)
+            id,company_id,period_id,event,reason_ciphertext,actor_id,
+            f26_holiday_snapshot_version)
           VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@period AS uuid),
-            @event,@reason,CAST(@actor AS uuid))
+            @event,@reason,CAST(@actor AS uuid),CAST(@snapshot_version AS smallint))
         '''),
         parameters: {
           'id': id,
@@ -3227,8 +3578,80 @@ final class Attendance {
           'event': event,
           'reason': encryptedReason,
           'actor': actor,
+          'snapshot_version': event == 'closed' ? 1 : null,
         },
       );
+      if (holidaySnapshots != null) {
+        for (final employeeEntry in holidaySnapshots.entries) {
+          final expectedHolidayIds = <String>{};
+          for (final dayEntry in employeeEntry.value.entries) {
+            for (final holidayValue in dayEntry.value.values) {
+              if (holidayValue is Map<String, dynamic>) {
+                expectedHolidayIds.add(holidayValue['id'] as String);
+              }
+            }
+          }
+          final sortedHolidayIds = expectedHolidayIds.toList()..sort();
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.attendance_period_holiday_snapshot_set(
+                company_id,period_id,close_event_id,employee_id,
+                branch_id_at_close,expected_row_count,expected_holiday_ids,
+                created_by)
+              VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                CAST(@close_event AS uuid),CAST(@employee AS uuid),
+                CAST(@branch AS uuid),@expected_count,CAST(@holidays AS uuid[]),
+                CAST(@actor AS uuid))
+            '''),
+            parameters: {
+              'company': company,
+              'period': period,
+              'close_event': id,
+              'employee': employeeEntry.key,
+              'branch': snapshotBranches[employeeEntry.key],
+              'expected_count': sortedHolidayIds.length,
+              'holidays': sortedHolidayIds,
+              'actor': actor,
+            },
+          );
+          for (final dayEntry in employeeEntry.value.entries) {
+            for (final holidayValue in dayEntry.value.values) {
+              if (holidayValue is! Map<String, dynamic>) continue;
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.attendance_period_holiday_snapshot(
+                    company_id,period_id,close_event_id,employee_id,holiday_id,
+                    holiday_on,branch_id_at_close,base_applicability,
+                    applicability,work_required,applicability_source,rule_id,
+                    rule_effective_from,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                    CAST(@close_event AS uuid),CAST(@employee AS uuid),
+                    CAST(@holiday AS uuid),CAST(@holiday_on AS date),
+                    CAST(@branch AS uuid),@base,@applicability,@work_required,
+                    @source,CAST(@rule AS uuid),CAST(@effective AS date),
+                    CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'period': period,
+                  'close_event': id,
+                  'employee': employeeEntry.key,
+                  'holiday': holidayValue['id'],
+                  'holiday_on': dayEntry.key,
+                  'branch': holidayValue['holiday_branch_id_snapshot'],
+                  'base': holidayValue['base_applicability_status'],
+                  'applicability': holidayValue['applicability_status'],
+                  'work_required': holidayValue['work_required'] == true,
+                  'source': holidayValue['applicability_source'],
+                  'rule': holidayValue['applicability_rule_id'],
+                  'effective': holidayValue['applicability_effective_from'],
+                  'actor': actor,
+                },
+              );
+            }
+          }
+        }
+      }
       await _audit(
         tx,
         actor,
@@ -4083,6 +4506,65 @@ final class Attendance {
       parameters: {'company': company, 'employee': employee, 'permission': permission},
     );
     if (rows.single[0] != true) throw const OperationDenied();
+  }
+
+  Future<String?> _employeeBranch(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (rows.isEmpty) throw const AttendanceResourceNotFound();
+    return rows.single[0] as String?;
+  }
+
+  Map<String, dynamic> _resolveBranchHolidayRules(
+    List<Map<String, dynamic>> rules,
+    String branch,
+    String baseStatus,
+  ) {
+    final rule = rules
+        .where(
+          (item) =>
+              item['kind'] == 'branch_rule' && item['branch_id'] == branch,
+        )
+        .firstOrNull;
+    return {
+      'applicability_status':
+          baseStatus == 'review_required'
+              ? baseStatus
+              : rule?['applicability'] ?? baseStatus,
+      'applicability_source': rule == null ? 'company' : 'branch',
+      'applicability_rule_id': rule?['id'],
+      'applicability_effective_from': rule?['effective_from'],
+    };
+  }
+
+  Map<String, dynamic> _resolvedHolidayFields(
+    Map<String, dynamic>? byDate,
+    String scope,
+    String baseStatus,
+  ) {
+    final scopeKey = scope == 'company'
+        ? 'company_holiday'
+        : 'public_reference';
+    final holiday = byDate?[scopeKey] as Map<String, dynamic>?;
+    return {
+      'applicability_status':
+          holiday?['applicability_status'] ?? baseStatus,
+      'applicability_source':
+          holiday?['applicability_source'] ?? 'company',
+      'applicability_rule_id': holiday?['applicability_rule_id'],
+      'applicability_effective_from':
+          holiday?['applicability_effective_from'],
+    };
   }
 
   Future<void> _requireBranchAccess(
