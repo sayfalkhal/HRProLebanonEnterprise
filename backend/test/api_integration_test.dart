@@ -26862,7 +26862,11 @@ void main() {
         final branchId = branchCreated.body['branch']['id'] as String;
         extraBranchIds.add(branchId);
 
-        Future<String> createSnapshotEmployee(String employeeNo, {String? branch}) async {
+        Future<String> createSnapshotEmployee(
+          String employeeNo, {
+          String? branch,
+          bool trackForCleanup = true,
+        }) async {
           final created = await call(
             'POST',
             '/v1/companies/$company/employees',
@@ -26877,16 +26881,88 @@ void main() {
           );
           expect(created.status, 201, reason: '${created.body}');
           final employeeId = created.body['employee']['id'] as String;
-          employeeIds.add(employeeId);
+          if (trackForCleanup) employeeIds.add(employeeId);
           return employeeId;
         }
 
         final branchedEmployee = await createSnapshotEmployee(
           'F26B${suffix.substring(0, 8).toUpperCase()}',
           branch: branchId,
+          trackForCleanup: false,
         );
         final unbranchedEmployee = await createSnapshotEmployee(
           'F26U${suffix.substring(0, 8).toUpperCase()}',
+        );
+        final typeOnlyEmployee = await createSnapshotEmployee(
+          'F26T${suffix.substring(0, 8).toUpperCase()}',
+          trackForCleanup: false,
+        );
+        final employmentTypesPath = '/v1/companies/$company/employment-types';
+        Future<String> createEmploymentType(String code, String label) async {
+          final created = await call(
+            'POST',
+            employmentTypesPath,
+            token: token,
+            body: {
+              'code': code,
+              'classification': 'full_time',
+              'name_ar': 'نوع توظيف $label',
+              'name_en': 'Synthetic $label employment type',
+              'name_fr': 'Type synthétique $label',
+            },
+            headers: {'x-operation-id': operation()},
+          );
+          expect(created.status, 201, reason: '${created.body}');
+          return created.body['employment_type']['id'] as String;
+        }
+
+        final typeAId = await createEmploymentType(
+          'F26A${prefix.toUpperCase()}',
+          'F26 initial',
+        );
+        final typeBId = await createEmploymentType(
+          'F26B${prefix.toUpperCase()}',
+          'F26 later',
+        );
+        Future<Map<String, dynamic>> assignEmploymentType(
+          String employeeId,
+          String typeId,
+          String effectiveFrom,
+        ) async {
+          final currentVersion = (await owner.execute(
+            Sql.named('''
+              SELECT version FROM hr.employee
+              WHERE company_id=CAST(@company AS uuid)
+                AND id=CAST(@employee AS uuid)
+            '''),
+            parameters: {'company': company, 'employee': employeeId},
+          )).single[0] as int;
+          final assignment = await call(
+            'POST',
+            '/v1/companies/$company/employees/$employeeId/employment-types',
+            token: token,
+            body: {
+              'employment_type_id': typeId,
+              'effective_from': effectiveFrom,
+            },
+            headers: {
+              'x-operation-id': operation(),
+              'if-match': '$currentVersion',
+            },
+          );
+          expect(assignment.status, 201, reason: '${assignment.body}');
+          return assignment.body['assignment'] as Map<String, dynamic>;
+        }
+
+        final branchedTypeAssignment = await assignEmploymentType(
+          branchedEmployee,
+          typeAId,
+          date(2),
+        );
+        final typeOnlyInitialAssignment = await assignEmploymentType(
+          typeOnlyEmployee,
+          typeAId,
+          date(2),
         );
         final suspendedLeave = await call(
           'POST',
@@ -26992,6 +27068,7 @@ void main() {
           for (final query in [
             '?branch_id=$branchId',
             '?employee_id=$branchedEmployee',
+            '?employment_type_id=$typeAId',
           ]) {
             final hiddenScope = await call(
               'GET',
@@ -27001,6 +27078,13 @@ void main() {
             expect(hiddenScope.status, 403);
             expect(hiddenScope.body, {'error': 'forbidden'});
           }
+          final hiddenTypeHistory = await call(
+            'GET',
+            '/v1/companies/$company/employees/$branchedEmployee/employment-types',
+            token: limitedToken,
+          );
+          expect(hiddenTypeHistory.status, 403);
+          expect(hiddenTypeHistory.body, {'error': 'forbidden'});
         } finally {
           for (final table in [
             'operation_receipt',
@@ -27230,7 +27314,10 @@ void main() {
                   ev.f26_holiday_snapshot_version,
                   h.branch_id_at_close::text,h.base_applicability,
                   h.applicability,h.applicability_source,h.rule_id::text,
-                  h.rule_effective_from::text
+                  h.rule_effective_from::text,
+                  h.employment_type_id_at_close::text,
+                  h.employment_type_assignment_id_at_close::text,
+                  h.employment_type_effective_from_at_close::text
                 FROM hr.attendance_period_holiday_snapshot_set s
                 JOIN hr.attendance_period_holiday_snapshot h
                   ON h.company_id=s.company_id AND h.period_id=s.period_id
@@ -27261,12 +27348,33 @@ void main() {
         expect(branchedSnapshot[6], 'company');
         expect(branchedSnapshot[7], isNull);
         expect(branchedSnapshot[8], isNull);
+        expect(branchedSnapshot[9], typeAId);
+        expect(branchedSnapshot[10], branchedTypeAssignment['id']);
+        expect(branchedSnapshot[11], date(2));
         final unbranchedSnapshot = await snapshotRow(unbranchedEmployee);
         expect(unbranchedSnapshot[0], isNull);
         expect(unbranchedSnapshot[2], 1);
         expect(unbranchedSnapshot[3], isNull);
         expect(unbranchedSnapshot[4], 'review_required');
         expect(unbranchedSnapshot[5], 'review_required');
+        expect(unbranchedSnapshot[9], isNull);
+        expect(unbranchedSnapshot[10], isNull);
+        expect(unbranchedSnapshot[11], isNull);
+        final typeOnlySnapshot = await snapshotRow(typeOnlyEmployee);
+        expect(typeOnlySnapshot[9], typeAId);
+        expect(typeOnlySnapshot[10], typeOnlyInitialAssignment['id']);
+        expect(typeOnlySnapshot[11], date(2));
+
+        final branchedTypeAssignmentLater = await assignEmploymentType(
+          branchedEmployee,
+          typeBId,
+          date(3),
+        );
+        final typeOnlyAssignmentLater = await assignEmploymentType(
+          typeOnlyEmployee,
+          typeBId,
+          date(3),
+        );
 
         final resolvedSnapshots = await asRuntimeActor(
           (tx) => readScheduleHolidaysByEmployee(
@@ -27298,6 +27406,15 @@ void main() {
           resolvedBranchedHoliday['holiday_branch_id_snapshot'],
           branchId,
         );
+        expect(resolvedBranchedHoliday['employment_type_id_at_close'], typeAId);
+        expect(
+          resolvedBranchedHoliday['employment_type_assignment_id_at_close'],
+          branchedTypeAssignment['id'],
+        );
+        expect(
+          resolvedBranchedHoliday['employment_type_effective_from_at_close'],
+          date(2),
+        );
         final resolvedUnbranchedHoliday = resolvedSnapshots[unbranchedEmployee]![
               date(2)
             ]!['public_reference']
@@ -27309,6 +27426,18 @@ void main() {
         expect(
           resolvedUnbranchedHoliday['holiday_branch_id_snapshot'],
           isNull,
+        );
+        final resolvedTypeOnlyHoliday =
+            resolvedSnapshots[typeOnlyEmployee]![date(2)]!['public_reference']
+                as Map<String, dynamic>;
+        expect(resolvedTypeOnlyHoliday['employment_type_id_at_close'], typeAId);
+        expect(
+          resolvedTypeOnlyHoliday['employment_type_assignment_id_at_close'],
+          typeOnlyInitialAssignment['id'],
+        );
+        expect(
+          resolvedTypeOnlyHoliday['employment_type_effective_from_at_close'],
+          date(2),
         );
         final snapshotDate = DateTime.parse(date(2));
         final calendarStart = date(2).substring(0, 7) + '-01';
@@ -27370,7 +27499,10 @@ void main() {
             SELECT holiday_on::text,branch_id_at_close::text,
               base_applicability,applicability,work_required,
               applicability_source,rule_id::text,rule_effective_from::text,
-              created_by::text,close_event_id::text,created_at
+              created_by::text,close_event_id::text,created_at,
+              employment_type_id_at_close::text,
+              employment_type_assignment_id_at_close::text,
+              employment_type_effective_from_at_close::text
             FROM hr.attendance_period_holiday_snapshot
             WHERE company_id=CAST(@company AS uuid)
               AND period_id=CAST(@period AS uuid)
@@ -27396,13 +27528,18 @@ void main() {
                     company_id,period_id,close_event_id,employee_id,holiday_id,
                     holiday_on,branch_id_at_close,base_applicability,
                     applicability,work_required,applicability_source,rule_id,
-                    rule_effective_from,created_by,created_at)
+                    rule_effective_from,created_by,created_at,
+                    employment_type_id_at_close,
+                    employment_type_assignment_id_at_close,
+                    employment_type_effective_from_at_close)
                   VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
                     CAST(@close_event AS uuid),CAST(@employee AS uuid),
                     CAST(@holiday AS uuid),CAST(@holiday_on AS date),
                     CAST(@branch AS uuid),@base,@applicability,@work_required,
                     @source,CAST(@rule AS uuid),CAST(@effective AS date),
-                    CAST(@actor AS uuid),@created_at)
+                    CAST(@actor AS uuid),@created_at,
+                    CAST(@type_id AS uuid),CAST(@type_assignment AS uuid),
+                    CAST(@type_effective AS date))
                   ON CONFLICT (company_id,close_event_id,employee_id,holiday_id)
                   DO NOTHING
                 '''),
@@ -27422,6 +27559,9 @@ void main() {
                   'effective': savedSnapshot[7],
                   'actor': savedSnapshot[8],
                   'created_at': savedSnapshot[10],
+                  'type_id': savedSnapshot[11],
+                  'type_assignment': savedSnapshot[12],
+                  'type_effective': savedSnapshot[13],
                 },
               );
             });
@@ -27542,13 +27682,18 @@ void main() {
                   company_id,period_id,close_event_id,employee_id,holiday_id,
                   holiday_on,branch_id_at_close,base_applicability,
                   applicability,work_required,applicability_source,rule_id,
-                  rule_effective_from,created_by,created_at)
+                rule_effective_from,created_by,created_at,
+                employment_type_id_at_close,
+                employment_type_assignment_id_at_close,
+                employment_type_effective_from_at_close)
                 VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
                   CAST(@close_event AS uuid),CAST(@employee AS uuid),
                   CAST(@holiday AS uuid),CAST(@holiday_on AS date),
                   CAST(@branch AS uuid),@base,@applicability,@work_required,
                   @source,CAST(@rule AS uuid),CAST(@effective AS date),
-                  CAST(@actor AS uuid),@created_at)
+                CAST(@actor AS uuid),@created_at,
+                CAST(@type_id AS uuid),CAST(@type_assignment AS uuid),
+                CAST(@type_effective AS date))
                 ON CONFLICT (company_id,close_event_id,employee_id,holiday_id)
                 DO NOTHING
               '''),
@@ -27568,6 +27713,9 @@ void main() {
                 'effective': savedSnapshot[7],
                 'actor': savedSnapshot[8],
                 'created_at': savedSnapshot[10],
+              'type_id': savedSnapshot[11],
+              'type_assignment': savedSnapshot[12],
+              'type_effective': savedSnapshot[13],
               },
             );
           });
@@ -27585,6 +27733,198 @@ void main() {
         );
         expect(reclosePeriod.status, 201, reason: '${reclosePeriod.body}');
         final reclosePeriodId = reclosePeriod.body['period']['id'] as String;
+        final recloseReview = await call(
+          'POST',
+          '$attendance/holidays/$recloseHoliday/applicability',
+          token: token,
+          body: {
+            'applicability': 'applicable',
+            'work_required': false,
+            'reason': 'Synthetic F26 employment type rules',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(recloseReview.status, 201, reason: '${recloseReview.body}');
+        final branchTypeRule = await call(
+          'POST',
+          '$attendance/holidays/$recloseHoliday/applicability-rules',
+          token: token,
+          body: {
+            'branch_id': branchId,
+            'effective_from': date(3),
+            'applicability': 'applicable',
+            'reason': 'Synthetic overlapping branch rule',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(branchTypeRule.status, 201,
+            reason: '${branchTypeRule.body}');
+        final typeRule = await call(
+          'POST',
+          '$attendance/holidays/$recloseHoliday/applicability-rules',
+          token: token,
+          body: {
+            'employment_type_id': typeBId,
+            'effective_from': date(3),
+            'applicability': 'not_applicable',
+            'reason': 'Synthetic stable employment type rule',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(typeRule.status, 201, reason: '${typeRule.body}');
+        expect(
+          typeRule.body['rule']['employment_type_id'],
+          typeBId,
+        );
+        expect(typeRule.body['rule']['branch_id'], isNull);
+        expect(typeRule.body['rule']['employee_id'], isNull);
+        final typeFilteredHolidays = await call(
+          'GET',
+          '$attendance/holidays?employment_type_id=$typeBId',
+          token: token,
+        );
+        expect(typeFilteredHolidays.status, 200,
+            reason: '${typeFilteredHolidays.body}');
+        final filteredTypeHoliday =
+            (typeFilteredHolidays.body['holidays'] as List).singleWhere(
+                  (row) => row['id'] == recloseHoliday,
+                )
+                as Map<String, dynamic>;
+        expect(filteredTypeHoliday['applicability_source'], 'employment_type');
+        expect(filteredTypeHoliday['applicability_status'], 'not_applicable');
+        final filteredTypeRule =
+            (filteredTypeHoliday['applicability_rule_history'] as List).singleWhere(
+                  (row) => row['id'] == typeRule.body['rule']['id'],
+                )
+                as Map<String, dynamic>;
+        expect(filteredTypeRule['kind'], 'employment_type_rule');
+        expect(filteredTypeRule['employment_type_id'], typeBId);
+        expect(filteredTypeRule['effective_from'], date(3));
+
+        await expectLater(
+          asRuntimeActor(
+            (tx) => readScheduleHolidaysByEmployee(
+              tx,
+              company: company,
+              employees: [branchedEmployee],
+              from: date(3),
+              to: date(3),
+            ),
+          ),
+          throwsA(isA<OperationConflict>()),
+        );
+        await expectLater(
+          asRuntimeActor(
+            (tx) => readScheduleHolidaysByEmployee(
+              tx,
+              company: company,
+              employees: [unbranchedEmployee],
+              from: date(3),
+              to: date(3),
+            ),
+          ),
+          throwsA(isA<OperationConflict>()),
+        );
+        final resolvedTypeEmployee = await asRuntimeActor(
+          (tx) => readScheduleHolidaysByEmployee(
+            tx,
+            company: company,
+            employees: [typeOnlyEmployee],
+            from: date(3),
+            to: date(3),
+          ),
+        );
+        final typeOnlyHoliday = resolvedTypeEmployee[typeOnlyEmployee]![date(3)]![
+          'public_reference'
+        ] as Map<String, dynamic>;
+        expect(typeOnlyHoliday['applicability_source'], 'employment_type');
+        expect(typeOnlyHoliday['applicability_status'], 'not_applicable');
+        expect(typeOnlyHoliday['applicability_rule_id'], typeRule.body['rule']['id']);
+        expect(typeOnlyHoliday['employment_type_id_at_close'], typeBId);
+        expect(
+          typeOnlyHoliday['employment_type_assignment_id_at_close'],
+          typeOnlyAssignmentLater['id'],
+        );
+
+        final branchEmployeeVersion = (await owner.execute(
+          Sql.named('''
+            SELECT version FROM hr.employee
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@employee AS uuid)
+          '''),
+          parameters: {'company': company, 'employee': branchedEmployee},
+        )).single[0] as int;
+        final typeConflictLeave = await call(
+          'POST',
+          '/v1/companies/$company/employees/$branchedEmployee/leaves',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'starts_on': date(3),
+            'ends_on': date(3),
+            'details': {'note': 'Synthetic type scope conflict lookup'},
+          },
+          headers: {
+            'x-operation-id': operation(),
+            'if-match': '$branchEmployeeVersion',
+          },
+        );
+        expect(typeConflictLeave.status, 201,
+            reason: '${typeConflictLeave.body}');
+        final recloseDate = DateTime.parse(date(3));
+        final recloseCalendarStart = date(3).substring(0, 7) + '-01';
+        final recloseCalendarEnd = DateTime(
+          recloseDate.year,
+          recloseDate.month + 1,
+          0,
+        ).toIso8601String().substring(0, 10);
+        final typeConflictCalendar = await call(
+          'GET',
+          '/v1/companies/$company/leaves/calendar?from=$recloseCalendarStart&to=$recloseCalendarEnd',
+          token: token,
+        );
+        expect(typeConflictCalendar.status, 409);
+        expect(typeConflictCalendar.body, {'error': 'employee_conflict'});
+        final employeeTypeRule = await call(
+          'POST',
+          '$attendance/holidays/$recloseHoliday/applicability-rules',
+          token: token,
+          body: {
+            'employee_id': branchedEmployee,
+            'effective_from': date(3),
+            'applicability': 'applicable',
+            'reason': 'Synthetic direct employee rule precedence',
+          },
+          headers: {'x-operation-id': operation()},
+        );
+        expect(employeeTypeRule.status, 201,
+            reason: '${employeeTypeRule.body}');
+        final resolvedEmployeeRule = await asRuntimeActor(
+          (tx) => readScheduleHolidaysByEmployee(
+            tx,
+            company: company,
+            employees: [branchedEmployee],
+            from: date(3),
+            to: date(3),
+          ),
+        );
+        final directTypeRuleHoliday = resolvedEmployeeRule[branchedEmployee]![
+          date(3)
+        ]!['public_reference'] as Map<String, dynamic>;
+        expect(directTypeRuleHoliday['applicability_source'], 'employee');
+        expect(
+          directTypeRuleHoliday['applicability_rule_id'],
+          employeeTypeRule.body['rule']['id'],
+        );
+        expect(directTypeRuleHoliday['employment_type_id_at_close'], typeBId);
+        expect(
+          directTypeRuleHoliday['employment_type_assignment_id_at_close'],
+          branchedTypeAssignmentLater['id'],
+        );
+        expect(
+          directTypeRuleHoliday['employment_type_effective_from_at_close'],
+          date(3),
+        );
         Future<void> transition(String event, String session) async {
           final response = await call(
             'POST',
@@ -27613,7 +27953,9 @@ void main() {
             SELECT employee_id::text,holiday_id::text,holiday_on::text,
               branch_id_at_close::text,base_applicability,applicability,
               work_required,applicability_source,rule_id::text,
-              rule_effective_from::text
+              rule_effective_from::text,employment_type_id_at_close::text,
+              employment_type_assignment_id_at_close::text,
+              employment_type_effective_from_at_close::text
             FROM hr.attendance_period_holiday_snapshot
             WHERE company_id=CAST(@company AS uuid)
               AND period_id=CAST(@period AS uuid)
@@ -27686,7 +28028,9 @@ void main() {
             SELECT employee_id::text,holiday_id::text,holiday_on::text,
               branch_id_at_close::text,base_applicability,applicability,
               work_required,applicability_source,rule_id::text,
-              rule_effective_from::text
+              rule_effective_from::text,employment_type_id_at_close::text,
+              employment_type_assignment_id_at_close::text,
+              employment_type_effective_from_at_close::text
             FROM hr.attendance_period_holiday_snapshot
             WHERE company_id=CAST(@company AS uuid)
               AND period_id=CAST(@period AS uuid)
@@ -27757,6 +28101,29 @@ void main() {
           },
         )).single[0] as int;
         expect(latestSnapshotCount, savedFirstCloseMarkerCount);
+        final latestTypeSnapshot = await owner.execute(
+          Sql.named('''
+            SELECT employment_type_id_at_close::text,
+              employment_type_assignment_id_at_close::text,
+              employment_type_effective_from_at_close::text
+            FROM hr.attendance_period_holiday_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND close_event_id=CAST(@close AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': reclosePeriodId,
+            'close': latestCloseId,
+            'employee': typeOnlyEmployee,
+            'holiday': recloseHoliday,
+          },
+        );
+        expect(latestTypeSnapshot.single[0], typeBId);
+        expect(latestTypeSnapshot.single[1], typeOnlyAssignmentLater['id']);
+        expect(latestTypeSnapshot.single[2], date(3));
 
         final closedReviewOperation = operation();
         const closedReason = 'Synthetic closed-period review must not persist';
