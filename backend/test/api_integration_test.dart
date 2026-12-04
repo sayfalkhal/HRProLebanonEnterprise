@@ -167,6 +167,8 @@ void main() {
               'payroll_run',
               'payroll_period',
               'attendance_night_window',
+              'attendance_period_holiday_snapshot',
+              'attendance_period_holiday_snapshot_set',
               'attendance_holiday_applicability_review',
               'attendance_company_holiday',
               'attendance_device_employee_mapping',
@@ -26943,6 +26945,247 @@ void main() {
         expect(unbranchedSnapshot[3], isNull);
         expect(unbranchedSnapshot[4], 'review_required');
         expect(unbranchedSnapshot[5], 'review_required');
+
+        final snapshotEmployeeVersion = (await owner.execute(
+          Sql.named('''
+            SELECT version FROM hr.employee
+            WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@employee AS uuid)
+          '''),
+          parameters: {'company': company, 'employee': branchedEmployee},
+        )).single[0] as int;
+        final snapshotLeave = await call(
+          'POST',
+          '/v1/companies/$company/employees/$branchedEmployee/leaves',
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'starts_on': date(2),
+            'ends_on': date(2),
+            'details': {'note': 'Synthetic incomplete snapshot lookup'},
+          },
+          headers: {
+            'x-operation-id': operation(),
+            'if-match': '$snapshotEmployeeVersion',
+          },
+        );
+        expect(snapshotLeave.status, 201, reason: '${snapshotLeave.body}');
+        final corruptRow = await owner.execute(
+          Sql.named('''
+            SELECT holiday_on::text,branch_id_at_close::text,
+              base_applicability,applicability,work_required,
+              applicability_source,rule_id::text,rule_effective_from::text,
+              created_by::text,close_event_id::text,created_at
+            FROM hr.attendance_period_holiday_snapshot
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND holiday_id=CAST(@holiday AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': snapshotPeriodId,
+            'employee': branchedEmployee,
+            'holiday': snapshotHoliday,
+          },
+        );
+        final savedSnapshot = corruptRow.single.toList();
+        Future<void> restoreSnapshotRow() => owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+                parameters: {'actor': id},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.attendance_period_holiday_snapshot(
+                    company_id,period_id,close_event_id,employee_id,holiday_id,
+                    holiday_on,branch_id_at_close,base_applicability,
+                    applicability,work_required,applicability_source,rule_id,
+                    rule_effective_from,created_by,created_at)
+                  VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                    CAST(@close_event AS uuid),CAST(@employee AS uuid),
+                    CAST(@holiday AS uuid),CAST(@holiday_on AS date),
+                    CAST(@branch AS uuid),@base,@applicability,@work_required,
+                    @source,CAST(@rule AS uuid),CAST(@effective AS date),
+                    CAST(@actor AS uuid),@created_at)
+                  ON CONFLICT (company_id,period_id,employee_id,holiday_id)
+                  DO NOTHING
+                '''),
+                parameters: {
+                  'company': company,
+                  'period': snapshotPeriodId,
+                  'close_event': savedSnapshot[9],
+                  'employee': branchedEmployee,
+                  'holiday': snapshotHoliday,
+                  'holiday_on': savedSnapshot[0],
+                  'branch': savedSnapshot[1],
+                  'base': savedSnapshot[2],
+                  'applicability': savedSnapshot[3],
+                  'work_required': savedSnapshot[4],
+                  'source': savedSnapshot[5],
+                  'rule': savedSnapshot[6],
+                  'effective': savedSnapshot[7],
+                  'actor': savedSnapshot[8],
+                  'created_at': savedSnapshot[10],
+                },
+              );
+            });
+        final snapshotDate = DateTime.parse(date(2));
+        final calendarStart = date(2).substring(0, 7) + '-01';
+        final calendarEnd = DateTime(
+          snapshotDate.year,
+          snapshotDate.month + 1,
+          0,
+        ).toIso8601String().substring(0, 10);
+        late dynamic incompleteCalendar;
+        try {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_period_holiday_snapshot
+              WHERE company_id=CAST(@company AS uuid)
+                AND period_id=CAST(@period AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND holiday_id=CAST(@holiday AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'period': snapshotPeriodId,
+              'employee': branchedEmployee,
+              'holiday': snapshotHoliday,
+            },
+          );
+          incompleteCalendar = await call(
+            'GET',
+            '/v1/companies/$company/leaves/calendar?from=$calendarStart&to=$calendarEnd',
+            token: token,
+          );
+        } finally {
+          await restoreSnapshotRow();
+        }
+        expect(incompleteCalendar.status, 409);
+        expect(incompleteCalendar.body, {'error': 'employee_conflict'});
+
+        final savedSnapshotSet = await owner.execute(
+          Sql.named('''
+            SELECT close_event_id::text,branch_id_at_close::text,
+              expected_row_count,array_to_json(expected_holiday_ids)::text,
+              created_by::text,created_at
+            FROM hr.attendance_period_holiday_snapshot_set
+            WHERE company_id=CAST(@company AS uuid)
+              AND period_id=CAST(@period AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'period': snapshotPeriodId,
+            'employee': branchedEmployee,
+          },
+        );
+        final marker = savedSnapshotSet.single.toList();
+        late dynamic missingMarkerCalendar;
+        try {
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_period_holiday_snapshot
+              WHERE company_id=CAST(@company AS uuid)
+                AND period_id=CAST(@period AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND holiday_id=CAST(@holiday AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'period': snapshotPeriodId,
+              'employee': branchedEmployee,
+              'holiday': snapshotHoliday,
+            },
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.attendance_period_holiday_snapshot_set
+              WHERE company_id=CAST(@company AS uuid)
+                AND period_id=CAST(@period AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'period': snapshotPeriodId,
+              'employee': branchedEmployee,
+            },
+          );
+          missingMarkerCalendar = await call(
+            'GET',
+            '/v1/companies/$company/leaves/calendar?from=$calendarStart&to=$calendarEnd',
+            token: token,
+          );
+        } finally {
+          await owner.runTx((tx) async {
+            await tx.execute(
+            Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+            parameters: {'actor': id},
+          );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.attendance_period_holiday_snapshot_set(
+                  company_id,period_id,close_event_id,employee_id,
+                  branch_id_at_close,expected_row_count,expected_holiday_ids,
+                  created_by,created_at)
+                VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                  CAST(@close_event AS uuid),CAST(@employee AS uuid),
+                  CAST(@branch AS uuid),@expected_count,
+                  CAST(@holidays AS uuid[]),CAST(@actor AS uuid),@created_at)
+                ON CONFLICT (company_id,period_id,employee_id) DO NOTHING
+              '''),
+              parameters: {
+                'company': company,
+                'period': snapshotPeriodId,
+                'close_event': marker[0],
+                'employee': branchedEmployee,
+                'branch': marker[1],
+                'expected_count': marker[2],
+                'holidays':
+                    (jsonDecode(marker[3] as String) as List).cast<String>(),
+                'actor': marker[4],
+                'created_at': marker[5],
+              },
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.attendance_period_holiday_snapshot(
+                  company_id,period_id,close_event_id,employee_id,holiday_id,
+                  holiday_on,branch_id_at_close,base_applicability,
+                  applicability,work_required,applicability_source,rule_id,
+                  rule_effective_from,created_by,created_at)
+                VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
+                  CAST(@close_event AS uuid),CAST(@employee AS uuid),
+                  CAST(@holiday AS uuid),CAST(@holiday_on AS date),
+                  CAST(@branch AS uuid),@base,@applicability,@work_required,
+                  @source,CAST(@rule AS uuid),CAST(@effective AS date),
+                  CAST(@actor AS uuid),@created_at)
+                ON CONFLICT (company_id,period_id,employee_id,holiday_id)
+                DO NOTHING
+              '''),
+              parameters: {
+                'company': company,
+                'period': snapshotPeriodId,
+                'close_event': savedSnapshot[9],
+                'employee': branchedEmployee,
+                'holiday': snapshotHoliday,
+                'holiday_on': savedSnapshot[0],
+                'branch': savedSnapshot[1],
+                'base': savedSnapshot[2],
+                'applicability': savedSnapshot[3],
+                'work_required': savedSnapshot[4],
+                'source': savedSnapshot[5],
+                'rule': savedSnapshot[6],
+                'effective': savedSnapshot[7],
+                'actor': savedSnapshot[8],
+                'created_at': savedSnapshot[10],
+              },
+            );
+          });
+        }
+        expect(missingMarkerCalendar.status, 409);
+        expect(missingMarkerCalendar.body, {'error': 'employee_conflict'});
 
         final closedReviewOperation = operation();
         const closedReason = 'Synthetic closed-period review must not persist';
