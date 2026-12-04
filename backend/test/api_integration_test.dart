@@ -26550,6 +26550,198 @@ void main() {
           );
         }
       });
+      test('F28 leave balance policies keep dated immutable versions', () async {
+        final login = await call(
+          'POST',
+          '/v1/session',
+          body: {'username': user, 'password': secret},
+        );
+        expect(login.status, 201);
+        final token = login.body['token'] as String;
+        final company = firstId!;
+        final prefix = suffix.substring(0, 8).toLowerCase();
+        String operation(int index) =>
+            'f2800000-0000-4000-a000-${prefix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+        final path = '/v1/companies/$company/leaves/balance-policies';
+        final firstBody = {
+          'leave_type': 'annual',
+          'effective_from': '2040-01-01',
+          'configuration': {
+            'carry_forward': {'maximum_days': 5},
+          },
+        };
+
+        final allBefore = await call('GET', path, token: token);
+        expect(allBefore.status, 200, reason: '${allBefore.body}');
+        final annualBefore = await call(
+          'GET',
+          '$path?leave_type=annual',
+          token: token,
+        );
+        expect(annualBefore.status, 200, reason: '${annualBefore.body}');
+        expect(
+          (annualBefore.body['policies'] as List)
+              .every((policy) => policy['leave_type'] == 'annual'),
+          isTrue,
+        );
+        final invalidConfiguration = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            'leave_type': 'annual',
+            'effective_from': '2040-01-01',
+            'configuration': ['not', 'an', 'object'],
+          },
+          headers: {'x-operation-id': operation(9)},
+        );
+        expect(invalidConfiguration.status, 400);
+        expect(invalidConfiguration.body, {
+          'error': 'invalid_leave_balance_policy',
+        });
+
+        final malformedRequest = await client.postUrl(
+          Uri.parse('http://127.0.0.1:${server.port}$path'),
+        );
+        malformedRequest.headers.set('authorization', 'Bearer $token');
+        malformedRequest.headers.set('x-operation-id', operation(10));
+        malformedRequest.headers.contentType = ContentType.json;
+        malformedRequest.write(
+          '{"leave_type":"annual","effective_from":"2040-01-01","configuration":',
+        );
+        final malformedResponse = await malformedRequest.close();
+        final malformedBody = jsonDecode(
+          await malformedResponse.transform(utf8.decoder).join(),
+        );
+        expect(malformedResponse.statusCode, 400);
+        expect(malformedBody, {'error': 'invalid_leave_balance_policy'});
+
+        final firstOperation = operation(1);
+        final created = await call(
+          'POST',
+          path,
+          token: token,
+          body: firstBody,
+          headers: {'x-operation-id': firstOperation},
+        );
+        expect(created.status, 201, reason: '${created.body}');
+        expect(created.body['policy']['version'], 1);
+        expect(created.body['policy']['configuration'], firstBody['configuration']);
+        final replay = await call(
+          'POST',
+          path,
+          token: token,
+          body: firstBody,
+          headers: {'x-operation-id': firstOperation},
+        );
+        expect(replay.status, 201, reason: '${replay.body}');
+        expect(replay.body, created.body);
+        final changedReplay = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'configuration': {'carry_forward': false},
+          },
+          headers: {'x-operation-id': firstOperation},
+        );
+        expect(changedReplay.status, 409);
+
+        final duplicateDate = await call(
+          'POST',
+          path,
+          token: token,
+          body: firstBody,
+          headers: {'x-operation-id': operation(2)},
+        );
+        expect(duplicateDate.status, 409);
+        final secondVersion = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'effective_from': '2041-01-01',
+            'configuration': {'carry_forward': false},
+          },
+          headers: {'x-operation-id': operation(3)},
+        );
+        expect(secondVersion.status, 201, reason: '${secondVersion.body}');
+        expect(secondVersion.body['policy']['version'], 2);
+        final sickVersion = await call(
+          'POST',
+          path,
+          token: token,
+          body: {
+            ...firstBody,
+            'leave_type': 'sick',
+          },
+          headers: {'x-operation-id': operation(4)},
+        );
+        expect(sickVersion.status, 201, reason: '${sickVersion.body}');
+        expect(sickVersion.body['policy']['version'], 1);
+
+        final annualHistory = await call(
+          'GET',
+          '$path?leave_type=annual',
+          token: token,
+        );
+        final annualPolicies = annualHistory.body['policies'] as List;
+        expect(annualPolicies, hasLength(2));
+        expect(annualPolicies.map((policy) => policy['version']), [2, 1]);
+        final otherCompany = (await owner.execute(
+          Sql.named("SELECT id::text FROM hr.company WHERE code='SYNTH_B'"),
+        )).single[0] as String;
+        final denied = await call(
+          'GET',
+          '/v1/companies/$otherCompany/leaves/balance-policies',
+          token: token,
+        );
+        expect(denied.status, 403);
+        expect(denied.body, {'error': 'forbidden'});
+
+        final policyId = created.body['policy']['id'] as String;
+        await expectLater(
+          runtime.execute(
+            Sql.named('''
+              UPDATE hr.company_leave_balance_policy
+              SET configuration=CAST(@configuration AS jsonb)
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'id': policyId,
+              'configuration': jsonEncode({'changed': true}),
+            },
+          ),
+          throwsA(isA<ServerException>()),
+        );
+        await expectLater(
+          runtime.execute(
+            Sql.named('''
+              DELETE FROM hr.company_leave_balance_policy
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            '''),
+            parameters: {'company': company, 'id': policyId},
+          ),
+          throwsA(isA<ServerException>()),
+        );
+        final persisted = await owner.execute(
+          Sql.named('''
+            SELECT version,configuration::text
+            FROM hr.company_leave_balance_policy
+            WHERE company_id=CAST(@company AS uuid)
+              AND leave_type='annual'
+            ORDER BY version
+          '''),
+          parameters: {'company': company},
+        );
+        expect(persisted, hasLength(2));
+        expect(persisted.map((row) => row[0]), [1, 2]);
+        expect(jsonDecode(persisted.first[1] as String), firstBody['configuration']);
+      });
+
       test('F26 company holiday applicability review is guarded by closed periods', () async {
         final login = await call(
           'POST',
