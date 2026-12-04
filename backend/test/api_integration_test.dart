@@ -28569,6 +28569,112 @@ void main() {
             queuedRequest['ledger_version'],
             (await openingLedgerCount('annual')),
           );
+          final branchQueueRole = 'f28_opening_scope_$suffix';
+          final branchQueueActorName = 'f28_opening_scope_$suffix';
+          final branchQueuePasswordHash = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final branchQueueActor = await owner.runTx((tx) async {
+            final actorId = (await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@password_hash) RETURNING id::text
+              '''),
+              parameters: {
+                'username': branchQueueActorName,
+                'password_hash': branchQueuePasswordHash,
+              },
+            )).single.first as String;
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,'Synthetic opening queue reviewer')
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.manage'),
+                  (CAST(@company AS uuid),@role,'employee.read_sensitive')
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''),
+              parameters: {'company': company, 'actor': actorId},
+            );
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,
+                  role_code,created_by)
+                VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+              '''),
+              parameters: {
+                'company': company,
+                'branch': branch,
+                'actor': actorId,
+                'role': branchQueueRole,
+                'creator': id,
+              },
+            );
+            return actorId;
+          });
+          extraTestActors.add((branchQueueActor, branchQueueRole));
+          final branchQueueLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {
+              'username': branchQueueActorName,
+              'password': secret,
+            },
+          );
+          expect(branchQueueLogin.status, 201,
+              reason: '${branchQueueLogin.body}');
+          final branchQueueToken = branchQueueLogin.body['token'] as String;
+          final scopedQueue = await call(
+            'GET',
+            openingPath,
+            token: branchQueueToken,
+          );
+          expect(scopedQueue.status, 200, reason: '${scopedQueue.body}');
+          expect(
+            (scopedQueue.body['requests'] as List).single['id'],
+            requestId,
+          );
+          await owner.execute(
+            Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND role_code=@role AND permission='employee.read_sensitive'
+            '''),
+            parameters: {'company': company, 'role': branchQueueRole},
+          );
+          try {
+            final branchQueueWithoutSensitive = await call(
+              'GET',
+              openingPath,
+              token: branchQueueToken,
+            );
+            expect(branchQueueWithoutSensitive.status, 403);
+            expect(branchQueueWithoutSensitive.body, {'error': 'forbidden'});
+            expect(jsonEncode(branchQueueWithoutSensitive.body),
+                isNot(contains('reference')));
+          } finally {
+            await owner.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,'employee.read_sensitive')
+                ON CONFLICT DO NOTHING
+              '''),
+              parameters: {'company': company, 'role': branchQueueRole},
+            );
+          }
           final invalidQueueFilter = await call(
             'GET',
             '$openingPath?leave_type=annual',
