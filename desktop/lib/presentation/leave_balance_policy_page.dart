@@ -49,6 +49,7 @@ class _LeaveBalancePolicyPageState
   String? _pendingEffectiveFrom;
   String? _pendingIdempotencyKey;
   List<Map<String, dynamic>> _policies = const [];
+  var _loadGeneration = 0;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -85,11 +86,28 @@ class _LeaveBalancePolicyPageState
   };
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _policies = const [];
+          _loading = false;
+          _error = _balancePolicyText(
+            context,
+            'تعذّر تحميل نسخ سياسات أرصدة الإجازات.',
+            'Could not load leave balance policy versions.',
+            'Impossible de charger les versions des règles de congés.',
+          );
+        });
+      }
+      return;
+    }
+    final leaveType = _historyLeaveType;
     setState(() {
       _loading = true;
       _error = null;
+      _policies = const [];
     });
     try {
       final policies = await ref
@@ -97,11 +115,17 @@ class _LeaveBalancePolicyPageState
           .companyLeaveBalancePolicies(
             token,
             widget.company.id,
-            leaveType: _historyLeaveType,
+            leaveType: leaveType,
           );
-      if (mounted) setState(() => _policies = policies);
+      if (mounted &&
+          generation == _loadGeneration &&
+          ref.read(sessionProvider) == token) {
+        setState(() => _policies = policies);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          generation == _loadGeneration &&
+          ref.read(sessionProvider) == token) {
         setState(
           () => _error = _balancePolicyText(
             context,
@@ -112,7 +136,9 @@ class _LeaveBalancePolicyPageState
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -454,7 +480,7 @@ class _LeaveBalancePolicyPageState
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (_policies.isEmpty)
+          else if (_error == null && _policies.isEmpty)
             Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
