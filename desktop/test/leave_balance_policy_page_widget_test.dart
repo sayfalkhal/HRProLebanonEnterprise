@@ -49,6 +49,7 @@ Map<String, dynamic> _policyRow({
 Future<void> _pumpBalancePolicyPage(
   WidgetTester tester,
   http.Client client,
+  {Key? pageKey},
 ) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -65,7 +66,10 @@ Future<void> _pumpBalancePolicyPage(
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const LeaveBalancePolicyPage(company: _balancePolicyCompany),
+        home: LeaveBalancePolicyPage(
+          key: pageKey,
+          company: _balancePolicyCompany,
+        ),
       ),
     ),
   );
@@ -253,7 +257,7 @@ void main() {
 
     await _pumpBalancePolicyPage(tester, client);
     await tester.pump();
-    await _pumpBalancePolicyPage(tester, client);
+    await _pumpBalancePolicyPage(tester, client, pageKey: UniqueKey());
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('leave-balance-policy-new-page-policy')),
         findsOneWidget);
