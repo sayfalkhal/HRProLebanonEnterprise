@@ -26610,6 +26610,7 @@ void main() {
         }
 
         await setPolicyPermission('employee.manage', false);
+        await setPolicyPermission('employee.read', false);
         try {
           final sensitiveOnlyRead = await call('GET', path, token: token);
           expect(
@@ -26628,6 +26629,7 @@ void main() {
           expect(deniedWrite.body, {'error': 'forbidden'});
         } finally {
           await setPolicyPermission('employee.manage', true);
+          await setPolicyPermission('employee.read', true);
         }
 
         await setPolicyPermission('employee.read_sensitive', false);
