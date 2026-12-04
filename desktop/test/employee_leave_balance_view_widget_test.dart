@@ -589,6 +589,94 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'empty accrual result still shows request context (${locale.languageCode})',
+      (tester) async {
+        String? throughDate;
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _openingQueuePath) {
+            return http.Response(jsonEncode({'requests': []}), 200);
+          }
+          if (request.method == 'GET' &&
+              request.url.path == _employeeLeaveBalancePath) {
+            final type = request.url.queryParameters['leave_type']!;
+            final asOf = request.url.queryParameters['as_of']!;
+            return http.Response(
+              jsonEncode(_balanceResponse(type, asOf, 7)),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '$_employeeLeaveBalancePath/accruals') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            throughDate = body['through_date'] as String;
+            expect(body.keys.toSet(), {'leave_type', 'through_date'});
+            return http.Response(
+              jsonEncode({'ledger_version': 7, 'entries': <Object>[]}),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'error': 'not_found'}), 404);
+        });
+        addTearDown(client.close);
+
+        await _pumpEmployeeProfile(
+          tester,
+          client,
+          canReadSensitive: true,
+          canManage: true,
+          locale: locale,
+        );
+        await _openLeaveBalanceTab(tester, locale: locale);
+        final annual = switch (locale.languageCode) {
+          'ar' => 'سنوية',
+          'fr' => 'Annuelle',
+          _ => 'Annual',
+        };
+        await _selectTypeAndCurrentDate(tester, annual);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('employee-leave-balance-load')),
+        );
+        await tester.tap(find.byKey(const ValueKey('employee-leave-balance-load')));
+        await tester.pumpAndSettle();
+        await _selectCurrentDateFor(
+          tester,
+          'employee-leave-balance-accrue-through',
+          locale: locale,
+        );
+        final action = find.byKey(
+          const ValueKey('employee-leave-balance-accrue'),
+        );
+        await tester.ensureVisible(action);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        final resultCard = find.byKey(
+          const ValueKey('employee-leave-balance-accrual-result'),
+        );
+        await tester.ensureVisible(resultCard);
+        await tester.pumpAndSettle();
+        final typeLabel = annual;
+        final throughLabel = switch (locale.languageCode) {
+          'ar' => 'حتى',
+          'fr' => 'jusqu’au',
+          _ => 'through',
+        };
+        final emptyMessage = switch (locale.languageCode) {
+          'ar' => 'لم تُضف حركات جديدة ضمن هذا الطلب.',
+          'fr' => 'Aucune nouvelle écriture n’a été ajoutée par cette demande.',
+          _ => 'No new entries were added by this request.',
+        };
+        expect(throughDate, isNotNull);
+        expect(
+          find.text('$typeLabel · $throughLabel $throughDate'),
+          findsOneWidget,
+        );
+        expect(find.text(emptyMessage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(
