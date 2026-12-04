@@ -891,9 +891,9 @@ final class _EmployeeProfileDialogState
             child: Text(
               _profileText(
                 locale,
-                'لا توجد أحداث خدمة. سجّل بداية الخدمة بتاريخ ومصدر وسبب مؤكدين.',
-                'No service events. Record a confirmed service start date, source, and reason.',
-                'Aucun événement. Enregistrez une date de début, une source et un motif confirmés.',
+                'لا توجد أحداث خدمة مسجلة.',
+                'No service events have been recorded.',
+                'Aucun événement de service enregistré.',
               ),
             ),
           )
