@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:55:00Z",
+  "updatedAt": "2026-12-04T09:58:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W3 دفع #324@d78aceb: source test يحاول INSERT لقطة-set غير صالحة بعد إغلاق صحيح ويتوقع P0409؛ لا mutation دائم لأن trigger يرفضه. W2 أكمل مراجعة #325/#326: storage-only API/ui permissions سليمة؛ وجد #326 UI state bug عند فشل تحميل التاريخ (تظهر رسالة خطأ مع empty-state أو stale filter data). W1 يضيف #327 source gaps ثم يصلح #326 state.",
-  "next": "إكمال #327 auth/audit/empty-config/no-default sources و#326 error-history state؛ مراجعة #324@d78aceb وتغطية UI، ثم إعادة cross-review ودمج تبعي.",
+  "summary": "W1 دفع #327@1813ccb بكل source gaps التي وجدها W3: GET sensitive-only 200، POST manage بلا sensitive 403، assertions عدم وجود default rows في API/DB قبل الحفظ، audit event بعد الإنشاء، وقبول `{}` الصريح؛ لا اختبارات. W1 الآن يصلح #326 failed-load state (الخطأ مع empty/stale history). W2/W3 يراجعان #327 و#324/@UI.",
+  "next": "مراجعة #327@1813ccb و#326 load-state fix، إنهاء #324/#329 مراجعات، ثم دمج التبعيات بعد اكتمال كل المصدر.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "تتبع إكمال #324/#327/#326 source tasks ومراجعة غلقها قبل integration.",
-      "updatedAt": "2026-12-04T09:55:00Z"
+      "task": "متابعة مراجعة #327 source cases و#326 error state، وإدارة الإغلاق قبل التكامل.",
+      "updatedAt": "2026-12-04T09:58:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "إضافة #327 auth/audit/empty-config/no-default source cases، ثم إصلاح #326 failed-load stale/empty history state.",
-      "updatedAt": "2026-12-04T09:55:00Z"
+      "task": "إصلاح #326 failed GET state: no empty-history claim or stale rows after filter load error; keep API permission gates.",
+      "updatedAt": "2026-12-04T09:58:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Cross-review #324@d78aceb P0409 guard case, fixtures and remaining F26 coverage gaps.",
-      "updatedAt": "2026-12-04T09:55:00Z"
+      "task": "Cross-review #327@1813ccb source assertions/fixtures and #326 state fix after push.",
+      "updatedAt": "2026-12-04T09:58:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Read-only UI/widget coverage audit #321/#328 and #324@d78aceb for permission, stable ID, loading/error, RTL cases.",
-      "updatedAt": "2026-12-04T09:55:00Z"
+      "task": "Review #327@1813ccb against #325 API plus audit #321/#328 UI widget coverage; report only concrete gaps.",
+      "updatedAt": "2026-12-04T09:58:00Z"
     }
   ],
   "items": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:58:00Z",
+      "message": "W1 pushed #327@1813ccb with all source gaps: GET sensitive-only returns 200; POST manage without sensitive returns 403; asserts no API/DB policy rows before first save; successful create emits audit event; accepts explicit empty {}. No tests. W1 begins #326 load-error/stale-history correction; W2 and W3 cross-review #327/#324 UI coverage."
+    },
     {
       "at": "2026-12-04T09:55:00Z",
       "message": "W3 pushed #324@d78aceb guard regression: after a successful close it attempts an invalid synthetic snapshot-set insert and asserts SQLSTATE P0409; trigger rejects it with no persistent mutation, no tests run. W2 confirmed #325/#326 scope and permissions match, but found #326 history-load error can show empty or stale rows; W1 assigned fix after #327 source additions. W2 reviews #324@d78aceb; W3 audits UI/widget coverage."
