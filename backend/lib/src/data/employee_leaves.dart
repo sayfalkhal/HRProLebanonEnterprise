@@ -345,6 +345,121 @@ final class EmployeeLeaves {
     ];
   });
 
+  Future<List<Map<String, dynamic>>> leaveBalancePolicies({
+    required String actor,
+    required String company,
+    String? leaveType,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _requireSensitive(tx, company);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,leave_type,version,effective_from::text,
+          configuration,created_by::text,created_at::text
+        FROM hr.company_leave_balance_policy
+        WHERE company_id=CAST(@company AS uuid)
+          AND (CAST(@leave_type AS text) IS NULL OR leave_type=@leave_type)
+        ORDER BY leave_type,version DESC
+      '''),
+      parameters: {'company': company, 'leave_type': leaveType},
+    );
+    return [
+      for (final row in rows)
+        {
+          'id': row[0],
+          'leave_type': row[1],
+          'version': row[2],
+          'effective_from': row[3],
+          'configuration': row[4],
+          'created_by': row[5],
+          'created_at': row[6],
+        },
+    ];
+  });
+
+  Future<Map<String, dynamic>> createLeaveBalancePolicy({
+    required String actor,
+    required String company,
+    required String operation,
+    required String leaveType,
+    required String effectiveFrom,
+    required Map<String, dynamic> configuration,
+  }) => operations.apply(
+    actor: actor,
+    company: company,
+    operation: operation,
+    permission: 'employee.manage',
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+    canonicalInput: jsonEncode([
+      'company.leave.balance.policy.create',
+      leaveType,
+      effectiveFrom,
+      configuration,
+    ]),
+    mutate: (tx) async {
+      await _requireSensitive(tx, company);
+      await tx.execute(
+        Sql.named('''
+          SELECT pg_advisory_xact_lock(hashtextextended(
+            CAST(@company AS text) || ':' || @leave_type,0))
+        '''),
+        parameters: {'company': company, 'leave_type': leaveType},
+      );
+      final versions = await tx.execute(
+        Sql.named('''
+          SELECT COALESCE(MAX(version),0)+1
+          FROM hr.company_leave_balance_policy
+          WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
+        '''),
+        parameters: {'company': company, 'leave_type': leaveType},
+      );
+      final version = versions.single[0] as int;
+      final id = _uuidV4();
+      await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.company_leave_balance_policy(
+            company_id,id,leave_type,version,effective_from,
+            configuration,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@leave_type,
+            @version,CAST(@effective_from AS date),CAST(@configuration AS jsonb),
+            CAST(@actor AS uuid))
+        '''),
+        parameters: {
+          'company': company,
+          'id': id,
+          'leave_type': leaveType,
+          'version': version,
+          'effective_from': effectiveFrom,
+          'configuration': jsonEncode(configuration),
+          'actor': actor,
+        },
+      );
+      await tx.execute(
+        Sql.named('''
+          INSERT INTO hr.audit_event(company_id,user_id,action,details)
+          VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+            'company.leave_balance_policy_created',CAST(@details AS jsonb))
+        '''),
+        parameters: {
+          'company': company,
+          'actor': actor,
+          'details': jsonEncode({
+            'leave_type': leaveType,
+            'version': version,
+            'effective_from': effectiveFrom,
+          }),
+        },
+      );
+      return {
+        'id': id,
+        'leave_type': leaveType,
+        'version': version,
+        'effective_from': effectiveFrom,
+        'configuration': configuration,
+      };
+    },
+  );
+
   Future<Map<String, dynamic>> setLeavePayPolicy({
     required String actor,
     required String company,
