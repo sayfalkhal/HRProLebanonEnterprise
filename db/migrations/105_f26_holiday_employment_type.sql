@@ -215,7 +215,7 @@ BEGIN
                 (newer.created_at=a.created_at AND newer.id>a.id))))
       )
   ) THEN
-    RAISE EXCEPTION 'holiday snapshot employment type mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot employment type mismatch' USING ERRCODE='P0409';
   END IF;
   IF NEW.rule_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM hr.attendance_holiday_applicability_rule r
@@ -233,7 +233,7 @@ BEGIN
           AND r.employment_type_id=NEW.employment_type_id_at_close
           AND r.branch_id IS NULL AND r.employee_id IS NULL))
   ) THEN
-    RAISE EXCEPTION 'holiday snapshot rule scope mismatch' USING ERRCODE='23514';
+    RAISE EXCEPTION 'holiday snapshot rule scope mismatch' USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
 END
