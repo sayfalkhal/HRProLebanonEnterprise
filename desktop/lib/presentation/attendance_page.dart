@@ -54,6 +54,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   List<EmployeeRecord> _employees = [];
   List<BranchRecord> _branches = [];
   List<EmploymentTypeRecord> _employmentTypes = [];
+  bool _employmentTypesUnavailable = false;
   Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
   var _eventsHasMore = false;
@@ -373,6 +374,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _employees = [];
           _branches = [];
           _employmentTypes = [];
+          _employmentTypesUnavailable = false;
           _employeeBranchCapabilities = {};
           _events = [];
           _eventsHasMore = false;
@@ -476,6 +478,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final branchDirectory = await host.listBranches(token, widget.company.id);
       final branches = branchDirectory.items.where((b) => !b.archived).toList();
       var employmentTypes = <EmploymentTypeRecord>[];
+      var employmentTypesUnavailable = false;
       if (directory.canManage && directory.canReadSensitive) {
         try {
           final typeDirectory = await host.employmentTypes(
@@ -485,6 +488,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           employmentTypes = typeDirectory.items;
         } catch (_) {
           employmentTypes = [];
+          employmentTypesUnavailable = true;
         }
       }
       final branchOnly = !directory.canReadSensitive;
@@ -562,6 +566,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           _employees = directory.items;
           _branches = branches;
           _employmentTypes = employmentTypes;
+          _employmentTypesUnavailable = employmentTypesUnavailable;
           _employeeBranchCapabilities = directory.branchCapabilities;
           _reportEmployeeId = reportEmployee;
           _reportBranchId = reportBranch;
@@ -665,6 +670,26 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         return;
       }
     } else if (selectedContext == 'employment_type') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employmentTypesUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
       if (!_canManage ||
           !_canReadSensitive ||
           !_holidayRuleEmploymentTypes.any(
@@ -3385,6 +3410,21 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   'Select an available context to view the holiday calendar.',
                   'Sélectionnez un contexte disponible pour afficher le calendrier.',
                 ),
+              ),
+            ),
+          if (_employmentTypesUnavailable &&
+              _canManage &&
+              _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل كتالوج أنواع التوظيف. يبقى تقويم الشركة متاحاً.',
+                  'Could not load the employment type catalogue. The company calendar remains available.',
+                  'Impossible de charger le catalogue des types d’emploi. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
           if (_holidayContext != 'company' &&
