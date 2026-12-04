@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:08:56Z",
+  "updatedAt": "2026-12-04T09:12:52Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "W1 backend #329/M105، W2 cross-review F28 #325–#327، W3 closes #324 source gaps؛ الجميع نشط. W2 widget review found branch_id query/privacy/409/form/localization gaps for W3. F26 employment-type implementation continues; contract selector/tie remains only owner clarification #175. No tests/checks.",
+  "summary": "كل العمال نشطون. W1 دفع draft backend PR #329@715f6a9 (migration105/API/snapshot); M static review وجد حاجتين قبل قبول الكود: helper privacy يعمل query لكل employee×holiday (يلزم batch)، وGET employment_type_id لا يتحقق من same-company active type (يرجع baseline عند target مجهول). W1 يصلح، W3 يضيف test sources، W2 يراجع #329. #324@b781243 يضيف type API sources؛ widget gaps ما زالت قيد الإغلاق. No tests/checks.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Backend employment_type F26 implementation PR #329 based on #322@18a8d73; migration105, API GET/POST auth, as-of/fail-closed/snapshot evidence.",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "task": "#329@715f6a9: fix batched hidden-type-rule boolean check (avoid per employee×holiday DB queries) and validate GET type target same-company/nonarchived; add source tests.",
+      "updatedAt": "2026-12-04T09:12:52Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Static cross-review #325/#326/#327 vs #171: opaque policy config, no calculation/legal defaults, auth/version/idempotency/immutable history/navigation.",
-      "updatedAt": "2026-12-04T09:08:56Z"
+      "task": "Static desktop-client contract review of #329@715f6a9: fields, authorization, filters, history and snapshot projection; report concrete mismatches.",
+      "updatedAt": "2026-12-04T09:12:52Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Add all #320 widget gaps from W2 review plus employment-type API/widget tests to #324; source-only, NOT RUN.",
-      "updatedAt": "2026-12-04T09:08:05Z"
+      "task": "Extend #324 sources at #324@b781243: type as-of/privacy/snapshot coverage plus invalid/foreign/archived employment type GET fail-closed; finish widget gaps. NOT RUN.",
+      "updatedAt": "2026-12-04T09:12:52Z"
     }
   ],
   "items": [
@@ -2576,10 +2576,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-BACKEND",
       "status": "in_progress",
-      "name": "W1 implements backend PR #329 on #322@18a8d73: additive migration105, GET/POST auth, as-of/fail-closed resolver and close snapshot evidence.",
+      "name": "#329@715f6a9 draft: migration105/API/snapshot added; M found per employee×holiday query loop and missing same-company active type GET validation; W1 fixing.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "updatedAt": "2026-12-04T09:12:52Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
@@ -2592,10 +2592,10 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "W3 extends #324 for employment_type ID/as-of/permissions/snapshot and all outstanding #320 widget gaps; NOT RUN.",
+      "name": "#324@b781243 API source cases added; W3 adds invalid/foreign/archived type target cases and outstanding widget acceptance, NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T09:08:05Z"
+      "updatedAt": "2026-12-04T09:12:52Z"
     }
   ],
   "blockers": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:12:52Z",
+      "message": "Verified PR #329@715f6a95a18f93a28295a662415f0ef7f0c2d941 (draft) and #324@b781243bbf2fbd7db6b50c24f6965b0410eb4cd7. M review found (a) hidden-type helper executed once per employee×holiday causing unbounded DB roundtrips, (b) GET by employment_type_id fails to validate target exists/active in same company and can return baseline for unknown IDs. W1 assigned both source fixes; W3 adds regression cases; W2 cross-reviews client contract. Tests NOT RUN."
+    },
     {
       "at": "2026-12-04T09:08:56Z",
       "message": "W2 completed source review of #324 widget tests and reported concrete gaps assigned to W3. To keep review coverage active, W2 is now cross-reviewing #325–#327 against F28 owner decision #171; W1 backend and W3 tests continue."
@@ -2784,10 +2788,6 @@
     {
       "at": "2026-12-02T21:24:27Z",
       "message": "أضاف W1 إلى عقد slice 2 خصائص الفروع `can_manage_employees`, `can_read_sensitive`, و`can_create_employee` مع بقاء branch-config وcompany flags عامة. أُعيد تكليف W2 بتحديث PR #44 لتمكين إنشاء موظف ضمن الفرع المصرح به وإبقاء النقل/status/archive حسب صلاحيات الصف."
-    },
-    {
-      "at": "2026-12-02T21:23:35Z",
-      "message": "مراجعة PR #44 كشفت أن زر إنشاء الموظف لا يستفيد من employee.manage على مستوى الفرع لأن can_manage العام يبقى company-only. أضيف شرط contract في #35 لعرض per-branch employee capabilities، وأوقف دمج PR #44 حتى يطابق الحقل والواجهة. اختبارات NOT RUN."
     }
   ]
 }
