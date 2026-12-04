@@ -1562,8 +1562,10 @@ final class EmployeeLeaveBalanceEngine {
             for (var year = from.year; year <= through.year; year++) {
               if (year < anchor.year) continue;
               final date = DateTime.utc(year, anchor.month, anchor.day);
-              if (date.month == anchor.month && date.day == anchor.day &&
-                  !date.isBefore(from) && !date.isAfter(through)) {
+              if (date.month != anchor.month || date.day != anchor.day) {
+                throw const LeaveBalanceUnresolved();
+              }
+              if (!date.isBefore(from) && !date.isAfter(through)) {
                 dates.add(_dateKey(date));
               }
             }
