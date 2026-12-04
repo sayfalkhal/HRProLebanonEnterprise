@@ -72,8 +72,47 @@ domains and bind them to the schema/API fields W1 publishes.
 - Clean up synthetic service records, audit/receipt/session rows, role grants, memberships, and synthetic users in foreign-key-safe order. Do not delete or rewrite existing production-shaped history to fabricate a test case.
 - If append-only rows intentionally survive inside the isolated test database, document why and ensure the enclosing synthetic company/database cleanup removes them.
 
-## Contract dependency and execution gate
+## Current API contract and source-case mapping
 
-Before converting rows into Dart cases, W1 must publish the exact migration/table and route contract, allowed event sequence, effective-date boundary semantics, correction policy, response fields, authorization gates, and audit fields. Preserve the distinction between effective date and recorded time. This matrix does not authorize a migration, API, legal calculation, or runtime fixture setup.
+W1's source contract is stable for test authoring. The implementation branch is
+`task/F41-service-history-foundation`, based on `development@41ead71`; keep the
+test branch stacked on that feature branch once its first source milestone is
+pushed.
+
+- `GET /v1/companies/{company}/employees/{employee}/service-history` returns
+  `{version, events}`. Empty history has version `0`.
+- `POST /v1/companies/{company}/employees/{employee}/service-history/events`
+  accepts `If-Match` (expected history version), `x-operation-id`, and
+  `{event_type, effective_on, reason, source:{kind,reference}}`; event types
+  are `service_started`, `terminated`, and `rehired`.
+- Accepted sequence is empty → `service_started` → `terminated` → `rehired` →
+  `terminated` and onward. Effective dates strictly increase. The returned
+  event includes `id`, `event_version`, `event_type`, `effective_on`, `reason`,
+  `source`, `created_at`, and `created_by`; the response also returns the new
+  `version`.
+- GET requires `employee.read_sensitive` plus `employee.read` or
+  `employee.manage` on the employee scope. POST requires `employee.manage` and
+  `employee.read_sensitive` on that scope. The source and reason are encrypted
+  in `hr.employee_service_history_event` (`source_ciphertext`,
+  `reason_ciphertext`). Events are append-only. Audit action is
+  `employee.service_history_event_created`, scoped to the employee resource,
+  with event ID/type/effective date/version and no reason or source.
+- Service events do not mutate the existing employee status or `hire_date`.
+  There is no backfill, current-status inference, or correction endpoint.
+
+The first integration source batch should exercise: empty read; full valid
+start/end/rehire chain with effective dates distinct from recorded times; exact
+same-operation replay with one stored event/audit; changed body under a reused
+operation ID; stale `If-Match`; out-of-order date and impossible transition;
+before/after event, audit, and receipt counts on rejected writes; company and
+row-scoped authorization including an out-of-scope employee; response privacy
+for an unauthorized actor; ciphertext-at-rest and audit projection; append-only
+runtime privileges; and unchanged employee status/hire date plus empty history
+before any explicit event. Use only synthetic company/employee/user fixtures,
+and clean `employee_service_history_event` before deleting each employee.
+
+Preserve the distinction between effective date and recorded time. This matrix
+does not authorize a legal calculation, payout, runtime fixture setup, or any
+inference beyond the API contract above.
 
 Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
