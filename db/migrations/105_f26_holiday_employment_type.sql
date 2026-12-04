@@ -176,7 +176,8 @@ BEGIN
       AND ss.close_event_id=ev.id AND ss.employee_id=NEW.employee_id
   WHERE ev.company_id=NEW.company_id AND ev.period_id=NEW.period_id
     AND ev.id=NEW.close_event_id;
-  IF NOT FOUND OR close_event <> 'closed' OR snapshot_version <> 1
+  IF NOT FOUND OR close_event <> 'closed'
+      OR snapshot_version IS DISTINCT FROM 1
       OR close_actor <> NEW.created_by THEN
     RAISE EXCEPTION 'holiday snapshot close event mismatch' USING ERRCODE='P0409';
   END IF;
