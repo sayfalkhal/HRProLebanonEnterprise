@@ -29057,41 +29057,39 @@ void main() {
             headers: {'x-operation-id': operation(8)},
             body: openingBody,
           );
-          expect(secondOpening.status, 201, reason: '${secondOpening.body}');
-          final secondRequestId = secondOpening.body['request']['id'] as String;
-          final queueWithSecondOpening = await call(
+          expect(secondOpening.status, 409);
+          expect(secondOpening.body, {'error': 'employee_conflict'});
+          final queueAfterAlreadyOpenedType = await call(
             'GET',
             openingPath,
             token: reviewerToken,
           );
-          expect(queueWithSecondOpening.status, 200);
-          final secondQueuedRequest =
-              (queueWithSecondOpening.body['requests'] as List).single
-                  as Map<String, dynamic>;
-          expect(secondQueuedRequest['id'], secondRequestId);
-          expect(secondQueuedRequest['ledger_version'], 1);
-          final staleSecondOpeningApproval = await call(
-            'POST',
-            '$openingPath/$secondRequestId/review',
-            token: reviewerToken,
-            headers: {'If-Match': '0', 'x-operation-id': operation(15)},
-            body: approveBody,
-          );
-          expect(staleSecondOpeningApproval.status, 409);
-          expect(staleSecondOpeningApproval.body, {'error': 'employee_conflict'});
-          final secondOpeningApproval = await call(
-            'POST',
-            '$openingPath/$secondRequestId/review',
-            token: reviewerToken,
-            headers: {
-              'If-Match': '${secondQueuedRequest['ledger_version']}',
-              'x-operation-id': operation(16),
-            },
-            body: approveBody,
-          );
-          expect(secondOpeningApproval.status, 409);
-          expect(secondOpeningApproval.body, {'error': 'employee_conflict'});
+          expect(queueAfterAlreadyOpenedType.status, 200);
+          expect(queueAfterAlreadyOpenedType.body['requests'], isEmpty);
           expect(await openingLedgerCount('annual'), 1);
+          final annualOpeningRequestCount = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_opening_request
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid) AND leave_type='annual'
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(annualOpeningRequestCount.single[0], 1);
+          final rejectedPreparationReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': id,
+              'operation': operation(8),
+            },
+          );
+          expect(rejectedPreparationReceipt.single[0], 0);
 
           final rejectBody = {
             ...openingBody,
@@ -29119,6 +29117,37 @@ void main() {
                   )
                   as Map<String, dynamic>;
           expect(queuedRejectRequest['ledger_version'], 0);
+          final staleRejectReview = await call(
+            'POST',
+            '$openingPath/$rejectId/review',
+            token: reviewerToken,
+            headers: {'If-Match': '1', 'x-operation-id': operation(15)},
+            body: {'decision': 'reject'},
+          );
+          expect(staleRejectReview.status, 409);
+          expect(staleRejectReview.body, {'error': 'employee_conflict'});
+          final staleReviewRows = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.employee_leave_balance_opening_review
+              WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+            '''),
+            parameters: {'company': company, 'request': rejectId},
+          );
+          expect(staleReviewRows.single[0], 0);
+          final staleReviewReceipt = await owner.execute(
+            Sql.named('''
+              SELECT count(*)::int FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''),
+            parameters: {
+              'company': company,
+              'actor': approverId,
+              'operation': operation(15),
+            },
+          );
+          expect(staleReviewReceipt.single[0], 0);
           final rejected = await call(
             'POST',
             '$openingPath/$rejectId/review',
