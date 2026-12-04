@@ -430,6 +430,16 @@ readScheduleHolidaysByEmployee(
                 ..['applicability_effective_from'] = null
                 ..['holiday_branch_id_snapshot'] = branch;
             }
+          } else {
+            // Preserve the employee's roster branch for a later close
+            // snapshot without resolving an unreviewed public reference.
+            resolved
+              ..['base_applicability_status'] = baseStatus
+              ..['applicability_status'] = baseStatus
+              ..['applicability_source'] = 'company'
+              ..['applicability_rule_id'] = null
+              ..['applicability_effective_from'] = null
+              ..['holiday_branch_id_snapshot'] = branch;
           }
         } else {
           // Existing closed periods predate F26 snapshots; retain the company
