@@ -268,7 +268,7 @@ void main() {
       await _openServiceHistory(tester, client);
       expect(
         find.text(
-          'No service events. Record a confirmed service start date, source, and reason.',
+          'No service events have been recorded.',
         ),
         findsOneWidget,
       );
