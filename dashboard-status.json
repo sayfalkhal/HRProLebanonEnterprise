@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:42:35Z",
+  "updatedAt": "2026-12-04T08:44:06Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 ثابت. #322 عند 18a8d73. #324 عند b43dab6: W1 راجعه؛ تصحيح مفاتيح الاستعادة سليم، بقي ضبط hr.actor_id في raw RLS test transaction، وW3 يصلحه. #326 عند d596f3f و#327 عند 1b2fcfd يطابقان بوابة F28 API؛ W1 يراجع تعديل backend لصلاحيات الشركة. W2 يتابع تحسين نص #321. الاختبارات NOT RUN؛ 66 بنداً محفوظ.",
+  "summary": "هدف B009 ثابت ونشط. W2 سلّم #321 عند 03f851f بصياغة حيادية، و#326 عند d596f3f و#327 عند 1b2fcfd ببوابة F28 متوافقة مع API. W1 يراجع أعلام الصلاحية في companyDirectory. W3 يصلح سياق actor الناقص في RLS case على #324@b43dab6 ويستكمل بقية #320. #322@18a8d73. لا اختبارات؛ النطاق 66 محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "مراجعة PR #326 backend capability flags/serialization عند d596f3f؛ مراجعة static لـ#324 b43dab6 وجدت hr.actor_id ناقصاً في raw RLS test tx.",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "task": "مراجعة backend capability flags/serialization في #326@d596f3f و#324 RLS source case بعد إصلاح W3.",
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "#326/#327 permission gate corrected at d596f3f/1b2fcfd; next improve scoped wording in #321. No checks.",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "status": "idle",
+      "task": "سلّم F28 permission gate #326/#327 عند d596f3f/1b2fcfd، وscope-neutral copy/test source في #321@03f851f. NOT RUN.",
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324: add hr.actor_id to RLS-protected raw test tx identified by W1; continue remaining #320 source cases. NOT RUN.",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "task": "#324: إضافة hr.actor_id قبل استدعاء helper المحمي بـRLS، ثم إكمال بقية source cases المطلوبة في #320. NOT RUN.",
+      "updatedAt": "2026-12-04T08:44:06Z"
     }
   ],
   "items": [
@@ -2488,18 +2488,18 @@
     {
       "id": "B009-F26-W2-REVIEW-FIX",
       "status": "code_ready",
-      "name": "مراجعة cross-layer لـ#321/#322 مكتملة؛ لا checks",
+      "name": "W2 delivered scope-neutral review copy and source assertion on #321@03f851f; NOT RUN.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/321",
-      "updatedAt": "2026-12-04T05:56:36Z"
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@b43dab6: restore key and snapshot cases aligned; add transaction actor context for helper RLS read; remaining #320 cases in progress.",
+      "name": "#324@b43dab6: W1 review confirmed close_event_id restore; W3 to set hr.actor_id before RLS helper read and finish remaining #320 coverage.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2519,19 +2519,19 @@
     },
     {
       "id": "B009-F28-UI-INVENTORY",
-      "status": "in_progress",
-      "name": "#326@d596f3f: page navigation now uses canReadSensitive; save uses employee manage+sensitive; W1 reviews backend capability flags.",
+      "status": "code_ready",
+      "name": "#326@d596f3f: UI visibility follows read_sensitive; write controls require manage+read_sensitive. W1 reviews backend capability fields.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/323#issuecomment-7405209931",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "B009-F28-TEST-SOURCES",
-      "status": "in_progress",
-      "name": "#327@1b2fcfd: API company capability flags + widget read-only/manage gates; source written, W2 cross-review pending, NOT RUN.",
+      "status": "code_ready",
+      "name": "#327@1b2fcfd: API capability response and read/manage widget gates covered in source; NOT RUN, W1 cross-review pending.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/327",
-      "updatedAt": "2026-12-04T08:42:35Z"
+      "updatedAt": "2026-12-04T08:44:06Z"
     },
     {
       "id": "B009-INTEGRATION-REVIEW",
@@ -2596,6 +2596,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:44:06Z",
+      "message": "Verified PR #321 head 03f851f709cb037269ee9ac28d78e434223bf60c. W2 delivered scope-neutral applicability review copy and source assertion. #326@d596f3f/#327@1b2fcfd align F28 visibility with employee.read_sensitive and hide writing unless employee.manage is also present. W1 cross-reviewing backend flags; W3 fixing RLS actor context in #324. No tests."
+    },
     {
       "at": "2026-12-04T08:42:35Z",
       "message": "Verified heads #326=d596f3f8663913da6e8e1057e8ea346bdfec8e29 and #327=1b2fcfd7994af0647bb131566e37cac8e23a905f. W2 aligned policy-page visibility to employee.read_sensitive and write eligibility to employee.manage+read_sensitive. W1 assigned backend capability review. W1 also found missing hr.actor_id in one #324 RLS-protected helper source case; W3 fixing it. Tests NOT RUN."
@@ -2751,10 +2755,6 @@
     {
       "at": "2026-12-02",
       "message": "اعتماد خطة v1.1 وتجهيز لوحة المتابعة. لم تُشغّل اختبارات."
-    },
-    {
-      "at": "2026-12-02T18:46:00Z",
-      "message": "بدء B000. قراءة تعليمات main عند 55b8bc72233bd8cf317fb703bf184c99f60151de وفتح طلب قرار المالك #7. لم تُشغّل اختبارات أو build أو analyze."
     }
   ]
 }
