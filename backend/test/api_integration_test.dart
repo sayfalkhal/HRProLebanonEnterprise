@@ -29119,6 +29119,110 @@ void main() {
                 .toList(),
             ['eligible', 'ineligible'],
           );
+
+          // A same-company contract owned by the other employee is a known
+          // non-match. It must not be treated as missing history that blocks
+          // this employee's lower-priority company rule.
+          final otherContractResponse = await call(
+            'POST',
+            '$employeesPath/$otherEmployee/contracts',
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(19),
+            },
+            body: {
+              'contract_type': 'fixed_term',
+              'starts_on': '2040-01-01',
+              'ends_on': '2041-12-31',
+              'details': contractDetails,
+            },
+          );
+          expect(otherContractResponse.status, 201,
+              reason: '${otherContractResponse.body}');
+          final otherContract =
+              otherContractResponse.body['contract']['id'] as String;
+          final otherEligibilityPath =
+              '$employeesPath/$otherEmployee/contracts/$otherContract/eligibility-events';
+          final otherContractEligible = await call(
+            'POST',
+            otherEligibilityPath,
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(20),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2040-01-01',
+            },
+          );
+          expect(otherContractEligible.status, 201,
+              reason: '${otherContractEligible.body}');
+          final fallbackPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(21)},
+            body: {
+              'leave_type': 'sick',
+              'effective_from': '2040-01-01',
+              'configuration': {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': 'f3450000-0000-4000-8000-000000000002',
+                    'priority': 20,
+                    'selector': {'kind': 'contract', 'id': otherContract},
+                    'amount_per_period': '12',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                  {
+                    'rule_id': 'f3450000-0000-4000-8000-000000000003',
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '7',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              },
+            },
+          );
+          expect(fallbackPolicy.status, 201, reason: '${fallbackPolicy.body}');
+          final employeeFallbackAccrual = await call(
+            'POST',
+            accrualPath,
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(22),
+            },
+            body: {
+              'leave_type': 'sick',
+              'through_date': '2040-12-31',
+            },
+          );
+          expect(employeeFallbackAccrual.status, 200,
+              reason: '${employeeFallbackAccrual.body}');
+          expect(employeeFallbackAccrual.body['ledger_version'], 1);
           expect(await holidayRuleSnapshot(), holidayRulesBefore);
           final appendOnlyGrants = await owner.execute('''
             SELECT has_table_privilege('hr_dev_api',
