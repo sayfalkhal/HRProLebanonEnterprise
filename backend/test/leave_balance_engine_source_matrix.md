@@ -110,9 +110,27 @@ rows before employee/company fixtures.
   as-of query values, unchanged decimal text, clearing a prior value on
   unresolved 409, and no balance request without sensitive read. It depends on
   the profile tab/view in draft PR #339 and is source-only.
-- Opening review, accrual, adjustment, calculation, and append-only ledger API
-  assertions remain source work against W1's route/engine milestone; no tests
-  are executed while that implementation is still being wired.
+- The annual accrual source case uses a fully explicit 12.50-day rule and
+  verifies period dates, policy/rule/version provenance, scale-6 ledger value,
+  first posting, exact operation replay, changed-input and stale-version
+  conflicts, duplicate-period no-op, old-version balance stability after a new
+  effective version, unresolved missing service history, and runtime
+  append-only update/delete rejection. It also compares leave, payroll, and
+  service-history side effects.
+- Opening-import sources cover pending preparation without a ledger row,
+  distinct reviewer approval, submitter self-review denial, rejected request
+  without a ledger row, single opening per leave type, same-operation replay,
+  changed-input conflict, and source/reason absence from ciphertext plaintext,
+  receipts, and audit details.
+- These API sources depend on W1's unmerged migration/route milestone. The
+  fixture teardown removes opening review, ledger, opening request, and policy
+  rows in FK order; it disables only the synthetic append-only cleanup
+  triggers within the cleanup transaction and restores them. No route tests
+  have been executed.
+- Adjustment API sources, exact proration/rounding and scheduled-holiday
+  calculations, selector precedence/tie, expiry/reset/cap combinations, and
+  concurrent duplicate-request assertions remain to be added against the
+  resolved W1/#342 behavior.
 
 **Execution status:** all source tests above are **NOT RUN**.
 
