@@ -93,6 +93,29 @@ rows before employee/company fixtures.
 | No end-of-service settlement | This slice does not calculate or post a termination/settlement payout, mutate F41 service-history events, or link the balance ledger to payroll. Keep those operations blocked pending #216 and legal review. |
 | Atomicity | A missing/tied policy, failed accrual, replay, or stale ledger version leaves leave-request/decision, payroll, audit, receipt, and ledger counts unchanged except for the explicitly successful accrual receipt/ledger/audit rows. |
 
+## W3 source checkpoints
+
+- `api_integration_test.dart` now uses a fully specified schema-version-1
+  annual company rule for policy-version tests. It rejects an empty required
+  service-state list, scheduled-workday basis without an explicit holiday
+  treatment, and an annual effective date outside January 1. The accepted
+  empty configuration object remains a separate history-only case.
+- The balance GET source case seeds an explicit F41 `service_started` event
+  matching the synthetic hire date, then reads a date before the first policy
+  version. It asserts generic unresolved 409 without balance fields, no
+  service-history mutation, no ledger/leave/payroll rows, and denial for
+  cross-company, company-without-sensitive, and branch-without-sensitive
+  readers. Its synthetic event is removed by existing per-employee teardown.
+- `employee_leave_balance_view_widget_test.dart` covers explicit leave type and
+  as-of query values, unchanged decimal text, clearing a prior value on
+  unresolved 409, and no balance request without sensitive read. It depends on
+  the profile tab/view in draft PR #339 and is source-only.
+- Opening review, accrual, adjustment, calculation, and append-only ledger API
+  assertions remain source work against W1's route/engine milestone; no tests
+  are executed while that implementation is still being wired.
+
+**Execution status:** all source tests above are **NOT RUN**.
+
 ## Current source coverage boundary
 
 PR #327 covers the existing storage contract: opaque JSON-object validation,
