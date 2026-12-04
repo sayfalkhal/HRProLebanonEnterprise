@@ -2059,6 +2059,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sensitive-only company readers do not see the type selector', (
+    tester,
+  ) async {
+    var employmentTypeReads = 0;
+    final client = holidayPageClient(
+      canManage: false,
+      canReadSensitive: true,
+      holidays: () => const [],
+      onEmploymentTypesRead: (_) => employmentTypeReads++,
+    );
+    addTearDown(client.close);
+    await pumpHolidayPage(tester, client);
+
+    await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+    await tester.pumpAndSettle();
+    expect(find.text('Employment type'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('attendance-holiday-target-employment-type')),
+      findsNothing,
+    );
+    expect(employmentTypeReads, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('employment type catalog failure stays visible with company calendar', (
     tester,
   ) async {
