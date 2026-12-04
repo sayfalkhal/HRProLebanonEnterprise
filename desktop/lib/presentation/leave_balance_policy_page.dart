@@ -41,7 +41,7 @@ class _LeaveBalancePolicyPageState
   final _formKey = GlobalKey<FormState>();
   final _configuration = TextEditingController();
   final _effectiveDateController = TextEditingController();
-  DateTime _effectiveFrom = DateTime.now();
+  DateTime? _effectiveFrom;
   String? _leaveType;
   String? _historyLeaveType;
   String? _pendingConfiguration;
@@ -56,7 +56,6 @@ class _LeaveBalancePolicyPageState
   @override
   void initState() {
     super.initState();
-    _effectiveDateController.text = _date(_effectiveFrom);
     _load();
   }
 
@@ -117,14 +116,14 @@ class _LeaveBalancePolicyPageState
   Future<void> _chooseDate() async {
     final selected = await showDatePicker(
       context: context,
-      initialDate: _effectiveFrom,
+      initialDate: _effectiveFrom ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
     if (selected == null || !mounted) return;
     setState(() {
       _effectiveFrom = DateTime(selected.year, selected.month, selected.day);
-      _effectiveDateController.text = _date(_effectiveFrom);
+      _effectiveDateController.text = _date(_effectiveFrom!);
     });
   }
 
@@ -141,8 +140,13 @@ class _LeaveBalancePolicyPageState
     if (!_formKey.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
     final configuration = _parseConfiguration(_configuration.text.trim());
-    if (token == null || _leaveType == null || configuration == null) return;
-    final effectiveFrom = _date(_effectiveFrom);
+    if (token == null ||
+        _leaveType == null ||
+        _effectiveFrom == null ||
+        configuration == null) {
+      return;
+    }
+    final effectiveFrom = _date(_effectiveFrom!);
     final configurationJson = jsonEncode(configuration);
     final samePendingRequest =
         _pendingLeaveType == _leaveType &&
@@ -315,6 +319,14 @@ class _LeaveBalancePolicyPageState
                       ),
                       controller: _effectiveDateController,
                       onTap: _saving ? null : _chooseDate,
+                      validator: (value) => _effectiveFrom == null
+                          ? _balancePolicyText(
+                              context,
+                              'اختر تاريخ السريان.',
+                              'Select an effective date.',
+                              'Sélectionnez une date d’effet.',
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
