@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T09:01:36Z",
+  "updatedAt": "2026-12-04T09:02:37Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "الهدف نشط والعمال الثلاثة على مهام واضحة. PR #324@7ca9798 صحّح assertion ويستمر W3 بكتابة اختبارات نوع التوظيف؛ W1 سيعيد مراجعته. W2 سلّم UI-only #328@5374098 فوق #321، واعتمدت title/body لتوضيح اعتماده على backend #329. W1 يبني #329 backend/migration105 فوق #322@18a8d73. GET sensitive-only، POST manage+sensitive، UI selector manage+sensitive. سؤال contract/tie عبر #175. لا tests/checks.",
+  "summary": "جميع العمال نشطون. #328 UI@5374098 مراجعته المصدرية وجدت حالتي UX لـW2: target null يجب أن يطلب الاختيار لا denied، وفشل تحميل catalog يجب أن يظهر unavailable لا يخفي selector؛ #329 backend/M105 قيد التنفيذ؛ #324 source tests قيد توسيعها من W3. لا tests/checks.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -62,16 +62,16 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "UI-only PR #328@5374098 stacked on #321@03f851f; stable type selector/payload, clarified depends on backend PR #329.",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "task": "#328 UI: إصلاح حالة target=null وإظهار خطأ catalog load بدلاً من إخفائه؛ production files only.",
+      "updatedAt": "2026-12-04T09:02:37Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Extend #324 source tests for employment_type API/widget behavior; verify after W1/W2 field contract. NOT RUN.",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "task": "Extend #324 tests for employment-type API/widget contract, plus pending selection/unavailable catalog states from #328; NOT RUN.",
+      "updatedAt": "2026-12-04T09:02:37Z"
     }
   ],
   "items": [
@@ -2584,18 +2584,18 @@
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-UI",
       "status": "in_progress",
-      "name": "W2 delivered UI-only PR #328@5374098 stacked on #321@03f851f; stable UUID selector/payload. Depends on backend #329.",
+      "name": "PR #328@5374098: type UUID selector works for authorized managers; M found null target shown as denied and catalog load failure hidden—W2 fixing.",
       "worker": "W2",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "updatedAt": "2026-12-04T09:02:37Z"
     },
     {
       "id": "B009-F26-EMPLOYMENT-TYPE-TESTS",
       "status": "in_progress",
-      "name": "W3 extends #324 sources for type ID/as-of/fail-closed/privacy/snapshot and widget payload; fields coordinated with #329/#328.",
+      "name": "W3 extends #324 API/widget sources for type contract and UX states (empty target, unavailable catalog); NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T09:01:36Z"
+      "updatedAt": "2026-12-04T09:02:37Z"
     }
   ],
   "blockers": [
@@ -2629,6 +2629,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T09:02:37Z",
+      "message": "Manager source review of #328@5374098 found two UI cases to correct: employment_type with no target is currently shown as denied instead of prompting for selection; employment type catalog fetch failure is swallowed and hides the selector. W2 is fixing; W3 will cover the states. Backend #329 and test source work continue; all workers active."
+    },
     {
       "at": "2026-12-04T09:01:36Z",
       "message": "W2 opened UI-only PR #328@5374098254f5370d8b47f861c1eb13f77064c3d9 stacked on #321; PR title/body now accurately mark dependency on backend #329. W1 confirms #322 remains unchanged and will implement #329 from that branch with migration105. W3 adds source tests to #324. All three agents active; tests NOT RUN."
@@ -2784,10 +2788,6 @@
     {
       "at": "2026-12-02T21:02:42Z",
       "message": "B008 slice 1 backend/RLS PR #39 and branch UI PR #40 were reviewed and merged into B008. PR #42 synced F15 written tests into B008 before branch test work. W1 started slice 2, W3 started branch grants/tests, and W2 began a read-only inventory of branch-sensitive desktop screens. Tests remain NOT RUN."
-    },
-    {
-      "at": "2026-12-02T20:57:42Z",
-      "message": "دُمج PR #41 بعد مراجعة الكود والاختبارات المكتوبة في development عند 53f273b. أُغلق Issue #34 كـcode-ready فقط؛ جميع اختبارات F15 مكتوبة وNOT RUN، ولا اعتماد وظيفي. main بقي عند 55b8bc7. انتقل التركيز إلى B008/F07. PR #39 و#40 قيد المراجعة."
     }
   ]
 }
