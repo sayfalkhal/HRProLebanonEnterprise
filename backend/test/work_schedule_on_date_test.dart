@@ -30,6 +30,28 @@ void main() {
       });
     });
 
+    test('does not resolve an excluded nested company holiday without a '
+        'public-reference fallback', () {
+      final holiday = applicableHolidayOnDate({
+        'company_holiday': {
+          'id': 'excluded-company-holiday',
+          'applicability_status': 'not_applicable',
+        },
+      });
+
+      expect(holiday, isNull);
+    });
+
+    test('does not resolve a flat excluded company holiday', () {
+      final holiday = applicableHolidayOnDate({
+        'id': 'excluded-flat-company-holiday',
+        'holiday_scope': 'company',
+        'applicability_status': 'not_applicable',
+      });
+
+      expect(holiday, isNull);
+    });
+
     test('does not fall back to a public reference marked for review', () {
       final holiday = applicableHolidayOnDate({
         'company_holiday': {
