@@ -53,6 +53,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   late final TextEditingController _to;
   List<EmployeeRecord> _employees = [];
   List<BranchRecord> _branches = [];
+  List<EmploymentTypeRecord> _employmentTypes = [];
+  bool _employmentTypesUnavailable = false;
   Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
   var _eventsHasMore = false;
@@ -130,6 +132,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       _holidayRuleEmployees.isNotEmpty;
 
   bool get _canManageHolidayRuleContext {
+    if (_holidayContext == 'employment_type') {
+      return _canManage &&
+          _canReadSensitive &&
+          _holidayRuleEmploymentTypes.any(
+            (type) => type.id == _holidayContextTargetId,
+          );
+    }
     if (_holidayContext == 'branch') {
       return _holidayRuleBranches.any(
         (branch) => branch.id == _holidayContextTargetId,
@@ -142,6 +151,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     }
     return false;
   }
+
+  List<EmploymentTypeRecord> get _holidayRuleEmploymentTypes =>
+      _canManage && _canReadSensitive
+      ? _employmentTypes
+            .where(
+              (type) =>
+                  type.companyId == widget.company.id && !type.archived,
+            )
+            .toList()
+      : const [];
 
   bool get _canReadAnyAttendance =>
       _canReadSensitive || _branches.any((branch) => branch.canReadAttendance);
@@ -354,6 +373,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         setState(() {
           _employees = [];
           _branches = [];
+          _employmentTypes = [];
+          _employmentTypesUnavailable = false;
           _employeeBranchCapabilities = {};
           _events = [];
           _eventsHasMore = false;
@@ -456,6 +477,20 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       final directory = await host.employees(token, widget.company.id);
       final branchDirectory = await host.listBranches(token, widget.company.id);
       final branches = branchDirectory.items.where((b) => !b.archived).toList();
+      var employmentTypes = <EmploymentTypeRecord>[];
+      var employmentTypesUnavailable = false;
+      if (directory.canManage && directory.canReadSensitive) {
+        try {
+          final typeDirectory = await host.employmentTypes(
+            token,
+            widget.company.id,
+          );
+          employmentTypes = typeDirectory.items;
+        } catch (_) {
+          employmentTypes = [];
+          employmentTypesUnavailable = true;
+        }
+      }
       final branchOnly = !directory.canReadSensitive;
       final readableBranches = branches
           .where((branch) => branch.canReadAttendance)
@@ -530,6 +565,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         setState(() {
           _employees = directory.items;
           _branches = branches;
+          _employmentTypes = employmentTypes;
+          _employmentTypesUnavailable = employmentTypesUnavailable;
           _employeeBranchCapabilities = directory.branchCapabilities;
           _reportEmployeeId = reportEmployee;
           _reportBranchId = reportBranch;
@@ -632,6 +669,41 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         }
         return;
       }
+    } else if (selectedContext == 'employment_type') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employmentTypesUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_canManage ||
+          !_canReadSensitive ||
+          !_holidayRuleEmploymentTypes.any(
+            (type) => type.id == selectedTargetId,
+          )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
     } else if (selectedContext == 'branch') {
       if (selectedTargetId == null) {
         if (mounted) {
@@ -702,6 +774,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             widget.company.id,
             branchId: branchId,
             employeeId: employeeId,
+            employmentTypeId: selectedContext == 'employment_type'
+                ? selectedTargetId
+                : null,
           );
       if (mounted &&
           ref.read(sessionProvider) == token &&
@@ -1694,6 +1769,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     final employeeId = selectedContext == 'employee'
         ? selectedTargetId
         : null;
+    final employmentTypeId = selectedContext == 'employment_type'
+        ? selectedTargetId
+        : null;
     final pendingDraft = _pendingHolidayRuleDraft;
     final isRetryOfSameRequest =
         _pendingHolidayRuleDraftKey == contextKey &&
@@ -1720,6 +1798,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             operationId,
             branchId: branchId,
             employeeId: employeeId,
+            employmentTypeId: employmentTypeId,
             effectiveFrom: value.effectiveFrom,
             applicability: value.applicability,
             reason: value.reason,
@@ -3084,6 +3163,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   Widget _attendanceHolidaysCard() {
     final ruleBranches = _holidayRuleBranches;
     final ruleEmployees = _holidayRuleEmployees;
+    final ruleEmploymentTypes = _holidayRuleEmploymentTypes;
     final contextItems = <DropdownMenuItem<String>>[
       if (_canReadSensitive)
         DropdownMenuItem(
@@ -3099,6 +3179,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         DropdownMenuItem(
           value: 'employee',
           child: Text(_attendanceText(context, 'موظف', 'Employee', 'Employé')),
+        ),
+      if (ruleEmploymentTypes.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employment_type',
+          child: Text(
+            _attendanceText(
+              context,
+              'نوع التوظيف',
+              'Employment type',
+              'Type d’emploi',
+            ),
+          ),
         ),
     ];
     final contextValue = contextItems.any(
@@ -3259,6 +3351,42 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               ),
             ),
           ],
+          if (_holidayContext == 'employment_type') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employment-type'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmploymentTypes.any(
+                  (type) => type.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'نوع التوظيف',
+                    'Employment type',
+                    'Type d’emploi',
+                  ),
+                ),
+                items: [
+                  for (final type in ruleEmploymentTypes)
+                    DropdownMenuItem(
+                      value: type.id,
+                      child: Text(
+                        type.name(
+                          Localizations.localeOf(context).languageCode,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
           if (_holidayContext != 'company' && contextValue != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -3284,6 +3412,21 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
               ),
             ),
+          if (_employmentTypesUnavailable &&
+              _canManage &&
+              _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل كتالوج أنواع التوظيف. يبقى تقويم الشركة متاحاً.',
+                  'Could not load the employment type catalogue. The company calendar remains available.',
+                  'Impossible de charger le catalogue des types d’emploi. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           if (_holidayContext != 'company' &&
               contextValue != null &&
               _holidayContextTargetId == null)
@@ -3296,6 +3439,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         'اختر فرعاً لعرض قواعده.',
                         'Select a branch to view its rules.',
                         'Sélectionnez une succursale pour afficher ses règles.',
+                      )
+                    : _holidayContext == 'employment_type'
+                    ? _attendanceText(
+                        context,
+                        'اختر نوع التوظيف لعرض قواعده.',
+                        'Select an employment type to view its rules.',
+                        'Sélectionnez un type d’emploi pour afficher ses règles.',
                       )
                     : _attendanceText(
                         context,
