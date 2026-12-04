@@ -99,12 +99,12 @@ schema; this matrix introduces no additional route, key, or response shape.
 | Contract interval and ownership | Event writes validate contract belongs to the same company and employee and the explicit date lies within the contract interval (`starts_on` and `ends_on` inclusive; open end has no upper limit). Cross-employee/company IDs cannot be used to resolve or mutate another person's rule. | Composite company/employee/contract FK and published route contract; failures remain non-enumerating. |
 | Chronology and ambiguity | Per-contract event version increments under `If-Match`; duplicate effective dates and inconsistent/backfilled event order are rejected or fail closed. Any overlap/gap ambiguity in the derived eligibility timeline leaves the as-of contract state unresolved. | The approved source is an effective-dated point-event stream; do not invent an `effective_to` field or interval model. |
 | Authorization and append-only | GET uses scoped `employee.read_sensitive`; POST uses scoped `employee.manage` plus `employee.read_sensitive`. Source is append-only, actor/operation recorded, and there is no update/delete or historical-correction path. | Route names and body/envelope fields follow the frozen #345 comment only. |
-| Missing or ambiguous as-of eligibility | Missing events, an invalid date interval, or ambiguous history leaves the contract selector unresolved and the accrual operation writes no ledger, audit, or operation receipt. | Use the existing F28 fail-closed response; do not expose event existence across scope. |
+| Missing or ambiguous as-of eligibility | A missing event for a higher-priority contract selector leaves the result unresolved even when a lower-priority company selector matches; no ledger, audit, or operation receipt is written. | Use the existing F28 fail-closed response; do not expose event existence across scope. |
 | No precedence invention | Contract eligibility resolves only whether the specifically selected contract is eligible as of the accrual date. It does not modify or add priority rules from #175; only existing approved precedence behavior may be referenced. | Do not assert a new tie-break or precedence order in this matrix. |
 
 ## Pinned implementation and source evidence
 
-| Frozen requirement | #356 implementation evidence (`56059f5`) | #353 source evidence (`e1b2b02`) |
+| Frozen requirement | #356 implementation evidence (`56059f5`) | #353 source evidence (current W3 branch) |
 |---|---|---|
 | Additive schema / no backfill | `db/migrations/115_employee_contract_eligibility_events.sql:3–24` defines the event columns, composite contract/employee keys, version/date uniqueness, and as-of index. The migration creates the table without copying status, `occurred_at`, or prior contract data. | The fixture creates a signed contract with an empty event stream and checks the empty GET envelope/version (`api_integration_test.dart` around lines 28914–29010 and 29096–29101). |
 | Exact API shapes | `employee_contract_eligibility_request.dart:16–77` binds the frozen path, GET, exact POST body keys, status, and response delegation. `employee_contract_eligibility_events.dart:52–65,185–195` returns `{events,version}` and `{event,version}`; event keys are `id,event_version,effective_on,eligibility,actor_id,recorded_at`. | Exact envelope and event key/value assertions cover empty, scoped, populated and replayed responses (`api_integration_test.dart` around lines 29096–29121, 29210–29260, 29308–29331, and 29443–29486). |
@@ -112,20 +112,23 @@ schema; this matrix introduces no additional route, key, or response shape.
 | Explicit dates / inclusive ownership interval | Request parser `employee_contract_eligibility_request.dart:55–76,122–149` accepts only `eligibility` and `effective_on` and validates a real ISO date. Data layer `employee_contract_eligibility_events.dart:94–119` validates target and inclusive contract dates; migration guard `115:59–75` repeats target/date validation. | Start and end dates are accepted; dates before and after are rejected. The signed-without-event case confirms status alone does not provide eligibility (`api_integration_test.dart` around lines 28914–29010, 29185–29200, and 29385–29418). |
 | Version, chronology, idempotency | Data layer locks target rows and checks expected version and strictly increasing dates (`employee_contract_eligibility_events.dart:94–141`). Migration guard and unique constraints recheck version/date (`115:14–20,59–85`). `IdempotentOperations.apply` reauthorizes before receipt replay and returns the prior response only when canonical input and scope match. | Same request/key returns the exact POST response with one event and one audit; stale version, duplicate date, and out-of-order writes conflict without receipt or data changes (`api_integration_test.dart` around lines 29210–29285 and 29345–29418). |
 | Audit atomicity and privacy | Event insert and `employee.contract_eligibility_recorded` audit insert share the mutation transaction (`employee_contract_eligibility_events.dart:142–195`); audit details omit free-text or contract payload. The receipt is committed by the same `IdempotentOperations.apply` transaction. | Test checks exactly one audit row, contract resource, exact allowed detail keys/values, and no duplicate audit after replay; rejected appends leave audit/event/ledger/receipt counts unchanged (`api_integration_test.dart` around lines 29252–29285 and 29345–29418). |
-| As-of resolver / priority | Engine reads the latest event `effective_on <= date`, treats an in-interval missing event as `null`, outside-interval or other-owner contracts as nonmatches, and fails closed when unresolved priority could win (`employee_leave_balance_engine.dart:915–963,966–1018`). | Later events do not alter an earlier as-of balance; another employee's same-company contract and an ended contract do not block company fallback; #175 holiday-rule rows remain unchanged (`api_integration_test.dart` around lines 29286–29344 and 29489–29777). |
-| Company/employee/branch isolation | Composite FK plus company/employee/contract predicates protect reads and writes (`115:17–20`; `employee_contract_eligibility_events.dart:22–35,94–112`). The mutation operation is employee-scoped to both manage and sensitive permissions. | Foreign-company GET, wrong-employee GET/POST, and out-of-branch GET/POST/accrual are rejected. The branch denial snapshots are taken before the denied calls and compared afterward (`api_integration_test.dart` around lines 29178–29184, 29419–29442, and 29580–29634). |
+| As-of resolver / priority | Engine reads the latest event `effective_on <= date`, treats an in-interval missing event as `null`, outside-interval or other-owner contracts as nonmatches, and fails closed when unresolved priority could win (`employee_leave_balance_engine.dart:915–963,966–1018`). | A higher-priority contract rule with no event and a lower-priority company rule returns unresolved without writes (`api_integration_test.dart:29012–29045,29257–29275`); later events do not alter earlier as-of balances; other-owner and ended contracts do not block company fallback; #175 holiday-rule rows remain unchanged (`api_integration_test.dart:29489–29849`). |
+| Company/employee/branch isolation | Composite FK plus company/employee/contract predicates protect reads and writes (`115:17–20`; `employee_contract_eligibility_events.dart:22–35,94–112`). The mutation operation is employee-scoped to both manage and sensitive permissions. | Foreign-company GET/POST and no-side-effect snapshots (`api_integration_test.dart:29198–29256`), wrong-employee GET/POST (`29491–29512`), and out-of-branch GET/POST/accrual (`29652–29706`) are covered. |
 
-**Remaining source-coverage gaps:** #353 does not directly POST through a foreign-company URL (it covers foreign-company GET, wrong-employee POST, and out-of-branch POST; the implementation constrains the POST path and DB key). The empty-history accrual case has only a contract rule, so it proves unresolved/no-write but does not distinguish unknown from false when a lower-priority company rule is also present. The resolver code implements that higher-priority fail-closed behavior, but it lacks that specific integration assertion. These are coverage gaps, not observed implementation failures.
+**Coverage status:** The source now includes a direct foreign-company POST denial with event, ledger, audit, and receipt snapshots, and a higher-priority contract rule with missing in-interval history plus a lower-priority company fallback. The latter proves unknown is not treated as false. No remaining #345 traceability gap is identified. Tests remain NOT RUN.
 
 The source cases are now present in `api_integration_test.dart` under
 `F28 contract eligibility events are explicitly dated, scoped, and fail closed
 when missing`. They use only the frozen event request keys and response
 envelopes. The fixture verifies version 0 empty history, no-event resolver
-failure for a signed contract with unchanged ledger (status is not inferred),
+failure for a signed contract with unchanged ledger despite a lower-priority
+company fallback (status is not inferred and unknown is not false),
 eligible events on both inclusive contract bounds, as-of behavior unaffected
 by a later event, exact operation replay,
 duplicate-date/stale-version rejection, before/after-interval rejection,
-employee and company isolation, a same-company contract owned by another
+employee and company isolation including a denied foreign-company POST with
+unchanged event, ledger, audit, and receipt snapshots, a same-company contract
+owned by another
 employee becoming a nonmatch instead of masking a lower-priority company rule,
 an expired contract selector becoming a nonmatch with the company fallback
 selected, audit/event rollback checks, append-only runtime privileges, and that
@@ -151,7 +154,7 @@ including their values across create and subsequent GET.
   draft PR #354 at `db98b32`; it is not yet merged.
 - Approved effective-dated contract source: #345 owner decision; W1's corrected
   migration115/API source is PR #356 at `56059f5` and remains unmerged. #353's
-  response-shape and source cases are at `e1b2b02`; they remain dependent on
+  response-shape and source cases are at the latest branch head; they remain dependent on
   #356 being integrated. All sources are NOT RUN.
 - Executable lot-allocation integration coverage is in
   `api_integration_test.dart`, including source-lot expiry, explicit negative

@@ -29028,6 +29028,22 @@ void main() {
                 'balance_cap': {'mode': 'unlimited'},
                 'negative_balance': {'mode': 'forbidden'},
               },
+              {
+                'rule_id': 'f3450000-0000-4000-8000-000000000006',
+                'priority': 5,
+                'selector': {'kind': 'company'},
+                'amount_per_period': '5',
+                'unit': 'days',
+                'eligible_service_states': ['in_service'],
+                'cadence': {'kind': 'annual'},
+                'basis': 'calendar_day',
+                'proration': 'none',
+                'rounding': {'mode': 'down', 'scale': 0},
+                'carryover': {'mode': 'all'},
+                'expiry': {'mode': 'none'},
+                'balance_cap': {'mode': 'unlimited'},
+                'negative_balance': {'mode': 'forbidden'},
+              },
             ],
           };
           final policy = await call(
@@ -29075,7 +29091,11 @@ void main() {
             return rows.single.toList();
           }
 
-          Future<int> receiptCount(int op, {String? actor}) async =>
+          Future<int> receiptCount(
+            int op, {
+            String? actor,
+            String? companyId,
+          }) async =>
               (await owner.execute(
                 Sql.named('''
                   SELECT count(*)::int FROM hr.operation_receipt
@@ -29084,7 +29104,7 @@ void main() {
                     AND operation_id=CAST(@operation AS uuid)
                 '''),
                 parameters: {
-                  'company': company,
+                  'company': companyId ?? company,
                   'actor': actor ?? id!,
                   'operation': operation(op),
                 },
@@ -29182,6 +29202,58 @@ void main() {
           );
           expect(foreignCompanyHistory.status, 403);
           expect(foreignCompanyHistory.body, {'error': 'forbidden'});
+          Future<List<dynamic>> foreignCompanyTargetSnapshot() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int
+                     FROM hr.employee_contract_eligibility_event
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND employee_id=CAST(@employee AS uuid)
+                       AND contract_id=CAST(@contract AS uuid)),
+                    (SELECT count(*)::int
+                     FROM hr.employee_leave_balance_ledger
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND user_id=CAST(@actor AS uuid)
+                       AND resource_id=CAST(@contract AS uuid)
+                       AND action='employee.contract_eligibility_recorded')
+                '''),
+                parameters: {
+                  'company': companyB,
+                  'employee': employee,
+                  'contract': contract,
+                  'actor': id,
+                },
+              )).single.toList();
+          final foreignCompanyBefore =
+              await foreignCompanyTargetSnapshot();
+          final primaryCompanyBefore = await protectedRows();
+          final foreignCompanyPost = await call(
+            'POST',
+            '/v1/companies/$companyB/employees/$employee/contracts/$contract/eligibility-events',
+            token: token,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(42),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2040-01-01',
+            },
+          );
+          expect(foreignCompanyPost.status, 403,
+              reason: '${foreignCompanyPost.body}');
+          expect(foreignCompanyPost.body, {'error': 'forbidden'});
+          expect(
+            await foreignCompanyTargetSnapshot(),
+            foreignCompanyBefore,
+          );
+          expect(await protectedRows(), primaryCompanyBefore);
+          expect(await receiptCount(42, companyId: companyB), 0);
+          expect(await receiptCount(42), 0);
           final noExplicitEligibility = await call(
             'POST',
             accrualPath,
