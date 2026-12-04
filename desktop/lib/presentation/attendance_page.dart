@@ -7285,8 +7285,8 @@ class _AttendanceHolidayApplicabilityDialogState
       title: Text(
         _attendanceText(
           context,
-          'مراجعة انطباق العطلة على الشركة',
-          'Review holiday applicability',
+          'مراجعة الانطباق',
+          'Review applicability',
           'Vérifier l’applicabilité du jour férié',
         ),
       ),
@@ -7306,9 +7306,9 @@ class _AttendanceHolidayApplicabilityDialogState
                 Text(
                   _attendanceText(
                     context,
-                    'المصدر يثبت التاريخ ونطاقه فقط. القرار خاص بهذه الشركة ويُسجّل مع السبب. لا يُحسب بدل قانوني.',
-                    'The source records the date and its scope. This decision is specific to this company and is saved with its reason. No legal premium is calculated.',
-                    'La source établit la date et sa portée. Cette décision concerne cette entreprise et son motif est enregistré. Aucune majoration légale n’est calculée.',
+                    'المصدر يثبت التاريخ ونطاق المرجع. سجّل قرار الانطباق لهذا النطاق مع سببه. لا يُحسب بدل قانوني.',
+                    'The source records the date and reference scope. Record the applicability decision for this scope with its reason. No legal premium is calculated.',
+                    'La source établit la date et la portée de la référence. Enregistrez la décision d’applicabilité pour ce périmètre avec son motif. Aucune majoration légale n’est calculée.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -7318,9 +7318,9 @@ class _AttendanceHolidayApplicabilityDialogState
                   decoration: InputDecoration(
                     labelText: _attendanceText(
                       context,
-                      'قرار الشركة',
-                      'Company decision',
-                      'Décision de l’entreprise',
+                      'قرار الانطباق',
+                      'Applicability decision',
+                      'Décision d’applicabilité',
                     ),
                   ),
                   items: [
@@ -7329,9 +7329,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'ينطبق على الشركة',
-                          'Applicable to this company',
-                          'Applicable à cette entreprise',
+                          'ينطبق',
+                          'Applicable',
+                          'Applicable',
                         ),
                       ),
                     ),
@@ -7340,9 +7340,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'لا ينطبق على الشركة',
-                          'Not applicable to this company',
-                          'Non applicable à cette entreprise',
+                          'لا ينطبق',
+                          'Not applicable',
+                          'Non applicable',
                         ),
                       ),
                     ),
@@ -7365,9 +7365,9 @@ class _AttendanceHolidayApplicabilityDialogState
                     title: Text(
                       _attendanceText(
                         context,
-                        'الدوام مطلوب في هذه الشركة',
-                        'Work is scheduled by this company',
-                        'Le travail est prévu par cette entreprise',
+                        'الدوام مجدول في هذا النطاق',
+                        'Work is scheduled in this scope',
+                        'Le travail est prévu dans ce périmètre',
                       ),
                     ),
                   ),
