@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:38:03Z",
+  "updatedAt": "2026-12-04T08:39:44Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 ثابت ونشط. W1 أصلح #322 وراجع تعارض F26؛ #324 عند b049239 بانتظار المراجعة. اكتشف W2 عدم تطابق بوابة F28: UI uses company.manage بينما API يتطلب employee.read_sensitive؛ W2 يصلح #326/#327. W3 يواصل تغطية F26. الاختبارات NOT RUN والنطاق 66 محفوظ.",
+  "summary": "هدف B009 نشط. #324 تقدّم إلى b43dab6 (تحقق PR head): أصلح مفاتيح الاستعادة وأضاف تغطية snapshot metadata branch/unbranched؛ W3 يواصل بقية معايير #320. W1 يراجع المصدر. W2 يصلح mismatch صلاحية F28 UI/API في #326/#327. لا اختبارات؛ 66 بنداً محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -70,8 +70,8 @@
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "#324: إصلاح أهداف مفاتيح استعادة snapshot وإضافة مستهلك schedule conflict عند b049239؛ استكمال legacy fallback وprivacy/branch/suspended cases؛ NOT RUN.",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "task": "#324 عند b43dab6: استعادة snapshot بمفتاح close_event_id، schedule-conflict consumer، ومراجعة branch/unbranched metadata؛ يكمل حالات #320 المطلوبة، NOT RUN.",
+      "updatedAt": "2026-12-04T08:39:44Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324 عند b049239: missing row/marker recovery keyed by close_event_id + schedule conflict consumer. بقيت حالات legacy/privacy/branch/suspended.",
+      "name": "#324@b43dab6: missing snapshot recovery + schedule conflict + branch/unbranched metadata sources; remaining #320 cases under active work.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:37:13Z"
+      "updatedAt": "2026-12-04T08:39:44Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2596,6 +2596,10 @@
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:39:44Z",
+      "message": "Verified PR #324 head b43dab6bfe2fd37ea17a78fd4758cc51a63aaa24. W3 added source assertions for branch/unbranched snapshot metadata and continues the remaining #320 cases; W1 final static review is pending. Tests NOT RUN."
+    },
     {
       "at": "2026-12-04T08:38:03Z",
       "message": "W2 F28 cross-review found UI navigation gate company.manage does not align with API employee.read_sensitive GET / employee.manage+read_sensitive POST. Assigned W2 to align #326 navigation and #327 source permission coverage; API authorization unchanged. Tests remain NOT RUN."
@@ -2751,10 +2755,6 @@
     {
       "at": "2026-12-02T19:03:25Z",
       "message": "قرار المالك: إعفاء متطلب Ruleset لـmain وتأكيد Luna 6 High. أنشئ فرع development من main عند 55b8bc7، وأطلقت جلسات العمال لمراجعة النطاق قراءة فقط. لا اختبارات أو build أو analyze."
-    },
-    {
-      "at": "2026-12-02T19:10:00Z",
-      "message": "أُغلق B000 بعد قرار المالك. بدأ B002 على F04: فرع W1 المعزول task/B002-W1-F04 من development@55b8bc7، وIssue #8. الاختبارات NOT RUN."
     }
   ]
 }
