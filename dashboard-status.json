@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T10:11:00Z",
+  "updatedAt": "2026-12-04T10:13:00Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "F28 is now IN PROGRESS overall, not wholly blocked: owner-approved storage-only policy foundation is implemented in #325, UI/history and permission split in #326, source regressions in #327; PRs remain open under static review and dependency-order integration. Only accrual, carryover, balance limits, settlement and balance-consuming calculations remain BLOCKED by missing owner contract #171. No tests run.",
-  "next": "Complete review of #326/#327 source heads and integrate approved storage-only foundation to batch/B009; keep calculation-dependent behavior blocked only at #171. Test gate remains locked.",
+  "summary": "F28 IN PROGRESS: approved storage-only policy foundation is in #325/#326/#327 and under review; only accrual/carryover/limits/settlement and balance-consuming calculations remain blocked by owner decision #171. F26 #324@22b47f5 adds latest widget corrections; W1/W2 source audit confirms four remaining #320 rule endpoint cases, which W3 is adding. No tests.",
+  "next": "Finish #324 duplicate/replay/ciphertext/audit/append-only/closed-period rule sources, review #326/#327, then integrate approved stacks in dependency order; test gate locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,32 +46,32 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "مراجعة ما تبقى من #320 backend/widget coverage وتنسيق نهائي #324/#327/#326/#329.",
-      "updatedAt": "2026-12-04T10:09:00Z"
+      "task": "متابعة #324 backend source additions، مراجعة #326/#327، وحماية التفريق بين F28 foundation and policy blocker.",
+      "updatedAt": "2026-12-04T10:13:00Z"
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Static review #324@d78aceb P0409 guard fixture; no actor/runtime/cleanup defects found, move to review updated heads.",
-      "updatedAt": "2026-12-04T10:09:00Z"
+      "task": "Static audit #324 remaining requested rule endpoint cases and review source correctness after W3 push.",
+      "updatedAt": "2026-12-04T10:13:00Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Cross-review latest #326/#327 and audit #324 requested source cases; correction: current #322@5aa5 uses P0409.",
-      "updatedAt": "2026-12-04T10:09:00Z"
+      "task": "Cross-review #326@094ebed/#327@263be4f and validate F28 dashboard status reflects approved foundation.",
+      "updatedAt": "2026-12-04T10:13:00Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
       "status": "active",
-      "task": "Add #324 backend source cases for duplicate target/date, rule POST idempotency replay, ciphertext/audit/append-only, closed-period rules rejection.",
-      "updatedAt": "2026-12-04T10:09:00Z"
+      "task": "Add remaining #324 rule source cases: duplicate date, operation replay, ciphertext/audit/immutability, closed-period rejection.",
+      "updatedAt": "2026-12-04T10:13:00Z"
     }
   ],
   "items": [
@@ -2604,6 +2604,14 @@
       "worker": "M/W1/W2/W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/171",
       "updatedAt": "2026-12-04T10:11:00Z"
+    },
+    {
+      "id": "B009-F26-RULE-TESTS",
+      "name": "Add duplicate effective-date rejection, applicability-rule operation replay, ciphertext/audit/append-only verification, and closed-period rule endpoint source coverage.",
+      "status": "in_progress",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/324",
+      "updatedAt": "2026-12-04T10:13:00Z"
     }
   ],
   "blockers": [
@@ -2637,6 +2645,10 @@
     "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only the contract-dependent resolver slice is blocked; employment_type stable-ID implementation, existing F26 branch/employee tests, and F28 continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T10:13:00Z",
+      "message": "W1 read-only audit #324@e60294a confirmed four concrete source gaps (same-target/effective-date duplicate, rule POST operation-id replay, rule reason ciphertext/audit/append-only, applicability-rules rejection on closed period); W3 is assigned to add them. Updated #324 PR description to state dependencies (#322→#329, #321→#328) and accurately list remaining coverage. F28 remains in_progress overall; only calculation/settlement behavior is blocked by #171."
+    },
     {
       "at": "2026-12-04T10:11:00Z",
       "message": "Clarified F28 status per approved #171 solution: overall feature is IN PROGRESS because storage-only policy foundation #325, UI/history #326, and source coverage #327 are implemented and under review. Only accrual/carryover/limits/settlement and balance-consuming behavior remain BLOCKED pending owner decision #171. Added explicit subtask; all 66 scope items preserved; testGate remains locked."
