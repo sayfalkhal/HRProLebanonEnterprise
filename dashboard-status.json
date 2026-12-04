@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-04T08:52:05Z",
+  "updatedAt": "2026-12-04T08:54:33Z",
   "currentPhase": 3,
   "currentSubphase": "F26",
   "currentBatch": "batch/B009@41c106cbcb33733ce603ebf29275aa1e82dbe3a2; development@fed677f7ff50213cacf7496f35eb2119188bb754; main@a363987308b50d7454629aa4442cff11e601c9e8",
-  "summary": "هدف B009 نشط. #324@7c178ec اكتمل به source coverage لإصلاح snapshot/RLS، hidden-scope، branch ambiguity/direct employee، legacy/suspended، close-reopen-reclose وschedule/one-day consumer؛ W1 final review pending. قرار #175 يطلب أيضاً employment_type stable ID وcontract selector: نوع التوظيف له assignment history فعالة وقابلة للتقييم fail-closed؛ W1 يصمم backend، جرد W2 أكد UI catalogs. معنى contract/effective state وتعارض precedence بين scopes بحاجة توضيح مالك؛ هذا الجزء فقط معلّق. F28 #325–#327 source-ready; NOT RUN.",
+  "summary": "هدف B009 مستمر. أضيف طلب توضيح محدد على #175 (7406572211) لمعنى عقد F26 وتعارض branch/type؛ بقية العمل مستمرة. #324@7c178ec: مراجعة W1 أكدت cleanup وRLS وأوجدت assertion واحدة تخالف resolver في work_schedule_overlap_test.dart؛ W3 يصححها قبل إعادة المراجعة. W1 يصمم employment_type_id UUID as-of rule بمبدأ fail-closed. F28 #325–#327 source-ready. الاختبارات NOT RUN؛ 66 بنداً محفوظ.",
   "next": "إكمال إصلاح 503→409 واختبار مصدره، متابعة باقي متطلبات #320، مراجعة M ثم integration dependency order. لا تشغيل اختبارات.",
   "testGate": "locked",
   "phases": [
@@ -54,24 +54,24 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "تصميم backend لemployment_type_id/historical assignment as-of date وprecedence؛ بعدها مراجعة #324@7c178ec. عقد contract history مبهم.",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "task": "تصميم/تنفيذ خطة backend لفئة employment_type UUID as-of date وفق القرار #175؛ مراجعة #324 وجدت assertion واحدة يحتاج W3 تصحيحها.",
+      "updatedAt": "2026-12-04T08:54:33Z"
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "idle",
-      "task": "سلّم UI inventory: catalog employment type stable IDs وcontract selector/data constraints؛ لا تعديلات/checks.",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "task": "سلّم جرد F26 UI/catalog/contract selectors؛ انتظار قرار #175 للعقود.",
+      "updatedAt": "2026-12-04T08:54:33Z"
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "كتابة الاختبارات والأمان والتثبيت",
-      "status": "idle",
-      "task": "سلّم #324@7c178ec بكامل الحالات المصدرية، consumer/one-day test في work_schedule_overlap_test.dart، وتنظيف finally؛ NOT RUN.",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "status": "active",
+      "task": "#324: تصحيح assertion holidayRequiresWork في work_schedule_overlap_test.dart حسب resolver؛ أعد التسليم للمراجعة. NOT RUN.",
+      "updatedAt": "2026-12-04T08:54:33Z"
     }
   ],
   "items": [
@@ -2496,10 +2496,10 @@
     {
       "id": "B009-F26-W3-TEST-SOURCES",
       "status": "in_progress",
-      "name": "#324@7c178ec: all #320 sources reported written; consumer/one-day override at work_schedule_overlap_test.dart. W1 final review pending; NOT RUN.",
+      "name": "#324@7c178ec source coverage complete per #320; W1 found one incorrect holidayRequiresWork assertion under not_applicable one-day override, W3 correcting; NOT RUN.",
       "worker": "W3",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/320",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "updatedAt": "2026-12-04T08:54:33Z"
     },
     {
       "id": "B009-323-APPROVED-SOLUTIONS",
@@ -2568,10 +2568,10 @@
     {
       "id": "B009-F26-CATEGORY-CONTRACT-SCHEMA",
       "status": "in_progress",
-      "name": "employment_type uses stable company UUID + immutable effective assignment; W1 designs backend and fail-closed historical resolution. Contract target/state + cross-scope specificity needs owner clarification; W2 UI inventory delivered.",
+      "name": "employment_type UUID + immutable effective assignment supports as-of evaluation; W1 designs fail-closed implementation. Contract selector/history and branch-vs-type conflict submitted for owner clarification #175 comment 7406572211.",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/175",
-      "updatedAt": "2026-12-04T08:52:05Z"
+      "updatedAt": "2026-12-04T08:54:33Z"
     }
   ],
   "blockers": [
@@ -2602,9 +2602,13 @@
     "F50 owner scope #248 is approved for authenticated in-app notifications only; recipient derivation and self-service depend on F49 identity binding #246. No external push/email provider or store release is approved.",
     "L06 PDF field-level text assertions are blocked only on an acceptable test extractor/seam: pdf_graphics conflicts with the existing archive constraint; alternatives raise licensing, platform or SDK issues. Owner choice requested in #283. Other L06 work continues.",
     "T01: owner decision #290 resolves passwordless and recovery-code scope. Continue the approved password-backed local/domain Administrators design with fresh same-SID reauthentication and a non-destructive authorized host recovery/restore path; passwordless account compatibility remains a tracked gap.",
-    "F26 contract selector meaning/effective status history and precedence when branch, employment_type, and contract rules overlap need a precise owner clarification under #175. Only that contract-dependent resolver slice is blocked; employment_type stable-ID rules (fail closed when no historical assignment) and independent F28 work continue."
+    "F26 contract selector meaning/effective status history and precedence when branch/type/contract overlap await owner reply to #175 comment 7406572211. Only that contract-dependent resolver slice is blocked; employment_type stable-ID implementation and F28 work continue."
   ],
   "events": [
+    {
+      "at": "2026-12-04T08:54:33Z",
+      "message": "Posted F26 contract/history and cross-scope precedence clarification on #175 comment 7406572211; only that contract-dependent slice is blocked. W1 static review of #324@7c178ec confirmed RLS actor context/cleanup and found one test assertion mismatch for not_applicable holidayRequiresWork; W3 correcting. Employment-type stable-ID work continues."
+    },
     {
       "at": "2026-12-04T08:52:05Z",
       "message": "W1 and W2 completed #175 source inventories. Employment type has stable company UUID and immutable effective assignments; missing legacy history must fail closed. Contract history lacks a clear business-effective state and contract selector meaning, so only contract applicability/overlap precedence is raised for owner clarification; independent employment_type design and F28 continue. W3 confirms #324@7c178ec covers all #320 source cases incl. schedule/one-day consumer; W1 final review pending. Tests NOT RUN."
@@ -2760,10 +2764,6 @@
     {
       "at": "2026-12-02T20:43:05Z",
       "message": "نُشر جرد ثابت أولي في Issue #35: can_access الحالي على مستوى الشركة، وبعض قوائم الموظفين/الجداول غير مفلترة على الفرع؛ يلزم إنفاذ RLS والخادم. لا تغييرات F07 بعد؛ W3 بدأ كتابة اختبارات API F15 (NOT RUN)."
-    },
-    {
-      "at": "2026-12-02T20:40:23Z",
-      "message": "أنشأ المدير Issue #35/B008 لتنفيذ قرار صلاحيات الفروع مع معايير قبول للخادم وRLS وواجهات المستخدم ومنع التصعيد وعزل البيانات. W1 يراجع العقد قبل توزيع ملفات التنفيذ؛ لا تشغيل اختبارات."
     }
   ]
 }
