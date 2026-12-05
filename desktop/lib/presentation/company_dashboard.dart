@@ -6,6 +6,7 @@ import '../data/host_client.dart';
 import '../data/travel_request_http_client.dart';
 import '../data/f44_goal_reference_source.dart';
 import '../data/f44_goal_http_client.dart';
+import '../data/performance_cycle_client.dart';
 import 'branch_directory.dart';
 import 'employee_directory.dart';
 import 'employee_contracts.dart';
@@ -25,6 +26,7 @@ import 'report_center_page.dart';
 import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
 import 'f44_goal_management_page.dart';
+import 'performance_cycles_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -446,6 +448,27 @@ class CompanyDashboardPage extends ConsumerWidget {
                                     ),
                                   );
                                 },
+                              ),
+                            ),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-f45-performance-cycles-entry'),
+                                title: _text(context, 'دورات تقييم الأداء', 'Performance cycles', 'Cycles d’évaluation'),
+                                detail: _text(context, 'إعداد الفترات وتعيين المشاركين ضمن النطاق المصرح به.', 'Set cycle periods and assign participants within your authorized scope.', 'Définissez les périodes et attribuez les participants dans votre périmètre autorisé.'),
+                                icon: Icons.rate_review_outlined,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PerformanceCyclesPage(
+                                      company: company,
+                                      client: PerformanceCycleHttpClient(
+                                        ref.read(hostProvider),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
