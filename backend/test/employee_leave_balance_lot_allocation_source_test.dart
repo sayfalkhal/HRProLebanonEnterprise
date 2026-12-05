@@ -20,6 +20,36 @@ void main() {
   final integration = File('test/api_integration_test.dart').readAsStringSync();
 
   group('F28 accrual-lot allocation source regressions (NOT RUN)', () {
+    test('leave-balance request routes require exact beginning and end', () {
+      for (final route in ['_base', '_child', '_review']) {
+        final match = RegExp(
+          'static final $route = RegExp\\(\\s*\'([^\']+)\'',
+          dotAll: true,
+        ).firstMatch(request);
+        expect(match, isNotNull, reason: '$route route declaration exists');
+        final pattern = match!.group(1)!;
+        expect(pattern, startsWith('^'), reason: '$route rejects path prefixes');
+        expect(pattern, endsWith(r'$'), reason: '$route rejects path suffixes');
+        final exactPath = switch (route) {
+          '_base' => '/v1/companies/11111111-1111-4111-8111-111111111111'
+              '/employees/22222222-2222-4222-8222-222222222222/leave-balances',
+          '_child' => '/v1/companies/11111111-1111-4111-8111-111111111111'
+              '/employees/22222222-2222-4222-8222-222222222222'
+              '/leave-balances/accruals',
+          _ => '/v1/companies/11111111-1111-4111-8111-111111111111'
+              '/employees/22222222-2222-4222-8222-222222222222'
+              '/leave-balances/opening-imports/33333333-3333-4333-8333-333333333333/review',
+        };
+        final routePattern = RegExp(pattern, caseSensitive: false);
+        expect(routePattern.hasMatch(exactPath), isTrue, reason: '$route keeps its exact path');
+        expect(routePattern.hasMatch('/unexpected$exactPath'), isFalse);
+        expect(routePattern.hasMatch('$exactPath/unexpected'), isFalse);
+      }
+      expect(request, contains('_base.firstMatch(request.uri.path)'));
+      expect(request, contains('_child.firstMatch(request.uri.path)'));
+      expect(request, contains('_review.firstMatch(request.uri.path)'));
+    });
+
     test('expiry allocates only its own accrual lot remainder', () {
       final expiry = sourceSection(
         engine,

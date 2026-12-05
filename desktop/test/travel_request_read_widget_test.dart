@@ -24,6 +24,9 @@ const _request = TravelRequestRecord(
 );
 
 class _TravelClient implements TravelRequestClient {
+  _TravelClient({TravelRequestRecord request = _request}) : _request = request;
+
+  final TravelRequestRecord _request;
   String? requestedEmployeeId;
   String? openedRequestId;
   List<TravelRequestRevision> revisions = const [];
@@ -37,9 +40,9 @@ class _TravelClient implements TravelRequestClient {
   @override
   Future<TravelRequestListResult> requestsForEmployee(String employeeId) async {
     requestedEmployeeId = employeeId;
-    return const TravelRequestListResult(
+    return TravelRequestListResult(
       requests: [_request],
-      capabilities: TravelRequestCapabilities(canManage: true),
+      capabilities: const TravelRequestCapabilities(canManage: true),
     );
   }
 
@@ -76,7 +79,61 @@ Widget _app(Widget page, {String locale = 'en'}) => MaterialApp(
   home: page,
 );
 
+TravelRequestRecord _requestWithStatus(String status) => TravelRequestRecord(
+  id: _request.id,
+  employeeId: _request.employeeId,
+  branchId: _request.branchId,
+  destination: _request.destination,
+  businessPurpose: _request.businessPurpose,
+  departureOn: _request.departureOn,
+  returnOn: _request.returnOn,
+  projectId: _request.projectId,
+  costCenterId: _request.costCenterId,
+  estimatedAmount: _request.estimatedAmount,
+  estimatedCurrency: _request.estimatedCurrency,
+  status: status,
+  version: _request.version,
+  currentRevision: _request.currentRevision,
+  createdAt: _request.createdAt,
+  updatedAt: _request.updatedAt,
+);
+
 void main() {
+  testWidgets('unknown request status uses a localized generic label in list and detail', (
+    tester,
+  ) async {
+    const rawStatus = 'future_status_from_server';
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    const labels = {
+      'en': 'Other status',
+      'ar': 'حالة أخرى',
+      'fr': 'Autre état',
+    };
+
+    for (final entry in labels.entries) {
+      final client = _TravelClient(request: _requestWithStatus(rawStatus));
+      await tester.pumpWidget(
+        _app(
+          TravelRequestReadPage(company: company, client: client),
+          locale: entry.key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('EMP-001').last);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(entry.value), findsOneWidget);
+      expect(find.textContaining(rawStatus), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsWidgets);
+      expect(find.textContaining(rawStatus), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('request list shows exact estimate currency without aggregation', (
     tester,
   ) async {
