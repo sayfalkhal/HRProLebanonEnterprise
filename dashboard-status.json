@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:42:44Z",
+  "updatedAt": "2026-12-05T15:43:57Z",
   "currentPhase": 4,
-  "currentSubphase": "F46 roster entry #452 merged at B010@fac338e after W2/W6 scope review. F49 #454 has 2 W6 blockers (missing hr_dev_api grant/dev script; overly broad direct UPDATE can spoof system revocation reason); W1 fixing, W3 source PR #456 opened. T07 #455 draft includes non-overwriting marker and matching source coverage; W6 review pending. #453 F46 history/report contract remains draft.",
-  "currentBatch": "B010@fac338e (#445/#446/#447/#448/#444/#442/#452 merged; #454 F49 draft with security fixes pending; #456 F49 source tests draft; #455 T07 draft; #453 F46 tracking issue)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@fac338e includes F42 exact-scope limits and F45 phase-one setup/assignment. F46 roster entry #452 merged after scope review; remaining report/history-link gaps are in #453. F49 #454@ec5e650 is blocked on W6 findings: dev role grants/dev DB script missing and runtime broad UPDATE permits false system revocation reasons; W1 is fixing, W3 has opened source tests #456. T07 #455 adds version preflight and recoverable failure cleanup but blocks all existing installs until backup/restore is implemented; Windows/runtime acceptance NOT RUN. #342/#404/#360 owner decisions remain open. TestGate locked; main unchanged. One accidental `git diff --check` was run by W6 and one by W3 (same single invocation W3 reported); neither found whitespace issues; no tests/build/analyze were run.",
-  "next": "W1 fix F49 dev grants and DB-enforced revocation provenance, sync current B010; W3 align #456 source cases to W1 fix; W6 review #454/#456/#455; W4 proceed with T07 backup/restore design while preserving fail-closed existing installs; W5 coordinate #453 contract; W2 supports UI contract. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "T07 safety increment #455 merged at B010@8fa11ea after W6 review; upgrades remain fail-closed pending backup/restore. F46 roster #452 is merged at #fac338e; #453 tracks history/report API contract. F49 #454 remains blocked on dev role grants and system-revocation provenance; W1 fixing, W3 coverage #456 pending review.",
+  "currentBatch": "B010@8fa11ea (#445/#446/#447/#448/#444/#442/#452/#455 merged; #454 F49 source fixes pending; #456 test sources; #453 F46 tracking)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@8fa11ea contains F42 exact-scope limits, F45 phase-one setup/assignment UI, F46 roster entry, and a T07 installer safety increment. #455@8b501692 adds clean-install version marker and attempt-scoped recovery; existing installations still fail closed until backup/restore and migrations are implemented. T07 remains in progress; Windows runtime NOT RUN. F49 #454 held on W6 findings: missing hr_dev_api grants/dev DB registration and spoofable system revocation reasons; W1 fixing, W3 coverage #456 pending review. F46 report/history link contract #453 remains open. #342/#404/#360 unresolved. TestGate locked; main unchanged. One accidental git diff --check was run by W6 and one by W3 (same invocation); no tests/build/analyze ran.",
+  "next": "W1 fix F49 grants and revocation provenance, sync latest B010; W6 review #454/#456; W3 align source matrix to W1 fixes and resolve ref visibility; W4 continue T07 backup/restore design on top of #455; W5 coordinate F46 #453 contract; W2 review API/UI handoff. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F45 setup delivered; manage #453 contract and current B010 integration.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "B010@fac338e / F46-F45 integration",
+      "task": "F45 phase-one and F46 roster source work merged; coordinate #453 and F49.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "B010@8fa11ea / F45-F46 integration",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: owner decision follow-ups; no main merge."
+      "backupTask": "Backup: B010 integration and owner replies."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Add dev grants/dev DB role registration and prevent spoofed system revocation reason; sync current B010.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
+      "task": "Add hr_dev_api grants/start-dev registration and prevent spoofed system revocations; sync B010@8fa11ea.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
       "branch": "PR #454 F49 security fixes",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Backup: F28 #342 remains fail-closed pending owner."
+      "backupTask": "Backup: F28 #342 blocked component only."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review F46 report/history API contract draft once W5/W4 share it.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "B010@fac338e; #452 merged",
+      "task": "Review W5/M contract for approved history link and training reports.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "Issue #453 F46 contract review",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "Backup: exact-scope UI audit in F43/F47 after contract."
+      "backupTask": "Backup: later F46 report UI after route freeze."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Align identity-binding source matrix with W1 fixes; T07 test assertions are included in #455.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "PR #456@899edad F49 sources",
+      "task": "Align F49 matrix with W1 security changes; provide refs/diff for W6 review.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "PR #456@899edad source coverage",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "Backup: additional F49 negative source cases; NOT RUN."
+      "backupTask": "Backup: T07 follow-up source cases; NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Finish safe installer source contract and map remaining backup/restore requirements; W6 review pending.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "PR #455@8b501692 T07",
+      "task": "Design/source protected backup and restoration workflow; keep existing upgrade path disabled until complete.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "T07 follow-up after #455",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "Backup: F46 approved-result link backend after #453 contract."
+      "backupTask": "Backup: F46 approved result/history link backend after contract freeze."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Coordinate duplicate-safe history linkage/report scope and row fields; keep proposal unfrozen pending M/W4.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "Issue #453 F46 API contract",
+      "task": "Coordinate duplicate-safe outcome-history linkage and read-only report fields with M/W4; no speculative API.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "Issue #453 F46 contract",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
-      "backupTask": "Backup: implement F46 report UI after backend route contract."
+      "backupTask": "Backup: implement report UI when backend route is frozen."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Source-only review F49 security fixes, independent tests and T07 installer matrix.",
-      "updatedAt": "2026-12-05T15:42:44Z",
-      "lastConfirmedAt": "2026-12-05T15:42:44Z",
-      "branch": "Review #454/#456/#455",
+      "task": "Source-only review F49 access/provenance, tests, and future backup/restore source.",
+      "updatedAt": "2026-12-05T15:43:57Z",
+      "lastConfirmedAt": "2026-12-05T15:43:57Z",
+      "branch": "Review #454/#456 and T07 follow-up",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Backup: integration security review; no checks."
+      "backupTask": "Backup: B010 security review; no checks."
     }
   ],
   "items": [
@@ -1056,7 +1056,7 @@
         "basis": "unmeasured",
         "blocker": "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed."
       },
-      "additionalEvidence": "Roster entry PR #452 merged at B010@fac338e after W2/W6 source reviews; stale branch state is cleared on edit, entry stays within loaded scope. Remaining approved result-history linkage and participation/hours/results/due-date reports remain in #453; tests NOT RUN."
+      "additionalEvidence": "Roster entry #452 merged into B010@fac338e after W2/W6 reviews. #453 tracks approved-result link to legacy history and participation/hours/results/due-date reports; API contract remains draft."
     },
     {
       "id": "F47",
@@ -1083,7 +1083,7 @@
       "name": "الخدمة الذاتية",
       "baseline": "N",
       "status": "in_progress",
-      "additionalEvidence": "Draft PR #454@ec5e650 implements binding lifecycle but W6 found missing hr_dev_api grants/dev DB registration and a database provenance gap for system revocation reasons. W1 is fixing; W3 source PR #456 opened. Tests NOT RUN; no merge until review clears."
+      "additionalEvidence": "Draft #454@ec5e650 implements identity binding; W6 found missing dev-role grants and revocation provenance guard. W1 is fixing before merge; #456 source tests pending review. NOT RUN."
     },
     {
       "id": "F50",
@@ -1197,7 +1197,8 @@
       "id": "T07",
       "name": "الترقية والإصدار والتثبيت",
       "baseline": "P",
-      "status": "not_assessed"
+      "status": "in_progress",
+      "additionalEvidence": "PR #455@8b501692 merged into B010@8fa11ea after W6 source review. Adds safe preflight and attempt-scoped failure recovery; existing installs remain blocked pending backup/restore. Runtime acceptance NOT RUN; T07 incomplete."
     },
     {
       "id": "T08",
@@ -4290,7 +4291,8 @@
     "F43 linked-claim GET transfer scope: W4 found list helper can combine travel permission on stored trip.branch with employee.read_sensitive/expense.claim.read evaluated on employee current branch after transfer, exposing link IDs/status/version metadata. #404 clarification asked whether to require current branch equals trip branch or preserve history through exact stored-link scope. Hold #418/#421 integration until owner resolves; independent work continues.",
     "F43 #404 transfer-read ambiguity: linked-claim list GET composes travel access at stored trip branch with employee.read_sensitive/expense.claim.read at employee current branch. Could expose link IDs/status/version after transfer. Owner clarification comment 7437736697 asks whether to fail closed on mismatch or preserve historical links using stored branch; no owner answer as of 12:14 UTC. Hold #418/#421 integration only.",
     "F28 carryover/reset behavior for positive opening/adjustment lots needs owner decision #342 (comment 7440439669). Only that affected calculation remains fail-closed; other F28 source work continues.",
-    "F49 #454 is held on W6 source review: migration126 lacks `hr_dev_api` grants/start-dev-db registration, and broad runtime UPDATE permits spoofed `user_disabled`/`employee_ended` reasons. W1 is fixing; no merge until database provenance is enforced."
+    "F49 #454 is held on W6 source review: migration126 lacks `hr_dev_api` grants/start-dev-db registration, and broad runtime UPDATE permits spoofed `user_disabled`/`employee_ended` reasons. W1 is fixing; no merge until database provenance is enforced.",
+    "T07 is only partially implemented by #455; existing upgrades remain disabled until protected backup, migration and restore/recovery path is delivered. Windows/runtime acceptance is NOT RUN."
   ],
   "events": [
     {
@@ -6016,6 +6018,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F46 roster entry #452 merged at B010@fac338e. W6 found 2 blockers in F49 #454 (dev grants and spoofable system revocation reasons); W1 fixing and W3 #456 source cases opened. T07 #455 draft/review pending. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked. Two accidental git diff --check invocations (W6, W3 once) documented; no other checks."
+    },
+    {
+      "at": "2026-12-05T15:43:57Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "T07 safety increment #455 merged to B010@8fa11ea; existing upgrades remain fail-closed pending backup/restore. F46 #452 roster UI merged; #453 API contract open. F49 #454 held on dev grants and spoofable system revocation provenance; W1 fixing, W3 #456 sources. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked. Two diff --check invocations (W6/W3) documented; no tests."
     }
   ],
   "progressV2": {
@@ -6218,6 +6226,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F46 roster entry #452 merged at B010@fac338e. W6 found 2 blockers in F49 #454 (dev grants and spoofable system revocation reasons); W1 fixing and W3 #456 source cases opened. T07 #455 draft/review pending. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked. Two accidental git diff --check invocations (W6, W3 once) documented; no other checks."
+    },
+    {
+      "at": "2026-12-05T15:43:57Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "T07 safety increment #455 merged to B010@8fa11ea; existing upgrades remain fail-closed pending backup/restore. F46 #452 roster UI merged; #453 API contract open. F49 #454 held on dev grants and spoofable system revocation provenance; W1 fixing, W3 #456 sources. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked. Two diff --check invocations (W6/W3) documented; no tests."
     }
   ]
 }
