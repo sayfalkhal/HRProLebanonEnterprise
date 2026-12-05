@@ -16,6 +16,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'travel_approval_policy_page.dart';
 import 'fleet_management.dart';
 import 'travel_request_read_page.dart';
 import 'travel_review_queue_page.dart';
@@ -288,6 +289,12 @@ class CompanyDashboardPage extends ConsumerWidget {
                           SizedBox(
                             width: metricWidth,
                             child: _reportCenterQuickAccessCard(context),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => TravelApprovalPolicyEntry(
+                              company: company,
+                              metricWidth: metricWidth,
+                            ),
                           ),
                           Consumer(
                             builder: (context, ref, _) {
