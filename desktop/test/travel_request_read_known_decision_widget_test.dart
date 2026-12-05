@@ -86,7 +86,7 @@ void main() {
           await tester.pumpWidget(_app(locale, decision.key));
           await tester.pumpAndSettle();
           expect(find.textContaining(decision.value[locale]!), findsOneWidget);
-          expect(find.text(decision.key), findsNothing);
+          expect(find.textContaining(decision.key), findsNothing);
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());
         }
