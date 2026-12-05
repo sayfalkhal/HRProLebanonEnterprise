@@ -64,6 +64,36 @@ String _fleetExpenseType(BuildContext context, String value) => switch (value) {
   _ => value,
 };
 
+String _fleetAlert(BuildContext context, String value) => switch (value) {
+  'license_expiry' => _fleetText(
+    context,
+    'انتهاء الترخيص خلال 30 يوماً أو أقل',
+    'License expiry due within 30 days or already due',
+    'Expiration du permis dans les 30 jours ou dépassée',
+  ),
+  'insurance_expiry' => _fleetText(
+    context,
+    'انتهاء التأمين خلال 30 يوماً أو أقل',
+    'Insurance expiry due within 30 days or already due',
+    'Expiration de l’assurance dans les 30 jours ou dépassée',
+  ),
+  'service_due' => _fleetText(
+    context,
+    'موعد الصيانة المجدول خلال 30 يوماً أو أقل',
+    'Scheduled service due within 30 days or overdue',
+    'Entretien planifié dans les 30 jours ou en retard',
+  ),
+  _ => _fleetText(context, 'تنبيه آخر', 'Other alert', 'Autre alerte'),
+};
+
+String _fleetVehicleCount(BuildContext context, int count) => switch (
+  Localizations.localeOf(context).languageCode,
+) {
+  'ar' => '$count مركبة',
+  'fr' => '$count ${count == 1 ? 'véhicule' : 'véhicules'}',
+  _ => '$count ${count == 1 ? 'vehicle' : 'vehicles'}',
+};
+
 String _fleetError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _fleetText(
     context,
@@ -101,16 +131,99 @@ class FleetManagementPage extends ConsumerStatefulWidget {
 }
 
 class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
+  final _summaryForm = GlobalKey<FormState>();
+  final _summaryFrom = TextEditingController();
+  final _summaryTo = TextEditingController();
+  final _summaryBranchId = TextEditingController();
   List<Map<String, dynamic>> _vehicles = [];
   bool _loading = true;
   Object? _error;
   int _loadGeneration = 0;
+  Map<String, dynamic>? _summary;
+  Object? _summaryError;
+  bool _summaryLoading = false;
   final _pendingOperations = <String, String>{};
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _summaryFrom.dispose();
+    _summaryTo.dispose();
+    _summaryBranchId.dispose();
+    super.dispose();
+  }
+
+  String? _summaryDateValidator(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return _fleetDateIsValid(value)
+        ? null
+        : _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.');
+  }
+
+  String? _summaryBranchValidator(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return _fleetUuidIsValid(value)
+        ? null
+        : _fleetText(
+            context,
+            'أدخل معرّف فرع صالحاً بصيغة UUID.',
+            'Enter a valid branch UUID.',
+            'Entrez un UUID de succursale valide.',
+          );
+  }
+
+  Future<void> _loadSummary() async {
+    if (!_summaryForm.currentState!.validate()) {
+      setState(() => _summary = null);
+      return;
+    }
+    final from = _summaryFrom.text.trim();
+    final to = _summaryTo.text.trim();
+    if (from.isNotEmpty && to.isNotEmpty && from.compareTo(to) > 0) {
+      setState(
+        () {
+          _summary = null;
+          _summaryError = _fleetText(
+            context,
+            'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.',
+            'The start date must be on or before the end date.',
+            'La date de début doit précéder ou correspondre à la date de fin.',
+          );
+        },
+      );
+      return;
+    }
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() => _summaryError = const HostError(ApiFailure.unauthorized));
+      return;
+    }
+    setState(() {
+      _summary = null;
+      _summaryLoading = true;
+      _summaryError = null;
+    });
+    try {
+      final summary = await ref.read(hostProvider).fleetSummary(
+        token,
+        widget.company.id,
+        from: from.isEmpty ? null : from,
+        to: to.isEmpty ? null : to,
+        branchId: _summaryBranchId.text.trim().isEmpty
+            ? null
+            : _summaryBranchId.text.trim(),
+      );
+      if (mounted) setState(() => _summary = summary);
+    } catch (error) {
+      if (mounted) setState(() => _summaryError = error);
+    } finally {
+      if (mounted) setState(() => _summaryLoading = false);
+    }
   }
 
   Future<void> _load() async {
@@ -187,6 +300,163 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
     if (changed == true && mounted) await _load();
   }
 
+  Widget _summaryCard(BuildContext context) {
+    final summary = _summary;
+    final currencies = summary == null
+        ? <Map<String, dynamic>>[]
+        : (summary['currencies'] as List)
+              .map((row) => Map<String, dynamic>.from(row as Map))
+              .toList();
+    final vehicles = summary == null
+        ? <Map<String, dynamic>>[]
+        : (summary['vehicles'] as List)
+              .map((row) => Map<String, dynamic>.from(row as Map))
+              .toList();
+    final errorText = _summaryError == null
+        ? null
+        : _summaryError is String
+        ? _summaryError as String
+        : _fleetError(context, _summaryError!);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Form(
+          key: _summaryForm,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.summarize_outlined),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _fleetText(context, 'ملخص الأسطول', 'Fleet summary', 'Résumé de la flotte'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _fleetText(
+                  context,
+                  'تعرض التكاليف منفصلة لكل عملة، دون تحويل أو جمع بين العملات.',
+                  'Costs stay grouped by currency, with no conversion or cross-currency total.',
+                  'Les coûts restent regroupés par devise, sans conversion ni total entre devises.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  SizedBox(
+                    width: 220,
+                    child: TextFormField(
+                      key: const ValueKey('fleet-summary-from'),
+                      controller: _summaryFrom,
+                      validator: _summaryDateValidator,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: _fleetText(context, 'من · YYYY-MM-DD (اختياري)', 'From · YYYY-MM-DD (optional)', 'Du · AAAA-MM-JJ (facultatif)'),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 220,
+                    child: TextFormField(
+                      key: const ValueKey('fleet-summary-to'),
+                      controller: _summaryTo,
+                      validator: _summaryDateValidator,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: _fleetText(context, 'إلى · YYYY-MM-DD (اختياري)', 'To · YYYY-MM-DD (optional)', 'Au · AAAA-MM-JJ (facultatif)'),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 340,
+                    child: TextFormField(
+                      key: const ValueKey('fleet-summary-branch'),
+                      controller: _summaryBranchId,
+                      validator: _summaryBranchValidator,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: _fleetText(context, 'معرّف الفرع · UUID (اختياري)', 'Branch ID · UUID (optional)', 'ID de succursale · UUID (facultatif)'),
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    key: const ValueKey('fleet-summary-load'),
+                    onPressed: _summaryLoading ? null : _loadSummary,
+                    icon: _summaryLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search),
+                    label: Text(_fleetText(context, 'عرض الملخص', 'Load summary', 'Afficher le résumé')),
+                  ),
+                ],
+              ),
+              if (errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  errorText,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              if (summary != null && !_summaryLoading) ...[
+                const Divider(height: 28),
+                if (currencies.isEmpty)
+                  Text(_fleetText(context, 'لا توجد تكاليف في الفترة والنطاق المحددين.', 'No costs match this period and scope.', 'Aucun coût pour cette période et ce périmètre.'))
+                else ...[
+                  Text(
+                    _fleetText(context, 'الإجماليات حسب العملة', 'Totals by currency', 'Totaux par devise'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final row in currencies) ...[
+                    const SizedBox(height: 6),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.account_balance_wallet_outlined),
+                        title: Text(
+                          '${row['currency']} · ${_fleetVehicleCount(context, row['vehicle_count'] as int)}',
+                          textDirection: TextDirection.ltr,
+                        ),
+                        subtitle: Text(
+                          '${_fleetText(context, 'الخدمة', 'Service', 'Entretien')}: ${row['service_cost']} ${row['currency']}  ·  ${_fleetText(context, 'المصروفات', 'Expenses', 'Dépenses')}: ${row['expense_cost']} ${row['currency']}',
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  _fleetText(context, 'تنبيهات المركبات', 'Vehicle alerts', 'Alertes des véhicules'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (vehicles.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_fleetText(context, 'لا توجد مركبات في النطاق المحدد.', 'No vehicles in this scope.', 'Aucun véhicule dans ce périmètre.')),
+                  )
+                else
+                  for (final vehicle in vehicles)
+                    _FleetReportVehicleTile(vehicle: vehicle),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
@@ -236,6 +506,8 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                   color: colors.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 20),
+              _summaryCard(context),
               const SizedBox(height: 20),
               if (_loading)
                 const Padding(
@@ -326,6 +598,64 @@ class _FleetVehicleCard extends StatelessWidget {
           children: [
             Chip(label: Text(_fleetStatus(context, vehicle['status'] as String))),
             const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FleetReportVehicleTile extends StatelessWidget {
+  const _FleetReportVehicleTile({required this.vehicle});
+  final Map<String, dynamic> vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final alerts = (vehicle['alerts'] as List).cast<String>();
+    final odometer = vehicle['odometer_km'];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.directions_car_filled_outlined),
+              title: Text(
+                '${_fleetText(context, 'المركبة', 'Vehicle', 'Véhicule')} · ${vehicle['vehicle_id']}',
+                textDirection: TextDirection.ltr,
+              ),
+              subtitle: Text(
+                '${_fleetStatus(context, vehicle['status'] as String)} · ${_fleetText(context, 'العداد', 'Odometer', 'Compteur')} $odometer km',
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+            if (alerts.isEmpty)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 56, bottom: 8),
+                child: Text(
+                  _fleetText(
+                    context,
+                    'لا توجد تنبيهات للمواعيد المهيأة.',
+                    'No configured date alerts.',
+                    'Aucune alerte de date configurée.',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 56, bottom: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final alert in alerts)
+                      Chip(label: Text(_fleetAlert(context, alert))),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

@@ -30,6 +30,7 @@ const _vehiclePath = '$_vehiclesPath/$_vehicleId';
 const _assignmentsPath = '$_vehiclePath/assignments';
 const _serviceRecordsPath = '$_vehiclePath/service-records';
 const _expenseRecordsPath = '$_vehiclePath/expense-records';
+const _summaryPath = '/v1/companies/$_companyId/fleet/reports/summary';
 
 Company _company({bool canReadSensitive = false}) => Company(
   _companyId,
@@ -192,6 +193,109 @@ void main() {
     expect(find.text('أسطول المركبات'), findsOneWidget);
     expect(find.text('إضافة مركبة'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('summary uses filters and localizes per-currency totals and alerts', (tester) async {
+    final reportRequests = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        reportRequests.add(request);
+        return _json({
+          'currencies': [
+            {
+              'currency': 'LBP',
+              'service_cost': '90.00',
+              'expense_cost': '15.00',
+              'vehicle_count': 1,
+            },
+            {
+              'currency': 'USD',
+              'service_cost': '10.00',
+              'expense_cost': '2.50',
+              'vehicle_count': 1,
+            },
+          ],
+          'vehicles': [
+            {
+              'vehicle_id': _vehicleId,
+              'status': 'active',
+              'odometer_km': 12,
+              'alerts': ['license_expiry', 'insurance_expiry', 'service_due'],
+            },
+          ],
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final locale in const [
+      Locale('en'),
+      Locale('ar'),
+      Locale('fr'),
+    ]) {
+      await _mount(tester, client, locale: locale);
+      await tester.enterText(
+        find.byKey(const ValueKey('fleet-summary-from')),
+        '2026-12-01',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('fleet-summary-to')),
+        '2026-12-31',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('fleet-summary-branch')),
+        _branchId,
+      );
+      await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+      await tester.pumpAndSettle();
+
+      expect(reportRequests.last.url.queryParameters, {
+        'from': '2026-12-01',
+        'to': '2026-12-31',
+        'branch_id': _branchId,
+      });
+      expect(find.textContaining('90.00 LBP'), findsOneWidget);
+      expect(find.textContaining('15.00 LBP'), findsOneWidget);
+      expect(find.textContaining('10.00 USD'), findsOneWidget);
+      expect(find.textContaining('2.50 USD'), findsOneWidget);
+      expect(
+        find.text(
+          switch (locale.languageCode) {
+            'ar' => 'تعرض التكاليف منفصلة لكل عملة، دون تحويل أو جمع بين العملات.',
+            'fr' => 'Les coûts restent regroupés par devise, sans conversion ni total entre devises.',
+            _ => 'Costs stay grouped by currency, with no conversion or cross-currency total.',
+          },
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('105.00'), findsNothing);
+      if (locale.languageCode == 'en') {
+        expect(find.text('Totals by currency'), findsOneWidget);
+        expect(find.textContaining('Service: 90.00 LBP'), findsOneWidget);
+        expect(find.textContaining('Expenses: 15.00 LBP'), findsOneWidget);
+        expect(find.text('License expiry due within 30 days or already due'), findsOneWidget);
+        expect(find.text('Insurance expiry due within 30 days or already due'), findsOneWidget);
+        expect(find.text('Scheduled service due within 30 days or overdue'), findsOneWidget);
+      } else if (locale.languageCode == 'ar') {
+        expect(find.text('الإجماليات حسب العملة'), findsOneWidget);
+        expect(find.textContaining('الخدمة: 90.00 LBP'), findsOneWidget);
+        expect(find.textContaining('المصروفات: 15.00 LBP'), findsOneWidget);
+        expect(find.text('انتهاء الترخيص خلال 30 يوماً أو أقل'), findsOneWidget);
+        expect(find.text('انتهاء التأمين خلال 30 يوماً أو أقل'), findsOneWidget);
+        expect(find.text('موعد الصيانة المجدول خلال 30 يوماً أو أقل'), findsOneWidget);
+      } else {
+        expect(find.text('Totaux par devise'), findsOneWidget);
+        expect(find.textContaining('Entretien: 90.00 LBP'), findsOneWidget);
+        expect(find.textContaining('Dépenses: 15.00 LBP'), findsOneWidget);
+        expect(find.text('Expiration du permis dans les 30 jours ou dépassée'), findsOneWidget);
+        expect(find.text('Expiration de l’assurance dans les 30 jours ou dépassée'), findsOneWidget);
+        expect(find.text('Entretien planifié dans les 30 jours ou en retard'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('create vehicle sends explicit fields and no If-Match', (tester) async {

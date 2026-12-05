@@ -1541,6 +1541,24 @@ class HostClient {
     return Map<String, dynamic>.from(body['expense_record'] as Map);
   }
 
+  Future<Map<String, dynamic>> fleetSummary(
+    String token,
+    String company, {
+    String? from,
+    String? to,
+    String? branchId,
+  }) =>
+      _request(
+        'GET',
+        '/v1/companies/$company/fleet/reports/summary',
+        token: token,
+        queryParameters: {
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+          if (branchId != null) 'branch_id': branchId,
+        },
+      );
+
   Future<String> signIn(String name, String password) async {
     final body = await _request(
       'POST',
