@@ -82,6 +82,241 @@ typedef AttendancePunchPage = ({
   int? nextOffset,
 });
 
+typedef ReportsCatalogResult = ({
+  bool canReadAttendance,
+  bool canReadPayroll,
+});
+
+class TrainingCatalogCapabilities {
+  const TrainingCatalogCapabilities({
+    required this.canRead,
+    required this.canManage,
+    this.canManageCompany = false,
+    required this.canEnroll,
+    required this.canRecordAttendance,
+    required this.canReview,
+    required this.canExport,
+  });
+
+  final bool canRead, canManage, canManageCompany, canEnroll, canRecordAttendance, canReview, canExport;
+
+  factory TrainingCatalogCapabilities.fromJson(Map<String, dynamic> json) =>
+      TrainingCatalogCapabilities(
+        canRead: json['can_read'] == true,
+        canManage: json['can_manage'] == true,
+        canManageCompany: json['can_manage_company'] == true,
+        canEnroll: json['can_enroll'] == true,
+        canRecordAttendance: json['can_record_attendance'] == true,
+        canReview: json['can_review'] == true,
+        canExport: json['can_export'] == true,
+      );
+}
+
+class TrainingProviderRecord {
+  const TrainingProviderRecord({
+    required this.id,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final int version;
+
+  factory TrainingProviderRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingProviderRecord(
+        id: json['id'] as String,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingCourseRecord {
+  const TrainingCourseRecord({
+    required this.id,
+    required this.providerId,
+    required this.code,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.descriptionAr,
+    required this.descriptionEn,
+    required this.descriptionFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId, code, descriptionAr, descriptionEn, descriptionFr;
+  final int version;
+
+  factory TrainingCourseRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingCourseRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        code: json['code'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        descriptionAr: json['description_ar'] as String?,
+        descriptionEn: json['description_en'] as String?,
+        descriptionFr: json['description_fr'] as String?,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingInstructorRecord {
+  const TrainingInstructorRecord({
+    required this.id,
+    required this.providerId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId;
+  final int version;
+
+  factory TrainingInstructorRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingInstructorRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingProvidersResult {
+  const TrainingProvidersResult({
+    required this.providers,
+    required this.capabilities,
+  });
+
+  final List<TrainingProviderRecord> providers;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+class TrainingCoursesResult {
+  const TrainingCoursesResult({
+    required this.courses,
+    required this.capabilities,
+  });
+
+  final List<TrainingCourseRecord> courses;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+class TrainingSessionRecord {
+  const TrainingSessionRecord({
+    required this.id,
+    required this.courseId,
+    required this.branchId,
+    required this.deliveryMode,
+    required this.location,
+    required this.startsAt,
+    required this.endsAt,
+    required this.capacity,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, courseId, deliveryMode, startsAt, endsAt, status;
+  final String? branchId, location;
+  final int? capacity;
+  final int version;
+  final String createdAt, updatedAt;
+
+  factory TrainingSessionRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingSessionRecord(
+        id: json['id'] as String,
+        courseId: json['course_id'] as String,
+        branchId: json['branch_id'] as String?,
+        deliveryMode: json['delivery_mode'] as String,
+        location: json['location'] as String?,
+        startsAt: json['starts_at'] as String,
+        endsAt: json['ends_at'] as String,
+        capacity: json['capacity'] as int?,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+}
+
+class TrainingSessionsResult {
+  const TrainingSessionsResult({
+    required this.sessions,
+    required this.capabilities,
+  });
+
+  final List<TrainingSessionRecord> sessions;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingDeliveryMode { in_person, remote, hybrid }
+
+enum TrainingSessionStatus { draft, scheduled, cancelled, completed }
+
+class TrainingInstructorsResult {
+  const TrainingInstructorsResult({
+    required this.instructors,
+    required this.capabilities,
+  });
+
+  final List<TrainingInstructorRecord> instructors;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingProviderStatus { active, archived }
+
+enum TrainingCourseStatus { draft, active, archived }
+
+enum TrainingInstructorStatus { active, archived }
+
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
     required this.roleCode,
@@ -558,28 +793,38 @@ typedef EmployeeExpenseClaimsDirectory = ({
   bool canReview,
 });
 
-class ExpenseClaimCategoryChoice {
+final class ExpenseClaimCategoryChoice {
   const ExpenseClaimCategoryChoice({
     required this.id,
     required this.code,
-    required this.labels,
+    required this.labelAr,
+    required this.labelEn,
+    required this.labelFr,
   });
 
   final String id;
   final String code;
-  final Map<String, String> labels;
+  final String labelAr;
+  final String labelEn;
+  final String labelFr;
 
-  String label(String locale) => labels[locale] ?? labels['en'] ?? code;
+  String label(String locale) => switch (locale) {
+    'ar' => labelAr,
+    'fr' => labelFr,
+    _ => labelEn,
+  };
 }
 
 typedef ExpenseClaimCategoryChoices = ({
-  List<ExpenseClaimCategoryChoice> items,
+  List<ExpenseClaimCategoryChoice> choices,
   bool canReadChoices,
+  bool canConfigure,
 });
 
 typedef ExpenseClaimCurrencyChoices = ({
-  List<String> items,
+  List<String> choices,
   bool canReadChoices,
+  bool canConfigure,
 });
 
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
@@ -3557,7 +3802,7 @@ class HostClient {
     );
   }
 
-  Future<ExpenseClaimCategoryChoices> expenseClaimCategoryChoices(
+  Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(
     String token,
     String company, {
     required String? branchId,
@@ -3566,32 +3811,31 @@ class HostClient {
       'GET',
       '/v1/companies/$company/expense-claim-categories',
       token: token,
-      queryParameters: branchId == null ? const {} : {'branch_id': branchId},
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
     );
-    final capabilities = Map<String, dynamic>.from(
-      body['capabilities'] as Map,
-    );
-    final canReadChoices = capabilities['can_read_choices'] == true;
+    final raw = body['categories'];
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    if (raw is! List) throw const FormatException('Invalid expense categories');
+    final choices = <ExpenseClaimCategoryChoice>[];
+    for (final value in raw) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      if (row.containsKey('active') && row['active'] is! bool) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (row['active'] == false) continue;
+      choices.add(_expenseClaimCategoryChoice(row));
+    }
     return (
-      items: canReadChoices
-          ? [
-              for (final raw in body['categories'] as List)
-                if (raw is Map && raw['active'] != false)
-                  ExpenseClaimCategoryChoice(
-                    id: raw['id'] as String,
-                    code: raw['code'] as String,
-                    labels: {
-                      for (final locale in ['ar', 'en', 'fr'])
-                        locale: raw['label_$locale'] as String,
-                    },
-                  ),
-            ]
-          : const <ExpenseClaimCategoryChoice>[],
-      canReadChoices: canReadChoices,
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
     );
   }
 
-  Future<ExpenseClaimCurrencyChoices> expenseClaimCurrencyChoices(
+  Future<ExpenseClaimCurrencyChoices> expenseClaimDraftCurrencies(
     String token,
     String company, {
     required String? branchId,
@@ -3600,24 +3844,83 @@ class HostClient {
       'GET',
       '/v1/companies/$company/expense-claim-currencies',
       token: token,
-      queryParameters: branchId == null ? const {} : {'branch_id': branchId},
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
     );
-    final capabilities = Map<String, dynamic>.from(
-      body['capabilities'] as Map,
-    );
-    final canReadChoices = capabilities['can_read_choices'] == true;
-    final currencies = body['currencies'];
+    final raw = body['currencies'];
+    if (raw is! List) throw const FormatException('Invalid expense currencies');
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    final choices = <String>[];
+    for (final value in raw) {
+      if (value is String) {
+        choices.add(_expenseClaimCurrencyCode(value));
+        continue;
+      }
+      if (value is Map) {
+        final row = Map<String, dynamic>.from(value);
+        if (row.containsKey('active') && row['active'] is! bool) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        if (row['active'] == false) continue;
+        final currency = row['currency'];
+        if (currency is! String) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        choices.add(_expenseClaimCurrencyCode(currency));
+        continue;
+      }
+      throw const FormatException('Invalid expense currency choice');
+    }
     return (
-      items: !canReadChoices || currencies is! List
-          ? const <String>[]
-          : [
-              for (final raw in currencies)
-                if (raw is String && raw.isNotEmpty) raw
-                else if (raw is Map && raw['active'] != false && raw['currency'] is String)
-                  raw['currency'] as String,
-            ],
-      canReadChoices: canReadChoices,
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
     );
+  }
+
+  (bool, bool) _expenseClaimChoiceCapabilities(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    final capabilities = Map<String, dynamic>.from(value);
+    if (capabilities['can_read_choices'] is! bool ||
+        capabilities['can_configure'] is! bool) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    return (
+      capabilities['can_read_choices'] as bool,
+      capabilities['can_configure'] as bool,
+    );
+  }
+
+  ExpenseClaimCategoryChoice _expenseClaimCategoryChoice(
+    Map<String, dynamic> row,
+  ) {
+    final id = row['id'];
+    final code = row['code'];
+    final labelAr = row['label_ar'];
+    final labelEn = row['label_en'];
+    final labelFr = row['label_fr'];
+    if (id is! String ||
+        code is! String ||
+        labelAr is! String ||
+        labelEn is! String ||
+        labelFr is! String) {
+      throw const FormatException('Invalid expense category choice');
+    }
+    return ExpenseClaimCategoryChoice(
+      id: id,
+      code: code,
+      labelAr: labelAr,
+      labelEn: labelEn,
+      labelFr: labelFr,
+    );
+  }
+
+  String _expenseClaimCurrencyCode(String value) {
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(value)) {
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return value;
   }
 
   Future<Map<String, dynamic>> employeeExpenseClaimDetail(
@@ -4058,6 +4361,314 @@ class HostClient {
     return (body['training'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+  }
+
+  Future<TrainingProvidersResult> trainingProviders(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/providers',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingProvidersResult(
+      providers: (body['providers'] as List)
+          .map(
+            (row) => TrainingProviderRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<void> createTrainingProvider(
+    String token,
+    String company,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/providers',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingProvider(
+    String token,
+    String company,
+    String providerId,
+    int version,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/providers/$providerId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<TrainingCoursesResult> trainingCourses(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/courses',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingCoursesResult(
+      courses: (body['courses'] as List)
+          .map(
+            (row) => TrainingCourseRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<TrainingInstructorsResult> trainingInstructors(
+    String token,
+    String company, {
+    String? providerId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      queryParameters: {
+        if (providerId != null) 'provider_id': providerId,
+      },
+    );
+    return TrainingInstructorsResult(
+      instructors: (body['instructors'] as List)
+          .map(
+            (row) => TrainingInstructorRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingInstructor(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingInstructor(
+    String token,
+    String company,
+    String instructorId,
+    int version,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/instructors/$instructorId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> createTrainingCourse(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String? code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required String? descriptionAr,
+    required String? descriptionEn,
+    required String? descriptionFr,
+    required TrainingCourseStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/courses',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'description_ar': descriptionAr,
+        'description_en': descriptionEn,
+        'description_fr': descriptionFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<TrainingSessionsResult> trainingSessions(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+      },
+    );
+    return TrainingSessionsResult(
+      sessions: (body['sessions'] as List)
+          .map(
+            (row) => TrainingSessionRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingSession(
+    String token,
+    String company,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingSession(
+    String token,
+    String company,
+    String sessionId,
+    int version,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/sessions/$sessionId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
+        'status': status.name,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> recordEmployeeTraining(
@@ -4620,6 +5231,58 @@ class HostClient {
           .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
       canManage: body['can_manage'] as bool,
+    );
+  }
+
+  Future<ReportsCatalogResult> reportsCatalog(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/reports/catalog',
+      token: token,
+    );
+    final rows = body['reports'];
+    if (rows is! List) {
+      throw const FormatException('Invalid report catalog response');
+    }
+    var attendanceFound = false;
+    var payrollFound = false;
+    var canReadAttendance = false;
+    var canReadPayroll = false;
+    for (final raw in rows) {
+      if (raw is! Map) {
+        throw const FormatException('Invalid report catalog row');
+      }
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['id'];
+      final rawCapabilities = row['capabilities'];
+      if (id != 'attendance' && id != 'payroll') continue;
+      if (rawCapabilities is! Map) {
+        throw const FormatException('Invalid report catalog capability');
+      }
+      final canRead = Map<String, dynamic>.from(rawCapabilities)['can_read'] == true;
+      if (id == 'attendance') {
+        if (attendanceFound) {
+          throw const FormatException('Duplicate attendance report catalog row');
+        }
+        attendanceFound = true;
+        canReadAttendance = canRead;
+      } else {
+        if (payrollFound) {
+          throw const FormatException('Duplicate payroll report catalog row');
+        }
+        payrollFound = true;
+        canReadPayroll = canRead;
+      }
+    }
+    if (!attendanceFound || !payrollFound) {
+      throw const FormatException('Incomplete report catalog response');
+    }
+    return (
+      canReadAttendance: canReadAttendance,
+      canReadPayroll: canReadPayroll,
     );
   }
 

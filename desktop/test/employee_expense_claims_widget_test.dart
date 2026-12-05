@@ -32,10 +32,6 @@ const _claimId = '92000000-0000-4000-a000-000000000001';
 const _collectionPath =
     '/v1/companies/company-id/employees/$_employeeId/expense-claims';
 const _detailPath = '$_collectionPath/$_claimId';
-const _categoryChoicesPath =
-    '/v1/companies/company-id/expense-claim-categories';
-const _currencyChoicesPath =
-    '/v1/companies/company-id/expense-claim-currencies';
 
 EmployeeRecord _employee({
   bool canManage = false,
@@ -47,7 +43,6 @@ EmployeeRecord _employee({
   status: 'active',
   hireDate: '2025-01-01',
   version: 7,
-  branchId: branchId,
   personal: const {
     'name_ar': 'موظف مطالبات اصطناعي',
     'name_en': 'Synthetic claims employee',
@@ -55,6 +50,7 @@ EmployeeRecord _employee({
   },
   canManage: canManage,
   canReadSensitive: canReadSensitive,
+  branchId: branchId,
 );
 
 Map<String, dynamic> _capabilities({
@@ -78,12 +74,13 @@ Map<String, dynamic> _claimMetadata({
   int version = 1,
   int revision = 1,
   String? branchIdAtSubmission,
+  bool includeBranchSnapshot = true,
 }) => {
   'id': _claimId,
   'status': status,
   'version': version,
   'current_revision': revision,
-  'branch_id_at_submission': branchIdAtSubmission,
+  if (includeBranchSnapshot) 'branch_id_at_submission': branchIdAtSubmission,
   'submitted_by': 'expense-claims-actor',
   'created_at': '2026-12-04T12:00:00Z',
   'updated_at': '2026-12-04T12:00:00Z',
@@ -93,18 +90,20 @@ Map<String, dynamic> _claimDetail({
   String status = 'draft',
   int version = 1,
   int currentRevision = 1,
-  String? branchIdAtSubmission,
   String? categoryId,
   Map<String, dynamic>? capabilities,
   List<Map<String, dynamic>>? revisions,
   List<Map<String, dynamic>>? history,
   List<Map<String, dynamic>>? reviewCycles,
+  String? branchIdAtSubmission,
+  bool includeBranchSnapshot = true,
 }) => {
   'claim': _claimMetadata(
     status: status,
     version: version,
     revision: currentRevision,
     branchIdAtSubmission: branchIdAtSubmission,
+    includeBranchSnapshot: includeBranchSnapshot,
   ),
   'revisions': revisions ??
       [
@@ -192,6 +191,7 @@ Future<void> _openClaims(
   EmployeeRecord? employee,
   Locale locale = const Locale('en'),
   bool canReadSensitive = true,
+  List<http.Request>? choiceReads,
   List<String> activeCategoryIds = const [
     '93000000-0000-4000-a000-000000000010',
   ],
@@ -199,20 +199,29 @@ Future<void> _openClaims(
 }) async {
   final scopedClient = MockClient((request) async {
     if (request.method == 'GET' &&
-        request.url.path ==
-            '/v1/companies/company-id/expense-claim-categories') {
-      if (categoryResponse != null) return categoryResponse();
+        (request.url.path ==
+                '/v1/companies/company-id/expense-claim-categories' ||
+            request.url.path ==
+                '/v1/companies/company-id/expense-claim-currencies')) {
+      choiceReads?.add(request);
+      if (request.url.path.endsWith('/expense-claim-categories')) {
+        if (categoryResponse != null) return categoryResponse();
+        return _json({
+          'categories': [
+            for (final id in activeCategoryIds)
+              {
+                'id': id,
+                'code': 'TRAVEL',
+                'label_ar': 'سفر',
+                'label_en': 'Travel',
+                'label_fr': 'Voyage',
+              },
+          ],
+          'capabilities': {'can_read_choices': true, 'can_configure': false},
+        }, 200);
+      }
       return _json({
-        'categories': [
-          for (final id in activeCategoryIds)
-            {
-              'id': id,
-              'code': 'TRAVEL',
-              'label_ar': 'سفر',
-              'label_en': 'Travel',
-              'label_fr': 'Voyage',
-            },
-        ],
+        'currencies': ['QWE'],
         'capabilities': {'can_read_choices': true, 'can_configure': false},
       }, 200);
     }
@@ -280,6 +289,182 @@ Future<void> _fillRequiredDraft(
 }
 
 void main() {
+  testWidgets(
+    'draft choices use current branch while revisions use frozen claim branch',
+    (tester) async {
+      const currentBranch = '81000000-0000-4000-a000-000000000002';
+      const filedBranch = '81000000-0000-4000-a000-000000000001';
+      final choiceReads = <http.Request>[];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _collectionPath) {
+          return _json(_collection(
+            canRead: true,
+            canCreateDraft: true,
+            canReviseDraft: true,
+            canWithdrawDraft: false,
+            claims: [_claimMetadata(branchIdAtSubmission: filedBranch)],
+          ), 200);
+        }
+        if (request.method == 'GET' && request.url.path == _detailPath) {
+          return _json(_claimDetail(branchIdAtSubmission: filedBranch), 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _openClaims(
+        tester,
+        client,
+        employee: _employee(branchId: currentBranch),
+        choiceReads: choiceReads,
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('expense-claim-currency')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('expense-claim-currency')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(choiceReads, hasLength(4));
+      expect(
+        choiceReads.map((request) => request.url.queryParameters['branch_id']),
+        [currentBranch, currentBranch, filedBranch, filedBranch],
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('fresh draft persists an explicitly selected active category', (
+    tester,
+  ) async {
+    const categoryId = '93000000-0000-4000-a000-000000000010';
+    const branchId = '81000000-0000-4000-a000-000000000002';
+    final choiceReads = <http.Request>[];
+    Map<String, dynamic>? savedBody;
+    var saved = false;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: !saved,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          claims: saved ? [_claimMetadata()] : const [],
+        ), 200);
+      }
+      if (request.method == 'POST' && request.url.path == _collectionPath) {
+        savedBody = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
+        saved = true;
+        return _json({
+          'claim': {
+            'id': _claimId,
+            'status': 'draft',
+            'version': 1,
+            'revision': 1,
+          },
+        }, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          categoryId: categoryId,
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(branchId: branchId),
+      choiceReads: choiceReads,
+    );
+    await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+    await tester.pumpAndSettle();
+    await _fillRequiredDraft(tester);
+
+    final categoryField = find.byKey(const ValueKey('expense-claim-category'));
+    await tester.ensureVisible(categoryField);
+    await tester.tap(categoryField);
+    await tester.pumpAndSettle();
+    expect(find.text('TRAVEL · Travel'), findsOneWidget);
+    await tester.tap(find.text('TRAVEL · Travel').last);
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const ValueKey('expense-claim-save-draft'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(savedBody?['category_id'], categoryId);
+    expect(
+      choiceReads.map((request) => request.url.queryParameters['branch_id']),
+      [branchId, branchId],
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final snapshotCase in [
+    (name: 'missing', includeSnapshot: false, malformed: false),
+    (name: 'malformed', includeSnapshot: true, malformed: true),
+  ]) {
+    testWidgets(
+      'claim revision fails closed for ${snapshotCase.name} frozen branch scope',
+      (tester) async {
+        final choiceReads = <http.Request>[];
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _collectionPath) {
+            return _json(_collection(
+              canRead: true,
+              canCreateDraft: false,
+              canReviseDraft: true,
+              canWithdrawDraft: false,
+              claims: [_claimMetadata()],
+            ), 200);
+          }
+          if (request.method == 'GET' && request.url.path == _detailPath) {
+            final detail = _claimDetail(
+              includeBranchSnapshot: snapshotCase.includeSnapshot,
+            );
+            if (snapshotCase.malformed) {
+              (detail['claim'] as Map<String, dynamic>)['branch_id_at_submission'] = 42;
+            }
+            return _json(detail, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await _openClaims(tester, client, choiceReads: choiceReads);
+        await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
+        await tester.pumpAndSettle();
+
+        expect(choiceReads, isEmpty);
+        expect(find.byKey(const ValueKey('expense-claim-currency')), findsNothing);
+        expect(
+          find.text(
+            'Could not resolve the claim’s frozen branch scope; reload its details.',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('server capabilities gate draft actions despite employee manage', (
     tester,
   ) async {
@@ -869,38 +1054,6 @@ void main() {
       var withdrawn = false;
       var detailReads = 0;
       final client = MockClient((request) async {
-        if (request.method == 'GET' &&
-            request.url.path == _categoryChoicesPath) {
-          expect(request.url.queryParameters, {'branch_id': 'branch-id'});
-          return _json({
-            'categories': [
-              {
-                'id': 'category-active',
-                'code': 'OFFICE',
-                'label_ar': 'مكتب',
-                'label_en': 'Office',
-                'label_fr': 'Bureau',
-              },
-              {
-                'id': 'category-inactive',
-                'code': 'OLD',
-                'label_ar': 'قديم',
-                'label_en': 'Inactive category',
-                'label_fr': 'Catégorie inactive',
-                'active': false,
-              },
-            ],
-            'capabilities': {'can_configure': false, 'can_read_choices': true},
-          }, 200);
-        }
-        if (request.method == 'GET' &&
-            request.url.path == _currencyChoicesPath) {
-          expect(request.url.queryParameters, {'branch_id': 'branch-id'});
-          return _json({
-            'currencies': ['QWE'],
-            'capabilities': {'can_configure': false, 'can_read_choices': true},
-          }, 200);
-        }
         if (request.method == 'GET' && request.url.path == _collectionPath) {
           return _json(
             _collection(
@@ -979,11 +1132,7 @@ void main() {
       await _openClaims(
         tester,
         client,
-        employee: _employee(
-          canManage: false,
-          canReadSensitive: true,
-          branchId: 'branch-id',
-        ),
+        employee: _employee(canManage: false, canReadSensitive: true),
       );
 
       expect(find.text('You cannot read the list; you can create a new draft.'),
@@ -991,14 +1140,6 @@ void main() {
       expect(find.byKey(const ValueKey('expense-claim-create-draft')),
           findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
-      await tester.pumpAndSettle();
-      final categoryField = find.byKey(const ValueKey('expense-claim-category'));
-      await tester.ensureVisible(categoryField);
-      await tester.tap(categoryField);
-      await tester.pumpAndSettle();
-      expect(find.text('Office'), findsOneWidget);
-      expect(find.text('Inactive category'), findsNothing);
-      await tester.tap(find.text('Office'));
       await tester.pumpAndSettle();
       await _fillRequiredDraft(tester);
       await tester.ensureVisible(
@@ -1025,7 +1166,7 @@ void main() {
       expect(operationIds, hasLength(2));
       expect(operationIds[0], operationIds[1]);
       expect(operationIds.first, matches(RegExp(r'^[a-f0-9-]{36}$')));
-      expect(postBodies.last['category_id'], 'category-active');
+      expect(postBodies.last['category_id'], isNull);
       expect(postBodies.last.containsKey('receipt_ids'), isFalse);
       expect(
         postBodies.last.keys.toSet(),
@@ -1091,42 +1232,11 @@ void main() {
                 _claimMetadata(
                   version: currentVersion,
                   revision: currentRevision,
-                  branchIdAtSubmission: 'historical-branch',
                 ),
               ],
             ),
             200,
           );
-        }
-        if (request.method == 'GET' &&
-            request.url.path == _categoryChoicesPath) {
-          expect(
-            request.url.queryParameters,
-            {'branch_id': 'historical-branch'},
-          );
-          return _json({
-            'categories': [
-              {
-                'id': 'category-active',
-                'code': 'OFFICE',
-                'label_ar': 'مكتب',
-                'label_en': 'Office',
-                'label_fr': 'Bureau',
-              },
-            ],
-            'capabilities': {'can_configure': false, 'can_read_choices': true},
-          }, 200);
-        }
-        if (request.method == 'GET' &&
-            request.url.path == _currencyChoicesPath) {
-          expect(
-            request.url.queryParameters,
-            {'branch_id': 'historical-branch'},
-          );
-          return _json({
-            'currencies': ['QWE'],
-            'capabilities': {'can_configure': false, 'can_read_choices': true},
-          }, 200);
         }
         if (request.method == 'GET' && request.url.path == _detailPath) {
           detailReads++;
@@ -1141,7 +1251,6 @@ void main() {
             _claimDetail(
               version: version,
               currentRevision: revision,
-              branchIdAtSubmission: 'historical-branch',
               revisions: [
                 {
                   'revision': revision,
@@ -1192,11 +1301,7 @@ void main() {
         return _json({'error': 'not_found'}, 404);
       });
 
-      await _openClaims(
-        tester,
-        client,
-        employee: _employee(branchId: 'current-branch'),
-      );
+      await _openClaims(tester, client);
       await tester.tap(find.byKey(const ValueKey('expense-claim-row-$_claimId')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
