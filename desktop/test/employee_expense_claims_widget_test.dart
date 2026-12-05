@@ -908,6 +908,88 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final scenario in [
+    (
+      code: 'expense_claim_limit_exceeded',
+      status: 422,
+      ar: 'يتجاوز مبلغ المطالبة الحد المعتمد لهذه الفئة والعملة في هذا النطاق. عدّل المطالبة أو اطلب مراجعة إعداد الحد.',
+      en: 'The claim amount exceeds the configured limit for this category, currency, and scope. Revise the claim or ask an administrator to review the limit.',
+      fr: 'Le montant de la demande dépasse la limite configurée pour cette catégorie, cette devise et cette portée. Modifiez la demande ou demandez à un administrateur de vérifier la limite.',
+    ),
+    (
+      code: 'expense_claim_limit_setup_required',
+      status: 409,
+      ar: 'يجب إعداد حد معتمد للمطالبة في هذا النطاق قبل التقديم. تواصل مع مسؤول المصاريف.',
+      en: 'An approved expense limit must be configured for this scope before submission. Contact an expense administrator.',
+      fr: 'Une limite approuvée doit être configurée pour cette portée avant l’envoi. Contactez un administrateur des notes de frais.',
+    ),
+    (
+      code: 'expense_claim_limit_ambiguous',
+      status: 409,
+      ar: 'تتعارض إعدادات الحد ولا يمكن تحديد قاعدة واحدة للمطالبة. تواصل مع مسؤول المصاريف.',
+      en: 'The limit configuration is ambiguous, so one rule cannot be selected for this claim. Contact an expense administrator.',
+      fr: 'La configuration des limites est ambiguë et aucune règle unique ne peut être sélectionnée. Contactez un administrateur des notes de frais.',
+    ),
+  ]) {
+    for (final language in ['ar', 'en', 'fr']) {
+      testWidgets(
+        'submission ${scenario.code} limit error is localized in $language',
+        (tester) async {
+          final client = MockClient((request) async {
+            if (request.method == 'GET' && request.url.path == _collectionPath) {
+              return _json(
+                _collection(
+                  canRead: true,
+                  canCreateDraft: false,
+                  canReviseDraft: false,
+                  canWithdrawDraft: false,
+                  canSubmit: true,
+                  claims: [_claimMetadata()],
+                ),
+                200,
+              );
+            }
+            if (request.method == 'GET' && request.url.path == _detailPath) {
+              return _json(
+                _claimDetail(
+                  categoryId: '93000000-0000-4000-a000-000000000010',
+                  capabilities: {
+                    'can_read': true,
+                    'can_submit': true,
+                    'can_review': false,
+                    'can_resubmit': false,
+                    'can_correct': false,
+                  },
+                ),
+                200,
+              );
+            }
+            if (request.method == 'POST' &&
+                request.url.path == '$_detailPath/submit') {
+              return _json({'error': scenario.code}, scenario.status);
+            }
+            return _json({'error': 'not_found'}, 404);
+          });
+
+          await _openClaims(tester, client, locale: Locale(language));
+          await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('expense-claim-submit')));
+          await tester.pumpAndSettle();
+
+          final expected = switch (language) {
+            'ar' => scenario.ar,
+            'fr' => scenario.fr,
+            _ => scenario.en,
+          };
+          expect(find.text(expected), findsOneWidget);
+          expect(find.byKey(const ValueKey('expense-claim-submit')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets('submit retry after ambiguous response reuses the same versioned operation', (
     tester,
   ) async {
