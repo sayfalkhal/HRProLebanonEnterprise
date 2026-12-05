@@ -298,11 +298,12 @@ final class ExpenseClaimRequest {
         actor: actor, company: company, employee: employee, claim: claim,
         selfService: true,
       ));
+      final isCreator = result.remove('_self_is_creator') == true;
       final claimData = result['claim'] as Map<String, dynamic>;
       final capabilities = await workflow.capabilities(
         actor: actor, company: company, employee: employee,
         status: claimData['status'] as String?, claim: claim,
-        isCreator: claimData['submitted_by'] == actor,
+        isCreator: isCreator,
         selfService: true,
       );
       capabilities['can_read'] = true;
