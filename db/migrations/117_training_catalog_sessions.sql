@@ -176,7 +176,8 @@ DECLARE
   valid_transition boolean;
 BEGIN
   IF TG_OP='INSERT' THEN
-    IF NEW.created_by<>hr.actor_id() OR NEW.version<>1 THEN
+    IF NEW.created_by<>hr.actor_id() OR NEW.version<>1
+      OR NEW.status NOT IN ('invited','registered') THEN
       RAISE EXCEPTION 'training registration create actor/version mismatch'
         USING ERRCODE='42501';
     END IF;
@@ -260,12 +261,17 @@ CREATE FUNCTION hr.guard_training_result_transition()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,hr AS $$
 DECLARE
   session_branch uuid;
+  registration_status text;
 BEGIN
   IF TG_OP='INSERT' THEN
+    SELECT r.status INTO registration_status FROM hr.training_registration r
+      WHERE r.company_id=NEW.company_id AND r.id=NEW.registration_id
+        AND r.session_id=NEW.session_id AND r.employee_id=NEW.employee_id;
     SELECT s.branch_id INTO session_branch FROM hr.training_session s
       WHERE s.company_id=NEW.company_id AND s.id=NEW.session_id;
     IF NEW.review_status<>'pending' OR NEW.reviewed_by IS NOT NULL
       OR NEW.reviewed_at IS NOT NULL OR NEW.created_by<>hr.actor_id()
+      OR registration_status NOT IN ('registered','confirmed')
       OR NOT hr.employee_has_access(NEW.company_id,NEW.employee_id,'employee.read_sensitive')
       OR NOT CASE WHEN session_branch IS NULL
         THEN hr.can_access(NEW.company_id,'training.attendance')
@@ -360,6 +366,25 @@ ALTER TABLE hr.employee_training_record
   ADD CONSTRAINT employee_training_session_result_fk
     FOREIGN KEY(company_id,employee_id,session_result_id)
       REFERENCES hr.training_result(company_id,employee_id,id);
+
+CREATE FUNCTION hr.guard_training_legacy_result_link()
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF NEW.session_result_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM hr.training_result r
+    WHERE r.company_id=NEW.company_id AND r.employee_id=NEW.employee_id
+      AND r.id=NEW.session_result_id AND r.review_status='approved') THEN
+    RAISE EXCEPTION 'employee training record can link only to an approved result'
+      USING ERRCODE='42501';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.guard_training_legacy_result_link() FROM PUBLIC;
+CREATE TRIGGER training_legacy_result_link_guard
+  BEFORE INSERT OR UPDATE OF session_result_id,company_id,employee_id
+  ON hr.employee_training_record FOR EACH ROW
+  EXECUTE FUNCTION hr.guard_training_legacy_result_link();
 CREATE UNIQUE INDEX employee_training_session_result_unique
   ON hr.employee_training_record(company_id,employee_id,session_result_id)
   WHERE session_result_id IS NOT NULL;
@@ -605,6 +630,7 @@ BEGIN
     RAISE EXCEPTION 'training event actor must be the authenticated actor'
       USING ERRCODE='42501';
   END IF;
+  NEW.occurred_at:=clock_timestamp();
   IF NEW.provider_id IS NOT NULL THEN
     IF NEW.event_type NOT IN ('provider_created','provider_changed') THEN
       RAISE EXCEPTION 'training event type does not match provider target'
@@ -682,7 +708,7 @@ BEGIN
         AND (actual_version<>1 OR target_status<>'invited'
           OR target_change_kind<>'invited' OR target_created_by<>NEW.actor_id))
       OR (NEW.event_type='registration_created'
-        AND (actual_version<>1 OR target_status='invited'
+        AND (actual_version<>1 OR target_status<>'registered'
           OR target_change_kind<>'created' OR target_created_by<>NEW.actor_id))
       OR (NEW.event_type='registration_changed' AND (actual_version<=1
         OR target_change_kind<>'changed' OR target_actor<>NEW.actor_id)) THEN
