@@ -150,11 +150,36 @@ void main() {
     expect(find.text('Must not be shown'), findsNothing);
     expect(find.textContaining('97200000-0000-4000-a000-000000000006'), findsNothing);
     expect(find.textContaining('97200000-0000-4000-a000-000000000007'), findsNothing);
+    expect(find.text('Revu le (UTC)'), findsNothing);
     expect(find.byKey(const ValueKey('training-result-edit-attendance')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-result-edit-follow-up')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-result-review')), findsNothing);
     expect(find.textContaining('created_by'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('review timestamp is shown as returned UTC text in AR/EN/FR', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('en'), 'Reviewed at (UTC)'),
+      (const Locale('ar'), 'تمت المراجعة (UTC)'),
+      (const Locale('fr'), 'Revu le (UTC)'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _resultsPath) {
+          return _json({
+            'results': [_resultRow(reviewStatus: 'approved')],
+            'capabilities': _capabilities(),
+          }, 200);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+      await _mount(tester, client, locale: locale);
+
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('2026-12-05T09:00:00Z'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('attendance patch changes only attendance and certificate fields with current version and operation id', (tester) async {

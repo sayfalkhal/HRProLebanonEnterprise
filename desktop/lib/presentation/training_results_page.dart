@@ -342,6 +342,10 @@ class _TrainingResultsPageState extends ConsumerState<TrainingResultsPage> {
                 _detail(context, 'attendance', _resultText(context, 'الحضور', 'Attendance', 'Présence'), _attendanceLabel(context, record.attendanceStatus)),
                 _detail(context, 'completion', _resultText(context, 'الإكمال', 'Completion', 'Achèvement'), _completionLabel(context, record.completionStatus)),
                 _detail(context, 'review', _resultText(context, 'المراجعة', 'Review', 'Revue'), _reviewStatusLabel(context, record.reviewStatus)),
+                if (record.reviewStatus != TrainingReviewStatus.pending &&
+                    record.reviewedAt != null &&
+                    record.reviewedAt!.isNotEmpty)
+                  _detail(context, 'reviewed-at', _resultText(context, 'تمت المراجعة (UTC)', 'Reviewed at (UTC)', 'Revu le (UTC)'), record.reviewedAt!),
                 _detail(context, 'result', _resultText(context, 'النتيجة', 'Outcome', 'Résultat'), _jsonField(record.result)),
                 _detail(context, 'certificate-document', _resultText(context, 'معرّف مستند الشهادة', 'Certificate document ID', 'ID du document de certificat'), record.certificateDocumentId ?? '—'),
                 _detail(context, 'certificate-expiry', _resultText(context, 'انتهاء الشهادة', 'Certificate expiry', 'Expiration du certificat'), record.certificateExpiresOn ?? '—'),
