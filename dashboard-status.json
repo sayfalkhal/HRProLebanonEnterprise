@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T16:23:16Z",
+  "updatedAt": "2026-12-05T16:26:10Z",
   "currentPhase": 4,
-  "currentSubphase": "F46 W4 field #467 is source-reviewed by W6 with unchanged employee.read_sensitive and exact company+employee scope; W3 is adding source coverage before merge. W5 #466 marker UI merged and waits for this nullable DTO. W1 pushed F25 request reason enforcement at e74dd06 and continues approved policy/stage API; W2 builds manager UI against #458 DTO. T07 #463 source+NOT RUN coverage merged. F28 #342 opening/adjustment reset remains fail-closed.",
-  "currentBatch": "B010@ed387bd (#466 F46 marker UI merged; #467 F46 list field draft/reviewed; #463 T07 merged; #465 F25 self-service UI merged; W1 F25 policy work e74dd06; #342 partial decision remains scoped)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@ed387bd includes F47 source-reviewed UI #461/#464, F25 self-service UI #465, F46 marker UI #466, and T07 protected backup/restore plus source coverage #463. W1 F25 backend checkpoint includes required request/rejection reasons at e74dd06; policy/approval/apply implementation continues from #458. W2 builds policy/review UI. W4 #467 exposes only nullable session_result_id under existing per-employee read scope; W6 review clear, W3 source cases pending. W4 T07 in-place upgrades remain fail-closed; Windows/runtime NOT RUN. F46 fractional-hour/report permissions remain unresolved under #457; F28 opening/adjustment lots during reset remain blocked under #342. TestGate locked; main@ec2c2dd unchanged; two prior accidental diff --check invocations documented.",
-  "next": "W1 checkpoint and complete policy CRUD/eligible reviewers/queue/atomic decision routes; W2 add UI per #458 DTO. W3 finish F46 #467 source cases then continue F28 #342 cases on isolated branch; all NOT RUN. W4 support F46 source review; W5 align merged #466 with #467 and continue safe F46 work; W6 review W1 exact head and F46 source tests. Manager integrate and publish updates. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F46 #468 response field and source coverage merged after W6 review; W5 #466 marker is now fully wired but reports only a returned completed link. W1 F25 #458 work continues; W6 found shared hr.can_access SECURITY DEFINER/active-company semantics were overwritten in migration127 at e74dd06, and W1 is fixing before more review. W2 is building the policy UI. W3 F28 source cases continue; W4 searches an independent frozen backend slice. T07 source delivered; runtime remains NOT RUN.",
+  "currentBatch": "B010@a6355c1 (#468 F46 response+source coverage merged; #466 marker UI merged; #463 T07 merged; #465 F25 self-service UI merged; W1 F25 backend e74dd06 under source fix; #342 partial decision remains scoped)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@a6355c1 includes F47 UI #461/#464, F25 self-service UI #465, F46 list response+source coverage #468 and marker UI #466, and T07 protected backup/restore+source coverage #463; cases NOT RUN. W1 F25 API checkpoint e74dd06 is held on a security regression: it changes shared hr.can_access SECURITY DEFINER/active-company semantics in migration127; W1 is restoring existing semantics plus only a narrowly gated self-service clause. W2 implements policy UI. W3 covers F28 approved rules/fail-closed unresolved reset. W4 searches independent frozen backend work; W5 audits safe F46 read-only UI. #457 fractional-hour/report access details and #342 reset lot eligibility remain fail-closed. TestGate locked; main@ec2c2dd unchanged.",
+  "next": "W1 fix shared hr.can_access semantics, source coverage, then finish policy/approval/apply and publish exact head; W2 continue UI per #458. W3 finish F46 source work is merged; continue F28 #342 source coverage. W4 select and implement independent frozen backend slice. W5 audit an in-scope F46 UI gap; W6 re-review W1 fix. Manager update dashboard and integrate after source reviews. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate B010; manage F25 decision implementation; review F46 source/merge and test-gate compliance.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
-      "branch": "B010@ed387bd / #458 / #453",
-      "lastDelivery": "Merged #466 UI and #463 T07 source after W6 review; current F46 response PR #467.",
+      "task": "Integrate B010; resolve F25 security review finding; keep owner decisions and test gate current.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
+      "branch": "B010@a6355c1 / #458 / #453",
+      "lastDelivery": "Merged F46 #468 and all reviewed partial slices; W6 found hr.can_access regression in W1 e74dd06; repair assigned.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F25 request/peer/reasons checkpoint done; implement ordered policy CRUD, reviewer lookup, queue/decisions and atomic apply.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
+      "task": "Restore hr.can_access SECURITY DEFINER/active-company semantics in migration127, then finish F25 policy/API.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
       "branch": "task/B010-W1-F25-shift-requests@e74dd06",
-      "lastDelivery": "Pushed request reason enforcement; policy routes in progress; no tests/checks.",
+      "lastDelivery": "W6 source blocker found; correcting before more API implementation/review; no tests.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement localized F25 policy config and reviewer decision UI against #458 frozen DTO.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
+      "task": "Build F25 localized policy configuration/reviewer queue/decision UI per #458.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
       "branch": "task/B010-W2-F25-shift-requests / #465",
-      "lastDelivery": "F25 self-service UI #465 merged; policy/review UI in progress; source cases NOT RUN.",
+      "lastDelivery": "Read exact DTO and started separate policy client/page; source cases NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Add F46 response source coverage for #467; then separate F28 lot-allocation fail-closed source coverage.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
-      "branch": "#467 dependency; task/B010-W3-F46-training-session-result-source",
-      "lastDelivery": "F46 source test branch based on W4@a37ec88; NOT RUN. F28 branch isolated at B010@8022dbf.",
+      "task": "Continue F28 #342 source coverage; F46 #468 delivered.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
+      "branch": "#468 merged / task/B010-W3-F28-lot-allocation-source",
+      "lastDelivery": "F46 backend coverage merged; F28 source branch separate/uncommitted; NOT RUN.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Support F46 link field source delivery; preserve existing employee-sensitive list scope.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
-      "branch": "PR #467@a37ec88",
-      "lastDelivery": "One-file nullable session_result_id response change; W6 reviewed clean, W3 source assertions pending.",
+      "task": "Find and implement a frozen independent backend slice after T07 and F46 response delivery.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
+      "branch": "B010 backend assignment",
+      "lastDelivery": "T07 #463 and F46 #468 delivered; no tests/checks.",
       "backupTask": "Backup: F46 link after #457 mapping."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F46 UI marker merged; align safe completed-result display with #467, then continue in-scope reports only.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
-      "branch": "PR #466 merged @ed387bd / #453",
-      "lastDelivery": "W6 reviewed UI clean; no ID display or inferred joins; waiting F46 DTO source tests/merge.",
+      "task": "Audit safe F46 training report/history UI fields already returned under current permissions; no hour guesses.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
+      "branch": "#453 / B010 F46",
+      "lastDelivery": "W6 cleared #466; UI marker wired to #468; new safe UI audit in progress.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review W1 F25 backend policy and W3 F46 #467 source coverage as exact heads arrive.",
-      "updatedAt": "2026-12-05T16:23:16Z",
-      "lastConfirmedAt": "2026-12-05T16:23:16Z",
-      "branch": "Review #458 / #467",
-      "lastDelivery": "Source review clear for W4 #467 and W5 #466; T07 #463 and W2 #465 also clear.",
+      "task": "Re-review W1 migration127 can_access fix; then F25 policy/security source.",
+      "updatedAt": "2026-12-05T16:26:10Z",
+      "lastConfirmedAt": "2026-12-05T16:26:10Z",
+      "branch": "Review #458 / task/B010-W1-F25-shift-requests",
+      "lastDelivery": "W6 cleared #468; blocker on e74dd06 communicated; no checks.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -4265,19 +4265,19 @@
     },
     {
       "id": "B010-F46-LINK-FIELD",
-      "status": "in_progress",
-      "name": "Expose nullable session_result_id in existing per-employee training list; W6 source review clear; W3 coverage pending",
-      "worker": "W4/W3/W6",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/467",
-      "updatedAt": "2026-12-05T16:23:16Z"
+      "status": "code_ready",
+      "name": "F46 nullable session_result_id response field and source coverage merged; tests NOT RUN",
+      "worker": "W4/W3/W6/M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/468",
+      "updatedAt": "2026-12-05T16:26:10Z"
     },
     {
       "id": "B010-F25-APPROVAL-POLICY",
       "status": "in_progress",
-      "name": "F25 ordered branch-stage policy/decision/apply backend; reason enforcement checkpoint e74dd06; tests NOT RUN",
-      "worker": "W1",
+      "name": "F25 policy/API in progress; migration127 shared permission regression being repaired before review",
+      "worker": "W1/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/458",
-      "updatedAt": "2026-12-05T16:23:16Z"
+      "updatedAt": "2026-12-05T16:26:10Z"
     }
   ],
   "blockers": [
@@ -4362,11 +4362,10 @@
     "T07 #449 W4 source head bd32f640336b60c1cf0a5bc611f53450e13971bf addresses reparse-point paths, verifies archived PostgreSQL globals match current globals before and after API stop without role mutation, and cleans attempt-owned stage DB only after rollback. Await W3/W6 source review; Windows/runtime NOT RUN; upgrades remain fail-closed.",
     "F25 #459 decision is resolved in #348; ordered branch-scoped approval policy, fail-closed behavior, no self-approval, audit/version and atomic final schedule apply are in progress under #458.",
     "F46 #457 partially resolved: approved-completed only, explicit course type, company timezone, separate scheduled/attended hours, no rounding. Fractional-hour representation and report authorization remain unresolved. F46 #466 is inert until W4 safely exposes nullable session_result_id under the existing training-list scope.",
-    "F28 #342: expiry uses its own lot, reset/cap consumes oldest eligible accrual first, negative adjustment with expiry requires explicit lot targets. Whether positive opening/adjustment lots participate in carryover reset remains owner-blocked; that calculation stays fail-closed.",
-    "F25 #459 resolved; W1 implementation of ordered branch policies, eligible reviewers, next-stage queue, audited decisions and atomic schedule application continues. No owner-blocked step remains in this slice.",
-    "F46 #467 list-field source is reviewed and preserves current employee.read_sensitive/company+employee scope; W3 source coverage is pending. #457 fractional-hour representation and report authorization remain unresolved and fail-closed.",
-    "T07 source backup/restore and written source coverage merged at B010@aaef80f after W6 review. Windows/runtime recovery acceptance NOT RUN; existing in-place upgrades remain fail-closed until final owner-authorized acceptance.",
-    "F28 #342: expiry uses its own lot, reset/cap consumes oldest eligible accrual first, negative adjustment with expiry requires explicit lot targets. Opening/adjustment lots during carryover reset remain owner-blocked; affected calculation fail-closed."
+    "F25 W6 source review found migration127 e74dd06 replaces shared hr.can_access and removes the SECURITY DEFINER active-company/assigned_permission guard; W1 must restore exact existing semantics and add only a narrowly gated self-service condition before further integration. No tests run.",
+    "F46 #468 response+coverage merged at B010@a6355c1; W5 marker #466 now reads only server-returned completed links. #457 fractional-hour representation/report authorization remain unresolved and fail-closed.",
+    "F28 #342: expiry uses own lot, reset/cap consumes oldest eligible accrual, negative expiry-linked adjustments require explicit lots. Participation of positive opening/adjustment lots in carryover reset remains owner-blocked; affected calculation fail-closed.",
+    "T07 source backup/restore and written source cases merged at B010@aaef80f after W6 review; Windows/runtime recovery acceptance NOT RUN and existing in-place upgrades remain fail-closed until final owner-authorized acceptance."
   ],
   "events": [
     {
@@ -6164,6 +6163,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged F46 marker UI #466@ed387bd into B010; W4 #467 list field preserves exact employee scope and passed W6 source review, W3 coverage in progress. W1 F25 reason enforcement checkpoint e74dd06, policy API continues; W2 manager UI continues. T07 #463 source+coverage merged. Official metrics 66/66, 19.6%, 11 code-ready, 0 accepted; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T16:26:10Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged F46 response+source coverage #468 into B010@a6355c1 after W6 review. W6 found migration127 e74dd06 changes shared hr.can_access security semantics; W1 is repairing before API continuation. W2 F25 policy UI active; W3 F28 source work; W4 independent backend slice; W5 safe F46 UI audit. TestGate locked, 66/66, 19.6%, 11 code-ready, 0 accepted."
     }
   ],
   "progressV2": {
