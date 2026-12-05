@@ -58,18 +58,26 @@ final class EmployeeGoals {
         'offset': offset,
       },
     );
-    final exactScope = scopeKind != null &&
-        ((scopeKind == 'company' && employee == null && team == null && branch == null) ||
-            (scopeKind == 'employee' && employee != null && team == null && branch == null) ||
-            (scopeKind == 'team' && team != null && employee == null && branch == null) ||
-            (scopeKind == 'branch' && branch != null && employee == null && team == null));
+    final targetCount = [employee, team, branch].whereType<String>().length;
+    final targetKind = employee != null
+        ? 'employee'
+        : team != null
+        ? 'team'
+        : branch != null
+        ? 'branch'
+        : null;
+    final companyScope = scopeKind == 'company' && targetCount == 0;
+    final exactTargetScope = targetCount == 1 &&
+        (scopeKind == null || scopeKind == targetKind);
+    final exactScope = companyScope || exactTargetScope;
+    final capabilityScopeKind = companyScope ? 'company' : targetKind;
     final hasScopeSelector = scopeKind != null ||
         employee != null || team != null || branch != null;
     final canRead = exactScope
         ? await _targetAccess(
             tx,
             company,
-            scopeKind,
+            capabilityScopeKind,
             employee: employee,
             team: team,
             branch: branch,
@@ -81,7 +89,7 @@ final class EmployeeGoals {
         await _targetAccess(
           tx,
           company,
-          scopeKind,
+          capabilityScopeKind,
           employee: employee,
           team: team,
           branch: branch,

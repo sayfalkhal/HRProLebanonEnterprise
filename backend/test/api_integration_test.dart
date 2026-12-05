@@ -704,9 +704,35 @@ void main() {
       );
 
       test(
-        'F44 scope capabilities do not treat partial selectors as company scope',
+        'F44 scope capabilities infer one target selector and fail closed on ambiguity',
         () async {
           final goals = EmployeeGoals(runtime, cipher);
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final created = await call(
+            'POST',
+            '/v1/companies/$firstId/employees',
+            token: token,
+            headers: {'x-operation-id': 'f4400000-0000-4000-a000-000000000001'},
+            body: {
+              'employee_no': 'G${suffix.substring(0, 8).toUpperCase()}',
+              'hire_date': '2026-01-01',
+              'personal': {
+                'name_ar': 'موظف نطاق الهدف الاصطناعي',
+                'name_en': 'Synthetic goal scope employee',
+                'name_fr': 'Employé synthétique pour la portée des objectifs',
+              },
+            },
+          );
+          expect(created.status, 201, reason: '${created.body}');
+          final employee = created.body['employee']['id'] as String;
+          employeeIds.add(employee);
+
           final unfiltered = await goals.list(
             actor: id!,
             company: firstId!,
@@ -716,20 +742,82 @@ void main() {
             'can_manage': false,
           });
 
-          const unrelatedEmployee = '00000000-0000-4000-a000-000000000001';
+          final employeeScope = await goals.list(
+            actor: id!,
+            company: firstId!,
+            employee: employee,
+          );
+          expect(employeeScope['capabilities'], {
+            'can_read': true,
+            'can_manage': true,
+          });
+          final explicitEmployeeScope = await goals.list(
+            actor: id!,
+            company: firstId!,
+            scopeKind: 'employee',
+            employee: employee,
+          );
+          expect(explicitEmployeeScope['capabilities'], {
+            'can_read': true,
+            'can_manage': true,
+          });
+          final explicitCompanyScope = await goals.list(
+            actor: id!,
+            company: firstId!,
+            scopeKind: 'company',
+          );
+          expect(explicitCompanyScope['capabilities'], {
+            'can_read': true,
+            'can_manage': true,
+          });
+
+          final activeScopes = await owner.execute(Sql.named('''
+            SELECT
+              (SELECT id::text FROM hr.branch WHERE company_id=CAST(@company AS uuid)
+                AND archived_at IS NULL ORDER BY id LIMIT 1),
+              (SELECT id::text FROM hr.organization_unit
+                WHERE company_id=CAST(@company AS uuid) AND kind='team'
+                  AND archived_at IS NULL ORDER BY id LIMIT 1)
+          '''), parameters: {'company': firstId});
+          final activeBranch = activeScopes.single[0] as String?;
+          final activeTeam = activeScopes.single[1] as String?;
+          if (activeBranch != null) {
+            final branchScope = await goals.list(
+              actor: id!,
+              company: firstId!,
+              branch: activeBranch,
+            );
+            expect(branchScope['capabilities'], {
+              'can_read': true,
+              'can_manage': true,
+            });
+          }
+          if (activeTeam != null) {
+            final teamScope = await goals.list(
+              actor: id!,
+              company: firstId!,
+              team: activeTeam,
+            );
+            expect(teamScope['capabilities'], {
+              'can_read': true,
+              'can_manage': true,
+            });
+          }
+
           const unrelatedTeam = '00000000-0000-4000-a000-000000000002';
-          for (final invalidTarget in [
-            (scopeKind: 'employee', employee: null, team: null),
-            (scopeKind: null, employee: unrelatedEmployee, team: null),
-            (scopeKind: 'employee', employee: null, team: unrelatedTeam),
-            (scopeKind: 'company', employee: unrelatedEmployee, team: null),
+          for (final ambiguousTarget in [
+            (scopeKind: 'employee', employee: null, team: null, branch: null),
+            (scopeKind: null, employee: employee, team: unrelatedTeam, branch: null),
+            (scopeKind: 'branch', employee: employee, team: null, branch: null),
+            (scopeKind: 'company', employee: employee, team: null, branch: null),
           ]) {
             final result = await goals.list(
               actor: id!,
               company: firstId!,
-              scopeKind: invalidTarget.scopeKind,
-              employee: invalidTarget.employee,
-              team: invalidTarget.team,
+              scopeKind: ambiguousTarget.scopeKind,
+              employee: ambiguousTarget.employee,
+              team: ambiguousTarget.team,
+              branch: ambiguousTarget.branch,
             );
             expect(result['capabilities'], {
               'can_read': false,
