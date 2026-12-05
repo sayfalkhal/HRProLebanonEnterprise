@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T16:03:28Z",
+  "updatedAt": "2026-12-05T16:07:45Z",
   "currentPhase": 4,
-  "currentSubphase": "F25 request/peer/withdraw API and UI are being implemented under frozen #458 contract; no code handoff yet. F25 final manager apply remains blocked on #459. W4/W3 T07 backup/restore source review found ACL inheritance must include OI/CI for generated secret files; W4 patch pending before W3/W6 review. F46 mapping #457 and F28 #342 remain owner questions.",
-  "currentBatch": "B010@48add91 (#445/#446/#447/#448/#444/#442/#452/#455/#454/#456 merged; #458 F25 active; #449 T07 backup/restore active; #457/#459 owner decisions)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@48add91 contains F42 limits, F45 phase-one setup, F46 roster, T07 install safety, F49 identity backend and source coverage. W1/W2 implement F25 request/peer/withdraw under frozen #458; only multi-level manager approval/final apply awaits #459. W4/W3 implement T07 same-host backup/restore; manager source review found ACL inheritance must cover new child files, W4 is fixing. Upgrades remain fail-closed. F46 mapping #457 and F28 reset #342 await owner; #404/#360 remain open. TestGate locked; main unchanged. Two accidental git diff --check invocations (one W6, one W3) are disclosed; no tests/build/analyze.",
-  "next": "W1/W2 finish F25 request/peer/withdraw and source coverage; W4 fix inherited ACL and complete T07 backup/restore, W3 author source tests; W6 review exact branches; W5 continue F47 audit/#453 mapping. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "W1/W2 are implementing F25 backend/UI from frozen #458 (worktrees active). W5 opened #461 for F47 assignment-history facts; W6 review pending. W4/W3 T07 backup/restore source work is active; manager review requested cleanup for attempt-created staging DB and cluster role/password snapshot. No merge yet. F25 manager approval #459, F46 history/report #457 and F28 carryover #342 remain owner questions.",
+  "currentBatch": "B010@48add91 (#445/#446/#447/#448/#444/#442/#452/#455/#454/#456 merged; #458 F25 in progress; #461 F47 UI draft; T07 backup/restore in progress; #342/#457/#459 pending)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@48add91 includes F42 limits, F45 phase-one setup, F46 roster, T07 install safety and F49 identity backend/source coverage. W1/W2 are coding F25 request/peer/withdraw routes and UI; final manager approval waits on #459. W4/W3 are coding T07 same-host DPAPI backup/restore; source review requests attempt-scoped staging DB cleanup and cluster-global role/password preservation before PR. W5 opened #461 for safe F47 assignment history display, W6 review pending. F46 #457 and F28 #342 unanswered; #404/#360 remain open. TestGate locked; main unchanged. One accidental `git diff --check` from W6 and one from W3 were reported; no tests/build/analyze.",
+  "next": "W1/W2 deliver F25 request and client code; W3 sync T07 source tests after W4 commits; W4 close T07 source review points; W6 review #461/#458/T07; W5 continue F47/#453; no tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,70 +46,70 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Frozen F25 unblocked API contract; continue coordination and review for W1/W2.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
+      "task": "Coordinate F25 UI/API; source review T07 backup details and F47 #461.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
       "branch": "B010@48add91 / #458",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: B010 integration, F46 #457 and F28 #342 owner decisions."
+      "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement request/peer/withdraw routes, exact identity scope, versioning/idempotency/audit.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "Issue #458 F25 backend",
+      "task": "Implement requester/peer/withdraw API slice; no final schedule mutation pending #459.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "task/B010-W1-F25-shift-requests",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Backup: self-service follow-on routes after initial handoff."
+      "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement localized client/UI for frozen routes; hide manager decision until #459.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "Issue #458 F25 UI",
+      "task": "Implement localized UI/client for #458 frozen routes; no manager decision UI pending #459.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "task/B010-W2-F25-shift-requests",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "Backup: F46 #453 UI after mapping owner response."
+      "backupTask": "Backup: F46 report UI after #457."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Write assertions after W4 fixes child ACL inheritance; keep all sources NOT RUN.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "T07 backup/restore source tests",
+      "task": "Finish source matrix/tests for W4 backup/restore once files are committed; NOT RUN.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "task/B010-W3-T07-host-backup-source",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "Backup: F25 source coverage after W1 branch handoff."
+      "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Fix OI/CI ACL inheritance for plaintext/staged child files; finish safe same-host backup/restore.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "Issue #449 T07 utilities",
+      "task": "Fix stage-DB rollback and cluster roles/credential snapshot; complete backup/restore tools.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "task/B010-W4-T07-installer",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "Backup: F46 approved-result link after #457."
+      "backupTask": "Backup: F46 link after #457 mapping."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Audit unblocked fleet UI under #238; continue F46 report contract without guessing.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "F47 UI audit / #453 contract",
+      "task": "F47 assignment-history display PR; continue F46 mapping/report contract.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "PR #461@c528845 / #453",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
@@ -118,12 +118,12 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Source-only review exact W1/W2/W4 changes when posted.",
-      "updatedAt": "2026-12-05T16:03:28Z",
-      "lastConfirmedAt": "2026-12-05T16:03:28Z",
-      "branch": "Review F25/T07 branches",
+      "task": "Review F47 no-leak UI and F25/T07 source contracts; no checks.",
+      "updatedAt": "2026-12-05T16:07:45Z",
+      "lastConfirmedAt": "2026-12-05T16:07:45Z",
+      "branch": "Review #461, #458, T07",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Backup: B010 integration/security review; no checks."
+      "backupTask": "Backup: B010 security review."
     }
   ],
   "items": [
@@ -388,7 +388,7 @@
       "name": "طلبات وتوزيع المناوبات",
       "baseline": "P",
       "status": "in_progress",
-      "additionalEvidence": "W1 route/DTO contract frozen on #458 comment 7440899316; request creation, peer response and withdrawal only. W1/W2 implementation underway; final multi-level approvals/schedule mutation wait on #459."
+      "additionalEvidence": "Frozen request/peer/withdraw API contract #458 is being implemented in parallel by W1/W2. No schedule mutation; final multi-level manager apply remains pending owner decision #459."
     },
     {
       "id": "F26",
@@ -1067,7 +1067,8 @@
       "progressV2": {
         "basis": "unmeasured",
         "blocker": "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220."
-      }
+      },
+      "additionalEvidence": "W5 opened draft #461@c528845 to show already-authorized assignment status/odometer/return-condition facts without exposing employee IDs or notes. W6 review pending; NOT RUN."
     },
     {
       "id": "F48",
@@ -1199,7 +1200,7 @@
       "name": "الترقية والإصدار والتثبيت",
       "baseline": "P",
       "status": "in_progress",
-      "additionalEvidence": "#455 safety increment merged. W4/W3 implement same-host DPAPI backup/restore per #449; no runtime acceptance. Upgrade remains blocked until complete."
+      "additionalEvidence": "#455 safety preflight merged. W4/W3 are implementing same-host DPAPI backup/restore. Manager source review requested attempt-scoped staging DB cleanup and cluster-role/password snapshot; PR/review pending; runtime NOT RUN."
     },
     {
       "id": "T08",
@@ -4296,7 +4297,8 @@
     "T07 is only partially implemented by #455; existing upgrades remain disabled until protected backup, migration and restore/recovery path is delivered. Windows/runtime acceptance is NOT RUN.",
     "F46 approved-result mapping into legacy training history and report-hours/access semantics await owner decision #457; only these dependent F46 backend/UI slices are held, while existing training APIs continue.",
     "F25 manager approval/final schedule apply needs owner decision #459: no schedule-specific multi-level approval policy exists in B010. W1 proceeds with request/peer/withdraw APIs; no schedule mutation until configured approval stages are resolved.",
-    "T07 backup/restore source patch needs inheritable `(OI)(CI)` ACLs for generated files; W4 is correcting before W3/W6 review. Until the backup path is complete, existing upgrades stay fail-closed."
+    "T07 backup/restore source patch needs inheritable `(OI)(CI)` ACLs for generated files; W4 is correcting before W3/W6 review. Until the backup path is complete, existing upgrades stay fail-closed.",
+    "T07 backup/restore source implementation must clean only its attempt-created stage DB after confirmed rollback and preserve cluster-global roles/credentials (or fail closed if unsupported); W4 is addressing before source review."
   ],
   "events": [
     {
@@ -6064,6 +6066,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F25 W1/W2 implementation underway on frozen #458; manager approval blocked on #459. T07 backup/restore review found missing ACL inheritance flags for generated child files; W4 fixing before review. F46/F28 owner questions remain scoped. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T16:07:45Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W1/W2 F25 code in parallel from frozen #458. W5 draft #461 adds safe F47 assignment facts. W4/W3 T07 backup/restore in progress with manager source review requests for attempt DB cleanup and global role state. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
     }
   ],
   "progressV2": {
@@ -6308,6 +6316,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F25 W1/W2 implementation underway on frozen #458; manager approval blocked on #459. T07 backup/restore review found missing ACL inheritance flags for generated child files; W4 fixing before review. F46/F28 owner questions remain scoped. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T16:07:45Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W1/W2 F25 code in parallel from frozen #458. W5 draft #461 adds safe F47 assignment facts. W4/W3 T07 backup/restore in progress with manager source review requests for attempt DB cleanup and global role state. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
     }
   ]
 }
