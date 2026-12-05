@@ -24,6 +24,34 @@ String _registrationStatusLabel(BuildContext context, String status) =>
       _ => status,
     };
 
+String _registrationSessionHint(BuildContext context, String status) =>
+    switch (status) {
+      'draft' => _registrationText(
+        context,
+        'الجلسة مسودة: يمكن إرسال الدعوات فقط؛ التسجيل بمقعد والتغييرات الحية متاحة بعد الجدولة.',
+        'Draft session: invitations only; seat registration and live enrollment changes are available after scheduling.',
+        'Session brouillon : invitations uniquement ; l’inscription avec place et les changements sont possibles après planification.',
+      ),
+      'scheduled' => _registrationText(
+        context,
+        'الجلسة مجدولة: الدعوات والتسجيل متاحان ضمن السعة التي يتحقق منها الخادم.',
+        'Scheduled session: invitations and registration are available subject to server-checked capacity.',
+        'Session planifiée : invitations et inscriptions selon la capacité vérifiée par le serveur.',
+      ),
+      'cancelled' || 'completed' => _registrationText(
+        context,
+        'الجلسة مغلقة: لا يمكن إنشاء تسجيلات أو تغييرات حية؛ يبقى الإلغاء متاحاً للتنظيف.',
+        'Session closed: new registrations and live enrollment changes are unavailable; cancellation remains available for cleanup.',
+        'Session clôturée : les nouvelles inscriptions et changements sont indisponibles ; l’annulation reste possible pour le nettoyage.',
+      ),
+      _ => _registrationText(
+        context,
+        'حالة الجلسة غير متاحة؛ أُوقفت تغييرات التسجيل لتجنب عملية غير صالحة، ويبقى الإلغاء متاحاً للتنظيف.',
+        'Session state is unavailable; enrollment changes are disabled to avoid an invalid operation, while cancellation cleanup remains available.',
+        'L’état de la session est indisponible ; les changements sont désactivés pour éviter une opération invalide, mais l’annulation de nettoyage reste disponible.',
+      ),
+    };
+
 String _registrationError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _registrationText(
     context,
@@ -39,9 +67,9 @@ String _registrationError(BuildContext context, Object error) => switch (error) 
   ),
   HostError(reason: ApiFailure.conflict) => _registrationText(
     context,
-    'تغيّرت حالة التسجيل أو السعة. حدّث القائمة قبل إعادة المحاولة.',
-    'The registration or session capacity changed. Refresh before retrying.',
-    'L’inscription ou la capacité de la session a changé. Actualisez avant de réessayer.',
+    'تغيّرت حالة الجلسة أو التسجيل أو السعة. ارجع إلى قائمة الجلسات وافتح التسجيلات مجدداً قبل المحاولة.',
+    'The session state, registration, or capacity changed. Return to the session list and reopen registrations before retrying.',
+    'L’état de la session, l’inscription ou la capacité a changé. Revenez à la liste des sessions et rouvrez les inscriptions avant de réessayer.',
   ),
   _ => _registrationText(
     context,
@@ -56,10 +84,12 @@ class TrainingRegistrationsPage extends ConsumerStatefulWidget {
     super.key,
     required this.company,
     required this.sessionId,
+    required this.sessionStatus,
   });
 
   final Company company;
   final String sessionId;
+  final String sessionStatus;
 
   @override
   ConsumerState<TrainingRegistrationsPage> createState() =>
@@ -72,6 +102,7 @@ class _TrainingRegistrationsPageState
   Object? _error;
   bool _loading = true;
   bool _saving = false;
+  bool _sessionLifecycleStale = false;
   int _loadGeneration = 0;
   final Map<String, String> _pendingOperations = {};
 
@@ -118,10 +149,18 @@ class _TrainingRegistrationsPageState
 
   Future<void> _createRegistration() async {
     final token = ref.read(sessionProvider);
-    if (token == null || _result?.capabilities.canEnroll != true) return;
+    final availableStatuses = _createStatuses(widget.sessionStatus);
+    if (token == null ||
+        _result?.capabilities.canEnroll != true ||
+        availableStatuses.isEmpty ||
+        _sessionLifecycleStale) {
+      return;
+    }
     final draft = await showDialog<_RegistrationDraft>(
       context: context,
-      builder: (context) => const _RegistrationFormDialog(),
+      builder: (context) => _RegistrationFormDialog(
+        availableStatuses: availableStatuses,
+      ),
     );
     if (draft == null || !mounted) return;
     final signature = 'create:${draft.employeeId}:${draft.status.name}';
@@ -142,7 +181,15 @@ class _TrainingRegistrationsPageState
     TrainingRegistrationStatus next,
   ) async {
     final token = ref.read(sessionProvider);
-    if (token == null || _result?.capabilities.canEnroll != true) return;
+    if (token == null ||
+        _result?.capabilities.canEnroll != true ||
+        _sessionLifecycleStale ||
+        !_allowedTransitionsForSession(
+          registration.status,
+          widget.sessionStatus,
+        ).contains(next)) {
+      return;
+    }
     final signature = 'status:${registration.id}:${registration.version}:${next.name}';
     await _mutate(signature, () => TrainingRegistrationClient(
       ref.read(hostProvider),
@@ -170,11 +217,13 @@ class _TrainingRegistrationsPageState
       if (error is HostError && error.reason == ApiFailure.conflict) {
         _pendingOperations.remove(signature);
         if (mounted) await _load();
+        if (mounted) setState(() => _sessionLifecycleStale = true);
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_registrationError(context, error))),
+        );
       }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_registrationError(context, error))),
-      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -184,6 +233,7 @@ class _TrainingRegistrationsPageState
   Widget build(BuildContext context) {
     final result = _result;
     final canEnroll = result?.capabilities.canEnroll == true;
+    final createStatuses = _createStatuses(widget.sessionStatus);
     final canOpenResults = result?.capabilities.canRecordAttendance == true ||
         result?.capabilities.canReview == true;
     return Scaffold(
@@ -203,7 +253,11 @@ class _TrainingRegistrationsPageState
           ),
         ],
       ),
-      floatingActionButton: !_loading && _error == null && canEnroll
+      floatingActionButton: !_loading &&
+              _error == null &&
+              canEnroll &&
+              createStatuses.isNotEmpty &&
+              !_sessionLifecycleStale
           ? FloatingActionButton.extended(
               key: const ValueKey('training-registration-add'),
               onPressed: _saving ? null : _createRegistration,
@@ -216,7 +270,22 @@ class _TrainingRegistrationsPageState
               )),
             )
           : null,
-      body: _body(context, result, canEnroll, canOpenResults),
+      body: Column(
+        children: [
+          if (!_loading && _error == null && !_sessionLifecycleStale)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(_registrationSessionHint(
+                  context,
+                  widget.sessionStatus,
+                )),
+              ),
+            ),
+          Expanded(child: _body(context, result, canEnroll, canOpenResults)),
+        ],
+      ),
     );
   }
 
@@ -243,6 +312,36 @@ class _TrainingRegistrationsPageState
         ),
       );
     }
+    if (_sessionLifecycleStale) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _registrationError(
+                  context,
+                  const HostError(ApiFailure.conflict),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const ValueKey('training-registration-return-to-sessions'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(_registrationText(
+                  context,
+                  'العودة إلى الجلسات',
+                  'Return to sessions',
+                  'Retour aux sessions',
+                )),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final registrations = result?.registrations ?? const [];
     if (registrations.isEmpty) {
       return Center(
@@ -259,7 +358,10 @@ class _TrainingRegistrationsPageState
       itemCount: registrations.length,
       itemBuilder: (context, index) {
         final registration = registrations[index];
-        final transitions = _allowedTransitions(registration.status);
+        final transitions = _allowedTransitionsForSession(
+          registration.status,
+          widget.sessionStatus,
+        );
         return Card(
           key: ValueKey('training-registration-${registration.id}'),
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -321,6 +423,27 @@ class _TrainingRegistrationsPageState
   }
 }
 
+List<TrainingRegistrationStatus> _createStatuses(String sessionStatus) =>
+    switch (sessionStatus) {
+      'draft' => const [TrainingRegistrationStatus.invited],
+      'scheduled' => const [
+        TrainingRegistrationStatus.invited,
+        TrainingRegistrationStatus.registered,
+      ],
+      _ => const [],
+    };
+
+List<TrainingRegistrationStatus> _allowedTransitionsForSession(
+  TrainingRegistrationStatus current,
+  String sessionStatus,
+) {
+  final transitions = _allowedTransitions(current);
+  if (sessionStatus == 'scheduled') return transitions;
+  return transitions
+      .where((status) => status == TrainingRegistrationStatus.cancelled)
+      .toList();
+}
+
 List<TrainingRegistrationStatus> _allowedTransitions(
   TrainingRegistrationStatus current,
 ) => switch (current) {
@@ -353,7 +476,9 @@ class _RegistrationDraft {
 }
 
 class _RegistrationFormDialog extends StatefulWidget {
-  const _RegistrationFormDialog();
+  const _RegistrationFormDialog({required this.availableStatuses});
+
+  final List<TrainingRegistrationStatus> availableStatuses;
 
   @override
   State<_RegistrationFormDialog> createState() => _RegistrationFormDialogState();
@@ -414,10 +539,7 @@ class _RegistrationFormDialogState extends State<_RegistrationFormDialog> {
                   ? _registrationText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
                   : null,
               items: [
-                for (final status in const [
-                  TrainingRegistrationStatus.invited,
-                  TrainingRegistrationStatus.registered,
-                ])
+                for (final status in widget.availableStatuses)
                   DropdownMenuItem(
                     value: status,
                     child: Text(_registrationStatusLabel(context, status.name)),

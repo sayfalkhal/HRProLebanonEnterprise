@@ -631,6 +631,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                     builder: (_) => TrainingRegistrationsPage(
                       company: widget.company,
                       sessionId: session.id,
+                      sessionStatus: session.status,
                     ),
                   ),
                 ),
