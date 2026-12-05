@@ -1426,7 +1426,11 @@ void main() {
               required String eventOperation,
               required String event,
               required int version,
+              String? targetRequest,
+              String? targetEmployee,
             }) async {
+              final eventRequest = targetRequest ?? requestAId;
+              final eventEmployee = targetEmployee ?? employeeA;
               try {
                 await owner.runTx((tx) async {
                   await tx.execute(
@@ -1444,8 +1448,8 @@ void main() {
                         CAST(@eventActor AS uuid),CAST(@eventOperation AS uuid),'{}'::jsonb)
                     '''),
                     parameters: {
-                      'company': company, 'employee': employeeA,
-                      'request': requestAId, 'version': version, 'event': event,
+                      'company': company, 'employee': eventEmployee,
+                      'request': eventRequest, 'version': version, 'event': event,
                       'eventActor': eventActor, 'eventOperation': eventOperation,
                     },
                   );
@@ -1619,6 +1623,77 @@ void main() {
                 parameters: {'company': company, 'request': requestAId},
               )).single.first,
               finalEventCount,
+            );
+
+            final draftC = await makeDraft(
+              employee: employeeA, branch: branchA,
+              destination: 'Synthetic rejection destination', index: 61,
+            );
+            expect(draftC.status, 201, reason: '${draftC.body}');
+            final requestCId = draftC.body['request']['id'] as String;
+            final submitC = await call(
+              'POST', '$travelPath/requests/$requestCId/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(62)},
+            );
+            expect(submitC.status, 200, reason: '${submitC.body}');
+            expect(submitC.body['request']['submitted_by'], submitter);
+            final rejectC = await call(
+              'POST', '$travelPath/requests/$requestCId/decision',
+              token: creatorToken,
+              body: {'decision': 'rejected', 'reason': 'Synthetic final rejection'},
+              headers: {'if-match': '2', 'x-operation-id': op(63)},
+            );
+            expect(rejectC.status, 200, reason: '${rejectC.body}');
+            expect(rejectC.body['request']['status'], 'rejected');
+            final rejectedEvents = await owner.execute(
+              Sql.named('''
+                SELECT event,actor_id::text,operation_id::text,version
+                FROM hr.travel_event WHERE company_id=CAST(@company AS uuid)
+                  AND request_id=CAST(@request AS uuid) ORDER BY version
+              '''),
+              parameters: {'company': company, 'request': requestCId},
+            );
+            expect(rejectedEvents.last.toList(), [
+              'request_rejected', reviewer1, op(63), 3,
+            ]);
+            final rejectedEventCount = rejectedEvents.length;
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer2.actor,
+                contextOperation: op(64),
+                eventOperation: op(64),
+                event: 'request_rejected',
+                version: 3,
+                targetRequest: requestCId,
+                targetEmployee: employeeA,
+              ),
+              'P0409',
+            );
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer1,
+                contextOperation: op(65),
+                eventOperation: op(66),
+                event: 'request_rejected',
+                version: 3,
+                targetRequest: requestCId,
+                targetEmployee: employeeA,
+              ),
+              'P0409',
+            );
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.travel_event
+                  WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+                '''),
+                parameters: {'company': company, 'request': requestCId},
+              )).single.first,
+              rejectedEventCount,
             );
           } finally {
             await owner.execute(Sql.named('''
