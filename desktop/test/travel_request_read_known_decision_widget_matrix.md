@@ -1,8 +1,8 @@
 # F43 known approval-decision localization coverage
 
-**Source dependency and test base:** PR #559 at
-`fc8c9c528f7d4259976d77fd0769418a34efe3ae` (based on
-`batch/B010@77f690399cbdacdd1d7e6f068ce60c079a7fd89f`).
+**Source dependency:** PR #559 at
+`fc8c9c528f7d4259976d77fd0769418a34efe3ae`, merged into B010.
+**Current integrated test base:** `batch/B010@7841019ab0aacbb864662383f8e763fe9a182f92`.
 The widget case is **NOT RUN**.
 
 | Invariant | Scenario | Status |
