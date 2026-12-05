@@ -1,6 +1,6 @@
 # F47 fleet scalar query source cases
 
-Status: **source assertions authored against W1 fleet change #509@8413422ba27ad5d4cbd45b0b12fc4f7fb0b8dc48; NOT RUN**. W1's current #509 head `557ef3b` only merges B010@`4dac700` into that unchanged source. This test-only PR is synced to B010@`4dac700` and depends on #509 merging before execution.
+Status: **source assertions authored against W1 fleet change #509@8413422ba27ad5d4cbd45b0b12fc4f7fb0b8dc48; NOT RUN**. #509 merged as `8d38814`; its fleet source remains unchanged. This test-only PR is synced non-force to current B010@`8cb70df`.
 
 | Case | Required source evidence | State |
 | --- | --- | --- |
