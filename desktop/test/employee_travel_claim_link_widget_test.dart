@@ -242,6 +242,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('denied detail refresh clears stale request and skips claim enumeration', (
+    tester,
+  ) async {
+    var detailReads = 0;
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        detailReads++;
+        return detailReads == 1
+            ? _json(_detail(), 200)
+            : _json({'error': 'forbidden'}, 403);
+      }
+      if (request.method == 'GET' && request.url.path == _linksPath) {
+        return _json(_links(canLink: true), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _claimsPath) {
+        return _json(_claims(), 200);
+      }
+      fail('Unexpected request ${request.method} ${request.url.path}');
+    });
+
+    await _openDetail(tester, client);
+    expect(find.text('Beirut'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-expense-claim-picker')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('travel-request-detail-refresh')));
+    await tester.pumpAndSettle();
+
+    expect(paths, [_detailPath, _linksPath, _claimsPath, _detailPath]);
+    expect(find.text('Beirut'), findsNothing);
+    expect(find.byKey(const ValueKey('travel-expense-claim-picker')), findsNothing);
+    expect(
+      find.text('You are not authorized to read this history.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stale link conflict requires refresh and uses refreshed versions', (
     tester,
   ) async {
