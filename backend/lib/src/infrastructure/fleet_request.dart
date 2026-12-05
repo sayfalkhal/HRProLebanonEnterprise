@@ -40,12 +40,8 @@ final class FleetRequest {
     }
     try {
       if (request.method=='GET' && isCapabilities) {
-        final query=request.uri.queryParametersAll;
-        if(query.keys.any((key)=>key!='branch_id') ||
-            (query['branch_id']?.length ?? 0)>1) {
-          throw const FormatException();
-        }
-        final rawBranch=query['branch_id']?.single;
+        final query=_scalarQuery(request,const {'branch_id'});
+        final rawBranch=query['branch_id'];
         final branch=rawBranch==null?null:_uuid(rawBranch,'branch_id');
         jsonReply(request.response,200,await fleet.capabilities(
           actor:actor,company:company,branch:branch,
@@ -53,8 +49,7 @@ final class FleetRequest {
         return true;
       }
       if (request.method=='GET' && isReport) {
-        final query=request.uri.queryParameters;
-        if(query.keys.any((key)=>!{'from','to','branch_id'}.contains(key))) throw const FormatException();
+        final query=_scalarQuery(request,const {'from','to','branch_id'});
         final branch=query['branch_id']==null?null:_uuid(query['branch_id'],'branch_id');
         final from=query['from']==null?null:_date(query['from'],'from');
         final to=query['to']==null?null:_date(query['to'],'to');
@@ -63,8 +58,7 @@ final class FleetRequest {
         return true;
       }
       if (request.method=='GET' && isVehicles && vehicleId==null) {
-        final query=request.uri.queryParameters;
-        if(query.keys.any((key)=>!{'branch_id','status'}.contains(key))) throw const FormatException();
+        final query=_scalarQuery(request,const {'branch_id','status'});
         final branch=query['branch_id']==null?null:_uuid(query['branch_id'],'branch_id');
         final status=query['status'];
         if(status!=null&&!_vehicleStatuses.contains(status)) throw const FormatException();
@@ -201,6 +195,13 @@ final class FleetRequest {
   }
 
   void _noQuery(HttpRequest request){if(request.uri.hasQuery) throw const FormatException();}
+  Map<String,String> _scalarQuery(HttpRequest request,Set<String> allowed){
+    final query=request.uri.queryParametersAll;
+    if(query.keys.any((key)=>!allowed.contains(key))||query.values.any((values)=>values.length!=1)){
+      throw const FormatException();
+    }
+    return {for(final entry in query.entries) entry.key:entry.value.single};
+  }
   void _keys(Map<String,dynamic> body,Set<String> allowed,{Set<String> required=const {}}){
     if(body.keys.any((key)=>!allowed.contains(key))||required.any((key)=>!body.containsKey(key))) throw const FormatException();
   }
