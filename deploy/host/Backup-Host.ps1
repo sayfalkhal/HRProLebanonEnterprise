@@ -25,6 +25,7 @@ foreach ($required in @($context.PgDump,$context.PgDumpAll,$context.PgRestore,$c
   if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required backup input is missing: $required" }
 }
 if (!$PSCmdlet.ShouldProcess($finalPath,'Create an encrypted same-host HR Pro backup')) { return }
+Confirm-HostBackupReauthentication 'backup'
 if (!(Test-Path -LiteralPath $backupRoot -PathType Container)) {
   New-Item -ItemType Directory -Path $backupRoot | Out-Null
 }
