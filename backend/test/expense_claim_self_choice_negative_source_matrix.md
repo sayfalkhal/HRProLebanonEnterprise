@@ -2,8 +2,8 @@
 
 **Source dependencies:** identity-scope helper PR #579 at
 `0140fb78ea6a9719707f8e936cf134e992247338`, self-claim call sites PR #583 at
-`5367bec25d0421bcbc715e826d49c25aab56ba47`, and locked self-choice route PR #584 at
-`97b4f05e9a4843d68894f2c3ec7426943d5ab950` (stacked on #583).
+`55ca6482ee141d7c0db7bb2ac25d2e9b52b6f3fa`, and locked self-choice route PR #584 at
+`a5bf174103015226616077f5a6fd22f666721921` (stacked on #583).
 The source assertions are **NOT RUN**.
 
 | Invariant | Source assertion | Status |
