@@ -30,6 +30,7 @@ const _vehiclePath = '$_vehiclesPath/$_vehicleId';
 const _assignmentsPath = '$_vehiclePath/assignments';
 const _serviceRecordsPath = '$_vehiclePath/service-records';
 const _expenseRecordsPath = '$_vehiclePath/expense-records';
+const _historyPath = '$_vehiclePath/history';
 const _summaryPath = '/v1/companies/$_companyId/fleet/reports/summary';
 
 Company _company({bool canReadSensitive = false}) => Company(
@@ -128,6 +129,9 @@ void main() {
       if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
         return _json({'expense_records': []}, 200);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -143,6 +147,7 @@ void main() {
       'GET $_assignmentsPath',
       'GET $_serviceRecordsPath',
       'GET $_expenseRecordsPath',
+      'GET $_historyPath',
     ]);
     // The cached Company capability is false; the current branch-scoped API
     // response is the authority for whether the label is present.
@@ -169,6 +174,9 @@ void main() {
       if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
         return _json({'expense_records': []}, 200);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -181,10 +189,102 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('vehicle history shows localized server returned events in scope', (tester) async {
+    http.Request? historyRequest;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        historyRequest = request;
+        return _json({
+          'history': [
+            {
+              'id': 77,
+              'resource_type': 'assignment',
+              'resource_id': '96000000-0000-4000-a000-000000000001',
+              'action': 'assigned',
+              'version': 1,
+              'details': {'assigned_on': '2026-12-01'},
+              'user_id': '98000000-0000-4000-a000-000000000001',
+              'occurred_at': '2026-12-05T10:30:00Z',
+            },
+          ],
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    expect(historyRequest, isNotNull);
+    expect(historyRequest!.url.path, _historyPath);
+    expect(historyRequest!.url.queryParameters, isEmpty);
+    expect(find.text('Vehicle audit history'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-history-77')), findsOneWidget);
+    expect(find.text('Vehicle assignment · Assigned'), findsOneWidget);
+    expect(find.textContaining('Version 1'), findsOneWidget);
+    expect(find.textContaining('2026-12-05T10:30:00Z'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty vehicle history is localized in Arabic', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('ar'));
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('السجل'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('سجل تدقيق المركبة'), findsOneWidget);
+    expect(find.text('لا يوجد سجل تدقيق للمركبة.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('fleet list labels are available in Arabic', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {
         return _json({'vehicles': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -204,6 +304,9 @@ void main() {
       }
       if (request.method == 'GET' && request.url.path == _summaryPath) {
         return _json({'currencies': [], 'vehicles': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -240,6 +343,9 @@ void main() {
       if (request.method == 'POST' && request.url.path == _serviceRecordsPath) {
         serviceRequest = request;
         return _json({'service_record': <String, Object?>{}}, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -301,6 +407,9 @@ void main() {
       if (request.method == 'POST' && request.url.path == _expenseRecordsPath) {
         expenseRequest = request;
         return _json({'expense_record': <String, Object?>{}}, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -368,6 +477,9 @@ void main() {
             },
           ],
         }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -451,6 +563,9 @@ void main() {
         posts.add(request);
         return _json({'vehicle': _vehicle(version: 1)}, 201);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -499,6 +614,9 @@ void main() {
         postCount++;
         return _json({'vehicle': _vehicle(version: 1)}, 201);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -535,6 +653,9 @@ void main() {
       if (request.method == 'POST' && request.url.path == _serviceRecordsPath) {
         postCount++;
         return _json({'service_record': <String, Object?>{}}, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -577,6 +698,9 @@ void main() {
       if (request.method == 'POST' && request.url.path == _expenseRecordsPath) {
         postCount++;
         return _json({'expense_record': <String, Object?>{}}, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });
@@ -628,6 +752,9 @@ void main() {
         assignmentRequest = request;
         return _json({'assignment': _assignment(employeeLabel: 'Authorized driver')}, 201);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -677,6 +804,9 @@ void main() {
         postCount++;
         return _json({'assignment': _assignment()}, 201);
       }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
       return _json({'error': 'not_found'}, 404);
     });
 
@@ -716,6 +846,9 @@ void main() {
           request.url.path.endsWith('/return')) {
         patchCount++;
         return _json({'assignment': _assignment()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
       }
       return _json({'error': 'not_found'}, 404);
     });

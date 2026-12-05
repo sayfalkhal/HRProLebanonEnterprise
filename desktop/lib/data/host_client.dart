@@ -1520,6 +1520,21 @@ class HostClient {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> fleetVehicleHistory(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/history',
+      token: token,
+    );
+    return (body['history'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
   Future<Map<String, dynamic>> createFleetExpenseRecord(
     String token,
     String company,

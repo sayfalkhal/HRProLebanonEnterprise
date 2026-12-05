@@ -63,6 +63,22 @@ String _fleetExpenseType(BuildContext context, String value) => switch (value) {
   _ => value,
 };
 
+String _fleetHistoryResource(BuildContext context, String value) => switch (value) {
+  'vehicle' => _fleetText(context, 'مركبة', 'Vehicle', 'Véhicule'),
+  'assignment' => _fleetText(context, 'تعيين مركبة', 'Vehicle assignment', 'Affectation du véhicule'),
+  'service_record' => _fleetText(context, 'سجل خدمة', 'Service record', 'Dossier d’entretien'),
+  'expense_record' => _fleetText(context, 'مصروف مركبة', 'Vehicle expense', 'Dépense du véhicule'),
+  _ => _fleetText(context, 'سجل أسطول', 'Fleet record', 'Dossier de flotte'),
+};
+
+String _fleetHistoryAction(BuildContext context, String value) => switch (value) {
+  'created' => _fleetText(context, 'أُنشئ', 'Created', 'Créé'),
+  'updated' => _fleetText(context, 'حُدّث', 'Updated', 'Mis à jour'),
+  'assigned' => _fleetText(context, 'عُيّنت', 'Assigned', 'Affecté'),
+  'returned' => _fleetText(context, 'أُعيدت', 'Returned', 'Retourné'),
+  _ => _fleetText(context, 'تغيير', 'Changed', 'Modifié'),
+};
+
 String _fleetAlert(BuildContext context, String value) => switch (value) {
   'license_expiry' => _fleetText(
     context,
@@ -840,6 +856,7 @@ class _FleetVehicleDetailsDialogState
   List<Map<String, dynamic>> _assignments = [];
   List<Map<String, dynamic>> _serviceRecords = [];
   List<Map<String, dynamic>> _expenseRecords = [];
+  List<Map<String, dynamic>> _history = [];
   late Map<String, dynamic> _vehicle;
   bool _loading = true;
   Object? _error;
@@ -863,6 +880,7 @@ class _FleetVehicleDetailsDialogState
           _assignments = [];
           _serviceRecords = [];
           _expenseRecords = [];
+          _history = [];
           _error = const HostError(ApiFailure.unauthorized);
           _loading = false;
         });
@@ -875,6 +893,7 @@ class _FleetVehicleDetailsDialogState
         _assignments = [];
         _serviceRecords = [];
         _expenseRecords = [];
+        _history = [];
     });
     try {
       final client = ref.read(hostProvider);
@@ -899,12 +918,18 @@ class _FleetVehicleDetailsDialogState
         widget.company.id,
         vehicleId,
       );
+      final history = await client.fleetVehicleHistory(
+        token,
+        widget.company.id,
+        vehicleId,
+      );
       if (mounted && generation == _loadGeneration) {
         setState(() {
           _vehicle = currentVehicle;
           _assignments = items;
           _serviceRecords = serviceRecords;
           _expenseRecords = expenseRecords;
+          _history = history;
         });
       }
     } catch (error) {
@@ -913,6 +938,7 @@ class _FleetVehicleDetailsDialogState
           _assignments = [];
           _serviceRecords = [];
           _expenseRecords = [];
+          _history = [];
           _error = error;
         });
       }
@@ -1206,6 +1232,55 @@ class _FleetVehicleDetailsDialogState
     ],
   );
 
+  Widget _historyView(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            _fleetText(context, 'سجل تدقيق المركبة', 'Vehicle audit history', 'Historique d’audit du véhicule'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+      ),
+      Expanded(
+        child: _history.isEmpty
+            ? Center(
+                child: Text(
+                  _fleetText(context, 'لا يوجد سجل تدقيق للمركبة.', 'No vehicle history recorded.', 'Aucun historique du véhicule.'),
+                ),
+              )
+            : ListView.builder(
+                itemCount: _history.length,
+                itemBuilder: (context, index) {
+                  final event = _history[index];
+                  final resource = _fleetHistoryResource(
+                    context,
+                    event['resource_type'] as String? ?? '',
+                  );
+                  final action = _fleetHistoryAction(
+                    context,
+                    event['action'] as String? ?? '',
+                  );
+                  return Card(
+                    key: ValueKey('fleet-history-${event['id']}'),
+                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    child: ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text('$resource · $action'),
+                      subtitle: Text(
+                        '${event['occurred_at']} · ${_fleetText(context, 'الإصدار', 'Version', 'Version')} ${event['version']}',
+                        textDirection: TextDirection.ltr,
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    ],
+  );
+
   Widget _sectionHeader(
     BuildContext context,
     String title,
@@ -1230,7 +1305,7 @@ class _FleetVehicleDetailsDialogState
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
+    length: 4,
     child: Dialog(
       child: SizedBox(
         width: 800,
@@ -1277,6 +1352,7 @@ class _FleetVehicleDetailsDialogState
                 Tab(text: _fleetText(context, 'التعيينات', 'Assignments', 'Affectations')),
                 Tab(text: _fleetText(context, 'الخدمة', 'Service', 'Entretien')),
                 Tab(text: _fleetText(context, 'المصروفات', 'Expenses', 'Dépenses')),
+                Tab(text: _fleetText(context, 'السجل', 'History', 'Historique')),
               ],
             ),
             Expanded(
@@ -1294,6 +1370,7 @@ class _FleetVehicleDetailsDialogState
                         _assignmentsView(context),
                         _serviceView(context),
                         _expensesView(context),
+                        _historyView(context),
                       ],
                     ),
             ),
