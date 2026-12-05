@@ -60,7 +60,6 @@ void main() {
       expect(limits, contains("scopeBranches: branch == null ? null : [branch]"));
       expect(limits, contains('branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)'));
       expect(limits, contains('job_title_id::text'));
-      expect(limits, contains('version=version+1'));
       expect(limits, contains('final rows = await tx.execute(Sql.named'));
       expect(limits, contains("'expense.claim.limit.create'"));
       expect(limits, contains("'expense.claim.limit.update'"));
@@ -199,7 +198,7 @@ void main() {
       expect(workflow, contains('canonicalInput:jsonEncode(canonical)'));
       expect(workflow, contains('FOR UPDATE'));
       expect(workflow, contains("if(row['version']!=version) throw const OperationConflict()"));
-      expect(migration, contains('version=version+1'));
+      expect(migration, contains('version=p.version+1'));
       expect(migration, contains('WHERE p.version=p_version'));
     });
 
@@ -214,6 +213,7 @@ void main() {
       expect(updateFunction, contains('hr.actor_id() IS NULL OR NOT hr.expense_claim_config_access(p_company,p_branch)'));
       expect(updateFunction, contains('p.company_id=p_company AND p.id=p_id'));
       expect(updateFunction, contains('p.branch_id IS NOT DISTINCT FROM p_branch AND p.version=p_version'));
+      expect(updateFunction, contains('version=p.version+1'));
       expect(policyGuard, contains('NEW.version IS DISTINCT FROM OLD.version+1'));
       expect(policyGuard, contains('NEW.company_id IS DISTINCT FROM OLD.company_id'));
       expect(policyGuard, contains('NEW.id IS DISTINCT FROM OLD.id'));
