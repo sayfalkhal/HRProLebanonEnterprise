@@ -8,6 +8,9 @@ void main() {
   final claims = File('lib/src/data/expense_claims.dart').readAsStringSync();
   final workflow = File('lib/src/data/expense_claim_workflow.dart')
       .readAsStringSync();
+  final listStart = claims.indexOf('Future<Map<String, dynamic>> list(');
+  final listEnd = claims.indexOf('Future<Map<String, dynamic>> detail(', listStart);
+  final claimsList = claims.substring(listStart, listEnd);
   final routeStart = request.indexOf('static final _mineRoute');
   final routeEnd = request.indexOf('static final _route', routeStart);
   final mineRoute = request.substring(routeStart, routeEnd);
@@ -55,6 +58,13 @@ void main() {
       expect(workflow, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
       expect(claims, contains('final scope = await _lockIdentityScope(tx, company, employee)'));
       expect(workflow, contains('final scope=await _lockIdentityScope(tx,company,employee)'));
+    });
+
+    test('self list returns the locked employee version without identity selectors', () {
+      expect(claimsList, contains("final selfScope = selfService"));
+      expect(claimsList, contains("if (selfScope != null) 'employee_version': selfScope['employee_version']"));
+      expect(claimsList, isNot(contains("'employee_id':")));
+      expect(claimsList, isNot(contains("'branch_id':")));
     });
 
     test('manager employee-scoped route remains present', () {
