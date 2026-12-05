@@ -31,6 +31,10 @@ GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
   hr.employee_leave_balance_opening_request,
   hr.employee_leave_balance_opening_review FROM hrpro_api;
+GRANT SELECT ON hr.employee_leave_balance_lot TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot,
+  hr.employee_leave_balance_lot_allocation FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
