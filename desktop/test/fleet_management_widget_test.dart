@@ -278,6 +278,129 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('review-only cross-branch history uses summary IDs directly', (tester) async {
+    final requests = <http.Request>[];
+    http.Request? summaryRequest;
+    http.Request? historyRequest;
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        summaryRequest = request;
+        return _json({
+          'currencies': [],
+          'vehicles': [
+            {
+              'vehicle_id': _vehicleId,
+              'status': 'active',
+              'odometer_km': 12,
+              'alerts': [],
+            },
+          ],
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        historyRequest = request;
+        return _json({
+          'history': [
+            {
+              'id': 91,
+              'resource_type': 'vehicle',
+              'resource_id': 'PRIVATE_RESOURCE_ID',
+              'action': 'updated',
+              'version': 2,
+              'details': {'private': 'PRIVATE_HISTORY_DETAILS'},
+              'user_id': 'PRIVATE_USER_ID',
+              'occurred_at': '2026-12-05T11:30:00Z',
+            },
+          ],
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-branch')),
+      _branchId,
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+    await tester.pumpAndSettle();
+    expect(summaryRequest!.url.queryParameters, {'branch_id': _branchId});
+    final historyKey = ValueKey('fleet-summary-history-$_vehicleId');
+    await tester.ensureVisible(find.byKey(historyKey));
+    await tester.tap(find.byKey(historyKey));
+    await tester.pumpAndSettle();
+
+    expect(historyRequest, isNotNull);
+    expect(historyRequest!.url.path, _historyPath);
+    expect(historyRequest!.url.queryParameters, isEmpty);
+    expect(requests.map((request) => request.url.path), [
+      _vehiclesPath,
+      _summaryPath,
+      _historyPath,
+    ]);
+    expect(find.text('Vehicle · Updated'), findsOneWidget);
+    expect(find.textContaining('Version 2'), findsOneWidget);
+    expect(find.textContaining('2026-12-05T11:30:00Z'), findsOneWidget);
+    expect(find.text('PRIVATE_RESOURCE_ID'), findsNothing);
+    expect(find.text('PRIVATE_HISTORY_DETAILS'), findsNothing);
+    expect(find.text('PRIVATE_USER_ID'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('same-scope fleet reader opens summary history without detail reads', (tester) async {
+    final requests = <http.Request>[];
+    http.Request? summaryRequest;
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        summaryRequest = request;
+        return _json({
+          'currencies': [],
+          'vehicles': [
+            {
+              'vehicle_id': _vehicleId,
+              'status': 'active',
+              'odometer_km': 12,
+              'alerts': [],
+            },
+          ],
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-branch')),
+      _branchId,
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+    await tester.pumpAndSettle();
+    expect(summaryRequest!.url.queryParameters, {'branch_id': _branchId});
+    final historyKey = ValueKey('fleet-summary-history-$_vehicleId');
+    await tester.ensureVisible(find.byKey(historyKey));
+    await tester.tap(find.byKey(historyKey));
+    await tester.pumpAndSettle();
+
+    expect(requests.map((request) => request.url.path), [
+      _vehiclesPath,
+      _summaryPath,
+      _historyPath,
+    ]);
+    expect(find.text('No vehicle history recorded.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('fleet list labels are available in Arabic', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {

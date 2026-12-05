@@ -315,6 +315,16 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
     if (changed == true && mounted) await _load();
   }
 
+  Future<void> _reviewHistory(String vehicleId) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _FleetReviewHistoryDialog(
+        company: widget.company,
+        vehicleId: vehicleId,
+      ),
+    );
+  }
+
   Widget _summaryCard(BuildContext context) {
     final summary = _summary;
     final currencies = summary == null
@@ -463,7 +473,10 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                   )
                 else
                   for (final vehicle in vehicles)
-                    _FleetReportVehicleTile(vehicle: vehicle),
+                    _FleetReportVehicleTile(
+                      vehicle: vehicle,
+                      onHistory: () => _reviewHistory(vehicle['vehicle_id'] as String),
+                    ),
               ],
             ],
           ),
@@ -621,8 +634,9 @@ class _FleetVehicleCard extends StatelessWidget {
 }
 
 class _FleetReportVehicleTile extends StatelessWidget {
-  const _FleetReportVehicleTile({required this.vehicle});
+  const _FleetReportVehicleTile({required this.vehicle, required this.onHistory});
   final Map<String, dynamic> vehicle;
+  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -671,6 +685,22 @@ class _FleetReportVehicleTile extends StatelessWidget {
                   ],
                 ),
               ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: ValueKey('fleet-summary-history-${vehicle['vehicle_id']}'),
+                onPressed: onHistory,
+                icon: const Icon(Icons.history),
+                label: Text(
+                  _fleetText(
+                    context,
+                    'عرض سجل التدقيق',
+                    'View audit history',
+                    'Voir l’historique d’audit',
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -1245,38 +1275,7 @@ class _FleetVehicleDetailsDialogState
         ),
       ),
       Expanded(
-        child: _history.isEmpty
-            ? Center(
-                child: Text(
-                  _fleetText(context, 'لا يوجد سجل تدقيق للمركبة.', 'No vehicle history recorded.', 'Aucun historique du véhicule.'),
-                ),
-              )
-            : ListView.builder(
-                itemCount: _history.length,
-                itemBuilder: (context, index) {
-                  final event = _history[index];
-                  final resource = _fleetHistoryResource(
-                    context,
-                    event['resource_type'] as String? ?? '',
-                  );
-                  final action = _fleetHistoryAction(
-                    context,
-                    event['action'] as String? ?? '',
-                  );
-                  return Card(
-                    key: ValueKey('fleet-history-${event['id']}'),
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    child: ListTile(
-                      leading: const Icon(Icons.history),
-                      title: Text('$resource · $action'),
-                      subtitle: Text(
-                        '${event['occurred_at']} · ${_fleetText(context, 'الإصدار', 'Version', 'Version')} ${event['version']}',
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-                  );
-                },
-              ),
+        child: _FleetHistoryEvents(history: _history),
       ),
     ],
   );
@@ -1378,6 +1377,125 @@ class _FleetVehicleDetailsDialogState
         ),
       ),
     ),
+  );
+}
+
+class _FleetHistoryEvents extends StatelessWidget {
+  const _FleetHistoryEvents({required this.history});
+
+  final List<Map<String, dynamic>> history;
+
+  @override
+  Widget build(BuildContext context) => history.isEmpty
+      ? Center(
+          child: Text(
+            _fleetText(
+              context,
+              'لا يوجد سجل تدقيق للمركبة.',
+              'No vehicle history recorded.',
+              'Aucun historique du véhicule.',
+            ),
+          ),
+        )
+      : ListView.builder(
+          itemCount: history.length,
+          itemBuilder: (context, index) {
+            final event = history[index];
+            final resource = _fleetHistoryResource(
+              context,
+              event['resource_type'] as String? ?? '',
+            );
+            final action = _fleetHistoryAction(
+              context,
+              event['action'] as String? ?? '',
+            );
+            return Card(
+              key: ValueKey('fleet-history-${event['id']}'),
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: ListTile(
+                leading: const Icon(Icons.history),
+                title: Text('$resource · $action'),
+                subtitle: Text(
+                  '${event['occurred_at']} · ${_fleetText(context, 'الإصدار', 'Version', 'Version')} ${event['version']}',
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+            );
+          },
+        );
+}
+
+class _FleetReviewHistoryDialog extends ConsumerStatefulWidget {
+  const _FleetReviewHistoryDialog({required this.company, required this.vehicleId});
+
+  final Company company;
+  final String vehicleId;
+
+  @override
+  ConsumerState<_FleetReviewHistoryDialog> createState() =>
+      _FleetReviewHistoryDialogState();
+}
+
+class _FleetReviewHistoryDialogState
+    extends ConsumerState<_FleetReviewHistoryDialog> {
+  List<Map<String, dynamic>> _history = [];
+  Object? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() {
+        _error = const HostError(ApiFailure.unauthorized);
+        _loading = false;
+      });
+      return;
+    }
+    try {
+      final history = await ref.read(hostProvider).fleetVehicleHistory(
+        token,
+        widget.company.id,
+        widget.vehicleId,
+      );
+      if (mounted) setState(() => _history = history);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      _fleetText(
+        context,
+        'سجل تدقيق المركبة',
+        'Vehicle audit history',
+        'Historique d’audit du véhicule',
+      ),
+    ),
+    content: SizedBox(
+      width: 640,
+      height: 460,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(child: Text(_fleetError(context, _error!)))
+          : _FleetHistoryEvents(history: _history),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(_fleetText(context, 'إغلاق', 'Close', 'Fermer')),
+      ),
+    ],
   );
 }
 
