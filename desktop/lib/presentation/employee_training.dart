@@ -414,6 +414,9 @@ class _TrainingRecordCard extends StatelessWidget {
       'external' => _trainingText(context, 'خارجي', 'External', 'Externe'),
       _ => _trainingText(context, 'أخرى', 'Other', 'Autre'),
     };
+    final linkedSessionResult = record['status'] == 'completed' &&
+        record['session_result_id'] is String &&
+        (record['session_result_id'] as String).isNotEmpty;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -430,7 +433,23 @@ class _TrainingRecordCard extends StatelessWidget {
                   '${details['course_name']} · $typeText',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                Chip(label: Text(statusText)),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    Chip(label: Text(statusText)),
+                    if (linkedSessionResult)
+                      Chip(
+                        label: Text(
+                          _trainingText(
+                            context,
+                            'نتيجة جلسة مراجعة',
+                            'Reviewed session outcome',
+                            'Résultat de session validé',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             Text(

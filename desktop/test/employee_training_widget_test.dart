@@ -187,6 +187,7 @@ void main() {
     expect(sent?['details']['certificate_reference'], 'SYNTH-CERT-01');
     expect(record?['status'], 'planned');
     expect(listLoads, 2);
+    expect(find.text('Reviewed session outcome'), findsNothing);
 
     await tester.tap(find.text('Start training'));
     await tester.pumpAndSettle();
@@ -211,5 +212,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Training recorded'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('linked reviewed session record is marked without exposing its ID', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1500, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const linkedResultId = 'synthetic-session-result-id';
+    const record = {
+      'id': 'training-linked-id',
+      'session_result_id': linkedResultId,
+      'training_type': 'internal',
+      'status': 'completed',
+      'starts_on': '2032-08-01',
+      'ends_on': '2032-08-01',
+      'duration_hours': 8,
+      'version': 2,
+      'created_at': '2032-08-01T10:00:00Z',
+      'details': {'course_name': 'Synthetic approved session'},
+    };
+
+    for (final (locale, expectedLabel) in [
+      (const Locale('en'), 'Reviewed session outcome'),
+      (const Locale('ar'), 'نتيجة جلسة مراجعة'),
+      (const Locale('fr'), 'Résultat de session validé'),
+    ]) {
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/employee-id/training',
+        );
+        return http.Response(
+          jsonEncode({'training': [record]}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_TrainingSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Center(
+                child: Builder(
+                  builder: (context) => FilledButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const EmployeeTrainingDialog(
+                        company: company,
+                        employee: employee,
+                        canManage: false,
+                      ),
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text(expectedLabel), findsOneWidget);
+      expect(find.text(linkedResultId), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      client.close();
+    }
   });
 }
