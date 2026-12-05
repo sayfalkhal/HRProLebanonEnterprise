@@ -127,6 +127,60 @@ void main() {
     expect(requests.map((request) => request.url.path), containsAll([_providersPath, _coursesPath]));
   });
 
+  testWidgets('enroll-only capability can view provider and course catalogs', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({
+          'providers': [
+            {
+              'id': 'provider-enroll',
+              'name_ar': 'مزوّد التسجيل',
+              'name_en': 'Enrollment provider',
+              'name_fr': 'Prestataire inscription',
+              'status': 'active',
+              'version': 1,
+              'created_at': '2026-12-05T00:00:00Z',
+              'updated_at': '2026-12-05T00:00:00Z',
+            },
+          ],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({
+          'courses': [
+            {
+              'id': 'course-enroll',
+              'provider_id': 'provider-enroll',
+              'code': null,
+              'name_ar': 'دورة التسجيل',
+              'name_en': 'Enrollment course',
+              'name_fr': 'Cours inscription',
+              'description_ar': null,
+              'description_en': null,
+              'description_fr': null,
+              'status': 'active',
+              'version': 1,
+              'created_at': '2026-12-05T00:00:00Z',
+              'updated_at': '2026-12-05T00:00:00Z',
+            },
+          ],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    expect(find.text('Enrollment provider'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-add-provider')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enrollment course'), findsOneWidget);
+    expect(find.text('Enrollment provider'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-add-course')), findsNothing);
+  });
+
   testWidgets('read-only catalog hides mutations and localizes provider statuses', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _providersPath) {
