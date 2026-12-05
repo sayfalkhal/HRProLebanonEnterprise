@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T23:18:49Z",
+  "updatedAt": "2026-12-05T23:20:14Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #587 F43 read-scope coverage. #592 F46 rune-limit UI synced to B010@64a53e4, W6 review and #593 boundary coverage pending. W5 #594 F46 localized branch-name UI/AR-EN-FR coverage is open and needs normal sync to current B010. F42 pagination decision #220 remains owner-pending.",
-  "currentBatch": "batch/B010@64a53e43552f056b4ac888eb7ac30b4d0c57aec1",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@64a53e4. F42 self-service API/UI and F43 policy retry/read-scope API+coverage integrated; #592 F46 rune-limit UI synced, coverage pending; #594 F46 localized branch display in review/sync. F42 list cap decision #220 awaits owner. TestGate locked; no tests/checks/build/analyze/format.",
-  "next": "W3 retarget #593 to #592@6789be2 and request W6 review; W2/W6 exact review #592; W5 sync #594 to current B010 and W6 review; W4 F47 backend audit; W1 F41 audit. Continue owner #220 follow-up; no testing.",
+  "currentSubphase": "Merged #594 F46 localized session branch labels. #592 F46 rune-limit UI synced to B010@14fd853 and W6 source-clear; W3 #593 coverage still needs ASCII-valid code fixtures separate from Unicode rune cases. F42 pagination decision #220 remains owner-pending.",
+  "currentBatch": "batch/B010@14fd85383e141c65a857b6cda0ad456306c7a082",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@14fd853 after #594. F42 self-service API/UI and F43 policy/read-scope code+coverage integrated; F46 roster lock and localized branch display merged. F46 #592 rune-limit UI is source-clear, #593 boundary coverage needs fixture correction. F42 newest-200 list decision #220 awaits owner. TestGate locked.",
+  "next": "W3 fix #593 ASCII code fixture and retarget to #592@552c9a5; W6 exact review; W5 continue F44/F46 audit; W4 owner decision #360; W1 F41 audit. Keep all 66 and no tests.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "B010@64a53e4; coordinate #592/#593 and #594 review/sync; continue owner pagination and F41/F47 audits.",
-      "updatedAt": "2026-12-05T23:18:49Z",
-      "lastConfirmedAt": "2026-12-05T23:18:49Z",
+      "task": "B010@14fd853; coordinate #592/#593 coverage, F47 scope and owner #220 pagination decision.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "batch/B010@0829e53; dashboard gh-pages",
-      "lastDelivery": "Merged #587; assigned exact review/sync for F46 catalog and branch-label fixes; dashboard current.",
+      "lastDelivery": "Merged #594 after exact W6 review; current work and blockers reflected.",
       "backupTask": "Direct source review/integration without tests."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F46 catalog rune-limit UI #592@6789be2 synced to B010@64a53e4; W6 review and #593 coverage pending.",
-      "updatedAt": "2026-12-05T23:18:49Z",
-      "lastConfirmedAt": "2026-12-05T23:18:49Z",
+      "task": "F46 catalog rune-limit UI #592@552c9a5 synced to B010@14fd853; W6 source-clear, W3 #593 coverage pending.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "PR #592@6789be2; B010@64a53e4",
-      "lastDelivery": "Normally synced #592 to latest B010; one-file diff confirmed; no tests.",
+      "lastDelivery": "Normally synced #592 after #594 merge; one-file diff preserved, no tests.",
       "backupTask": "F43 read UI review/desktop audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Retarget #593 coverage to #592@6789be2; review/pin exact heads; no tests.",
-      "updatedAt": "2026-12-05T23:18:49Z",
-      "lastConfirmedAt": "2026-12-05T23:18:49Z",
+      "task": "Fix #593 code fixtures to ASCII-valid 32/33 and separate Unicode rune boundaries in name/description; retarget to #592@552c9a5.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "#593 pending retarget; #587 merged",
-      "lastDelivery": "Preparing #593 coverage retarget; #587 F43 source coverage merged.",
+      "lastDelivery": "Retargeted #593 to #592@6789be2; W6 found emoji code fixture violates server regex; correction requested.",
       "backupTask": "F42/F43 source coverage."
     },
     {
@@ -94,23 +94,23 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Independent F47 backend/source audit against #360/#238; no policy assumptions after #582 merge.",
-      "updatedAt": "2026-12-05T23:18:49Z",
-      "lastConfirmedAt": "2026-12-05T23:18:49Z",
+      "task": "F47 fleet export decision request posted on #360; continue safe vehicle work outside undecided export route.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "B010@64a53e4; F47 audit",
-      "lastDelivery": "Began F47 source audit after merging #582 F43.",
+      "lastDelivery": "Posted #360 owner decision for a summary-only CSV contract with exact-scope permissions/audit.",
       "backupTask": "F43 backend source review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
-      "status": "unknown",
-      "task": "PR #594 F46 localized branch-name display delivered; follow-up normal sync/review assigned, awaiting report.",
-      "updatedAt": "2026-12-05T23:15:55Z",
-      "lastConfirmedAt": "2026-12-05T23:15:55Z",
+      "status": "active",
+      "task": "F46 localized session branch-name UI #594 merged; continue F44/F46 disjoint UI audit.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "PR #594@78c8439, base 0b25c3e",
-      "lastDelivery": "Published #594 with localized branch name and safe code/UUID fallbacks; tests NOT RUN.",
+      "lastDelivery": "Merged #594 after exact W6 source review; no tests.",
       "backupTask": "Independent F46 source review; no overlapping files."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #592@6789be2 after sync, #593 after retarget, and #594 after normal sync.",
-      "updatedAt": "2026-12-05T23:18:49Z",
-      "lastConfirmedAt": "2026-12-05T23:18:49Z",
+      "task": "Review corrected #593 exact coverage; #592@552c9a5 source-clear; review new F44/F46 work as published.",
+      "updatedAt": "2026-12-05T23:20:14Z",
+      "lastConfirmedAt": "2026-12-05T23:20:14Z",
       "branch": "Review queue #592/#593/#594",
-      "lastDelivery": "Cleared #587; current F46 exact heads #592/#594 await re-review.",
+      "lastDelivery": "Cleared #592 current sync and #594; #593 fixture correction pending.",
       "backupTask": "Review updated #574/#575 call sites after W1 pushes exact heads."
     }
   ],
@@ -5546,7 +5546,8 @@
     "F42 self UI #580: W2 is implementing create with `If-Match` bound employee_version from #583. Existing PR is stacked on stale #575; it must sync normally to #584 after implementation/review. No employee/branch IDs may be accepted or exposed.",
     "F42 owner decision #220: self-service claim list is capped at newest 200 without a cursor/has_more field; no silently unbounded query or claim of complete history until owner chooses explicit cap signaling or keyset pagination.",
     "F42 #220 owner decision remains pending: newest-200 self claims have no cursor/has_more; keep the existing bound and do not claim complete history until owner chooses signaling or keyset pagination.",
-    "F42 #220 owner decision remains pending: newest-200 claim list has no cursor/has_more; current bound is preserved until the owner chooses truncation signaling or keyset pagination."
+    "F42 #220 owner decision remains pending: newest-200 claim list has no cursor/has_more; current bound is preserved until the owner chooses truncation signaling or keyset pagination.",
+    "F46 #593 source coverage has an invalid emoji code fixture; backend enforces ASCII code format separately from rune limits. W3 is correcting to ASCII-valid 32/33 codes and keeping Unicode rune cases in name/description fields."
   ],
   "events": [
     {
@@ -7764,6 +7765,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W3 merged #587 F43 read-scope source coverage at B010@64a53e4. W2 synced #592 F46 rune-limit UI to current base@6789be2; W6 review and #593 localized boundary coverage pending. W5 opened #594 for localized F46 branch labels with AR/EN/FR cases; sync/review pending. F42 pagination cap #220 remains owner-pending. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-05T23:20:14Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #594 F46 localized session branch labels into B010@14fd853. W2 synced #592 catalog rune-limit UI to current base and W6 cleared the exact head; W3 is correcting #593 because emoji are invalid in the ASCII code field independent of length. W4 posted F47 fleet export contract decision on #360. F42 pagination #220 remains owner-pending. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
