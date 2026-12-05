@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T23:11:30Z",
+  "updatedAt": "2026-12-05T23:12:44Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged F44 duplicate-history-key fix #590 and F46 roster read lock #589. F43 #582/#587 source-clear pair needs normal sync to B010@0829e53. W3 follow-up #591 fixes disabled-account coverage assertion; base needs sync. W2 #592 adds localized F46 catalog length validation, coverage/review pending. F42 list pagination owner decision #220 remains pending.",
-  "currentBatch": "batch/B010@0829e53",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@0829e53 after #590. F42 API/UI + source coverage, F43 policy retry + coverage, F46 session roster lock, and F44 actual-history key fix are merged. F43 read-scope #582/#587 needs base sync; #591 corrects a merged test assertion; #592 F46 input limits awaits coverage/review. F42 list cap decision #220 pending. TestGate locked.",
-  "next": "W4 normal-sync #582 to 0829e53; W3 retarget #587, sync #591, and add #592 widget boundaries; W2/W6 review #592; W6 exact review #591. Continue owner follow-up #220 and maintain all 66 items.",
+  "currentSubphase": "Merged F42 test-assertion correction #591. F43 #582 is being synced after that merge; #587 awaits new base. F46 #589 roster lock and F44 #590 history-key fix are integrated. F46 #592 localized catalog length validation is source-clear, W3 boundary coverage pending. F42 pagination contract #220 still awaits owner response.",
+  "currentBatch": "batch/B010@a370a8e4fb95b6a6fbbcc944b361a3c10f82853d",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@a370a8e after #591. F42 API/UI/coverage and F43 retry+coverage integrated; #220 200-row pagination decision pending. F43 read-scope #582/#587 awaits normal sync to latest batch. F46 #592 rune-limit UI clear by W6, source coverage pending. No tests/checks/build/analyze/format.",
+  "next": "W4 sync #582 to a370a8e; W3 retarget #587 and add #592 boundary coverage; W6 re-review #582/#587. Continue F42 owner follow-up and independent F41/F46 audits; keep 66 scope/TestGate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "B010@0829e53; integrated #589/#590; coordinate F43 sync, F46 localized input validation, and F42 owner pagination decision.",
-      "updatedAt": "2026-12-05T23:11:30Z",
-      "lastConfirmedAt": "2026-12-05T23:11:30Z",
+      "task": "B010@a370a8e after #591; coordinate #582/#587 sync, #592 coverage, and F42 owner pagination decision.",
+      "updatedAt": "2026-12-05T23:12:44Z",
+      "lastConfirmedAt": "2026-12-05T23:12:44Z",
       "branch": "batch/B010@0829e53; dashboard gh-pages",
-      "lastDelivery": "Merged #590 and updated current PR handoffs/dashboard; tests remain NOT RUN.",
+      "lastDelivery": "Merged #591 disabled-account assertion correction; dashboard/checkpoint current.",
       "backupTask": "Direct source review/integration without tests."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "unknown",
-      "task": "F41 backend source audit follow-up assigned; F42 list pagination clarification #220 awaits owner response.",
+      "task": "F41 backend audit follow-up and F42 pagination decision #220; awaiting next report.",
       "updatedAt": "2026-12-05T23:05:00Z",
       "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "B010@0829e53; next audit pending",
-      "lastDelivery": "Completed F42/F43 source audits; no changes; #220 pagination contract pending.",
+      "branch": "B010@a370a8e; follow-up assigned",
+      "lastDelivery": "Completed F42/F43 source audits and #589 review; no checks.",
       "backupTask": "F42 self-service API review; no client IDs."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F46 catalog forms show localized validation for provider/course/code/description length limits; PR #592@2dcbab5 on current B010; W3 coverage/W6 review pending.",
-      "updatedAt": "2026-12-05T23:11:30Z",
-      "lastConfirmedAt": "2026-12-05T23:11:30Z",
-      "branch": "PR #592@2dcbab5; B010@0829e53; NOT RUN",
-      "lastDelivery": "Published #592@2dcbab5 after normal sync to B010@0829e53; UI-only limits match backend, no checks.",
+      "task": "F46 catalog localized rune-limit validation PR #592@2dcbab5; W6 source review clear, W3 boundary coverage pending.",
+      "updatedAt": "2026-12-05T23:12:44Z",
+      "lastConfirmedAt": "2026-12-05T23:12:44Z",
+      "branch": "PR #592@2dcbab5; B010@0829e53; coverage pending",
+      "lastDelivery": "Synced #592 to B010@0829e53; W6 confirmed limits match backend, no checks.",
       "backupTask": "F43 read UI review/desktop audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Sync #591 assertion fix to B010@0829e53; add localized #592 boundary coverage; retarget #587 after W4 syncs #582.",
-      "updatedAt": "2026-12-05T23:11:30Z",
-      "lastConfirmedAt": "2026-12-05T23:11:30Z",
-      "branch": "#591@6db7ff9; #587@dc0e64a; #592 coverage in progress",
-      "lastDelivery": "Synced #591 once to B010@b101; must update again after #590 moved current B010 to 0829e53.",
+      "task": "Add #592 localized rune-boundary widget coverage; retarget #587 after W4 syncs #582 to a370a8e.",
+      "updatedAt": "2026-12-05T23:12:44Z",
+      "lastConfirmedAt": "2026-12-05T23:12:44Z",
+      "branch": "#587@8f296be; #591 merged; #592 coverage in progress",
+      "lastDelivery": "Merged #591 correction; preparing #592 coverage and #587 retarget.",
       "backupTask": "F42/F43 source coverage."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Normal-sync #582 F43 read-scope API to latest B010@0829e53; then W3 retargets #587. #589 F46 roster lock merged.",
-      "updatedAt": "2026-12-05T23:11:30Z",
-      "lastConfirmedAt": "2026-12-05T23:11:30Z",
-      "branch": "#582@94b9312; #589 merged",
-      "lastDelivery": "Merged #589 to B010@b101; #582 synced to b101 and needs one more current-base sync.",
+      "task": "Normal-sync #582 from 0829e53 to current B010@a370a8e, then coordinate #587 retarget.",
+      "updatedAt": "2026-12-05T23:12:44Z",
+      "lastConfirmedAt": "2026-12-05T23:12:44Z",
+      "branch": "#582@8ba4f08; latest sync pending",
+      "lastDelivery": "W4 #582 sync to 0829e53 reviewed clear; latest #591 merge means one more normal sync needed.",
       "backupTask": "F43 backend source review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "unknown",
-      "task": "Follow-up independent F44 source audit assigned; awaiting resumed-session report.",
+      "task": "Independent F44/F46 audit follow-up; no pending source changes; awaiting confirmation.",
       "updatedAt": "2026-12-05T22:50:00Z",
       "lastConfirmedAt": "2026-12-05T22:50:00Z",
       "branch": "B010@0829e53; follow-up sent",
-      "lastDelivery": "Merged #590 F44 duplicate actual history rows with localized source coverage; no tests.",
+      "lastDelivery": "#590 duplicate actual history keys merged; W6 clear, no tests.",
       "backupTask": "Independent F46 source review; no overlapping files."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #592 F46 input limits and #591/#587 after current-base sync; #590/#589 source fixes are merged.",
-      "updatedAt": "2026-12-05T23:11:30Z",
-      "lastConfirmedAt": "2026-12-05T23:11:30Z",
-      "branch": "Review queue #592@2dcbab5, #591@6db7ff9, #582/#587",
-      "lastDelivery": "Cleared #590 exact head and #589; #591 assertion fix review clear at prior base; no tests.",
+      "task": "Re-review #582 after sync to a370a8e and #587 after retarget; review #592 coverage when published.",
+      "updatedAt": "2026-12-05T23:12:44Z",
+      "lastConfirmedAt": "2026-12-05T23:12:44Z",
+      "branch": "Review queue #582/#587/#592",
+      "lastDelivery": "Cleared #592 UI limits and #591 assertion correction; #582 sync at 0829 clear but base changed.",
       "backupTask": "Review updated #574/#575 call sites after W1 pushes exact heads."
     }
   ],
@@ -5324,10 +5324,10 @@
     },
     {
       "id": "B010-W3-F42-SELF-CHOICE-COVERAGE",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W3/W1/W6",
       "name": "Negative source coverage for absent binding, inactive employee, permission/query/body rejection, ID minimization and lock revalidation",
-      "branch": "#578 merged but disabled-account assertion correction PR #591@6db7ff9 is source-clear; sync from b101 to 0829e53 then merge, NOT RUN",
+      "branch": "#591 disabled-account assertion correction merged at B010@a370a8e; all coverage written, NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/575",
       "testStatus": "NOT RUN",
       "backup": "Continue disjoint F42/F43/F46 work; no client identity or scope expansion."
@@ -5347,7 +5347,7 @@
       "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "Read-only travel request branches/subjects/list for travel.read + employee.read_sensitive; manager routes remain scoped",
-      "branch": "#582@94b9312 source-clear; normal-sync to latest B010@0829e53 required before #587 retarget",
+      "branch": "#582@8ba4f08 source-clear at B010@0829e53; sync to latest a370a8e pending before #587 retarget",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/582",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5397,7 +5397,7 @@
       "status": "in_progress",
       "worker": "W3/W4/W6",
       "name": "Source coverage for read-scoped travel subjects/list endpoint selectors and scope boundaries",
-      "branch": "#587@dc0e64a source-clear on old #582@94b9312; retarget after next sync",
+      "branch": "#587@8f296be waiting for #582 normal sync to a370a8e; W6 prior review clear on older base",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/587",
       "testStatus": "NOT RUN",
       "backup": "Continue F42 denial coverage without claiming runtime test results."
@@ -5417,7 +5417,7 @@
       "status": "in_progress",
       "worker": "W2/W3/W6",
       "name": "Give localized feedback for provider/course/code/description fields beyond server-approved lengths",
-      "branch": "PR #592@2dcbab5 synced to B010@0829e53; W3 widget coverage/W6 review pending; NOT RUN",
+      "branch": "#592@2dcbab5 W6 source-clear; W3 AR/EN/FR max/over-limit widget coverage pending; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
       "testStatus": "NOT RUN",
       "backup": "Continue F42 UI audit after owner #220 response."
@@ -5527,8 +5527,8 @@
     "F42 self UI #580: W2 is implementing create with `If-Match` bound employee_version from #583. Existing PR is stacked on stale #575; it must sync normally to #584 after implementation/review. No employee/branch IDs may be accepted or exposed.",
     "F42 owner decision #220: self-service claim list is capped at newest 200 without a cursor/has_more field; no silently unbounded query or claim of complete history until owner chooses explicit cap signaling or keyset pagination.",
     "F42 #220 owner decision remains pending: newest-200 self claims have no cursor/has_more; keep the existing bound and do not claim complete history until owner chooses signaling or keyset pagination.",
-    "F43 #582@94b9312 and #587@dc0e64a are reviewed clear but based on B010@b101; W4 normal-syncs #582 to current B010@0829e53 before W3 retargets #587.",
-    "F42 negative coverage follow-up #591@6db7ff9 corrects a disabled-account source assertion from merged #578; W6 cleared it at base b101, but it must sync to B010@0829e53 before merge."
+    "F43 #582@8ba4f08 and #587@8f296be await normal sync to current B010@a370a8e after #591; then W3 retargets #587 and W6 re-reviews.",
+    "F42 #220 owner decision remains pending: newest-200 claim list has no cursor/has_more; current bound is preserved until the owner chooses truncation signaling or keyset pagination."
   ],
   "events": [
     {
@@ -7722,6 +7722,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #590 F44 duplicate-history key fix into B010@0829e53 after W6 review; #589 F46 session roster lock already merged. #582/#587 F43 pair needs normal sync after the later merges; #591 assertion correction requires a second sync after #590. W2 #592 F46 localized server-limit validation is open, W3 coverage/W6 review pending. F42 pagination question #220 remains owner-pending. TestGate locked; 66/66, 19.9% lower bound, 11 code-ready, 0 accepted; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-05T23:12:44Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #591 F42 disabled-account source assertion correction at B010@a370a8e after W6 review. #582/#587 F43 read-scope pair needs normal sync after #591; W4 is syncing. #592 F46 catalog limit UI is source-clear by W6; W3 adds AR/EN/FR boundary coverage. F42 pagination cap #220 awaits owner reply. #589/#590 remain integrated; TestGate locked, all tests NOT RUN."
     }
   ],
   "progressV2": {
