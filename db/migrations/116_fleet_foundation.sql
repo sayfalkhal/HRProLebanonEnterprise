@@ -244,6 +244,7 @@ BEGIN
   IF NEW.user_id IS DISTINCT FROM hr.actor_id() OR jsonb_typeof(NEW.details)<>'object' THEN
     RAISE EXCEPTION 'invalid fleet event actor or details' USING ERRCODE='55000';
   END IF;
+  NEW.occurred_at:=clock_timestamp();
 
   SELECT count(*) INTO target_count FROM (
     SELECT 'vehicle'::text AS resource_type FROM hr.fleet_vehicle
@@ -267,7 +268,7 @@ BEGIN
       SELECT branch_id,version,
         CASE WHEN version=1 THEN 'created' ELSE 'updated' END,
         CASE WHEN version=1 THEN jsonb_build_object('vehicle_type',vehicle_type)
-          ELSE NULL END
+          ELSE '{}'::jsonb END
       INTO target_branch,target_version,target_action,target_details
       FROM hr.fleet_vehicle WHERE company_id=NEW.company_id AND id=NEW.resource_id;
     WHEN 'assignment' THEN
@@ -299,22 +300,7 @@ BEGIN
     OR target_action IS DISTINCT FROM NEW.action THEN
     RAISE EXCEPTION 'fleet event does not match target fact' USING ERRCODE='23514';
   END IF;
-  IF NEW.resource_type='vehicle' AND NEW.version>1 THEN
-    IF jsonb_typeof(NEW.details->'changed_fields') IS DISTINCT FROM 'array' THEN
-      RAISE EXCEPTION 'invalid fleet vehicle change facts' USING ERRCODE='23514';
-    END IF;
-    IF NEW.details - 'changed_fields'<>'{}'::jsonb
-      OR jsonb_array_length(NEW.details->'changed_fields')=0
-      OR EXISTS (
-        SELECT 1 FROM jsonb_array_elements_text(NEW.details->'changed_fields') AS x(field)
-        WHERE field NOT IN ('vehicle_type','make','model','year','vin','plate','status',
-          'odometer_km','acquired_on','license_expires_on','insurance_expires_on')
-      )
-      OR (SELECT count(*) FROM jsonb_array_elements_text(NEW.details->'changed_fields'))
-        <>(SELECT count(DISTINCT x.field) FROM jsonb_array_elements_text(NEW.details->'changed_fields') AS x(field)) THEN
-      RAISE EXCEPTION 'invalid fleet vehicle change facts' USING ERRCODE='23514';
-    END IF;
-  ELSIF target_details IS DISTINCT FROM NEW.details THEN
+  IF target_details IS DISTINCT FROM NEW.details THEN
     RAISE EXCEPTION 'fleet event details do not match target fact' USING ERRCODE='23514';
   END IF;
   RETURN NEW;

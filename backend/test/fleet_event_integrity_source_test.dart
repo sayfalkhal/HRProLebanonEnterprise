@@ -32,6 +32,7 @@ void main() {
       expect(guard, contains('target_version IS DISTINCT FROM NEW.version'));
       expect(guard, contains('target_branch IS DISTINCT FROM NEW.branch_id'));
       expect(guard, contains('target_action IS DISTINCT FROM NEW.action'));
+      expect(guard, contains('NEW.occurred_at:=clock_timestamp()'));
       expect(
         migration,
         contains('CREATE TRIGGER fleet_event_fact_guard BEFORE INSERT ON hr.fleet_event'),
@@ -44,7 +45,7 @@ void main() {
       expect(guard, contains("'returned_on',returned_on::text"));
       expect(guard, contains("'condition_on_return',condition_on_return"));
       expect(guard, contains("ELSIF target_details IS DISTINCT FROM NEW.details THEN"));
-      expect(guard, contains("NEW.details->'changed_fields'"));
+      expect(guard, contains("ELSE '{}'::jsonb END"));
     });
   });
 }

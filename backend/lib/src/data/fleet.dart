@@ -151,8 +151,8 @@ final class Fleet {
           '''), parameters: params,
         );
         if (rows.isEmpty) throw const FleetConflict();
-        await _event(tx, actor, company, scope, 'vehicle', id, 'updated', version + 1,
-            {'changed_fields': input.keys.toList()});
+        await _event(tx, actor, company, scope, 'vehicle', id, 'updated', version + 1, {},
+            auditDetails: {'changed_fields': input.keys.toList()});
         return {'vehicle': _vehicle(rows.single)};
       },
     );
@@ -393,9 +393,9 @@ final class Fleet {
   Future<void> _actor(Session tx,String actor) async {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
   }
-  Future<void> _event(Session tx,String actor,String company,String? branch,String type,String id,String action,int version,Map<String,dynamic> details) async {
+  Future<void> _event(Session tx,String actor,String company,String? branch,String type,String id,String action,int version,Map<String,dynamic> details,{Map<String,dynamic>? auditDetails}) async {
     await tx.execute(Sql.named('INSERT INTO hr.fleet_event(company_id,branch_id,resource_type,resource_id,action,version,details,user_id) VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),@type,CAST(@id AS uuid),@action,@version,CAST(@details AS jsonb),CAST(@actor AS uuid))'),parameters:{'company':company,'branch':branch,'type':type,'id':id,'action':action,'version':version,'details':jsonEncode(details),'actor':actor});
-    await tx.execute(Sql.named('INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details) VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@action,CAST(@id AS uuid),CAST(@details AS jsonb))'),parameters:{'company':company,'actor':actor,'action':'fleet.$type.$action','id':id,'details':jsonEncode({'version':version,...details})});
+    await tx.execute(Sql.named('INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details) VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@action,CAST(@id AS uuid),CAST(@details AS jsonb))'),parameters:{'company':company,'actor':actor,'action':'fleet.$type.$action','id':id,'details':jsonEncode({'version':version,...(auditDetails ?? details)})});
   }
   String _uuid(){final random=Random.secure();final bytes=List<int>.generate(16,(_)=>random.nextInt(256));bytes[6]=(bytes[6]&0x0f)|0x40;bytes[8]=(bytes[8]&0x3f)|0x80;final hex=bytes.map((b)=>b.toRadixString(16).padLeft(2,'0')).join();return '${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}';}
   Map<String,dynamic> _vehicle(List<dynamic> r)=>{'id':r[0],'company_id':r[1],'branch_id':r[2],'vehicle_type':r[3],'make':r[4],'model':r[5],'year':r[6],'vin':r[7],'plate':r[8],'status':r[9],'odometer_km':r[10],'acquired_on':r[11],'license_expires_on':r[12],'insurance_expires_on':r[13],'version':r[14],'created_at':r[15],'updated_at':r[16]};
