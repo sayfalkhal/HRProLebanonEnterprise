@@ -18,6 +18,7 @@ import '../data/employee_leave_balance_engine.dart';
 import '../data/payroll_runs.dart';
 import '../data/employee_loans.dart';
 import '../data/employee_assets.dart';
+import '../data/fleet.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_service_history.dart';
 import '../data/employee_training.dart';
@@ -54,6 +55,7 @@ import 'employee_leave_balance_request.dart';
 import 'payroll_request.dart';
 import 'employee_loan_request.dart';
 import 'employee_asset_request.dart';
+import 'fleet_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_service_history_request.dart';
 import 'employee_training_request.dart';
@@ -161,6 +163,7 @@ class Api {
     store,
     EmployeeAssets(store.pool, fieldCipher),
   );
+  late final _fleetRequest = FleetRequest(store, Fleet(store.pool));
   late final _employeePerformanceRequest = EmployeePerformanceRequest(
     store,
     EmployeePerformance(store.pool, fieldCipher),
@@ -260,6 +263,7 @@ class Api {
               !await _employeeLeaveRequest.handle(request) &&
               !await _employeeLoanRequest.handle(request) &&
               !await _employeeAssetRequest.handle(request) &&
+              !await _fleetRequest.handle(request) &&
               !await _employeePerformanceRequest.handle(request) &&
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
