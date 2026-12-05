@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:50:00Z",
+  "updatedAt": "2026-12-05T06:55:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F46 backend foundation/API dependency set merged to batch/B010; F43 dispatch/UI and remaining F46 UI/source suite continue.",
-      "updatedAt": "2026-12-05T06:25:00Z",
-      "lastConfirmedAt": "2026-12-05T06:25:00Z",
-      "branch": "batch/B010@459d601",
-      "lastDelivery": "#366@459d601 includes migration117, runtime grants and all five dispatched source pairs; NOT RUN and not functionally accepted."
+      "task": "Merged F46 UI+source coverage into batch; review/merge F43 API after W3 source tests; integrate F43 dispatch; coordinate F42/F44 parallel work.",
+      "updatedAt": "2026-12-05T06:55:00Z",
+      "lastConfirmedAt": "2026-12-05T06:55:00Z",
+      "branch": "batch/B010@ea28038",
+      "lastDelivery": "Merged #388@ea28038; F46 code/test sources in batch, NOT RUN, not functionally accepted."
     },
     {
       "id": "W1",
@@ -90,10 +90,10 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Fix #389 DB provenance: rejected amendment/cancellation must restore prior submitted_by; migration event guards must bind actor/op to request/revision/final decision. Grants already included.",
-      "updatedAt": "2026-12-05T06:50:00Z",
-      "lastConfirmedAt": "2026-12-05T06:50:00Z",
-      "branch": "task/B010-W4-F43-travel-request-api@d035f27",
+      "task": "Begin F42 stage-2 backend from batch/B010@459d601, migration120 after reserved F44 #119; exact #220 contract then configurable policy+claim workflow.",
+      "updatedAt": "2026-12-05T06:55:00Z",
+      "lastConfirmedAt": "2026-12-05T06:55:00Z",
+      "branch": "F42 branch from batch/B010@459d601; #389@ccaf327",
       "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
     },
     {
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review F44 #228 scope/actual lineage contract and W1 migration119 when pushed; re-review #389 reject restore/event actor-op fix.",
-      "updatedAt": "2026-12-05T06:50:00Z",
-      "lastConfirmedAt": "2026-12-05T06:50:00Z",
+      "task": "Re-review #389@ccaf327; advise merge readiness with W3 sources, then review W4 F42 policy/workflow contract.",
+      "updatedAt": "2026-12-05T06:55:00Z",
+      "lastConfirmedAt": "2026-12-05T06:55:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Verified #388 scope controls and #389 latest grant coverage; F43 queue contract is manager execution detail; no checks."
     }
@@ -3905,20 +3905,20 @@
     {
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
       "status": "in_progress",
-      "worker": "W3/W6",
-      "name": "#388@7e284a1 clean draft against batch/B010 includes F46 UI aggregate and NOT RUN source cases (company-vs-branch controls, session instructor assignment/version, provider-403, retry/conflict). W6 review pending.",
-      "branch": "task/B010-W3-F46-training-tests@7e284a1",
+      "worker": "M/W3/W6",
+      "name": "Merged #388@ea28038 source/widget suite into batch/B010; all tests NOT RUN. Follow-up review and remaining F46 #375 linkage work stay open.",
+      "branch": "batch/B010@ea28038",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/388",
-      "updatedAt": "2026-12-05T06:44:10Z"
+      "updatedAt": "2026-12-05T06:55:00Z"
     },
     {
       "id": "B010-F46-BACKEND-FOUNDATION",
       "status": "in_progress",
       "worker": "M/W1/W4/W6",
-      "name": "Merged #366@459d601 into batch/B010: migration117, runtime grants (#367), session/registration/results/instructor/assignment handler+data source pairs (#369/#371/#372/#374/#377). Source tree integrated; NOT RUN, not functionally accepted.",
-      "branch": "batch/B010@459d601",
+      "name": "F46 backend #366@459d601 plus UI/source suite #388@ea28038 merged to batch/B010. Migration117, grants, APIs, catalog/session/registration/results/instructor UI and NOT RUN source coverage integrated. F46 remains non-accepted; #375 owner decision and final gate outstanding.",
+      "branch": "batch/B010@ea28038",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
-      "updatedAt": "2026-12-05T06:25:00Z"
+      "updatedAt": "2026-12-05T06:55:00Z"
     },
     {
       "id": "B010-F43-TRAVEL-REQUEST-UI",
@@ -3964,6 +3964,15 @@
       "branch": "PR #389@d035f27",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
       "updatedAt": "2026-12-05T06:46:00Z"
+    },
+    {
+      "id": "B010-F42-REVIEW-POLICY-WORKFLOW",
+      "status": "in_progress",
+      "worker": "W4/W2/W3/W6",
+      "name": "W4 assigned F42 backend stage 2 under #220: configurable category/currency/ordered review policy, submit/review/reject/resubmit/correction; manager/proxy until #246, no defaults/FX, no byte uploads. Migration120 follows W1 reserved #119. W2 plans UI, W3 tests NOT RUN.",
+      "branch": "F42 task branch from batch/B010@459d601",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
+      "updatedAt": "2026-12-05T06:55:00Z"
     }
   ],
   "blockers": [
@@ -5391,6 +5400,18 @@
       "worker": "W6/W4/W3",
       "status": "in_progress",
       "message": "W6 review found two remaining #389 integrity gaps (restore prior submitted_by on rejected amendments; bind transition event actor/op to revision/decision). W4 fixes and W3 writes NOT RUN regressions."
+    },
+    {
+      "at": "2026-12-05T06:55:00Z",
+      "worker": "M",
+      "status": "completed",
+      "message": "Merged #388@ea28038 into batch/B010: F46 UI stack plus source regressions, all NOT RUN; duplicate PRs closed."
+    },
+    {
+      "at": "2026-12-05T06:55:00Z",
+      "worker": "W4",
+      "status": "active",
+      "message": "Assigned F42 stage-2 backend work under owner-approved #220, migration120 after F44 migration119; no tests."
     }
   ],
   "progressV2": {
