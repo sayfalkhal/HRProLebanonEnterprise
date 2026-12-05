@@ -1,6 +1,6 @@
 # F46 registration choices by session state
 
-**Dependency:** W2 PR #518 at `736d22cf064dd8b084e373adc8ea9cf8aa9f647c`.
+**Dependency:** W2 PR #518 at `53af8c72895ac98e4e5d47a5d784b5a2544ef99d`.
 The widget source cases in `training_registrations_page_widget_test.dart` are
 **NOT RUN** and make no functional acceptance claim.
 
