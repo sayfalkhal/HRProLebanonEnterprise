@@ -76,6 +76,7 @@ class _EmployeeTravelRequestDetailPageState
   String? _selectedClaimId;
   bool _linkingClaim = false;
   final Map<String, String> _pendingLinkOperations = {};
+  int _loadGeneration = 0;
 
   TravelRequestClient get _client => TravelRequestClient(ref.read(hostProvider));
 
@@ -86,8 +87,10 @@ class _EmployeeTravelRequestDetailPageState
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final token = ref.read(sessionProvider);
     if (token == null) {
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = null;
         _expenseClaimLinks = null;
@@ -116,14 +119,14 @@ class _EmployeeTravelRequestDetailPageState
         widget.company.id,
         widget.requestId,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = detail;
         _loading = false;
       });
-      await _loadExpenseClaims(token, detail);
+      await _loadExpenseClaims(token, detail, generation);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = null;
         _expenseClaimLinks = null;
@@ -138,7 +141,9 @@ class _EmployeeTravelRequestDetailPageState
   Future<void> _loadExpenseClaims(
     String token,
     TravelRequestDetailResult detail,
+    int generation,
   ) async {
+    if (!mounted || generation != _loadGeneration) return;
     if (mounted) setState(() => _loadingExpenseClaims = true);
     try {
       final links = await _client.expenseClaimLinks(
@@ -146,6 +151,7 @@ class _EmployeeTravelRequestDetailPageState
         widget.company.id,
         widget.requestId,
       );
+      if (!mounted || generation != _loadGeneration) return;
       EmployeeExpenseClaimsDirectory? claims;
       if (links.canLink && detail.request.employeeId == widget.employee.id) {
         claims = await ref
@@ -156,7 +162,7 @@ class _EmployeeTravelRequestDetailPageState
               widget.employee,
             );
       }
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _expenseClaimLinks = links;
         _expenseClaims = claims;
@@ -164,7 +170,7 @@ class _EmployeeTravelRequestDetailPageState
         _loadingExpenseClaims = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _expenseClaimLinks = null;
         _expenseClaims = null;
