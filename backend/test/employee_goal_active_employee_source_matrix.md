@@ -8,7 +8,7 @@
 | Suspended/terminated target rejection | The employee-scope helper and additive direct goal-target guard admit only the active status; suspended and terminated are excluded. | NOT RUN |
 | Revision owner rejection | API create preflight uses the active employee helper; revision inserts from API and direct SQL pass through an additive owner guard that requires the exact active same-company employee. | NOT RUN |
 | Participant rejection | API create preflight uses the active employee helper; participant inserts from API and direct SQL pass through an additive participant guard that requires the exact active same-company employee. | NOT RUN |
-| Lock order | Owner and participant guards lock the goal row before locking the employee row, with `FOR UPDATE` then `FOR SHARE`. | NOT RUN |
+| Lock order and employee-state serialization | Target guard locks the exact employee row `FOR SHARE`; owner and participant guards lock the goal row first with `FOR UPDATE`, then the exact employee row `FOR SHARE`. These employee row locks serialize the inserts with status-changing updates. | NOT RUN |
 | Existing behavior | Existing migration119 authorization, target/owner consistency, RLS, and append-only guards remain present. | NOT RUN |
 
 No test, check, build, analysis, formatting, setup, or runtime commands were run.
