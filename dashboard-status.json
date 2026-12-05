@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:29:10Z",
+  "updatedAt": "2026-12-05T21:31:18Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged T07 restore temp ACL/cleanup #537 and exact source coverage #541. Manager advanced owner-approved #290 reauthentication: draft #547@cb77595 now gates backup and restore before sensitive work, with source-only coverage. Independent W6 security review and all runtime remain pending; W1-W6 sessions are blocked by credit exhaustion.",
+  "currentSubphase": "Draft #547 advanced to exact head 6e50f4a after manual source review corrected Administrators SID serialization to the supported buffer API. Both operation gates and source matrix are present. Awaiting independent W6 security review; no Windows/Add-Type/tests executed. W1-W6 remain session-blocked by credit exhaustion.",
   "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. #543–#546 F45/F28/F43 slices are integrated. T07 restore temp ACL/cleanup #537 and refreshed NOT RUN source #541 are merged. Manager/W4 #290 fresh same-SID interactive reauthentication is in draft #547@cb77595 and gates both backup and restore; exact-head independent security review and Windows validation remain pending. No tests/checks/runtime; TestGate locked.",
-  "next": "Obtain exact-head W6 security review for #547 when worker resources return; address source findings without running tests or Windows runtime. Continue independent B010 work; preserve 66 requirements and do not claim backup/restore acceptance.",
+  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. T07 #537/#541 and F28/F43/F45 slices integrated. Draft #547@6e50f4a gates backup and restore with same-SID interactive reauthentication and has source-only coverage; W6 exact-head security review pending. No Windows/runtime/tests/checks; TestGate locked.",
+  "next": "W6 must review exact #547 head 6e50f4a when resources return. Address review feedback. Keep draft unmerged until source/security review; final Windows acceptance remains behind owner testing gate. Continue other independent B010 work.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged #537/#541, authored #547 same-SID backup/restore gates and source matrix; independent review pending; tests NOT RUN.",
-      "updatedAt": "2026-12-05T21:29:10Z",
-      "lastConfirmedAt": "2026-12-05T21:29:10Z",
-      "branch": "task/B010-W4-T07-reauth@cb77595; dashboard gh-pages",
-      "lastDelivery": "Integrated #537 and #541; advanced #290 reauth in draft #547; no runtime/tests.",
+      "task": "Advanced #547 to 6e50f4a; manually corrected SID buffer serialization; source/security review pending; tests NOT RUN.",
+      "updatedAt": "2026-12-05T21:31:18Z",
+      "lastConfirmedAt": "2026-12-05T21:31:18Z",
+      "branch": "task/B010-W4-T07-reauth@6e50f4a; dashboard gh-pages",
+      "lastDelivery": "Added both source gates and test matrix; fixed SecurityIdentifier buffer serialization after manual review; no runtime/tests.",
       "backupTask": "Continue independent B010 implementation and keep review/test gates accurate."
     },
     {
@@ -4947,7 +4947,7 @@
       "name": "Gate backup and restore with fresh same-SID interactive Administrator reauthentication under #290",
       "worker": "M/W4",
       "status": "in_progress",
-      "branch": "PR #547@cb77595; base B010@11d9ce4; draft, W6 exact-head security review pending",
+      "branch": "PR #547@6e50f4a; base B010@11d9ce4; draft; independent exact-head W6 review pending; source tests NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/547",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F28/F43/other B010 source work; do not perform key operations"
@@ -7086,12 +7086,18 @@
       "worker": "M/W3/W4",
       "status": "active",
       "message": "B010@11d9ce4. Preserved W3 local edits by updating #541 to exact #537 head b617671; merged #537 temp ACL/attempt-owned cleanup and #541 source coverage (NOT RUN). Recovered W4 uncommitted #290 helper, committed it, added fresh same-SID call gates to backup/restore and native buffer zeroization improvements; draft #547@cb77595 with source matrix is pending independent W6 security review. No Windows/runtime/tests/checks; 66/66, 19.9%, 11 code-ready, 0 accepted; test gate locked. W1-W6 sessions remain blocked due workspace credits."
+    },
+    {
+      "at": "2026-12-05T21:31:18Z",
+      "worker": "M",
+      "status": "active",
+      "message": "Advanced #547 to 6e50f4a with a manual source correction: construct the Administrators SID byte array using BinaryLength/GetBinaryForm(buffer,0). Source matrix asserts same-SID/elevation, fail-closed, buffer clearing, and backup/restore call order. Draft remains pending W6 independent exact-head review. No tests, Add-Type, Windows or key operations. B010 unchanged at 11d9ce4; metrics unchanged."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:29:10Z",
+    "asOf": "2026-12-05T21:31:18Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
