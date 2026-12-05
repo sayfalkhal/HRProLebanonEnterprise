@@ -202,13 +202,16 @@ function Assert-BackupTargetsSeparate {
 function Write-EncryptedHostBackup {
   param([Parameter(Mandatory)][string]$PlainZip,[Parameter(Mandatory)][string]$EncryptedFile,
     [Parameter(Mandatory)][object]$Context)
-  $key = New-Object byte[] 32
-  $iv = New-Object byte[] 16
-  $macKey = New-Object byte[] 0
+  $key = $null
+  $iv = $null
+  $macKey = $null
   $entropy = $null
   $wrapped = $null
   $aes = $null
   try {
+    $key = New-Object byte[] 32
+    $iv = New-Object byte[] 16
+    $macKey = New-Object byte[] 0
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($key); $rng.GetBytes($iv) } finally { $rng.Dispose() }
     $entropy = Get-HostBackupEntropy $Context.MachineId
@@ -261,11 +264,11 @@ function Write-EncryptedHostBackup {
   } finally {
     try { if ($null -ne $aes) { $aes.Dispose() } }
     finally {
-      [Array]::Clear($key,0,$key.Length)
-      [Array]::Clear($iv,0,$iv.Length)
+      if ($null -ne $key) { [Array]::Clear($key,0,$key.Length) }
+      if ($null -ne $iv) { [Array]::Clear($iv,0,$iv.Length) }
       if ($null -ne $entropy) { [Array]::Clear($entropy,0,$entropy.Length) }
       if ($null -ne $wrapped) { [Array]::Clear($wrapped,0,$wrapped.Length) }
-      [Array]::Clear($macKey,0,$macKey.Length)
+      if ($null -ne $macKey) { [Array]::Clear($macKey,0,$macKey.Length) }
     }
   }
 }
