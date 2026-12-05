@@ -32625,6 +32625,62 @@ void main() {
               ['1.000000', '2.000000'],
             );
 
+            final sameDatePositiveOne = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '3', 'x-operation-id': operation(10)},
+              body: {
+                'leave_type': 'annual',
+                'amount': '0.25',
+                'unit': 'days',
+                'effective_on': '2057-03-02',
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-candidate-tie-a-$suffix',
+                },
+                'reason': 'Synthetic same-date candidate ordering fixture A',
+              },
+            );
+            expect(sameDatePositiveOne.status, 201,
+                reason: '${sameDatePositiveOne.body}');
+            final sameDatePositiveTwo = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '4', 'x-operation-id': operation(11)},
+              body: {
+                'leave_type': 'annual',
+                'amount': '0.75',
+                'unit': 'days',
+                'effective_on': '2057-03-02',
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-candidate-tie-b-$suffix',
+                },
+                'reason': 'Synthetic same-date candidate ordering fixture B',
+              },
+            );
+            expect(sameDatePositiveTwo.status, 201,
+                reason: '${sameDatePositiveTwo.body}');
+            final sameDateCandidates = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-03-02',
+              token: scopedToken,
+            );
+            expect(sameDateCandidates.status, 200,
+                reason: '${sameDateCandidates.body}');
+            expect(sameDateCandidates.body['ledger_version'], 5);
+            final sameDateRows = (sameDateCandidates.body['candidates'] as List)
+                .where((row) => row['effective_on'] == '2057-03-02')
+                .toList();
+            final expectedSameDateLotIds = [
+              sameDatePositiveOne.body['entry']['id'] as String,
+              sameDatePositiveTwo.body['entry']['id'] as String,
+            ]..sort();
+            expect(sameDateRows.map((row) => row['lot_id']).toList(),
+                expectedSameDateLotIds);
+
             final invalidQuery = await call(
               'GET',
               '$candidatesPath?leave_type=annual',
