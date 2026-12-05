@@ -558,6 +558,40 @@ typedef EmployeeExpenseClaimsDirectory = ({
   bool canReview,
 });
 
+final class ExpenseClaimCategoryChoice {
+  const ExpenseClaimCategoryChoice({
+    required this.id,
+    required this.code,
+    required this.labelAr,
+    required this.labelEn,
+    required this.labelFr,
+  });
+
+  final String id;
+  final String code;
+  final String labelAr;
+  final String labelEn;
+  final String labelFr;
+
+  String label(String locale) => switch (locale) {
+    'ar' => labelAr,
+    'fr' => labelFr,
+    _ => labelEn,
+  };
+}
+
+typedef ExpenseClaimCategoryChoices = ({
+  List<ExpenseClaimCategoryChoice> choices,
+  bool canReadChoices,
+  bool canConfigure,
+});
+
+typedef ExpenseClaimCurrencyChoices = ({
+  List<String> choices,
+  bool canReadChoices,
+  bool canConfigure,
+});
+
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
   final row = Map<String, dynamic>.from(source);
   const fields = [
@@ -3531,6 +3565,127 @@ class HostClient {
       canSubmit: capabilities['can_submit'] == true,
       canReview: capabilities['can_review'] == true,
     );
+  }
+
+  Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['categories'];
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    if (raw is! List) throw const FormatException('Invalid expense categories');
+    final choices = <ExpenseClaimCategoryChoice>[];
+    for (final value in raw) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      if (row.containsKey('active') && row['active'] is! bool) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (row['active'] == false) continue;
+      choices.add(_expenseClaimCategoryChoice(row));
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  Future<ExpenseClaimCurrencyChoices> expenseClaimDraftCurrencies(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-currencies',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['currencies'];
+    if (raw is! List) throw const FormatException('Invalid expense currencies');
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    final choices = <String>[];
+    for (final value in raw) {
+      if (value is String) {
+        choices.add(_expenseClaimCurrencyCode(value));
+        continue;
+      }
+      if (value is Map) {
+        final row = Map<String, dynamic>.from(value);
+        if (row.containsKey('active') && row['active'] is! bool) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        if (row['active'] == false) continue;
+        final currency = row['currency'];
+        if (currency is! String) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        choices.add(_expenseClaimCurrencyCode(currency));
+        continue;
+      }
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  (bool, bool) _expenseClaimChoiceCapabilities(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    final capabilities = Map<String, dynamic>.from(value);
+    if (capabilities['can_read_choices'] is! bool ||
+        capabilities['can_configure'] is! bool) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    return (
+      capabilities['can_read_choices'] as bool,
+      capabilities['can_configure'] as bool,
+    );
+  }
+
+  ExpenseClaimCategoryChoice _expenseClaimCategoryChoice(
+    Map<String, dynamic> row,
+  ) {
+    final id = row['id'];
+    final code = row['code'];
+    final labelAr = row['label_ar'];
+    final labelEn = row['label_en'];
+    final labelFr = row['label_fr'];
+    if (id is! String ||
+        code is! String ||
+        labelAr is! String ||
+        labelEn is! String ||
+        labelFr is! String) {
+      throw const FormatException('Invalid expense category choice');
+    }
+    return ExpenseClaimCategoryChoice(
+      id: id,
+      code: code,
+      labelAr: labelAr,
+      labelEn: labelEn,
+      labelFr: labelFr,
+    );
+  }
+
+  String _expenseClaimCurrencyCode(String value) {
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(value)) {
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return value;
   }
 
   Future<Map<String, dynamic>> employeeExpenseClaimDetail(
