@@ -40484,26 +40484,33 @@ void main() {
           );
           expect(category.status, 201, reason: '${category.body}');
           final categoryId = category.body['category']['id'] as String;
+          final currencyBody = <String, Object?>{
+            'branch_id': branch,
+            'currency': 'USD',
+            'active': true,
+          };
           final currency = await call(
             'POST',
             '/v1/companies/$company/expense-claim-currencies?branch_id=$branch',
             token: managerToken,
             headers: {'x-operation-id': operation(51)},
-            body: {'branch_id': branch, 'currency': 'USD', 'active': true},
+            body: currencyBody,
           );
           expect(currency.status, 201, reason: '${currency.body}');
+          final policyBody = <String, Object?>{
+            'branch_id': branch,
+            'reviewer_user_ids': [assignedReviewer.actor],
+            'active': true,
+          };
           final policy = await call(
             'POST',
             '/v1/companies/$company/expense-claim-review-policy?branch_id=$branch',
             token: managerToken,
             headers: {'x-operation-id': operation(52)},
-            body: {
-              'branch_id': branch,
-              'reviewer_user_ids': [assignedReviewer.actor],
-              'active': true,
-            },
+            body: policyBody,
           );
           expect(policy.status, 201, reason: '${policy.body}');
+          final policyId = policy.body['policy']['id'] as String;
 
           Future<String> loginActor(String actorName) async {
             final response = await call(
@@ -40542,6 +40549,97 @@ void main() {
             }
             return false;
           }
+          Future<void> expectDraftSubmitUnchanged(
+            String claimId,
+            int submitOperation,
+          ) async {
+            final state = await owner.execute(Sql.named('''
+              SELECT c.status,c.version,
+                (SELECT count(*)::int FROM hr.expense_claim_review_cycle cy
+                  WHERE cy.company_id=c.company_id AND cy.claim_id=c.id),
+                (SELECT count(*)::int FROM hr.expense_claim_review_step st
+                  WHERE st.company_id=c.company_id AND st.claim_id=c.id),
+                (SELECT count(*)::int FROM hr.audit_event a
+                  WHERE a.company_id=c.company_id AND a.resource_id=c.id
+                    AND a.action='expense.claim_submitted'),
+                (SELECT count(*)::int FROM hr.operation_receipt r
+                  WHERE r.company_id=c.company_id AND r.user_id=CAST(@actor AS uuid)
+                    AND r.operation_id=CAST(@operation AS uuid))
+              FROM hr.expense_claim c
+              WHERE c.company_id=CAST(@company AS uuid) AND c.id=CAST(@claim AS uuid)
+            '''), parameters: {
+              'company': company,
+              'actor': submitOnly.actor,
+              'operation': operation(submitOperation),
+              'claim': claimId,
+            });
+            expect(state.single.toList(), ['draft', 1, 0, 0, 0, 0]);
+          }
+
+          Future<void> raceConfigurationDeactivation({
+            required String rowLockQuery,
+            required Map<String, Object?> rowLockParameters,
+            required String updatePath,
+            required int currentVersion,
+            required String updateOperation,
+            required String updateWaitPattern,
+            required Map<String, Object?> updateBody,
+            required int submitOperation,
+            required String claimId,
+          }) async {
+            final lockReady = Completer<void>();
+            final releaseLock = Completer<void>();
+            final lockHolder = owner.runTx((tx) async {
+              await tx.execute(
+                Sql.named(rowLockQuery),
+                parameters: rowLockParameters,
+              );
+              lockReady.complete();
+              await releaseLock.future;
+            });
+            await lockReady.future;
+            Future<dynamic>? updateFuture;
+            Future<dynamic>? submitFuture;
+            var updateWaiting = false;
+            var submitWaiting = false;
+            try {
+              updateFuture = call(
+                'PATCH',
+                updatePath,
+                token: managerToken,
+                headers: {
+                  'If-Match': '$currentVersion',
+                  'x-operation-id': updateOperation,
+                },
+                body: updateBody,
+              );
+              updateWaiting = await waitForLock(updateWaitPattern);
+              submitFuture = call(
+                'POST',
+                '$claimsPath/$claimId/submit',
+                token: submitOnlyToken,
+                headers: {
+                  'If-Match': '1',
+                  'x-operation-id': operation(submitOperation),
+                },
+                body: const <String, Object?>{},
+              );
+              submitWaiting = await waitForLock(
+                '%SELECT hr.open_expense_claim_review_cycle%',
+              );
+            } finally {
+              if (!releaseLock.isCompleted) releaseLock.complete();
+              await lockHolder;
+            }
+            final replies = await Future.wait([updateFuture!, submitFuture!]);
+            expect(updateWaiting, isTrue);
+            expect(submitWaiting, isTrue);
+            expect(replies[0].status, 200, reason: '${replies[0].body}');
+            expect(replies[1].status, 409);
+            expect(replies[1].body, {'error': 'expense_claim_conflict'});
+            await expectDraftSubmitUnchanged(claimId, submitOperation);
+          }
+
           Future<String> createDraft(
             String token,
             int op,
@@ -40644,85 +40742,97 @@ void main() {
               reason: '${completedReviewerDetail.body}');
           expect(completedReviewerDetail.body['capabilities']['can_review'], isFalse);
 
-          final lockReady = Completer<void>();
-          final releaseLock = Completer<void>();
-          final lockHolder = owner.runTx((tx) async {
-            await tx.execute(Sql.named('''
+          final categoryBody = <String, Object?>{
+            'branch_id': branch,
+            'code': categoryCode,
+            'label_ar': 'فئة مراجعة مطالبة اصطناعية',
+            'label_en': 'Synthetic review claim category',
+            'label_fr': 'Catégorie synthétique de demande à examiner',
+            'active': true,
+          };
+          await raceConfigurationDeactivation(
+            rowLockQuery: '''
               SELECT id FROM hr.expense_claim_category
               WHERE company_id=CAST(@company AS uuid) AND id=CAST(@category AS uuid)
               FOR UPDATE
-            '''), parameters: {'company': company, 'category': categoryId});
-            lockReady.complete();
-            await releaseLock.future;
-          });
-          await lockReady.future;
-          Future<dynamic>? deactivationFuture;
-          Future<dynamic>? racedSubmitFuture;
-          var deactivationWaiting = false;
-          var submissionWaiting = false;
-          try {
-            deactivationFuture = call(
-              'PATCH',
-              '/v1/companies/$company/expense-claim-categories/$categoryId',
-              token: managerToken,
-              headers: {'If-Match': '1', 'x-operation-id': operation(8)},
-              body: {
-                'branch_id': branch,
-                'code': categoryCode,
-                'label_ar': 'فئة مراجعة مطالبة اصطناعية',
-                'label_en': 'Synthetic review claim category',
-                'label_fr': 'Catégorie synthétique de demande à examiner',
-                'active': false,
-              },
-            );
-            deactivationWaiting = await waitForLock(
-              '%UPDATE hr.expense_claim_category SET%',
-            );
-            racedSubmitFuture = call(
-              'POST',
-              '$claimsPath/$raceDraft/submit',
-              token: submitOnlyToken,
-              headers: {'If-Match': '1', 'x-operation-id': operation(9)},
-              body: const <String, Object?>{},
-            );
-            submissionWaiting = await waitForLock(
-              '%SELECT hr.open_expense_claim_review_cycle%',
-            );
-          } finally {
-            if (!releaseLock.isCompleted) releaseLock.complete();
-            await lockHolder;
-          }
-          final raceResponses = await Future.wait([
-            deactivationFuture!,
-            racedSubmitFuture!,
-          ]);
-          expect(deactivationWaiting, isTrue);
-          expect(submissionWaiting, isTrue);
-          expect(raceResponses[0].status, 200,
-              reason: '${raceResponses[0].body}');
-          expect(raceResponses[1].status, 409);
-          expect(raceResponses[1].body, {'error': 'expense_claim_conflict'});
-          final racedSubmissionState = await owner.execute(Sql.named('''
-            SELECT c.status,c.version,
-              (SELECT count(*)::int FROM hr.expense_claim_review_cycle cy
-                WHERE cy.company_id=c.company_id AND cy.claim_id=c.id),
-              (SELECT count(*)::int FROM hr.expense_claim_review_step st
-                WHERE st.company_id=c.company_id AND st.claim_id=c.id),
-              (SELECT count(*)::int FROM hr.audit_event a
-                WHERE a.company_id=c.company_id AND a.resource_id=c.id
-                  AND a.action='expense.claim_submitted'),
-              (SELECT count(*)::int FROM hr.operation_receipt r
-                WHERE r.company_id=c.company_id AND r.user_id=CAST(@actor AS uuid)
-                  AND r.operation_id=CAST(@operation AS uuid))
-            FROM hr.expense_claim c
-            WHERE c.company_id=CAST(@company AS uuid) AND c.id=CAST(@claim AS uuid)
-          '''), parameters: {
-            'company': company, 'actor': submitOnly.actor,
-            'operation': operation(9), 'claim': raceDraft,
-          });
-          expect(racedSubmissionState.single.toList(), [
-            'draft', 1, 0, 0, 0, 0,
-          ]);
+            ''',
+            rowLockParameters: {'company': company, 'category': categoryId},
+            updatePath:
+                '/v1/companies/$company/expense-claim-categories/$categoryId',
+            currentVersion: 1,
+            updateOperation: operation(8),
+            updateWaitPattern: '%UPDATE hr.expense_claim_category SET%',
+            updateBody: {...categoryBody, 'active': false},
+            submitOperation: 9,
+            claimId: raceDraft,
+          );
+          final categoryReactivated = await call(
+            'PATCH',
+            '/v1/companies/$company/expense-claim-categories/$categoryId',
+            token: managerToken,
+            headers: {'If-Match': '2', 'x-operation-id': operation(60)},
+            body: categoryBody,
+          );
+          expect(categoryReactivated.status, 200,
+              reason: '${categoryReactivated.body}');
+          expect(categoryReactivated.body['category']['active'], isTrue);
+          expect(categoryReactivated.body['category']['version'], 3);
+
+          await raceConfigurationDeactivation(
+            rowLockQuery: '''
+              SELECT id FROM hr.expense_claim_review_policy
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@policy AS uuid)
+              FOR UPDATE
+            ''',
+            rowLockParameters: {'company': company, 'policy': policyId},
+            updatePath:
+                '/v1/companies/$company/expense-claim-review-policy/$policyId',
+            currentVersion: 1,
+            updateOperation: operation(61),
+            updateWaitPattern: '%UPDATE hr.expense_claim_review_policy SET%',
+            updateBody: {...policyBody, 'active': false},
+            submitOperation: 62,
+            claimId: raceDraft,
+          );
+          final policyReactivated = await call(
+            'PATCH',
+            '/v1/companies/$company/expense-claim-review-policy/$policyId',
+            token: managerToken,
+            headers: {'If-Match': '2', 'x-operation-id': operation(63)},
+            body: policyBody,
+          );
+          expect(policyReactivated.status, 200,
+              reason: '${policyReactivated.body}');
+          expect(policyReactivated.body['policy']['active'], isTrue);
+          expect(policyReactivated.body['policy']['version'], 3);
+
+          await raceConfigurationDeactivation(
+            rowLockQuery: '''
+              SELECT id FROM hr.expense_claim_currency
+              WHERE company_id=CAST(@company AS uuid)
+                AND branch_id=CAST(@branch AS uuid) AND currency='USD'
+              FOR UPDATE
+            ''',
+            rowLockParameters: {'company': company, 'branch': branch},
+            updatePath: '/v1/companies/$company/expense-claim-currencies/USD',
+            currentVersion: 1,
+            updateOperation: operation(64),
+            updateWaitPattern: '%UPDATE hr.expense_claim_currency SET%',
+            updateBody: {...currencyBody, 'active': false},
+            submitOperation: 65,
+            claimId: raceDraft,
+          );
+          final currencyReactivated = await call(
+            'PATCH',
+            '/v1/companies/$company/expense-claim-currencies/USD',
+            token: managerToken,
+            headers: {'If-Match': '2', 'x-operation-id': operation(66)},
+            body: currencyBody,
+          );
+          expect(currencyReactivated.status, 200,
+              reason: '${currencyReactivated.body}');
+          expect(currencyReactivated.body['currency']['active'], isTrue);
+          expect(currencyReactivated.body['currency']['version'], 3);
           final collection = await call(
             'GET',
             claimsPath,
