@@ -522,6 +522,16 @@ final class ExpenseClaimWorkflow {
         CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
           ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
       FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read') e
+      UNION ALL
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review') e
       LIMIT 1
     '''),parameters:{'company':company,'employee':employee});
     if(rows.isEmpty) throw const OperationDenied();
