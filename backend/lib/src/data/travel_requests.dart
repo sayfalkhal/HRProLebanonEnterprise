@@ -903,7 +903,8 @@ final class TravelRequests {
           departure_on=prior.departure_on,return_on=prior.return_on,
           project_id=prior.project_id,cost_center_id=prior.cost_center_id,
           estimated_amount=prior.estimated_amount,
-          estimated_currency=prior.estimated_currency,status='approved',
+          estimated_currency=prior.estimated_currency,
+          submitted_by=prior.submitted_by,status='approved',
           version=version+1,last_changed_by=CAST(@actor AS uuid),updated_at=now()
         FROM hr.travel_request_revision prior
         WHERE r.company_id=CAST(@company AS uuid) AND r.id=CAST(@id AS uuid)

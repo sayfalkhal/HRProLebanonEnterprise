@@ -383,9 +383,23 @@ BEGIN
       RAISE EXCEPTION 'travel request version/identity mismatch' USING ERRCODE='P0409';
     END IF;
     IF NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
-        AND (NEW.current_revision<>OLD.current_revision+1
-          OR NEW.current_revision_kind NOT IN ('submission','amendment','cancellation')
-          OR NEW.submitted_by IS DISTINCT FROM hr.actor_id()) THEN
+        AND NOT (
+          (NEW.current_revision=OLD.current_revision+1
+            AND NEW.current_revision_kind IN ('submission','amendment','cancellation')
+            AND NEW.submitted_by IS NOT DISTINCT FROM hr.actor_id())
+          OR (NEW.current_revision=OLD.current_revision
+            AND OLD.status='pending_approval' AND NEW.status='approved'
+            AND OLD.current_revision_kind IN ('amendment','cancellation')
+            AND EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+              WHERE d.company_id=OLD.company_id AND d.request_id=OLD.id
+                AND d.employee_id=OLD.employee_id AND d.revision=OLD.current_revision
+                AND d.actor_id=hr.actor_id() AND d.decision='rejected'
+                AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid)
+            AND EXISTS (SELECT 1 FROM hr.travel_request_revision prior
+              WHERE prior.company_id=OLD.company_id AND prior.request_id=OLD.id
+                AND prior.employee_id=OLD.employee_id
+                AND prior.revision=OLD.current_revision-1
+                AND prior.submitted_by IS NOT DISTINCT FROM NEW.submitted_by))) THEN
       RAISE EXCEPTION 'travel submitter must be the actor creating an approval revision' USING ERRCODE='P0409';
     END IF;
     IF NOT hr.travel_scope_access(NEW.company_id,NEW.branch_id,'travel.manage') THEN
@@ -424,7 +438,8 @@ BEGIN
             AND prior.project_id IS NOT DISTINCT FROM NEW.project_id
             AND prior.cost_center_id IS NOT DISTINCT FROM NEW.cost_center_id
             AND prior.estimated_amount IS NOT DISTINCT FROM NEW.estimated_amount
-            AND prior.estimated_currency IS NOT DISTINCT FROM NEW.estimated_currency)
+            AND prior.estimated_currency IS NOT DISTINCT FROM NEW.estimated_currency
+            AND prior.submitted_by IS NOT DISTINCT FROM NEW.submitted_by)
           INTO amendment_restore_ok;
       END IF;
       IF NOT hr.travel_scope_access(NEW.company_id,NEW.branch_id,'travel.review')
@@ -667,8 +682,19 @@ BEGIN
     RAISE EXCEPTION 'travel event actor/version mismatch' USING ERRCODE='P0409';
   END IF;
   IF (NEW.event='request_created' AND (request_version<>1 OR request_status<>'draft'
-      OR creator<>NEW.actor_id))
-    OR (NEW.event='request_updated' AND request_status<>'draft')
+      OR creator<>NEW.actor_id OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_request_revision rev
+        WHERE rev.company_id=NEW.company_id AND rev.request_id=NEW.request_id
+          AND rev.employee_id=NEW.employee_id AND rev.revision=1
+          AND rev.revision_kind='draft' AND rev.created_by=NEW.actor_id
+          AND rev.operation_id=NEW.operation_id)))
+    OR (NEW.event='request_updated' AND (request_status<>'draft'
+      OR changed_by IS DISTINCT FROM NEW.actor_id OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_request_revision rev
+        WHERE rev.company_id=NEW.company_id AND rev.request_id=NEW.request_id
+          AND rev.employee_id=NEW.employee_id AND rev.revision=request_revision
+          AND rev.revision_kind='draft' AND rev.created_by=NEW.actor_id
+          AND rev.operation_id=NEW.operation_id)))
     OR (NEW.event='request_submitted' AND (request_status<>'pending_approval'
       OR revision_kind<>'submission' OR submitter<>NEW.actor_id OR NOT EXISTS (
         SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
@@ -685,7 +711,21 @@ BEGIN
           AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
           AND d.decision='approved')))
     OR (NEW.event='request_approved' AND (request_status<>'approved'
-      OR revision_kind<>'submission' OR EXISTS (
+      OR changed_by IS DISTINCT FROM NEW.actor_id
+      OR revision_kind<>'submission' OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s
+        JOIN hr.travel_approval_decision d ON d.company_id=s.company_id
+          AND d.request_id=s.request_id AND d.revision=s.revision
+          AND d.step_number=s.step_number
+        WHERE s.company_id=NEW.company_id AND s.request_id=NEW.request_id
+          AND s.revision=request_revision
+          AND s.step_number=(SELECT max(last_step.step_number)
+            FROM hr.travel_approval_step last_step
+            WHERE last_step.company_id=NEW.company_id
+              AND last_step.request_id=NEW.request_id
+              AND last_step.revision=request_revision)
+          AND d.decision='approved' AND d.actor_id=NEW.actor_id
+          AND d.operation_id=NEW.operation_id) OR EXISTS (
         SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
           AND s.request_id=NEW.request_id AND s.revision=request_revision
           AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
@@ -693,7 +733,21 @@ BEGIN
               AND d.revision=s.revision AND d.step_number=s.step_number
               AND d.decision='approved'))))
     OR (NEW.event='amendment_approved' AND (request_status<>'approved'
-      OR revision_kind<>'amendment' OR EXISTS (
+      OR changed_by IS DISTINCT FROM NEW.actor_id
+      OR revision_kind<>'amendment' OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s
+        JOIN hr.travel_approval_decision d ON d.company_id=s.company_id
+          AND d.request_id=s.request_id AND d.revision=s.revision
+          AND d.step_number=s.step_number
+        WHERE s.company_id=NEW.company_id AND s.request_id=NEW.request_id
+          AND s.revision=request_revision
+          AND s.step_number=(SELECT max(last_step.step_number)
+            FROM hr.travel_approval_step last_step
+            WHERE last_step.company_id=NEW.company_id
+              AND last_step.request_id=NEW.request_id
+              AND last_step.revision=request_revision)
+          AND d.decision='approved' AND d.actor_id=NEW.actor_id
+          AND d.operation_id=NEW.operation_id) OR EXISTS (
         SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
           AND s.request_id=NEW.request_id AND s.revision=request_revision
           AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
@@ -701,15 +755,19 @@ BEGIN
               AND d.revision=s.revision AND d.step_number=s.step_number
               AND d.decision='approved'))))
     OR (NEW.event='request_rejected' AND (request_status<>'rejected'
+      OR changed_by IS DISTINCT FROM NEW.actor_id
       OR revision_kind<>'submission' OR NOT EXISTS (
-        SELECT 1 FROM hr.travel_approval_decision d WHERE d.company_id=NEW.company_id
-          AND d.request_id=NEW.request_id AND d.revision=request_revision
+        SELECT 1 FROM hr.travel_approval_decision d
+        WHERE d.company_id=NEW.company_id AND d.request_id=NEW.request_id
+          AND d.revision=request_revision
           AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
           AND d.decision='rejected')))
     OR (NEW.event='amendment_rejected' AND (request_status<>'approved'
+      OR changed_by IS DISTINCT FROM NEW.actor_id
       OR revision_kind NOT IN ('amendment','cancellation') OR NOT EXISTS (
-        SELECT 1 FROM hr.travel_approval_decision d WHERE d.company_id=NEW.company_id
-          AND d.request_id=NEW.request_id AND d.revision=request_revision
+        SELECT 1 FROM hr.travel_approval_decision d
+        WHERE d.company_id=NEW.company_id AND d.request_id=NEW.request_id
+          AND d.revision=request_revision
           AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
           AND d.decision='rejected')))
     OR (NEW.event='request_cancelled' AND (request_status<>'cancelled'
