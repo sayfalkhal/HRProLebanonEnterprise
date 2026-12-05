@@ -152,8 +152,9 @@ void main() {
               'ALTER TABLE hr.employee_service_history_event DISABLE TRIGGER employee_service_history_event_immutable',
             );
             // Append-only triggers are disabled only while deleting the
-            // synthetic contract-eligibility, balance, service-history, and
-            // claim fixtures. Transaction rollback restores them if cleanup fails.
+            // synthetic contract-eligibility, balance, service-history,
+            // claim, and travel fixtures. Transaction rollback restores them
+            // if cleanup fails.
             await tx.execute('SAVEPOINT f28_ledger_test_cleanup');
             await tx.execute('SET CONSTRAINTS ALL DEFERRED');
             for (final statement in [
@@ -166,6 +167,13 @@ void main() {
               'ALTER TABLE hr.employee_leave_balance_lot_allocation DISABLE TRIGGER employee_leave_balance_lot_allocation_immutable',
               'ALTER TABLE hr.employee_leave_balance_opening_request DISABLE TRIGGER employee_leave_balance_opening_request_immutable',
               'ALTER TABLE hr.employee_leave_balance_opening_review DISABLE TRIGGER employee_leave_balance_opening_review_immutable',
+              'ALTER TABLE hr.travel_approval_policy DISABLE TRIGGER travel_policy_no_delete',
+              'ALTER TABLE hr.travel_policy_event DISABLE TRIGGER travel_policy_event_immutable',
+              'ALTER TABLE hr.travel_request DISABLE TRIGGER travel_request_no_delete',
+              'ALTER TABLE hr.travel_request_revision DISABLE TRIGGER travel_revision_immutable',
+              'ALTER TABLE hr.travel_approval_step DISABLE TRIGGER travel_step_immutable',
+              'ALTER TABLE hr.travel_approval_decision DISABLE TRIGGER travel_decision_immutable',
+              'ALTER TABLE hr.travel_event DISABLE TRIGGER travel_event_immutable',
             ]) {
               await tx.execute(statement);
             }
@@ -175,6 +183,13 @@ void main() {
                 'expense_claim_event',
                 'expense_claim_revision',
                 'expense_claim',
+                'travel_approval_decision',
+                'travel_approval_step',
+                'travel_event',
+                'travel_request_revision',
+                'travel_request',
+                'travel_policy_event',
+                'travel_approval_policy',
                 'employee_leave_balance_opening_review',
                 'employee_leave_balance_lot_allocation',
                 'employee_leave_balance_lot',
@@ -256,6 +271,27 @@ void main() {
               );
               await tx.execute(
                 'ALTER TABLE hr.employee_leave_balance_opening_review ENABLE TRIGGER employee_leave_balance_opening_review_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_approval_policy ENABLE TRIGGER travel_policy_no_delete',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_policy_event ENABLE TRIGGER travel_policy_event_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_request ENABLE TRIGGER travel_request_no_delete',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_request_revision ENABLE TRIGGER travel_revision_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_approval_step ENABLE TRIGGER travel_step_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_approval_decision ENABLE TRIGGER travel_decision_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.travel_event ENABLE TRIGGER travel_event_immutable',
               );
               await tx.execute('RELEASE SAVEPOINT f28_ledger_test_cleanup');
             }
@@ -747,6 +783,851 @@ void main() {
             parameters: {'id': id},
           );
           expect(events.map((row) => row[0]), ['auth.login', 'auth.logout']);
+        },
+      );
+
+      test(
+        'F43 proxy request identity, scope, and ordered review source contract',
+        () async {
+          final company = firstId!;
+          final companyB = (await owner.execute(
+            "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+          )).single.first as String;
+          final travelPath = '/v1/companies/$company/travel';
+          final employeePath = '/v1/companies/$company/employees';
+          final branchPath = '/v1/companies/$company/branches';
+          final opPrefix = suffix.substring(0, 8);
+          String op(int index) =>
+              'f4300000-0000-4000-a000-$opPrefix${index.toString().padLeft(4, '0')}';
+
+          await owner.execute(Sql.named('''
+            INSERT INTO hr.role_permission(company_id,role_code,permission)
+            VALUES(CAST(@company AS uuid),'test_reader','travel.manage'),
+              (CAST(@company AS uuid),'test_reader','travel.review'),
+              (CAST(@company AS uuid),'test_approver','travel.manage'),
+              (CAST(@company AS uuid),'test_approver','travel.review')
+            ON CONFLICT DO NOTHING
+          '''), parameters: {'company': company});
+          try {
+            final creatorLogin = await call(
+              'POST', '/v1/session',
+              body: {'username': user, 'password': secret},
+            );
+            expect(creatorLogin.status, 201);
+            final creatorToken = creatorLogin.body['token'] as String;
+            final submitterToken = await loginApprover();
+
+            Future<String> createBranch(String label, int index) async {
+              final created = await call(
+                'POST', branchPath,
+                token: creatorToken,
+                body: {
+                  'code': 'F43$label${suffix.substring(0, 6).toUpperCase()}',
+                  'name_ar': 'فرع سفر اصطناعي $label',
+                  'name_en': 'Synthetic travel $label',
+                  'name_fr': 'Voyage synthétique $label',
+                },
+                headers: {'x-operation-id': op(index)},
+              );
+              expect(created.status, 201, reason: '${created.body}');
+              final branch = created.body['branch']['id'] as String;
+              extraBranchIds.add(branch);
+              return branch;
+            }
+
+            final branchA = await createBranch('A', 1);
+            final branchB = await createBranch('B', 2);
+
+            Future<String> createEmployee(String label, String branch, int index) async {
+              final created = await call(
+                'POST', employeePath,
+                token: creatorToken,
+                body: {
+                  'employee_no': 'F43$label${suffix.substring(0, 8).toUpperCase()}',
+                  'hire_date': '2028-01-01',
+                  'branch_id': branch,
+                  'personal': {
+                    'name_ar': 'موظف سفر اصطناعي $label',
+                    'name_en': 'Synthetic travel employee $label',
+                  },
+                },
+                headers: {'x-operation-id': op(index)},
+              );
+              expect(created.status, 201, reason: '${created.body}');
+              final employee = created.body['employee']['id'] as String;
+              employeeIds.add(employee);
+              return employee;
+            }
+
+            final employeeA = await createEmployee('A', branchA, 3);
+            final employeeB = await createEmployee('B', branchB, 4);
+            final passwordHash = (await owner.execute(
+              Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+              parameters: {'id': id},
+            )).single.first as String;
+
+            Future<({String actor, String token})> createActor(
+              String label,
+              List<String> permissions, {
+              String? branch,
+            }) async {
+              final role = 'f43_${label}_$suffix';
+              final username = 'f43_${label}_$suffix';
+              final actor = (await owner.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@username,@hash) RETURNING id::text
+                '''),
+                parameters: {'username': username, 'hash': passwordHash},
+              )).single.first as String;
+              extraTestActors.add((actor, role));
+              await owner.runTx((tx) async {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.company_role(company_id,role_code,title)
+                    VALUES(CAST(@company AS uuid),@role,@title)
+                  '''),
+                  parameters: {
+                    'company': company, 'role': role,
+                    'title': 'Synthetic F43 $label',
+                  },
+                );
+                for (final permission in permissions) {
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.role_permission(company_id,role_code,permission)
+                      VALUES(CAST(@company AS uuid),@role,@permission)
+                    '''),
+                    parameters: {
+                      'company': company, 'role': role,
+                      'permission': permission,
+                    },
+                  );
+                }
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.membership(company_id,user_id)
+                    VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                  '''),
+                  parameters: {'company': company, 'actor': actor},
+                );
+                if (branch == null) {
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                      VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                    '''),
+                    parameters: {
+                      'company': company, 'actor': actor, 'role': role,
+                    },
+                  );
+                } else {
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                      VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                        CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                    '''),
+                    parameters: {
+                      'company': company, 'branch': branch, 'actor': actor,
+                      'role': role, 'creator': id,
+                    },
+                  );
+                }
+              });
+              final login = await call(
+                'POST', '/v1/session',
+                body: {'username': username, 'password': secret},
+              );
+              expect(login.status, 201, reason: '${login.body}');
+              return (actor: actor, token: login.body['token'] as String);
+            }
+
+            final reviewer2 = await createActor(
+              'reviewer2', const ['travel.review', 'employee.read_sensitive'],
+            );
+            final branchManager = await createActor(
+              'branchmanager', const ['travel.manage', 'employee.read_sensitive'],
+              branch: branchA,
+            );
+            final reviewer1 = id!;
+            final submitter = approverId!;
+
+            Future<({int status, dynamic body})> makePolicy(
+              String? branch,
+              List<String> reviewers,
+              int index,
+            ) => call(
+              'POST', '$travelPath/approval-policies',
+              token: creatorToken,
+              body: {
+                'branch_id': branch,
+                'reviewer_user_ids': reviewers,
+              },
+              headers: {'x-operation-id': op(index)},
+            );
+
+            final companyPolicy = await makePolicy(
+              null, [reviewer1, reviewer2.actor], 10,
+            );
+            expect(companyPolicy.status, 201, reason: '${companyPolicy.body}');
+            final branchPolicy = await makePolicy(
+              branchA, [reviewer1, reviewer2.actor], 11,
+            );
+            expect(branchPolicy.status, 201, reason: '${branchPolicy.body}');
+            final listedBranchPolicy = await call(
+              'GET', '$travelPath/approval-policies?branch_id=$branchA',
+              token: creatorToken,
+            );
+            expect(listedBranchPolicy.status, 200);
+            expect(listedBranchPolicy.body['policies'], hasLength(1));
+            expect(
+              listedBranchPolicy.body['policies'].single['reviewer_user_ids'],
+              [reviewer1, reviewer2.actor],
+            );
+            final companyPolicyList = await call(
+              'GET', '$travelPath/approval-policies', token: creatorToken,
+            );
+            expect(companyPolicyList.status, 200);
+            expect(companyPolicyList.body['policies'], hasLength(1));
+            final absentBranchPolicy = await call(
+              'GET', '$travelPath/approval-policies?branch_id=$branchB',
+              token: creatorToken,
+            );
+            expect(absentBranchPolicy.status, 200);
+            expect(absentBranchPolicy.body['policies'], isEmpty);
+            final deniedBranchPolicy = await call(
+              'GET', '$travelPath/approval-policies?branch_id=$branchB',
+              token: branchManager.token,
+            );
+            expect(deniedBranchPolicy.status, 403);
+            expect(deniedBranchPolicy.body, {'error': 'forbidden'});
+
+            Map<String, dynamic> requestFields({
+              required String employee,
+              required String branch,
+              required String destination,
+              String status = 'draft',
+            }) => {
+              'employee_id': employee,
+              'destination': destination,
+              'business_purpose': 'Synthetic F43 source coverage travel',
+              'departure_on': '2027-07-01',
+              'return_on': '2027-07-03',
+              'branch_id': branch,
+              'project_id': null,
+              'cost_center_id': null,
+              'estimated_amount': null,
+              'estimated_currency': null,
+              'status': status,
+            };
+
+            Future<({int status, dynamic body})> makeDraft({
+              required String employee,
+              required String branch,
+              required String destination,
+              required int index,
+            }) => call(
+              'POST', '$travelPath/requests',
+              token: creatorToken,
+              body: requestFields(
+                employee: employee, branch: branch, destination: destination,
+              ),
+              headers: {'x-operation-id': op(index)},
+            );
+
+            final missingEmployeeQuery = await call(
+              'GET', '$travelPath/requests', token: creatorToken,
+            );
+            expect(missingEmployeeQuery.status, 400);
+            expect(missingEmployeeQuery.body, {'error': 'invalid_travel_request'});
+            final duplicateEmployeeQuery = await call(
+              'GET', '$travelPath/requests?employee_id=$employeeA&employee_id=$employeeB',
+              token: creatorToken,
+            );
+            expect(duplicateEmployeeQuery.status, 400);
+            expect(duplicateEmployeeQuery.body, {'error': 'invalid_travel_request'});
+
+            final draftA = await makeDraft(
+              employee: employeeA, branch: branchA,
+              destination: 'Synthetic destination A', index: 20,
+            );
+            expect(draftA.status, 201, reason: '${draftA.body}');
+            final requestA = draftA.body['request'] as Map<String, dynamic>;
+            final requestAId = requestA['id'] as String;
+            expect(requestA['employee_id'], employeeA);
+            expect(requestA['created_by'], reviewer1);
+            expect(requestA['submitted_by'], isNull);
+            expect(requestA['status'], 'draft');
+            expect(requestA['version'], 1);
+            final draftReplay = await call(
+              'POST', '$travelPath/requests',
+              token: creatorToken,
+              body: requestFields(
+                employee: employeeA, branch: branchA,
+                destination: 'Synthetic destination A',
+              ),
+              headers: {'x-operation-id': op(20)},
+            );
+            expect(draftReplay.status, 201);
+            expect(draftReplay.body, draftA.body);
+            final changedReplay = await call(
+              'POST', '$travelPath/requests',
+              token: creatorToken,
+              body: requestFields(
+                employee: employeeA, branch: branchA,
+                destination: 'Changed payload under same operation',
+              ),
+              headers: {'x-operation-id': op(20)},
+            );
+            expect(changedReplay.status, 409);
+            expect(changedReplay.body, {'error': 'travel_conflict'});
+
+            final secondDraftA = await makeDraft(
+              employee: employeeA, branch: branchA,
+              destination: 'Synthetic destination A2', index: 21,
+            );
+            expect(secondDraftA.status, 201, reason: '${secondDraftA.body}');
+            final draftB = await makeDraft(
+              employee: employeeB, branch: branchB,
+              destination: 'Synthetic destination B', index: 22,
+            );
+            expect(draftB.status, 201, reason: '${draftB.body}');
+            final requestBId = draftB.body['request']['id'] as String;
+
+            final listA = await call(
+              'GET', '$travelPath/requests?employee_id=$employeeA',
+              token: creatorToken,
+            );
+            expect(listA.status, 200, reason: '${listA.body}');
+            expect(listA.body['requests'], hasLength(2));
+            expect(
+              listA.body['requests'].every((row) => row['employee_id'] == employeeA),
+              isTrue,
+            );
+            final listB = await call(
+              'GET', '$travelPath/requests?employee_id=$employeeB',
+              token: creatorToken,
+            );
+            expect(listB.status, 200, reason: '${listB.body}');
+            expect(listB.body['requests'], hasLength(1));
+            expect(listB.body['requests'].single['employee_id'], employeeB);
+            final branchListA = await call(
+              'GET', '$travelPath/requests?employee_id=$employeeA',
+              token: branchManager.token,
+            );
+            expect(branchListA.status, 200, reason: '${branchListA.body}');
+            expect(branchListA.body['requests'], hasLength(2));
+            expect(
+              branchListA.body['requests'].every((row) => row['employee_id'] == employeeA),
+              isTrue,
+            );
+            Future<List<dynamic>> outOfBranchSnapshot() async =>
+                (await owner.execute(
+                  Sql.named('''
+                    SELECT
+                      (SELECT count(*)::int FROM hr.travel_request
+                       WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)),
+                      (SELECT count(*)::int FROM hr.travel_request_revision
+                       WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)),
+                      (SELECT count(*)::int FROM hr.travel_approval_step
+                       WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)),
+                      (SELECT count(*)::int FROM hr.travel_event
+                       WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)),
+                      (SELECT count(*)::int FROM hr.operation_receipt
+                       WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid))
+                  '''),
+                  parameters: {
+                    'company': company, 'request': requestBId,
+                    'actor': branchManager.actor,
+                  },
+                )).single.toList();
+            final beforeDeniedBranch = await outOfBranchSnapshot();
+            final deniedBranchRead = await call(
+              'GET', '$travelPath/requests?employee_id=$employeeB',
+              token: branchManager.token,
+            );
+            expect(deniedBranchRead.status, 403);
+            expect(deniedBranchRead.body, {'error': 'forbidden'});
+            expect(deniedBranchRead.body.toString(), isNot(contains('Synthetic destination B')));
+            final deniedTenantRead = await call(
+              'GET',
+              '/v1/companies/$companyB/travel/requests?employee_id=$employeeA',
+              token: branchManager.token,
+            );
+            expect(deniedTenantRead.status, 403);
+            expect(deniedTenantRead.body, {'error': 'forbidden'});
+            expect(await outOfBranchSnapshot(), beforeDeniedBranch);
+
+            final noBranchFallback = await call(
+              'POST', '$travelPath/requests/$requestBId/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(30)},
+            );
+            expect(noBranchFallback.status, 409);
+            expect(noBranchFallback.body, {'error': 'travel_conflict'});
+            final untouchedAfterMissingPolicy = await owner.execute(
+              Sql.named('''
+                SELECT r.status,r.version,r.submitted_by::text,
+                  (SELECT count(*)::int FROM hr.travel_request_revision v
+                    WHERE v.company_id=r.company_id AND v.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.travel_approval_step s
+                    WHERE s.company_id=r.company_id AND s.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.travel_event e
+                    WHERE e.company_id=r.company_id AND e.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.operation_receipt o
+                    WHERE o.company_id=r.company_id AND o.user_id=CAST(@actor AS uuid)
+                      AND o.operation_id=CAST(@operation AS uuid))
+                FROM hr.travel_request r WHERE r.company_id=CAST(@company AS uuid)
+                  AND r.id=CAST(@request AS uuid)
+              '''),
+              parameters: {
+                'company': company, 'request': requestBId,
+                'actor': approverId, 'operation': op(30),
+              },
+            );
+            expect(untouchedAfterMissingPolicy.single.toList(), ['draft', 1, null, 1, 0, 1, 0]);
+
+            final selfPolicy = await makePolicy(
+              branchB, [reviewer2.actor, submitter], 31,
+            );
+            expect(selfPolicy.status, 201, reason: '${selfPolicy.body}');
+            final selfReviewSubmit = await call(
+              'POST', '$travelPath/requests/$requestBId/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(32)},
+            );
+            expect(selfReviewSubmit.status, 409);
+            expect(selfReviewSubmit.body, {'error': 'travel_conflict'});
+            final untouchedAfterSelfReview = await owner.execute(
+              Sql.named('''
+                SELECT r.status,r.version,r.submitted_by::text,
+                  (SELECT count(*)::int FROM hr.travel_request_revision v
+                    WHERE v.company_id=r.company_id AND v.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.travel_approval_step s
+                    WHERE s.company_id=r.company_id AND s.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.travel_event e
+                    WHERE e.company_id=r.company_id AND e.request_id=r.id),
+                  (SELECT count(*)::int FROM hr.operation_receipt o
+                    WHERE o.company_id=r.company_id AND o.user_id=CAST(@actor AS uuid)
+                      AND o.operation_id=CAST(@operation AS uuid))
+                FROM hr.travel_request r WHERE r.company_id=CAST(@company AS uuid)
+                  AND r.id=CAST(@request AS uuid)
+              '''),
+              parameters: {
+                'company': company, 'request': requestBId,
+                'actor': approverId, 'operation': op(32),
+              },
+            );
+            expect(untouchedAfterSelfReview.single.toList(), ['draft', 1, null, 1, 0, 1, 0]);
+
+            final requestAPath = '$travelPath/requests/$requestAId';
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT submitted_by::text,version,current_revision FROM hr.travel_request
+                  WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+                '''),
+                parameters: {'company': company, 'request': requestAId},
+              )).single.toList(),
+              [null, 1, 1],
+            );
+            await expectLater(
+              owner.runTx((tx) async {
+                await tx.execute(
+                  Sql.named("SELECT set_config('hr.actor_id',@actor,true),set_config('hr.operation_id',@operation,true)"),
+                  parameters: {'actor': submitter, 'operation': op(33)},
+                );
+                await tx.execute(
+                  Sql.named('''
+                    UPDATE hr.travel_request SET submitted_by=CAST(@submitter AS uuid)
+                    WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+                  '''),
+                  parameters: {
+                    'company': company, 'request': requestAId,
+                    'submitter': submitter,
+                  },
+                );
+              }),
+              throwsA(isA<ServerException>().having((error) => error.code, 'sqlstate', 'P0409')),
+            );
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT submitted_by::text,version,current_revision FROM hr.travel_request
+                  WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+                '''),
+                parameters: {'company': company, 'request': requestAId},
+              )).single.toList(),
+              [null, 1, 1],
+            );
+
+            final submitted = await call(
+              'POST', '$requestAPath/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(34)},
+            );
+            expect(submitted.status, 200, reason: '${submitted.body}');
+            expect(submitted.body['request']['status'], 'pending_approval');
+            expect(submitted.body['request']['version'], 2);
+            expect(submitted.body['request']['created_by'], reviewer1);
+            expect(submitted.body['request']['submitted_by'], submitter);
+            final submitReplay = await call(
+              'POST', '$requestAPath/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(34)},
+            );
+            expect(submitReplay.status, 200);
+            expect(submitReplay.body, submitted.body);
+            final staleSubmit = await call(
+              'POST', '$requestAPath/submit',
+              token: submitterToken,
+              body: const {},
+              headers: {'if-match': '1', 'x-operation-id': op(35)},
+            );
+            expect(staleSubmit.status, 409);
+            expect(staleSubmit.body, {'error': 'travel_conflict'});
+
+            final revisionSubmitters = await owner.execute(
+              Sql.named('''
+                SELECT revision,revision_kind,created_by::text,submitted_by::text
+                FROM hr.travel_request_revision WHERE company_id=CAST(@company AS uuid)
+                  AND request_id=CAST(@request AS uuid) ORDER BY revision
+              '''),
+              parameters: {'company': company, 'request': requestAId},
+            );
+            expect(revisionSubmitters.map((row) => row.toList()), [
+              [1, 'draft', reviewer1, null],
+              [2, 'submission', submitter, submitter],
+            ]);
+
+            final queuePath = '$travelPath/review-queue?branch_id=$branchA';
+            final reviewer1Queue = await call(
+              'GET', queuePath, token: creatorToken,
+            );
+            expect(reviewer1Queue.status, 200, reason: '${reviewer1Queue.body}');
+            expect(reviewer1Queue.body['requests'], hasLength(1));
+            expect(reviewer1Queue.body['requests'].single['id'], requestAId);
+            expect(reviewer1Queue.body['requests'].single['current_step'], 1);
+            expect(reviewer1Queue.body['requests'].single.keys.toSet(), {
+              'id', 'employee_id', 'branch_id', 'destination',
+              'business_purpose', 'departure_on', 'return_on',
+              'estimated_amount', 'estimated_currency', 'version', 'current_step',
+            });
+            final reviewer2QueueBefore = await call(
+              'GET', queuePath, token: reviewer2.token,
+            );
+            expect(reviewer2QueueBefore.status, 200);
+            expect(reviewer2QueueBefore.body['requests'], isEmpty);
+            final companyQueue = await call(
+              'GET', '$travelPath/review-queue', token: reviewer2.token,
+            );
+            expect(companyQueue.status, 200);
+            expect(companyQueue.body['requests'], isEmpty);
+            final spoofedQueueActor = await call(
+              'GET', '$travelPath/review-queue?branch_id=$branchA&actor_id=$reviewer1',
+              token: reviewer2.token,
+            );
+            expect(spoofedQueueActor.status, 400);
+            expect(spoofedQueueActor.body, {'error': 'invalid_travel_request'});
+
+            final beforeWrongReviewer = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.travel_approval_decision
+                   WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)),
+                  (SELECT count(*)::int FROM hr.travel_event
+                   WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid))
+              '''),
+              parameters: {'company': company, 'request': requestAId},
+            );
+            final wrongReviewer = await call(
+              'POST', '$requestAPath/decision',
+              token: reviewer2.token,
+              body: {'decision': 'approved', 'reason': null},
+              headers: {'if-match': '2', 'x-operation-id': op(36)},
+            );
+            expect(wrongReviewer.status, 403);
+            expect(wrongReviewer.body, {'error': 'forbidden'});
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.travel_approval_decision
+                     WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_event
+                     WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid))
+                '''),
+                parameters: {'company': company, 'request': requestAId},
+              )).single.toList(),
+              beforeWrongReviewer.single.toList(),
+            );
+
+            final firstApproval = await call(
+              'POST', '$requestAPath/decision',
+              token: creatorToken,
+              body: {'decision': 'approved', 'reason': null},
+              headers: {'if-match': '2', 'x-operation-id': op(37)},
+            );
+            expect(firstApproval.status, 200, reason: '${firstApproval.body}');
+            expect(firstApproval.body['request']['status'], 'pending_approval');
+            expect(firstApproval.body['request']['version'], 3);
+            final firstApprovalReplay = await call(
+              'POST', '$requestAPath/decision',
+              token: creatorToken,
+              body: {'decision': 'approved', 'reason': null},
+              headers: {'if-match': '2', 'x-operation-id': op(37)},
+            );
+            expect(firstApprovalReplay.status, 200);
+            expect(firstApprovalReplay.body, firstApproval.body);
+            expect(
+              (await call('GET', queuePath, token: creatorToken)).body['requests'],
+              isEmpty,
+            );
+            final reviewer2QueueAfter = await call(
+              'GET', queuePath, token: reviewer2.token,
+            );
+            expect(reviewer2QueueAfter.body['requests'], hasLength(1));
+            expect(reviewer2QueueAfter.body['requests'].single['current_step'], 2);
+            final staleSecondApproval = await call(
+              'POST', '$requestAPath/decision',
+              token: reviewer2.token,
+              body: {'decision': 'approved', 'reason': null},
+              headers: {'if-match': '2', 'x-operation-id': op(38)},
+            );
+            expect(staleSecondApproval.status, 409);
+            expect(staleSecondApproval.body, {'error': 'travel_conflict'});
+            final secondApproval = await call(
+              'POST', '$requestAPath/decision',
+              token: reviewer2.token,
+              body: {'decision': 'approved', 'reason': null},
+              headers: {'if-match': '3', 'x-operation-id': op(39)},
+            );
+            expect(secondApproval.status, 200, reason: '${secondApproval.body}');
+            expect(secondApproval.body['request']['status'], 'approved');
+            expect(secondApproval.body['request']['version'], 4);
+            expect(secondApproval.body['request']['submitted_by'], submitter);
+
+            final approvedEventCount = (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.travel_event
+                WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+              '''),
+              parameters: {'company': company, 'request': requestAId},
+            )).single.first as int;
+            Future<String> tryForgedEvent({
+              required String contextActor,
+              required String eventActor,
+              required String contextOperation,
+              required String eventOperation,
+              required String event,
+              required int version,
+            }) async {
+              try {
+                await owner.runTx((tx) async {
+                  await tx.execute(
+                    Sql.named("SELECT set_config('hr.actor_id',@actor,true),set_config('hr.operation_id',@operation,true)"),
+                    parameters: {
+                      'actor': contextActor, 'operation': contextOperation,
+                    },
+                  );
+                  await tx.execute(
+                    Sql.named('''
+                      INSERT INTO hr.travel_event(company_id,employee_id,request_id,
+                        version,event,actor_id,operation_id,details)
+                      VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),
+                        CAST(@request AS uuid),@version,@event,
+                        CAST(@eventActor AS uuid),CAST(@eventOperation AS uuid),'{}'::jsonb)
+                    '''),
+                    parameters: {
+                      'company': company, 'employee': employeeA,
+                      'request': requestAId, 'version': version, 'event': event,
+                      'eventActor': eventActor, 'eventOperation': eventOperation,
+                    },
+                  );
+                });
+                return 'inserted';
+              } on ServerException catch (error) {
+                return error.code;
+              }
+            }
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer1,
+                contextOperation: op(50),
+                eventOperation: op(50),
+                event: 'request_approved',
+                version: 4,
+              ),
+              'P0409',
+            );
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer2.actor,
+                eventActor: reviewer2.actor,
+                contextOperation: op(51),
+                eventOperation: op(51),
+                event: 'request_approved',
+                version: 4,
+              ),
+              'P0409',
+            );
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.travel_event
+                  WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+                '''),
+                parameters: {'company': company, 'request': requestAId},
+              )).single.first,
+              approvedEventCount,
+            );
+            final amendment = await call(
+              'POST', '$requestAPath/amendments',
+              token: creatorToken,
+              body: {
+                'kind': 'amendment',
+                'destination': 'Synthetic amended destination',
+                'business_purpose': 'Synthetic amended purpose',
+                'departure_on': '2027-07-02',
+                'return_on': '2027-07-04',
+                'branch_id': branchA,
+                'project_id': null,
+                'cost_center_id': null,
+                'estimated_amount': '25.5000',
+                'estimated_currency': 'USD',
+              },
+              headers: {'if-match': '4', 'x-operation-id': op(52)},
+            );
+            expect(amendment.status, 202, reason: '${amendment.body}');
+            expect(amendment.body['request']['status'], 'pending_approval');
+            expect(amendment.body['request']['version'], 5);
+            expect(amendment.body['request']['submitted_by'], reviewer1);
+            final amendmentReject = await call(
+              'POST', '$requestAPath/decision',
+              token: creatorToken,
+              body: {'decision': 'rejected', 'reason': 'Synthetic rejection reason'},
+              headers: {'if-match': '5', 'x-operation-id': op(53)},
+            );
+            expect(amendmentReject.status, 200, reason: '${amendmentReject.body}');
+            expect(amendmentReject.body['request']['status'], 'approved');
+            expect(amendmentReject.body['request']['submitted_by'], submitter);
+
+            final cancellation = await call(
+              'POST', '$requestAPath/amendments',
+              token: creatorToken,
+              body: const {'kind': 'cancellation'},
+              headers: {'if-match': '6', 'x-operation-id': op(54)},
+            );
+            expect(cancellation.status, 202, reason: '${cancellation.body}');
+            expect(cancellation.body['request']['status'], 'pending_approval');
+            expect(cancellation.body['request']['submitted_by'], reviewer1);
+            final cancellationReject = await call(
+              'POST', '$requestAPath/decision',
+              token: creatorToken,
+              body: {
+                'decision': 'rejected',
+                'reason': 'Synthetic cancellation rejection',
+              },
+              headers: {'if-match': '7', 'x-operation-id': op(55)},
+            );
+            expect(cancellationReject.status, 200, reason: '${cancellationReject.body}');
+            expect(cancellationReject.body['request']['status'], 'approved');
+            expect(cancellationReject.body['request']['submitted_by'], submitter);
+            final finalDetail = await call(
+              'GET', requestAPath, token: creatorToken,
+            );
+            expect(finalDetail.status, 200, reason: '${finalDetail.body}');
+            expect(finalDetail.body['request']['created_by'], reviewer1);
+            expect(finalDetail.body['request']['submitted_by'], submitter);
+            final revisionHistory = await owner.execute(
+              Sql.named('''
+                SELECT revision,revision_kind,created_by::text,submitted_by::text
+                FROM hr.travel_request_revision WHERE company_id=CAST(@company AS uuid)
+                  AND request_id=CAST(@request AS uuid) ORDER BY revision
+              '''),
+              parameters: {'company': company, 'request': requestAId},
+            );
+            expect(revisionHistory.map((row) => row.toList()), [
+              [1, 'draft', reviewer1, null],
+              [2, 'submission', submitter, submitter],
+              [3, 'amendment', reviewer1, reviewer1],
+              [4, 'cancellation', reviewer1, reviewer1],
+            ]);
+            final finalEventCount = (await owner.execute(
+              Sql.named('''
+                SELECT count(*)::int FROM hr.travel_event
+                WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+              '''),
+              parameters: {'company': company, 'request': requestAId},
+            )).single.first as int;
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer1,
+                contextOperation: op(56),
+                eventOperation: op(56),
+                event: 'amendment_rejected',
+                version: 8,
+              ),
+              'P0409',
+            );
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer1,
+                contextOperation: op(57),
+                eventOperation: op(57),
+                event: 'request_approved',
+                version: 8,
+              ),
+              'P0409',
+            );
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: submitter,
+                contextOperation: op(58),
+                eventOperation: op(58),
+                event: 'request_updated',
+                version: 8,
+              ),
+              'P0409',
+            );
+            expect(
+              await tryForgedEvent(
+                contextActor: reviewer1,
+                eventActor: reviewer1,
+                contextOperation: op(59),
+                eventOperation: op(60),
+                event: 'request_updated',
+                version: 8,
+              ),
+              'P0409',
+            );
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT count(*)::int FROM hr.travel_event
+                  WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)
+                '''),
+                parameters: {'company': company, 'request': requestAId},
+              )).single.first,
+              finalEventCount,
+            );
+          } finally {
+            await owner.execute(Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid)
+                AND ((role_code='test_reader' AND permission IN ('travel.manage','travel.review'))
+                  OR (role_code='test_approver' AND permission IN ('travel.manage','travel.review')))
+            '''), parameters: {'company': company});
+          }
         },
       );
 
