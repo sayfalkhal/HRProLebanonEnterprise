@@ -104,7 +104,7 @@ final class ExpenseClaimWorkflow {
     mutate:(tx) async {
       await _actor(tx,actor);
       final rows=await tx.execute(Sql.named('''
-        UPDATE hr.expense_claim_category SET label_ar=@ar,label_en=@en,label_fr=@fr,
+        UPDATE hr.expense_claim_category SET code=@code,label_ar=@ar,label_en=@en,label_fr=@fr,
           active=@active,version=version+1,updated_by=CAST(@actor AS uuid),updated_at=now()
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
           AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND code=@code AND version=@version
@@ -492,6 +492,23 @@ final class ExpenseClaimWorkflow {
         }]});
     }
     return {'review_cycles':result};
+  });
+
+  Future<Map<String,bool>> capabilities({
+    required String actor,required String company,required String employee,String? status,
+  }) => pool.runTx((tx) async {
+    await _actor(tx,actor);
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit'),
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review')
+    '''),parameters:{'company':company,'employee':employee});
+    final canRead=rows.single[0]==true;
+    final canSubmit=rows.single[1]==true;
+    final canReview=rows.single[2]==true;
+    return {'can_read':canRead,'can_submit':canSubmit,'can_review':canReview,
+      'can_resubmit':canSubmit && status=='rejected',
+      'can_correct':canSubmit && (status=='approved' || status=='rejected')};
   });
 
   Future<void> _event(Session tx,{

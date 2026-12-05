@@ -163,6 +163,14 @@ SET search_path=pg_catalog,hr AS $$
 $$;
 REVOKE ALL ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text) FROM PUBLIC;
 
+CREATE FUNCTION hr.expense_claim_actor_on_cycle(p_company uuid,p_claim uuid,p_cycle integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+    WHERE s.company_id=p_company AND s.claim_id=p_claim AND s.cycle=p_cycle
+      AND s.reviewer_user_id=hr.actor_id())
+$$;
+REVOKE ALL ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) FROM PUBLIC;
+
 CREATE FUNCTION hr.expense_claim_config_access(
   p_company uuid,p_branch uuid
 ) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
@@ -231,11 +239,7 @@ CREATE POLICY expense_claim_review_cycle_read ON hr.expense_claim_review_cycle F
       company_id,employee_id,'expense.claim.submit')));
 CREATE POLICY expense_claim_review_cycle_reviewer_read ON hr.expense_claim_review_cycle FOR SELECT
   USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
-    AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
-      WHERE s.company_id=expense_claim_review_cycle.company_id
-        AND s.claim_id=expense_claim_review_cycle.claim_id
-        AND s.cycle=expense_claim_review_cycle.cycle
-        AND s.reviewer_user_id=hr.actor_id()));
+    AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle));
 CREATE POLICY expense_claim_review_cycle_insert ON hr.expense_claim_review_cycle FOR INSERT
   WITH CHECK (submitted_by=hr.actor_id()
     AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.submit'));
@@ -256,7 +260,8 @@ CREATE POLICY expense_claim_review_step_read ON hr.expense_claim_review_step FOR
         AND c.cycle=expense_claim_review_step.cycle
         AND c.submitted_by=hr.actor_id()
         AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'expense.claim.submit'))
-    OR reviewer_user_id=hr.actor_id());
+    OR (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+      AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle)));
 CREATE POLICY expense_claim_review_step_insert ON hr.expense_claim_review_step FOR INSERT
   WITH CHECK (EXISTS (SELECT 1 FROM hr.expense_claim_review_cycle c
     WHERE c.company_id=expense_claim_review_step.company_id
@@ -265,7 +270,9 @@ CREATE POLICY expense_claim_review_step_insert ON hr.expense_claim_review_step F
       AND c.submitted_by=hr.actor_id()));
 CREATE POLICY expense_claim_review_decision_read ON hr.expense_claim_review_decision FOR SELECT
   USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.read')
-    OR actor_id=hr.actor_id());
+    OR actor_id=hr.actor_id()
+    OR (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+      AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle)));
 CREATE POLICY expense_claim_review_decision_insert ON hr.expense_claim_review_decision FOR INSERT
   WITH CHECK (actor_id=hr.actor_id()
     AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
@@ -273,12 +280,8 @@ CREATE POLICY expense_claim_review_decision_insert ON hr.expense_claim_review_de
 CREATE POLICY expense_claim_reviewer_read ON hr.expense_claim FOR SELECT USING (
   hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
   AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
-    LEFT JOIN hr.expense_claim_review_decision d
-      ON d.company_id=s.company_id AND d.claim_id=s.claim_id
-      AND d.cycle=s.cycle AND d.step_number=s.step_number
     WHERE s.company_id=expense_claim.company_id AND s.claim_id=expense_claim.id
-      AND s.cycle=expense_claim.current_cycle AND s.reviewer_user_id=hr.actor_id()
-      AND d.claim_id IS NULL));
+      AND s.reviewer_user_id=hr.actor_id()));
 CREATE POLICY expense_claim_reviewer_update ON hr.expense_claim FOR UPDATE
   USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
     AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
@@ -308,7 +311,7 @@ BEGIN
       RAISE EXCEPTION 'expense category creation actor/version mismatch' USING ERRCODE='P0409';
     END IF;
   ELSIF NEW.company_id IS DISTINCT FROM OLD.company_id OR NEW.id IS DISTINCT FROM OLD.id
-      OR NEW.branch_id IS DISTINCT FROM OLD.branch_id OR NEW.code IS DISTINCT FROM OLD.code
+      OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
       OR NEW.created_by IS DISTINCT FROM OLD.created_by OR NEW.created_at IS DISTINCT FROM OLD.created_at
       OR NEW.version<>OLD.version+1 OR NEW.updated_by IS DISTINCT FROM hr.actor_id() THEN
     RAISE EXCEPTION 'expense category update conflict' USING ERRCODE='P0409';
@@ -498,7 +501,10 @@ BEGIN
     WHERE company_id=NEW.company_id AND employee_id=NEW.employee_id
       AND id=NEW.claim_id FOR UPDATE;
   IF NOT FOUND OR claim_status NOT IN ('draft','approved','rejected')
-      OR NEW.revision<>current_revision+1 THEN
+      OR NOT (NEW.revision=current_revision+1
+        OR (claim_status='draft' AND current_revision=1 AND NEW.revision=1
+          AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_revision prior
+            WHERE prior.company_id=NEW.company_id AND prior.claim_id=NEW.claim_id))) THEN
     RAISE EXCEPTION 'expense claim revision conflict' USING ERRCODE='P0409';
   END IF;
   IF NEW.cost_center_id IS NOT NULL AND NOT EXISTS (
@@ -621,7 +627,10 @@ BEGIN
   IF NOT FOUND OR NEW.version<>claim_version THEN
     RAISE EXCEPTION 'expense claim event version mismatch' USING ERRCODE='P0409';
   END IF;
-  IF (NEW.event='draft_created' AND (claim_version<>1 OR claim_status<>'draft'))
+  IF (NEW.event='draft_created' AND (claim_version<>1 OR claim_status<>'draft' OR NOT EXISTS (
+      SELECT 1 FROM hr.expense_claim_revision r WHERE r.company_id=NEW.company_id
+        AND r.claim_id=NEW.claim_id AND r.revision=1 AND r.created_by=NEW.actor_id
+        AND r.operation_id=NEW.operation_id)))
     OR (NEW.event='draft_revised' AND (claim_status<>'draft' OR NOT EXISTS (
       SELECT 1 FROM hr.expense_claim_revision r WHERE r.company_id=NEW.company_id
         AND r.claim_id=NEW.claim_id AND r.revision=claim_revision
@@ -630,20 +639,38 @@ BEGIN
     OR (NEW.event IN ('submitted','resubmitted') AND (claim_status<>'submitted' OR NOT EXISTS (
       SELECT 1 FROM hr.expense_claim_review_cycle c WHERE c.company_id=NEW.company_id
         AND c.claim_id=NEW.claim_id AND c.revision=claim_revision AND c.cycle=claim_cycle
-        AND c.submitted_by=NEW.actor_id AND c.operation_id=NEW.operation_id)))
+        AND c.status='pending' AND c.submitted_by=NEW.actor_id AND c.operation_id=NEW.operation_id)))
     OR (NEW.event='review_approved' AND (claim_status<>'submitted' OR NOT EXISTS (
-      SELECT 1 FROM hr.expense_claim_review_decision d WHERE d.company_id=NEW.company_id
-        AND d.claim_id=NEW.claim_id AND d.cycle=claim_cycle AND d.actor_id=NEW.actor_id
-        AND d.operation_id=NEW.operation_id AND d.decision='approve')))
+      SELECT 1 FROM hr.expense_claim_review_decision d JOIN hr.expense_claim_review_cycle c
+        ON c.company_id=d.company_id AND c.claim_id=d.claim_id AND c.cycle=d.cycle
+      WHERE d.company_id=NEW.company_id AND d.claim_id=NEW.claim_id AND d.cycle=claim_cycle
+        AND c.status='pending' AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
+        AND d.decision='approve') OR NOT EXISTS (
+      SELECT 1 FROM hr.expense_claim_review_step s WHERE s.company_id=NEW.company_id
+        AND s.claim_id=NEW.claim_id AND s.cycle=claim_cycle AND NOT EXISTS (
+          SELECT 1 FROM hr.expense_claim_review_decision d WHERE d.company_id=s.company_id
+            AND d.claim_id=s.claim_id AND d.cycle=s.cycle AND d.step_number=s.step_number))))
     OR (NEW.event='approved' AND (claim_status<>'approved' OR NOT EXISTS (
-      SELECT 1 FROM hr.expense_claim_review_decision d WHERE d.company_id=NEW.company_id
-        AND d.claim_id=NEW.claim_id AND d.cycle=claim_cycle AND d.actor_id=NEW.actor_id
-        AND d.operation_id=NEW.operation_id AND d.decision='approve')))
+      SELECT 1 FROM hr.expense_claim_review_cycle c WHERE c.company_id=NEW.company_id
+        AND c.claim_id=NEW.claim_id AND c.cycle=claim_cycle AND c.status='approved')
+      OR NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+        JOIN hr.expense_claim_review_decision d ON d.company_id=s.company_id
+          AND d.claim_id=s.claim_id AND d.cycle=s.cycle AND d.step_number=s.step_number
+        WHERE s.company_id=NEW.company_id AND s.claim_id=NEW.claim_id AND s.cycle=claim_cycle
+          AND s.step_number=(SELECT max(last.step_number) FROM hr.expense_claim_review_step last
+            WHERE last.company_id=NEW.company_id AND last.claim_id=NEW.claim_id AND last.cycle=claim_cycle)
+          AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id AND d.decision='approve')))
     OR (NEW.event='rejected' AND (claim_status<>'rejected' OR NOT EXISTS (
+      SELECT 1 FROM hr.expense_claim_review_cycle c WHERE c.company_id=NEW.company_id
+        AND c.claim_id=NEW.claim_id AND c.cycle=claim_cycle AND c.status='rejected')
+      OR NOT EXISTS (
       SELECT 1 FROM hr.expense_claim_review_decision d WHERE d.company_id=NEW.company_id
         AND d.claim_id=NEW.claim_id AND d.cycle=claim_cycle AND d.actor_id=NEW.actor_id
         AND d.operation_id=NEW.operation_id AND d.decision='reject')))
-    OR (NEW.event='corrected' AND claim_status<>'draft') THEN
+    OR (NEW.event='corrected' AND (claim_status<>'draft' OR NOT EXISTS (
+      SELECT 1 FROM hr.expense_claim_revision r WHERE r.company_id=NEW.company_id
+        AND r.claim_id=NEW.claim_id AND r.revision=claim_revision
+        AND r.created_by=NEW.actor_id AND r.operation_id=NEW.operation_id))) THEN
     RAISE EXCEPTION 'expense claim event conflicts with workflow state' USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
@@ -799,7 +826,7 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_category,hr.expense_claim_currency,hr.expense_claim_review_policy,hr.expense_claim_config_event TO hrpro_api';
-    EXECUTE 'GRANT UPDATE(active,label_ar,label_en,label_fr,version,updated_by,updated_at) ON hr.expense_claim_category TO hrpro_api';
+    EXECUTE 'GRANT UPDATE(code,active,label_ar,label_en,label_fr,version,updated_by,updated_at) ON hr.expense_claim_category TO hrpro_api';
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.expense_claim_currency TO hrpro_api';
     EXECUTE 'GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at) ON hr.expense_claim_review_policy TO hrpro_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision TO hrpro_api';
@@ -807,11 +834,12 @@ BEGIN
     EXECUTE 'GRANT UPDATE(status,version,current_revision,current_cycle,updated_at) ON hr.expense_claim TO hrpro_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hrpro_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_category,hr.expense_claim_currency,hr.expense_claim_review_policy,hr.expense_claim_config_event TO hr_dev_api';
-    EXECUTE 'GRANT UPDATE(active,label_ar,label_en,label_fr,version,updated_by,updated_at) ON hr.expense_claim_category TO hr_dev_api';
+    EXECUTE 'GRANT UPDATE(code,active,label_ar,label_en,label_fr,version,updated_by,updated_at) ON hr.expense_claim_category TO hr_dev_api';
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.expense_claim_currency TO hr_dev_api';
     EXECUTE 'GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at) ON hr.expense_claim_review_policy TO hr_dev_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision TO hr_dev_api';
@@ -819,6 +847,7 @@ BEGIN
     EXECUTE 'GRANT UPDATE(status,version,current_revision,current_cycle,updated_at) ON hr.expense_claim TO hr_dev_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hr_dev_api';
   END IF;
 END
