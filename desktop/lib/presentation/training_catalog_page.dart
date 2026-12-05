@@ -69,6 +69,8 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
   late final TabController _tabs;
   TrainingProvidersResult? _providers;
   TrainingCoursesResult? _courses;
+  Object? _providersError;
+  Object? _coursesError;
   bool _loading = true;
   Object? _error;
   int _loadGeneration = 0;
@@ -102,19 +104,61 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
     setState(() {
       _providers = null;
       _courses = null;
+      _providersError = null;
+      _coursesError = null;
       _loading = true;
       _error = null;
     });
     try {
       final host = ref.read(hostProvider);
+      Future<Object> capture<T>(Future<T> request) async {
+        try {
+          return await request;
+        } catch (error) {
+          return _TrainingCatalogLoadFailure(error);
+        }
+      }
+
       final values = await Future.wait<Object>([
-        host.trainingProviders(token, widget.company.id),
-        host.trainingCourses(token, widget.company.id),
+        capture(host.trainingProviders(token, widget.company.id)),
+        capture(host.trainingCourses(token, widget.company.id)),
       ]);
       if (mounted && generation == _loadGeneration) {
         setState(() {
-          _providers = values[0] as TrainingProvidersResult;
-          _courses = values[1] as TrainingCoursesResult;
+          final providerValue = values[0];
+          if (providerValue is TrainingProvidersResult) {
+            _providers = providerValue;
+          } else {
+            _providers = TrainingProvidersResult(
+              providers: const [],
+              capabilities: const TrainingCatalogCapabilities(
+                canRead: false,
+                canManage: false,
+                canEnroll: false,
+                canRecordAttendance: false,
+                canReview: false,
+                canExport: false,
+              ),
+            );
+            _providersError = (providerValue as _TrainingCatalogLoadFailure).error;
+          }
+          final courseValue = values[1];
+          if (courseValue is TrainingCoursesResult) {
+            _courses = courseValue;
+          } else {
+            _courses = TrainingCoursesResult(
+              courses: const [],
+              capabilities: const TrainingCatalogCapabilities(
+                canRead: false,
+                canManage: false,
+                canEnroll: false,
+                canRecordAttendance: false,
+                canReview: false,
+                canExport: false,
+              ),
+            );
+            _coursesError = (courseValue as _TrainingCatalogLoadFailure).error;
+          }
         });
       }
     } catch (error) {
@@ -323,6 +367,7 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
   );
 
   Widget _providersPanel(BuildContext context, String locale) {
+    if (_providersError != null) return _panelError(context, _providersError!);
     final result = _providers!;
     final canList =
         result.capabilities.canRead ||
@@ -365,6 +410,7 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
   }
 
   Widget _coursesPanel(BuildContext context, String locale) {
+    if (_coursesError != null) return _panelError(context, _coursesError!);
     final result = _courses!;
     final canList =
         result.capabilities.canRead ||
@@ -430,6 +476,33 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
       child: Text(message, textAlign: TextAlign.center),
     ),
   );
+
+  Widget _panelError(BuildContext context, Object error) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _trainingCatalogError(context, error),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+            label: Text(_trainingCatalogText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _TrainingCatalogLoadFailure {
+  const _TrainingCatalogLoadFailure(this.error);
+  final Object error;
 }
 
 class _ProviderDraft {

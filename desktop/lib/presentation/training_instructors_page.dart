@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -59,6 +60,8 @@ class TrainingInstructorsPage extends ConsumerStatefulWidget {
 class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPage> {
   TrainingInstructorsResult? _result;
   List<TrainingProviderRecord> _providers = const [];
+  bool _providerCatalogAvailable = false;
+  bool _providerCatalogLoading = true;
   String? _providerFilter;
   bool _loading = true;
   Object? _error;
@@ -86,22 +89,19 @@ class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPag
       _result = null;
       _error = null;
       _loading = true;
+      _providerCatalogLoading = true;
     });
     try {
-      final host = ref.read(hostProvider);
-      final values = await Future.wait<Object>([
-        host.trainingInstructors(
-          token,
-          widget.company.id,
-          providerId: _providerFilter,
-        ),
-        host.trainingProviders(token, widget.company.id),
-      ]);
+      final result = await ref.read(hostProvider).trainingInstructors(
+        token,
+        widget.company.id,
+        providerId: _providerFilter,
+      );
       if (mounted && generation == _loadGeneration) {
-        setState(() {
-          _result = values[0] as TrainingInstructorsResult;
-          _providers = (values[1] as TrainingProvidersResult).providers;
-        });
+        setState(() => _result = result);
+        // Provider data is optional for reading instructors: branch-scoped
+        // readers may not have company access to the provider catalogue.
+        unawaited(_loadProviderCatalog(generation));
       }
     } catch (error) {
       if (mounted && generation == _loadGeneration) {
@@ -110,6 +110,31 @@ class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPag
     } finally {
       if (mounted && generation == _loadGeneration) {
         setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _loadProviderCatalog(int generation) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .trainingProviders(token, widget.company.id);
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _providers = result.providers;
+          _providerCatalogAvailable = true;
+          _providerCatalogLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _providers = const [];
+          _providerCatalogAvailable = false;
+          _providerCatalogLoading = false;
+        });
       }
     }
   }
@@ -202,7 +227,8 @@ class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPag
     final capabilities = result?.capabilities;
     final canRead = capabilities != null &&
         (capabilities.canRead || capabilities.canManage || capabilities.canReview);
-    final canManage = capabilities?.canManage == true;
+    final canManage = capabilities?.canManage == true &&
+        _providerCatalogAvailable;
     return Scaffold(
       floatingActionButton: !_loading && _error == null && canManage
           ? FloatingActionButton.extended(
@@ -221,6 +247,9 @@ class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPag
               initialValue: _providerFilter,
               decoration: InputDecoration(
                 labelText: _instructorText(context, 'تصفية حسب المزوّد', 'Filter by provider', 'Filtrer par prestataire'),
+                helperText: !_providerCatalogAvailable && !_providerCatalogLoading
+                    ? _instructorText(context, 'قائمة المزوّدين غير متاحة؛ ما زال بإمكانك قراءة قائمة المدربين.', 'Provider choices are unavailable; the instructor list remains available.', 'La liste des prestataires est indisponible; la liste des formateurs reste accessible.')
+                    : null,
               ),
               items: [
                 DropdownMenuItem<String?>(
@@ -233,7 +262,9 @@ class _TrainingInstructorsPageState extends ConsumerState<TrainingInstructorsPag
                     child: Text(provider.name(Localizations.localeOf(context).languageCode)),
                   ),
               ],
-              onChanged: (value) {
+              onChanged: !_providerCatalogAvailable || _providerCatalogLoading
+                  ? null
+                  : (value) {
                 _providerFilter = value;
                 _load();
               },
