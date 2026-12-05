@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T18:11:00Z",
+  "updatedAt": "2026-12-05T18:14:00Z",
   "currentPhase": 4,
-  "currentSubphase": "F28 #502/#503 merged; fixed-slice score 91.5%. M #505 and W2 implement separate F42 limit messages/HostClient code preservation; W3 source coverage, W4/W6 review. W1 and W5 work disjoint F47 backend/UI audits; #504 tracks cross-company F49 session scope. W6 durable review comment 7442904602 records #505 clear with W2 dependency.",
-  "currentBatch": "B010@793cdb3 (#502/#503 merged after #501; next F42 changes are on separate draft branches)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. F28 91.5% evidence-based partial progress; remaining 8.5 points are unearned. Owner-approved core #342 behavior delivered; only the later positive opening/adjustment reset subcase remains fail-closed pending answer. Main unchanged and TestGate locked. M #505 owns localized F42 error messages; W2 HostClient allowlist and W3 source cases pending. New F49 session-scope question #504; F47 backend/UI audits continue.",
-  "next": "Review/complete F42 #505 + W2/W3 source PRs and merge after exact-head reviews. Continue F47 independent lanes. Follow owner #504; preserve F49 session scope and F28 #342 ambiguous reset behavior until owner response. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F42: #508 HostClient, #506 source coverage and manager #505 localized UI are open on B010@793cdb3, W6 reviewing exact heads; dependency order #508/#506 before #505. F47: W1 #509 scalar query validation, W3 source coverage, W4 review; W5 #507 scope UI and W6 review. F49 #504 owner question remains isolated.",
+  "currentBatch": "B010@793cdb3; active PRs #505/#506/#507/#508/#509 (all draft, no tests run)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. F28 remains 91.5% evidence-weighted with 8.5 points unearned and the specific #342 reset subcase fail-closed. F42 work is split by file: M #505 UI messages, W2 #508 allowlist parsing, W3 #506 source coverage; W6 review. F47 work is split: W1 #509 repeated/unknown scalar query validation, W5 #507 vehicle scope display, W3 source coverage, W4/W6 review. F49 session scope decision #504 awaits owner. Main unchanged, TestGate locked.",
+  "next": "Review and integrate F42 in dependency order (#508 HostClient + #506 source tests, then #505 UI); review F47 #509/#507 and source coverage. Continue other ready tasks. No test/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,83 +46,83 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Implement F42 presentation messages under PR #505; coordinate W2/W3 dependency and F47/F49 handoffs; keep F28 evidence score current.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "task/B010-M-F42-limit-messages@afb4cef",
-      "lastDelivery": "PR #505@afb4cef opened with AR/EN/FR messages and widget source cases; NOT RUN.",
-      "backupTask": "F28 approved core complete; follow up only when owner answers #342/#504."
+      "task": "Implement F42 localized limit error messages in PR #505; integrate W2/W3 after exact review.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "PR #505@afb4cef opened; W6 durable review clear, dependency on #508 HostClient.",
+      "backupTask": "Continue F28/#342 fail-closed tracking; follow #504 owner answer and review B010 integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F47 backend/API audit for one safe approved gap; no scope change.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "F42/F43 audit found no safe backend delta; #504 opened for narrow multi-company session question.",
-      "backupTask": "F49 #504 session-scope decision follow-up, then T07 source audit."
+      "task": "F47 backend scalar query validation PR #509; respond to W4/W3 review and preserve valid request behavior.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "#509@8413422 adds exact parser for fleet scalar filters; no route/auth changes; NOT RUN.",
+      "backupTask": "F49 #504 follow-up, then T07 source review."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 HostClient allowlist extraction: preserve only the three approved limit codes, including 422; source handoff.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "Manager PR #505 owns presentation messages; W2 owns HostClient only.",
-      "backupTask": "F47/F49 desktop audit on disjoint files."
+      "task": "F42 HostClient allowlist PR #508; preserve exactly 3 approved 409/422 codes on submit/resubmit.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "#508@246d7b7 published, HostClient file only; W3 dependent #506; NOT RUN.",
+      "backupTask": "F46/F47 UI source audit on files disjoint from #505/#507."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F42 source-only HostClient cases/matrix for allowlisted error codes and generic unknown codes; NOT RUN.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "#503 merged after W6 review; no tests run.",
-      "backupTask": "F41/F46 source coverage independent of owner-blocked rules."
+      "task": "Review/write source coverage for #508/#509; #506 F42 cases already published.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "#506@f06ebce contains only HostClient source test + matrix; #509 F47 source cases requested.",
+      "backupTask": "F41/F46 source coverage independent of owner blockers."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review manager PR #505 exact head; then review F47 backend PR if opened.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "#502/#503 cleared; F28 exact-base review completed.",
-      "backupTask": "F28 #342 only after owner clarifies 7440439669."
+      "task": "Review W1 #509 exact head; then audit another independent backend slice.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "W1 #509 scope confirmed from #360 singular scalar filters; no code tests.",
+      "backupTask": "F28 #342 only when owner clarifies the 0.5-point subcase."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F47 company vehicle desktop UI audit and bounded implementation if the approved contract permits it.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "Synced #502 to B010 and #502/#503 merged.",
-      "backupTask": "F43 UI audit excluding owner-blocked #224/#404 decisions."
+      "task": "F47 vehicle scope display PR #507 exact head; finalize W6 review.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "#507@b4fe494 shows server-supplied scope; malformed values omitted; source cases NOT RUN.",
+      "backupTask": "F43 UI audit excluding #224/#404 owner-blocked decisions."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #505 and W2/W3 F42 exact heads; source/security review only, no execution.",
-      "updatedAt": "2026-12-05T18:11:00Z",
-      "lastConfirmedAt": "2026-12-05T18:11:00Z",
-      "branch": "PR #505@afb4ceff review comment 7442904602",
-      "lastDelivery": "Posted durable source review on #505 exact head afb4ceff; clear within scope, W2 HostClient code retention required before merge; no approval/tests.",
+      "task": "Review #508/#506 F42 and #507/#509 F47 exact heads; do not execute checks.",
+      "updatedAt": "2026-12-05T18:14:00Z",
+      "lastConfirmedAt": "2026-12-05T18:14:00Z",
+      "branch": "batch/B010@793cdb3; exact PR heads in task records",
+      "lastDelivery": "#505@afb4cef durable review comment 7442904602; next heads queued.",
       "backupTask": "B010 security review."
     }
   ],
@@ -4470,6 +4470,42 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/505",
       "branch": "task/B010-M-F42-limit-messages@afb4cef; base batch/B010@793cdb3",
       "updatedAt": "2026-12-05T18:08:00Z"
+    },
+    {
+      "id": "B010-F42-LIMIT-ERROR-HOST",
+      "status": "in_progress",
+      "name": "Allowlist only three owner-approved limit codes from 409/422 submit/resubmit; unknown/malformed stays generic. Tests NOT RUN.",
+      "worker": "W2/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/508",
+      "branch": "task/B010-W2-F42-limit-error-codes@246d7b7; base B010@793cdb3",
+      "updatedAt": "2026-12-05T18:14:00Z"
+    },
+    {
+      "id": "B010-F42-LIMIT-ERROR-SOURCE",
+      "status": "in_progress",
+      "name": "Source-only assertions for three limit codes and generic unknown error behavior; NOT RUN.",
+      "worker": "W3/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/506",
+      "branch": "B010@793cdb3",
+      "updatedAt": "2026-12-05T18:14:00Z"
+    },
+    {
+      "id": "B010-F47-VEHICLE-SCOPE-UI",
+      "status": "in_progress",
+      "name": "Display server-returned company-wide/branch vehicle scope; malformed values omitted; widget sources NOT RUN.",
+      "worker": "W5/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/507",
+      "branch": "task/B010-W5-F47-vehicle-scope-ui@b4fe494; base B010@793cdb3",
+      "updatedAt": "2026-12-05T18:14:00Z"
+    },
+    {
+      "id": "B010-F47-SCALAR-QUERY",
+      "status": "in_progress",
+      "name": "Reject repeated/unknown keys on scalar fleet filters; valid requests and authorization unchanged. Source cases NOT RUN.",
+      "worker": "W1/W3/W4",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/509",
+      "branch": "task/B010-W1-F47-scalar-query-validation@8413422; base B010@793cdb3",
+      "updatedAt": "2026-12-05T18:14:00Z"
     }
   ],
   "blockers": [
@@ -6467,6 +6503,12 @@
       "worker": "W6",
       "status": "active",
       "message": "GitHub handoff comment 7442904602 now records exact-head #505 review and dependency. No merge approval or test execution."
+    },
+    {
+      "at": "2026-12-05T18:14:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Five draft PR lanes on B010@793cdb3: #505/#506/#508 F42 and #507/#509 F47, all source-only and NOT RUN. Integration order and reviewers assigned; #504/#342 blockers remain scoped."
     }
   ],
   "progressV2": {
@@ -6855,6 +6897,12 @@
       "worker": "W6/M",
       "status": "active",
       "message": "W6 posted durable source review on PR #505@afb4ceff, clear within the two owned files with W2 HostClient code retention required before merge; no tests or checks."
+    },
+    {
+      "at": "2026-12-05T18:14:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Active F42 PRs: #508 HostClient, #506 source tests, manager #505 UI. W6 review queued; #505 clear but depends on #508. F47: W1 #509 exact scalar-query parser, W5 #507 vehicle scope display, W3 source coverage, W4/W6 review. No tests/checks; F28 91.5%, core metrics unchanged."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
