@@ -227,7 +227,8 @@ BEGIN
   SELECT branch_id INTO session_branch FROM hr.training_session
     WHERE company_id=p_company AND id=p_session;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'training session not found' USING ERRCODE='P0002';
+    RAISE EXCEPTION 'training session outside manager scope'
+      USING ERRCODE='42501';
   END IF;
   IF session_branch IS NULL THEN
     IF NOT hr.can_access(p_company,'training.manage') THEN
