@@ -148,7 +148,8 @@ final class EmployeeIdentityBindings {
       final changed = await tx.execute(
         Sql.named('''
           UPDATE hr.employee_identity_binding SET status='revoked',
-            version=version+1,revoked_by=CAST(@actor AS uuid),revoked_at=now()
+            version=version+1,revoked_by=CAST(@actor AS uuid),revoked_at=now(),
+            revocation_reason='revoked'
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@binding AS uuid)
           RETURNING id::text,status,version
         '''),

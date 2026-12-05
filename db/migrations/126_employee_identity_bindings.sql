@@ -11,13 +11,17 @@ CREATE TABLE hr.employee_identity_binding (
   created_at timestamptz NOT NULL DEFAULT now(),
   revoked_by uuid REFERENCES hr.app_user(id),
   revoked_at timestamptz,
+  revocation_reason text CHECK (revocation_reason IN
+    ('revoked','employee_ended','user_disabled')),
   UNIQUE(company_id,id),
   FOREIGN KEY(company_id,employee_id)
     REFERENCES hr.employee(company_id,id),
   FOREIGN KEY(company_id,user_id)
     REFERENCES hr.membership(company_id,user_id),
-  CHECK ((status='active' AND revoked_by IS NULL AND revoked_at IS NULL)
-      OR (status='revoked' AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL))
+  CHECK ((status='active' AND revoked_by IS NULL AND revoked_at IS NULL
+        AND revocation_reason IS NULL)
+      OR (status='revoked' AND revoked_by IS NOT NULL AND revoked_at IS NOT NULL
+        AND revocation_reason IS NOT NULL))
 );
 CREATE UNIQUE INDEX employee_identity_binding_active_employee
   ON hr.employee_identity_binding(company_id,employee_id) WHERE status='active';
@@ -110,7 +114,7 @@ DECLARE v_actor uuid; v_action text;
 BEGIN
   v_actor:=CASE WHEN TG_OP='INSERT' THEN NEW.created_by ELSE NEW.revoked_by END;
   v_action:=CASE WHEN TG_OP='INSERT' THEN 'created'
-    ELSE COALESCE(NULLIF(current_setting('hr.identity_binding_action',true),''),'revoked') END;
+    ELSE NEW.revocation_reason END;
   INSERT INTO hr.employee_identity_binding_event(company_id,binding_id,actor_id,action,version)
     VALUES(NEW.company_id,NEW.id,v_actor,v_action,NEW.version);
   INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
@@ -131,16 +135,14 @@ CREATE FUNCTION hr.revoke_employee_identity_binding(
 SET search_path=pg_catalog,hr AS $$
 DECLARE binding hr.employee_identity_binding%ROWTYPE;
 BEGIN
-  PERFORM set_config('hr.identity_binding_action',p_action,true);
   FOR binding IN SELECT * FROM hr.employee_identity_binding b
     WHERE b.company_id=p_company AND b.employee_id=p_employee AND b.status='active'
     FOR UPDATE
   LOOP
     UPDATE hr.employee_identity_binding SET status='revoked',version=version+1,
-      revoked_by=p_actor,revoked_at=clock_timestamp()
+      revoked_by=p_actor,revoked_at=clock_timestamp(),revocation_reason=p_action
       WHERE id=binding.id AND company_id=binding.company_id;
   END LOOP;
-  PERFORM set_config('hr.identity_binding_action','',true);
 END
 $$;
 REVOKE ALL ON FUNCTION hr.revoke_employee_identity_binding(uuid,uuid,text,uuid) FROM PUBLIC;
@@ -203,9 +205,9 @@ REVOKE ALL ON FUNCTION hr.employee_identity_subject(uuid) FROM PUBLIC;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
-    GRANT SELECT,INSERT,UPDATE ON hr.employee_identity_binding TO hrpro_api;
-    GRANT SELECT,INSERT ON hr.employee_identity_binding_event TO hrpro_api;
-    GRANT USAGE,SELECT ON SEQUENCE hr.employee_identity_binding_event_id_seq TO hrpro_api;
-    GRANT EXECUTE ON FUNCTION hr.employee_identity_subject(uuid) TO hrpro_api;
+    EXECUTE 'GRANT SELECT,INSERT,UPDATE ON hr.employee_identity_binding TO hrpro_api';
+    EXECUTE 'GRANT SELECT,INSERT ON hr.employee_identity_binding_event TO hrpro_api';
+    EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.employee_identity_binding_event_id_seq TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_identity_subject(uuid) TO hrpro_api';
   END IF;
 END $$;
