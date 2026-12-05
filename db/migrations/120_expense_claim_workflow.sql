@@ -26,8 +26,10 @@ CREATE TABLE hr.expense_claim_category (
   PRIMARY KEY(company_id,id),
   FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id)
 );
-CREATE UNIQUE INDEX expense_claim_category_code_scope_idx
-  ON hr.expense_claim_category(company_id,COALESCE(branch_id,'00000000-0000-0000-0000-000000000000'::uuid),lower(code));
+CREATE UNIQUE INDEX expense_claim_category_company_code_idx
+  ON hr.expense_claim_category(company_id,lower(code)) WHERE branch_id IS NULL;
+CREATE UNIQUE INDEX expense_claim_category_branch_code_idx
+  ON hr.expense_claim_category(company_id,branch_id,lower(code)) WHERE branch_id IS NOT NULL;
 
 CREATE TABLE hr.expense_claim_currency (
   company_id uuid NOT NULL,
@@ -61,9 +63,12 @@ CREATE TABLE hr.expense_claim_review_policy (
   PRIMARY KEY(company_id,id),
   FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id)
 );
-CREATE UNIQUE INDEX expense_claim_one_active_review_policy_scope_idx
-  ON hr.expense_claim_review_policy(company_id,COALESCE(branch_id,'00000000-0000-0000-0000-000000000000'::uuid))
-  WHERE active;
+CREATE UNIQUE INDEX expense_claim_one_active_company_review_policy_idx
+  ON hr.expense_claim_review_policy(company_id)
+  WHERE active AND branch_id IS NULL;
+CREATE UNIQUE INDEX expense_claim_one_active_branch_review_policy_idx
+  ON hr.expense_claim_review_policy(company_id,branch_id)
+  WHERE active AND branch_id IS NOT NULL;
 
 CREATE TABLE hr.expense_claim_config_event (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -141,6 +146,14 @@ CREATE TABLE hr.expense_claim_review_decision (
   CHECK ((decision='reject' AND length(btrim(COALESCE(reason,''))) BETWEEN 1 AND 2000)
       OR (decision='approve' AND reason IS NULL))
 );
+
+CREATE OR REPLACE FUNCTION hr.expense_claim_employee_access(
+  p_company uuid,p_employee uuid,p_permission text
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT hr.employee_has_access(p_company,p_employee,p_permission)
+    AND hr.employee_has_access(p_company,p_employee,'employee.read_sensitive')
+$$;
 
 CREATE FUNCTION hr.expense_claim_user_has_permission(
   p_user uuid,p_company uuid,p_branch uuid,p_permission text
@@ -246,7 +259,7 @@ CREATE POLICY expense_claim_config_event_insert ON hr.expense_claim_config_event
     AND hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_review_cycle_read ON hr.expense_claim_review_cycle FOR SELECT
   USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.read')
-    OR (submitted_by=hr.actor_id() AND hr.expense_claim_employee_access(
+    OR (submitted_by=hr.actor_id() AND hr.expense_claim_workflow_employee_access(
       company_id,employee_id,'expense.claim.submit')));
 CREATE POLICY expense_claim_review_cycle_reviewer_read ON hr.expense_claim_review_cycle FOR SELECT
   USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
@@ -270,7 +283,7 @@ CREATE POLICY expense_claim_review_step_read ON hr.expense_claim_review_step FOR
         AND c.claim_id=expense_claim_review_step.claim_id
         AND c.cycle=expense_claim_review_step.cycle
         AND c.submitted_by=hr.actor_id()
-        AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'expense.claim.submit'))
+        AND hr.expense_claim_workflow_employee_access(c.company_id,c.employee_id,'expense.claim.submit'))
     OR (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
       AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle)));
 CREATE POLICY expense_claim_review_step_insert ON hr.expense_claim_review_step FOR INSERT
