@@ -8,7 +8,7 @@ Owner-approved scope: #236 owner decision (approved 2026-12-03). Implementation 
 |---|---|---|---|
 | Catalog | Company A provider/course/instructor | Company B cannot list, read, create against, or mutate A records | NOT RUN |
 | Branch scope | Branch reader/manager vs another branch | Session and participant rows stay within authorized branch | NOT RUN |
-| Roles | training.read/manage/enroll/attendance/review/export are distinct | Read cannot write; manager cannot enroll or record attendance; enrollment cannot alter catalog; attendance cannot approve; review cannot change outcomes; export needs explicit permission | NOT RUN |
+| Roles | training.read/manage/enroll/attendance/review/export are distinct | Catalog GET requires read/manage/review; enrollment/attendance flags expose no catalog access; read cannot write; enrollment cannot alter catalog; attendance cannot approve; review cannot change outcomes; export needs explicit permission | NOT RUN |
 | Session | Explicit mode, dates, branch, capacity | Invalid time range/mode/capacity rejected; no hidden mode/date/capacity defaults | NOT RUN |
 | Registration | Invite/register/confirm/cancel/waitlist | Immutable identity, explicit allowed transitions, actor, monotonic version and event kind are enforced; duplicate employee/session rejected | NOT RUN |
 | Capacity | Concurrent registrations at the capacity boundary | Lock/transaction prevents overbooking; waitlist is explicit and ordered only by recorded event order | NOT RUN |

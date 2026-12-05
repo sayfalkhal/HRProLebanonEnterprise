@@ -277,9 +277,7 @@ final class TrainingCatalog {
           AND (hr.can_access(CAST(@company AS uuid),@permission)
             OR (@permission='training.read' AND (
               hr.can_access(CAST(@company AS uuid),'training.manage')
-              OR hr.can_access(CAST(@company AS uuid),'training.review')
-              OR hr.can_access(CAST(@company AS uuid),'training.enroll')
-              OR hr.can_access(CAST(@company AS uuid),'training.attendance'))))
+              OR hr.can_access(CAST(@company AS uuid),'training.review')))
       '''),
       parameters: {'actor': actor, 'company': company, 'permission': permission},
     );
