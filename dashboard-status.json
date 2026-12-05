@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:19:10Z",
+  "updatedAt": "2026-12-05T07:19:55Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
-  "currentBatch": "B010 · F42 PR #397 advanced to 549-line workflow data/request changes (head 1e699ff); F42 UI #399 opened. F44 backend #394 and UI #398 continue; F43 review/API stack #389/#392/#393 continues.",
-  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 now includes configuration foundation and workflow API/data source; W6 found and reported route/event-history mismatches in prior checkpoint for W4 to correct. W2 UI draft #399 is open and awaits stacking on #397. F44 backend #394 and UI #398 are open; history/DTO/validation fixes are checkpointed. F43 #389/#392 and expanded NOT RUN source #393 remain open; reviewer identity still depends on #246. No functional acceptance; tests remain NOT RUN.",
-  "next": "Review W4 #397 latest corrections and complete remaining F42 workflow/UI integration; review #399 once stacked. Continue F44 #394/#395/#398 and F41 implementation audit. Resolve open #360/#375/#380/#391/#246 decisions without blocking independent work; preserve test gate.",
+  "currentBatch": "B010 · F42 API/data PR #397@1e699ff; W2 UI PR #399 stacked on #397; F44 backend #394@3b087f8/UI #398@f13b7e2; F41 source registry slice active.",
+  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 now has expanded workflow data/request source and W4 reports fixes for the currency event ID and exact route names; W6 review remains pending. W2 #399 is stacked on #397 with submit/resubmit/correction/history UI source. F44 #394/#398 continue with backend contract fixes and localized UI/navigation. F41 W1 is starting a non-calculating legal-source/provenance registry; legal calculation/settlement remain owner-blocked. Tests NOT RUN.",
+  "next": "Review W4 #397 fixes and advance remaining F42 workflow mutations; continue W2 detail integration and W3 source-only coverage. Review F44 #394/#398 and implement remaining F41 provenance foundation without legal calculations. Keep #360/#375/#380/#391/#246 decisions explicit; no testing/release until owner authorization.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager integrated F43/F44 dispatchers (#392/#395), maintains board and coordinates parallel PR review.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "Manager F43/F44 dispatcher integration (#392/#395), evidence dashboard and cross-PR coordination.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "task/B010-M-F44-dispatch@ed996cf",
-      "lastDelivery": "#392/#395 are open and stacked on source PRs; no tests/checks."
+      "lastDelivery": "Manager dispatcher PRs #392/#395 pushed; no checks/tests."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F41 source/contract audit against #216/#214; F44 backend #394 history/DTO fixes completed.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
-      "branch": "task/B010-W1-F44-goals@3b087f8; auditing F41",
-      "lastDelivery": "#394 history rows and PATCH contract corrected; reviewed W5 #398 and #395. No tests/checks."
+      "task": "F41 implementation foundation: append-only legal source/provenance registry only, no legal rules/calculation; response on #216 recorded.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
+      "branch": "F41 task branch checkpoint pending",
+      "lastDelivery": "F44 backend #394 contract/history fixes delivered; F41 audit documented missing legal rule source and safe non-calculating slice on #216. No tests/checks."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 stage-2 detail workflow UI/source checkpoint #399; stack on W4 #397 and continue residual integration.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "F42 stage-2 detail UI PR #399 stacked on W4 #397; continue response/history integration and source cases.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "task/B010-W2-F42-stage2-ui@5d28ffd",
-      "lastDelivery": "#399 adds capability parsing, submit/resubmit/correction calls, history rendering, stale-scope suppression and source cases; no tests/checks."
+      "lastDelivery": "#399 adds config/detail capabilities, submit/resubmit/correction, history and stale-scope behavior; NOT RUN."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F42 NOT RUN API source regression cases for #397; update branch against corrected exact routes.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "F42 API source regression cases against #397 exact config routes/validation; source tests NOT RUN.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "F42 source regression branch stacked on #397 (checkpoint pending)",
-      "lastDelivery": "F43 PR #393 review completed; additional rejection guard/no-write/decimal cases pushed at b580285; NOT RUN."
+      "lastDelivery": "F43 #393 expanded sources and review found no implementation blocker; NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F42 #397 workflow API/data and migration120; correct currency event identity/route findings, then continue submit/review/resubmit/correction.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "F42 workflow API/data #397; currency event identity and route-name defects fixed at latest head, continue handlers and review response.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "task/B010-W4-F42-workflow-foundation@1e699ff",
-      "lastDelivery": "#397 expanded to include workflow data/request source and migration120; fixes to W6 findings under review. No tests/checks."
+      "lastDelivery": "#397 expanded workflow data/request/migration120. W4 reports fixed currency resource IDs and exact singular policy/3-letter currency routes; no checks/tests."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F44 UI/client #398; complete final source pass and coordinate with W6/W1 review.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "F44 UI/client PR #398; continue source pass and respond to review.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "task/B010-W5-F44-goal-ui@f13b7e2",
-      "lastDelivery": "#398 adds navigation, revision-only PATCH, contract-compatible validators and detail/history source cases; NOT RUN."
+      "lastDelivery": "#398 includes dashboard navigation, revision-only PATCH, strict contract validation and detail/history source cases. No tests/checks."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review F44 #398 and audit F41 implementation against #216/#214; F42 findings #397 posted and W4 fixing.",
-      "updatedAt": "2026-12-05T07:19:10Z",
-      "lastConfirmedAt": "2026-12-05T07:19:10Z",
+      "task": "Read-only review F44 #398 and F41 owner scope; #397 fixes await verification.",
+      "updatedAt": "2026-12-05T07:19:55Z",
+      "lastConfirmedAt": "2026-12-05T07:19:55Z",
       "branch": "read-only PR review",
-      "lastDelivery": "Reviewed #397 and #396; posted currency event identity and route mismatch findings on #397; #396 fix accepted in source. No tests/checks."
+      "lastDelivery": "Posted concrete #397 currency event/route findings and #360 capability proposal; reviewing fixes/next PRs, no tests."
     }
   ],
   "items": [
