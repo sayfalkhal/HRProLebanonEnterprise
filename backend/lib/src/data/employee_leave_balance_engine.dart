@@ -914,6 +914,13 @@ final class EmployeeLeaveBalanceEngine {
     final context = history ?? await _readHistory(tx, company, employee, date);
     final serviceState = context.serviceStateOn(date);
     if (serviceState == null) throw const LeaveBalanceUnresolved();
+    final contractEligibility = await _contractEligibilityAsOf(
+      tx,
+      company: company,
+      employee: employee,
+      date: date,
+      rules: rules,
+    );
     final matching = <LeaveBalanceRule>[];
     int? highestUnknownPriority;
     for (final rule in rules) {
@@ -927,7 +934,19 @@ final class EmployeeLeaveBalanceEngine {
         'employment_type' => context.assignmentOn(context.employmentTypes, date) == null
             ? null
             : context.assignmentOn(context.employmentTypes, date) == rule.selectorId,
-        'contract' => null,
+        // A contract outside its inclusive starts_on/ends_on interval is a
+        // known non-match; an in-interval date without an explicit event is
+        // unknown and follows the same priority fail-closed rule as other
+        // historical selectors.
+        // Policy writes validate that a contract selector is a real,
+        // same-company contract. employee_contract RLS may hide a valid
+        // selector owned by another employee; an absent map key is therefore
+        // a known non-match. A present key with null still means this
+        // employee's visible contract has no effective eligibility event,
+        // which remains unresolved.
+        'contract' => contractEligibility.containsKey(rule.selectorId)
+            ? contractEligibility[rule.selectorId]
+            : false,
         _ => null,
       };
       if (match == true) {
@@ -950,6 +969,61 @@ final class EmployeeLeaveBalanceEngine {
     final top = matching.where((rule) => rule.priority == matching.first.priority).toList();
     if (top.length != 1) throw const LeaveBalanceUnresolved();
     return _ResolvedRule(top.single, serviceState);
+  }
+
+  Future<Map<String, bool?>> _contractEligibilityAsOf(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String date,
+    required List<LeaveBalanceRule> rules,
+  }) async {
+    final contractIds = rules
+        .where((rule) => rule.selectorKind == 'contract')
+        .map((rule) => rule.selectorId!)
+        .toSet()
+        .toList();
+    if (contractIds.isEmpty) return const {};
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,
+          -- Contract interval semantics match existing compensation queries.
+          CASE
+            WHEN c.employee_id<>CAST(@employee AS uuid)
+              OR c.starts_on>CAST(@date AS date)
+              OR (c.ends_on IS NOT NULL AND c.ends_on<CAST(@date AS date))
+              THEN 'ineligible'
+            ELSE event.eligibility
+          END
+        FROM hr.employee_contract c
+        LEFT JOIN LATERAL (
+          SELECT e.eligibility
+          FROM hr.employee_contract_eligibility_event e
+          WHERE e.company_id=c.company_id AND e.employee_id=c.employee_id
+            AND e.contract_id=c.id AND e.effective_on<=CAST(@date AS date)
+          ORDER BY e.effective_on DESC,e.event_version DESC
+          LIMIT 1
+        ) event ON true
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.id=ANY(CAST(@contracts AS uuid[]))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'date': date,
+        'contracts': contractIds,
+      },
+    );
+    final result = <String, bool?>{};
+    for (final row in rows) {
+      final eligibility = row[1] as String?;
+      result[row[0] as String] = switch (eligibility) {
+        'eligible' => true,
+        'ineligible' => false,
+        _ => null,
+      };
+    }
+    return result;
   }
 
   Future<_HistoryContext> _readHistory(

@@ -31,10 +31,26 @@ GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
   hr.employee_leave_balance_opening_request,
   hr.employee_leave_balance_opening_review FROM hrpro_api;
+GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
+  hr.expense_claim_event TO hrpro_api;
+GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
+  TO hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_access(uuid,uuid,text)
+  TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_snapshot(uuid,uuid,text)
+  TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.expense_claim,hr.expense_claim_revision,
+  hr.expense_claim_event FROM hrpro_api;
+GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
+  TO hrpro_api;
 GRANT SELECT ON hr.employee_leave_balance_lot TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation TO hrpro_api;
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot,
   hr.employee_leave_balance_lot_allocation FROM hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_contract_eligibility_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.employee_contract_eligibility_event_id_seq TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_contract_eligibility_event FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
@@ -157,6 +173,44 @@ GRANT EXECUTE ON FUNCTION hr.attendance_device_employee_write_access(uuid,uuid,u
 GRANT EXECUTE ON FUNCTION hr.attendance_device_mapping_target(uuid,uuid,bytea) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_report_config_access(uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_period_is_open(uuid,uuid[],timestamptz) TO hrpro_api;
+-- F47 fleet foundation (migration 116).
+GRANT SELECT, INSERT, UPDATE ON hr.fleet_vehicle, hr.fleet_assignment TO hrpro_api;
+GRANT SELECT, INSERT ON hr.fleet_service_record, hr.fleet_expense_record, hr.fleet_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.fleet_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text),
+  hr.fleet_has_read_scope(uuid),
+  hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid),
+  hr.fleet_vehicle_report(uuid,uuid,date,date),
+  hr.fleet_currency_summary(uuid,uuid,date,date) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.fleet_event, hr.fleet_service_record, hr.fleet_expense_record FROM hrpro_api;
+-- F46 training catalog/session foundation (migration 117).
+GRANT SELECT, INSERT, UPDATE ON hr.training_provider, hr.training_instructor,
+  hr.training_course, hr.training_session, hr.training_registration,
+  hr.training_result TO hrpro_api;
+GRANT SELECT, INSERT ON hr.training_session_instructor, hr.training_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.training_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.training_registration_capacity_count(uuid,uuid) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.training_can_access_any_branch(uuid,text) TO hrpro_api;
+REVOKE DELETE ON hr.training_provider, hr.training_instructor, hr.training_course,
+  hr.training_session, hr.training_registration, hr.training_result,
+  hr.training_session_instructor FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.training_event, hr.training_session_instructor FROM hrpro_api;
+-- F43 travel authorization estimates and approval routing (migration 118).
+GRANT SELECT, INSERT, UPDATE ON hr.travel_approval_policy, hr.travel_request
+  TO hrpro_api;
+GRANT SELECT, INSERT ON hr.travel_policy_event, hr.travel_request_revision,
+  hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event
+  TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.travel_policy_event_id_seq,
+  hr.travel_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.travel_scope_access(uuid,uuid,text),
+  hr.travel_manage_branches(uuid), hr.travel_eligible_reviewers(uuid,uuid),
+  hr.travel_user_has_permission(uuid,uuid,uuid,text) TO hrpro_api;
+REVOKE DELETE ON hr.travel_approval_policy, hr.travel_request,
+  hr.travel_policy_event, hr.travel_request_revision, hr.travel_approval_step,
+  hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.travel_policy_event, hr.travel_request_revision,
+  hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
 -- F38 benefits: catalog writes are company-scoped; enrollment state is
 -- versioned, while revisions, dependent payloads, links, and history append.
 GRANT SELECT, INSERT ON hr.benefit_provider,

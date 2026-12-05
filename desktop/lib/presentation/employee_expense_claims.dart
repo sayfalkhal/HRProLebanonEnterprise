@@ -1,0 +1,1138 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../application/providers.dart';
+import '../data/branch_record.dart';
+import '../data/host_client.dart';
+
+String _claimText(BuildContext context, String ar, String en, String fr) =>
+    switch (Localizations.localeOf(context).languageCode) {
+      'ar' => ar,
+      'fr' => fr,
+      _ => en,
+    };
+
+String _claimDate(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+class EmployeeExpenseClaimsView extends ConsumerStatefulWidget {
+  const EmployeeExpenseClaimsView({
+    required this.company,
+    required this.employee,
+    required this.organizationUnits,
+    required this.directory,
+    super.key,
+  });
+
+  final Company company;
+  final EmployeeRecord employee;
+  final List<OrganizationUnit> organizationUnits;
+  final EmployeeExpenseClaimsDirectory directory;
+
+  @override
+  ConsumerState<EmployeeExpenseClaimsView> createState() =>
+      _EmployeeExpenseClaimsViewState();
+}
+
+class _EmployeeExpenseClaimsViewState
+    extends ConsumerState<EmployeeExpenseClaimsView> {
+  late EmployeeExpenseClaimsDirectory _directory;
+  Map<String, dynamic>? _detail;
+  String? _selectedClaimId;
+  String? _error;
+  bool _loadingList = false;
+  bool _loadingDetail = false;
+  bool _withdrawBusy = false;
+  int _listGeneration = 0;
+  int _detailGeneration = 0;
+  final Map<String, String> _pendingOperations = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _directory = widget.directory;
+  }
+
+  Future<String> _token() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) throw const HostError(ApiFailure.unauthorized);
+    return token;
+  }
+
+  Future<void> _loadList({bool showSpinner = false}) async {
+    final generation = ++_listGeneration;
+    if (showSpinner && mounted) {
+      setState(() {
+        _loadingList = true;
+        _error = null;
+      });
+    }
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .employeeExpenseClaims(
+            await _token(),
+            widget.company.id,
+            widget.employee,
+          );
+      if (!mounted || generation != _listGeneration) return;
+      setState(() {
+        _directory = result;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted || generation != _listGeneration) return;
+      setState(() {
+        _directory = (
+          claims: const [],
+          canRead: false,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+        );
+        _detail = null;
+        _selectedClaimId = null;
+        _error = _failureText(context, error, loadingList: true);
+      });
+    } finally {
+      if (mounted && generation == _listGeneration) {
+        setState(() => _loadingList = false);
+      }
+    }
+  }
+
+  Future<void> _retrySelected() async {
+    final selectedId = _selectedClaimId;
+    if (selectedId != null) {
+      try {
+        await _loadDetail(selectedId);
+      } catch (_) {
+        return;
+      }
+    }
+    await _loadList(showSpinner: true);
+  }
+
+  Future<void> _selectClaim(String claimId) async {
+    try {
+      await _loadDetail(claimId);
+    } catch (_) {}
+  }
+
+  Future<void> _loadDetail(String claimId, {bool showSpinner = true}) async {
+    final generation = ++_detailGeneration;
+    if (showSpinner && mounted) {
+      setState(() {
+        _selectedClaimId = claimId;
+        _detail = null;
+        _loadingDetail = true;
+        _error = null;
+      });
+    }
+    try {
+      final detail = await ref
+          .read(hostProvider)
+          .employeeExpenseClaimDetail(
+            await _token(),
+            widget.company.id,
+            widget.employee,
+            claimId,
+          );
+      if (!mounted || generation != _detailGeneration) return;
+      setState(() {
+        _selectedClaimId = claimId;
+        _detail = detail;
+        _loadingDetail = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted || generation != _detailGeneration) return;
+      setState(() {
+        _selectedClaimId = claimId;
+        _detail = null;
+        _loadingDetail = false;
+        _error = _failureText(context, error, loadingList: false);
+      });
+      rethrow;
+    }
+  }
+
+  String _failureText(
+    BuildContext context,
+    Object error, {
+    required bool loadingList,
+    bool savingDraft = false,
+    bool withdrawing = false,
+  }) {
+    final strings = _claimText;
+    if (error is HostError) {
+      return switch (error.reason) {
+        ApiFailure.forbidden => strings(
+          context,
+          'لا تملك صلاحية الوصول إلى مطالبات المصاريف لهذا الموظف.',
+          'You are not authorized to access this employee’s expense claims.',
+          'Vous n’êtes pas autorisé à consulter les notes de frais de cet employé.',
+        ),
+        ApiFailure.conflict => strings(
+          context,
+          savingDraft
+              ? 'تغير الإصدار. بقيت المدخلات محفوظة؛ أعد تحميل السجل قبل المتابعة.'
+              : withdrawing
+              ? 'تغيرت المسودة. أعد تحميلها قبل السحب.'
+              : 'تغيرت المطالبة. أعد تحميلها قبل المتابعة.',
+          savingDraft
+              ? 'The version changed. Your inputs are preserved; reload the record before continuing.'
+              : withdrawing
+              ? 'The draft changed. Reload it before withdrawing.'
+              : 'The claim changed. Reload it before continuing.',
+          savingDraft
+              ? 'La version a changé. Vos données sont conservées ; rechargez le dossier avant de continuer.'
+              : withdrawing
+              ? 'Le brouillon a changé. Rechargez-le avant de le retirer.'
+              : 'La demande a changé. Rechargez-la avant de continuer.',
+        ),
+        ApiFailure.invalidCredentials || ApiFailure.unauthorized => strings(
+          context,
+          'انتهت الجلسة. سجّل الدخول مجدداً.',
+          'Your session expired. Sign in again.',
+          'Votre session a expiré. Reconnectez-vous.',
+        ),
+        ApiFailure.rateLimited => strings(
+          context,
+          'تجاوزت حد الطلبات. حاول لاحقاً.',
+          'Too many requests. Try again later.',
+          'Trop de requêtes. Réessayez plus tard.',
+        ),
+        ApiFailure.unavailable => strings(
+          context,
+          savingDraft && error.code == 'invalid_expense_claim'
+              ? 'تحقق من التاريخ والمبلغ والعملة والغرض والمراجع المحددة.'
+              : savingDraft
+              ? 'تعذّر حفظ المسودة. يمكنك إعادة المحاولة بالقيم نفسها.'
+              : withdrawing
+              ? 'تعذّر سحب المسودة. يمكنك إعادة المحاولة.'
+              : loadingList
+              ? 'تعذّر تحميل مطالبات المصاريف.'
+              : 'تعذّر تحميل تفاصيل المطالبة.',
+          savingDraft && error.code == 'invalid_expense_claim'
+              ? 'Check the date, amount, currency, purpose, and selected references.'
+              : savingDraft
+              ? 'Could not save the draft. You can retry with the same values.'
+              : withdrawing
+              ? 'Could not withdraw the draft. You can retry.'
+              : loadingList
+              ? 'Could not load expense claims.'
+              : 'Could not load claim details.',
+          savingDraft && error.code == 'invalid_expense_claim'
+              ? 'Vérifiez la date, le montant, la devise, l’objet et les références sélectionnées.'
+              : savingDraft
+              ? 'Impossible d’enregistrer le brouillon. Vous pouvez réessayer avec les mêmes valeurs.'
+              : withdrawing
+              ? 'Impossible de retirer le brouillon. Vous pouvez réessayer.'
+              : loadingList
+              ? 'Impossible de charger les notes de frais.'
+              : 'Impossible de charger le détail de la demande.',
+        ),
+      };
+    }
+    return strings(
+      context,
+      savingDraft
+          ? 'تعذّر حفظ المسودة. يمكنك إعادة المحاولة بالقيم نفسها.'
+          : withdrawing
+          ? 'تعذّر سحب المسودة. يمكنك إعادة المحاولة.'
+          : loadingList
+          ? 'تعذّر تحميل مطالبات المصاريف.'
+          : 'تعذّر تحميل تفاصيل المطالبة.',
+      savingDraft
+          ? 'Could not save the draft. You can retry with the same values.'
+          : withdrawing
+          ? 'Could not withdraw the draft. You can retry.'
+          : loadingList
+          ? 'Could not load expense claims.'
+          : 'Could not load claim details.',
+      savingDraft
+          ? 'Impossible d’enregistrer le brouillon. Vous pouvez réessayer avec les mêmes valeurs.'
+          : withdrawing
+          ? 'Impossible de retirer le brouillon. Vous pouvez réessayer.'
+          : loadingList
+          ? 'Impossible de charger les notes de frais.'
+          : 'Impossible de charger le détail de la demande.',
+    );
+  }
+
+  String _operationId(String signature) {
+    return _pendingOperations.putIfAbsent(signature, newOperationId);
+  }
+
+  void _clearOperation(String signature) {
+    _pendingOperations.remove(signature);
+  }
+
+  Future<Map<String, Object?>?> _openDraftEditor({
+    Map<String, dynamic>? revision,
+    required bool creating,
+  }) async {
+    final locale = Localizations.localeOf(context).languageCode;
+    final amount = TextEditingController(text: '${revision?['amount'] ?? ''}');
+    final currency = TextEditingController(
+      text: '${revision?['currency'] ?? ''}',
+    );
+    final purpose = TextEditingController(
+      text: '${revision?['purpose'] ?? ''}',
+    );
+    final project = TextEditingController(
+      text: '${revision?['project_reference'] ?? ''}',
+    );
+    final costCenters = widget.organizationUnits
+        .where((unit) => !unit.archived && unit.kind == 'cost_center')
+        .toList();
+    final savedCostCenter = revision?['cost_center_id'] as String?;
+    String? costCenterId = costCenters.any((unit) => unit.id == savedCostCenter)
+        ? savedCostCenter
+        : null;
+    final categoryId = revision?['category_id'] as String?;
+    DateTime? incurredOn;
+    final rawDate = revision?['incurred_on'];
+    if (rawDate is String) incurredOn = DateTime.tryParse(rawDate);
+    String? formError;
+    bool saving = false;
+    try {
+      return await showDialog<Map<String, Object?>>(
+        context: context,
+        barrierDismissible: !saving,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text(
+              _claimText(
+                dialogContext,
+                creating ? 'مسودة مطالبة مصروف' : 'تعديل مسودة المطالبة',
+                creating ? 'Expense claim draft' : 'Revise claim draft',
+                creating ? 'Brouillon de note de frais' : 'Modifier le brouillon',
+              ),
+            ),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const ValueKey('expense-claim-incurred-on'),
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              final selected = await showDatePicker(
+                                context: dialogContext,
+                                initialDate: incurredOn ?? DateTime.now(),
+                                firstDate: DateTime(1),
+                                lastDate: DateTime(9999),
+                              );
+                              if (selected != null) {
+                                setDialogState(
+                                  () => incurredOn = DateTime(
+                                    selected.year,
+                                    selected.month,
+                                    selected.day,
+                                  ),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.calendar_today_outlined),
+                      label: Text(
+                        incurredOn == null
+                            ? _claimText(
+                                dialogContext,
+                                'تاريخ المصروف — اختر عند توفره',
+                                'Incurred date — choose when known',
+                                'Date de dépense — à choisir si connue',
+                              )
+                            : '${_claimText(dialogContext, 'تاريخ المصروف', 'Incurred on', 'Dépensé le')} · ${_claimDate(incurredOn!)}',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('expense-claim-amount'),
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: false,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'المبلغ (صيغة عشرية)',
+                          'Amount (decimal string)',
+                          'Montant (valeur décimale)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('expense-claim-currency'),
+                      controller: currency,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'رمز العملة (3 أحرف)',
+                          'Currency code (3 letters)',
+                          'Code devise (3 lettres)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('expense-claim-purpose'),
+                      controller: purpose,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'الغرض',
+                          'Purpose',
+                          'Objet',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('expense-claim-project-reference'),
+                      controller: project,
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'مرجع المشروع (اختياري)',
+                          'Project reference (optional)',
+                          'Référence du projet (facultatif)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      key: const ValueKey('expense-claim-cost-center'),
+                      initialValue: costCenterId,
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'مركز التكلفة (اختياري)',
+                          'Cost center (optional)',
+                          'Centre de coûts (facultatif)',
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            _claimText(
+                              dialogContext,
+                              'غير محدد',
+                              'Unassigned',
+                              'Non attribué',
+                            ),
+                          ),
+                        ),
+                        for (final unit in costCenters)
+                          DropdownMenuItem<String?>(
+                            value: unit.id,
+                            child: Text(unit.name(locale)),
+                          ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (value) => setDialogState(() => costCenterId = value),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _claimText(
+                        dialogContext,
+                        'الفئة اختيارية حتى إعداد فئات الشركة. المسودة لا تُرسل للمراجعة.',
+                        'Category is optional until company categories are configured. Drafts cannot be submitted.',
+                        'La catégorie est facultative jusqu’à la configuration de l’entreprise. Le brouillon ne peut pas être soumis.',
+                      ),
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                    if (formError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        formError!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving
+                    ? null
+                    : () => Navigator.pop(dialogContext),
+                child: Text(
+                  _claimText(dialogContext, 'إلغاء', 'Cancel', 'Annuler'),
+                ),
+              ),
+              FilledButton(
+                key: const ValueKey('expense-claim-save-draft'),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final amountValue = amount.text.trim();
+                        final currencyValue = currency.text.trim().toUpperCase();
+                        final purposeValue = purpose.text.trim();
+                        final projectValue = project.text.trim();
+                        if (incurredOn == null) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'اختر تاريخ المصروف.',
+                              'Choose the incurred date.',
+                              'Choisissez la date de dépense.',
+                            ),
+                          );
+                          return;
+                        }
+                        final amountDigits = amountValue.replaceAll('.', '');
+                        if (amountValue.length > 100 ||
+                            !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$')
+                                .hasMatch(amountValue) ||
+                            !RegExp(r'[1-9]').hasMatch(amountDigits)) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'أدخل مبلغاً عشرياً موجباً صالحاً.',
+                              'Enter a valid positive decimal amount.',
+                              'Saisissez un montant décimal positif valide.',
+                            ),
+                          );
+                          return;
+                        }
+                        if (!RegExp(r'^[A-Z]{3}$').hasMatch(currencyValue)) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'أدخل رمز عملة من ثلاثة أحرف.',
+                              'Enter a three-letter currency code.',
+                              'Saisissez un code devise de trois lettres.',
+                            ),
+                          );
+                          return;
+                        }
+                        if (purposeValue.isEmpty ||
+                            purposeValue.runes.length > 2000 ||
+                            purposeValue.contains('\u0000')) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'أدخل الغرض ضمن الحد المسموح.',
+                              'Enter a purpose within the allowed length.',
+                              'Saisissez un objet dans la longueur autorisée.',
+                            ),
+                          );
+                          return;
+                        }
+                        if (projectValue.runes.length > 200 ||
+                            projectValue.contains('\u0000')) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'مرجع المشروع أطول من المسموح.',
+                              'The project reference is too long.',
+                              'La référence du projet est trop longue.',
+                            ),
+                          );
+                          return;
+                        }
+                        final fields = <String, Object?>{
+                          'incurred_on': _claimDate(incurredOn!),
+                          'amount': amountValue,
+                          'currency': currencyValue,
+                          'category_id': categoryId,
+                          'purpose': purposeValue,
+                          'project_reference': projectValue.isEmpty
+                              ? null
+                              : projectValue,
+                          'cost_center_id': costCenterId,
+                        };
+                        setDialogState(() {
+                          saving = true;
+                          formError = null;
+                        });
+                        try {
+                          await _saveDraft(
+                            fields,
+                            creating: creating,
+                          );
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext, fields);
+                          }
+                        } catch (error) {
+                          if (dialogContext.mounted) {
+                            setDialogState(() {
+                              formError = _failureText(
+                                dialogContext,
+                                error,
+                                loadingList: false,
+                                savingDraft: true,
+                              );
+                            });
+                          }
+                        } finally {
+                          if (dialogContext.mounted) {
+                            setDialogState(() => saving = false);
+                          }
+                        }
+                      },
+                child: saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        _claimText(
+                          dialogContext,
+                          'حفظ المسودة',
+                          'Save draft',
+                          'Enregistrer le brouillon',
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      amount.dispose();
+      currency.dispose();
+      purpose.dispose();
+      project.dispose();
+    }
+  }
+
+  Future<void> _saveDraft(
+    Map<String, Object?> fields, {
+    required bool creating,
+  }) async {
+    final token = await _token();
+    final claim = _detail?['claim'];
+    final claimRow = claim is Map ? Map<String, dynamic>.from(claim) : null;
+    final claimId = _selectedClaimId;
+    final version = claimRow?['version'];
+    final signature = jsonEncode({
+      'action': creating ? 'create' : 'revise',
+      'employee_id': widget.employee.id,
+      if (creating) 'employee_version': widget.employee.version,
+      'claim_id': creating ? null : claimId,
+      'claim_version': creating ? null : version,
+      'fields': fields,
+    });
+    final operation = _operationId(signature);
+    try {
+      final result = creating
+          ? await ref
+                .read(hostProvider)
+                .createEmployeeExpenseClaimDraft(
+                  token,
+                  widget.company.id,
+                  widget.employee,
+                  operation,
+                  fields,
+                )
+          : await ref
+                .read(hostProvider)
+                .reviseEmployeeExpenseClaimDraft(
+                  token,
+                  widget.company.id,
+                  widget.employee,
+                  claimId!,
+                  version as int,
+                  operation,
+                  fields,
+                );
+      final savedId = result['id'] as String? ?? claimId;
+      if (savedId == null) throw const FormatException('Missing claim id');
+      await _loadDetail(savedId);
+      await _loadList();
+      _clearOperation(signature);
+    } catch (error) {
+      if (error is HostError && error.reason == ApiFailure.conflict && !creating) {
+        if (claimId != null) {
+          try {
+            await _loadDetail(claimId);
+          } catch (_) {}
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _withdraw() async {
+    final claimId = _selectedClaimId;
+    final claim = _detail?['claim'];
+    if (claimId == null || claim is! Map) return;
+    final row = Map<String, dynamic>.from(claim);
+    if (row['status'] != 'draft') return;
+    final version = row['version'];
+    if (version is! int) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          _claimText(
+            dialogContext,
+            'سحب مسودة المطالبة؟',
+            'Withdraw this draft?',
+            'Retirer ce brouillon ?',
+          ),
+        ),
+        content: Text(
+          _claimText(
+            dialogContext,
+            'سيُحفظ السحب في السجل. لن تُحذف المسودة أو مراجعاتها.',
+            'The withdrawal is recorded in history. The draft and revisions are not deleted.',
+            'Le retrait est consigné dans l’historique. Le brouillon et ses révisions ne sont pas supprimés.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              _claimText(dialogContext, 'إلغاء', 'Cancel', 'Annuler'),
+            ),
+          ),
+          FilledButton(
+            key: const ValueKey('expense-claim-confirm-withdraw'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              _claimText(dialogContext, 'سحب', 'Withdraw', 'Retirer'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final signature = jsonEncode({
+      'action': 'withdraw',
+      'employee_id': widget.employee.id,
+      'claim_id': claimId,
+      'claim_version': version,
+      'body': const {},
+    });
+    setState(() {
+      _withdrawBusy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .withdrawEmployeeExpenseClaimDraft(
+            await _token(),
+            widget.company.id,
+            widget.employee,
+            claimId,
+            version,
+            _operationId(signature),
+          );
+      final resultId = result['id'] as String? ?? claimId;
+      await _loadDetail(resultId);
+      await _loadList();
+      _clearOperation(signature);
+    } catch (error) {
+      if (error is HostError && error.reason == ApiFailure.conflict) {
+        try {
+          await _loadDetail(claimId);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(
+          () => _error = _failureText(
+            context,
+            error,
+            loadingList: false,
+            withdrawing: true,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _withdrawBusy = false);
+    }
+  }
+
+  Future<void> _createDraft() async {
+    await _openDraftEditor(creating: true);
+  }
+
+  Future<void> _reviseDraft() async {
+    final revisions = _revisions;
+    if (revisions.isEmpty) return;
+    await _openDraftEditor(revision: revisions.last, creating: false);
+  }
+
+  List<Map<String, dynamic>> get _revisions {
+    final raw = _detail?['revisions'];
+    if (raw is! List) return const [];
+    final result = <Map<String, dynamic>>[
+      for (final value in raw)
+        if (value is Map) Map<String, dynamic>.from(value),
+    ];
+    result.sort((a, b) {
+      final left = a['revision'];
+      final right = b['revision'];
+      if (left is int && right is int) return left.compareTo(right);
+      return 0;
+    });
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final claim = _detail?['claim'];
+    final claimRow = claim is Map ? Map<String, dynamic>.from(claim) : null;
+    final isDraft = claimRow?['status'] == 'draft';
+    final canMutateDraft =
+        _directory.canReviseDraft ||
+        (!_directory.canRead && _directory.canCreateDraft);
+    return ListView(
+      key: const ValueKey('employee-expense-claims-view'),
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _claimText(
+                  context,
+                  'مطالبات المصاريف',
+                  'Expense claims',
+                  'Notes de frais',
+                ),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            if (_directory.canCreateDraft)
+              FilledButton.icon(
+                key: const ValueKey('expense-claim-create-draft'),
+                onPressed: _createDraft,
+                icon: const Icon(Icons.add),
+                label: Text(
+                  _claimText(
+                    context,
+                    'مسودة جديدة',
+                    'New draft',
+                    'Nouveau brouillon',
+                  ),
+                ),
+              ),
+            IconButton(
+              key: const ValueKey('expense-claim-refresh'),
+              tooltip: _claimText(context, 'تحديث', 'Refresh', 'Actualiser'),
+              onPressed: _loadingList ? null : () => _loadList(showSpinner: true),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _claimText(
+            context,
+            'المسودات غير مقدمة للمراجعة. لا تتوفر إجراءات تقديم أو دفع في هذه المرحلة.',
+            'Drafts are not submitted for review. Submission and payment actions are unavailable in this stage.',
+            'Les brouillons ne sont pas soumis à examen. La soumission et le paiement ne sont pas disponibles dans cette étape.',
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          MaterialBanner(
+            content: Text(_error!),
+            actions: [
+              TextButton(
+                onPressed: _retrySelected,
+                child: Text(
+                  _claimText(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (_loadingList)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (!_directory.canRead && _directory.claims.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              _directory.canCreateDraft
+                  ? _claimText(
+                      context,
+                      'لا تملك صلاحية قراءة القائمة؛ يمكنك إنشاء مسودة جديدة.',
+                      'You cannot read the list; you can create a new draft.',
+                      'Vous ne pouvez pas lire la liste, mais pouvez créer un brouillon.',
+                    )
+                  : _claimText(
+                      context,
+                      'لا توجد صلاحية لقراءة قائمة المطالبات.',
+                      'You do not have permission to read the claim list.',
+                      'Vous ne pouvez pas consulter la liste des demandes.',
+                    ),
+            ),
+          )
+        else if (_directory.canRead && _directory.claims.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              _claimText(
+                context,
+                'لا توجد مطالبات مسجلة لهذا الموظف.',
+                'There are no claims for this employee.',
+                'Aucune demande pour cet employé.',
+              ),
+            ),
+          )
+        else
+          for (final row in _directory.claims)
+            _claimTile(context, row),
+        if (_loadingDetail)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (claimRow != null) ...[
+          const Divider(height: 32),
+          _detailPanel(context, isDraft, canMutateDraft),
+        ],
+      ],
+    );
+  }
+
+  Widget _claimTile(BuildContext context, Map<String, dynamic> row) {
+    final id = row['id'];
+    if (id is! String || id.isEmpty) return const SizedBox.shrink();
+    final revision = row['current_revision'];
+    final status = '${row['status'] ?? ''}';
+    final createdAt = row['created_at'];
+    return Card(
+      child: ListTile(
+        key: ValueKey('expense-claim-row-$id'),
+        selected: id == _selectedClaimId,
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: Text(
+          _claimText(context, 'مطالبة مصروف', 'Expense claim', 'Note de frais'),
+        ),
+        subtitle: Text(
+          [
+            _statusLabel(status),
+            if (revision is int)
+              '${_claimText(context, 'الإصدار', 'Revision', 'Révision')} $revision',
+            if (createdAt is String && createdAt.isNotEmpty) createdAt,
+          ].join(' · '),
+        ),
+        onTap: _loadingDetail ? null : () => _selectClaim(id),
+      ),
+    );
+  }
+
+  String _statusLabel(String status) => switch (status) {
+    'draft' => _claimText(context, 'مسودة', 'Draft', 'Brouillon'),
+    'withdrawn' => _claimText(context, 'مسحوبة', 'Withdrawn', 'Retirée'),
+    _ => status,
+  };
+
+  String _historyLabel(String event) => switch (event) {
+    'draft_created' =>
+      _claimText(context, 'إنشاء المسودة', 'Draft created', 'Brouillon créé'),
+    'draft_revised' =>
+      _claimText(context, 'تعديل المسودة', 'Draft revised', 'Brouillon modifié'),
+    'withdrawn' || 'draft_withdrawn' =>
+      _claimText(context, 'سحب المسودة', 'Draft withdrawn', 'Brouillon retiré'),
+    _ => event,
+  };
+
+  Widget _detailPanel(
+    BuildContext context,
+    bool isDraft,
+    bool canMutateDraft,
+  ) {
+    final revisions = _revisions;
+    final current = revisions.isEmpty ? const <String, dynamic>{} : revisions.last;
+    final locale = Localizations.localeOf(context).languageCode;
+    return Column(
+      key: const ValueKey('expense-claim-detail'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _claimText(
+                  context,
+                  'تفاصيل المطالبة',
+                  'Claim details',
+                  'Détail de la demande',
+                ),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (isDraft && canMutateDraft)
+              TextButton.icon(
+                key: const ValueKey('expense-claim-revise-draft'),
+                onPressed: _reviseDraft,
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(
+                  _claimText(context, 'تعديل المسودة', 'Revise draft', 'Modifier'),
+                ),
+              ),
+            if (isDraft &&
+                (_directory.canWithdrawDraft ||
+                    (!_directory.canRead && _directory.canCreateDraft)))
+              TextButton.icon(
+                key: const ValueKey('expense-claim-withdraw-draft'),
+                onPressed: _withdrawBusy ? null : _withdraw,
+                icon: const Icon(Icons.undo_outlined),
+                label: Text(
+                  _claimText(context, 'سحب', 'Withdraw', 'Retirer'),
+                ),
+              ),
+          ],
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'تاريخ المصروف', 'Incurred on', 'Dépensé le'),
+          current['incurred_on'],
+          textDirection: TextDirection.ltr,
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'المبلغ', 'Amount', 'Montant'),
+          current['amount'],
+          textDirection: TextDirection.ltr,
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'العملة', 'Currency', 'Devise'),
+          current['currency'],
+          textDirection: TextDirection.ltr,
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'الغرض', 'Purpose', 'Objet'),
+          current['purpose'],
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'مرجع المشروع', 'Project reference', 'Référence projet'),
+          current['project_reference'],
+          textDirection: TextDirection.ltr,
+        ),
+        _claimDetailRow(
+          context,
+          _claimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
+          _costCenterLabel(locale, current['cost_center_id']),
+        ),
+        if (revisions.length > 1) ...[
+          const SizedBox(height: 12),
+          Text(
+            _claimText(context, 'إصدارات المسودة', 'Draft revisions', 'Révisions du brouillon'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          for (final revision in revisions.reversed.skip(1))
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.history),
+              title: Text(
+                '${_claimText(context, 'الإصدار', 'Revision', 'Révision')} ${revision['revision'] ?? ''}',
+              ),
+              subtitle: Text(
+                '${revision['created_at'] ?? ''}',
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+        ],
+        if (_history.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            _claimText(context, 'سجل الحالة', 'Status history', 'Historique des états'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          for (final event in _history)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.history),
+              title: Text(
+                _historyLabel('${event['event'] ?? event['status'] ?? ''}'),
+              ),
+              subtitle: Text(
+                '${event['created_at'] ?? event['occurred_at'] ?? ''}',
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+        ],
+        if (isDraft)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _claimText(
+                context,
+                'هذه مسودة فقط. التقديم والمراجعة والدفع والتصدير غير متاحة بعد.',
+                'This is a draft only. Submission, review, payment, and export are not available yet.',
+                'Ce brouillon n’est pas soumis. La soumission, l’examen, le paiement et l’export ne sont pas encore disponibles.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Map<String, dynamic>> get _history {
+    final raw = _detail?['history'];
+    if (raw is! List) return const [];
+    return [
+      for (final value in raw)
+        if (value is Map) Map<String, dynamic>.from(value),
+    ];
+  }
+
+  Widget _claimDetailRow(
+    BuildContext context,
+    String label,
+    Object? value, {
+    TextDirection? textDirection,
+  }) {
+    if (value == null || '$value'.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Text('$value', textDirection: textDirection),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _costCenterLabel(String locale, Object? id) {
+    if (id is! String || id.isEmpty) return '';
+    for (final unit in widget.organizationUnits) {
+      if (unit.id == id && !unit.archived && unit.kind == 'cost_center') {
+        return unit.name(locale);
+      }
+    }
+    return _claimText(context, 'غير متاح', 'Unavailable', 'Indisponible');
+  }
+}
