@@ -43366,6 +43366,58 @@ void main() {
             expect(replay.status, 201);
             expect(replay.body, created.body);
 
+            final beforeChangedReplay = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT source_version FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND id=CAST(@source AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'
+                   AND resource_id=CAST(@source AS uuid)),
+                (SELECT response::text FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'source': sourceId, 'actor': id,
+              'operation': operationId,
+            });
+            final changedPayloadReplay = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operationId},
+              body: {
+                ...source,
+                'source_title': 'Changed EOS source under reused operation $tag',
+              },
+            );
+            expect(changedPayloadReplay.status, 409);
+            expect(changedPayloadReplay.body,
+                {'error': 'eos_policy_source_conflict'});
+            final afterChangedReplay = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT source_version FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND id=CAST(@source AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'
+                   AND resource_id=CAST(@source AS uuid)),
+                (SELECT response::text FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'source': sourceId, 'actor': id,
+              'operation': operationId,
+            });
+            expect(afterChangedReplay.single.toList(),
+                beforeChangedReplay.single.toList());
+
             // Exercise the same public route through Api.handle, in addition
             // to the isolated request-handler listener used above.
             final dispatcherCreated = await call(
@@ -43433,6 +43485,49 @@ void main() {
             });
             expect(afterVerificationAttempt.single.toList(),
                 beforeVerificationAttempt.single.toList());
+
+            final beforeInvalidWindow = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(7),
+            });
+            final invalidWindow = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operation(7)},
+              body: {
+                ...source,
+                'effective_from': '2059-01-01',
+                'effective_to': '2058-12-31',
+              },
+            );
+            expect(invalidWindow.status, 400);
+            expect(invalidWindow.body,
+                {'error': 'invalid_eos_policy_source'});
+            final afterInvalidWindow = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(7),
+            });
+            expect(afterInvalidWindow.single.toList(),
+                beforeInvalidWindow.single.toList());
             for (final method in ['PATCH', 'DELETE']) {
               final deniedMethod = await sourceCall(method, path, token: managerToken);
               expect(deniedMethod.status, 405);
