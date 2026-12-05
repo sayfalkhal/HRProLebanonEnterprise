@@ -1186,38 +1186,39 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                   Text(_goalText(context, 'لا توجد نتائج مسجلة.', 'No results have been recorded.', 'Aucun résultat enregistré.'))
                 else
                   for (final result in goal.actuals)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.show_chart),
-                        title: Text('${result.actual} ${goal.unit} · ${_sourceKindLabel(context, result.source)} · ${_goalText(context, 'نسخة القياس', 'Revision', 'Révision')} ${result.revisionVersion}'),
-                        subtitle: Text(
-                          '${_goalText(context, 'معرّف النتيجة', 'Actual ID', 'ID du résultat')}: ${result.id}\n${_actualDecisionLabel(context, result.decision)} · ${result.effectiveOn} · ${result.recordedAt}',
-                          textDirection: TextDirection.ltr,
+                    ...[
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.show_chart),
+                          title: Text('${result.actual} ${goal.unit} · ${_sourceKindLabel(context, result.source)} · ${_goalText(context, 'نسخة القياس', 'Revision', 'Révision')} ${result.revisionVersion}'),
+                          subtitle: Text(
+                            '${_goalText(context, 'معرّف النتيجة', 'Actual ID', 'ID du résultat')}: ${result.id}\n${_actualDecisionLabel(context, result.decision)} · ${result.effectiveOn} · ${result.recordedAt}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                          trailing: goal.capabilities.canReview &&
+                                  goal.status == 'submitted' &&
+                                  result.decision == null
+                              ? IconButton(
+                                  key: ValueKey('f44-goal-review-${result.id}'),
+                                  tooltip: _goalText(context, 'مراجعة النتيجة', 'Review result', 'Examiner le résultat'),
+                                  onPressed: _saving ? null : () => _review(result),
+                                  icon: const Icon(Icons.rate_review_outlined),
+                                )
+                              : null,
                         ),
-                        trailing: goal.capabilities.canReview &&
-                                goal.status == 'submitted' &&
-                                result.decision == null
-                            ? IconButton(
-                                key: ValueKey('f44-goal-review-${result.id}'),
-                                tooltip: _goalText(context, 'مراجعة النتيجة', 'Review result', 'Examiner le résultat'),
-                                onPressed: _saving ? null : () => _review(result),
-                                icon: const Icon(Icons.rate_review_outlined),
-                              )
-                            : null,
                       ),
-                    ),
-                    if (result.reviewedAt != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: 16,
-                          end: 16,
-                          bottom: 12,
-                        ),
-                        child: Text([
-                          if (result.reviewedAt != null)
+                      if (result.reviewedAt != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 16,
+                            end: 16,
+                            bottom: 12,
+                          ),
+                          child: Text(
                             '${_goalText(context, 'تاريخ المراجعة', 'Reviewed', 'Examiné')}: ${result.reviewedAt}',
-                        ].join('\n')),
-                      ),
+                          ),
+                        ),
+                    ],
                 const SizedBox(height: 12),
                 Text(_goalText(context, 'سجل التدقيق والإصدارات', 'Audit and version history', 'Historique d’audit et des versions'), style: Theme.of(context).textTheme.titleLarge),
                 if (_history?.entries.isEmpty ?? true)

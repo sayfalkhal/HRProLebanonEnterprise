@@ -679,7 +679,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                           : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
                       textDirection: TextDirection.ltr,
                     ),
-                    if (session.location != null)
+                    if (session.location?.trim().isNotEmpty == true)
                       Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
                     Text(
                       session.capacity == null
