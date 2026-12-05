@@ -177,6 +177,7 @@ GRANT SELECT, INSERT, UPDATE ON hr.fleet_vehicle, hr.fleet_assignment TO hrpro_a
 GRANT SELECT, INSERT ON hr.fleet_service_record, hr.fleet_expense_record, hr.fleet_event TO hrpro_api;
 GRANT USAGE, SELECT ON SEQUENCE hr.fleet_event_id_seq TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text),
+  hr.fleet_has_read_scope(uuid),
   hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid),
   hr.fleet_vehicle_report(uuid,uuid,date,date),
   hr.fleet_currency_summary(uuid,uuid,date,date) TO hrpro_api;

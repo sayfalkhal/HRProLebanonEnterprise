@@ -18,7 +18,12 @@ final class Fleet {
     String? status,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _scope(tx, company, branch, 'fleet.read');
+    if(branch==null){
+      final access=await tx.execute(Sql.named('SELECT hr.fleet_has_read_scope(CAST(@company AS uuid))'),parameters:{'company':company});
+      if(access.single[0]!=true) throw const OperationDenied();
+    } else {
+      await _scope(tx, company, branch, 'fleet.read');
+    }
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,company_id::text,branch_id::text,vehicle_type,make,model,
@@ -166,14 +171,14 @@ final class Fleet {
     return operations.apply(
       actor: actor, company: company, operation: operation, permission: 'fleet.manage',
       scopeEmployee: employee,
-      scopePermissions: const ['fleet.manage','employee.read_sensitive'],
+      scopePermissions: const ['fleet.manage'],
       canonicalInput: jsonEncode(['fleet.assignment.create', vehicle, vehicleVersion, input]),
       mutate: (tx) async {
         await _scope(tx, company, scope, 'fleet.manage');
         await _lockVehicle(tx, company, vehicle, scope, vehicleVersion, requireActive: true);
         final emp = await tx.execute(Sql.named('''
           SELECT branch_id::text FROM hr.lock_authorized_employee(
-            CAST(@company AS uuid),CAST(@employee AS uuid),ARRAY['employee.read_sensitive','fleet.manage']::text[])
+            CAST(@company AS uuid),CAST(@employee AS uuid),ARRAY['fleet.manage']::text[])
         '''),parameters: {'company':company,'employee':employee});
         if (emp.isEmpty || (scope != null && emp.single[0] != scope)) throw const FleetConflict();
         final id = _uuid();
@@ -258,6 +263,7 @@ final class Fleet {
             'odometer':input['odometer_km'],'cost':input['cost'],'currency':input['currency'],
             'note':input['note'],'attachments':input['attachment_refs'],'corrects':input['corrects_record_id'],'actor':actor})).single;
           record=_service(row);
+          record['cost']=input['cost'];
         } else {
           final row=(await tx.execute(Sql.named('''
             INSERT INTO hr.fleet_expense_record(id,company_id,branch_id,vehicle_id,expense_type,occurred_on,
@@ -272,6 +278,7 @@ final class Fleet {
             'odometer':input['odometer_km'],'amount':input['amount'],'currency':input['currency'],
             'note':input['note'],'attachments':input['attachment_refs'],'corrects':input['corrects_record_id'],'actor':actor})).single;
           record=_expense(row);
+          record['amount']=input['amount'];
         }
         await _event(tx,actor,company,scope,'${kind}_record',id,'created',1,{});
         return {kind=='service'?'service_record':'expense_record':record};

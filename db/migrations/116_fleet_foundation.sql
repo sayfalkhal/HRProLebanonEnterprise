@@ -168,7 +168,7 @@ CREATE TABLE hr.fleet_service_record (
   vendor text CHECK (vendor IS NULL OR length(vendor) <= 160),
   reference text CHECK (reference IS NULL OR length(reference) <= 160),
   odometer_km bigint NOT NULL CHECK (odometer_km >= 0),
-  cost numeric(14,2) CHECK (cost IS NULL OR cost >= 0),
+  cost numeric CHECK (cost IS NULL OR cost >= 0),
   currency text CHECK (currency IS NULL OR currency ~ '^[A-Z]{3}$'),
   note text NOT NULL DEFAULT '' CHECK (length(note) <= 2000),
   attachment_refs uuid[] NOT NULL DEFAULT '{}',
@@ -198,7 +198,7 @@ CREATE TABLE hr.fleet_expense_record (
   vendor text CHECK (vendor IS NULL OR length(vendor) <= 160),
   reference text CHECK (reference IS NULL OR length(reference) <= 160),
   odometer_km bigint CHECK (odometer_km IS NULL OR odometer_km >= 0),
-  amount numeric(14,2) NOT NULL CHECK (amount >= 0),
+  amount numeric NOT NULL CHECK (amount >= 0),
   currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   note text NOT NULL DEFAULT '' CHECK (length(note) <= 2000),
   attachment_refs uuid[] NOT NULL DEFAULT '{}',
@@ -257,6 +257,14 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER AS $$
     ELSE hr.can_access_branch(p_company,p_branch,p_permission) END
 $$;
 REVOKE ALL ON FUNCTION hr.fleet_scope_access(uuid,uuid,text) FROM PUBLIC;
+
+CREATE FUNCTION hr.fleet_has_read_scope(p_company uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT hr.can_access(p_company,'fleet.read') OR EXISTS (
+    SELECT 1 FROM hr.branch b WHERE b.company_id=p_company AND b.archived_at IS NULL
+      AND hr.can_access_branch(p_company,b.id,'fleet.read'))
+$$;
+REVOKE ALL ON FUNCTION hr.fleet_has_read_scope(uuid) FROM PUBLIC;
 
 CREATE FUNCTION hr.fleet_vehicle_scope(p_company uuid,p_vehicle uuid)
 RETURNS TABLE(branch_id uuid,accessible boolean)
@@ -384,6 +392,7 @@ BEGIN
     EXECUTE 'GRANT SELECT,INSERT ON hr.fleet_service_record,hr.fleet_expense_record,hr.fleet_event TO hrpro_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.fleet_event_id_seq TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_has_read_scope(uuid) TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid), hr.fleet_vehicle_report(uuid,uuid,date,date), hr.fleet_currency_summary(uuid,uuid,date,date) TO hrpro_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.fleet_event,hr.fleet_service_record,hr.fleet_expense_record FROM hrpro_api';
   END IF;
@@ -392,6 +401,7 @@ BEGIN
     EXECUTE 'GRANT SELECT,INSERT ON hr.fleet_service_record,hr.fleet_expense_record,hr.fleet_event TO hr_dev_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.fleet_event_id_seq TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_has_read_scope(uuid) TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid), hr.fleet_vehicle_report(uuid,uuid,date,date), hr.fleet_currency_summary(uuid,uuid,date,date) TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.fleet_event,hr.fleet_service_record,hr.fleet_expense_record FROM hr_dev_api';
   END IF;
