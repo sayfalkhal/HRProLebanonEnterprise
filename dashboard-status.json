@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:20:00Z",
+  "updatedAt": "2026-12-05T06:22:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,11 +57,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F46 session instructor assignment UI/client for #377 in isolated files; no unassign; same-op retry and session version propagation.",
-      "updatedAt": "2026-12-05T06:15:00Z",
-      "lastConfirmedAt": "2026-12-05T06:15:00Z",
-      "branch": "task/B010-W1-F46-session-instructors-ui (starting at batch/B010@7939a70)",
-      "lastDelivery": "Confirmed clean branch and isolated session UI work from #368; no shared dispatch or W2 #378 files."
+      "task": "#381 session-instructor assignment panel delivered; coordinate embedding into #368 session page and parent session version update; source-only.",
+      "updatedAt": "2026-12-05T06:22:00Z",
+      "lastConfirmedAt": "2026-12-05T06:22:00Z",
+      "branch": "task/B010-W1-F46-instructor-assignment-ui@2ae5b31",
+      "lastDelivery": "#381 draft against batch/B010 adds localized assignment client/panel; component not yet embedded in #368."
     },
     {
       "id": "W2",
@@ -101,11 +101,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Implement scoped localized F43 approval policy UI/client from W4’s frozen route shape on batch/B010; reviewer candidate list and branch picker only.",
-      "updatedAt": "2026-12-05T06:17:00Z",
-      "lastConfirmedAt": "2026-12-05T06:17:00Z",
+      "task": "Finish source-only pass and publish F43 approval policy client/UI on batch/B010; document accidental git diff --check; no further checks.",
+      "updatedAt": "2026-12-05T06:22:00Z",
+      "lastConfirmedAt": "2026-12-05T06:22:00Z",
       "branch": "task/B010-W5-F43-approval-policy-ui",
-      "lastDelivery": "Repository inventory found existing directories require unrelated broad permissions; scoped reviewer list from W4 is the safe dependency."
+      "lastDelivery": "F43 scoped policy UI/client + source cases written; an accidental git diff --check was reported, no tests/build/analyze/format ran; checkpoint pending."
     },
     {
       "id": "W6",
@@ -3879,10 +3879,10 @@
       "id": "B010-F46-SESSION-INSTRUCTOR-UI",
       "status": "in_progress",
       "worker": "W1",
-      "name": "New isolated localized assignment component/client for #377; same-operation retry, session version propagation, explicit manager gate, no unassign. Branch from batch/B010@7939a70.",
-      "branch": "task/B010-W1-F46-session-instructors-ui",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/362",
-      "updatedAt": "2026-12-05T06:15:00Z"
+      "name": "#381@2ae5b31 draft adds localized session instructor panel/client; matches #377, no unassign, retains operation ID and returns session version. Needs embedding in #368 parent.",
+      "branch": "task/B010-W1-F46-instructor-assignment-ui@2ae5b31",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/381",
+      "updatedAt": "2026-12-05T06:22:00Z"
     },
     {
       "id": "B010-F43-REVIEWER-SUBJECT-IDENTITY",
@@ -3940,7 +3940,8 @@
     "Resolved: F46 #372 result-row lock contention was removed at c8ddd3b; W6 re-review confirms same-op receipt serialization and stale-version 409. W3 source regression remains NOT RUN.",
     "AWAITING OWNER: F46 approved-result timeline link #375; no legacy row is fabricated or duplicated while mapping of required legacy type/status/integer hours is unresolved. All other F46 work continues.",
     "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
-    "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues."
+    "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues.",
+    "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks."
   ],
   "events": [
     {
@@ -5162,6 +5163,18 @@
       "worker": "W6",
       "status": "blocked",
       "message": "Found missing source dependencies in #366 dispatch tree; exact API PR heads/order under review before integration."
+    },
+    {
+      "at": "2026-12-05T06:22:00Z",
+      "worker": "W1",
+      "status": "active",
+      "message": "Pushed draft #381@2ae5b31 for isolated localized session-instructor assignment panel/client; requires parent embedding in #368."
+    },
+    {
+      "at": "2026-12-05T06:22:00Z",
+      "worker": "W5",
+      "status": "active",
+      "message": "F43 approval policy UI/client and source cases ready for source-only pass; accidental diff-check disclosed; no tests run."
     }
   ],
   "progressV2": {
