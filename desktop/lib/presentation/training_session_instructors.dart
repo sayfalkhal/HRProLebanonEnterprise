@@ -40,6 +40,12 @@ String _assignmentError(BuildContext context, Object error) => switch (error) {
   ),
 };
 
+String _instructorStatusLabel(BuildContext context, String status) => switch (status) {
+  'active' => _assignmentText(context, 'نشط', 'Active', 'Actif'),
+  'archived' => _assignmentText(context, 'مؤرشف', 'Archived', 'Archivé'),
+  _ => status,
+};
+
 /// Embeddable, add-only instructor assignment panel for a training session.
 /// The containing session page supplies its current manage capability and
 /// receives the server's updated session version after a successful write.
@@ -243,7 +249,7 @@ class _TrainingSessionInstructorsPanelState
                   leading: const Icon(Icons.person_outline),
                   title: Text(row.name(locale)),
                   subtitle: Text(
-                    '${row.status} · ${_assignmentText(context, 'إصدار سجل المدرب', 'Instructor version', 'Version du formateur')} ${row.version}',
+                    '${_instructorStatusLabel(context, row.status)} · ${_assignmentText(context, 'إصدار سجل المدرب', 'Instructor version', 'Version du formateur')} ${row.version}',
                   ),
                 ),
               ),
