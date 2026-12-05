@@ -233,4 +233,36 @@ void main() {
       expect(jsonDecode(requests[index].body), isEmpty);
     }
   });
+
+  test('409 and 412 transition responses map to a version conflict', () async {
+    for (final (status, action) in [(409, 'open'), (412, 'close')]) {
+      final client = MockClient((_) async => _json({'error': 'conflict'}, status));
+      addTearDown(client.close);
+      final api = PerformanceCycleHttpClient(
+        HostClient(
+          Uri.parse('https://api.example'),
+          client,
+          allowLoopbackHttp: false,
+        ),
+      );
+
+      await expectLater(
+        api.transition(
+          'token',
+          'company-a',
+          _cycleId,
+          action: action,
+          version: 4,
+          operationId: 'op-$action-conflict',
+        ),
+        throwsA(
+          isA<HostError>().having(
+            (error) => error.reason,
+            'reason',
+            ApiFailure.conflict,
+          ),
+        ),
+      );
+    }
+  });
 }
