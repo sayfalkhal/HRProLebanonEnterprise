@@ -47,6 +47,42 @@ String _reviewStatusLabel(BuildContext context, TrainingReviewStatus value) =>
       TrainingReviewStatus.rejected => _resultText(context, 'مرفوض', 'Rejected', 'Rejeté'),
     };
 
+String _registrationStatusLabel(
+  BuildContext context,
+  TrainingRegistrationStatus value,
+) => switch (value) {
+  TrainingRegistrationStatus.invited => _resultText(
+    context,
+    'أُرسلت الدعوة',
+    'Invitation sent',
+    'Invitation envoyée',
+  ),
+  TrainingRegistrationStatus.registered => _resultText(
+    context,
+    'تم التسجيل',
+    'Registered',
+    'Inscription enregistrée',
+  ),
+  TrainingRegistrationStatus.confirmed => _resultText(
+    context,
+    'تم التأكيد',
+    'Confirmed',
+    'Participation confirmée',
+  ),
+  TrainingRegistrationStatus.cancelled => _resultText(
+    context,
+    'تم الإلغاء',
+    'Cancelled',
+    'Inscription annulée',
+  ),
+  TrainingRegistrationStatus.waitlisted => _resultText(
+    context,
+    'على قائمة الانتظار',
+    'Waitlisted',
+    'Sur liste d’attente',
+  ),
+};
+
 String _resultError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _resultText(context, 'انتهت الجلسة. سجّل الدخول مجدداً.', 'Your session ended. Sign in again.', 'Votre session a expiré. Reconnectez-vous.'),
   HostError(reason: ApiFailure.forbidden) => _resultText(context, 'لا تملك صلاحية قراءة النتيجة أو تنفيذ هذا الإجراء.', 'You cannot read this result or perform this action.', 'Vous ne pouvez pas lire ce résultat ni effectuer cette action.'),
@@ -308,18 +344,30 @@ class _TrainingResultsPageState extends ConsumerState<TrainingResultsPage> {
     }
     if (record == null) {
       return Center(
-        child: Text(_resultText(
-          context,
-          _eligibleRegistration
-              ? 'لا توجد نتيجة مسجلة لهذا التسجيل.'
-              : 'لا يمكن تسجيل نتيجة قبل حالة مسجل أو مؤكد.',
-          _eligibleRegistration
-              ? 'No result is recorded for this registration.'
-              : 'An outcome requires a registered or confirmed enrollment.',
-          _eligibleRegistration
-              ? 'Aucun résultat n’est enregistré pour cette inscription.'
-              : 'Un résultat exige une inscription ou une confirmation.',
-        )),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_resultText(
+              context,
+              'حالة التسجيل: ${_registrationStatusLabel(context, widget.registration.status)}',
+              'Registration status: ${_registrationStatusLabel(context, widget.registration.status)}',
+              'Statut d’inscription : ${_registrationStatusLabel(context, widget.registration.status)}',
+            )),
+            const SizedBox(height: 8),
+            Text(_resultText(
+              context,
+              _eligibleRegistration
+                  ? 'لا توجد نتيجة مسجلة لهذا التسجيل.'
+                  : 'لا يمكن تسجيل نتيجة قبل حالة مسجل أو مؤكد.',
+              _eligibleRegistration
+                  ? 'No result is recorded for this registration.'
+                  : 'An outcome requires a registered or confirmed enrollment.',
+              _eligibleRegistration
+                  ? 'Aucun résultat n’est enregistré pour cette inscription.'
+                  : 'Un résultat exige une inscription ou une confirmation.',
+            )),
+          ],
+        ),
       );
     }
     final editable = record.reviewStatus == TrainingReviewStatus.pending;
@@ -339,6 +387,17 @@ class _TrainingResultsPageState extends ConsumerState<TrainingResultsPage> {
                   'ID employé : ${record.employeeId}',
                 )),
                 const SizedBox(height: 8),
+                _detail(
+                  context,
+                  'registration-status',
+                  _resultText(
+                    context,
+                    'حالة التسجيل',
+                    'Registration status',
+                    'Statut d’inscription',
+                  ),
+                  _registrationStatusLabel(context, widget.registration.status),
+                ),
                 _detail(context, 'attendance', _resultText(context, 'الحضور', 'Attendance', 'Présence'), _attendanceLabel(context, record.attendanceStatus)),
                 _detail(context, 'completion', _resultText(context, 'الإكمال', 'Completion', 'Achèvement'), _completionLabel(context, record.completionStatus)),
                 _detail(context, 'review', _resultText(context, 'المراجعة', 'Review', 'Revue'), _reviewStatusLabel(context, record.reviewStatus)),
