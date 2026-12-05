@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:29:55Z",
+  "updatedAt": "2026-12-05T17:32:30Z",
   "currentPhase": 4,
-  "currentSubphase": "F46 contract is narrowed on #453/#490/#491: course type uses exact legacy enum internal/external/other; new courses require it; old null course can receive a dedicated type-once action only before sessions/results; session snapshot is server/DB copied and immutable except draft/no-registration reassignment. No broad course PATCH, no backfill, no history link. W1/W2 implement; W4 mapped DB guard risks. #457 owner reply still pending on exact attended-duration source/precision and company timezone. #484 still awaits current-base sync.",
-  "currentBatch": "B010@9943590 (#489 F47 type display merged; #483/#488/#485/#486/#487 merged; #484 coverage awaiting sync; #490/#491 in progress)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@9943590 includes #483 F25 backend, #488 six-worker docs, #489 F47 vehicle_type UI, #486/#487 F25 UI, and F49 #481/#482/#485; tests NOT RUN. W3 #484 remains open with W6-cleared source content at ef8eddf and is reactivated to sync to current B010. W1/W2 implement #490/#491 using exact enum + set-type-once and session snapshot rules in #453; W4 maps database guards. #457 owner question remains pending for company time-zone source and exact attended-duration/precision. Legacy link/report stay fail-closed; #342 opening/adjustment lot question remains scoped. T07 runtime NOT RUN; main@ec2c2dd unchanged; three accidental diff --check invocations documented, no output; model per #121.",
-  "next": "W3 sync #484 to current B010 and request W6 review. W1 #490 exact backend contract on latest base; W2 #491 UI. W4 review new schema and F42 audit; W5 F43 #404 audit; W6 review #484 and #490. Follow #457 owner response. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "W6 cleared #484 after current-base sync; #484 merged into B010@0abe1d8. F46 #490/#491 contract now also enforces course type immutability at DB level and uses server-derived can_set_type for old null courses. W1/W2 are preparing fresh current-base branches; W3 source matrix checkpoint e003dd6 awaits exact W1 schema; W4 maps DB/auth; W5 audits F45. #457 still awaits owner response on exact attended-duration source/precision and company timezone.",
+  "currentBatch": "B010@0abe1d8 (#484 source coverage merged; #483/#488/#489/#486/#487/#485 merged; F46 tasks #490/#491 in progress)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@0abe1d8 includes merged F49 #481/#482/#485, F25 #486/#487/#483/#484, six-worker docs #488 and F47 #489; tests remain NOT RUN. #490/#491 implement F46 explicit `internal|external|other` course type, one-time null-course config and DB-enforced session snapshot; W1/W2 prepare current-base branches; W3 matrix e003dd6 awaits exact code. W4 audits F46 guards; W5 audits F45 UI. #457 owner question remains for exact company timezone source and attended-duration source/precision; legacy linking/reports stay fail-closed. #342 remains limited to opening/adjustment lot eligibility. T07 runtime NOT RUN; main@ec2c2dd unchanged; model per #121 owner-confirmed/runtime-unverified.",
+  "next": "W1/W2 publish #490/#491 from B010@0abe1d8; W3 bind matrix/source tests to exact code; W4 review DB/auth; W6 source-review #490/#491; W5 F45 audit. Follow owner #457 response. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Run B010; manage F46 contract, #457 owner questions, #484 sync, PR reviews and evidence dashboard.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "B010@9943590 / #484/#490/#491",
-      "lastDelivery": "Merged #489; clarified narrow F46 type-once/session snapshot contract in #453 and updated #490/#491.",
+      "task": "Run B010; coordinate F46 type tasks, follow #457 owner response, merge only reviewed PRs, and publish dashboard.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "B010@0abe1d8 / #490/#491",
+      "lastDelivery": "Merged #484; tightened #453/#490/#491 with DB type immutability and server `can_set_type`; current B010 verified.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #490 F46 course type + set-once existing-course config + DB-enforced session snapshot; no broad PATCH or legacy link.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "Fresh issue #490 branch from latest B010@9943590",
-      "lastDelivery": "W4 mapped update-route/session mutability gaps; manager amended contract and assigned exact safeguards; NOT RUN.",
+      "task": "Implement #490 F46 type field, set-once config, can_set_type and DB-enforced session snapshot on exact B010 base.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "WIP #490 (sync to B010@0abe1d8 before PR)",
+      "lastDelivery": "W4 mapped route/grant/snapshot constraints; migration129 reserved, source not yet pushed.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement #491 course type selector and session snapshot display; old null courses use dedicated set-once action only.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "Issue #491 (desktop task)",
-      "lastDelivery": "F46 UI inventory complete; manager clarified narrow update route and snapshot behavior; source widget cases required, NOT RUN.",
+      "task": "Implement #491 F46 explicit type form and session snapshot UI using server `can_set_type`.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "WIP #491 (base B010@0abe1d8)",
+      "lastDelivery": "F46 inventory complete; UI contract now includes exact set-once action gate; NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Sync #484 coverage to current B010@9943590 without force; then build #490 coverage when route lands.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "PR #484@ef8eddf (sync pending)",
-      "lastDelivery": "Reactivated to merge current base; W6-cleared content stays two source files, NOT RUN.",
+      "task": "Bind F46 #490 source matrix to exact W1 implementation; maintain B010 source-only coverage.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "WIP source matrix @e003dd6 on B010@0abe1d8",
+      "lastDelivery": "#484 merged; F46 matrix checkpoint records pending requirements and awaits exact schema/routes.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review W1 #490 migration129/API snapshot safeguards when published; map F46 schema and F42 owner dependencies.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "Review #490 / source audit",
-      "lastDelivery": "Found missing course PATCH and DB session snapshot mutability; manager froze narrow update-once and draft-only reassignment rules.",
+      "task": "Independent review #490 DB guards/RLS/event semantics once published; audit F46 type/snapshot safeguards now.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "Review #490 / F46 source baseline",
+      "lastDelivery": "Found table UPDATE grant and session snapshot mutability; manager added DB-guard requirements, no edits/tests.",
       "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Source-audit F43 #418/#421 against owner #404; implement only safe contract-backed desktop slice.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "F43 #404 audit",
-      "lastDelivery": "Merged F47 #489@9943590 after W6 review; F43 audit active, no tests.",
+      "task": "Source-audit F45 cycle UI against owner #232 and implement any safe server-backed desktop gap.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "F45 UI source audit",
+      "lastDelivery": "F43 #404 and F42 audits found no safe change; evidence posted. #489 merged and reviewed.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #484 after current-base sync, #490 exact backend PR, and #491/#489 if heads change.",
-      "updatedAt": "2026-12-05T17:29:55Z",
-      "lastConfirmedAt": "2026-12-05T17:29:55Z",
-      "branch": "Review queue #484/#490/#491",
-      "lastDelivery": "Cleared #483/#484 old base/#487/#488/#489; current B010 has #489 merged, NOT RUN.",
+      "task": "Independently review #490/#491 exact heads once published; preserve NOT RUN.",
+      "updatedAt": "2026-12-05T17:32:30Z",
+      "lastConfirmedAt": "2026-12-05T17:32:30Z",
+      "branch": "Reviews #490/#491",
+      "lastDelivery": "Cleared #484 current-base head; no tests/checks.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -6665,6 +6665,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F46 #453/#490/#491 contract narrowed after W4 schema review: explicit legacy enum, one-time null-course config only before sessions/results, DB-owned session snapshot and safe draft-only reassignment. W1/W2 implement; W3 syncs #484; W4 reviews F46 schema/F42 boundaries; W5 F43 #404 audit; W6 reviews. #457 owner question pending; tests remain NOT RUN."
+    },
+    {
+      "at": "2026-12-05T17:32:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#484 merged to B010@0abe1d8 after W6 current-base review. F46 #490/#491 now include DB-enforced course type immutability and `can_set_type`; W1/W2 implement on current head, W3 matrix e003dd6 awaits source, W4/W6 review. W5 audits F45. #457 owner question pending; all metrics unchanged, TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
