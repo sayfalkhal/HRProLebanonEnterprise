@@ -86,18 +86,20 @@ class TrainingCatalogCapabilities {
   const TrainingCatalogCapabilities({
     required this.canRead,
     required this.canManage,
+    this.canManageCompany = false,
     required this.canEnroll,
     required this.canRecordAttendance,
     required this.canReview,
     required this.canExport,
   });
 
-  final bool canRead, canManage, canEnroll, canRecordAttendance, canReview, canExport;
+  final bool canRead, canManage, canManageCompany, canEnroll, canRecordAttendance, canReview, canExport;
 
   factory TrainingCatalogCapabilities.fromJson(Map<String, dynamic> json) =>
       TrainingCatalogCapabilities(
         canRead: json['can_read'] == true,
         canManage: json['can_manage'] == true,
+        canManageCompany: json['can_manage_company'] == true,
         canEnroll: json['can_enroll'] == true,
         canRecordAttendance: json['can_record_attendance'] == true,
         canReview: json['can_review'] == true,
