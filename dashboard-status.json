@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T11:43:28Z",
+  "updatedAt": "2026-12-05T11:45:42Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@9d64ba8 includes #409 (active employee + locked recheck), #412 source regressions, #413 UI race guard, and #405 F43 reader UI/source cases. #423 remains five-file history delta; W2 normal-syncs to latest B010 and retargets. W5 normal-syncs #410 and dependent #418/#421, then #415 to two intended F42 UI files. W3 normally syncs #425/#430/#432 with current B010; W4/W6 review refreshed source deltas. All tests NOT RUN; owner gate locked.",
+  "currentSubphase": "B010@9d64ba8 is current. W2 normally synced/retargeted #423@df7549b to batch (five history files); W6 review active. W3 normally synced #425@6399c69, #430@ed289f9, #432@991a435 to current B010, each two intended source/matrix files; W4/W6 reviewing. W5 updates #410/#418/#421/#415 to current base. #383/#363 remain stale/dirty; source reviews assigned. No tests/checks.",
   "currentBatch": "B010@9d64ba8 (integrated #409/#412/#413/#405); active #410/#418/#421/#415 F43/F42 stacks and #425/#430/#432 source matrices.",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. Merged #409, #412, #413 and #405 to B010, current head 9d64ba8. #409/#412 source regression and #413 stale-date UI guard are in batch; #405 reader UI and tests are in batch; all NOT RUN. W2’s normal ancestry sync removed #423’s 78-file drift (now five history files). W6 source-reviewed #410/#432/#413 clean before the latest base advance. W3 is normal-syncing #425/#430/#432; W5 #410/#418/#421/#415; W2 #423. Retarget/sync only after latest B010 to narrow diffs. No tests/checks/build/analyze/format/setup; testGate locked; main unchanged.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@9d64ba8 includes #409/#412/#413/#405. #423@df7549b is retargeted to B010 and shows five estimate-history files; W6 review requested. #425@6399c69/#430@ed289f9/#432@991a435 are synced to B010 and each show only two source/matrix files; W4/W6 reviews active. #410/#418/#421/#415 still need latest-base sync/narrowing from W5. W1/W4 review #383/#363; no checks or tests. Main unchanged; owner test gate locked.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate current reviewed stacks and coordinate sync/review of open dependent PRs.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "batch/B010@9d64ba8",
-      "lastDelivery": "Merged #409/#412/#413/#405; main unchanged and test gate locked."
+      "task": "Integrate current reviewed heads; preserve all dependencies and owner test gate.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "B010@9d64ba8",
+      "lastDelivery": "Four PRs integrated; #423 and source matrices resynced for current-head review."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Find next approved F28 slice or review #410 after W5 latest-base sync.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "F28 next-slice scan; #410 review",
-      "lastDelivery": "Confirmed #415 inherited F28 dependency files; four PRs now in batch."
+      "task": "Review F43 approval-policy UI scope at #383 and identify next independent F28 task.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#383 read review; #410 after sync",
+      "lastDelivery": "F28 scan found no unowned backend slice; review #383 active."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normally sync #423 with B010@9d64ba8, retarget to batch, verify five history files, then W6 review.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "#423 sync/retarget",
-      "lastDelivery": "Synced #405/#423 to remove 78-file drift; #405 merged; #423 pending final base sync."
+      "task": "Support W6 current-head review on five-file history delta, then identify next independent client slice.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#423 retargeted; await W6",
+      "lastDelivery": "#423@df7549b synced to B010; five history files, no checks/tests."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Normal-merge B010@9d64ba8 into source PRs, keep diff test/matrix-only; request W4/W6 review.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "#425/#430/#432 latest sync",
-      "lastDelivery": "#432 source case clean; #425 provenance corrected; all awaiting latest-base sync."
+      "task": "Map the next source-coverage gap outside current PR ownership; support review of refreshed matrices.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#425/#430/#432 source sync complete",
+      "lastDelivery": "Synced three source PRs to B010, two files each; no tests."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #410 after W5 sync and refreshed #425/#430/#432 after W3 sync.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "#410 and refreshed source reviews",
-      "lastDelivery": "Reviewed #409/#412/#432 clean; cited #425 dispatcher source commits."
+      "task": "Review F47 UI at #363 and refreshed #425 provenance/source matrix.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#363/#425 review",
+      "lastDelivery": "Current #425/#430/#432 syncs ready; independent reviews active."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-merge B010@9d64ba8 into #410 then dependents; retarget #415 only after two-file diff check.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "#410/#418/#421/#415 sync",
-      "lastDelivery": "#409/#412 dependencies merged; #418/#421 sync completed on earlier #410 head."
+      "task": "Normal-sync current batch into F43 amendment/link stack and narrow #415 after F28 merge.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#410/#418/#421/#415 latest-base sync",
+      "lastDelivery": "Current-base syncs requested; #418/#421 heads on previous #410 sync."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review latest-head syncs; hold #415 until two-file scope and #423 until five-file history-only delta.",
-      "updatedAt": "2026-12-05T11:43:28Z",
-      "lastConfirmedAt": "2026-12-05T11:43:28Z",
-      "branch": "current #410/#423/#425/#430/#432/#415 review",
-      "lastDelivery": "W6 reviewed #405/#423/#413/#410/#432 clean before latest B010 advances."
+      "task": "Review latest five-file #423 and two-file source matrices #430/#432.",
+      "updatedAt": "2026-12-05T11:45:42Z",
+      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "branch": "#423/#430/#432 current review",
+      "lastDelivery": "Previously reviewed #413 and #410 clean; new synced heads awaiting review."
     }
   ],
   "items": [
@@ -4061,11 +4061,11 @@
     {
       "id": "B010-F47-READ-ISOLATION-EXPANSION",
       "status": "in_progress",
-      "name": "#430@a11d02f source coverage clean; W3 syncs latest B010@9d64ba8 before final review/integration. NOT RUN.",
+      "name": "#430@ed289f9 synced to B010@9d64ba8; two intended test/matrix files, W4/W6 review active. NOT RUN.",
       "worker": "W3/W1/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/430",
-      "branch": "#430@a11d02f",
-      "updatedAt": "2026-12-05T11:43:28Z"
+      "branch": "#430@ed289f9",
+      "updatedAt": "2026-12-05T11:45:42Z"
     },
     {
       "id": "B010-F42-SOURCE-MATRIX",
@@ -4151,11 +4151,11 @@
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#405 reader UI/source cases merged to batch/B010@9d64ba8; #423 five-file estimate-history delta is being synced to latest base before merge. NOT RUN.",
+      "name": "#405 reader UI merged; #423@df7549b normally synced/retargeted to batch/B010 with five history files. W6 current-head review in progress; NOT RUN.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
-      "branch": "batch/B010@9d64ba8; #423 pending",
-      "updatedAt": "2026-12-05T11:43:28Z"
+      "branch": "#423@df7549b; batch/B010@9d64ba8",
+      "updatedAt": "2026-12-05T11:45:42Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
@@ -4169,11 +4169,11 @@
     {
       "id": "B010-F42-DEACTIVATION-RACES",
       "status": "in_progress",
-      "name": "#432@52ee574 source regressions cover category/policy/currency races and W4/W6 found no gap; W3 syncs with B010@9d64ba8 before integration. NOT RUN.",
+      "name": "#432@991a435 synced to B010@9d64ba8; two intended API test/matrix files for category/policy/currency races, W4/W6 review active. NOT RUN.",
       "worker": "W3/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/432",
-      "branch": "#432@52ee574; batch/B010",
-      "updatedAt": "2026-12-05T11:43:28Z"
+      "branch": "#432@991a435",
+      "updatedAt": "2026-12-05T11:45:42Z"
     }
   ],
   "blockers": [
@@ -5854,6 +5854,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Integrated #409, #412, #413 and #405 into batch/B010@9d64ba8 after independent source review comments. F28 allocation/adjustment slice is code-ready/NOT RUN, not functionally accepted. #405 read client/source tests also integrated; #423 remains a five-file history delta and W2 syncs latest batch. W5 refreshes #410/#418/#421/#415; W3 refreshes #425/#430/#432; W4/W6 review current heads. 66/66, official 19.6% lower bound, 11 code-ready, 0 accepted; no test/check/build/analyze/format/setup; no main change."
+    },
+    {
+      "at": "2026-12-05T11:45:42Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010 remains @9d64ba8 after four reviewed merges. W2 normally synced and retargeted #423@df7549b to batch, showing only five history files. W3 synced #425@6399c69, #430@ed289f9, #432@991a435 to current B010 with exactly two source/matrix files each; W4/W6 review requested. W5 continues latest-base sync for #410/#418/#421/#415. W1/W4 review independent existing #383/#363 slices. No tests/checks/build/analyze/format/setup; 66/66 preserved, 19.6 lower bound, 11 code-ready, 0 accepted; main unchanged."
     }
   ],
   "progressV2": {
