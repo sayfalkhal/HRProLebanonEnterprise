@@ -382,8 +382,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'linked travel request unavailable' USING ERRCODE='P0409';
   END IF;
-  IF NEW.event IN ('submitted','resubmitted') AND (
-      claim_status<>'submitted' OR travel_status<>'approved'
+  IF NEW.event IN ('submitted','resubmitted','corrected') AND (
+      (NEW.event='corrected' AND claim_status<>'draft')
+      OR (NEW.event IN ('submitted','resubmitted') AND claim_status<>'submitted')
+      OR travel_status<>'approved'
       OR NOT hr.travel_scope_access(link_row.company_id,link_row.branch_id,'travel.manage')
       OR NOT hr.expense_claim_employee_access(
         link_row.company_id,link_row.employee_id,'expense.claim.submit')
