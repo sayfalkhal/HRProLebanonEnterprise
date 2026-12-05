@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:02:36Z",
+  "updatedAt": "2026-12-05T07:05:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
-  "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
-  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F46 has catalog/session/registration/results/instructor route slices and UI branches under review, plus W3 source suite NOT RUN. F43 owner decision #224 is approved; W4 started the travel request + configurable multi-level approval first slice on migration118, with W2 request UI and W5 approval-policy UI in parallel. No self-service before #246 and no actual expense/payment before #220; no per diem/FX assumptions. #375 still awaits owner on legacy timeline mapping. All tests NOT RUN.",
-  "next": "Continue six parallel F43/F46 tasks; review #367/#369/#371/#372/#374/#377/#378 and W3 sources; integrate only reviewed work to B010. Implement full F43 cost/expense/report slices through #220 without duplicate payment; resolve #375 when owner replies.",
+  "currentBatch": "B010 · batch/B010@ea28038 includes F46 merged UI/source #388; F43 API #389, dispatcher #392 and NOT RUN source #393 are open; F42 stage 2 and F44 checkpoints are active in parallel.",
+  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F46 code slices merged to batch/B010 through #388, still pending owner mapping #375 and functional acceptance. F43 API #389 plus dispatcher #392 and NOT RUN regression sources #393 are open; UI #385/#390 remains in progress. F42 stage 2 UI checkpoint #W2 branch and W4 API work continue; limit semantics await #391. F44 W1 backend and W5 UI branches are active. No change to item progress; all tests NOT RUN.",
+  "next": "Continue parallel F42/F43/F44 implementation; complete review and merge of #389/#392/#393 and #390; wire remaining stage-2 claim actions and app navigation; resolve owner decisions #375/#380/#391/#360/#246 while advancing independent work. Keep tests locked until explicit owner authorization.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged F46 UI+source coverage into batch; review/merge F43 API after W3 source tests; integrate F43 dispatch; coordinate F42/F44 parallel work.",
-      "updatedAt": "2026-12-05T06:55:00Z",
-      "lastConfirmedAt": "2026-12-05T06:55:00Z",
-      "branch": "batch/B010@ea28038",
-      "lastDelivery": "Merged #388@ea28038; F46 code/test sources in batch, NOT RUN, not functionally accepted."
+      "task": "Manager implemented F43 API dispatcher and opened stacked PR #392 over #389; continues batch integration and dashboard/owner decision tracking.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-M-F43-dispatch@d6ae26a",
+      "lastDelivery": "#392 adds TravelRequests data/request handler imports, construction, and API dispatch; no tests/checks run."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F44 backend on `task/B010-W1-F44-goals@459d601`; migration119 drafted locally, refine scope/actual/review identity constraints then add data/request files.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
-      "branch": "task/B010-W1-F44-goals@459d601",
-      "lastDelivery": "F44 contract amended in #228 comments 7433559900/7433576282/7433604807; W5 has route/envelope; no source pushed yet."
+      "task": "F44 backend implementation and static source review; fixing two identified scope authorization/type blockers before checkpoint.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-W1-F44-goals (checkpoint pending)",
+      "lastDelivery": "W1 reported resolveScopeBranches return-type mismatch and branch access treated as boolean; fix in progress, no tests/checks."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 stage-2 UI/client active on task/B010-W2-F42-stage2-ui; next separate #363 F47 UI permission gating from exact server capability, without #360 changes.",
-      "updatedAt": "2026-12-05T07:02:36Z",
-      "lastConfirmedAt": "2026-12-05T07:02:36Z",
-      "branch": "task/B010-W2-F42-stage2-ui (batch/B010@ea28038)",
-      "lastDelivery": "Started #220/7433773107 UI; now preparing #363 manage-control visibility fix as independent backup."
+      "task": "F42 stage-2 UI/client checkpoint pushed; next separately assigned F47 capability-gating follow-up for #363; then return to F42 detail actions/history.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-W2-F42-stage2-ui@cd73d91",
+      "lastDelivery": "Typed configuration/workflow clients and exact-scope config/review queue screens. Submit/review/resubmit/correction/history and widget source cases remain pending. No tests/checks."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F43 NOT RUN regression source for #389: server employee filter, submitter provenance, reviewer queue scope, amendment rollback, event actor/op guards; checkpoint pending.",
-      "updatedAt": "2026-12-05T06:58:00Z",
-      "lastConfirmedAt": "2026-12-05T06:58:00Z",
-      "branch": "task/B010-W3-F43-travel-tests (starting from batch/B010)",
-      "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
+      "task": "F43 NOT RUN regression source PR #393; adjust base to #389 stack and preserve owner testing gate.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-W3-F43-travel-approval-tests@558b525",
+      "lastDelivery": "#393 source cases cover scope, creator/submitter, approval order, stale/replay, reversal restoration and forged audit events; NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement F42 migration120/backend on task/B010-W4-F42-workflow-foundation; add independent partial-unique correction guard to #364 migration116; do not alter #360 policy.",
-      "updatedAt": "2026-12-05T07:02:36Z",
-      "lastConfirmedAt": "2026-12-05T07:02:36Z",
-      "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
-      "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
+      "task": "F42 stage-2 backend API and migration120 work in progress; separate F47 correction-fork uniqueness fix and #364 follow-up.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-W4-F42-workflow-foundation (checkpoint pending)",
+      "lastDelivery": "Exact F42 stage-2 contract #220/7433773107; no pushed code checkpoint yet. No tests/checks."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Implement F44 localized UI/client against manager-frozen #228 contract, including exact-scope can_manage and actual/revision IDs; no aggregation/compensation.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
-      "branch": "task/B010-W5-F44-goals-ui@459d601",
-      "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
+      "task": "F44 localized goal UI/client checkpoint #27a633f; finish app navigation and reconcile DTOs with W1 backend.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "task/B010-W5-F44-goal-ui@27a633f",
+      "lastDelivery": "Typed client, localized goal list/create/detail/manual actual/review/history UI and source cases. PR pending; no tests/checks."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "F47 #363/#364 audit complete: report forked correction records and unconditional UI actions; assess owner-blocked #360 pieces separately.",
-      "updatedAt": "2026-12-05T07:02:36Z",
-      "lastConfirmedAt": "2026-12-05T07:02:36Z",
-      "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "Found duplicate correction-chain risk in #364; targeted partial unique indexes. Found unconditional #363 buttons; backend authorization remains authoritative."
+      "task": "Read-only F46 source audit against #236/#362 and open #375; report concrete gaps with file evidence.",
+      "updatedAt": "2026-12-05T07:05:00Z",
+      "lastConfirmedAt": "2026-12-05T07:05:00Z",
+      "branch": "read-only audit of batch/B010@ea28038",
+      "lastDelivery": "F47 review identified correction-fork reporting gap for #364, assigned separately; F46 audit now active. No tests/checks."
     }
   ],
   "items": [
@@ -3904,21 +3904,21 @@
     },
     {
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
-      "status": "in_progress",
-      "worker": "M/W3/W6",
-      "name": "Merged #388@ea28038 source/widget suite into batch/B010; all tests NOT RUN. Follow-up review and remaining F46 #375 linkage work stay open.",
-      "branch": "batch/B010@ea28038",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/388",
-      "updatedAt": "2026-12-05T06:55:00Z"
+      "status": "blocked",
+      "worker": "W3/W6",
+      "name": "W3 #382 includes #386 assertions but remote head 1b10923 is DIRTY against manager integration and stale #368; rebase/refresh needed before continuing source cases. No tests run.",
+      "branch": "task/B010-W3-F46-training-tests@1b10923",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
+      "updatedAt": "2026-12-05T06:37:00Z"
     },
     {
       "id": "B010-F46-BACKEND-FOUNDATION",
       "status": "in_progress",
       "worker": "M/W1/W4/W6",
-      "name": "F46 backend #366@459d601 plus UI/source suite #388@ea28038 merged to batch/B010. Migration117, grants, APIs, catalog/session/registration/results/instructor UI and NOT RUN source coverage integrated. F46 remains non-accepted; #375 owner decision and final gate outstanding.",
-      "branch": "batch/B010@ea28038",
+      "name": "Merged #366@459d601 into batch/B010: migration117, runtime grants (#367), session/registration/results/instructor/assignment handler+data source pairs (#369/#371/#372/#374/#377). Source tree integrated; NOT RUN, not functionally accepted.",
+      "branch": "batch/B010@459d601",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
-      "updatedAt": "2026-12-05T06:55:00Z"
+      "updatedAt": "2026-12-05T06:25:00Z"
     },
     {
       "id": "B010-F43-TRAVEL-REQUEST-UI",
@@ -3932,11 +3932,11 @@
     {
       "id": "B010-F43-TRAVEL-REQUEST-API",
       "status": "in_progress",
-      "worker": "W4/W6/W3",
-      "name": "#389@d70bbb4 includes migration118, actor-bound reviewer queue, least-privilege runtime/dev grants and actual submitter capture. W6 found remaining reject restoration + event guard actor/op binding gaps; W4/W3 fixing; NOT RUN.",
-      "branch": "task/B010-W4-F43-travel-request-api@d70bbb4",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
-      "updatedAt": "2026-12-05T06:50:00Z"
+      "worker": "W4/M/W6",
+      "name": "Source checkpoint (uncommitted) contains migration118 + travel_requests data/request handlers. GET requires employee_id and server scope/employee.read_sensitive/travel.manage; POST draft only; submit/cancel/decision/amendment versioned+operation ID. #380 subject-separation gap remains; W4 to commit/rebase to batch/B010@459d601.",
+      "branch": "task/B010-W4-F43-travel-request-api",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
+      "updatedAt": "2026-12-05T06:32:00Z"
     },
     {
       "id": "B010-F46-COMPANY-SESSION-SCOPE",
@@ -3950,65 +3950,11 @@
     {
       "id": "B010-F44-GOALS-UI",
       "status": "in_progress",
-      "worker": "W1/W5",
-      "name": "W1 migration119 + backend, W5 UI/client on batch/B010@459d601. Manager-frozen #228 contract: exact-scope capability; actual references revision_version and stable actual_id; review by exact actual; rejected actual append-only; no revisions after any actual.",
+      "worker": "W5",
+      "name": "W5 started F44 UI/client per approved #228 from batch/B010@459d601; typed contract remains isolated while backend owner prepares API. No weighted aggregation or compensation formula invented.",
       "branch": "F44 task branch (W5)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
-      "updatedAt": "2026-12-05T06:46:00Z"
-    },
-    {
-      "id": "B010-F43-REVIEW-QUEUE",
-      "status": "in_progress",
-      "worker": "W2/W3/W6",
-      "name": "W2 delivered #390@7b4ce32 stacked on #385: explicit company/branch scope, server-assigned current steps, can_review decision gate, If-Match/op-id, NOT RUN scope/deny/localization/replay/conflict cases; W3 API coverage and W6 review pending.",
-      "branch": "task/B010-W2-F43-review-queue-ui@7b4ce32",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/390",
-      "updatedAt": "2026-12-05T06:58:00Z"
-    },
-    {
-      "id": "B010-F42-REVIEW-POLICY-WORKFLOW",
-      "status": "in_progress",
-      "worker": "W4/W2/W3/W6",
-      "name": "W4 migration120/backend and W2 localized UI/client both implementing exact #220/7433773107 category/currency/review-policy + claim submit/review workflow. W2 branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038. #391 amount limit blocked; no receipt refs or payments in this slice.",
-      "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-05T07:01:00Z"
-    },
-    {
-      "id": "B010-F42-UI-NEXT-SLICE",
-      "status": "in_progress",
-      "worker": "W2/W6",
-      "name": "W2 begins F42 approved #220 UI audit/next client slice after #390; no guessed route or payment policy. W6 supplies source audit and #220 stage boundaries.",
-      "branch": "F42 UI follow-up after PR #390",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-05T06:58:00Z"
-    },
-    {
-      "id": "B010-F42-LIMIT-POLICY",
-      "status": "blocked",
-      "worker": "M/OWNER",
-      "name": "Owner decision #391: #220 approved configurable limits but did not define per-claim vs period aggregation or overage behavior. No cap assumed; only limit enforcement blocked.",
-      "branch": "issue #391",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/391",
-      "updatedAt": "2026-12-05T07:00:00Z"
-    },
-    {
-      "id": "B010-F47-CORRECTION-CHAIN-INTEGRITY",
-      "status": "in_progress",
-      "worker": "W4/W6",
-      "name": "W6 source audit found duplicate service/expense correction chains can both affect totals. W4 to add partial unique (company,vehicle,corrects_record_id) indexes where non-null to unmerged migration116/#364. Independent of owner policy #360.",
-      "branch": "PR #364 migration116 correction",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/364",
-      "updatedAt": "2026-12-05T07:06:00Z"
-    },
-    {
-      "id": "B010-F47-UI-GATING",
-      "status": "in_progress",
-      "worker": "W2/W6",
-      "name": "W6 source audit found #363 fleet create/add/return UI controls unconditional. W2 to gate by server capability; no direct SELECT or ISO changes pending #360.",
-      "branch": "PR #363 follow-up",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/363",
-      "updatedAt": "2026-12-05T07:06:00Z"
+      "updatedAt": "2026-12-05T06:33:30Z"
     }
   ],
   "blockers": [
@@ -4048,12 +3994,10 @@
     "Resolved: F46 #372 result-row lock contention was removed at c8ddd3b; W6 re-review confirms same-op receipt serialization and stale-version 409. W3 source regression remains NOT RUN.",
     "AWAITING OWNER: F46 approved-result timeline link #375; no legacy row is fabricated or duplicated while mapping of required legacy type/status/integer hours is unresolved. All other F46 work continues.",
     "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
-    "RESOLVED: F46 dispatch dependency gap fixed; migration117, grants and all five handler/data pairs merged in #366@459d601 to batch/B010.",
+    "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues.",
     "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
     "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks.",
-    "RESOLVED: #382 closed with deleted base; replacement PR #388 is open on batch/B010 at #388@7e284a1, mergeability awaiting GitHub refresh and W6 review.",
-    "F43 #389@d70bbb4 remains blocked from integration on W6 findings: rejected amendment/cancellation must restore prior submitted_by, and event guards must bind actor/operation to current revision/decision. W4 fixing; W3 adds NOT RUN cases; independent work continues.",
-    "F42 configurable amount-limit semantics await owner decision #391; no cap or overage rule is invented. Categories/currencies/review/claim workflow proceed. F37 legal/FX policy stays isolated where applicable."
+    "F46 test-source PR #382 has DIRTY merge state against manager integration; W3 is refreshing its base before additional coverage. Only the PR stack is blocked; other F46/F43/F44 work continues."
   ],
   "events": [
     {
@@ -5371,120 +5315,6 @@
       "worker": "W3",
       "status": "blocked",
       "message": "#382 remote merge state DIRTY; refreshing source branch against manager integration before adding W2 scope cases."
-    },
-    {
-      "at": "2026-12-05T06:40:01Z",
-      "worker": "W4",
-      "status": "active",
-      "message": "Opened #389@d035f27 against current batch/B010 with migration118 and F43 API sources; no checks. #380 remains the subject identity exception."
-    },
-    {
-      "at": "2026-12-05T06:40:01Z",
-      "worker": "W3",
-      "status": "active",
-      "message": "Pushed #388@7e284a1 incorporating #387 company/branch controls and source coverage; all NOT RUN."
-    },
-    {
-      "at": "2026-12-05T06:40:01Z",
-      "worker": "W1/W5",
-      "status": "active",
-      "message": "F44 contract technical freeze and implementation started in parallel; data integrity IDs required, no formula/compensation."
-    },
-    {
-      "at": "2026-12-05T06:44:10Z",
-      "worker": "W4",
-      "status": "active",
-      "message": "Accepted manager-frozen actor-bound F43 review queue contract #224/#7433590617; adding current-step-only scoped endpoint to #389."
-    },
-    {
-      "at": "2026-12-05T06:44:10Z",
-      "worker": "W2",
-      "status": "active",
-      "message": "Starting separate F43 reviewer queue UI with explicit branch/company scope and current actor assignments only."
-    },
-    {
-      "at": "2026-12-05T06:44:10Z",
-      "worker": "W3",
-      "status": "active",
-      "message": "#388@7e284a1 now clean on batch/B010, includes updated F46 UI+NOT RUN coverage; W6 reviewing."
-    },
-    {
-      "at": "2026-12-05T06:46:00Z",
-      "worker": "W1",
-      "status": "active",
-      "message": "F44 contract updated with exact scope capability and actual/revision identity rules; migration119 drafted locally, implementation ongoing."
-    },
-    {
-      "at": "2026-12-05T06:46:00Z",
-      "worker": "W2/W3",
-      "status": "active",
-      "message": "Assigned actor-bound F43 review queue UI and NOT RUN source regression coverage in parallel with W4 API."
-    },
-    {
-      "at": "2026-12-05T06:49:00Z",
-      "worker": "W4",
-      "status": "active",
-      "message": "Pushed #389@d70bbb4 fix: actual authenticated submitter captured on each submit/amendment; guard and review steps use that actor."
-    },
-    {
-      "at": "2026-12-05T06:49:00Z",
-      "worker": "W6/W3",
-      "status": "active",
-      "message": "Re-review and NOT RUN regression source assigned for F43 submitter provenance correction."
-    },
-    {
-      "at": "2026-12-05T06:50:00Z",
-      "worker": "W6/W4/W3",
-      "status": "in_progress",
-      "message": "W6 review found two remaining #389 integrity gaps (restore prior submitted_by on rejected amendments; bind transition event actor/op to revision/decision). W4 fixes and W3 writes NOT RUN regressions."
-    },
-    {
-      "at": "2026-12-05T06:55:00Z",
-      "worker": "M",
-      "status": "completed",
-      "message": "Merged #388@ea28038 into batch/B010: F46 UI stack plus source regressions, all NOT RUN; duplicate PRs closed."
-    },
-    {
-      "at": "2026-12-05T06:55:00Z",
-      "worker": "W4",
-      "status": "active",
-      "message": "Assigned F42 stage-2 backend work under owner-approved #220, migration120 after F44 migration119; no tests."
-    },
-    {
-      "at": "2026-12-05T06:58:00Z",
-      "worker": "W2",
-      "status": "active",
-      "message": "Pushed #390@7b4ce32 actor-bound travel reviewer queue UI/client with NOT RUN widget cases; assigned next F42 approved-scope UI slice."
-    },
-    {
-      "at": "2026-12-05T06:58:00Z",
-      "worker": "W6",
-      "status": "active",
-      "message": "Started F47 source audit against #238/#360, distinguishing policy-blocked access from independent implementation."
-    },
-    {
-      "at": "2026-12-05T07:00:00Z",
-      "worker": "M/W4",
-      "status": "active",
-      "message": "F42 stage-2 contract frozen in #220/7433773107; W4 migration120/backend and W2 UI proceed. Amount-limit semantics isolated to owner decision #391."
-    },
-    {
-      "at": "2026-12-05T07:01:00Z",
-      "worker": "W2",
-      "status": "active",
-      "message": "Started F42 stage-2 UI branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038; contract #220/7433773107, no checks."
-    },
-    {
-      "at": "2026-12-05T07:02:36Z",
-      "worker": "W6/W4",
-      "status": "active",
-      "message": "F47 audit found correction-chain fork risk; W4 assigned unique indexes on unmerged migration116, unrelated to #360 policy."
-    },
-    {
-      "at": "2026-12-05T07:02:36Z",
-      "worker": "W2",
-      "status": "active",
-      "message": "F42 stage-2 UI ongoing; separate F47 #363 manage-control gating assigned, no #360 policy changes."
     }
   ],
   "progressV2": {
