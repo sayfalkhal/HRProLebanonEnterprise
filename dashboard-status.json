@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:38:20Z",
+  "updatedAt": "2026-12-05T07:43:55Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
-  "currentBatch": "B010 · F42 #397@eebc632, W2 UI #403@436f4e2, W3 source #407 updating; F43 #408/#405 and amendment work; F41 #401/#402; F47 #364@d4d6e52.",
-  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 includes queue sensitive-read denial and composite review-cycle FK keys; W2 UI #403 disables submit without category pending #400, and W3 source #407 is being updated for latest migration. F43 #408 adds sensitive-gated immutable estimate revisions, #405 read UI passed W2 source review; W5 adds approval-based amendment/cancellation. F41 #401/#402 metadata-only registry and dispatcher passed W6 review. F47 #364 correction indexes passed W6 review. W1/W2 are parallel-auditing F28. No tests run.",
-  "next": "Update/review #407, finish F42 owner decision #400, continue F43 amendments and actual-claim lifecycle #404, implement F28 approved gaps, and keep F41/F47 dependencies ordered. Maintain test restriction through development completion.",
+  "currentBatch": "B010 · F42 backend #397@c36b44f, UI #403@436f4e2, source #407@7b7729f; F28 API #409; F43 #405/#408/#410.",
+  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 status-aware capability update is in; #407 was merged with latest #397@c36b44f as an ancestor and remains NOT RUN. UI #403 includes no-category disable and stays blocked on owner #400. F28 #409 delivers delegated candidate GET; W2 builds matching UI, W1 reviews F42 API. F43 #405 estimate reader passed source review, #408 revision snapshots and #410 approved amendment/cancellation UI are open; actual claim lifecycle awaits #404. F41 #401/#402 and F47 #364 changes remain. No functional acceptance; tests not run.",
+  "next": "Review F42 #407/#403 and owner #400; advance F28 candidate UI/API and allocation source; review F43 #410/#408 and settle #404 before actual claim link. Continue F41/F47 and phase-wide coverage without violating test gate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager integrated F43/F44/F41 dispatchers #392/#395/#402; tracks dashboard and cross-phase delivery.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
+      "task": "Manager integrated F43/F44/F41 dispatchers #392/#395/#402; coordinates F28/F42/F43 reviews and dashboard.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
       "branch": "manager dispatcher branches",
-      "lastDelivery": "#402 F41 dispatcher; #392/#395 F43/F44. No tests/checks."
+      "lastDelivery": "#402 F41 dispatcher, #395 F44, #392 F43. No tests/checks."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F28 backend residual audit against #338/#342/#345 after F43 detail revisions #408 checkpoint.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
-      "branch": "F43 PR #408; F28 audit next",
-      "lastDelivery": "#408 adds immutable sensitive-gated travel estimate revision history; F28 audit active."
+      "task": "F42 backend contract review #397; F28 candidate GET #409 delivered and current F28 audit found no other approved gap.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
+      "branch": "F28 #409; F42 review in progress",
+      "lastDelivery": "#409 implements delegated scoped as-of lot candidate GET; #408 adds travel estimate revision details. No tests."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F28 desktop audit against #338/#342/#345 after clean F42 UI #403 and F43 read UI review.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
-      "branch": "F42 PR #403@436f4e2; F28 audit next",
-      "lastDelivery": "Reviewed #405 F43 read UI with no concrete gap; F28 UI audit now active. #403 source NOT RUN; one diff-check incident disclosed."
+      "task": "F28 UI/client audit and candidate allocation flow; clean F42 #403 remains delivered with #400 category access pending.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
+      "branch": "F42 #403@436f4e2; F28 UI branch in progress",
+      "lastDelivery": "F42 UI includes scoped actions/history and disabled submit without category. F28 candidate UI uses approved #338 route; source only."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Rebase/cross-check F42 NOT RUN API source PR #407 after latest #397 migration relationships.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
-      "branch": "F42 source PR #407@c688f58 (update in progress)",
-      "lastDelivery": "#407 covers config scope/defaults/validation/idempotency/capability denial; update after #397@eebc632 pending. NOT RUN."
+      "task": "F42 NOT RUN source PR #407 updated to latest #397@c36b44f; after review add F28 candidate source cases.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
+      "branch": "task/B010-W3-F42-config-tests@7b7729f",
+      "lastDelivery": "#407 now has latest #397 ancestor and tests status NOT RUN; includes FKs, indexes, sensitive gates, workflow config cleanup."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F42 workflow migration/API #397 plus F47 correction index in #364; latest F42 cycle-step-decision composite keys pushed.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
-      "branch": "F42 #397@eebc632; F47 #364@d4d6e52",
-      "lastDelivery": "#397 relationship keys fix; #364 partial unique correction indexes reviewed. No tests/checks."
+      "task": "F42 workflow backend #397, status-aware detail capabilities; continue remaining integration; F47 correction indexes delivered.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
+      "branch": "task/B010-W4-F42-workflow-foundation@c36b44f; F47 #364@d4d6e52",
+      "lastDelivery": "#397 latest capabilities depend on state/creator/current reviewer. #364 correction chain indexes verified. No tests."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F43 amendment/cancellation UI using #408 revision snapshots, stacked over #405/#389; actual claim link waits #404.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
-      "branch": "F43 UI branch (active)",
-      "lastDelivery": "#405 localized read/estimate UI; #408 supplies immutable revisions; amendment UI active. No tests."
+      "task": "F43 approved amendment/cancellation UI PR #410 using #408 revisions; no actual cost link until #404.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
+      "branch": "task/B010-W5-F43-approved-amendment-ui@bab5c2f",
+      "lastDelivery": "#410 adds versioned amendment/cancellation requests and localized revision history; no payment/actual claim data, no tests."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review F42 source #407 after W3 update; F41 #401/#402 and F47 #364 reviews completed.",
-      "updatedAt": "2026-12-05T07:38:20Z",
-      "lastConfirmedAt": "2026-12-05T07:38:20Z",
+      "task": "Read-only review #407 at 7b7729f and F43 #410 amendment lifecycle; F41/F47 prior reviews clear.",
+      "updatedAt": "2026-12-05T07:43:55Z",
+      "lastConfirmedAt": "2026-12-05T07:43:55Z",
       "branch": "read-only review",
-      "lastDelivery": "F41 source registry/dispatcher and F47 correction indexes reviewed without blockers. No tests."
+      "lastDelivery": "Reviewed #409 and #397; F41 #401/#402 and F47 #364 checks source only. No tests."
     }
   ],
   "items": [
