@@ -23,6 +23,7 @@ const _courseId = '97000000-0000-4000-a000-000000000003';
 const _branchId = '97000000-0000-4000-a000-000000000004';
 const _sessionsPath = '/v1/companies/$_companyId/training/sessions';
 const _coursesPath = '/v1/companies/$_companyId/training/courses';
+const _branchesPath = '/v1/companies/$_companyId/branches';
 
 http.Response _json(Object value, int status) => http.Response.bytes(
   utf8.encode(jsonEncode(value)),
@@ -52,7 +53,7 @@ Map<String, dynamic> _capabilities({
   'can_export': export,
 };
 
-Map<String, dynamic> _session({int version = 3}) => {
+Map<String, dynamic> _session({int version = 3, String status = 'scheduled'}) => {
   'id': _sessionId,
   'course_id': _courseId,
   'branch_id': null,
@@ -61,7 +62,7 @@ Map<String, dynamic> _session({int version = 3}) => {
   'starts_at': '2026-12-05T09:00:00Z',
   'ends_at': '2026-12-05T11:00:00Z',
   'capacity': null,
-  'status': 'scheduled',
+  'status': status,
   'version': version,
   'created_at': '2026-12-01T00:00:00Z',
   'updated_at': '2026-12-01T00:00:00Z',
@@ -81,6 +82,16 @@ Map<String, dynamic> _course() => {
   'version': 1,
   'created_at': '2026-12-01T00:00:00Z',
   'updated_at': '2026-12-01T00:00:00Z',
+};
+
+Map<String, dynamic> _branch() => {
+  'id': _branchId,
+  'code': 'NORTH',
+  'name_ar': 'الشمال',
+  'name_en': 'North branch',
+  'name_fr': 'Succursale nord',
+  'version': 1,
+  'archived': false,
 };
 
 Widget _app(MockClient client, {Locale locale = const Locale('en')}) =>
@@ -157,9 +168,111 @@ void main() {
     expect(requests.last.url.queryParameters, {'branch_id': _branchId});
   });
 
+  testWidgets('branch-only actors choose a listed branch and use scoped capabilities', (tester) async {
+    final scopes = <Uri>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        scopes.add(request.url);
+        return _json({
+          'sessions': [_session()],
+          'capabilities': _capabilities(read: true, manage: true),
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+
+    expect(scopes, hasLength(2));
+    expect(scopes.first.queryParameters, isEmpty);
+    expect(scopes.last.queryParameters, {'branch_id': _branchId});
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-session-add')), findsOneWidget);
+  });
+
+  testWidgets('branch-scoped capability envelope controls list and write visibility', (tester) async {
+    final roles = <Map<String, dynamic>>[
+      _capabilities(read: true),
+      _capabilities(manage: true),
+      _capabilities(enroll: true),
+      _capabilities(recordAttendance: true),
+      _capabilities(review: true),
+    ];
+    for (final capabilities in roles) {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return _json({'branches': [_branch()], 'can_manage': false}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          requests.add(request);
+          return _json({'sessions': [], 'capabilities': capabilities}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(_app(client));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('North branch').last);
+      await tester.pumpAndSettle();
+
+      expect(requests.last.url.queryParameters, {'branch_id': _branchId});
+      expect(
+        find.byKey(const ValueKey('training-session-add')),
+        capabilities['can_manage'] == true ? findsOneWidget : findsNothing,
+      );
+      expect(requests.first.url.queryParameters, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('denied or empty branch picker falls back to explicit UUID input', (tester) async {
+    for (final branchResponse in <http.Response>[
+      _json({'error': 'forbidden'}, 403),
+      _json({'branches': [], 'can_manage': false}, 200),
+    ]) {
+      final filtered = <Uri>[];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return branchResponse;
+        }
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          filtered.add(request.url);
+          return _json({'sessions': [], 'capabilities': _capabilities(read: true)}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(_app(client));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('training-sessions-branch-filter')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('training-sessions-branch-filter')),
+        _branchId,
+      );
+      await tester.tap(find.byKey(const ValueKey('training-sessions-branch-apply')));
+      await tester.pumpAndSettle();
+      expect(filtered.last.queryParameters, {'branch_id': _branchId});
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('create sends explicit nullable fields and requires status', (tester) async {
     http.Request? post;
     final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         return _json({'sessions': [], 'capabilities': _capabilities(manage: true)}, 200);
       }
@@ -174,6 +287,10 @@ void main() {
     });
 
     await _mount(tester, client, locale: const Locale('ar'));
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الشمال').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('training-session-add')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('training-session-course')));
@@ -217,6 +334,9 @@ void main() {
     http.Request? patch;
     var sessionReads = 0;
     final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         sessionReads++;
         return _json({
@@ -235,8 +355,18 @@ void main() {
     });
 
     await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('training-session-edit-$_sessionId')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft'), findsNothing);
+    expect(find.text('Completed'), findsWidgets);
+    expect(find.text('Cancelled'), findsWidgets);
+    await tester.tap(find.text('Scheduled').last);
     await tester.tap(find.byKey(const ValueKey('training-session-save')));
     await tester.pumpAndSettle();
 
@@ -260,5 +390,129 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('timestamp form rejects noncanonical precision and invalid offsets', (tester) async {
+    var posts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        return _json({'sessions': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [_course()], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _sessionsPath) {
+        posts++;
+        return _json({'session': {'id': _sessionId}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-course')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test course').last);
+    await tester.tap(find.byKey(const ValueKey('training-session-branch-mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Company-wide (null)').last);
+    await tester.tap(find.byKey(const ValueKey('training-session-mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In person').last);
+    await tester.enterText(find.byKey(const ValueKey('training-session-starts-at')), '2026-02-30T09:00:00Z');
+    await tester.enterText(find.byKey(const ValueKey('training-session-ends-at')), '2026-12-05T11:00:00.1234567+14:01');
+    await tester.tap(find.byKey(const ValueKey('training-session-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Draft').last);
+    await tester.tap(find.byKey(const ValueKey('training-session-save')));
+    await tester.pumpAndSettle();
+    expect(posts, 0);
+    expect(find.textContaining('time zone'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('training-session-starts-at')),
+      '2026-12-05T09:00:00.123456+14:00',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('training-session-ends-at')),
+      '2026-12-05T11:00:00.123456+14:00',
+    );
+    await tester.tap(find.byKey(const ValueKey('training-session-save')));
+    await tester.pumpAndSettle();
+    expect(posts, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('terminal session status can only remain unchanged', (tester) async {
+    for (final status in ['cancelled', 'completed']) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return _json({'branches': [_branch()], 'can_manage': false}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session(status: status)],
+            'capabilities': _capabilities(manage: true),
+          }, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({'courses': [_course()], 'capabilities': _capabilities(manage: true)}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(_app(client));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('North branch').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-session-edit-$_sessionId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-session-status')));
+      await tester.pumpAndSettle();
+      expect(find.text('Draft'), findsNothing);
+      expect(find.text('Scheduled'), findsNothing);
+      expect(find.text('Cancelled'), status == 'cancelled' ? findsWidgets : findsNothing);
+      expect(find.text('Completed'), status == 'completed' ? findsWidgets : findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('draft status exposes only same-state, schedule, and cancel transitions', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        return _json({
+          'sessions': [_session(status: 'draft')],
+          'capabilities': _capabilities(manage: true),
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [_course()], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-edit-$_sessionId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft'), findsWidgets);
+    expect(find.text('Scheduled'), findsWidgets);
+    expect(find.text('Cancelled'), findsWidgets);
+    expect(find.text('Completed'), findsNothing);
   });
 }
