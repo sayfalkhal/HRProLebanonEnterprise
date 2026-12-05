@@ -1276,6 +1276,55 @@ class _FleetVehicleDetailsDialogState
     }
   }
 
+  Widget _vehicleFactsView(BuildContext context) {
+    String? dateValue(String key) {
+      final value = _vehicle[key];
+      return value is String && value.isNotEmpty ? value : null;
+    }
+
+    final acquiredOn = dateValue('acquired_on');
+    final licenseExpiry = dateValue('license_expires_on');
+    final insuranceExpiry = dateValue('insurance_expires_on');
+    final hasDates = acquiredOn != null ||
+        licenseExpiry != null ||
+        insuranceExpiry != null;
+    if (!hasDates) {
+      return Center(
+        child: Text(
+          _fleetText(
+            context,
+            'لا توجد تواريخ مسجلة للمركبة.',
+            'No vehicle dates are recorded.',
+            'Aucune date de véhicule n’est enregistrée.',
+          ),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if (acquiredOn != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-acquired-on'),
+            title: Text(_fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le')),
+            subtitle: Text(acquiredOn, textDirection: TextDirection.ltr),
+          ),
+        if (licenseExpiry != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-license-expiry'),
+            title: Text(_fleetText(context, 'انتهاء الترخيص المسجل', 'Recorded license expiry', 'Expiration du permis enregistrée')),
+            subtitle: Text(licenseExpiry, textDirection: TextDirection.ltr),
+          ),
+        if (insuranceExpiry != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-insurance-expiry'),
+            title: Text(_fleetText(context, 'انتهاء التأمين المسجل', 'Recorded insurance expiry', 'Expiration de l’assurance enregistrée')),
+            subtitle: Text(insuranceExpiry, textDirection: TextDirection.ltr),
+          ),
+      ],
+    );
+  }
+
   Widget _assignmentsView(BuildContext context) => Column(
     children: [
       _sectionHeader(
@@ -1483,7 +1532,7 @@ class _FleetVehicleDetailsDialogState
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
+    length: 5,
     child: Dialog(
       child: SizedBox(
         width: 800,
@@ -1531,6 +1580,7 @@ class _FleetVehicleDetailsDialogState
                 Tab(text: _fleetText(context, 'الخدمة', 'Service', 'Entretien')),
                 Tab(text: _fleetText(context, 'المصروفات', 'Expenses', 'Dépenses')),
                 Tab(text: _fleetText(context, 'السجل', 'History', 'Historique')),
+                Tab(text: _fleetText(context, 'بيانات المركبة', 'Vehicle facts', 'Fiche véhicule')),
               ],
             ),
             Expanded(
@@ -1549,6 +1599,7 @@ class _FleetVehicleDetailsDialogState
                         _serviceView(context),
                         _expensesView(context),
                         _historyView(context),
+                        _vehicleFactsView(context),
                       ],
                     ),
             ),
