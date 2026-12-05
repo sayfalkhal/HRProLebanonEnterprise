@@ -77,6 +77,7 @@ final class TrainingRegistrations {
         );
         if (rows.isEmpty) throw const OperationDenied();
         resolvedBranch = rows.single[0] as String?;
+        await _requireSensitiveEmployeeAccess(tx, company, employee);
         return resolvedBranch == null ? null : [resolvedBranch!];
       },
       canonicalInput: jsonEncode([
@@ -155,6 +156,7 @@ final class TrainingRegistrations {
         if (target.isEmpty) throw const OperationDenied();
         resolvedSession = target.single[0] as String;
         resolvedEmployee = target.single[1] as String;
+        await _requireSensitiveEmployeeAccess(tx, company, resolvedEmployee!);
         final sessionRows = await tx.execute(
           Sql.named('''
             SELECT branch_id::text FROM hr.training_session
@@ -278,6 +280,21 @@ final class TrainingRegistrations {
       parameters: {'company': company, 'employee': employee},
     );
     if (rows.isEmpty) throw const OperationDenied();
+  }
+
+  Future<void> _requireSensitiveEmployeeAccess(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.employee_has_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'employee.read_sensitive')
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (rows.single[0] != true) throw const OperationDenied();
   }
 
   Future<int> _registrationCount(
