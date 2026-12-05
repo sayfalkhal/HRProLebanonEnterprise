@@ -279,14 +279,44 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
     }
   }
 
+  Future<bool> _canManageScope(String? branchId) async {
+    final token = ref.read(sessionProvider);
+    if (token == null ||
+        (branchId != null && !_fleetUuidIsValid(branchId))) {
+      return false;
+    }
+    try {
+      return await ref.read(hostProvider).fleetCanManage(
+        token,
+        widget.company.id,
+        branchId: branchId,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _createVehicle() async {
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => const _FleetVehicleFormDialog(),
+      builder: (_) => _FleetVehicleFormDialog(
+        canManageScope: _canManageScope,
+      ),
     );
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    final branchId = fields['branch_id'] as String?;
+    if (!await _canManageScope(branchId)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_fleetError(context, const HostError(ApiFailure.forbidden))),
+          ),
+        );
+      }
+      return;
+    }
     final operationKey = _fleetOperationKey('vehicle:new', fields);
     final operation = _pendingOperations.putIfAbsent(operationKey, newOperationId);
     try {
@@ -504,14 +534,16 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
           const SizedBox(width: 4),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const ValueKey('fleet-add-vehicle'),
-        onPressed: _createVehicle,
-        icon: const Icon(Icons.add),
-        label: Text(
-          _fleetText(context, 'إضافة مركبة', 'Add vehicle', 'Ajouter un véhicule'),
-        ),
-      ),
+      floatingActionButton: !_loading && _error == null
+          ? FloatingActionButton.extended(
+              key: const ValueKey('fleet-add-vehicle'),
+              onPressed: _createVehicle,
+              icon: const Icon(Icons.add),
+              label: Text(
+                _fleetText(context, 'إضافة مركبة', 'Add vehicle', 'Ajouter un véhicule'),
+              ),
+            )
+          : null,
       body: LayoutBuilder(
         builder: (context, bounds) {
           final padding = bounds.maxWidth >= 920 ? 32.0 : 16.0;
@@ -709,7 +741,9 @@ class _FleetReportVehicleTile extends StatelessWidget {
 }
 
 class _FleetVehicleFormDialog extends StatefulWidget {
-  const _FleetVehicleFormDialog();
+  const _FleetVehicleFormDialog({required this.canManageScope});
+
+  final Future<bool> Function(String? branchId) canManageScope;
 
   @override
   State<_FleetVehicleFormDialog> createState() => _FleetVehicleFormDialogState();
@@ -729,9 +763,44 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
   final _licenseExpires = TextEditingController();
   final _insuranceExpires = TextEditingController();
   String? _status;
+  bool _scopeCanManage = false;
+  bool _scopeChecking = true;
+  int _scopeGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _branchId.addListener(_refreshScopeCapability);
+    _refreshScopeCapability();
+  }
+
+  void _refreshScopeCapability() {
+    final branchText = _branchId.text.trim();
+    if (branchText.isNotEmpty && !_fleetUuidIsValid(branchText)) {
+      _scopeGeneration++;
+      setState(() {
+        _scopeCanManage = false;
+        _scopeChecking = false;
+      });
+      return;
+    }
+    final generation = ++_scopeGeneration;
+    setState(() {
+      _scopeCanManage = false;
+      _scopeChecking = true;
+    });
+    widget.canManageScope(branchText.isEmpty ? null : branchText).then((allowed) {
+      if (!mounted || generation != _scopeGeneration) return;
+      setState(() {
+        _scopeCanManage = allowed;
+        _scopeChecking = false;
+      });
+    });
+  }
 
   @override
   void dispose() {
+    _branchId.removeListener(_refreshScopeCapability);
     for (final controller in [
       _type,
       _make,
@@ -819,7 +888,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
               _field(_vin, 'VIN', direction: TextDirection.ltr),
               _field(_plate, _fleetText(context, 'لوحة التسجيل', 'Plate', 'Immatriculation'), direction: TextDirection.ltr),
               _field(_odometer, _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'), validator: (value) => _integer(value, required: true), direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-odometer')),
-              _field(_branchId, _fleetText(context, 'معرّف الفرع (فارغ للشركة)', 'Branch ID (blank for company-wide)', 'ID de succursale (vide pour toute l’entreprise)'), validator: _branchIdValidator, direction: TextDirection.ltr),
+              _field(_branchId, _fleetText(context, 'معرّف الفرع · UUID (اختياري)', 'Branch ID · UUID (optional)', 'ID de succursale · UUID (facultatif)'), validator: _branchIdValidator, direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-branch-id')),
               _field(_acquiredOn, _fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le'), validator: _date, direction: TextDirection.ltr),
               _field(_licenseExpires, _fleetText(context, 'انتهاء الترخيص (اختياري)', 'License expiry (optional)', 'Expiration du permis (facultatif)'), validator: _date, direction: TextDirection.ltr),
               _field(_insuranceExpires, _fleetText(context, 'انتهاء التأمين (اختياري)', 'Insurance expiry (optional)', 'Expiration de l’assurance (facultatif)'), validator: _date, direction: TextDirection.ltr),
@@ -849,7 +918,11 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(_fleetText(context, 'إلغاء', 'Cancel', 'Annuler'))),
-      FilledButton(key: const ValueKey('fleet-vehicle-save'), onPressed: _save, child: Text(_fleetText(context, 'حفظ', 'Save', 'Enregistrer'))),
+      FilledButton(
+        key: const ValueKey('fleet-vehicle-save'),
+        onPressed: _scopeCanManage && !_scopeChecking ? _save : null,
+        child: Text(_fleetText(context, 'حفظ', 'Save', 'Enregistrer')),
+      ),
     ],
   );
 
@@ -891,6 +964,7 @@ class _FleetVehicleDetailsDialogState
   bool _loading = true;
   Object? _error;
   bool _changed = false;
+  bool _canManage = false;
   int _loadGeneration = 0;
   final _pendingOperations = <String, String>{};
 
@@ -911,6 +985,7 @@ class _FleetVehicleDetailsDialogState
           _serviceRecords = [];
           _expenseRecords = [];
           _history = [];
+          _canManage = false;
           _error = const HostError(ApiFailure.unauthorized);
           _loading = false;
         });
@@ -920,6 +995,7 @@ class _FleetVehicleDetailsDialogState
     setState(() {
       _loading = true;
       _error = null;
+      _canManage = false;
         _assignments = [];
         _serviceRecords = [];
         _expenseRecords = [];
@@ -933,6 +1009,16 @@ class _FleetVehicleDetailsDialogState
         widget.company.id,
         vehicleId,
       );
+      var canManage = false;
+      try {
+        canManage = await client.fleetCanManage(
+          token,
+          widget.company.id,
+          branchId: currentVehicle['branch_id'] as String?,
+        );
+      } catch (_) {
+        canManage = false;
+      }
       final items = await client.fleetAssignments(
         token,
         widget.company.id,
@@ -956,6 +1042,7 @@ class _FleetVehicleDetailsDialogState
       if (mounted && generation == _loadGeneration) {
         setState(() {
           _vehicle = currentVehicle;
+          _canManage = canManage;
           _assignments = items;
           _serviceRecords = serviceRecords;
           _expenseRecords = expenseRecords;
@@ -969,6 +1056,7 @@ class _FleetVehicleDetailsDialogState
           _serviceRecords = [];
           _expenseRecords = [];
           _history = [];
+          _canManage = false;
           _error = error;
         });
       }
@@ -979,7 +1067,43 @@ class _FleetVehicleDetailsDialogState
     }
   }
 
+  Future<bool> _refreshManageCapability() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      if (mounted) {
+        setState(() => _canManage = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_fleetError(context, const HostError(ApiFailure.unauthorized)))),
+        );
+      }
+      return false;
+    }
+    try {
+      final allowed = await ref.read(hostProvider).fleetCanManage(
+        token,
+        widget.company.id,
+        branchId: _vehicle['branch_id'] as String?,
+      );
+      if (mounted) setState(() => _canManage = allowed);
+      if (!allowed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_fleetError(context, const HostError(ApiFailure.forbidden)))),
+        );
+      }
+      return allowed;
+    } catch (error) {
+      if (mounted) {
+        setState(() => _canManage = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_fleetError(context, error))),
+        );
+      }
+      return false;
+    }
+  }
+
   Future<void> _assign() async {
+    if (!await _refreshManageCapability()) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => const _FleetAssignmentFormDialog(),
@@ -987,6 +1111,7 @@ class _FleetVehicleDetailsDialogState
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!await _refreshManageCapability()) return;
     final vehicleId = widget.vehicle['id'] as String;
     final vehicleVersion = _vehicle['version'] as int;
     final operationKey = _fleetOperationKey(
@@ -1019,6 +1144,7 @@ class _FleetVehicleDetailsDialogState
   }
 
   Future<void> _return(Map<String, dynamic> assignment) async {
+    if (!await _refreshManageCapability()) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => const _FleetReturnFormDialog(),
@@ -1026,6 +1152,7 @@ class _FleetVehicleDetailsDialogState
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!await _refreshManageCapability()) return;
     final key = _fleetOperationKey(
       'return:${assignment['id']}',
       fields,
@@ -1055,6 +1182,7 @@ class _FleetVehicleDetailsDialogState
   }
 
   Future<void> _addServiceRecord() async {
+    if (!await _refreshManageCapability()) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _FleetServiceFormDialog(records: _serviceRecords),
@@ -1062,6 +1190,7 @@ class _FleetVehicleDetailsDialogState
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!await _refreshManageCapability()) return;
     final vehicleId = widget.vehicle['id'] as String;
     final vehicleVersion = _vehicle['version'] as int;
     final operationKey = _fleetOperationKey(
@@ -1094,6 +1223,7 @@ class _FleetVehicleDetailsDialogState
   }
 
   Future<void> _addExpenseRecord() async {
+    if (!await _refreshManageCapability()) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _FleetExpenseFormDialog(records: _expenseRecords),
@@ -1101,6 +1231,7 @@ class _FleetVehicleDetailsDialogState
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    if (!await _refreshManageCapability()) return;
     final vehicleId = widget.vehicle['id'] as String;
     final vehicleVersion = _vehicle['version'] as int;
     final operationKey = _fleetOperationKey(
@@ -1141,6 +1272,7 @@ class _FleetVehicleDetailsDialogState
         Icons.person_add_alt_1_outlined,
         const ValueKey('fleet-add-assignment'),
         _assign,
+        showAction: _canManage,
       ),
       Expanded(
         child: _assignments.isEmpty
@@ -1171,7 +1303,7 @@ class _FleetVehicleDetailsDialogState
                       leading: Icon(open ? Icons.assignment_ind_outlined : Icons.assignment_turned_in_outlined),
                       title: Text(title),
                       subtitle: Text(dates, textDirection: TextDirection.ltr),
-                      trailing: open
+                      trailing: open && _canManage
                           ? TextButton(
                               onPressed: () => _return(assignment),
                               child: Text(_fleetText(context, 'إرجاع', 'Return', 'Retourner')),
@@ -1194,6 +1326,7 @@ class _FleetVehicleDetailsDialogState
         Icons.build_outlined,
         const ValueKey('fleet-add-service'),
         _addServiceRecord,
+        showAction: _canManage,
       ),
       Expanded(
         child: _serviceRecords.isEmpty
@@ -1234,6 +1367,7 @@ class _FleetVehicleDetailsDialogState
         Icons.receipt_long_outlined,
         const ValueKey('fleet-add-expense'),
         _addExpenseRecord,
+        showAction: _canManage,
       ),
       Expanded(
         child: _expenseRecords.isEmpty
@@ -1286,18 +1420,20 @@ class _FleetVehicleDetailsDialogState
     String action,
     IconData icon,
     Key actionKey,
-    VoidCallback onPressed,
-  ) => Padding(
+    VoidCallback onPressed, {
+    bool showAction = true,
+  }) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
     child: Row(
       children: [
         Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-        FilledButton.icon(
-          key: actionKey,
-          onPressed: onPressed,
-          icon: Icon(icon),
-          label: Text(action),
-        ),
+        if (showAction)
+          FilledButton.icon(
+            key: actionKey,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(action),
+          ),
       ],
     ),
   );

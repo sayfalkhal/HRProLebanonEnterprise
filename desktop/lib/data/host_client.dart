@@ -1940,6 +1940,22 @@ class HostClient {
         },
       );
 
+  Future<bool> fleetCanManage(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/capabilities',
+      token: token,
+      queryParameters: {if (branchId != null) 'branch_id': branchId},
+    );
+    final rawCapabilities = body['capabilities'];
+    if (rawCapabilities is! Map) return false;
+    return Map<String, dynamic>.from(rawCapabilities)['can_manage'] == true;
+  }
+
   Future<String> signIn(String name, String password) async {
     final body = await _request(
       'POST',

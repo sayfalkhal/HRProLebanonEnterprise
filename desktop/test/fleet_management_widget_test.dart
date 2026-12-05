@@ -32,6 +32,7 @@ const _serviceRecordsPath = '$_vehiclePath/service-records';
 const _expenseRecordsPath = '$_vehiclePath/expense-records';
 const _historyPath = '$_vehiclePath/history';
 const _summaryPath = '/v1/companies/$_companyId/fleet/reports/summary';
+const _capabilitiesPath = '/v1/companies/$_companyId/fleet/capabilities';
 
 Company _company({bool canReadSensitive = false}) => Company(
   _companyId,
@@ -99,12 +100,32 @@ Widget _app(MockClient client, {Locale locale = const Locale('en'), bool canRead
       ),
     );
 
-Future<void> _mount(WidgetTester tester, MockClient client, {Locale locale = const Locale('en'), bool canReadSensitive = false}) async {
+Future<void> _mount(
+  WidgetTester tester,
+  MockClient client, {
+  Locale locale = const Locale('en'),
+  bool canReadSensitive = false,
+  bool canManage = true,
+  bool malformedCapability = false,
+  bool forbiddenCapability = false,
+  List<http.Request>? capabilityRequests,
+}) async {
+  final capabilityClient = MockClient((request) async {
+    if (request.url.path == _capabilitiesPath) {
+      capabilityRequests?.add(request);
+      if (forbiddenCapability) return _json({'error': 'forbidden'}, 403);
+      return malformedCapability
+          ? _json({'capabilities': {}}, 200)
+          : _json({'capabilities': {'can_manage': canManage}}, 200);
+    }
+    return client.send(request);
+  });
   addTearDown(client.close);
+  addTearDown(capabilityClient.close);
   await tester.binding.setSurfaceSize(const Size(1280, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
-    _app(client, locale: locale, canReadSensitive: canReadSensitive),
+    _app(capabilityClient, locale: locale, canReadSensitive: canReadSensitive),
   );
   await tester.pumpAndSettle();
 }
@@ -434,7 +455,7 @@ void main() {
       return _json({'error': 'not_found'}, 404);
     });
 
-    await _mount(tester, client);
+    await _mount(tester, client, canManage: false);
 
     expect(listRequests, hasLength(1));
     // Branch-only authorization is enforced by the API/RLS. An omitted branch
@@ -442,6 +463,187 @@ void main() {
     expect(listRequests.single.url.queryParameters, isEmpty);
     expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
     expect(find.text('Synthetic make Synthetic model'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch fleet reader sees reads but no mutation affordances', (tester) async {
+    final capabilityRequests = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(
+      tester,
+      client,
+      canManage: false,
+      capabilityRequests: capabilityRequests,
+    );
+
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-add-vehicle')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('fleet-vehicle-save'))).onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic make Synthetic model'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-add-assignment')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-service')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-expense')), findsNothing);
+    expect(find.text('Return'), findsNothing);
+    expect(capabilityRequests, hasLength(2));
+    expect(capabilityRequests.first.url.queryParameters, isEmpty);
+    expect(capabilityRequests.last.url.queryParameters, {'branch_id': _branchId});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('malformed capability response keeps all write controls hidden', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, malformedCapability: true);
+
+    expect(find.byKey(const ValueKey('fleet-add-vehicle')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('fleet-vehicle-save'))).onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fleet-add-assignment')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-service')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-expense')), findsNothing);
+    expect(find.text('Return'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('capability endpoint denial fails closed for vehicle writes', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, forbiddenCapability: true);
+
+    expect(find.byKey(const ValueKey('fleet-add-vehicle')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('fleet-vehicle-save'))).onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fleet-add-assignment')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-service')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-expense')), findsNothing);
+    expect(find.text('Return'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('403 fleet list read shows localized denial and no stale controls', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+
+    expect(find.text('You do not have access to fleet records.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-add-vehicle')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('403 vehicle detail read clears prior list data and stops child reads', (tester) async {
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('You do not have access to fleet records.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-add-assignment')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-service')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-add-expense')), findsNothing);
+    expect(requests, ['GET $_vehiclesPath', 'GET $_vehiclePath']);
     expect(tester.takeException(), isNull);
   });
 
@@ -676,6 +878,7 @@ void main() {
 
   testWidgets('create vehicle sends explicit fields and no If-Match', (tester) async {
     final posts = <http.Request>[];
+    final capabilityRequests = <http.Request>[];
     var listReads = 0;
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {
@@ -692,7 +895,12 @@ void main() {
       return _json({'error': 'not_found'}, 404);
     });
 
-    await _mount(tester, client, locale: const Locale('fr'));
+    await _mount(
+      tester,
+      client,
+      locale: const Locale('fr'),
+      capabilityRequests: capabilityRequests,
+    );
     await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-type')), 'sedan');
@@ -707,6 +915,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(posts, hasLength(1));
+    expect(capabilityRequests, isNotEmpty);
+    expect(
+      capabilityRequests.every((request) => request.url.queryParameters.isEmpty),
+      isTrue,
+    );
     expect(posts.single.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
     expect(posts.single.headers.containsKey('if-match'), isFalse);
     expect(jsonDecode(posts.single.body), {
@@ -724,6 +937,102 @@ void main() {
       'insurance_expires_on': null,
     });
     expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch vehicle create uses only the exact entered scope capability', (tester) async {
+    final capabilityRequests = <http.Request>[];
+    final posts = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+        posts.add(request);
+        return _json({'vehicle': _vehicle()}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, capabilityRequests: capabilityRequests);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-branch-id')), _branchId);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-type')), 'sedan');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-make')), 'Synthetic make');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-model')), 'Synthetic model');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-odometer')), '0');
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Active').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+    await tester.pumpAndSettle();
+
+    expect(posts, hasLength(1));
+    expect(jsonDecode(posts.single.body)['branch_id'], _branchId);
+    expect(capabilityRequests, isNotEmpty);
+    expect(
+      capabilityRequests.any(
+        (request) => request.url.queryParameters['branch_id'] == _branchId,
+      ),
+      isTrue,
+    );
+    expect(
+      capabilityRequests.every((request) {
+        final query = request.url.queryParameters;
+        return query.isEmpty || query['branch_id'] == _branchId;
+      }),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('foreign branch capability false blocks create without a POST', (tester) async {
+    final capabilityRequests = <http.Request>[];
+    var posts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+        posts++;
+        return _json({'vehicle': _vehicle()}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(
+      tester,
+      client,
+      canManage: false,
+      capabilityRequests: capabilityRequests,
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-branch-id')), _branchId);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('fleet-vehicle-save'))).onPressed,
+      isNull,
+    );
+    expect(capabilityRequests, isNotEmpty);
+    expect(
+      capabilityRequests.any(
+        (request) => request.url.queryParameters['branch_id'] == _branchId,
+      ),
+      isTrue,
+    );
+    expect(
+      capabilityRequests.every((request) {
+        final query = request.url.queryParameters;
+        return query.isEmpty || query['branch_id'] == _branchId;
+      }),
+      isTrue,
+    );
+    expect(posts, 0);
     expect(tester.takeException(), isNull);
   });
 
