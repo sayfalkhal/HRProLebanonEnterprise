@@ -50,7 +50,7 @@ It is not functional acceptance.
 |---|---|---|
 | No invented configuration | Initial authorized company and branch reads return no categories, currencies, or review policy; an authorized empty policy is `{policy:null,...}`. Company settings do not populate a branch result. | Added to `api_integration_test.dart`; based on #397@19698f3; NOT RUN. |
 | Exact scope and capabilities | Company `expense.claim.configure` can read company and branch configuration. A branch-only configurator can read/write only its selected branch; company scope and a different branch return generic 403 without rows, config events, or operation receipts. | No branch aggregation or company-to-branch fallback. |
-| Submitter configuration choices (#400) | Exact-scope `expense.claim.submit` + `employee.read_sensitive` reads active categories with localized labels and active currency codes only (`can_configure:false`, `can_read_choices:true`). Inactive and company/other-branch choices are absent. Submit-only without sensitive access is denied. Configure-only reads full scoped config, including inactive rows, but not other scopes. | Review-policy GET remains configure-only; submit/read actors receive generic 403 and RLS exposes no reviewer IDs. Internal submit/resubmit rechecks active policy/category/currency in `open_expense_claim_review_cycle` under row locks. Added to `api_integration_test.dart`; #397 at `19698f3` is integrated into batch/B010 at `4d145f5`; NOT RUN. |
+| Submitter configuration choices (#400) | Exact-scope `expense.claim.submit` + `employee.read_sensitive` reads active categories with localized labels and active currency codes only (`can_configure:false`, `can_read_choices:true`). Inactive and company/other-branch choices are absent. Submit-only without sensitive access is denied. Configure-only reads full scoped config, including inactive rows, but not other scopes. | Review-policy GET remains configure-only; submit/read actors receive generic 403 and RLS exposes no reviewer IDs. Internal submit/resubmit rechecks active policy/category/currency in `open_expense_claim_review_cycle` under row locks. Added to `api_integration_test.dart`; #397 at `19698f3` is integrated into current batch/B010@`d4e18f6`; NOT RUN. |
 | Category config | Exact POST response `{category:{id,active,version}}` omits labels/code; same operation/body replays unchanged, changed same-key input conflicts, PATCH increments once, stale PATCH conflicts, and DELETE is unavailable. Invalid labels create no row/receipt. | No category defaults or physical delete. |
 | Currency config | Exact POST/PATCH responses omit currency code; only explicit uppercase three-letter codes are accepted. Same-key replay is stable; changed-key input and stale version conflict; inactive values remain an explicit config state. | Currency PATCH uses the configured code path; lowercase input is a 400. |
 | Lowercase currency is rejected without writes | Lowercase POST and PATCH both return validation errors and leave the currency version/state, config event, and operation receipt unchanged. | Synthetic `usd` attempts; NOT RUN. |
@@ -70,10 +70,10 @@ It is not functional acceptance.
   uses synthetic users, role permissions, employee, claims, revisions, and
   events, with company cleanup under the owner-only append-only-trigger
   savepoint. It retains source provenance to W4's F42 workflow branch at
-  #397@19698f3, now integrated into batch/B010 at `4d145f5`; NOT RUN.
+  #397@19698f3, now integrated into batch/B010 at `d4e18f6`; NOT RUN.
 - Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
 - Functional acceptance: **NOT CLAIMED**.
 - The submitter-detail regression uses the frozen #220 boundary and W1's
   migration114 table/trigger names. This test-source-only branch is synced to
-  batch/B010 at `4d145f5`, where #397 is integrated. No production code is
+  batch/B010 at `d4e18f6`, where #397 is integrated. No production code is
   changed. NOT RUN.
