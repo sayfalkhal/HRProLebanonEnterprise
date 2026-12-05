@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:34:44Z",
+  "updatedAt": "2026-12-05T21:36:20Z",
   "currentPhase": 4,
-  "currentSubphase": "Draft #547 advanced to aeff5b2 after source review changed blank generic-credential domains to a null LogonUser domain (local SAM path); exact SID and group checks remain. Waiting on W6 security review. No Windows/Add-Type/tests; all W1-W6 sessions blocked by credits.",
+  "currentSubphase": "Draft #547@5a2280b remains pending W6 independent security review. Native reauth keeps exact SID/elevation checks, local/domain handling, localized CredUI and secure native buffer zeroing; the coverage matrix labels Windows behavior NOT RUN.",
   "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. T07 #537/#541 and F28/F43/F45 slices integrated. Draft #547@aeff5b2 gates backup/restore with same-SID interactive auth, localized AR/EN/FR prompt and local/domain account handling. Independent security review and Windows/runtime NOT RUN; TestGate locked.",
-  "next": "Obtain W6 exact-head security review of #547@aeff5b2 after session resources return; do not merge until source review is clear. Windows runtime/final testing only after six phases and owner authorization.",
+  "summary": "66/66 preserved; lower-bound evidence 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. T07 #537/#541 and F28/F43/F45 slices integrated. Draft #547@5a2280b adds same-SID interactive reauth gates and source coverage, pending independent security review; Windows/runtime/tests remain NOT RUN. TestGate locked.",
+  "next": "Reacquire independent W6 review for #547@5a2280b; address findings. Do not merge or claim host backup/restore acceptance before source/security review and authorized final testing. Continue other independent B010 tasks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Advanced #547 to aeff5b2; local blank-domain LogonUser handling, localized prompts; independent review pending; tests NOT RUN.",
-      "updatedAt": "2026-12-05T21:34:44Z",
-      "lastConfirmedAt": "2026-12-05T21:34:44Z",
-      "branch": "task/B010-W4-T07-reauth@aeff5b2; dashboard gh-pages",
-      "lastDelivery": "Source review added null-domain local SAM handling for blank domain credentials; no Windows/runtime/tests.",
+      "task": "PR #547 at 5a2280b; source implementation and matrix refined; independent review pending; all checks NOT RUN.",
+      "updatedAt": "2026-12-05T21:36:20Z",
+      "lastConfirmedAt": "2026-12-05T21:36:20Z",
+      "branch": "task/B010-W4-T07-reauth@5a2280b; dashboard gh-pages",
+      "lastDelivery": "Clarified matrix as NOT RUN; no Windows/Add-Type/test activity. W6 review pending.",
       "backupTask": "Continue independent B010 implementation and keep review/test gates accurate."
     },
     {
@@ -4947,7 +4947,7 @@
       "name": "Gate backup and restore with fresh same-SID interactive Administrator reauthentication under #290",
       "worker": "M/W4",
       "status": "in_progress",
-      "branch": "PR #547@aeff5b2; base B010@11d9ce4; draft; W6 exact-head security review pending; source tests NOT RUN",
+      "branch": "PR #547@5a2280b; base B010@11d9ce4; draft; W6 exact-head security review pending; source tests NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/547",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F28/F43/other B010 source work; do not perform key operations"
@@ -7104,12 +7104,18 @@
       "worker": "M",
       "status": "active",
       "message": "Advanced draft #547 to aeff5b2: when CredUI yields an empty domain, LogonUser gets IntPtr.Zero so local credentials use the local SAM; domain accounts keep their supplied domain. Updated source assertion. W6 independent review pending; no tests, Add-Type, Windows/runtime or key operations. B010 remains 11d9ce4; metrics unchanged."
+    },
+    {
+      "at": "2026-12-05T21:36:20Z",
+      "worker": "M",
+      "status": "active",
+      "message": "#547 advanced to 5a2280b with source matrix text tightened to describe only actual unverified behavior. Code remains draft; W6 review unavailable due agent credit limit. No tests/Windows/Add-Type/key operations; B010@11d9ce4 unchanged and metrics unchanged."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:34:44Z",
+    "asOf": "2026-12-05T21:36:20Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
