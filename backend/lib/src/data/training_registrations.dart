@@ -182,12 +182,8 @@ final class TrainingRegistrations {
       mutate: (tx) async {
         final session = resolvedSession!;
         final employee = resolvedEmployee!;
-        final lockedSession = await _lockSession(tx, company, session);
-        await _requireEnrollScope(tx, company, lockedSession.branch);
-        await _lockSensitiveEmployee(tx, company, employee);
-        if (status != 'cancelled' && lockedSession.status != 'scheduled') {
-          throw const OperationConflict();
-        }
+        // Match the database trigger's row order: registration first, then
+        // its parent session. This avoids an API-vs-direct-DML lock inversion.
         final current = await tx.execute(
           Sql.named('''
             SELECT status,version FROM hr.training_registration
@@ -202,6 +198,12 @@ final class TrainingRegistrations {
         final currentVersion = current.single[1] as int;
         if (currentVersion != version ||
             !(_transitions[previousStatus]?.contains(status) ?? false)) {
+          throw const OperationConflict();
+        }
+        final lockedSession = await _lockSession(tx, company, session);
+        await _requireEnrollScope(tx, company, lockedSession.branch);
+        await _lockSensitiveEmployee(tx, company, employee);
+        if (status != 'cancelled' && lockedSession.status != 'scheduled') {
           throw const OperationConflict();
         }
         if (!_seatStatuses.contains(previousStatus) &&
