@@ -33,9 +33,20 @@ final class FieldCipher {
     Map<String, dynamic> fields, {
     required String company,
     required String employee,
+  }) => encryptContext(fields, company: company, context: employee);
+
+  /// Encrypt a private payload bound to a stable resource context.
+  ///
+  /// Employee records keep using [encrypt], while company-scoped resources
+  /// (such as a performance cycle) can bind ciphertext to their own UUID and
+  /// type without pretending that the resource ID is an employee ID.
+  Future<Uint8List> encryptContext(
+    Map<String, dynamic> fields, {
+    required String company,
+    required String context,
   }) async {
     final nonce = _algorithm.newNonce();
-    final aad = utf8.encode('hrpro:$company:$employee:v1');
+    final aad = utf8.encode('hrpro:$company:$context:v1');
     final box = await _algorithm.encrypt(
       utf8.encode(jsonEncode(fields)),
       secretKey: _key,
@@ -54,6 +65,12 @@ final class FieldCipher {
     List<int> bytes, {
     required String company,
     required String employee,
+  }) => decryptContext(bytes, company: company, context: employee);
+
+  Future<Map<String, dynamic>> decryptContext(
+    List<int> bytes, {
+    required String company,
+    required String context,
   }) async {
     if (bytes.length < 32 || !_startsWithPrefix(bytes)) {
       throw const FormatException('Unsupported encrypted employee data.');
@@ -64,7 +81,7 @@ final class FieldCipher {
     final clear = await _algorithm.decrypt(
       box,
       secretKey: _key,
-      aad: utf8.encode('hrpro:$company:$employee:v1'),
+      aad: utf8.encode('hrpro:$company:$context:v1'),
     );
     final value = jsonDecode(utf8.decode(clear));
     if (value is! Map<String, dynamic>) {
