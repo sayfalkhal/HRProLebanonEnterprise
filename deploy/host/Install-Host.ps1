@@ -28,6 +28,43 @@ function Secret {
 function Grant([string]$Path,[string]$ServiceName,[string]$Rights) {
   Invoke-Checked $icacls @($Path,'/grant:r',"NT SERVICE\${ServiceName}:$Rights")
 }
+function Get-InstallerText([string]$Key) {
+  $messages = @{
+    en = @{
+      adminPrompt = 'First administrator username'
+      passwordPrompt = 'First administrator password (at least 14 characters)'
+      companyArPrompt = 'Company name in Arabic'
+      companyEnPrompt = 'Company name in English'
+      companyFrPrompt = 'Company name in French'
+      usernameInvalid = 'Administrator username must be 1 to 80 lowercase letters, digits, dots, underscores, @ signs, or hyphens, and start with a letter or digit.'
+      passwordShort = 'Administrator password must contain at least 14 characters.'
+      companyNamesInvalid = 'Enter Arabic, English, and French company names. Each name must contain 1 to 160 characters.'
+    }
+    fr = @{
+      adminPrompt = 'Nom du premier administrateur'
+      passwordPrompt = 'Mot de passe du premier administrateur (14 caractères minimum)'
+      companyArPrompt = 'Nom de l’entreprise en arabe'
+      companyEnPrompt = 'Nom de l’entreprise en anglais'
+      companyFrPrompt = 'Nom de l’entreprise en français'
+      usernameInvalid = 'Le nom d’administrateur doit contenir de 1 à 80 caractères : minuscules, chiffres, point, souligné, @ ou tiret. Il doit commencer par une lettre ou un chiffre.'
+      passwordShort = 'Le mot de passe administrateur doit contenir au moins 14 caractères.'
+      companyNamesInvalid = 'Saisissez les noms de l’entreprise en arabe, anglais et français. Chaque nom doit contenir de 1 à 160 caractères.'
+    }
+    ar = @{
+      adminPrompt = 'اسم المستخدم للمسؤول الأول'
+      passwordPrompt = 'كلمة مرور المسؤول الأول (14 حرفاً على الأقل)'
+      companyArPrompt = 'اسم الشركة بالعربية'
+      companyEnPrompt = 'اسم الشركة بالإنجليزية'
+      companyFrPrompt = 'اسم الشركة بالفرنسية'
+      usernameInvalid = 'يجب أن يتكون اسم المسؤول من 1 إلى 80 حرفاً صغيراً أو رقماً أو نقطة أو شرطة سفلية أو @ أو شرطة، وأن يبدأ بحرف أو رقم.'
+      passwordShort = 'يجب أن تتكون كلمة مرور المسؤول من 14 حرفاً على الأقل.'
+      companyNamesInvalid = 'أدخل أسماء الشركة بالعربية والإنجليزية والفرنسية. يجب أن يتكون كل اسم من 1 إلى 160 حرفاً.'
+    }
+  }
+  $language = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName
+  if (!$messages.ContainsKey($language)) { $language = 'en' }
+  return $messages[$language][$Key]
+}
 
 $plan = & (Join-Path $PSScriptRoot 'New-HostPlan.ps1') -PublicHost $PublicHost -Mode $Mode -HttpsPort $HttpsPort -DatabasePort $DatabasePort -InstallRoot $InstallRoot -DataRoot $DataRoot
 $cert = (Resolve-Path -LiteralPath $CertificateFile).Path
@@ -85,16 +122,25 @@ if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
   throw 'Run the Host installer as a local Windows administrator.'
 }
 
-$administrator = (Read-Host 'First administrator username').Trim()
-$companyAr = (Read-Host 'Company name in Arabic').Trim()
-$companyEn = (Read-Host 'Company name in English').Trim()
-$companyFr = (Read-Host 'Company name in French').Trim()
-$adminSecret = Read-Host 'First administrator password (at least 14 characters)' -AsSecureString
-if ($administrator -notmatch '^[a-z0-9][a-z0-9._@-]{0,79}$' -or $adminSecret.Length -lt 14 -or
-    !$companyAr -or !$companyEn -or !$companyFr -or $companyAr.Length -gt 160 -or
+$administrator = (Read-Host (Get-InstallerText 'adminPrompt')).Trim()
+$companyAr = (Read-Host (Get-InstallerText 'companyArPrompt')).Trim()
+$companyEn = (Read-Host (Get-InstallerText 'companyEnPrompt')).Trim()
+$companyFr = (Read-Host (Get-InstallerText 'companyFrPrompt')).Trim()
+$adminSecret = Read-Host (Get-InstallerText 'passwordPrompt') -AsSecureString
+$inputErrors = @()
+if ($administrator -notmatch '^[a-z0-9][a-z0-9._@-]{0,79}$') {
+  $inputErrors += Get-InstallerText 'usernameInvalid'
+}
+if ($adminSecret.Length -lt 14) {
+  $inputErrors += Get-InstallerText 'passwordShort'
+}
+if (!$companyAr -or !$companyEn -or !$companyFr -or $companyAr.Length -gt 160 -or
     $companyEn.Length -gt 160 -or $companyFr.Length -gt 160) {
+  $inputErrors += Get-InstallerText 'companyNamesInvalid'
+}
+if ($inputErrors.Count -gt 0) {
   $adminSecret.Dispose()
-  throw 'Invalid first administrator or company details.'
+  throw ($inputErrors -join [Environment]::NewLine)
 }
 $utf8 = [Text.UTF8Encoding]::new($false)
 $tls = Join-Path $plan.dataDirectory 'tls'

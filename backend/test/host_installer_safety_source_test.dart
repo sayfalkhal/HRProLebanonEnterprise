@@ -65,6 +65,32 @@ void main() {
       expect(provisioner, contains(r'HRProLebanonEnterprise|$Mode|$InstallerVersion'));
     });
 
+    test('first-admin prompts and validation failures localize without exposing inputs', () {
+      for (final key in [
+        'adminPrompt',
+        'passwordPrompt',
+        'companyArPrompt',
+        'companyEnPrompt',
+        'companyFrPrompt',
+        'usernameInvalid',
+        'passwordShort',
+        'companyNamesInvalid',
+      ]) {
+        expect(provisioner, contains('$key ='));
+      }
+      for (final language in ['en', 'fr', 'ar']) {
+        expect(provisioner, contains("    $language = @{"));
+      }
+      expect(provisioner, contains('CurrentUICulture.TwoLetterISOLanguageName'));
+      expect(provisioner, contains(r"$inputErrors += Get-InstallerText 'usernameInvalid'"));
+      expect(provisioner, contains(r"$inputErrors += Get-InstallerText 'passwordShort'"));
+      expect(provisioner, contains(r"$inputErrors += Get-InstallerText 'companyNamesInvalid'"));
+      expect(provisioner, contains(r"throw ($inputErrors -join [Environment]::NewLine)"));
+      expect(provisioner, isNot(contains('Invalid first administrator or company details.')));
+      expect(provisioner, isNot(contains('Write-Host $administrator')));
+      expect(provisioner, isNot(contains('Write-Host $adminSecret')));
+    });
+
     test('failure cleanup touches only resources registered by this attempt', () {
       final failure = _section(provisioner,
           '} catch {' + '\n  ' + r'$installationFailure',
