@@ -16,6 +16,10 @@ void main() {
       expect(common, contains(r"$full -notmatch '^[A-Za-z]:\\'"));
       expect(common, contains(r"$volume.FileSystem -ne 'NTFS'"));
       expect(common, contains('function Assert-BackupTargetsSeparate'));
+      expect(common, contains('function Assert-NoReparsePointPath'));
+      expect(common, contains('function Get-PhysicalHostPath'));
+      expect(common, contains('function Assert-NoReparsePointTree'));
+      expect(common, contains('[IO.FileAttributes]::ReparsePoint'));
       expect(common, contains('function Set-HostBackupAcl'));
       expect(common, contains('(OI)(CI)F'));
       expect(common, contains('*S-1-5-18:'));
@@ -25,6 +29,8 @@ void main() {
     test('backup includes database and host secrets with a hashed versioned manifest', () {
       expect(backup, contains("'--format=custom'"));
       expect(backup, contains(r"Join-Path $databaseRoot 'hrpro.dump'"));
+      expect(backup, contains("'--globals-only'"));
+      expect(backup, contains(r"Join-Path $databaseRoot 'globals.sql'"));
       expect(backup, contains("'api.json'=$context.SettingsPath"));
       expect(backup, contains("'hrpro-host-install.marker'=$context.MarkerPath"));
       expect(backup, contains("'tls\\certificate.pem'"));
@@ -38,6 +44,7 @@ void main() {
       expect(backup, contains('installRoot=$context.InstallRoot; dataRoot=$context.DataRoot'));
       expect(backup, contains('length=[long]$file.Length'));
       expect(backup, contains('sha256=(Get-FileSha256 $file.FullName)'));
+      expect(backup, contains('createdAtUtc='));
       expect(backup, contains("'backup-manifest.json'"));
     });
 
@@ -56,6 +63,8 @@ void main() {
       expect(common, contains('[IO.FileMode]::CreateNew'));
       expect(common, contains('cipherSha256=$cipherHash'));
       expect(common, contains('plainSha256=$plainHash'));
+      expect(common, contains('Assert-HostGlobalRoleStateMatches'));
+      expect(common, contains("'database/globals.sql'"));
       expect(backup, contains('Set-HostBackupAcl -Path $encryptedTemporary'));
       expect(backup, contains('Remove-Item -LiteralPath $work -Recurse -Force'));
       expect(backup, contains('Remove-Variable ownerPassword'));
@@ -85,6 +94,19 @@ void main() {
       expect(source, contains('DatabasePort'));
       expect(source, contains('PublicHost'));
       expect(source, contains('Test-Path -LiteralPath ([string]$rollbackBackup)'));
+      expect(source, contains('Assert-NoReparsePointTree $backupRoot'));
+      expect(source, contains(r"$backup.StartsWith($backupRoot + '\',"));
+      expect(source, contains('Assert-NoReparsePointPath ([string]$destination)'));
+      expect(source, contains('database/globals.sql'));
+      const globalsCompare = 'Assert-HostGlobalRoleStateMatches';
+      expect(globalsCompare.allMatches(source).length, 2);
+      expect(source.indexOf(globalsCompare), greaterThan(archiveList));
+      expect(source.indexOf(globalsCompare), lessThan(confirmation));
+      final stopApi = source.indexOf('Stop-Service -Name $context.Plan.apiService');
+      final checkpointGlobals = source.lastIndexOf(globalsCompare);
+      expect(stopApi, greaterThan(confirmation));
+      expect(checkpointGlobals, greaterThan(stopApi));
+      expect(checkpointGlobals, lessThan(checkpoint));
       expect(common, contains(r"$header.machineId -cne $Context.MachineId"));
       expect(common, contains(r"$header.version -cne $ExpectedVersion"));
       expect(common, contains(r"$header.mode -cne $Context.Mode"));
@@ -92,6 +114,7 @@ void main() {
       expect(common, contains(r"$item.length"));
       expect(common, contains(r"$item.sha256"));
       expect(common, contains("'database/hrpro.dump'"));
+      expect(common, contains("'database/globals.sql'"));
       expect(common, contains('unsafe path'));
     });
 
@@ -114,6 +137,11 @@ void main() {
       expect(source, contains('[IO.File]::Replace($temporary,$destination,$null)'));
       expect(source, contains('rollbackFailures'));
       expect(source, contains('hrpro_before_restore_$suffix'));
+      expect(source, contains('$stageDatabaseCreated'));
+      expect(source, contains('DROP DATABASE IF EXISTS $stageDatabase'));
+      expect(source, contains('rollbackFailures.Count -eq 0'));
+      expect(source, contains('stageDatabaseCreated -and $rollbackFailures.Count -gt 0'));
+      expect(source, contains('candidate database'));
       expect(source, contains(r"if ($apiWasRunning) { Start-Service"));
       expect(source, contains('ExpectedVersion'));
       expect(source, contains('InstallRoot'));
