@@ -63,7 +63,11 @@ Map<String, dynamic> _registration({
   'employee_name': 'Synthetic Employee Name',
 };
 
-Widget _app(MockClient client, {Locale locale = const Locale('en')}) =>
+Widget _app(
+  MockClient client, {
+  Locale locale = const Locale('en'),
+  String sessionStatus = 'scheduled',
+}) =>
     ProviderScope(
       overrides: [
         sessionProvider.overrideWith(_TrainingRegistrationSession.new),
@@ -79,9 +83,10 @@ Widget _app(MockClient client, {Locale locale = const Locale('en')}) =>
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: const TrainingRegistrationsPage(
+        home: TrainingRegistrationsPage(
           company: _company,
           sessionId: _sessionId,
+          sessionStatus: sessionStatus,
         ),
       ),
     );
@@ -90,9 +95,12 @@ Future<void> _mount(
   WidgetTester tester,
   MockClient client, {
   Locale locale = const Locale('en'),
+  String sessionStatus = 'scheduled',
 }) async {
   addTearDown(client.close);
-  await tester.pumpWidget(_app(client, locale: locale));
+  await tester.pumpWidget(
+    _app(client, locale: locale, sessionStatus: sessionStatus),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -364,6 +372,156 @@ void main() {
       'status': 'registered',
     });
     expect(reads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('draft session allows only invited create', (tester) async {
+    http.Request? post;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({'registrations': [], 'capabilities': _capabilities(enroll: true)}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _registrationsPath) {
+        post = request;
+        return _json({}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'draft');
+    expect(find.textContaining('Draft session: invitations only'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('training-registration-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('training-registration-employee-id')),
+      _employeeId,
+    );
+    await tester.tap(find.byKey(const ValueKey('training-registration-create-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Invited'), findsOneWidget);
+    expect(find.text('Registered'), findsNothing);
+    await tester.tap(find.text('Invited').last);
+    await tester.tap(find.byKey(const ValueKey('training-registration-save')));
+    await tester.pumpAndSettle();
+
+    expect(post, isNotNull);
+    expect(jsonDecode(post!.body), {'employee_id': _employeeId, 'status': 'invited'});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scheduled session offers invited and registered create statuses', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({'registrations': [], 'capabilities': _capabilities(enroll: true)}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'scheduled');
+    await tester.tap(find.byKey(const ValueKey('training-registration-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-registration-create-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Invited'), findsOneWidget);
+    expect(find.text('Registered'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closed session blocks create and live transitions but keeps cancellation cleanup', (tester) async {
+    http.Request? patch;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [_registration(status: 'invited')],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+        patch = request;
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'completed');
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Registered'), findsNothing);
+    expect(find.text('Confirmed'), findsNothing);
+    await tester.tap(find.text('Cancelled'));
+    await tester.pumpAndSettle();
+    expect(patch, isNotNull);
+    expect(jsonDecode(patch!.body), {'status': 'cancelled'});
+    expect(patch!.headers['if-match'], '4');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelled session rejects new registrations', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({'registrations': [], 'capabilities': _capabilities(enroll: true)}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'cancelled');
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
+    expect(find.textContaining('Session closed: new registrations'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown session fails closed for create and allows only cancellation cleanup', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [_registration(status: 'registered')],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'unknown');
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
+    expect(find.textContaining('Session state is unavailable'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Confirmed'), findsNothing);
+    expect(find.text('Waitlisted'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('409 marks session context stale and directs user back to sessions', (tester) async {
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        reads++;
+        return _json({
+          'registrations': [_registration(status: 'invited')],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+        return _json({'error': 'training_conflict'}, 409);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, sessionStatus: 'scheduled');
+    await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registered'));
+    await tester.pumpAndSettle();
+
+    expect(reads, 2);
+    expect(find.textContaining('The session state, registration, or capacity changed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-registration-return-to-sessions')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
