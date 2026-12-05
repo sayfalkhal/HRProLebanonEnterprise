@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:33:30Z",
+  "updatedAt": "2026-12-05T06:37:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,10 +57,10 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review/coordinate #384@718e927 localized session-instructor status labels and #386@79f7e5f can_manage_company backend API; W2 UI follow-up depends on capability.",
-      "updatedAt": "2026-12-05T06:33:30Z",
-      "lastConfirmedAt": "2026-12-05T06:33:30Z",
-      "branch": "PR #384@718e927; PR #386@79f7e5f",
+      "task": "F44 backend design on branch from #459d601; post exact #228 API/schema/state/auth contract to W5 before coding. F46 #386/#384 source delivered.",
+      "updatedAt": "2026-12-05T06:37:00Z",
+      "lastConfirmedAt": "2026-12-05T06:37:00Z",
+      "branch": "task/B010-W1-F44-goals@459d601",
       "lastDelivery": "Pushed localized assigned-instructor active/archived labels and company-only manage capability source; no checks."
     },
     {
@@ -68,22 +68,22 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "#385 F43 request UI delivered; implement #368 explicit company-wide scope UI using W1 can_manage_company, with branch writes requiring selected branch capability.",
-      "updatedAt": "2026-12-05T06:33:30Z",
-      "lastConfirmedAt": "2026-12-05T06:33:30Z",
+      "task": "F43 request UI #385 delivered; #368 company scope fix source in progress: explicit Company-wide only with can_manage_company; all-scope view-only.",
+      "updatedAt": "2026-12-05T06:37:00Z",
+      "lastConfirmedAt": "2026-12-05T06:37:00Z",
       "branch": "task/B010-W2-F46-company-session-scope; #385@d0b6655",
-      "lastDelivery": "W6 found company-wide session action visibility gap; follow-up fix assigned in parallel with F43."
+      "lastDelivery": "W2 confirms company-vs-branch scope controls implemented locally; PR checkpoint pending."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Extend #382 NOT RUN sources for #384 localized status/parent version and #386 can_manage_company company-vs-branch behavior.",
-      "updatedAt": "2026-12-05T06:33:30Z",
-      "lastConfirmedAt": "2026-12-05T06:33:30Z",
+      "task": "#382 NOT RUN source suite: rebase against current manager F46 integration to clear DIRTY base; incorporate W2 scope UI and test company/branch behavior.",
+      "updatedAt": "2026-12-05T06:37:00Z",
+      "lastConfirmedAt": "2026-12-05T06:37:00Z",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
-      "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
+      "lastDelivery": "W3 added #386 source assertions; #382 current remote merge state DIRTY and requires integration-base refresh."
     },
     {
       "id": "W4",
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Read-only reviews of #383/#385/#384/#386 and #382 integration; F43 API review when W4 PR arrives.",
-      "updatedAt": "2026-12-05T06:33:30Z",
-      "lastConfirmedAt": "2026-12-05T06:33:30Z",
+      "task": "Read-only review F43 #383/#385 and F46 #382/#384/#386; verify exact #384 localization and #382 integration base; review W4 once published.",
+      "updatedAt": "2026-12-05T06:37:00Z",
+      "lastConfirmedAt": "2026-12-05T06:37:00Z",
       "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "Confirmed active reviewing latest travel/session UI and capability source heads; no checks."
+      "lastDelivery": "Confirmed #384 AR/EN/FR status localization is already present; prior note retracted. No tests."
     }
   ],
   "items": [
@@ -3904,12 +3904,12 @@
     },
     {
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
-      "status": "in_progress",
+      "status": "blocked",
       "worker": "W3/W6",
-      "name": "#382@1b10923 draft; NOT RUN widget coverage for instructor branch provider-403/load/error/empty/retry/stale states and results/registration retries. Diff currently includes production dependencies/UI; W6 reviewing integration base/scope.",
+      "name": "W3 #382 includes #386 assertions but remote head 1b10923 is DIRTY against manager integration and stale #368; rebase/refresh needed before continuing source cases. No tests run.",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
-      "updatedAt": "2026-12-05T06:23:45Z"
+      "updatedAt": "2026-12-05T06:37:00Z"
     },
     {
       "id": "B010-F46-BACKEND-FOUNDATION",
@@ -3942,10 +3942,10 @@
       "id": "B010-F46-COMPANY-SESSION-SCOPE",
       "status": "in_progress",
       "worker": "W1/W2/W3/W6",
-      "name": "W1 pushed #386@79f7e5f: `can_manage_company` is company `training.manage` only; #384@718e927 localizes assigned instructor status. W2 UI follow-up and W3 source cases pending; W6 review pending.",
+      "name": "W1 #386@79f7e5f adds server can_manage_company; W2 reports local UI explicit Company-wide option, All-scope read-only, branch edits only when selected/exact capability. PR pending; W3 source cases pending.",
       "branch": "PR #386@79f7e5f + PR #384@718e927",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/386",
-      "updatedAt": "2026-12-05T06:33:30Z"
+      "updatedAt": "2026-12-05T06:37:00Z"
     },
     {
       "id": "B010-F44-GOALS-UI",
@@ -3996,7 +3996,8 @@
     "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
     "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues.",
     "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
-    "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks."
+    "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks.",
+    "F46 test-source PR #382 has DIRTY merge state against manager integration; W3 is refreshing its base before additional coverage. Only the PR stack is blocked; other F46/F43/F44 work continues."
   ],
   "events": [
     {
@@ -5302,6 +5303,18 @@
       "worker": "W5",
       "status": "active",
       "message": "Started independent F44 localized UI/client from approved #228 while backend contract is prepared; no unapproved formulas."
+    },
+    {
+      "at": "2026-12-05T06:37:00Z",
+      "worker": "W2/W1",
+      "status": "active",
+      "message": "W2 implemented local company/branch session scope controls using W1 can_manage_company; push/PR checkpoint pending."
+    },
+    {
+      "at": "2026-12-05T06:37:00Z",
+      "worker": "W3",
+      "status": "blocked",
+      "message": "#382 remote merge state DIRTY; refreshing source branch against manager integration before adding W2 scope cases."
     }
   ],
   "progressV2": {
