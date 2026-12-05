@@ -220,9 +220,9 @@ class _ExpenseClaimConfigurationPageState
         );
       }
       _pending.remove(signature);
-      await _load();
+      if (mounted) await _load();
     } catch (error) {
-      if (error is HostError && error.reason == ApiFailure.conflict) {
+      if (mounted && error is HostError && error.reason == ApiFailure.conflict) {
         await _load();
       }
       if (mounted) setState(() => _error = _failure(error));
@@ -486,9 +486,9 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
       _pending.remove(signature);
       final claim = response['claim'];
       if (claim is! Map) throw const FormatException('Invalid review receipt');
-      await _load();
+      if (mounted) await _load();
     } catch (error) {
-      if (error is HostError && error.reason == ApiFailure.conflict) {
+      if (mounted && error is HostError && error.reason == ApiFailure.conflict) {
         _pending.remove(signature);
         await _load();
         if (mounted) {
