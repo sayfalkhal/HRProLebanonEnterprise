@@ -29,10 +29,20 @@ const _travelEmployee = EmployeeRecord(
   version: 8,
 );
 
+EmployeeRecord _employeeAt(String? branchId) => EmployeeRecord(
+  id: 'employee-id',
+  employeeNo: 'EMP-TRAVEL',
+  status: 'active',
+  hireDate: '2024-01-01',
+  version: 8,
+  branchId: branchId,
+);
+
 Map<String, dynamic> _travelRequest({
   String id = 'request-id',
   String status = 'draft',
   int version = 1,
+  String? branchId,
 }) => {
   'id': id,
   'employee_id': 'employee-id',
@@ -40,7 +50,7 @@ Map<String, dynamic> _travelRequest({
   'business_purpose': 'Customer meeting',
   'departure_on': '2032-06-01',
   'return_on': '2032-06-02',
-  'branch_id': null,
+  'branch_id': branchId,
   'project_id': null,
   'cost_center_id': null,
   'estimated_amount': null,
@@ -56,6 +66,7 @@ Future<void> _pumpTravelPage(
   WidgetTester tester,
   http.Client client, {
   Locale locale = const Locale('en'),
+  EmployeeRecord? employee,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -75,7 +86,7 @@ Future<void> _pumpTravelPage(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: EmployeeTravelRequestsPage(
           company: _travelCompany,
-          employee: _travelEmployee,
+          employee: employee ?? _travelEmployee,
         ),
       ),
     ),
@@ -440,7 +451,11 @@ void main() {
     });
     addTearDown(client.close);
 
-    await _pumpTravelPage(tester, client);
+    await _pumpTravelPage(
+      tester,
+      client,
+      employee: _employeeAt('branch-id'),
+    );
     await tester.tap(find.byKey(const ValueKey('travel-request-add')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
@@ -618,6 +633,134 @@ void main() {
     expect(find.textContaining('Amendment'), findsOneWidget);
     expect(find.text('125.50 USD'), findsOneWidget);
     expect(find.text('Destination: Tripoli'), findsOneWidget);
+  });
+
+  testWidgets('branch manager actions stay within server-authorized targets', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-authorized',
+                'code': 'AUTH',
+                'name_ar': 'فرع مصرح',
+                'name_en': 'Authorized branch',
+                'name_fr': 'Succursale autorisée',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': false,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [
+            _travelRequest(
+              id: 'authorized-request',
+              branchId: 'branch-authorized',
+            ),
+            _travelRequest(id: 'out-of-scope-request', branchId: 'branch-other'),
+          ],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(
+      tester,
+      client,
+      employee: _employeeAt('branch-authorized'),
+    );
+
+    expect(find.byKey(const ValueKey('travel-request-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-edit-authorized-request')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-submit-authorized-request')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-edit-out-of-scope-request')), findsNothing);
+    expect(find.byKey(const ValueKey('travel-request-submit-out-of-scope-request')), findsNothing);
+    expect(find.byKey(const ValueKey('travel-request-cancel-out-of-scope-request')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company manager create targets stay on employee stored branch', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-authorized',
+                'code': 'AUTH',
+                'name_ar': 'فرع الموظف',
+                'name_en': 'Employee branch',
+                'name_fr': 'Succursale de l’employé',
+              },
+              {
+                'id': 'branch-other',
+                'code': 'OTHER',
+                'name_ar': 'فرع آخر',
+                'name_en': 'Other managed branch',
+                'name_fr': 'Autre succursale gérée',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(
+      tester,
+      client,
+      employee: _employeeAt('branch-authorized'),
+    );
+    await tester.tap(find.byKey(const ValueKey('travel-request-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Company-wide (null)'), findsNothing);
+    expect(find.text('Employee branch'), findsOneWidget);
+    expect(find.text('Other managed branch'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('localizes pending approval and exposes cancellation in Arabic and French', (

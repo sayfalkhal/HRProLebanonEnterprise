@@ -224,7 +224,6 @@ final class _EmployeeProfileDialogState
         builder: (_) => EmployeeTravelRequestsPage(
           company: widget.company,
           employee: widget.employee,
-          branches: widget.branches,
         ),
       ),
     );

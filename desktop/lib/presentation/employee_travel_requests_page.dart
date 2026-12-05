@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
-import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/travel_request_client.dart';
 import 'employee_travel_request_detail_page.dart';
@@ -57,12 +56,10 @@ class EmployeeTravelRequestsPage extends ConsumerStatefulWidget {
     super.key,
     required this.company,
     required this.employee,
-    this.branches = const [],
   });
 
   final Company company;
   final EmployeeRecord employee;
-  final List<BranchRecord> branches;
 
   @override
   ConsumerState<EmployeeTravelRequestsPage> createState() =>
@@ -75,6 +72,8 @@ class _EmployeeTravelRequestsPageState
   TravelRequestCapabilities? _capabilities;
   List<TravelScopeBranch> _manageableBranches = const [];
   bool _canManageCompanyScope = false;
+  bool _scopeTargetsAvailable = false;
+  bool _scopeTargetsUnavailable = false;
   bool _loading = true;
   Object? _error;
   int _loadGeneration = 0;
@@ -103,6 +102,8 @@ class _EmployeeTravelRequestsPageState
         _capabilities = null;
         _manageableBranches = const [];
         _canManageCompanyScope = false;
+        _scopeTargetsAvailable = false;
+        _scopeTargetsUnavailable = false;
         _error = const HostError(ApiFailure.unauthorized);
         _loading = false;
       });
@@ -113,20 +114,33 @@ class _EmployeeTravelRequestsPageState
       _capabilities = null;
       _manageableBranches = const [];
       _canManageCompanyScope = false;
+      _scopeTargetsAvailable = false;
+      _scopeTargetsUnavailable = false;
       _error = null;
       _loading = true;
     });
     try {
       final result = await _fetch(token);
-      final scopes = result.capabilities.canManage
-          ? await _client.manageableScopes(token, widget.company.id)
-          : null;
+      TravelManageScopesResult? scopes;
+      var scopeTargetsUnavailable = false;
+      if (result.capabilities.canManage) {
+        try {
+          scopes = await _client.manageableScopes(token, widget.company.id);
+          scopeTargetsUnavailable = !scopes.canManageCompany &&
+              scopes.branches.isEmpty;
+        } catch (_) {
+          scopeTargetsUnavailable = true;
+        }
+      }
       if (mounted && generation == _loadGeneration) {
         setState(() {
           _requests = result.requests;
           _capabilities = result.capabilities;
           _manageableBranches = scopes?.branches ?? const [];
           _canManageCompanyScope = scopes?.canManageCompany ?? false;
+          _scopeTargetsAvailable = scopes != null &&
+              (scopes.canManageCompany || scopes.branches.isNotEmpty);
+          _scopeTargetsUnavailable = scopeTargetsUnavailable;
         });
       }
     } catch (error) {
@@ -146,13 +160,36 @@ class _EmployeeTravelRequestsPageState
   String _operationFor(String signature) =>
       _pendingOperations.putIfAbsent(signature, newOperationId);
 
+  bool _canManageTarget(String? branchId) =>
+      _capabilities?.canManage == true &&
+      (branchId == null
+          ? _canManageCompanyScope
+          : _manageableBranches.any((branch) => branch.id == branchId));
+
+  bool get _canCreateAtAuthorizedScope =>
+      _capabilities?.canManage == true &&
+      _scopeTargetsAvailable &&
+      (widget.employee.branchId == null
+          ? _canManageCompanyScope
+          : _manageableBranches.any(
+              (branch) => branch.id == widget.employee.branchId,
+            ));
+
+  List<TravelScopeBranch> _branchesForStoredScope(String? branchId) =>
+      branchId == null
+          ? const []
+          : _manageableBranches
+                .where((branch) => branch.id == branchId)
+                .toList(growable: false);
+
   Future<void> _create() async {
-    if (_capabilities?.canManage != true) return;
+    if (!_canCreateAtAuthorizedScope) return;
     final draft = await showDialog<_TravelDraft>(
       context: context,
       builder: (_) => _TravelRequestFormDialog(
-        branches: _manageableBranches,
-        canManageCompanyScope: _canManageCompanyScope,
+        branches: _branchesForStoredScope(widget.employee.branchId),
+        canManageCompanyScope:
+            widget.employee.branchId == null && _canManageCompanyScope,
       ),
     );
     if (draft == null || !mounted) return;
@@ -182,13 +219,14 @@ class _EmployeeTravelRequestsPageState
   }
 
   Future<void> _edit(TravelRequestRecord request) async {
-    if (_capabilities?.canManage != true || request.status != 'draft') return;
+    if (!_canManageTarget(request.branchId) || request.status != 'draft') return;
     final draft = await showDialog<_TravelDraft>(
       context: context,
       builder: (_) => _TravelRequestFormDialog(
         request: request,
-        branches: _manageableBranches,
-        canManageCompanyScope: _canManageCompanyScope,
+        branches: _branchesForStoredScope(request.branchId),
+        canManageCompanyScope:
+            request.branchId == null && _canManageCompanyScope,
       ),
     );
     if (draft == null || !mounted) return;
@@ -224,14 +262,15 @@ class _EmployeeTravelRequestsPageState
   }
 
   Future<void> _amendApproved(TravelRequestRecord request) async {
-    if (_capabilities?.canManage != true || request.status != 'approved') return;
+    if (!_canManageTarget(request.branchId) || request.status != 'approved') return;
     final draft = await showDialog<_TravelDraft>(
       context: context,
       builder: (_) => _TravelRequestFormDialog(
         request: request,
         amendment: true,
-        branches: _manageableBranches,
-        canManageCompanyScope: _canManageCompanyScope,
+        branches: _branchesForStoredScope(request.branchId),
+        canManageCompanyScope:
+            request.branchId == null && _canManageCompanyScope,
       ),
     );
     if (draft == null || !mounted) return;
@@ -267,7 +306,7 @@ class _EmployeeTravelRequestsPageState
   Future<void> _requestApprovedCancellation(
     TravelRequestRecord request,
   ) async {
-    if (_capabilities?.canManage != true || request.status != 'approved') return;
+    if (!_canManageTarget(request.branchId) || request.status != 'approved') return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -310,7 +349,7 @@ class _EmployeeTravelRequestsPageState
   }
 
   Future<void> _transition(TravelRequestRecord request, String action) async {
-    if (_capabilities?.canManage != true) return;
+    if (!_canManageTarget(request.branchId)) return;
     final signature = _signature(
       '$action:${request.id}',
       const {},
@@ -345,7 +384,6 @@ class _EmployeeTravelRequestsPageState
           company: widget.company,
           employee: widget.employee,
           requestId: request.id,
-          branches: widget.branches,
         ),
       ),
     );
@@ -375,7 +413,7 @@ class _EmployeeTravelRequestsPageState
     final canRead = _capabilities?.canRead == true ||
         _capabilities?.canManage == true ||
         _capabilities?.canReview == true;
-    final canManage = _capabilities?.canManage == true;
+    final canManage = _canCreateAtAuthorizedScope;
     return Scaffold(
       appBar: AppBar(
         title: Text(_travelText(context, 'طلبات السفر', 'Travel requests', 'Demandes de déplacement')),
@@ -429,12 +467,21 @@ class _EmployeeTravelRequestsPageState
     }
     if (_requests.isEmpty) {
       return Center(
-        child: Text(_travelText(context, 'لا توجد طلبات سفر لهذا الموظف.', 'This employee has no travel requests.', 'Cet employé n’a aucune demande de déplacement.')),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_scopeTargetsUnavailable && _capabilities?.canManage == true)
+              _scopeWarning(context),
+            Text(_travelText(context, 'لا توجد طلبات سفر لهذا الموظف.', 'This employee has no travel requests.', 'Cet employé n’a aucune demande de déplacement.')),
+          ],
+        ),
       );
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
+        if (_scopeTargetsUnavailable && _capabilities?.canManage == true)
+          _scopeWarning(context),
         for (final request in _requests)
           Card(
             child: ListTile(
@@ -451,13 +498,25 @@ class _EmployeeTravelRequestsPageState
               isThreeLine: true,
               onTap: () => _openRequestDetail(request),
               trailing: canManage
-                  ? _actions(context, request)
+                  ? (_canManageTarget(request.branchId)
+                      ? _actions(context, request)
+                      : null)
                   : null,
             ),
           ),
       ],
     );
   }
+
+  Widget _scopeWarning(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Text(_travelText(
+      context,
+      'تعذر تحميل النطاقات التي تملك صلاحية إدارتها؛ تم إخفاء إجراءات التعديل.',
+      'Could not load your authorized travel scopes; management actions are hidden.',
+      'Impossible de charger vos périmètres de voyage autorisés ; les actions de gestion sont masquées.',
+    )),
+  );
 
   Widget? _actions(BuildContext context, TravelRequestRecord request) {
     final actions = <Widget>[];
@@ -703,8 +762,7 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
   Widget build(BuildContext context) {
     final editing = widget.request != null;
     final branchIds = widget.branches.map((branch) => branch.id).toSet();
-    if (widget.request?.branchId != null) branchIds.add(widget.request!.branchId!);
-    final branches = widget.branches.where((branch) => branchIds.contains(branch.id)).toList();
+    final branches = widget.branches;
     final selectedBranch = _branchChoice;
     final selectedBranchExists =
         (selectedBranch == 'company' && widget.canManageCompanyScope) ||
@@ -741,13 +799,6 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
                       DropdownMenuItem(value: 'company', child: Text(_travelText(context, 'على مستوى الشركة (null)', 'Company-wide (null)', 'Entreprise entière (null)'))),
                     for (final branch in branches)
                       DropdownMenuItem(value: branch.id, child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code)),
-                    if (widget.amendment &&
-                        widget.request?.branchId != null &&
-                        !branches.any((branch) => branch.id == widget.request!.branchId))
-                      DropdownMenuItem(
-                        value: widget.request!.branchId,
-                        child: Text(_travelText(context, 'نطاق الفرع الحالي', 'Current branch scope', 'Périmètre actuel de la succursale')),
-                      ),
                   ],
                   onChanged: widget.amendment
                       ? null
