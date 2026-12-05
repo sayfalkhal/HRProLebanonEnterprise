@@ -533,6 +533,8 @@ final class ExpenseClaims {
             CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read')
           OR hr.expense_claim_employee_access(
             CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit')
+          OR hr.expense_claim_employee_access(
+            CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review')
       '''),
       parameters: {'company': company, 'employee': employee},
     );

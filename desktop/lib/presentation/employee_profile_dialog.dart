@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import '../data/travel_request_client.dart';
 import 'employee_expense_claims.dart';
 import 'employee_leave_balance_view.dart';
+import 'employee_travel_requests_page.dart';
 
 String _profileText(String locale, String ar, String en, String fr) =>
     locale == 'ar'
@@ -189,12 +191,42 @@ final class _EmployeeProfileDialogState
   bool _serviceEventSaving = false;
   String? _pendingServiceEventDraft;
   String? _pendingServiceEventOperation;
+  bool _canManageTravelRequests = false;
 
   @override
   void initState() {
     super.initState();
     _controller = TabController(length: _tabs.length, vsync: this)
       ..addListener(_onSelectionChanged);
+    if (widget.canReadSensitive) _loadTravelRequestAccess();
+  }
+
+  Future<void> _loadTravelRequestAccess() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    try {
+      final result = await TravelRequestClient(ref.read(hostProvider)).list(
+        token,
+        widget.company.id,
+        employeeId: widget.employee.id,
+      );
+      if (mounted) {
+        setState(() => _canManageTravelRequests = result.capabilities.canManage);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _canManageTravelRequests = false);
+    }
+  }
+
+  void _openTravelRequests() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => EmployeeTravelRequestsPage(
+          company: widget.company,
+          employee: widget.employee,
+        ),
+      ),
+    );
   }
 
   @override
@@ -294,6 +326,18 @@ final class _EmployeeProfileDialogState
                       ],
                     ),
                   ),
+                  if (_canManageTravelRequests)
+                    IconButton(
+                      key: const ValueKey('employee-profile-travel-requests'),
+                      tooltip: _profileText(
+                        locale,
+                        'طلبات السفر',
+                        'Travel requests',
+                        'Demandes de déplacement',
+                      ),
+                      onPressed: _openTravelRequests,
+                      icon: const Icon(Icons.flight_outlined),
+                    ),
                   IconButton(
                     tooltip: _profileText(locale, 'إغلاق', 'Close', 'Fermer'),
                     onPressed: () => Navigator.pop(context),
