@@ -19,8 +19,10 @@ class _TrainingRegistrationEntrySession extends SessionController {
 
 const _companyId = '97000000-0000-4000-a000-000000000101';
 const _sessionId = '97000000-0000-4000-a000-000000000102';
+const _sessionBId = '97000000-0000-4000-a000-000000000106';
 const _courseId = '97000000-0000-4000-a000-000000000103';
 const _branchId = '97000000-0000-4000-a000-000000000104';
+const _branchBId = '97000000-0000-4000-a000-000000000105';
 const _sessionsPath = '/v1/companies/$_companyId/training/sessions';
 const _branchesPath = '/v1/companies/$_companyId/branches';
 const _registrationsPath =
@@ -38,10 +40,13 @@ const _company = Company(
   {'ar': 'شركة تدريب', 'en': 'Training company', 'fr': 'Société formation'},
 );
 
-Map<String, dynamic> _sessionRow() => {
-  'id': _sessionId,
+Map<String, dynamic> _sessionRow({
+  String id = _sessionId,
+  String branchId = _branchId,
+}) => {
+  'id': id,
   'course_id': _courseId,
-  'branch_id': _branchId,
+  'branch_id': branchId,
   'delivery_mode': 'remote',
   'location': null,
   'starts_at': '2026-12-05T09:00:00Z',
@@ -174,5 +179,60 @@ void main() {
       expect(entry.tooltip, tooltip);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('editing loaded branch scope hides stale rows and roster actions until apply', (tester) async {
+    final scopes = <Uri>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        scopes.add(request.url);
+        final branch = request.url.queryParameters['branch_id'];
+        return _json({
+          'sessions': branch == _branchId
+              ? [_sessionRow()]
+              : branch == _branchBId
+                  ? [_sessionRow(id: _sessionBId, branchId: _branchBId)]
+                  : [],
+          'capabilities': _capabilities(read: true),
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+    final filter = find.byKey(const ValueKey('training-sessions-branch-filter'));
+    await tester.enterText(filter, _branchId);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-apply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsOneWidget);
+
+    await tester.enterText(filter, '');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsNothing);
+    expect(find.text('The branch scope changed. Apply the filter to load sessions again.'), findsOneWidget);
+
+    await tester.enterText(filter, _branchBId);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-apply')));
+    await tester.pumpAndSettle();
+    expect(scopes.last.queryParameters, {'branch_id': _branchBId});
+    expect(
+      find.byKey(const ValueKey('training-session-registrations-$_sessionBId')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('training-session-$_sessionBId')),
+      findsOneWidget,
+    );
   });
 }

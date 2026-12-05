@@ -104,6 +104,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   bool _branchesLoaded = false;
   TrainingSessionsResult? _result;
   bool _loading = true;
+  bool _scopeDirty = false;
   Object? _error;
   int _loadGeneration = 0;
   final Map<String, String> _pendingOperations = {};
@@ -129,6 +130,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         _result = null;
         _error = const HostError(ApiFailure.unauthorized);
         _loading = false;
+        _scopeDirty = false;
       });
       return;
     }
@@ -148,6 +150,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
           'Entrez un UUID de succursale valide.',
         );
         _loading = false;
+        _scopeDirty = false;
       });
       return;
     }
@@ -155,6 +158,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       _result = null;
       _error = null;
       _loading = true;
+      _scopeDirty = false;
     });
     try {
       final result = await ref.read(hostProvider).trainingSessions(
@@ -174,6 +178,19 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  void _invalidateLoadedScope(String _) {
+    if (!mounted) return;
+    setState(() {
+      // Invalidate any in-flight response too, so an older request cannot
+      // restore rows and capability flags after the scope field has changed.
+      _loadGeneration++;
+      _result = null;
+      _error = null;
+      _loading = false;
+      _scopeDirty = true;
+    });
   }
 
   Future<void> _loadBranches() async {
@@ -507,6 +524,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                                 ? _sessionText(context, 'اتركه فارغاً للعرض فقط؛ أدخل company لاختيار نطاق الشركة.', 'Leave blank for view-only; enter company to select company-wide scope.', 'Laissez vide pour lecture seule ; saisissez company pour le périmètre entreprise.')
                                 : _sessionText(context, 'اتركه فارغاً للعرض فقط أو أدخل معرّف فرع صالحاً.', 'Leave blank for view-only or enter a valid branch UUID.', 'Laissez vide pour lecture seule ou saisissez un UUID de succursale valide.'),
                           ),
+                          onChanged: _invalidateLoadedScope,
                           onSubmitted: (_) => _load(),
                         ),
                 ),
@@ -528,6 +546,22 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
 
   Widget _body(BuildContext context, bool canList) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_scopeDirty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _sessionText(
+              context,
+              'تغيّر نطاق الفرع. طبّق التصفية لتحميل الجلسات مجدداً.',
+              'The branch scope changed. Apply the filter to load sessions again.',
+              'Le périmètre de succursale a changé. Appliquez le filtre pour recharger les sessions.',
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     if (_error != null) {
       return Center(
         child: Padding(
