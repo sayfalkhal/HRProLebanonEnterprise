@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:51:49Z",
+  "updatedAt": "2026-12-05T15:54:54Z",
   "currentPhase": 4,
-  "currentSubphase": "F49 backend identity binding #454 merged at B010@88356d7 after W6 cleared dev grants and revocation provenance. W3 retargets test-only #456 to B010. W4/W3 begin same-host DPAPI-protected rollback backup/restore source slice from #449; no runtime. F46 outcome/history mapping waits for owner decision #457; W5 proposes the report/history fields.",
-  "currentBatch": "B010@88356d7 (#445/#446/#447/#448/#444/#442/#452/#455/#454 merged; #456 F49 sources pending retarget; T07 backup/restore in progress; #457 owner decision)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@88356d7 includes F42 exact-scope limits, F45 phase-one cycle setup/assignment, F46 roster entry, T07 install safety, and F49 audited account/employee binding. F49 PR #454 is merged after W6 security review; source coverage #456 still to merge, no tests run. T07 #455 is partial; W4/W3 now implement same-host DPAPI-protected rollback backups in #449, runtime acceptance NOT RUN. F46 result-history mapping/report semantics await owner decision #457; tracking #453 open. #342/#404/#360 still open. TestGate locked; main unchanged. W6 and W3 each reported one accidental git diff --check invocation with no whitespace issue; no test/build/analyze commands ran.",
-  "next": "W3 retarget/review/merge #456; W6 final review current F49/test sources; W1 verify binding behavior post-merge; W4/W3 implement same-host backup/restore source; W5 coordinate #453/#457 field mapping; W2 review F46 contract. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F49 identity binding source tests #456 merged at B010@48add91; W1 starts F25 #458. W2 prepares UI plan from #164 pending frozen API. W4/W3 continue T07 same-host backup/restore source; #455 preflight partial remains. F46 history/report mapping waits on #457; #342 remains owner question.",
+  "currentBatch": "B010@48add91 (#445/#446/#447/#448/#444/#442/#452/#455/#454/#456 merged; F25 #458 active; T07 backup slice active; F46 #453/#457 open)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@48add91 includes F42 exact-scope limits, F45 phase-one setup/assignment, F46 scope-safe roster entry, T07 install safety, and F49 identity-binding backend with source coverage (#454/#456). All new tests NOT RUN; F49 broader self-service routes remain incomplete. W1 starts approved F25 shift requests #458; W2 prepares UI plan without inventing routes. W4/W3 implement T07 same-host backup/restore source; upgrades remain blocked. F46 history/report mapping waits on owner #457; #342/#404/#360 remain unresolved. TestGate locked; main unchanged. Two `git diff --check` invocations occurred accidentally (one each W6/W3), without whitespace findings; no tests/build/analyze.",
+  "next": "W1 implement F25 routes per #458 and hand contract to W2/W3; W2 finish UI plan; W4 implement T07 DPAPI backup/restore, W3 source coverage; W5 continue #453 contract while awaiting #457; W6 review active changes. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "#454 identity backend merged; coordinate F46 mapping #457 and next integration.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "B010@88356d7 / F46 #453",
+      "task": "Coordinate F25 API/UI contracts and F46 #453/#457; prior features remain unaccepted.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "B010@48add91; #458 coordination",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: B010 integration and owner decision follow-up."
+      "backupTask": "Backup: continue batch integration; no main merge."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review merged binding sources and prepare F49 downstream self-service route work after #246.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "B010@88356d7 / F49",
+      "task": "Implement owner-approved self shift requests and peer swaps on F49 identity; preserve existing admin routes.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "Issue #458 / F25 backend",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Backup: F28 #342 only when owner responds."
+      "backupTask": "Backup: additional F49 self-service guards after routes."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review W5 and manager mapping/report contract once owner answer freezes required semantics.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "Issue #453/#457 F46 scope",
+      "task": "Inspect current schedule screens and map proposed client flow; wait for W1 frozen routes.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "F25 UI contract plan (#458)",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "Backup: F46 report UI after route."
+      "backupTask": "Backup: F46 #453 UI after owner mapping."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Retarget/merge #456 after #454, then cover T07 DPAPI backup/restore source assertions.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "PR #456 F49 sources; #449 backup tests",
+      "task": "Author source cases against W4 exact DPAPI backup/restore branch when provided; NOT RUN.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "T07 backup source coverage",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "Backup: F28 carryover tests after #342 owner answer."
+      "backupTask": "Backup: F25 regression source after W1 handoff."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement same-host DPAPI-protected backup/restore source files; no in-place upgrade until integrated and reviewed.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "Issue #449 backup/restore",
+      "task": "Implement protected backup/restore helpers without enabling unsupported upgrades.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "Issue #449 same-host backup/restore",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "Backup: F46 history-link backend after #457 owner mapping."
+      "backupTask": "Backup: F46 outcome linkage after #457 decision."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Propose minimal history-link and report field mapping; #457 asks owner for unresolved business semantics.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "Issue #453 F46 contract",
+      "task": "Coordinate exact approved history-link field map and report hours/access; waiting on #457.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "Issue #453 F46 mapping/report contract",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
-      "backupTask": "Backup: report UI after backend contract freeze."
+      "backupTask": "Backup: F46 report UI when API frozen."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Source-only review F49 tests, then W4/W3 backup/restore changes.",
-      "updatedAt": "2026-12-05T15:51:49Z",
-      "lastConfirmedAt": "2026-12-05T15:51:49Z",
-      "branch": "Review #456 and T07 backup slice",
+      "task": "Independent source security review of active branches and contract handoffs.",
+      "updatedAt": "2026-12-05T15:54:54Z",
+      "lastConfirmedAt": "2026-12-05T15:54:54Z",
+      "branch": "Review F25/F49/T07",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Backup: current batch integration review; no checks."
+      "backupTask": "Backup: B010 integration review; no checks."
     }
   ],
   "items": [
@@ -387,7 +387,8 @@
       "id": "F25",
       "name": "طلبات وتوزيع المناوبات",
       "baseline": "P",
-      "status": "not_assessed"
+      "status": "in_progress",
+      "additionalEvidence": "Implementation ticket #458 opened from owner-approved #164/#246. W1 starts server request/swap flows; W2 prepares UI plan pending frozen API. No code-ready or acceptance claim."
     },
     {
       "id": "F26",
@@ -1083,7 +1084,7 @@
       "name": "الخدمة الذاتية",
       "baseline": "N",
       "status": "in_progress",
-      "additionalEvidence": "F49 backend identity binding #454 merged at B010@88356d7 after W6 source review. #456 contains separate source assertions and is being retargeted to current B010; tests NOT RUN. Self-service workflow integrations remain incomplete."
+      "additionalEvidence": "F49 binding API/schema #454 and source coverage #456 merged at B010@48add91 after W6 source review. Dependent self-service flows remain incomplete; no functional acceptance; tests NOT RUN."
     },
     {
       "id": "F50",
@@ -1198,7 +1199,7 @@
       "name": "الترقية والإصدار والتثبيت",
       "baseline": "P",
       "status": "in_progress",
-      "additionalEvidence": "#455 safe preflight/failure cleanup merged at 8fa11ea. W4/W3 are implementing same-host DPAPI-protected rollback backup/restore per #449; no Windows/runtime acceptance; NOT RUN."
+      "additionalEvidence": "#455 source safety merged at 8fa11ea; W4/W3 continue same-host DPAPI backup/restore source slice under #449. Existing upgrades remain fail-closed; Windows acceptance NOT RUN."
     },
     {
       "id": "T08",
@@ -6037,6 +6038,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F49 identity binding backend #454 merged at B010@88356d7 after W6 security review; W3 retargets #456 source coverage. W4/W3 start same-host DPAPI backup/restore source slice under #449. F46 history/report mapping waits on owner #457. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T15:54:54Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "F49 backend and source coverage (#454/#456) are merged at B010@48add91; W1 starts approved F25 #458, W2 prepares UI plan. W4/W3 continue T07 same-host backup/restore source. F46 mapping waits on #457. 66/66 preserved, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
     }
   ],
   "progressV2": {
@@ -6257,6 +6264,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "F49 identity binding backend #454 merged at B010@88356d7 after W6 security review; W3 retargets #456 source coverage. W4/W3 start same-host DPAPI backup/restore source slice under #449. F46 history/report mapping waits on owner #457. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T15:54:54Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "F49 backend and source coverage (#454/#456) are merged at B010@48add91; W1 starts approved F25 #458, W2 prepares UI plan. W4/W3 continue T07 same-host backup/restore source. F46 mapping waits on #457. 66/66 preserved, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
     }
   ]
 }
