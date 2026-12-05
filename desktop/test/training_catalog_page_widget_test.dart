@@ -364,7 +364,7 @@ void main() {
     expect(operationIds[2], isNot(operationIds[1]));
   });
 
-  testWidgets('course form has no status default and sends nullable fields explicitly', (tester) async {
+  testWidgets('course form requires status and type and sends nullable fields explicitly', (tester) async {
     http.Request? post;
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _providersPath) {
@@ -393,9 +393,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(post, isNull);
     expect(find.text('هذا الحقل مطلوب.'), findsOneWidget);
+    expect(find.text('نوع التدريب مطلوب.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('training-course-status')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مسودة').last);
+    await tester.tap(find.byKey(const ValueKey('training-course-save')));
+    await tester.pumpAndSettle();
+    expect(post, isNull);
+    expect(find.text('نوع التدريب مطلوب.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('training-course-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('داخلي').last);
     await tester.tap(find.byKey(const ValueKey('training-course-save')));
     await tester.pumpAndSettle();
 
@@ -409,9 +417,216 @@ void main() {
       'description_ar': null,
       'description_en': null,
       'description_fr': null,
+      'training_type': 'internal',
       'status': 'draft',
     });
     expect(post!.headers['x-operation-id'], isNotEmpty);
     expect(post!.headers.containsKey('if-match'), isFalse);
+  });
+
+  testWidgets('course type selector offers only localized approved values', (tester) async {
+    for (final (locale, label, options, cancel) in [
+      (const Locale('ar'), 'نوع التدريب المطلوب', ['داخلي', 'خارجي', 'أخرى'], 'إلغاء'),
+      (const Locale('en'), 'Required training type', ['Internal', 'External', 'Other'], 'Cancel'),
+      (const Locale('fr'), 'Type de formation obligatoire', ['Interne', 'Externe', 'Autre'], 'Annuler'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _providersPath) {
+          return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({'courses': [], 'capabilities': _capabilities(manage: true)}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-add-course')));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('training-course-type')));
+      await tester.pumpAndSettle();
+      for (final option in options) {
+        expect(find.text(option), findsOneWidget);
+      }
+      await tester.tap(find.text(cancel));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('set-type-once dialog is localized and limited to the approved type enum', (tester) async {
+    for (final (locale, title, options) in [
+      (const Locale('ar'), 'تحديد نوع التدريب لمرة واحدة', ['داخلي', 'خارجي', 'أخرى']),
+      (const Locale('en'), 'Set training type once', ['Internal', 'External', 'Other']),
+      (const Locale('fr'), 'Définir le type de formation une seule fois', ['Interne', 'Externe', 'Autre']),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _providersPath) {
+          return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({
+            'courses': [
+              {
+                'id': 'legacy-course',
+                'provider_id': null,
+                'code': null,
+                'name_ar': 'دورة قديمة',
+                'name_en': 'Legacy course',
+                'name_fr': 'Ancien cours',
+                'description_ar': null,
+                'description_en': null,
+                'description_fr': null,
+                'training_type': null,
+                'can_set_type': true,
+                'status': 'active',
+                'version': 3,
+                'created_at': '2026-12-01T00:00:00Z',
+                'updated_at': '2026-12-01T00:00:00Z',
+              },
+            ],
+            'capabilities': _capabilities(manage: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-course-set-type-legacy-course')));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('training-course-set-type-value')));
+      await tester.pumpAndSettle();
+      for (final option in options) {
+        expect(find.text(option), findsOneWidget);
+      }
+      final cancel = switch (locale.languageCode) {
+        'ar' => 'إلغاء',
+        'fr' => 'Annuler',
+        _ => 'Cancel',
+      };
+      await tester.tap(find.text(cancel));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('set-type-once uses only server eligible null-type course with version and operation ID', (tester) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({
+          'courses': [
+            {
+              'id': 'course-old-unconfigured',
+              'provider_id': null,
+              'code': null,
+              'name_ar': 'دورة قديمة',
+              'name_en': 'Legacy unconfigured course',
+              'name_fr': 'Ancien cours non configuré',
+              'description_ar': null,
+              'description_en': null,
+              'description_fr': null,
+              'training_type': null,
+              'can_set_type': true,
+              'status': 'active',
+              'version': 4,
+              'created_at': '2026-12-01T00:00:00Z',
+              'updated_at': '2026-12-01T00:00:00Z',
+            },
+            {
+              'id': 'course-has-history',
+              'provider_id': null,
+              'code': null,
+              'name_ar': 'دورة مرتبطة',
+              'name_en': 'Course with history',
+              'name_fr': 'Cours avec historique',
+              'description_ar': null,
+              'description_en': null,
+              'description_fr': null,
+              'training_type': null,
+              'can_set_type': false,
+              'status': 'active',
+              'version': 7,
+              'created_at': '2026-12-01T00:00:00Z',
+              'updated_at': '2026-12-01T00:00:00Z',
+            },
+            {
+              'id': 'course-configured',
+              'provider_id': null,
+              'code': null,
+              'name_ar': 'دورة خارجية',
+              'name_en': 'External course',
+              'name_fr': 'Cours externe',
+              'description_ar': null,
+              'description_en': null,
+              'description_fr': null,
+              'training_type': 'external',
+              'can_set_type': false,
+              'status': 'active',
+              'version': 8,
+              'created_at': '2026-12-01T00:00:00Z',
+              'updated_at': '2026-12-01T00:00:00Z',
+            },
+          ],
+          'capabilities': _capabilities(manage: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path == '$_coursesPath/course-old-unconfigured/type') {
+        return _json({
+          'course': {
+            'id': 'course-old-unconfigured',
+            'provider_id': null,
+            'code': null,
+            'name_ar': 'دورة قديمة',
+            'name_en': 'Legacy unconfigured course',
+            'name_fr': 'Ancien cours non configuré',
+            'description_ar': null,
+            'description_en': null,
+            'description_fr': null,
+            'training_type': 'other',
+            'can_set_type': false,
+            'status': 'active',
+            'version': 5,
+            'created_at': '2026-12-01T00:00:00Z',
+            'updated_at': '2026-12-05T00:00:00Z',
+          },
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('training-course-set-type-course-old-unconfigured')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-course-set-type-course-has-history')), findsNothing);
+    expect(find.byKey(const ValueKey('training-course-set-type-course-configured')), findsNothing);
+    expect(find.text('Not configured'), findsNWidgets(2));
+    expect(find.text('External'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('training-course-set-type-course-old-unconfigured')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-course-set-type-value')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other').last);
+    await tester.tap(find.byKey(const ValueKey('training-course-set-type-save')));
+    await tester.pumpAndSettle();
+
+    final patch = requests.singleWhere((request) => request.method == 'PATCH');
+    expect(patch.url.path, '$_coursesPath/course-old-unconfigured/type');
+    expect(patch.headers['if-match'], '4');
+    expect(patch.headers['x-operation-id'], isNotEmpty);
+    expect(jsonDecode(patch.body), {'training_type': 'other'});
   });
 }

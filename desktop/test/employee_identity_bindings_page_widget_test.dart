@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -189,6 +190,71 @@ void main() {
     expect(find.text('$_password'), findsNothing);
     expect(find.text(_password), findsNothing);
     expect(find.textContaining('ID employé'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ambiguous bind retry reuses the operation ID and refreshes the list', (tester) async {
+    final operationIds = <String?>[];
+    var listReads = 0;
+    var putCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _listPath) {
+        listReads++;
+        return _json({'bindings': listReads > 1 ? [_bindingRow()] : []});
+      }
+      if (request.method == 'PUT') {
+        putCount++;
+        operationIds.add(request.headers['x-operation-id']);
+        if (putCount == 1) {
+          throw const SocketException('synthetic ambiguous response loss');
+        }
+        return _json({
+          'id': _bindingId,
+          'employee_id': _employeeId,
+          'user_id': _userId,
+          'status': 'active',
+          'version': 1,
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+    await _mount(tester, client);
+
+    Future<void> submitSameBinding(String password) async {
+      await tester.tap(find.byKey(const ValueKey('employee-identity-binding-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('employee-identity-binding-employee-id')),
+        _employeeId,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('employee-identity-binding-user-id')),
+        _userId,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('employee-identity-binding-password')),
+        password,
+      );
+      await tester.tap(find.byKey(const ValueKey('employee-identity-binding-submit')));
+      await tester.pumpAndSettle();
+    }
+
+    await submitSameBinding(_password);
+    expect(putCount, 1);
+    expect(operationIds.single, isNotEmpty);
+    expect(find.text('Could not load or save identity bindings.'), findsOneWidget);
+    expect(find.text(_password), findsNothing);
+    expect(listReads, 1);
+
+    const retryPassword = 'SyntheticCurrentPassword!52';
+    await submitSameBinding(retryPassword);
+    expect(putCount, 2);
+    expect(operationIds.last, operationIds.first);
+    expect(listReads, 2);
+    expect(find.byKey(ValueKey('employee-identity-binding-$_bindingId')), findsOneWidget);
+    expect(find.text('Could not load or save identity bindings.'), findsNothing);
+    expect(find.text(_password), findsNothing);
+    expect(find.text(retryPassword), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
