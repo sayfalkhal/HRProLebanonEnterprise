@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
+import '../data/branch_record.dart';
 import '../data/host_client.dart';
 
 String _sessionText(BuildContext context, String ar, String en, String fr) =>
@@ -59,6 +60,30 @@ bool _validSessionUuid(String value) => RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 ).hasMatch(value.trim());
 
+bool _validSessionTimestamp(String value) {
+  final match = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$',
+    caseSensitive: false,
+  ).firstMatch(value.trim());
+  if (match == null) return false;
+  final year = int.parse(match[1]!);
+  final month = int.parse(match[2]!);
+  final day = int.parse(match[3]!);
+  final hour = int.parse(match[4]!);
+  final minute = int.parse(match[5]!);
+  final second = int.parse(match[6]!);
+  final date = DateTime.utc(year, month, day);
+  if (year < 1 || date.year != year || date.month != month || date.day != day) {
+    return false;
+  }
+  if (hour > 23 || minute > 59 || second > 59) return false;
+  final zone = match[8]!.toUpperCase();
+  if (zone == 'Z') return true;
+  final hours = int.parse(zone.substring(1, 3));
+  final minutes = int.parse(zone.substring(4, 6));
+  return hours <= 14 && minutes <= 59 && (hours != 14 || minutes == 0);
+}
+
 class TrainingSessionsPage extends ConsumerStatefulWidget {
   const TrainingSessionsPage({super.key, required this.company});
 
@@ -70,6 +95,8 @@ class TrainingSessionsPage extends ConsumerStatefulWidget {
 
 class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   final _branchFilter = TextEditingController();
+  List<BranchRecord> _branches = const [];
+  bool _branchesLoaded = false;
   TrainingSessionsResult? _result;
   bool _loading = true;
   Object? _error;
@@ -80,6 +107,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   void initState() {
     super.initState();
     _load();
+    _loadBranches();
   }
 
   @override
@@ -138,6 +166,25 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     }
   }
 
+  Future<void> _loadBranches() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    try {
+      final result = await ref.read(hostProvider).listBranches(
+        token,
+        widget.company.id,
+      );
+      if (mounted) {
+        setState(() {
+          _branches = result.items;
+          _branchesLoaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _branchesLoaded = false);
+    }
+  }
+
   String _signature(String action, Map<String, Object?> body, {int? version}) =>
       '$action:${version ?? ''}:${jsonEncode(body)}';
 
@@ -148,7 +195,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     if (courses == null || !mounted) return;
     final draft = await showDialog<_SessionDraft>(
       context: context,
-      builder: (_) => _SessionFormDialog(courses: courses),
+      builder: (_) => _SessionFormDialog(courses: courses, branches: _branches),
     );
     if (draft == null || !mounted) return;
     final signature = _signature('create', draft.body);
@@ -177,7 +224,11 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     if (courses == null || !mounted) return;
     final draft = await showDialog<_SessionDraft>(
       context: context,
-      builder: (_) => _SessionFormDialog(session: session, courses: courses),
+      builder: (_) => _SessionFormDialog(
+        session: session,
+        courses: courses,
+        branches: _branches,
+      ),
     );
     if (draft == null || !mounted) return;
     final signature = _signature('update:${session.id}', draft.body, version: session.version);
@@ -240,7 +291,11 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   Widget build(BuildContext context) {
     final result = _result;
     final capabilities = result?.capabilities;
-    final canManage = capabilities?.canManage == true;
+    // The backend aggregates branch access in this response. Require an
+    // explicit branch filter before exposing mutation controls so the target
+    // scope is known to the user.
+    final canManage = capabilities?.canManage == true &&
+        _branchFilter.text.trim().isNotEmpty;
     final canList = capabilities != null &&
         (capabilities.canRead ||
             capabilities.canManage ||
@@ -274,16 +329,42 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    key: const ValueKey('training-sessions-branch-filter'),
-                    controller: _branchFilter,
-                    textDirection: TextDirection.ltr,
-                    decoration: InputDecoration(
-                      labelText: _sessionText(context, 'تصفية حسب الفرع · UUID (اختياري)', 'Filter by branch · UUID (optional)', 'Filtrer par succursale · UUID (facultatif)'),
-                      helperText: _sessionText(context, 'اتركه فارغاً لعرض الجلسات ضمن صلاحياتك.', 'Leave blank to show sessions within your access.', 'Laissez vide pour afficher les sessions selon vos accès.'),
-                    ),
-                    onSubmitted: (_) => _load(),
-                  ),
+                  child: _branchesLoaded && _branches.isNotEmpty
+                      ? DropdownButtonFormField<String>(
+                          key: const ValueKey('training-sessions-branch-picker'),
+                          initialValue: _branches.any((branch) => branch.id == _branchFilter.text)
+                              ? _branchFilter.text
+                              : '',
+                          decoration: InputDecoration(
+                            labelText: _sessionText(context, 'تصفية حسب الفرع', 'Filter by branch', 'Filtrer par succursale'),
+                            helperText: _sessionText(context, 'اختر فرعاً لإرسال نطاق صريح.', 'Choose a branch to send an explicit scope.', 'Choisissez une succursale pour envoyer un périmètre explicite.'),
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(_sessionText(context, 'كل النطاقات المتاحة', 'All available scope', 'Tout le périmètre disponible')),
+                            ),
+                            for (final branch in _branches)
+                              DropdownMenuItem(
+                                value: branch.id,
+                                child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            _branchFilter.text = value ?? '';
+                            _load();
+                          },
+                        )
+                      : TextField(
+                          key: const ValueKey('training-sessions-branch-filter'),
+                          controller: _branchFilter,
+                          textDirection: TextDirection.ltr,
+                          decoration: InputDecoration(
+                            labelText: _sessionText(context, 'تصفية حسب الفرع · UUID (اختياري)', 'Filter by branch · UUID (optional)', 'Filtrer par succursale · UUID (facultatif)'),
+                            helperText: _sessionText(context, 'اتركه فارغاً لعرض الجلسات ضمن صلاحياتك.', 'Leave blank to show sessions within your access.', 'Laissez vide pour afficher les sessions selon vos accès.'),
+                          ),
+                          onSubmitted: (_) => _load(),
+                        ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
@@ -383,7 +464,9 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     );
   }
 
-  bool get canManageForSession => _result?.capabilities.canManage == true;
+  bool get canManageForSession =>
+      _result?.capabilities.canManage == true &&
+      _branchFilter.text.trim().isNotEmpty;
 }
 
 enum _SessionBranchMode { company, branch }
@@ -420,9 +503,10 @@ class _SessionDraft {
 }
 
 class _SessionFormDialog extends StatefulWidget {
-  const _SessionFormDialog({this.session, required this.courses});
+  const _SessionFormDialog({this.session, required this.courses, required this.branches});
   final TrainingSessionRecord? session;
   final List<TrainingCourseRecord> courses;
+  final List<BranchRecord> branches;
 
   @override
   State<_SessionFormDialog> createState() => _SessionFormDialogState();
@@ -486,9 +570,7 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
 
   String? _timestamp(String? value) {
     if (value == null || value.trim().isEmpty) return _required(value);
-    final trimmed = value.trim();
-    final hasZone = RegExp(r'(?:Z|[+-]\d{2}:\d{2})$').hasMatch(trimmed);
-    return DateTime.tryParse(trimmed) != null && hasZone
+    return _validSessionTimestamp(value)
         ? null
         : _sessionText(context, 'أدخل تاريخاً ووقتاً صالحين مع المنطقة الزمنية.', 'Enter a valid date and time with its time zone.', 'Entrez une date et une heure valides avec fuseau horaire.');
   }
@@ -508,9 +590,24 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.session != null;
-    final statuses = isEditing
-        ? TrainingSessionStatus.values
-        : const [TrainingSessionStatus.draft, TrainingSessionStatus.scheduled];
+    final currentStatus = widget.session?.status;
+    final statuses = !isEditing
+        ? const [TrainingSessionStatus.draft, TrainingSessionStatus.scheduled]
+        : switch (currentStatus) {
+            'draft' => const [
+              TrainingSessionStatus.draft,
+              TrainingSessionStatus.scheduled,
+              TrainingSessionStatus.cancelled,
+            ],
+            'scheduled' => const [
+              TrainingSessionStatus.scheduled,
+              TrainingSessionStatus.cancelled,
+              TrainingSessionStatus.completed,
+            ],
+            'cancelled' => const [TrainingSessionStatus.cancelled],
+            'completed' => const [TrainingSessionStatus.completed],
+            _ => const <TrainingSessionStatus>[],
+          };
     return AlertDialog(
       title: Text(_sessionText(context, isEditing ? 'تعديل جلسة' : 'إضافة جلسة', isEditing ? 'Edit session' : 'Add session', isEditing ? 'Modifier la session' : 'Ajouter une session')),
       content: SizedBox(
@@ -544,13 +641,32 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
                   onChanged: (value) => setState(() => _branchMode = value),
                 ),
                 if (_branchMode == _SessionBranchMode.branch)
-                  _field(
-                    'training-session-branch-id',
-                    _branch,
-                    _sessionText(context, 'معرّف الفرع · UUID', 'Branch ID · UUID', 'ID de succursale · UUID'),
-                    validator: _branchUuid,
-                    direction: TextDirection.ltr,
-                  ),
+                  widget.branches.isNotEmpty
+                      ? DropdownButtonFormField<String>(
+                          key: const ValueKey('training-session-branch-picker'),
+                          initialValue: widget.branches.any((branch) => branch.id == _branch.text)
+                              ? _branch.text
+                              : null,
+                          decoration: InputDecoration(labelText: _sessionText(context, 'الفرع *', 'Branch *', 'Succursale *')),
+                          validator: (value) => value == null ? _required(null) : null,
+                          items: [
+                            for (final branch in widget.branches)
+                              DropdownMenuItem(
+                                value: branch.id,
+                                child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setState(() => _branch.text = value);
+                          },
+                        )
+                      : _field(
+                          'training-session-branch-id',
+                          _branch,
+                          _sessionText(context, 'معرّف الفرع · UUID', 'Branch ID · UUID', 'ID de succursale · UUID'),
+                          validator: _branchUuid,
+                          direction: TextDirection.ltr,
+                        ),
                 DropdownButtonFormField<TrainingDeliveryMode>(
                   key: const ValueKey('training-session-mode'),
                   initialValue: _mode,
