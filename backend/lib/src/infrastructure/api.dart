@@ -21,7 +21,9 @@ import '../data/employee_assets.dart';
 import '../data/fleet.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_service_history.dart';
+import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
+import '../data/employee_goals.dart';
 import '../data/training_catalog.dart';
 import '../data/training_instructors.dart';
 import '../data/training_sessions.dart';
@@ -29,6 +31,7 @@ import '../data/training_session_instructors.dart';
 import '../data/training_registrations.dart';
 import '../data/training_results.dart';
 import '../data/travel_requests.dart';
+import '../data/travel_expense_claim_links.dart';
 import '../data/reports_catalog.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
@@ -59,7 +62,9 @@ import 'employee_asset_request.dart';
 import 'fleet_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_service_history_request.dart';
+import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
+import 'employee_goals_request.dart';
 import 'training_catalog_request.dart';
 import 'training_instructors_request.dart';
 import 'training_sessions_request.dart';
@@ -67,6 +72,7 @@ import 'training_session_instructors_request.dart';
 import 'training_registrations_request.dart';
 import 'training_results_request.dart';
 import 'travel_requests_request.dart';
+import 'travel_expense_claim_links_request.dart';
 import 'reports_catalog_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
@@ -174,9 +180,18 @@ class Api {
     store,
     EmployeeServiceHistory(store.pool, fieldCipher),
   );
+  late final _employeeEosPolicySourcesRequest =
+      EmployeeEosPolicySourcesRequest(
+        store,
+        EmployeeEosPolicySources(store.pool),
+      );
   late final _employeeTrainingRequest = EmployeeTrainingRequest(
     store,
     EmployeeTraining(store.pool, fieldCipher),
+  );
+  late final _employeeGoalsRequest = EmployeeGoalsRequest(
+    store,
+    EmployeeGoals(store.pool, fieldCipher),
   );
   late final _trainingCatalogRequest = TrainingCatalogRequest(
     store,
@@ -206,6 +221,10 @@ class Api {
   late final _travelRequestsRequest = TravelRequestsRequest(
     store,
     TravelRequests(store.pool),
+  );
+  late final _travelExpenseClaimLinksRequest = TravelExpenseClaimLinksRequest(
+    store,
+    TravelExpenseClaimLinks(store.pool),
   );
   late final _employeeDisciplinaryRequest = EmployeeDisciplinaryRequest(
     store,
@@ -271,8 +290,10 @@ class Api {
               !await _employeeAssetRequest.handle(request) &&
               !await _fleetRequest.handle(request) &&
               !await _employeePerformanceRequest.handle(request) &&
+              !await _employeeEosPolicySourcesRequest.handle(request) &&
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
+              !await _employeeGoalsRequest.handle(request) &&
               !await _trainingCatalogRequest.handle(request) &&
               !await _trainingInstructorsRequest.handle(request) &&
               !await _trainingSessionsRequest.handle(request) &&
@@ -280,6 +301,7 @@ class Api {
               !await _trainingRegistrationsRequest.handle(request) &&
               !await _trainingResultsRequest.handle(request) &&
               !await _travelRequestsRequest.handle(request) &&
+              !await _travelExpenseClaimLinksRequest.handle(request) &&
               !await _employeeDisciplinaryRequest.handle(request) &&
               !await _employeeProfilePhotoRequest.handle(request) &&
               !await _employeeBenefitRequest.handle(request) &&

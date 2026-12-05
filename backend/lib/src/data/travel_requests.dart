@@ -256,6 +256,7 @@ final class TravelRequests {
     String? branch,
   }) => pool.runTx((tx) async {
     await _requireScope(tx, actor, company, branch, 'travel.review');
+    await _requireSensitiveScope(tx, actor, company, branch);
     final rows = await tx.execute(
       Sql.named('''
         SELECT r.id::text,r.employee_id::text,r.branch_id::text,r.destination,
@@ -269,7 +270,10 @@ final class TravelRequests {
           AND r.branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
           AND r.status='pending_approval'
           AND s.reviewer_user_id=CAST(@actor AS uuid)
-          AND hr.employee_has_access(r.company_id,r.employee_id,'employee.read_sensitive')
+          AND CASE WHEN r.branch_id IS NULL
+            THEN hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')
+          END
           AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
             WHERE d.company_id=s.company_id AND d.request_id=s.request_id
               AND d.revision=s.revision AND d.step_number=s.step_number)
@@ -318,10 +322,29 @@ final class TravelRequests {
     );
     if (rows.isEmpty) throw const OperationDenied();
     final request = _request(rows.single);
-    await _requireSensitiveEmployee(tx, company, request['employee_id'] as String);
+    await _requireSensitiveScope(
+      tx, actor, company, request['branch_id'] as String?,
+    );
     await _requireAnyScope(
       tx, actor, company, request['branch_id'] as String?,
       const ['travel.read','travel.manage','travel.review'],
+    );
+    final revisions = await tx.execute(
+      Sql.named('''
+        SELECT revision,revision_kind,branch_id::text,destination,
+          business_purpose,departure_on::text,return_on::text,project_id::text,
+          cost_center_id::text,estimated_amount::text,estimated_currency,
+          approval_policy_id::text,approval_policy_version,submitted_by::text,
+          created_by::text,created_at::text
+        FROM hr.travel_request_revision
+        WHERE company_id=CAST(@company AS uuid)
+          AND request_id=CAST(@id AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+        ORDER BY revision
+      '''),
+      parameters: {
+        'company': company, 'id': id, 'employee': request['employee_id'],
+      },
     );
     final approvals = await tx.execute(
       Sql.named('''
@@ -346,6 +369,19 @@ final class TravelRequests {
     );
     return {
       'request': request,
+      'revisions': [
+        for (final row in revisions)
+          {
+            'revision': row[0], 'revision_kind': row[1],
+            'branch_id': row[2], 'destination': row[3],
+            'business_purpose': row[4], 'departure_on': row[5],
+            'return_on': row[6], 'project_id': row[7],
+            'cost_center_id': row[8], 'estimated_amount': row[9],
+            'estimated_currency': row[10], 'approval_policy_id': row[11],
+            'approval_policy_version': row[12], 'submitted_by': row[13],
+            'created_by': row[14], 'created_at': row[15],
+          },
+      ],
       'approval_steps': [
         for (final row in approvals)
           {'revision': row[0], 'step_number': row[1],
@@ -374,10 +410,22 @@ final class TravelRequests {
     company: company,
     operation: operation,
     permission: 'travel.manage',
-    scopePermissions: const ['travel.manage'],
+    scopePermissions: const ['travel.manage', 'employee.read_sensitive'],
     resolveScopeBranches: (tx) async {
-      await _requireSensitiveEmployee(tx, company, employee);
       final branch = fields['branch_id'] as String?;
+      final employeeScope = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (employeeScope.isEmpty ||
+          (employeeScope.single[0] as String?) != branch) {
+        throw const OperationDenied();
+      }
+      await _requireSensitiveScope(tx, actor, company, branch);
       return branch == null ? null : [branch];
     },
     canonicalInput: jsonEncode(['travel.request.create', employee, fields]),
@@ -661,7 +709,7 @@ final class TravelRequests {
       company: company,
       operation: operation,
       permission: permission,
-      scopePermissions: [permission],
+      scopePermissions: [permission, 'employee.read_sensitive'],
       resolveScopeBranches: (tx) async {
         final rows = await tx.execute(
           Sql.named('''
@@ -671,9 +719,8 @@ final class TravelRequests {
           parameters: {'company': company, 'id': id},
         );
         if (rows.isEmpty) throw const OperationDenied();
-        final employee = rows.single[0] as String;
         branch = rows.single[1] as String?;
-        await _requireSensitiveEmployee(tx, company, employee);
+        await _requireSensitiveScope(tx, actor, company, branch);
         if (includeTargetBranch && (branch == null || targetBranch == null)) {
           return null;
         }
@@ -1017,6 +1064,28 @@ final class TravelRequests {
         'actor': actor, 'operation': operation,
       },
     );
+  }
+
+  Future<void> _requireSensitiveScope(
+    Session tx,
+    String actor,
+    String company,
+    String? branch,
+  ) async {
+    await _setActor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (SELECT 1 FROM hr.app_user u
+            WHERE u.id=CAST(@actor AS uuid) AND u.disabled_at IS NULL)
+          AND CASE WHEN CAST(@branch AS uuid) IS NULL
+            THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),
+              'employee.read_sensitive')
+          END
+      '''),
+      parameters: {'actor': actor, 'company': company, 'branch': branch},
+    );
+    if (rows.single.first != true) throw const OperationDenied();
   }
 
   Future<void> _requireSensitiveEmployee(
