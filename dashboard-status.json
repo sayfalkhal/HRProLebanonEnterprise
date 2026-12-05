@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T16:37:05Z",
+  "updatedAt": "2026-12-05T16:42:43Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #475 read-only year/VIN vehicle facts; #472 dates issue closed after #473 delivery. W1 #474 backend foundation is W6-reviewed but still lacks queue/manager decisions/atomic apply, so F25 remains in progress. W3 F25 source coverage @9ef6626 is reviewed and awaiting PR; W4 #345 exact-contract scope fix @9328246 awaits a PR/review. W2 audits approved F28 UI; W5 audits remaining F47 display; W6 reviewing independent source branches. One accidental git diff --check by W6 while reviewing #475 returned no output; two earlier invocations remain documented. No tests run.",
-  "currentBatch": "B010@b7ff931 (#475 F47 vehicle year/VIN merged; #473 vehicle dates; #471 F25 policy UI; #469/#470/#468 F46/F28; #463 T07; #474 F25 backend foundation draft; #342 partial decision remains scoped)",
-  "summary": "66/66 preserved; official lower bound 19.6%, 11/66 code-ready, 0 accepted. B010@b7ff931 includes F47 assignment/service/expense/vehicle date/model-year/VIN slices (#461/#464/#473/#475), F25 request + policy UI (#465/#471), F46 link marker/API + review timestamp (#466/#468/#469), F28 lot source coverage (#470), and T07 source+coverage (#463). All source tests NOT RUN. W1 #474 backend foundation is W6-reviewed but still lacks manager queue/decision/atomic schedule apply. W3 F25 permission source coverage @9ef6626 awaits PR. W4 #345 source scope fix @9328246 awaits PR/review. #342 opening/adjustment reset and #457 fractional/report authorization remain fail-closed; T07 runtime acceptance NOT RUN; main@ec2c2dd unchanged. Accidental `git diff --check` invocations documented: earlier W6/W3 and this turn W6 on #475, all no output; no tests/build/analyze.",
-  "next": "W1 continue and checkpoint remaining manager decision/apply routes; W2 finish F28 UI slice without changing unresolved reset rule. W3 open F25 source PR and add later approval/apply cases. W4 open #345 scope-fix PR; W5 continue safe F47 UI audit; W6 review W4/W3 and final W1. Manager integrate reviewed checkpoints, update dashboard. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "Merged W2 F28 receipt #476 at 5f0f954 after W6 review; it retains only explicit successful allocations and leaves reset rule untouched. #477 F28 #345 source fix is correct but W6 requested an assertion for absent employee contract key. W1 #474 foundation is reviewed; manager queue/decisions/atomic apply are still being coded. W3 #478 source PR waits with W1 foundation. W2 looking for next independent approved UI task; W5 continues F47 audit; W4 fixing #477; W6 review resumes on next heads.",
+  "currentBatch": "B010@5f0f954 (#476 explicit F28 lot receipt merged; #474 F25 backend foundation draft, #478 source tests draft; #477 F28 #345 scope fix needs one assertion; #471 F25 UI/#475 F47 facts/#469/#470/#468/#463 merged)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@5f0f954 includes F28 explicit lot receipt UI #476; F25 UI #471 and backend foundation #474 (reviewed, incomplete); F25 source test draft #478; F28 #345 exact-scope fix #477 (test assertion follow-up); F28 lot sources #470; F46 #466/#468/#469; F47 #461/#464/#473/#475; T07 #463. All tests NOT RUN. W1 is coding manager queue/decision/atomic apply. #342 positive opening/adjustment reset remains fail-closed; #457 fraction/report access remains fail-closed. T07 Windows/runtime NOT RUN; in-place upgrades fail-closed; main@ec2c2dd unchanged. Three accidental `git diff --check` invocations (W3/W6 earlier, and W6 #475) returned no diagnostics; no tests/build/analyze.",
+  "next": "W1 finish F25 manager decision/apply and hand exact head to W3/W6; W3 keep #478 foundation tests scoped and prepare final-flow cases. W4 add missing-key assertion to #477, then W6 review/merge. W2 choose next independent UI slice with a frozen contract. W5 continue F47 safe DTO audit. W6 review W1/W4 exact heads. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate B010; track F25 final backend, review F28/F25 source branches, maintain owner status.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "B010@b7ff931 / #348",
-      "lastDelivery": "Merged #475; closed #472; F25 backend and #345 source review remain active.",
+      "task": "Integrate B010, review F25 final flow, resolve source handoffs and update owner status.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "B010@5f0f954 / #458 / #348",
+      "lastDelivery": "Merged #476; #477 assertion and F25 final approval/apply remain in progress.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Finish F25 manager review queue/decision and atomic schedule apply beyond #474 foundation.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
+      "task": "Finish F25 reviewer queue, decision routes and atomic final schedule application beyond #474 foundation.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
       "branch": "PR #474@eed23b2",
-      "lastDelivery": "W6 cleared implemented checkpoint; remaining queue/decision/apply incomplete; no checks.",
+      "lastDelivery": "W6 cleared foundation; final manager flow still in local work; no checks.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement safe F28 UI for approved lot allocation rules only; preserve #342 fail-closed reset.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "task/B010-W2 F28 audit",
-      "lastDelivery": "F25 policy UI #471 merged; source audit of F28 UI underway.",
+      "task": "Select next independent UI slice from frozen approved requirements; do not overlap F25 pending server or blocked #342 reset.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "B010 UI backlog",
+      "lastDelivery": "F28 #476 merged after W6 review; next task selection active.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Open F25 source regression PR based on reviewed #458 behavior; add later approval/apply coverage after W1.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "task/B010-W3-F25-shift-requests-source@9ef6626",
-      "lastDelivery": "Source coverage reviewed clean; PR handoff pending; NOT RUN.",
+      "task": "Keep F25 #478 source coverage limited to implemented foundation; prepare final manager-flow source cases after W1 head.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "#478@9ef6626 / #458",
+      "lastDelivery": "Draft PR is open, NOT RUN; queue/decision/apply coverage pending.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Prepare PR for F28 #345 exact company+employee as-of resolver fix; continue scoped audit.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "task/B010-W4-F28-contract-scope@9328246",
-      "lastDelivery": "Changed backend resolver + source case; no migration/permission changes; NOT RUN.",
+      "task": "Fix missing-contract-key source assertion in #477 and publish for W6 review.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "PR #477@9328246",
+      "lastDelivery": "W6 implementation reviewed clean; coverage gap follow-up assigned; NOT RUN.",
       "backupTask": "Backup: F46 link after #457 mapping."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Continue F47 UI audit for returned vehicle/fleet fields after dates/year/VIN deliveries.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "F47 UI branch after #475",
-      "lastDelivery": "#475 merged; W5 continues safe DTO display audit; NOT RUN.",
+      "task": "Continue F47 UI audit for safe server-returned vehicle/fleet facts.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "F47 branch after #475",
+      "lastDelivery": "Vehicle date/year/VIN already merged; further safe scope audit active.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review W3 F25 PR, W4 #345 PR, and final W1 manager apply head.",
-      "updatedAt": "2026-12-05T16:37:05Z",
-      "lastConfirmedAt": "2026-12-05T16:37:05Z",
-      "branch": "Review #458/#345",
-      "lastDelivery": "Cleared #474 checkpoint, #471/#475; accidental diff --check on #475 documented, no output.",
+      "task": "Review W4 #477 assertion update and W1 final F25 approval/apply head.",
+      "updatedAt": "2026-12-05T16:42:43Z",
+      "lastConfirmedAt": "2026-12-05T16:42:43Z",
+      "branch": "Review #477 / #474",
+      "lastDelivery": "Cleared #476 and W1 #474 foundation; final F25 flow review pending.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -4342,6 +4342,14 @@
       "worker": "W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/345",
       "updatedAt": "2026-12-05T16:37:05Z"
+    },
+    {
+      "id": "B010-F28-LOT-RECEIPT-UI",
+      "status": "code_ready",
+      "name": "Keep successful explicit negative-adjustment lots in receipt; no reset rule change; widget source cases NOT RUN",
+      "worker": "W2/W6/M",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/476",
+      "updatedAt": "2026-12-05T16:42:43Z"
     }
   ],
   "blockers": [
@@ -6257,6 +6265,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged W5 F47 optional year/VIN facts #475 into B010@b7ff931; #472 closed. F25 UI #471 is merged; W1 backend #474 is only foundation, manager decision/apply remain active. W3 F25 source and W4 #345 scope fix await PR/review. W2 F28/W5 F47 audits continue. Three accidental git diff --check invocations across session history documented, all no output; no tests."
+    },
+    {
+      "at": "2026-12-05T16:42:43Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged F28 explicit adjustment lot receipt UI #476 at B010@5f0f954 after W6 review. W4 #477 needs one added missing-key assertion; W1 continues F25 final queue/decision/apply; W3 #478 source tests draft. 66/66, 19.6%, 11 code-ready, 0 accepted; tests locked/NOT RUN."
     }
   ],
   "progressV2": {
