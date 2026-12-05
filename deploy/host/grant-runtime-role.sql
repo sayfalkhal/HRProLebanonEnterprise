@@ -219,6 +219,22 @@ REVOKE DELETE ON hr.training_provider, hr.training_instructor, hr.training_cours
   hr.training_session, hr.training_registration, hr.training_result,
   hr.training_session_instructor FROM hrpro_api;
 REVOKE UPDATE, DELETE ON hr.training_event, hr.training_session_instructor FROM hrpro_api;
+-- F43 travel authorization estimates and approval routing (migration 118).
+GRANT SELECT, INSERT, UPDATE ON hr.travel_approval_policy, hr.travel_request
+  TO hrpro_api;
+GRANT SELECT, INSERT ON hr.travel_policy_event, hr.travel_request_revision,
+  hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event
+  TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.travel_policy_event_id_seq,
+  hr.travel_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.travel_scope_access(uuid,uuid,text),
+  hr.travel_manage_branches(uuid), hr.travel_eligible_reviewers(uuid,uuid),
+  hr.travel_user_has_permission(uuid,uuid,uuid,text) TO hrpro_api;
+REVOKE DELETE ON hr.travel_approval_policy, hr.travel_request,
+  hr.travel_policy_event, hr.travel_request_revision, hr.travel_approval_step,
+  hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.travel_policy_event, hr.travel_request_revision,
+  hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
 -- F38 benefits: catalog writes are company-scoped; enrollment state is
 -- versioned, while revisions, dependent payloads, links, and history append.
 GRANT SELECT, INSERT ON hr.benefit_provider,
