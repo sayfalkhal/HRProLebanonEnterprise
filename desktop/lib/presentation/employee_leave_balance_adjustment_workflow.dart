@@ -528,15 +528,26 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
       reason: pending.reason,
       allocations: pending.allocations,
     );
-    if (response['entry'] is! Map ||
+    final rawEntry = response['entry'];
+    if (rawEntry is! Map ||
         response['ledger_version'] is! int ||
         response['balance'] is! String) {
       throw const FormatException('Invalid adjustment response');
+    }
+    final entry = Map<String, dynamic>.from(rawEntry);
+    if (entry['id'] is! String ||
+        entry['event_type'] != 'adjustment' ||
+        entry['effective_on'] is! String ||
+        entry['amount'] is! String ||
+        entry['unit'] != pending.unit ||
+        entry['ledger_version'] is! int) {
+      throw const FormatException('Invalid adjustment entry');
     }
     if (!mounted || ref.read(sessionProvider) != token) return;
     _pending = null;
     setState(() {
       _result = Map<String, dynamic>.from(response);
+      _result!['entry'] = entry;
       _candidates = null;
       _candidateLedgerVersion = null;
       _expiryNone = false;
@@ -769,7 +780,10 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             if (_result case final result?) ...[
               const Divider(height: 24),
               Text(_adjustmentText(_locale, 'تم تسجيل التعديل', 'Adjustment recorded', 'Ajustement enregistré'), style: Theme.of(context).textTheme.titleSmall),
-              Text('${result['entry']['amount']} ${result['entry']['unit']} · ${result['entry']['effective_on']}', textDirection: TextDirection.ltr),
+              Text('${_adjustmentText(_locale, 'معرف الحركة', 'Entry ID', 'ID de l’écriture')}: ${result['entry']['id']}', textDirection: TextDirection.ltr),
+              Text('${_adjustmentText(_locale, 'النوع', 'Event', 'Événement')}: ${_adjustmentText(_locale, 'تعديل', 'Adjustment', 'Ajustement')} · ${result['entry']['effective_on']}'),
+              Text('${result['entry']['amount']} ${result['entry']['unit']}', textDirection: TextDirection.ltr),
+              Text('${_adjustmentText(_locale, 'نسخة الحركة', 'Entry ledger version', 'Version de l’écriture')}: ${result['entry']['ledger_version']}'),
               Text('${_adjustmentText(_locale, 'الرصيد بعد التعديل', 'Balance after adjustment', 'Solde après ajustement')}: ${result['balance']}', textDirection: TextDirection.ltr),
               Text('${_adjustmentText(_locale, 'نسخة دفتر الحركات', 'Ledger version', 'Version du registre')}: ${result['ledger_version']}'),
             ],
