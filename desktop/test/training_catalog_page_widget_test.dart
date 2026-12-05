@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,6 +76,22 @@ Future<void> _mount(WidgetTester tester, MockClient client, {Locale locale = con
   await tester.pumpAndSettle();
 }
 
+Future<void> _submitProvider(
+  WidgetTester tester, {
+  required String name,
+}) async {
+  await tester.tap(find.byKey(const ValueKey('training-add-provider')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const ValueKey('training-provider-name-ar')), 'مزود $name');
+  await tester.enterText(find.byKey(const ValueKey('training-provider-name-en')), 'Provider $name');
+  await tester.enterText(find.byKey(const ValueKey('training-provider-name-fr')), 'Prestataire $name');
+  await tester.tap(find.byKey(const ValueKey('training-provider-status')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Active').last);
+  await tester.tap(find.byKey(const ValueKey('training-provider-save')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('manage-only training capability shows catalog and provider edit controls', (tester) async {
     final requests = <http.Request>[];
@@ -140,6 +157,35 @@ void main() {
     expect(find.text('Archivé'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-add-provider')), findsNothing);
     expect(find.byKey(const ValueKey('training-provider-edit-provider-id')), findsNothing);
+  });
+
+  testWidgets('provider form labels are localized in Arabic, English, and French', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final locale in const [Locale('ar'), Locale('en'), Locale('fr')]) {
+      await tester.pumpWidget(_app(client, locale: locale));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-add-provider')));
+      await tester.pumpAndSettle();
+      final labels = switch (locale.languageCode) {
+        'ar' => ['الاسم بالعربية', 'الاسم بالإنجليزية', 'الاسم بالفرنسية'],
+        'fr' => ['Nom en arabe', 'Nom en anglais', 'Nom en français'],
+        _ => ['Arabic name', 'English name', 'French name'],
+      };
+      for (final label in labels) {
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.tap(find.text(locale.languageCode == 'ar' ? 'إلغاء' : locale.languageCode == 'fr' ? 'Annuler' : 'Cancel'));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('provider create sends exact localized fields and operation header', (tester) async {
@@ -229,6 +275,38 @@ void main() {
       'name_fr': 'Prestataire',
       'status': 'archived',
     });
+  });
+
+  testWidgets('unchanged retry reuses its operation ID and changed payload rotates it', (tester) async {
+    final operationIds = <String?>[];
+    var posts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _providersPath) {
+        posts++;
+        operationIds.add(request.headers['x-operation-id']);
+        if (posts == 1) throw const SocketException('synthetic response lost');
+        return _json({'provider': {'id': 'provider-created'}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await _submitProvider(tester, name: 'Retry');
+    expect(find.text('The training catalog could not be loaded or saved.'), findsOneWidget);
+    await _submitProvider(tester, name: 'Retry');
+    await _submitProvider(tester, name: 'Changed');
+
+    expect(posts, 3);
+    expect(operationIds, hasLength(3));
+    expect(operationIds.first, isNotEmpty);
+    expect(operationIds[1], operationIds.first);
+    expect(operationIds[2], isNot(operationIds[1]));
   });
 
   testWidgets('course form has no status default and sends nullable fields explicitly', (tester) async {
