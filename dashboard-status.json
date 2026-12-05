@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:40:01Z",
+  "updatedAt": "2026-12-05T06:44:10Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,33 +68,33 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 request UI #385; #387 company-scope session UI ready with explicit scope and exact capabilities; W3 source coverage in #388.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "task": "F43 employee-profile request UI #385 delivered; adding separate actor-bound F43 reviewer queue UI per #224/7433590617. #387 company scope is incorporated into #388.",
+      "updatedAt": "2026-12-05T06:44:10Z",
+      "lastConfirmedAt": "2026-12-05T06:44:10Z",
       "branch": "PR #385@d0b6655; PR #387@5633bd8",
-      "lastDelivery": "W2 confirms company-vs-branch scope controls implemented locally; PR checkpoint pending."
+      "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Update #388 source suite with #387 company/branch session controls, #386 capability and #384 panel; all NOT RUN.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "task": "#388@7e284a1 clean draft consolidates F46 UI + NOT RUN source coverage; W6 integration review pending; continue F43 source cases after #389 queue API.",
+      "updatedAt": "2026-12-05T06:44:10Z",
+      "lastConfirmedAt": "2026-12-05T06:44:10Z",
       "branch": "task/B010-W3-F46-training-tests@7e284a1",
-      "lastDelivery": "Pushed #388@7e284a1 with session company-vs-branch cases, assignment/localization, replay/conflict and updated matrix; all NOT RUN."
+      "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F43 backend PR #389@d035f27 on batch/B010; migration118 + scoped request/policy/reviewer routes; #380 identity guarantee remains blocked.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "task": "#389@d035f27 migration118 and F43 API; adding actor-bound review queue per #224/7433590617. #380 subject identity exception remains.",
+      "updatedAt": "2026-12-05T06:44:10Z",
+      "lastConfirmedAt": "2026-12-05T06:44:10Z",
       "branch": "task/B010-W4-F43-travel-request-api@d035f27",
-      "lastDelivery": "Opened #389 after rebasing migration118+travel API to current batch base; no tests/checks."
+      "lastDelivery": "Accepted scoped review-queue contract: exact branch/company scope, current pending step assigned to authenticated actor, sensitive employee fields limited."
     },
     {
       "id": "W5",
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #389 F43 API, #388 F46 UI+source aggregate, #383/#385 F43 UI and #387/#386 company-scope session fixes.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "task": "Review clean #388@7e284a1 F46 aggregate and #389 F43 API/queue; review #383/#385 UI and #386 capability.",
+      "updatedAt": "2026-12-05T06:44:10Z",
+      "lastConfirmedAt": "2026-12-05T06:44:10Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Reviewed F43 UI route/scopes clean; #384 localized status confirmed; active review on refreshed F46 PR #388 and #389."
     }
@@ -3906,10 +3906,10 @@
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
       "status": "in_progress",
       "worker": "W3/W6",
-      "name": "#388@7e284a1 replaces closed #382 on current batch/B010; includes #387 explicit company scope and NOT RUN coverage for company-vs-branch controls, provider-403, retries/conflicts, assignment version/localization.",
+      "name": "#388@7e284a1 clean draft against batch/B010 includes F46 UI aggregate and NOT RUN source cases (company-vs-branch controls, session instructor assignment/version, provider-403, retry/conflict). W6 review pending.",
       "branch": "task/B010-W3-F46-training-tests@7e284a1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/388",
-      "updatedAt": "2026-12-05T06:40:01Z"
+      "updatedAt": "2026-12-05T06:44:10Z"
     },
     {
       "id": "B010-F46-BACKEND-FOUNDATION",
@@ -3955,6 +3955,15 @@
       "branch": "F44 task branch (W5)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
       "updatedAt": "2026-12-05T06:33:30Z"
+    },
+    {
+      "id": "B010-F43-REVIEW-QUEUE",
+      "status": "in_progress",
+      "worker": "W2/W4/W3/W6",
+      "name": "Actor-bound `GET /travel/review-queue` frozen in #224/#7433590617. Exact branch `travel.review` or explicit company scope; only current pending step assigned to authenticated actor; employee.read_sensitive; minimal decision fields. W4 adding API; W2 reviewer UI; W3 NOT RUN cases.",
+      "branch": "PR #389@d035f27",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
+      "updatedAt": "2026-12-05T06:44:10Z"
     }
   ],
   "blockers": [
@@ -5333,6 +5342,24 @@
       "worker": "W1/W5",
       "status": "active",
       "message": "F44 contract technical freeze and implementation started in parallel; data integrity IDs required, no formula/compensation."
+    },
+    {
+      "at": "2026-12-05T06:44:10Z",
+      "worker": "W4",
+      "status": "active",
+      "message": "Accepted manager-frozen actor-bound F43 review queue contract #224/#7433590617; adding current-step-only scoped endpoint to #389."
+    },
+    {
+      "at": "2026-12-05T06:44:10Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "Starting separate F43 reviewer queue UI with explicit branch/company scope and current actor assignments only."
+    },
+    {
+      "at": "2026-12-05T06:44:10Z",
+      "worker": "W3",
+      "status": "active",
+      "message": "#388@7e284a1 now clean on batch/B010, includes updated F46 UI+NOT RUN coverage; W6 reviewing."
     }
   ],
   "progressV2": {
