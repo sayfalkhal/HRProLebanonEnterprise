@@ -479,6 +479,23 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
     return _shiftApprovalText(context, 'تفاصيل غير معروفة', 'Unknown proposal details', 'Détails inconnus');
   }
 
+  String _policySnapshotSummary(ShiftReviewRequest request) {
+    if (request.policyVersions.isEmpty) {
+      return _shiftApprovalText(
+        context,
+        'لم تُرجع نسخة سياسة.',
+        'No policy version was returned.',
+        'Aucune version de politique n’a été renvoyée.',
+      );
+    }
+    return request.policyVersions.map((snapshot) {
+      final scope = snapshot.branchId == null
+          ? _shiftApprovalText(context, 'نطاق الشركة', 'Company scope', 'Périmètre société')
+          : '${_shiftApprovalText(context, 'نطاق الفرع', 'Branch scope', 'Périmètre succursale')} ${snapshot.branchId}';
+      return '$scope · v${snapshot.version}';
+    }).join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
@@ -523,7 +540,11 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
                   Text('${_shiftApprovalText(context, 'التاريخ', 'Date', 'Date')}: ${request.effectiveOn} · ${_shiftApprovalText(context, 'الموظف', 'Employee', 'Employé')} ${request.requesterEmployeeNo}'),
                   if (request.peerEmployeeNo != null)
                     Text('${_shiftApprovalText(context, 'الزميل', 'Peer', 'Collègue')} ${request.peerEmployeeNo}'),
-                  Text('${_shiftApprovalText(context, 'الخطوة', 'Step', 'Étape')} ${request.approvalStep} / ${request.approvalSteps} · ${request.branchIds.length} ${_shiftApprovalText(context, 'نطاق فرع', 'branch scope(s)', 'périmètre(s) de succursale')} · ${request.policyVersions.length} ${_shiftApprovalText(context, 'إصدار سياسة', 'policy version(s)', 'version(s) de politique')}'),
+                  Text('${_shiftApprovalText(context, 'الخطوة', 'Step', 'Étape')} ${request.approvalStep} / ${request.approvalSteps}'),
+                  Text(
+                    '${_shiftApprovalText(context, 'نسخ السياسات', 'Policy snapshots', 'Instantanés des politiques')}: ${_policySnapshotSummary(request)}',
+                    textDirection: TextDirection.ltr,
+                  ),
                   if (request.change != null || request.kind == 'self_change') ...[
                     const SizedBox(height: 6),
                     Text(_changeSummary(request)),

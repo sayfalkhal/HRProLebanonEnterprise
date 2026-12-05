@@ -29,13 +29,13 @@ http.Response _json(Object value, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Widget _app(HostClient host) => ProviderScope(
+Widget _app(HostClient host, {Locale locale = const Locale('en')}) => ProviderScope(
   overrides: [
     sessionProvider.overrideWith(_ShiftApprovalSession.new),
     hostProvider.overrideWithValue(host),
   ],
   child: MaterialApp(
-    locale: const Locale('en'),
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: const ShiftApprovalPage(company: _company),
@@ -157,6 +157,78 @@ void main() {
       'decision': 'rejected',
       'reason': 'Insufficient coverage',
     });
+  });
+
+  testWidgets('review queue shows exact company and branch policy snapshots in AR/EN/FR', (tester) async {
+    for (final (locale, queueTab, companyScope, branchScope, policyLabel) in [
+      (const Locale('ar'), 'طلبات المراجعة', 'نطاق الشركة', 'نطاق الفرع', 'نسخ السياسات'),
+      (const Locale('en'), 'Review queue', 'Company scope', 'Branch scope', 'Policy snapshots'),
+      (const Locale('fr'), 'File de révision', 'Périmètre société', 'Périmètre succursale', 'Instantanés des politiques'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/branches')) {
+          return _json({'branches': [], 'can_manage': true});
+        }
+        if (request.url.path.endsWith('/eligible-reviewers')) {
+          return _json({'reviewers': []});
+        }
+        if (request.url.path.endsWith('/shift-approval-policies')) {
+          return _json({'policies': []});
+        }
+        if (request.url.path.endsWith('/review-queue')) {
+          return _json({'requests': [
+            {
+              'id': _requestId,
+              'kind': 'swap',
+              'effective_on': '2026-12-15',
+              'status': 'review',
+              'version': 3,
+              'requester_employee_no': 'E-10',
+              'peer_employee_no': 'E-11',
+              'branch_ids': ['branch-a', 'branch-b'],
+              'approval_step': 1,
+              'approval_steps': 2,
+              'policy_versions': [
+                {'branch_id': 'branch-a', 'version': 5},
+                {'branch_id': 'branch-b', 'version': 3},
+              ],
+              'change': null,
+            },
+            {
+              'id': 'company-shift-request',
+              'kind': 'self_change',
+              'effective_on': '2026-12-16',
+              'status': 'review',
+              'version': 2,
+              'requester_employee_no': 'E-12',
+              'peer_employee_no': null,
+              'branch_ids': [],
+              'approval_step': 1,
+              'approval_steps': 1,
+              'policy_versions': [
+                {'branch_id': null, 'version': 2},
+              ],
+              'change': {'override_kind': 'rest', 'reason': 'Synthetic reason'},
+            },
+          ]});
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+      final host = HostClient(Uri.parse('https://api.example'), client, allowLoopbackHttp: false);
+      addTearDown(client.close);
+      await tester.pumpWidget(_app(host, locale: locale));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(queueTab));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(policyLabel), findsNWidgets(2));
+      expect(find.textContaining('$companyScope · v2'), findsOneWidget);
+      expect(find.textContaining('$branchScope branch-a · v5'), findsOneWidget);
+      expect(find.textContaining('$branchScope branch-b · v3'), findsOneWidget);
+      expect(find.textContaining('branch_ids'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('does not fall back from exact branch to company policy', (tester) async {
