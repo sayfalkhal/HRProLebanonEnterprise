@@ -47,7 +47,6 @@ String _fleetServiceType(BuildContext context, String value) => switch (value) {
   'maintenance' => _fleetText(context, 'صيانة', 'Maintenance', 'Entretien'),
   'repair' => _fleetText(context, 'إصلاح', 'Repair', 'Réparation'),
   'inspection' => _fleetText(context, 'فحص', 'Inspection', 'Inspection'),
-  'fuel' => _fleetText(context, 'وقود', 'Fuel', 'Carburant'),
   _ => _fleetText(context, 'نوع خدمة آخر', 'Other service type', 'Autre type de service'),
 };
 
