@@ -16,6 +16,10 @@ String _expenseWorkflowText(BuildContext context, String ar, String en, String f
 String _expenseScopeQuery(String? branchId) =>
     branchId == null ? 'Company' : 'Branch $branchId';
 
+bool _isExpenseUuid(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(value.trim());
+
 class ExpenseClaimConfigurationPage extends ConsumerStatefulWidget {
   const ExpenseClaimConfigurationPage({required this.company, super.key});
   final Company company;
@@ -40,12 +44,23 @@ class _ExpenseClaimConfigurationPageState
   bool _busy = false;
   bool _canConfigure = false;
   String? _error;
+  int _loadGeneration = 0;
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _currencies = [];
   Map<String, dynamic>? _policy;
   final Map<String, String> _pending = {};
 
   String? get _branchId => _companyScope ? null : _branch.text.trim();
+
+  void _clearScopeData() {
+    _loadGeneration++;
+    _loading = false;
+    _categories = [];
+    _currencies = [];
+    _policy = null;
+    _canConfigure = false;
+    _error = null;
+  }
 
   @override
   void initState() {
@@ -76,19 +91,17 @@ class _ExpenseClaimConfigurationPageState
       : const [];
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final branchId = _branchId;
-    if (!_companyScope && branchId!.isEmpty) {
+    if (!_companyScope && !_isExpenseUuid(branchId!)) {
       setState(() {
         _error = _expenseWorkflowText(
           context,
-          'أدخل معرّف الفرع لاختيار نطاقه المحدد.',
-          'Enter a branch UUID to select its exact scope.',
-          'Saisissez l’UUID de la succursale pour choisir sa portée exacte.',
+          'أدخل UUID صالحاً لاختيار نطاق الفرع المحدد.',
+          'Enter a valid UUID to select the exact branch scope.',
+          'Saisissez un UUID valide pour choisir la portée exacte de la succursale.',
         );
-        _categories = [];
-        _currencies = [];
-        _policy = null;
-        _canConfigure = false;
+        _clearScopeData();
       });
       return;
     }
@@ -108,7 +121,7 @@ class _ExpenseClaimConfigurationPageState
         host.expenseClaimCurrencies(token, widget.company.id, branchId: branchId),
         host.expenseClaimReviewPolicy(token, widget.company.id, branchId: branchId),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       final categories = responses[0];
       final currencies = responses[1];
       final policy = responses[2];
@@ -121,9 +134,9 @@ class _ExpenseClaimConfigurationPageState
         _canConfigure = capabilities is Map && capabilities['can_configure'] == true;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _failure(error));
+      if (mounted && generation == _loadGeneration) setState(() => _error = _failure(error));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) setState(() => _loading = false);
     }
   }
 
@@ -306,9 +319,9 @@ class _ExpenseClaimConfigurationPageState
         title: Text(_expenseWorkflowText(context, 'نطاق الشركة', 'Company scope', 'Portée de l’entreprise')),
         subtitle: Text(_expenseWorkflowText(context, 'إيقافه يختار فرعاً واحداً فقط؛ لا يوجد توريث بين النطاقات.', 'Off selects one exact branch. Configuration never inherits between scopes.', 'Désactivez pour choisir une seule succursale. Aucune portée n’hérite d’une autre.')),
         value: _companyScope,
-        onChanged: _busy ? null : (value) => setState(() { _companyScope = value; _error = null; }),
+        onChanged: _busy ? null : (value) => setState(() { _companyScope = value; _clearScopeData(); }),
       ),
-      if (!_companyScope) TextField(key: const ValueKey('expense-config-branch-id'), controller: _branch, decoration: InputDecoration(labelText: _expenseWorkflowText(context, 'معرّف الفرع', 'Branch UUID', 'UUID de succursale'))),
+      if (!_companyScope) TextField(key: const ValueKey('expense-config-branch-id'), controller: _branch, onChanged: (_) => setState(_clearScopeData), decoration: InputDecoration(labelText: _expenseWorkflowText(context, 'معرّف الفرع', 'Branch UUID', 'UUID de succursale'))),
       Row(children: [Expanded(child: Text(_expenseScopeQuery(_branchId))), FilledButton.icon(key: const ValueKey('expense-config-load'), onPressed: _loading || _busy ? null : _load, icon: const Icon(Icons.refresh), label: Text(_expenseWorkflowText(context, 'تحميل النطاق', 'Load scope', 'Charger la portée')))]),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(_expenseWorkflowText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')))]),
@@ -351,8 +364,17 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
   List<Map<String, dynamic>> _claims = [];
   final Set<String> _busy = {};
   final Map<String, String> _pending = {};
+  int _loadGeneration = 0;
 
   String? get _branchId => _companyScope ? null : _branch.text.trim();
+
+  void _clearQueue() {
+    _loadGeneration++;
+    _claims = [];
+    _canReview = false;
+    _error = null;
+    _loading = false;
+  }
 
   @override
   void dispose() { _branch.dispose(); super.dispose(); }
@@ -364,20 +386,26 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
   }
 
   Future<void> _load() async {
-    if (!_companyScope && (_branchId?.isEmpty ?? true)) {
-      setState(() { _error = _expenseWorkflowText(context, 'أدخل معرّف الفرع لطلب قائمته المحددة.', 'Enter a branch UUID to load its exact queue.', 'Saisissez l’UUID de la succursale pour charger sa file exacte.'); _claims = []; _canReview = false; });
+    if (!_companyScope && !_isExpenseUuid(_branchId ?? '')) {
+      setState(() { _clearQueue(); _error = _expenseWorkflowText(context, 'أدخل UUID صالحاً لطلب قائمة الفرع المحددة.', 'Enter a valid UUID to load that exact branch queue.', 'Saisissez un UUID valide pour charger la file exacte de la succursale.'); });
       return;
     }
+    final generation = ++_loadGeneration;
     setState(() { _loading = true; _error = null; _claims = []; _canReview = false; });
     try {
       final response = await ref.read(hostProvider).expenseClaimReviewQueue(await _token(), widget.company.id, branchId: _branchId);
       final rows = response['claims'];
       final caps = response['capabilities'];
       if (rows is! List || caps is! Map) throw const FormatException('Invalid expense review queue');
-      if (mounted) setState(() { _claims = [for (final row in rows) if (row is Map) Map<String, dynamic>.from(row)]; _canReview = caps['can_review'] == true; });
+      if (mounted && generation == _loadGeneration) setState(() {
+        _canReview = caps['can_review'] == true;
+        _claims = _canReview
+            ? [for (final row in rows) if (row is Map) Map<String, dynamic>.from(row)]
+            : [];
+      });
     } catch (error) {
-      if (mounted) setState(() { _error = error is HostError && error.reason == ApiFailure.forbidden ? _expenseWorkflowText(context, 'لا تملك صلاحية مراجعة المطالبات في هذا النطاق.', 'You cannot review claims in this scope.', 'Vous ne pouvez pas examiner les demandes dans cette portée.') : _expenseWorkflowText(context, 'تعذّر تحميل قائمة المراجعة.', 'Could not load the review queue.', 'Impossible de charger la file de révision.'); _claims = []; _canReview = false; });
-    } finally { if (mounted) setState(() => _loading = false); }
+      if (mounted && generation == _loadGeneration) setState(() { _error = error is HostError && error.reason == ApiFailure.forbidden ? _expenseWorkflowText(context, 'لا تملك صلاحية مراجعة المطالبات في هذا النطاق.', 'You cannot review claims in this scope.', 'Vous ne pouvez pas examiner les demandes dans cette portée.') : _expenseWorkflowText(context, 'تعذّر تحميل قائمة المراجعة.', 'Could not load the review queue.', 'Impossible de charger la file de révision.'); _claims = []; _canReview = false; });
+    } finally { if (mounted && generation == _loadGeneration) setState(() => _loading = false); }
   }
 
   Future<void> _decide(Map<String, dynamic> row, String decision) async {
@@ -413,8 +441,8 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_expenseWorkflowText(context, 'قائمة مراجعة المصاريف', 'Expense review queue', 'File de révision des frais')), actions: [IconButton(tooltip: _expenseWorkflowText(context, 'تحديث', 'Refresh', 'Actualiser'), onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh))]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      SwitchListTile(key: const ValueKey('expense-queue-company-scope'), title: Text(_expenseWorkflowText(context, 'نطاق الشركة', 'Company scope', 'Portée de l’entreprise')), subtitle: Text(_expenseWorkflowText(context, 'نطاق الشركة لا يجمع مطالبات الفروع.', 'Company scope does not aggregate branch claims.', 'La portée de l’entreprise ne regroupe pas les demandes des succursales.')), value: _companyScope, onChanged: (value) => setState(() { _companyScope = value; _claims = []; _canReview = false; _error = null; })),
-      if (!_companyScope) TextField(key: const ValueKey('expense-queue-branch-id'), controller: _branch, decoration: InputDecoration(labelText: _expenseWorkflowText(context, 'معرّف الفرع', 'Branch UUID', 'UUID de succursale'))),
+      SwitchListTile(key: const ValueKey('expense-queue-company-scope'), title: Text(_expenseWorkflowText(context, 'نطاق الشركة', 'Company scope', 'Portée de l’entreprise')), subtitle: Text(_expenseWorkflowText(context, 'نطاق الشركة لا يجمع مطالبات الفروع.', 'Company scope does not aggregate branch claims.', 'La portée de l’entreprise ne regroupe pas les demandes des succursales.')), value: _companyScope, onChanged: (value) => setState(() { _companyScope = value; _clearQueue(); })),
+      if (!_companyScope) TextField(key: const ValueKey('expense-queue-branch-id'), controller: _branch, onChanged: (_) => setState(_clearQueue), decoration: InputDecoration(labelText: _expenseWorkflowText(context, 'معرّف الفرع', 'Branch UUID', 'UUID de succursale'))),
       FilledButton(key: const ValueKey('expense-review-queue-load'), onPressed: _loading ? null : _load, child: Text(_expenseWorkflowText(context, 'تحميل القائمة المحددة', 'Load exact queue', 'Charger la file exacte'))),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(_expenseWorkflowText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')))]),
@@ -428,7 +456,7 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
     final canAct = _canReview && id is String && !_busy.contains(id);
     return Card(key: ValueKey('expense-review-row-$id'), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('${row['incurred_on'] ?? ''} · ${row['amount'] ?? ''} ${row['currency'] ?? ''}', textDirection: TextDirection.ltr),
-      Text('${_expenseWorkflowText(context, 'الخطوة', 'Step', 'Étape')} ${row['step_number'] ?? ''}/${row['step_count'] ?? ''} · ${_expenseWorkflowText(context, 'الدورة', 'Cycle', 'Cycle')} ${row['cycle'] ?? ''}'),
+      Text('${_expenseWorkflowText(context, 'الخطوة الحالية', 'Current step', 'Étape actuelle')} ${row['current_step'] ?? ''}/${row['step_count'] ?? ''} · ${_expenseWorkflowText(context, 'الدورة', 'Cycle', 'Cycle')} ${row['cycle'] ?? ''}'),
       if (row['purpose'] is String) Text(row['purpose'] as String),
       Row(children: [Expanded(child: OutlinedButton(key: ValueKey('expense-review-reject-$id'), onPressed: canAct ? () => _decide(row, 'reject') : null, child: Text(_expenseWorkflowText(context, 'رفض', 'Reject', 'Rejeter')))), const SizedBox(width: 8), Expanded(child: FilledButton(key: ValueKey('expense-review-approve-$id'), onPressed: canAct ? () => _decide(row, 'approve') : null, child: Text(_expenseWorkflowText(context, 'موافقة', 'Approve', 'Approuver'))))]),
     ])));
