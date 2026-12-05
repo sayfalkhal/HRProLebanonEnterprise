@@ -17,8 +17,8 @@ function Write-HostRestoreTempFile {
     [Parameter(Mandatory)][System.Collections.Generic.List[string]]$AttemptFiles
   )
   $created = [IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-  $created.Dispose()
   [void]$AttemptFiles.Add($Path)
+  $created.Dispose()
   Set-Acl -LiteralPath $Path -AclObject $Acl -ErrorAction Stop
   $stream = [IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
   try {
