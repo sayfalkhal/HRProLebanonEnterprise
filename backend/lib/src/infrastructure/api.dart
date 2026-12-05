@@ -21,6 +21,7 @@ import '../data/employee_assets.dart';
 import '../data/fleet.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_performance_cycles.dart';
+import '../data/employee_identity_bindings.dart';
 import '../data/employee_service_history.dart';
 import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
@@ -63,6 +64,7 @@ import 'employee_asset_request.dart';
 import 'fleet_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_performance_cycles_request.dart';
+import 'employee_identity_binding_request.dart';
 import 'employee_service_history_request.dart';
 import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
@@ -183,6 +185,9 @@ class Api {
         store,
         EmployeePerformanceCycles(store.pool, fieldCipher),
       );
+  late final _employeeIdentityBindingRequest = EmployeeIdentityBindingRequest(
+    store, EmployeeIdentityBindings(store.pool), passwords,
+  );
   late final _employeeServiceHistoryRequest = EmployeeServiceHistoryRequest(
     store,
     EmployeeServiceHistory(store.pool, fieldCipher),
@@ -287,6 +292,7 @@ class Api {
               !await _employmentTypeRequest.handle(request) &&
               !await _branchRoleRequest.handle(request) &&
               !await _companyRoleRequest.handle(request) &&
+              !await _employeeIdentityBindingRequest.handle(request) &&
               !await _employeeDocumentRequest.handle(request) &&
               !await _payrollRequest.handle(request) &&
               !await _expenseClaimRequest.handle(request) &&
