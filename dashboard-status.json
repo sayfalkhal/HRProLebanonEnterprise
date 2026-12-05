@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:40:52Z",
+  "updatedAt": "2026-12-05T17:42:05Z",
   "currentPhase": 4,
-  "currentSubphase": "W1 published F46 backend PR #494@8e37bb8 on current B010@2c1e539; W4/W6 review and W3 exact source coverage are active. W2 PR #493@9f1f160 passed W6 source review and awaits #494 backend dependency. W5 opened F44 history note PR #495@c278ba5, rendering authorized nonempty note only with AR/EN/FR labels; W6 review pending. W5 is now auditing the separate F44 goal detail screen for disjoint safe presentation work.",
+  "currentSubphase": "W1 published F46 backend PR #494@8e37bb8 on current B010@2c1e539; W4/W6 review and W3 exact source coverage are active. W2 PR #493@9f1f160 passed W6 source review and awaits #494 backend dependency. W5 opened F44 history note PR #495@c278ba5, rendering authorized nonempty note only with AR/EN/FR labels; W6 review pending. W5 is now auditing the separate F44 goal detail screen for disjoint safe presentation work. W2 completed #493 UI with W6 source clearance; it remains integration-held on #494. To keep the lane active, W2 now audits merged F49 identity-binding UI/client under #451 independently of the F46 files.",
   "currentBatch": "B010@2c1e539 (#492 F45 localization merged; #484 F25 coverage merged; F46 #490/#491 active)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@2c1e539 contains merged F49/F25 backends and source coverage, six-worker docs, F47 #489 and F45 #492; all tests NOT RUN. F46 backend #494@8e37bb8 adds explicit legacy enum course type, type-once API, server can_set_type and DB session snapshot; W4/W6 review and W3 coverage pending. F46 UI #493@9f1f160 is W6-cleared but held for backend dependency. W5 F44 history note PR #495@c278ba5 is under W6 review; no permission/scope change. #457 timezone and attended-duration decision remains pending; linking/report fail-closed. #342 scoped blocker remains. main@ec2c2dd unchanged; model per #121.",
-  "next": "W4/W6 review #494; W3 bind #490 coverage to exact code; after backend merge integrate #493. W6 review #495. W5 audit separate F44 goal detail. Follow #457. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@2c1e539 contains merged F49/F25 backends and source coverage, six-worker docs, F47 #489 and F45 #492; all tests NOT RUN. F46 backend #494@8e37bb8 adds explicit legacy enum course type, type-once API, server can_set_type and DB session snapshot; W4/W6 review and W3 coverage pending. F46 UI #493@9f1f160 is W6-cleared but held for backend dependency. W5 F44 history note PR #495@c278ba5 is under W6 review; no permission/scope change. #457 timezone and attended-duration decision remains pending; linking/report fail-closed. #342 scoped blocker remains. main@ec2c2dd unchanged; model per #121. W2 has a separate F49 identity-binding UI/client audit (#451) while #493 waits for backend #494; no overlap with W5 F44 or W1/W2 F46 changes.",
+  "next": "Review #494/#495; W3 bind tests; merge backend then UI if source-clear; W2 F49 audit and any narrow safe fix; W5 F44 detail audit. No tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Integrate F46 #494/#493 after exact review/coverage, track owner #457 and F44 #495, maintain dashboard.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "B010@2c1e539 / #494/#493/#495",
       "lastDelivery": "W1 backend PR #494 published; W2 UI #493 source-cleared pending API; W5 #495 F44 note PR opened.",
       "backupTask": "Backup: B010 integration and owner decisions."
@@ -59,8 +59,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Respond to independent review on F46 backend #494 and fix exact source findings if any.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "PR #494@8e37bb8 (base 2c1e539)",
       "lastDelivery": "Migration129 + course API/session snapshot code published; W4/W6 reviewing; no tests/checks.",
       "backupTask": "Backup: downstream F49 self-service routes."
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Hold/adjust F46 UI #493 against W1 #494 exact contract; merge after backend integration.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
-      "branch": "PR #493@9f1f160 (base 2c1e539)",
-      "lastDelivery": "W6 source review clear; exact endpoint/can_set_type/session DTO implemented; tests NOT RUN.",
+      "task": "Primary: integrate #493 after #494. Backup: audit merged F49 identity-binding UI/client against #451 for a narrow safe fix.",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
+      "branch": "PR #493@9f1f160; F49 audit",
+      "lastDelivery": "W6 source-cleared #493; backend dependency pending; separate F49 audit started.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -83,8 +83,8 @@
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
       "task": "Add exact F46 #490 source assertions and matrix against W1 #494@8e37bb8.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "Source matrix #490@ab4adf1 (base 2c1e539)",
       "lastDelivery": "Preparing API/database assertions for immutable source handoff; NOT RUN.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
@@ -95,8 +95,8 @@
       "role": "Backend F47 الأساس",
       "status": "active",
       "task": "Independent backend/DB review of #494 course type/set-once/snapshot safeguards.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "Review #494@8e37bb8",
       "lastDelivery": "Exact #494 source handoff received; review active; no tests.",
       "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
@@ -107,8 +107,8 @@
       "role": "واجهة F47 وربط العميل",
       "status": "active",
       "task": "Maintain W6 review of F44 history note PR #495; audit separate goal detail UI for a disjoint safe gap.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "PR #495@c278ba5; F44 detail audit",
       "lastDelivery": "Found authorized history `note` display gap; #495 adds localized note + source cases, NOT RUN.",
       "backupTask": "Backup: F25 client review after W1 handoff."
@@ -119,8 +119,8 @@
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
       "task": "Review #494 F46 backend and #495 F44 history note; source-only.",
-      "updatedAt": "2026-12-05T17:40:52Z",
-      "lastConfirmedAt": "2026-12-05T17:40:52Z",
+      "updatedAt": "2026-12-05T17:42:05Z",
+      "lastConfirmedAt": "2026-12-05T17:42:05Z",
       "branch": "Reviews #494/#495",
       "lastDelivery": "W6 previously cleared #493; reviewing #494 and privacy-scoped #495 now.",
       "backupTask": "Backup: B010 security review."
@@ -6713,6 +6713,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 opened F46 backend #494@8e37bb8; W4/W6 review and W3 coverage active. #493 UI is W6-cleared but held for backend. W5 opened F44 history note #495 with authorized note display and localized source cases; W6 review, then separate detail audit. No tests/checks."
+    },
+    {
+      "at": "2026-12-05T17:42:05Z",
+      "worker": "W2/M",
+      "status": "active",
+      "message": "W2 completed source-cleared #493; it waits on #494 backend. W2 is now auditing merged F49 #481/#482/#485 against #451 on disjoint files, implementing only a safe narrow fix if evidence supports it."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
