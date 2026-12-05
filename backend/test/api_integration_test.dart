@@ -38844,6 +38844,51 @@ void main() {
             expect(transfer.status, 200, reason: '${transfer.body}');
             expect(transfer.body['employee']['branch_id'], branchB);
             employeeVersion = transfer.body['employee']['version'] as int;
+            final approvedTripAfterTransfer = await call(
+              'GET', linkPath, token: travelManagerToken,
+            );
+            expect(approvedTripAfterTransfer.status, 200,
+                reason: '${approvedTripAfterTransfer.body}');
+            expect(approvedTripAfterTransfer.body['capabilities'], {
+              'can_link': false,
+            });
+            expect((approvedTripAfterTransfer.body['links'] as List).length, 2);
+            final beforeTransferMismatchLink = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.travel_expense_claim_link
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND travel_request_id=CAST(@trip AS uuid)),
+                (SELECT count(*)::int FROM hr.travel_expense_claim_link_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND travel_request_id=CAST(@trip AS uuid))
+            '''), parameters: {'company': company, 'trip': tripId});
+            final transferredBranchLink = await linkClaim(
+              actorToken: travelManagerToken, claim: claimA, op: 31,
+              travelMatch: tripVersion,
+            );
+            expect(transferredBranchLink.status, 403);
+            expect(transferredBranchLink.body, {'error': 'forbidden'});
+            expect(transferredBranchLink.body.toString(),
+                isNot(contains(linkAId)));
+            final afterTransferMismatchLink = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.travel_expense_claim_link
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND travel_request_id=CAST(@trip AS uuid)),
+                (SELECT count(*)::int FROM hr.travel_expense_claim_link_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND travel_request_id=CAST(@trip AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'trip': tripId, 'actor': travelManager.id,
+              'operation': operation(31),
+            });
+            expect(afterTransferMismatchLink.single.toList(), [
+              ...beforeTransferMismatchLink.single.toList(), 0,
+            ]);
             final categoryB = await call(
               'POST', '$categoryPath?branch_id=$branchB',
               token: travelManagerToken,
