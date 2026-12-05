@@ -16,6 +16,8 @@ void main() {
   final travel = File('lib/src/data/travel_requests.dart').readAsStringSync();
   final subjectsMigration = File('../db/migrations/135_travel_read_subjects.sql')
       .readAsStringSync();
+  final requestReadMigration = File('../db/migrations/123_travel_request_scope_read.sql')
+      .readAsStringSync();
   final client = File('../desktop/lib/data/travel_request_http_client.dart')
       .readAsStringSync();
 
@@ -53,6 +55,11 @@ void main() {
     client,
     'Future<TravelRequestListResult> requestsForEmployee(',
     'Future<TravelRequestDetail> detail(',
+  );
+  final storedScopePolicy = _between(
+    requestReadMigration,
+    'CREATE POLICY travel_request_read ON hr.travel_request FOR SELECT USING (',
+    '\n);',
   );
 
   group('F43 travel read-path source invariants (NOT RUN)', () {
@@ -98,6 +105,22 @@ void main() {
       expect(subjectsMigration, contains('SELECT DISTINCT e.id,e.employee_no'));
       expect(subjectsMigration, isNot(contains('travel_expense_claim')));
       expect(subjectsMigration, isNot(contains('expense_claim')));
+    });
+
+    test('stored-scope RLS policy pairs travel and sensitive reads on branch', () {
+      expect(storedScopePolicy, contains('CASE WHEN branch_id IS NULL'));
+      expect(storedScopePolicy, contains("hr.can_access(company_id,'employee.read_sensitive')"));
+      expect(storedScopePolicy, contains("hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')"));
+      expect(storedScopePolicy, contains("hr.travel_scope_access(company_id,branch_id,'travel.read')"));
+      expect(storedScopePolicy, contains('employee.read_sensitive'));
+    });
+
+    test('subject helper is hardened and executable only by API roles', () {
+      expect(subjectsMigration, contains('LANGUAGE sql STABLE SECURITY DEFINER'));
+      expect(subjectsMigration, contains('SET search_path=pg_catalog,hr'));
+      expect(subjectsMigration, contains('REVOKE ALL ON FUNCTION hr.travel_read_subjects(uuid) FROM PUBLIC'));
+      expect(subjectsMigration, contains('GRANT EXECUTE ON FUNCTION hr.travel_read_subjects(uuid) TO hrpro_api'));
+      expect(subjectsMigration, contains('GRANT EXECUTE ON FUNCTION hr.travel_read_subjects(uuid) TO hr_dev_api'));
     });
 
     test('stored-scope request list uses travel.read and exact sensitive scope', () {
