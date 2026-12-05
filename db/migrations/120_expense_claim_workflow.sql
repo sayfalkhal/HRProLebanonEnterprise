@@ -155,6 +155,20 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
     AND hr.employee_has_access(p_company,p_employee,'employee.read_sensitive')
 $$;
 
+CREATE OR REPLACE FUNCTION hr.expense_claim_employee_snapshot(
+  p_company uuid,p_employee uuid,p_permission text
+) RETURNS TABLE(branch_id uuid,employee_version integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF p_permission NOT IN ('expense.claim.submit','expense.claim.read','expense.claim.review') THEN
+    RAISE EXCEPTION 'expense claim employee scope denied' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT e.branch_id,e.version FROM hr.employee e
+    WHERE e.company_id=p_company AND e.id=p_employee AND e.archived_at IS NULL
+      AND hr.expense_claim_employee_access(p_company,p_employee,p_permission);
+END
+$$;
+
 CREATE FUNCTION hr.expense_claim_user_has_permission(
   p_user uuid,p_company uuid,p_branch uuid,p_permission text
 ) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
