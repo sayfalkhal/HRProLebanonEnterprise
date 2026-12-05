@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:33:16Z",
+  "updatedAt": "2026-12-05T07:33:41Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
-  "currentBatch": "B010 · F42 backend #397@e810bab; UI #403@7376743; NOT RUN source coverage branch active. F41 #401/#402. F43 read UI #405. F44 #394/#398.",
-  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 now enforces review+sensitive preflight for queue and row access; W6 re-reviewed with no remaining blocker in that update. W2 clean UI #403 now has exact scope/stale-response source cases and discloses one accidental `git diff --check` (no output, exit status not captured); no tests/builds ran. W3 prepares API regression source against #397, NOT RUN. #400 submitter category/currency read question still awaits the owner. F41 #401/#402 are metadata-only registry plus dispatcher. F43 read/estimate UI #405 is open; F44 #394/#398 continues. No functional acceptance.",
-  "next": "Review W3 F42 source PR when pushed; continue W4 workflow implementation and W2 UI integration pending #400. Advance F43 read/cost work and actual-claim contract through #404; finish F41 provenance dispatcher and review; keep #360/#375/#380/#391/#400/#404 owner decisions explicit and tests locked.",
+  "currentBatch": "B010 · F42 #397@e810bab and F42 UI #403@7376743; F47 correction-fork indexes #364@d4d6e52; F41 #401/#402; F43 UI #405.",
+  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. F42 #397 queue sensitive-read correction is verified; W3 source regression PR is in progress, W2 clean UI #403 awaits #400 submitter category/currency read decision. W4 added partial unique indexes to migration116 on open #364 to stop competing service/expense correction chains; W6 review pending. F41 #401/#402 registry/dispatcher and F43 #405 read/estimate UI are open. F44 #394/#398 continues. Testing is NOT RUN.",
+  "next": "Review W4 #364 indexes and W3 #397 source cases; advance F42 integration and resolve #400. Continue F43 actual claim-link contract through #404, F41 unverified source registry, and F44 UI fixes. Keep #360/#375/#380/#391/#400/#404 open decisions explicit; no tests before owner approval.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager delivered F43/F44/F41 dispatch PRs #392/#395/#402 and maintains live dashboard/review coordination.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "manager dispatcher branches",
-      "lastDelivery": "#402 integrates metadata-only F41 handler; #392/#395 integrate F43/F44 handlers. No checks/tests."
+      "task": "F46 backend foundation/API dependency set merged to batch/B010; F43 dispatch/UI and remaining F46 UI/source suite continue.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "batch/B010@459d601",
+      "lastDelivery": "#366@459d601 includes migration117, runtime grants and all five dispatched source pairs; NOT RUN and not functionally accepted."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F43 backend actual-cost/expense-link contract review within #224; F41 metadata registry #401 is checkpointed.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "F41 PR #401; F43 backend analysis",
-      "lastDelivery": "#401 unverified legal-source registry; no legal rules/calculation. #404 now tracks actual claim link lifecycle."
+      "task": "F44 backend design on branch from #459d601; post exact #228 API/schema/state/auth contract to W5 before coding. F46 #386/#384 source delivered.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "task/B010-W1-F44-goals@459d601",
+      "lastDelivery": "Pushed localized assigned-instructor active/archived labels and company-only manage capability source; no checks."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 clean UI PR #403 on #397; category/currency options remain blocked on #400; continue source-only integration.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "task/B010-W2-F42-stage2-ui-clean@7376743",
-      "lastDelivery": "#403 source cases cover scope queue filtering and stale company responses; NOT RUN. Disclosed accidental `git diff --check` (no output; status not captured) in PR comment."
+      "task": "F43 request UI #385 delivered; #368 company scope fix source in progress: explicit Company-wide only with can_manage_company; all-scope view-only.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "task/B010-W2-F46-company-session-scope; #385@d0b6655",
+      "lastDelivery": "W2 confirms company-vs-branch scope controls implemented locally; PR checkpoint pending."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F42 #397 API NOT RUN source suite; exact-scope config and no-sensitive 403 assertions are in progress.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "F42 source regression branch stacked on #397@e810bab",
-      "lastDelivery": "Added source cases for scope/fallback, no defaults, redacted envelopes, idempotency/stale versions, config validation and no-sensitive queue denial; NOT RUN."
+      "task": "#382 NOT RUN source suite: rebase against current manager F46 integration to clear DIRTY base; incorporate W2 scope UI and test company/branch behavior.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "task/B010-W3-F46-training-tests@1b10923",
+      "lastDelivery": "W3 added #386 source assertions; #382 current remote merge state DIRTY and requires integration-base refresh."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F42 #397 workflow API; queue and row gates now require review+sensitive scope, W6 verified update; continue source-level workflow delivery.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "task/B010-W4-F42-workflow-foundation@e810bab",
-      "lastDelivery": "#397 latest queue capability/403 correction verified by W6. No tests/checks."
+      "task": "F42 workflow #397 plus F47 correction-chain integrity fix; partial unique indexes delivered in #364@d4d6e52.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "task/B010-W4-F47-fleet-foundation@d4d6e52; F42 #397@e810bab",
+      "lastDelivery": "#364 migration116 adds scoped partial unique indexes on both correction tables; no tests/checks."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F43 read/estimate UI PR #405; audit current approved travel UI flows and add safe missing UI source slices.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "task/B010-W5-F43-travel-read-ui@d966aa8",
-      "lastDelivery": "#405 localized exact employee-scoped travel read/detail/estimate view; no totals/conversions; NOT RUN."
+      "task": "Build F44 localized goal UI/client from #228 scope on batch/B010@459d601, route-less typed interface until W1 backend contract; no formulas/compensation.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "F44 task branch from batch/B010@459d601; #383@d9d2a00",
+      "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Implement F47 correction-chain uniqueness follow-up against open #364, independent of #360 RLS/ISO decisions.",
-      "updatedAt": "2026-12-05T07:33:16Z",
-      "lastConfirmedAt": "2026-12-05T07:33:16Z",
-      "branch": "F47 focused follow-up branch (in progress)",
-      "lastDelivery": "Verified #397 queue sensitive gate and reviewed #403; #400 remains unresolved. No tests/checks."
+      "task": "Review W4 #364 correction indexes at d4d6e52; verify both record tables and maintain #360 separation.",
+      "updatedAt": "2026-12-05T07:33:41Z",
+      "lastConfirmedAt": "2026-12-05T07:33:41Z",
+      "branch": "read-only PR review",
+      "lastDelivery": "Verified F42 queue gate; now reviewing F47 correction-fork patch. No tests/checks."
     }
   ],
   "items": [
