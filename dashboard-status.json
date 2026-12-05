@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T18:42:02Z",
+  "updatedAt": "2026-12-05T18:45:43Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@30dcbc4: F42=55.5%. W1 identified currency-create DTO version index defect and is preparing one-line fix; W3 source audit ongoing. F43 #519 adds migration131 for #224 amendment branch immutability; W6 exact review pending. F46 #515/#517 reviewed clear; #518 UI open. F42 #516 rune boundary update pending W5.",
-  "currentBatch": "batch/B010@30dcbc4 (#505/#506/#507/#508/#509/#510/#511/#513 merged; #512/#515/#516/#517/#518/#519 open)",
-  "summary": "66/66 preserved; 19.9% evidence lower bound (1314.5/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=55.5% on merged slices (#447/#446/#444/#505/#506/#508/#511/#513). F47 #507/#509/#510 merged; no complete F47 score asserted. F46 #515/#517 reviewed clear pending integration; #518 UI open. F43 additive migration131 #519 implements the approved #224 same-branch amendment guard, W6 review pending. W1 is fixing F42 currency-create DTO version indexing; W3 source audit is underway. #342/#404 and F41 legal/capture specifics remain narrow blockers. Main unchanged; TestGate locked; tests NOT RUN.",
-  "next": "W6 review #519, then #516 updated rune cases; W1 deliver F42 currency DTO fix and coordinate W3 source assertion; W3 continue F42 lifecycle source audit; W2 complete #518 source coverage. F41 remains blocked on exact source/capture contract; no tests/checks.",
+  "currentSubphase": "B010@374c379: #512 merged after W6 exact-head review. F42 remains 55.5%; #516 rune cases W6-clear. #515/#517 and #519 implementation/source are review-clear; pending integration. #520 DTO fix and #522 source PR have W6 clears; pending integration. W3 starts #518 source coverage.",
+  "currentBatch": "batch/B010@374c379 (#505/#506/#507/#508/#509/#510/#511/#512/#513 merged; #515/#516/#517/#518/#519/#520/#521/#522 open)",
+  "summary": "66/66 preserved; 19.9% evidence lower bound (1314.5/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=55.5% on merged measured slices (#447/#446/#444/#505/#506/#508/#511/#513). F42 #512 unknown-enum fallback merged to B010@374c379; #516 rune-boundary implementation reviewed clear. F46 #515/#517 and F43 #519 reviewed clear but pending integration. F42 #520 currency-create version fix and #522 source coverage reviewed clear, pending integration. #342/#404 and F41 exact capture contract remain narrow blockers. Main unchanged; TestGate locked; tests NOT RUN.",
+  "next": "Integrate reviewed independent PRs into B010 with dependencies in order. W1 audit F42 review workflow; W2/W3 complete #518 registration UI/source pair; W4 prepares amendment-rejection dual-role guard after #519; W5 finishes F43 stale-response fix and #516 merge; W6 reviews current source heads. No tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,10 +47,10 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Manage integration and B010 dashboard; coordinate #515/#517 dependency and independent F41/F42/F43 lanes.",
-      "updatedAt": "2026-12-05T18:40:31Z",
-      "lastConfirmedAt": "2026-12-05T18:40:31Z",
-      "branch": "batch/B010@30dcbc4; gh-pages dashboard-status.json",
-      "lastDelivery": "Published F42=55.5% from merged #511/#513; confirmed #515/#517 source review and active #516/#518/F43 work. Main instruction SHA ec2c2dd reread.",
+      "updatedAt": "2026-12-05T18:45:43Z",
+      "lastConfirmedAt": "2026-12-05T18:45:43Z",
+      "branch": "batch/B010@374c379; gh-pages dashboard-status.json",
+      "lastDelivery": "Merged #512 after W6 exact-head clear; F42 remains 55.5%. #515/#517/#519/#520/#521/#522 have review evidence, no tests run.",
       "backupTask": "#342/#504 owner follow-up; preserve fail-closed scope."
     },
     {
@@ -58,12 +58,12 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F42 backend one-line fix: currency create DTO uses returned version column rather than UUID; coordinate separate W3 source assertion.",
+      "task": "F42 submit/review API lifecycle audit following #520/#522; implementation PR #520 and source PR #522 await integration.",
       "updatedAt": "2026-12-05T18:42:02Z",
       "lastConfirmedAt": "2026-12-05T18:42:02Z",
-      "branch": "new task branch from batch/B010@30dcbc4; exact head pending",
-      "lastDelivery": "Audited #216: F41 source register/dispatcher/service history already merged; no new safe slice without exact schema/capture contract. Found F42 createCurrency version DTO index defect; implementation authorized.",
-      "backupTask": "F41 non-calculating foundation only after exact source/capture contract; otherwise F42 backend audit."
+      "branch": "PR #520@c1ab8c9; base B010@30dcbc4",
+      "lastDelivery": "One-line currency-create receipt version fix in #520; W6 clear; #522 source/matrix PR W6-clear, NOT RUN.",
+      "backupTask": "F41 non-calculating slice only if exact capture/schema contract is agreed."
     },
     {
       "id": "W2",
@@ -82,48 +82,48 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Audit and write contract-backed F42 claim submit/review lifecycle sources under #220; queue #518 widget cases after the focused audit.",
-      "updatedAt": "2026-12-05T18:40:31Z",
-      "lastConfirmedAt": "2026-12-05T18:40:31Z",
-      "branch": "PR #517@c29b4cc clear; next F42 source branch/head unreported",
-      "lastDelivery": "Opened #517 covering #515 lifecycle/capacity/locking; W6 clear and NOT RUN.",
-      "backupTask": "Add source/widget cases for #518 after W2 exact-head handoff."
+      "task": "Prepare F46 #518 registration UI widget/source coverage on disjoint W3 branch; then continue F42 source audit.",
+      "updatedAt": "2026-12-05T18:45:43Z",
+      "lastConfirmedAt": "2026-12-05T18:45:43Z",
+      "branch": "PR #521@16ad118 W6-clear; next #518 source branch/head in progress",
+      "lastDelivery": "Opened F42 #521 lifecycle source coverage; W6 exact-head clear. #522 receipt assertion also W6-clear; now takes #518 sources. NOT RUN.",
+      "backupTask": "F42 lifecycle source gaps under #220."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F43 #519 additive migration131 same-branch amendment guard; W6 review pending.",
-      "updatedAt": "2026-12-05T18:42:02Z",
-      "lastConfirmedAt": "2026-12-05T18:42:02Z",
-      "branch": "task/B010-W4-F43-amendment-branch-guard@a8e25c2; PR #519; base B010@30dcbc4",
-      "lastDelivery": "Opened draft #519; only migration131. Guard blocks branch changes except exact rejection rollback to prior revision; no #404 edits, NOT RUN.",
-      "backupTask": "F47 backend audit outside owner-bound export policy."
+      "task": "F43 #519 exact guard reviewed clear; next dual-role amendment-rejection guard on disjoint additive migration after #519 integration.",
+      "updatedAt": "2026-12-05T18:45:43Z",
+      "lastConfirmedAt": "2026-12-05T18:45:43Z",
+      "branch": "PR #519@6f5de745; migration131; current B010@374c379",
+      "lastDelivery": "W6 cleared #519 at exact head; separate dual-role rejection path needs migration132 follow-up. No #404 change.",
+      "backupTask": "F47 backend audit outside #360 owner-bound export contract."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Add #516 rune-vs-UTF16 regression cases using 1,001 emoji allowed and 2,001 emoji blocked; request W6 review.",
-      "updatedAt": "2026-12-05T18:40:31Z",
-      "lastConfirmedAt": "2026-12-05T18:40:31Z",
-      "branch": "PR #516@98e09f2; base batch/B010@30dcbc4",
-      "lastDelivery": "Opened #516 for 2,000-rune parity. W6 confirms implementation; source boundary case is being refined to match backend exact threshold. NOT RUN.",
-      "backupTask": "Independent F42/F43 UI audit on disjoint files."
+      "task": "F43 #418 stale-response UI generation-token fix on child branch; #516 rune parity exact head W6-clear.",
+      "updatedAt": "2026-12-05T18:45:43Z",
+      "lastConfirmedAt": "2026-12-05T18:45:43Z",
+      "branch": "PR #516@235f010a W6-clear; F43 child branch for #418 pending exact head",
+      "lastDelivery": "Revised #516 source case correctly: 1,001 emoji allowed by 2,000-rune contract, 2,001 blocked; W6 clear. Identified stale async F43 UI response race on disjoint child branch.",
+      "backupTask": "F42/F43 desktop audit on disjoint files."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review F43 #519@a8e25c2 migration131 exact diff, then F42 #516 rune cases; F49 #246 audit remains backup.",
-      "updatedAt": "2026-12-05T18:42:02Z",
-      "lastConfirmedAt": "2026-12-05T18:42:02Z",
-      "branch": "PR #519@a8e25c2; base batch/B010@30dcbc4",
-      "lastDelivery": "F43 #404 transfer-read ambiguity is owner-blocked; W4 has independent #224 amendment guard fix. No tests/checks.",
-      "backupTask": "F49 approved identity-binding security audit excluding #504 global-revocation question."
+      "task": "Exact-head reviews clear for #516/#519/#520/#521/#522; next review #518 source PR or W4 migration132 when ready.",
+      "updatedAt": "2026-12-05T18:45:43Z",
+      "lastConfirmedAt": "2026-12-05T18:45:43Z",
+      "branch": "Reviewed PRs #516@235f010, #519@6f5de745, #520@c1ab8c9, #521@16ad118, #522@a24d5c7",
+      "lastDelivery": "Source reviews clear for current exact heads; F49 #246 audit clear. F43 #404 transfer scope remains owner-blocked; no tests/checks.",
+      "backupTask": "F49 identity source security review outside #504 global session scope."
     }
   ],
   "items": [
@@ -4070,7 +4070,7 @@
       "status": "code_ready",
       "worker": "W3/W6",
       "name": "F46 registration lifecycle source coverage",
-      "branch": "PR #517@c29b4cc (W6 clear; NOT RUN; dependency #515)",
+      "branch": "PR #517@c29b4cc; W6 clear; dependency #515",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/517",
       "updatedAt": "2026-12-05T06:37:00Z"
     },
@@ -4612,7 +4612,7 @@
       "name": "F42 localized fallback for unknown claim status/history",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/512",
-      "branch": "batch/B010@30dcbc4 (PR #512 synced; W6 clear; NOT RUN)",
+      "branch": "batch/B010@374c379 (PR #512 merged; W6 clear; NOT RUN)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
@@ -4673,6 +4673,26 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
       "testStatus": "NOT RUN",
       "backup": "F41 non-calculating slice only after contract is exact"
+    },
+    {
+      "id": "B010-F42-LIFECYCLE-SOURCES",
+      "status": "code_ready",
+      "worker": "W3/W6",
+      "name": "F42 #220 claim review lifecycle source cases",
+      "branch": "PR #521@16ad118; W6 clear; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/521",
+      "testStatus": "NOT RUN",
+      "backup": "F46 #518 source coverage"
+    },
+    {
+      "id": "B010-F42-CURRENCY-CREATE-SOURCE",
+      "status": "code_ready",
+      "worker": "W3/W6",
+      "name": "F42 currency-create response version source assertion",
+      "branch": "PR #522@a24d5c7; W6 clear; dependency #520; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/522",
+      "testStatus": "NOT RUN",
+      "backup": "F46 #518 source coverage"
     }
   ],
   "blockers": [
@@ -6720,6 +6740,12 @@
       "worker": "M/W1/W3/W4/W6",
       "status": "active",
       "message": "W1 found F42 createCurrency DTO returns UUID as version despite RETURNING id,version and existing acceptance assertion; authorized one-line correction + separate source confirmation, NOT RUN. F41 source/service history already delivered, exact capture schema remains unresolved. W4 opened #519@a8e25c2 additive migration131 for #224 branch immutability; W6 review pending. #404 remains owner-blocked."
+    },
+    {
+      "at": "2026-12-05T18:45:43Z",
+      "worker": "M/W1/W3/W4/W5/W6",
+      "status": "active",
+      "message": "Merged #512 to batch/B010@374c379 after W6 review; no tests. W6 exact-head clear for #516/#519/#520/#521/#522. #515/#517/#519/#520/#521/#522 await ordered B010 integration; #518 source work starts. F42 remains 55.5%, 66/66 preserved, 0 accepted."
     }
   ],
   "progressV2": {
