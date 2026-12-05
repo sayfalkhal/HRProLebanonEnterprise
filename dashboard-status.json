@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:18:33Z",
+  "updatedAt": "2026-12-05T21:29:10Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #544 F28 exact-route fix, #545 F43 unknown-status localization, and manager source-only #546 coverage. All code remains NOT RUN and unaccepted. W1–W6 sessions are blocked by workspace credit exhaustion; #290 reauth remains unimplemented; manager continues independent work.",
-  "currentBatch": "batch/B010@7de93ad5c2aa6f86ab74b583dc919c5214567bb7",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. Merged #543/#544/#545/#546 into B010@7de93ad; #546 covers F28 exact base/child/review routes and F43 unknown status localization in AR/EN/FR list/detail. Tests NOT RUN; no functional acceptance. W1–W6 session credit blocker remains; #290 reauth not delivered. TestGate locked.",
-  "next": "Continue independent work in B010. When worker resources return, resume W4 #290, run exact-head source/security review for next task heads, and continue the remaining phases; only request final testing after all six phases and explicit owner authorization.",
+  "currentSubphase": "Merged T07 restore temp ACL/cleanup #537 and exact source coverage #541. Manager advanced owner-approved #290 reauthentication: draft #547@cb77595 now gates backup and restore before sensitive work, with source-only coverage. Independent W6 security review and all runtime remain pending; W1-W6 sessions are blocked by credit exhaustion.",
+  "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
+  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. #543–#546 F45/F28/F43 slices are integrated. T07 restore temp ACL/cleanup #537 and refreshed NOT RUN source #541 are merged. Manager/W4 #290 fresh same-SID interactive reauthentication is in draft #547@cb77595 and gates both backup and restore; exact-head independent security review and Windows validation remain pending. No tests/checks/runtime; TestGate locked.",
+  "next": "Obtain exact-head W6 security review for #547 when worker resources return; address source findings without running tests or Windows runtime. Continue independent B010 work; preserve 66 requirements and do not claim backup/restore acceptance.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,12 +46,12 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged #543; wrote/published F28 and F43 source-only coverage PR #546. Managing review/resource blockers; tests NOT RUN.",
-      "updatedAt": "2026-12-05T21:14:53Z",
-      "lastConfirmedAt": "2026-12-05T21:14:53Z",
-      "branch": "task/B010-M-F28-F43-source-coverage@5f3d53c; dashboard gh-pages",
-      "lastDelivery": "Merged #543; wrote/published F28 and F43 source-only coverage PR #546. Managing review/resource blockers; tests NOT RUN.",
-      "backupTask": "Continue source review/integration and develop independent B010 tasks."
+      "task": "Merged #537/#541, authored #547 same-SID backup/restore gates and source matrix; independent review pending; tests NOT RUN.",
+      "updatedAt": "2026-12-05T21:29:10Z",
+      "lastConfirmedAt": "2026-12-05T21:29:10Z",
+      "branch": "task/B010-W4-T07-reauth@cb77595; dashboard gh-pages",
+      "lastDelivery": "Integrated #537 and #541; advanced #290 reauth in draft #547; no runtime/tests.",
+      "backupTask": "Continue independent B010 implementation and keep review/test gates accurate."
     },
     {
       "id": "W1",
@@ -82,24 +82,24 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "blocked",
-      "task": "Session returned workspace-credit error before publishing new F28/F43 source changes.",
-      "updatedAt": "2026-12-05T21:14:53Z",
-      "lastConfirmedAt": "2026-12-05T21:14:53Z",
-      "branch": "PR #546@5f3d53c manager-authored coverage; #541 source refresh pending",
-      "lastDelivery": "Session returned workspace-credit error before publishing new F28/F43 source changes.",
-      "backupTask": "Refresh T07 #541 exact matrix and review source cases on separate files when session resources return."
+      "task": "Source refresh #541 merged after manager preserved W3 working-tree edits; session blocked by workspace credits.",
+      "updatedAt": "2026-12-05T21:29:10Z",
+      "lastConfirmedAt": "2026-12-05T21:29:10Z",
+      "branch": "PR #541 merged as 11d9ce4; source tests NOT RUN",
+      "lastDelivery": "Refreshed #541 matrix to exact #537 head and added track-before-dispose assertion; merged by M; no tests.",
+      "backupTask": "Review #547 source matrix after W6/resources return."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "blocked",
-      "task": "Assigned to implement fresh same-SID interactive reauthentication for both backup and restore; session returned workspace-credit error before delivery.",
-      "updatedAt": "2026-12-05T21:14:53Z",
-      "lastConfirmedAt": "2026-12-05T21:14:53Z",
-      "branch": "#290 same-SID reauthentication implementation pending; no new PR",
-      "lastDelivery": "Assigned to implement fresh same-SID interactive reauthentication for both backup and restore; session returned workspace-credit error before delivery.",
-      "backupTask": "Resume #290 design/source work; then finish #537/#541 source-sync support."
+      "task": "W4 source helper saved in #547; manager added both call sites and source coverage. Session blocked by workspace credits; PR draft awaits W6 review.",
+      "updatedAt": "2026-12-05T21:29:10Z",
+      "lastConfirmedAt": "2026-12-05T21:29:10Z",
+      "branch": "PR #547@cb77595; base B010@11d9ce4",
+      "lastDelivery": "Partial W4 source edits recovered from workspace, committed, synced and completed by M into draft #547; no runtime/tests.",
+      "backupTask": "Resolve W6 source/security review feedback on #547 when resources return."
     },
     {
       "id": "W5",
@@ -118,12 +118,12 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "blocked",
-      "task": "Reviewed #543 and earlier #544 head, then session returned workspace-credit error before current-head review.",
-      "updatedAt": "2026-12-05T21:14:53Z",
-      "lastConfirmedAt": "2026-12-05T21:14:53Z",
-      "branch": "Exact-head review needed for #544, #545, #546",
-      "lastDelivery": "Reviewed #543 and earlier #544 head, then session returned workspace-credit error before current-head review.",
-      "backupTask": "Review independent security/source changes after resources return."
+      "task": "Exact-head source/security review of #547@cb77595 pending; session blocked by workspace credits.",
+      "updatedAt": "2026-12-05T21:29:10Z",
+      "lastConfirmedAt": "2026-12-05T21:29:10Z",
+      "branch": "PR #547@cb77595; base B010@11d9ce4",
+      "lastDelivery": "Last confirmed clear #537 at its prior code head; current review unavailable after credit error.",
+      "backupTask": "Review any exact-head open task after resources return."
     }
   ],
   "items": [
@@ -4854,10 +4854,10 @@
     },
     {
       "id": "B010-T07-RESTORE-TEMP-SOURCE",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W3/W6",
       "name": "T07 source cases for ACL-before-write and attempt-owned temp cleanup",
-      "branch": "PR #541@15f8bf4; base B010@5f88a9d; NOT RUN",
+      "branch": "PR #541 merged as 11d9ce4, against #537@b617671; source tests NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/541",
       "testStatus": "NOT RUN",
       "backup": "Source coverage for #539"
@@ -4941,6 +4941,16 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/546",
       "testStatus": "NOT RUN",
       "backup": "Review #544/#545 changes while tests remain locked"
+    },
+    {
+      "id": "B010-T07-REAUTH",
+      "name": "Gate backup and restore with fresh same-SID interactive Administrator reauthentication under #290",
+      "worker": "M/W4",
+      "status": "in_progress",
+      "branch": "PR #547@cb77595; base B010@11d9ce4; draft, W6 exact-head security review pending",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/547",
+      "testStatus": "NOT RUN",
+      "backup": "Continue independent F28/F43/other B010 source work; do not perform key operations"
     }
   ],
   "blockers": [
@@ -7070,12 +7080,18 @@
       "worker": "M",
       "status": "active",
       "message": "B010@7de93ad. Merged #544 F28 route anchors (#544 code commit 789c0ef), #545 F43 localized unknown status (5408005), and manager source-only coverage #546 (7de93ad). Coverage checks prefix/suffix rejection and AR/EN/FR list/detail label/raw-code behavior. Tests NOT RUN, no functional acceptance; 66/66, 19.9% lower bound, 11 code-ready/0 accepted unchanged. All W1–W6 remain blocked by session credit limitation; #290 reauth is still pending."
+    },
+    {
+      "at": "2026-12-05T21:29:10Z",
+      "worker": "M/W3/W4",
+      "status": "active",
+      "message": "B010@11d9ce4. Preserved W3 local edits by updating #541 to exact #537 head b617671; merged #537 temp ACL/attempt-owned cleanup and #541 source coverage (NOT RUN). Recovered W4 uncommitted #290 helper, committed it, added fresh same-SID call gates to backup/restore and native buffer zeroization improvements; draft #547@cb77595 with source matrix is pending independent W6 security review. No Windows/runtime/tests/checks; 66/66, 19.9%, 11 code-ready, 0 accepted; test gate locked. W1-W6 sessions remain blocked due workspace credits."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:18:33Z",
+    "asOf": "2026-12-05T21:29:10Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
