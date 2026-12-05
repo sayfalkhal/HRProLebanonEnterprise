@@ -108,6 +108,7 @@ class _F44GoalHistoryPageState extends State<F44GoalHistoryPage> {
       if (entry.summary != null && entry.summary!.isNotEmpty) entry.summary!,
       entry.occurredAt,
     ];
+    final note = entry.note?.trim();
     return Card(
       key: ValueKey('f44-goal-history-${entry.kind}-${entry.version ?? entry.occurredAt}'),
       child: ListTile(
@@ -119,7 +120,22 @@ class _F44GoalHistoryPageState extends State<F44GoalHistoryPage> {
         title: Text(
           '${_historyKindLabel(context, entry.kind)} · ${_historyActionLabel(context, entry.action)}',
         ),
-        subtitle: Text(details.join('\n'), textDirection: TextDirection.ltr),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(details.join('\n'), textDirection: TextDirection.ltr),
+            if (note != null && note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '${_historyText(context, 'ملاحظة', 'Note', 'Note')}: $note',
+                  key: ValueKey(
+                    'f44-goal-history-note-${entry.version ?? entry.occurredAt}',
+                  ),
+                ),
+              ),
+          ],
+        ),
         trailing: entry.version == null
             ? null
             : Text(
