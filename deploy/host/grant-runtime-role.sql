@@ -214,3 +214,6 @@ GRANT USAGE, SELECT ON SEQUENCE
 GRANT EXECUTE ON FUNCTION hr.benefit_employee_has_access(uuid,uuid,text),
   hr.benefit_catalog_access(uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.guard_employee_benefit_enrollment() TO hrpro_api;
+-- F41 non-calculating EOS source registry (migration 121).
+GRANT SELECT, INSERT ON hr.employee_eos_policy_source_version TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_eos_policy_source_version FROM hrpro_api;
