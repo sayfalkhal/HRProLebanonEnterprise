@@ -16,6 +16,8 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'travel_approval_policy_page.dart';
+import 'fleet_management.dart';
 import 'travel_request_read_page.dart';
 import 'travel_review_queue_page.dart';
 import 'report_center_page.dart';
@@ -287,6 +289,12 @@ class CompanyDashboardPage extends ConsumerWidget {
                           SizedBox(
                             width: metricWidth,
                             child: _reportCenterQuickAccessCard(context),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => TravelApprovalPolicyEntry(
+                              company: company,
+                              metricWidth: metricWidth,
+                            ),
                           ),
                           Consumer(
                             builder: (context, ref, _) {
@@ -565,6 +573,30 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              title: _text(
+                                context,
+                                'أسطول المركبات',
+                                'Fleet',
+                                'Parc automobile',
+                              ),
+                              detail: _text(
+                                context,
+                                'سجل المركبات والتعيينات والصيانة.',
+                                'Vehicles, assignments, and service history.',
+                                'Véhicules, affectations et historique d’entretien.',
+                              ),
+                              icon: Icons.directions_car_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      FleetManagementPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
                           if (summary.canReadOrganization)
                             SizedBox(
                               width: metricWidth,
