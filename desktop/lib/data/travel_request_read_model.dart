@@ -103,16 +103,44 @@ class TravelRequestEvent {
   final String occurredAt;
 }
 
+/// Immutable estimate and request facts from one travel request revision.
+/// Monetary values remain their exact server-provided decimal strings.
+class TravelRequestRevision {
+  const TravelRequestRevision({
+    required this.revision,
+    required this.revisionKind,
+    required this.destination,
+    required this.businessPurpose,
+    required this.departureOn,
+    required this.returnOn,
+    required this.estimatedAmount,
+    required this.estimatedCurrency,
+    required this.createdAt,
+  });
+
+  final int revision;
+  final String revisionKind;
+  final String destination;
+  final String businessPurpose;
+  final String departureOn;
+  final String returnOn;
+  final String? estimatedAmount;
+  final String? estimatedCurrency;
+  final String createdAt;
+}
+
 class TravelRequestDetail {
   const TravelRequestDetail({
     required this.request,
     required this.approvalSteps,
     required this.events,
     required this.capabilities,
+    this.revisions = const [],
   });
 
   final TravelRequestRecord request;
   final List<TravelRequestApprovalStep> approvalSteps;
   final List<TravelRequestEvent> events;
   final TravelRequestCapabilities capabilities;
+  final List<TravelRequestRevision> revisions;
 }
