@@ -242,4 +242,80 @@ void main() {
     expect(find.byKey(const ValueKey('training-result-create')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('unchanged registration status retry after transport failure reuses operation ID', (tester) async {
+    final patches = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [_registration(status: 'invited')],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+        patches.add(request);
+        if (patches.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> setRegistered() async {
+      await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Registered').last);
+      await tester.pumpAndSettle();
+    }
+    await setRegistered();
+    expect(patches, hasLength(1));
+    expect(find.text('Registrations could not be loaded or saved.'), findsOneWidget);
+    await setRegistered();
+    expect(patches, hasLength(2));
+    expect(patches.last.headers['if-match'], '4');
+    expect(patches.last.headers['x-operation-id'], patches.first.headers['x-operation-id']);
+    expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale registration transition reloads version and rotates operation ID', (tester) async {
+    final patches = <http.Request>[];
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        reads++;
+        return _json({
+          'registrations': [_registration(status: 'invited', version: reads == 1 ? 4 : 5)],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+        patches.add(request);
+        if (patches.length == 1) return _json({'error': 'training_conflict'}, 409);
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> setRegistered() async {
+      await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Registered').last);
+      await tester.pumpAndSettle();
+    }
+    await setRegistered();
+    expect(patches, hasLength(1));
+    expect(patches.first.headers['if-match'], '4');
+    expect(find.text('The registration or session capacity changed. Refresh before retrying.'), findsOneWidget);
+    expect(find.textContaining('Version: 5'), findsOneWidget);
+    await setRegistered();
+    expect(patches, hasLength(2));
+    expect(patches.last.headers['if-match'], '5');
+    expect(patches.last.headers['x-operation-id'], isNot(patches.first.headers['x-operation-id']));
+    expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
+    expect(tester.takeException(), isNull);
+  });
 }

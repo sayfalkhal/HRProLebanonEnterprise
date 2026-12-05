@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -280,6 +281,163 @@ void main() {
       'status': 'active',
     });
     expect(reads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch reader keeps instructor names when provider GET is forbidden', (tester) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      if (request.method == 'GET' && request.url.path == _instructorsPath) {
+        return _json({
+          'instructors': [_instructor()],
+          'capabilities': _capabilities(read: true),
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('en'));
+    expect(find.text('Instructor'), findsOneWidget);
+    expect(find.text('Provider choices are unavailable; the instructor list remains available.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-instructor-add')), findsNothing);
+    expect(find.byKey(const ValueKey('training-instructor-edit-$_instructorId')), findsNothing);
+    final filteredReadsBefore = requests.where((request) =>
+      request.url.path == _instructorsPath && request.url.queryParameters.isNotEmpty).length;
+    await tester.tap(find.byKey(const ValueKey('training-instructor-provider-filter')));
+    await tester.pumpAndSettle();
+    final filteredReadsAfter = requests.where((request) =>
+      request.url.path == _instructorsPath && request.url.queryParameters.isNotEmpty).length;
+    expect(filteredReadsAfter, filteredReadsBefore);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('instructor initial loading, load error, retry and empty state are explicit', (tester) async {
+    final firstInstructorRead = Completer<http.Response>();
+    var instructorReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [], 'capabilities': _capabilities(read: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [], 'capabilities': _capabilities(read: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _instructorsPath) {
+        instructorReads++;
+        if (instructorReads == 1) return firstInstructorRead.future;
+        return _json({'instructors': [], 'capabilities': _capabilities(read: true)}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-instructors-tab')));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    firstInstructorRead.complete(_json({'error': 'unavailable'}, 503));
+    await tester.pumpAndSettle();
+    expect(find.text('The instructor catalog could not be loaded or saved.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('No instructors are in this scope.'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(instructorReads, 2);
+    expect(find.text('No instructors are in this scope.'), findsOneWidget);
+    expect(find.text('The instructor catalog could not be loaded or saved.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unchanged instructor create retry after transport failure reuses operation ID', (tester) async {
+    final postRequests = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _instructorsPath) {
+        return _json({'instructors': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _instructorsPath) {
+        postRequests.add(request);
+        if (postRequests.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({'instructor': _instructor()}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> submitUnchangedDraft() async {
+      await tester.tap(find.byKey(const ValueKey('training-instructor-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('training-instructor-name-ar')), 'مدرب');
+      await tester.enterText(find.byKey(const ValueKey('training-instructor-name-en')), 'Instructor');
+      await tester.enterText(find.byKey(const ValueKey('training-instructor-name-fr')), 'Formateur');
+      await tester.tap(find.byKey(const ValueKey('training-instructor-status')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Active').last);
+      await tester.tap(find.byKey(const ValueKey('training-instructor-save')));
+      await tester.pumpAndSettle();
+    }
+    await submitUnchangedDraft();
+    expect(postRequests, hasLength(1));
+    expect(find.text('The instructor catalog could not be loaded or saved.'), findsOneWidget);
+    await submitUnchangedDraft();
+    expect(postRequests, hasLength(2));
+    expect(postRequests[0].headers['x-operation-id'], isNotEmpty);
+    expect(postRequests[1].headers['x-operation-id'], postRequests[0].headers['x-operation-id']);
+    expect(jsonDecode(postRequests[1].body), jsonDecode(postRequests[0].body));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale instructor update refreshes version and rotates operation ID', (tester) async {
+    final patchRequests = <http.Request>[];
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _providersPath) {
+        return _json({'providers': [_provider()], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _instructorsPath) {
+        reads++;
+        return _json({'instructors': [_instructor(version: reads == 1 ? 4 : 5)], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path == '$_instructorsPath/$_instructorId') {
+        patchRequests.add(request);
+        if (patchRequests.length == 1) return _json({'error': 'training_conflict'}, 409);
+        return _json({'instructor': _instructor(version: 6)}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> saveUnchangedInstructor() async {
+      await tester.tap(find.byKey(const ValueKey('training-instructor-edit-$_instructorId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-instructor-save')));
+      await tester.pumpAndSettle();
+    }
+    await saveUnchangedInstructor();
+    expect(patchRequests, hasLength(1));
+    expect(patchRequests.first.headers['if-match'], '4');
+    expect(find.text('The instructor changed. Refresh the list before retrying.'), findsOneWidget);
+    expect(find.textContaining('Version 5'), findsOneWidget);
+    await saveUnchangedInstructor();
+    expect(patchRequests, hasLength(2));
+    expect(patchRequests.last.headers['if-match'], '5');
+    expect(patchRequests.last.headers['x-operation-id'], isNot(patchRequests.first.headers['x-operation-id']));
+    expect(jsonDecode(patchRequests.last.body), jsonDecode(patchRequests.first.body));
     expect(tester.takeException(), isNull);
   });
 }

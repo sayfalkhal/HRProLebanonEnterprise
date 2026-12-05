@@ -411,4 +411,88 @@ void main() {
     expect(find.byKey(const ValueKey('training-result-create')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('unchanged result edit retry after transport failure reuses the operation ID', (tester) async {
+    final patches = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _resultsPath) {
+        return _json({
+          'results': [_resultRow()],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/results/$_resultId/follow-up') {
+        patches.add(request);
+        if (patches.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> saveSameFollowUp() async {
+      await tester.tap(find.byKey(const ValueKey('training-result-edit-follow-up')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('training-result-edit-follow-up-text')),
+        '{"note":"Synthetic plaintext follow-up"}',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('training-result-edit-follow-up-due')),
+        '2027-01-15',
+      );
+      await tester.tap(find.byKey(const ValueKey('training-result-edit-follow-up-save')));
+      await tester.pumpAndSettle();
+    }
+    await saveSameFollowUp();
+    expect(patches, hasLength(1));
+    expect(find.text('The result could not be loaded or saved.'), findsOneWidget);
+    await saveSameFollowUp();
+    expect(patches, hasLength(2));
+    expect(patches.last.headers['if-match'], '7');
+    expect(patches.last.headers['x-operation-id'], patches.first.headers['x-operation-id']);
+    expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale result edit reloads version and retries with a fresh operation ID', (tester) async {
+    final patches = <http.Request>[];
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _resultsPath) {
+        reads++;
+        return _json({
+          'results': [_resultRow(version: reads == 1 ? 7 : 8)],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/results/$_resultId/follow-up') {
+        patches.add(request);
+        if (patches.length == 1) return _json({'error': 'training_conflict'}, 409);
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> saveCurrentFollowUp() async {
+      await tester.tap(find.byKey(const ValueKey('training-result-edit-follow-up')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-result-edit-follow-up-save')));
+      await tester.pumpAndSettle();
+    }
+    await saveCurrentFollowUp();
+    expect(patches, hasLength(1));
+    expect(patches.first.headers['if-match'], '7');
+    expect(find.text('The result changed or was reviewed. Refresh before retrying.'), findsOneWidget);
+    expect(find.textContaining('Version 8'), findsOneWidget);
+    await saveCurrentFollowUp();
+    expect(patches, hasLength(2));
+    expect(patches.last.headers['if-match'], '8');
+    expect(patches.last.headers['x-operation-id'], isNot(patches.first.headers['x-operation-id']));
+    expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
+    expect(tester.takeException(), isNull);
+  });
 }
