@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:17:27Z",
+  "updatedAt": "2026-12-05T12:24:00Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@239b3e8 includes merged #363/#430. W5 syncs #383/#434 against latest B010 after those shared company_dashboard changes; W2 syncs #423. W1/W6 review refreshed stacks. #418/#421 remain held for #404 transfer-read scope clarification; owner reply pending. W3 scans next unowned source slice; W4 prepares fail-closed #404 patch without pushing before owner direction. No tests/checks.",
-  "currentBatch": "B010@239b3e8 (includes #363 fleet capability UI and #430 read-isolation/capability source matrix); open #383/#434/#423 syncs.",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@239b3e8 includes #363 exact capability UI and #430 read-isolation/capability sources, both reviewed and NOT RUN. #423@122421b needs current-base sync after #363/#430. #383@9cee1fd/#434@735cd63 need current-base sync after shared company_dashboard changes; W1/W6 review after. #418/#421 UI stack is clean but blocked from integration by #404 transfer-read scope ambiguity; owner response still pending. W3 scans next unowned source slice; W4 prepares bounded fix without push. #360 export/RLS remain separate. No tests/checks/build/analyze/format/setup; main unchanged.",
-  "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
+  "currentSubphase": "B010@1a84105 includes #383/#434 policy UI+retry and #423 estimate history. #418/#421 synced with UI-only diffs; held for #404 transfer-read clarification. #436 F48 source coverage reviewed clean, NOT RUN. W2 starting F41 legal-source metadata reader.",
+  "currentBatch": "B010@1a84105 (merged #383/#434/#423; #418/#421 synced and held; #436 review clean)",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@1a84105 includes source-reviewed #383/#434/#423. #418/#421 held pending #404 owner decision. #436 adds F48 synthetic API source coverage, review clean, NOT RUN. W2 starts approved F41 source metadata UI based on #216/#401; legal calculations remain blocked on verification. #360 export/RLS decisions remain separate; main unchanged; TestGate locked.",
+  "next": "W2 implement isolated F41 metadata reader/screen per #216/#401. W3 continue source-only gap scan. W5 holds #418/#421 pending #404. W4 continues owner-decision monitoring and contract freeze for #391. W1 next unblocked UI task. W6 review new heads. No tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate reviewed stack heads, hold only unresolved owner scope, continue independent requirements.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "B010@239b3e8",
-      "lastDelivery": "Merged #363/#430; #383/#423 current sync assigned."
+      "task": "Integrate reviewed B010 work and continue approved independent requirements.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "B010@1a84105",
+      "lastDelivery": "Merged #383/#434/#423; assigned W2 approved F41 source UI; TestGate locked."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review W5 refreshed policy/retry stack after current B010 sync.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "#383/#434 current review",
-      "lastDelivery": "Prior #383/#434 clean; current-base changes assigned."
+      "task": "Identify next unblocked approved UI slice and avoid files owned by W2.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "B010 next slice",
+      "lastDelivery": "Prior policy UI reviews complete."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normal-sync estimate-history stack to B010@239b3e8 and request W6 review.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "#423 current sync",
-      "lastDelivery": "#423 previous head five files; latest sync assigned."
+      "task": "Implement F41 EOS legal-source metadata reader and append screen under #216/#401.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "F41 source metadata UI",
+      "lastDelivery": "Scope frozen: metadata only; no formula, eligibility, or settlement claims."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Identify next unowned and unblocked source regression slice from 66-item plan.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "next source-only requirement scan",
-      "lastDelivery": "F47/F41/F42 sources integrated; looking for next gap."
+      "task": "Continue source-only coverage gap scan after #436.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "PR #436",
+      "lastDelivery": "Opened F48 API source coverage #436; independent review clean; NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Check owner replies; prepare fail-closed branch scope patch without pushing pending direction.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "#404 fix plan; #360 owner decisions",
-      "lastDelivery": "#404 clarification still unanswered; export/RLS issues separate."
+      "task": "Monitor #404/#360 decisions and freeze safe #391 contract requirements.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "#404/#360/#391",
+      "lastDelivery": "No reply to transfer-read/export/RLS decisions; #391 manager contract needed."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync policy UI/retry child with current B010; preserve exact scope and operation semantics.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "#383/#434 current sync",
-      "lastDelivery": "B010 merged #363/#430, now need sync to 239b3e8."
+      "task": "Keep #418/#421 synced and held pending #404 read-scope decision.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "#418/#421",
+      "lastDelivery": "Synced heads to B010@1a84105; exact UI-only diffs."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review each refreshed delta after normal sync; no tests/checks.",
-      "updatedAt": "2026-12-05T12:17:27Z",
-      "lastConfirmedAt": "2026-12-05T12:17:27Z",
-      "branch": "#423/#383/#434 current review",
-      "lastDelivery": "Reviewed #363/#430 clean; waiting for current policy/history heads."
+      "task": "Review incoming changes; #436 review complete.",
+      "updatedAt": "2026-12-05T12:24:00Z",
+      "lastConfirmedAt": "2026-12-05T12:24:00Z",
+      "branch": "PR #436",
+      "lastDelivery": "Reviewed #436 source scope clean; no checks/tests."
     }
   ],
   "items": [
@@ -6001,5 +6001,13 @@
     "reviewWait": null,
     "executionState": "running"
   },
-  "modelConfiguration": "Luna 6 High / High; OWNER-CONFIRMED / RUNTIME UNVERIFIED under #121 because this session exposes no model-selection metadata. No alternate model selected."
+  "modelConfiguration": "Luna 6 High / High; OWNER-CONFIRMED / RUNTIME UNVERIFIED under #121 because this session exposes no model-selection metadata. No alternate model selected.",
+  "updates": [
+    {
+      "at": "2026-12-05T12:24:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@1a84105 has #383/#434/#423 merged; #418/#421 synced but held on #404 owner scope. W6 reviewed #436 clean (NOT RUN). W2 begins approved F41 metadata-only UI per #216/#401. 66/66 preserved; 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked; main unchanged."
+    }
+  ]
 }
