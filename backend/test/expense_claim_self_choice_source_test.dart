@@ -36,6 +36,8 @@ void main() {
       expect(choiceCapabilities, contains("'expense.claim.submit'"));
       expect(choiceCapabilities, contains("'employee.read_sensitive'"));
       expect(choiceCapabilities, contains('hr.can_access_branch'));
+      expect(choiceCapabilities, contains("hr.can_access(CAST(@company AS uuid),'expense.claim.submit')"));
+      expect(choiceCapabilities, contains("hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"));
     });
 
     test('only active choices at the derived exact scope are returned', () {
