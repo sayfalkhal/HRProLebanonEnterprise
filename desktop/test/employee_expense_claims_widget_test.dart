@@ -289,6 +289,38 @@ Future<void> _fillRequiredDraft(
 }
 
 void main() {
+  testWidgets('company-scope choice reads omit branch_id', (tester) async {
+    final choiceReads = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: false,
+          canCreateDraft: true,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+        ), 200);
+      }
+      fail('Company-scope choice reads are handled by the source fixture');
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(branchId: null),
+      choiceReads: choiceReads,
+    );
+    await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+    await tester.pumpAndSettle();
+
+    expect(choiceReads, hasLength(2));
+    expect(
+      choiceReads.map((request) => request.url.path.split('/').last).toSet(),
+      {'expense-claim-categories', 'expense-claim-currencies'},
+    );
+    expect(choiceReads.every((request) => request.url.queryParameters.isEmpty), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'draft choices use current branch while revisions use frozen claim branch',
     (tester) async {
@@ -603,6 +635,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('submit stays disabled when saved currency is no longer active', (
+    tester,
+  ) async {
+    final choiceReads = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          canSubmit: true,
+          claims: [_claimMetadata()],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          branchIdAtSubmission: 'claim-branch',
+          revisions: [
+            {
+              'revision': 1,
+              'incurred_on': '2026-12-01',
+              'amount': '14.25',
+              'currency': 'OLD',
+              'category_id': '93000000-0000-4000-a000-000000000010',
+              'project_reference': null,
+              'cost_center_id': null,
+              'purpose': 'Synthetic old currency claim',
+              'created_by': 'expense-claims-actor',
+              'created_at': '2026-12-04T12:00:00Z',
+            },
+          ],
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      fail('No mutation should be sent for a currency missing from the exact-scope allowlist');
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(branchId: 'current-branch'),
+      choiceReads: choiceReads,
+    );
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+
+    final submit = tester.widget<TextButton>(
+      find.byKey(const ValueKey('expense-claim-submit')),
+    );
+    expect(submit.onPressed, isNull);
+    expect(
+      find.text(
+        'The saved currency is no longer active in the exact scope; choose an active currency and save the draft before submitting.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      choiceReads.map((request) => request.url.queryParameters['branch_id']),
+      ['claim-branch', 'claim-branch'],
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('submit stays disabled while active categories are loading', (
     tester,
   ) async {
@@ -647,7 +749,10 @@ void main() {
       ).onPressed,
       isNull,
     );
-    expect(find.text('Checking active categories in the claim scope.'), findsOneWidget);
+    expect(
+      find.text('Checking active category and currency in the claim scope.'),
+      findsOneWidget,
+    );
     pendingCategories.complete(_json({
       'categories': [
         {
@@ -715,7 +820,7 @@ void main() {
     );
     expect(
       find.text(
-        'Could not verify an active category in the claim scope; refresh the details before submitting.',
+        'Could not verify active category and currency in the claim scope; refresh the details before submitting.',
       ),
       findsOneWidget,
     );
