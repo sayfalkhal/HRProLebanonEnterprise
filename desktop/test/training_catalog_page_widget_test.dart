@@ -214,6 +214,52 @@ void main() {
     expect(find.byKey(const ValueKey('training-provider-edit-provider-id')), findsNothing);
   });
 
+  testWidgets('course list preserves linked-provider fact when provider details are unavailable', (tester) async {
+    for (final (locale, courseName, label) in [
+      (const Locale('ar'), 'دورة مرتبطة', 'مزوّد مرتبط'),
+      (const Locale('en'), 'Linked course', 'Linked provider'),
+      (const Locale('fr'), 'Cours associé', 'Prestataire associé'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _providersPath) {
+          return _json({'error': 'forbidden'}, 403);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({
+            'courses': [
+              {
+                'id': 'course-with-linked-provider',
+                'provider_id': 'provider-not-readable',
+                'code': null,
+                'name_ar': 'دورة مرتبطة',
+                'name_en': 'Linked course',
+                'name_fr': 'Cours associé',
+                'description_ar': null,
+                'description_en': null,
+                'description_fr': null,
+                'status': 'active',
+                'version': 1,
+                'created_at': '2026-12-05T00:00:00Z',
+                'updated_at': '2026-12-05T00:00:00Z',
+              },
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(courseName), findsOneWidget);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('provider-not-readable'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('provider form labels are localized in Arabic, English, and French', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _providersPath) {

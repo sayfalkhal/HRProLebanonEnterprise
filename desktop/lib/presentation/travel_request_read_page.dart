@@ -39,6 +39,8 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   TravelRequestListResult? _result;
   bool _loading = true;
   String? _error;
+  int _requestLoadGeneration = 0;
+  int _subjectsLoadGeneration = 0;
 
   @override
   void initState() {
@@ -47,19 +49,20 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   }
 
   Future<void> _loadSubjects() async {
+    final generation = ++_subjectsLoadGeneration;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final subjects = await widget.client.availableSubjects();
-      if (!mounted) return;
+      if (!mounted || generation != _subjectsLoadGeneration) return;
       setState(() {
         _subjects = subjects;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _subjectsLoadGeneration) return;
       setState(() {
         _error = _travelText(context, 'تعذر تحميل قائمة الموظفين المصرح بها.', 'Could not load the authorized employee list.', 'Impossible de charger la liste des salariés autorisés.');
         _loading = false;
@@ -68,6 +71,7 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   }
 
   Future<void> _loadRequests(TravelRequestSubject? subject) async {
+    final generation = ++_requestLoadGeneration;
     setState(() {
       _subject = subject;
       _result = null;
@@ -77,13 +81,13 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
     if (subject == null) return;
     try {
       final result = await widget.client.requestsForEmployee(subject.id);
-      if (!mounted) return;
+      if (!mounted || generation != _requestLoadGeneration) return;
       setState(() {
         _result = result;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _requestLoadGeneration) return;
       setState(() {
         _error = _travelText(context, 'تعذر تحميل طلبات السفر لهذا الموظف. تحقق من صلاحيات السفر وحاول مجدداً.', 'Could not load this employee’s travel requests. Check travel access and retry.', 'Impossible de charger les demandes de ce salarié. Vérifiez les droits de voyage et réessayez.');
         _loading = false;
@@ -416,7 +420,7 @@ String _travelEventLabel(BuildContext context, String event) => switch (event) {
   'amendment_submitted' => _travelText(context, 'تم تقديم تعديل', 'Amendment submitted', 'Modification soumise'),
   'amendment_approved' => _travelText(context, 'تم اعتماد التعديل', 'Amendment approved', 'Modification approuvée'),
   'amendment_rejected' => _travelText(context, 'رُفض التعديل', 'Amendment rejected', 'Modification rejetée'),
-  _ => event,
+  _ => _travelText(context, 'حدث آخر', 'Other event', 'Autre événement'),
 };
 
 Widget _errorView(BuildContext context, String message, VoidCallback retry) =>

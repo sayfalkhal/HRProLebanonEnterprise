@@ -18,7 +18,7 @@ String _revisionKindLabel(BuildContext context, String kind) => switch (kind) {
   'submission' => _travelHistoryText(context, 'تقديم', 'Submission', 'Soumission'),
   'amendment' => _travelHistoryText(context, 'تعديل', 'Amendment', 'Modification'),
   'cancellation' => _travelHistoryText(context, 'طلب إلغاء', 'Cancellation request', 'Demande d’annulation'),
-  _ => kind,
+  _ => _travelHistoryText(context, 'إصدار طلب آخر', 'Other revision', 'Autre révision'),
 };
 
 String _travelHistoryStatus(BuildContext context, String status) => switch (status) {
@@ -27,7 +27,7 @@ String _travelHistoryStatus(BuildContext context, String status) => switch (stat
   'approved' => _travelHistoryText(context, 'موافق عليه', 'Approved', 'Approuvé'),
   'rejected' => _travelHistoryText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelHistoryText(context, 'ملغى', 'Cancelled', 'Annulé'),
-  _ => status,
+  _ => _travelHistoryText(context, 'حالة أخرى', 'Other status', 'Autre état'),
 };
 
 class EmployeeTravelRequestDetailPage extends ConsumerStatefulWidget {
