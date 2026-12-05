@@ -1,6 +1,6 @@
 # F46 unknown catalog status localization matrix
 
-**Dependency:** W2 PR #527 at `49121673593b0ca2727bcec01943d12262e13aa4`.
+**Dependency:** W2 PR #527 at `b8325df2ceadde07fb7553d615b6358df903480b`.
 This standalone widget source case is **NOT RUN** and is not functional
 acceptance.
 
