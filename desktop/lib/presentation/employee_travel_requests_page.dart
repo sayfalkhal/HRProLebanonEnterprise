@@ -21,7 +21,7 @@ String _travelStatus(BuildContext context, String status) => switch (status) {
   'approved' => _travelText(context, 'موافق عليه', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelText(context, 'ملغى', 'Cancelled', 'Annulé'),
-  _ => status,
+  _ => _travelText(context, 'حالة أخرى', 'Other status', 'Autre état'),
 };
 
 String _travelError(BuildContext context, Object error) => switch (error) {
