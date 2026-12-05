@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T11:45:42Z",
+  "updatedAt": "2026-12-05T11:49:13Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@9d64ba8 is current. W2 normally synced/retargeted #423@df7549b to batch (five history files); W6 review active. W3 normally synced #425@6399c69, #430@ed289f9, #432@991a435 to current B010, each two intended source/matrix files; W4/W6 reviewing. W5 updates #410/#418/#421/#415 to current base. #383/#363 remain stale/dirty; source reviews assigned. No tests/checks.",
+  "currentSubphase": "B010@9d64ba8 contains merged #409/#412/#413/#405. W2 normal-synced #423@df7549b to batch with five files; W6 review clean. W4/W6 reviewed #430@ed289f9 and #432@991a435; each two source/matrix files. #425@6399c69 provenance/source reviewed by W4; W6 final current review pending. W5 refreshed #410/#418/#421/#415; W6 review active. F47 #363 held for authorization UI gap: owner proposal #360 comment 7433963952 defines exact-scope capability endpoint; W4 implements endpoint, W5 consumes. Do not change migration116 RLS; #360 RLS decision remains unresolved. No tests/checks.",
   "currentBatch": "B010@9d64ba8 (integrated #409/#412/#413/#405); active #410/#418/#421/#415 F43/F42 stacks and #425/#430/#432 source matrices.",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@9d64ba8 includes #409/#412/#413/#405. #423@df7549b is retargeted to B010 and shows five estimate-history files; W6 review requested. #425@6399c69/#430@ed289f9/#432@991a435 are synced to B010 and each show only two source/matrix files; W4/W6 reviews active. #410/#418/#421/#415 still need latest-base sync/narrowing from W5. W1/W4 review #383/#363; no checks or tests. Main unchanged; owner test gate locked.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@9d64ba8. #409/#412/#413/#405 merged, #423@df7549b now a five-file history-only diff; W6 review clean. W4/W6 reviewed #430@ed289f9 and #432@991a435 clean after latest sync; both are two-file source-only PRs, ready for batch integration, NOT RUN. #425 current sync reviewed by W4, W6 pending. W5 refreshed #415 (two F42 files) and #410/#418/#421; W6 reviews active. F47 UI authorization blocker is being resolved under the owner-proposed exact-scope capability endpoint in #360; W4 implements, W5 consumes, RLS remains separate and unresolved. Tests locked; main unchanged.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate current reviewed heads; preserve all dependencies and owner test gate.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
+      "task": "Integrate reviewed source stacks; resolve F47 UI capability under owner #360 proposal and continue unrelated work.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
       "branch": "B010@9d64ba8",
-      "lastDelivery": "Four PRs integrated; #423 and source matrices resynced for current-head review."
+      "lastDelivery": "Four PRs merged; #423/#430/#432 current deltas reviewed; F47 UI capability route assigned."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review F43 approval-policy UI scope at #383 and identify next independent F28 task.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#383 read review; #410 after sync",
-      "lastDelivery": "F28 scan found no unowned backend slice; review #383 active."
+      "task": "Review #415 exact two-file F42 delta and assist W5 on #363; identify next independent F28 slice.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "#415/#383 review; next F28 task scan",
+      "lastDelivery": "#383 scope review found no blocker; #415 ancestry analysis complete."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Support W6 current-head review on five-file history delta, then identify next independent client slice.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#423 retargeted; await W6",
-      "lastDelivery": "#423@df7549b synced to B010; five history files, no checks/tests."
+      "task": "Review current #383 approval-policy UI; find a separate client task without overlapping W5 files.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "#383 review; next F43 UI slice",
+      "lastDelivery": "#423@df7549b current five-file history delta reviewed by W6; NOT RUN."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Map the next source-coverage gap outside current PR ownership; support review of refreshed matrices.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#425/#430/#432 source sync complete",
-      "lastDelivery": "Synced three source PRs to B010, two files each; no tests."
+      "task": "Prepare/review W4 exact-scope capability route source regression; no tests.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "F47 capability source matrix",
+      "lastDelivery": "Synced #425/#430/#432 to current B010; source reviews completed."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review F47 UI at #363 and refreshed #425 provenance/source matrix.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#363/#425 review",
-      "lastDelivery": "Current #425/#430/#432 syncs ready; independent reviews active."
+      "task": "Implement owner-proposed exact-scope capability route, freeze contract on #360, no RLS changes.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "F47 capability API; #363 exact gate",
+      "lastDelivery": "Found #363 unconditional mutation controls; owner proposal supplies safe route; endpoint work begins."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync current batch into F43 amendment/link stack and narrow #415 after F28 merge.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#410/#418/#421/#415 latest-base sync",
-      "lastDelivery": "Current-base syncs requested; #418/#421 heads on previous #410 sync."
+      "task": "Sync #363 and consume exact capability response; keep uncertain actions fail-closed.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "#363 consume capability; #410 stack",
+      "lastDelivery": "Synced #415 to two F42 files and refreshed #410/#418/#421."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review latest five-file #423 and two-file source matrices #430/#432.",
-      "updatedAt": "2026-12-05T11:45:42Z",
-      "lastConfirmedAt": "2026-12-05T11:45:42Z",
-      "branch": "#423/#430/#432 current review",
-      "lastDelivery": "Previously reviewed #413 and #410 clean; new synced heads awaiting review."
+      "task": "Review current F43 stack and F41 source; re-review #363 after exact capability gates.",
+      "updatedAt": "2026-12-05T11:49:13Z",
+      "lastConfirmedAt": "2026-12-05T11:49:13Z",
+      "branch": "#410/#415/#425 reviews; #363 security review",
+      "lastDelivery": "Reviewed #423/#430/#432 clean; #413 prior fix clean; NOT RUN."
     }
   ],
   "items": [
@@ -4061,11 +4061,11 @@
     {
       "id": "B010-F47-READ-ISOLATION-EXPANSION",
       "status": "in_progress",
-      "name": "#430@ed289f9 synced to B010@9d64ba8; two intended test/matrix files, W4/W6 review active. NOT RUN.",
+      "name": "#430@ed289f9 two-file source-only coverage reviewed clean by W4/W6; ready for batch integration, NOT RUN.",
       "worker": "W3/W1/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/430",
       "branch": "#430@ed289f9",
-      "updatedAt": "2026-12-05T11:45:42Z"
+      "updatedAt": "2026-12-05T11:49:13Z"
     },
     {
       "id": "B010-F42-SOURCE-MATRIX",
@@ -4151,11 +4151,11 @@
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#405 reader UI merged; #423@df7549b normally synced/retargeted to batch/B010 with five history files. W6 current-head review in progress; NOT RUN.",
+      "name": "#423@df7549b synced/retargeted to B010 with five history files; W6 current-head review clean. Ready for code integration after PR metadata update.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
       "branch": "#423@df7549b; batch/B010@9d64ba8",
-      "updatedAt": "2026-12-05T11:45:42Z"
+      "updatedAt": "2026-12-05T11:49:13Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
@@ -4169,11 +4169,20 @@
     {
       "id": "B010-F42-DEACTIVATION-RACES",
       "status": "in_progress",
-      "name": "#432@991a435 synced to B010@9d64ba8; two intended API test/matrix files for category/policy/currency races, W4/W6 review active. NOT RUN.",
+      "name": "#432@991a435 two-file source-only race matrix reviewed clean by W4/W6; ready for batch integration, NOT RUN.",
       "worker": "W3/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/432",
       "branch": "#432@991a435",
-      "updatedAt": "2026-12-05T11:45:42Z"
+      "updatedAt": "2026-12-05T11:49:13Z"
+    },
+    {
+      "id": "B010-F47-EXACT-CAPABILITY",
+      "status": "in_progress",
+      "name": "Owner proposal #360/7433963952: W4 adds exact-scope fleet can_manage capability route (company-only when branch_id omitted, exact branch validation, no fleet-row read); W5 gates UI. Migration116 RLS question stays separate.",
+      "worker": "W4/W5/W3/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/360#issuecomment-7433963952",
+      "branch": "W4 new API PR; W5 #363 UI",
+      "updatedAt": "2026-12-05T11:49:13Z"
     }
   ],
   "blockers": [
@@ -4248,7 +4257,8 @@
     "Integration review gate: W1/W3/W4/W6 source inspections found focused deltas clean, but GitHub has no submitted reviews/review requests on current PRs; the configured sayfalkhal GitHub account is also the PR author, and GitHub rejected approval as self-review. Do not merge until a permitted independent review/approval channel is available. Continue unrelated work.",
     "F42 source coverage gap identified by W3: the submit/deactivation race matrix currently exercises category deactivation, while policy/currency deactivation races are only asserted by implementation/matrix and lack their own source regression. Follow-up assigned; no tests run.",
     "F28 #413 UI stale-response race found at synced head d715806: a candidate read started for the old effective date can repopulate lot choices after the date changes. Server revalidation prevents unsafe writes, but UI may present stale lot/version context; W2 adding generation/date guard and source regression before review.",
-    "F43 #423 ancestry issue: GitHub reports 78 changed files (including B010 files) although intended revision-history diff is six reader files; W1/W2 tracing a safe normal-merge/retarget sequence. Do not integrate until PR diff is scoped correctly."
+    "F43 #423 ancestry issue: GitHub reports 78 changed files (including B010 files) although intended revision-history diff is six reader files; W1/W2 tracing a safe normal-merge/retarget sequence. Do not integrate until PR diff is scoped correctly.",
+    "F47 #363 UI lacks server-derived exact-scope manage capability: unconditional mutation controls and freeform branch UUID cannot be safely authorized; W4/W5 now implement the owner-proposed route from #360/7433963952, with uncertain actions fail-closed. Separate unresolved RLS question: migration116 permits fleet.manage for direct SELECT while route GET requires fleet.read; do not alter applied migration or claim security sign-off."
   ],
   "events": [
     {
@@ -5860,6 +5870,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010 remains @9d64ba8 after four reviewed merges. W2 normally synced and retargeted #423@df7549b to batch, showing only five history files. W3 synced #425@6399c69, #430@ed289f9, #432@991a435 to current B010 with exactly two source/matrix files each; W4/W6 review requested. W5 continues latest-base sync for #410/#418/#421/#415. W1/W4 review independent existing #383/#363 slices. No tests/checks/build/analyze/format/setup; 66/66 preserved, 19.6 lower bound, 11 code-ready, 0 accepted; main unchanged."
+    },
+    {
+      "at": "2026-12-05T11:49:13Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W2 synced/retargeted #423@df7549b to B010; W6 review clean, five history files. W4/W6 reviewed #430@ed289f9 and #432@991a435 clean, two source/matrix files each, ready for batch integration; W4 reviewed #425@6399c69, W6 final review pending. W5 synced #415 to two F42 files and refreshed #410/#418/#421. W4 starts owner-proposed exact-scope fleet capability route per #360/7433963952; W5 consumes it in #363, W3 prepares source matrix, W1/W2 review adjacent slices. Migration116 RLS question remains separate; no tests/checks/build/analyze/format/setup, test gate locked; no main change."
     }
   ],
   "progressV2": {
