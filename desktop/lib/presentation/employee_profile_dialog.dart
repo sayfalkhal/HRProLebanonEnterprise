@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'employee_expense_claims.dart';
 import 'employee_leave_balance_view.dart';
 
 String _profileText(String locale, String ar, String en, String fr) =>
@@ -175,6 +176,12 @@ final class _EmployeeProfileDialogState
       'Solde de congé',
       Icons.account_balance_wallet_outlined,
     ),
+    _ProfileTab(
+      'Expense Claims',
+      'مطالبات المصاريف',
+      'Notes de frais',
+      Icons.receipt_long_outlined,
+    ),
   ];
 
   late final TabController _controller;
@@ -212,7 +219,10 @@ final class _EmployeeProfileDialogState
   }
 
   bool _isRemote(int index) =>
-      index == 3 || index == 4 || (index >= 9 && index != 22);
+      index == 3 ||
+      index == 4 ||
+      (index >= 9 && index <= 21) ||
+      index == 23;
 
   Future<Object> _fetchTab(int index) async {
     final token = ref.read(sessionProvider);
@@ -236,6 +246,7 @@ final class _EmployeeProfileDialogState
       19 => host.employeeDisciplinaryRecords(token, company, employee),
       20 => host.employeeHistory(token, company, employee),
       21 => host.employeeServiceHistory(token, company, employee),
+      23 => host.employeeExpenseClaims(token, company, employee),
       _ => throw StateError('No remote data source for employee tab $index'),
     };
   }
@@ -699,17 +710,28 @@ final class _EmployeeProfileDialogState
     future: _recordFutures[index],
     builder: (context, snapshot) {
       if (snapshot.hasError) {
+        final expenseClaimsDenied =
+            index == 23 &&
+            snapshot.error is HostError &&
+            (snapshot.error! as HostError).reason == ApiFailure.forbidden;
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _profileText(
-                  locale,
-                  'تعذّر تحميل السجلات.',
-                  'Records could not be loaded.',
-                  'Impossible de charger les dossiers.',
-                ),
+                expenseClaimsDenied
+                    ? _profileText(
+                        locale,
+                        'لا تملك صلاحية الوصول إلى مطالبات المصاريف.',
+                        'You are not authorized to access expense claims.',
+                        'Vous n’êtes pas autorisé à consulter les notes de frais.',
+                      )
+                    : _profileText(
+                        locale,
+                        'تعذّر تحميل السجلات.',
+                        'Records could not be loaded.',
+                        'Impossible de charger les dossiers.',
+                      ),
               ),
               TextButton.icon(
                 onPressed: () {
@@ -739,6 +761,14 @@ final class _EmployeeProfileDialogState
       return _serviceHistory(
         Map<String, dynamic>.from(data as Map),
         locale,
+      );
+    }
+    if (index == 23) {
+      return EmployeeExpenseClaimsView(
+        company: widget.company,
+        employee: widget.employee,
+        organizationUnits: widget.organizationUnits,
+        directory: data as EmployeeExpenseClaimsDirectory,
       );
     }
     if (index == 3) {
