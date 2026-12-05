@@ -18,9 +18,10 @@ void main() {
       expect(common, contains('CredUnPackAuthenticationBufferW'));
       expect(common, contains('LOGON32_LOGON_INTERACTIVE = 2'));
       expect(common, contains('LOGON32_PROVIDER_DEFAULT = 0'));
+      expect(common, contains('IntPtr logonDomain = Marshal.ReadInt16(domain) == 0 ? IntPtr.Zero : domain'));
       expect(
         common,
-        contains('LogonUserW(user, domain, password, LOGON32_LOGON_INTERACTIVE,'),
+        contains('LogonUserW(user, logonDomain, password, LOGON32_LOGON_INTERACTIVE,'),
       );
       expect(common, contains('!Environment.UserInteractive'));
       expect(common, contains('if (promptResult != 0'));

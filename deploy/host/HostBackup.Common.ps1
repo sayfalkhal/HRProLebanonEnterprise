@@ -234,7 +234,8 @@ public static class HRProHostAuthenticationNative
             if (Marshal.ReadInt16(password) == 0)
                 return false;
 
-            if (!LogonUserW(user, domain, password, LOGON32_LOGON_INTERACTIVE,
+            IntPtr logonDomain = Marshal.ReadInt16(domain) == 0 ? IntPtr.Zero : domain;
+            if (!LogonUserW(user, logonDomain, password, LOGON32_LOGON_INTERACTIVE,
                 LOGON32_PROVIDER_DEFAULT, out token) ||
                 token == null || token.IsInvalid)
                 return false;
