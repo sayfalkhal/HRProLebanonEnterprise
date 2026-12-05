@@ -331,4 +331,5 @@ GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,
   hr.employee_shift_request_apply_valid(uuid,uuid),
   hr.begin_employee_shift_request_apply(uuid,uuid),
   hr.employee_shift_request_apply_allowed(uuid,uuid),
+  hr.complete_employee_shift_request_apply(uuid,uuid),
   hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api;

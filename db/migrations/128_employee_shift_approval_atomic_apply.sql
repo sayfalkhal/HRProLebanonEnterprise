@@ -7,12 +7,100 @@ CREATE TABLE hr.employee_shift_request_apply_context (
   request_id uuid NOT NULL,
   actor_id uuid NOT NULL,
   operation_id uuid NOT NULL,
+  completed_at timestamptz,
   PRIMARY KEY(transaction_id,backend_pid,company_id),
   FOREIGN KEY(company_id,request_id)
     REFERENCES hr.employee_shift_request(company_id,id),
   FOREIGN KEY(actor_id) REFERENCES hr.app_user(id)
 );
 REVOKE ALL ON hr.employee_shift_request_apply_context FROM PUBLIC;
+CREATE TABLE hr.employee_shift_request_apply_item (
+  transaction_id bigint NOT NULL,
+  backend_pid integer NOT NULL,
+  company_id uuid NOT NULL,
+  request_id uuid NOT NULL,
+  employee_id uuid NOT NULL,
+  employee_updated boolean NOT NULL DEFAULT false,
+  schedule_inserted boolean NOT NULL DEFAULT false,
+  history_inserted boolean NOT NULL DEFAULT false,
+  PRIMARY KEY(transaction_id,backend_pid,company_id,employee_id),
+  FOREIGN KEY(transaction_id,backend_pid,company_id)
+    REFERENCES hr.employee_shift_request_apply_context(
+      transaction_id,backend_pid,company_id) ON DELETE CASCADE,
+  FOREIGN KEY(company_id,request_id)
+    REFERENCES hr.employee_shift_request(company_id,id),
+  FOREIGN KEY(company_id,employee_id)
+    REFERENCES hr.employee(company_id,id)
+);
+REVOKE ALL ON hr.employee_shift_request_apply_item FROM PUBLIC;
+
+CREATE FUNCTION hr.employee_shift_request_apply_items_complete(
+  p_company uuid,p_request uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $$
+  SELECT EXISTS (SELECT 1 FROM hr.employee_shift_request r
+    JOIN hr.employee_shift_request_apply_context c
+      ON c.company_id=r.company_id AND c.request_id=r.id
+    WHERE r.company_id=p_company AND r.id=p_request
+      AND c.transaction_id=txid_current() AND c.backend_pid=pg_backend_pid()
+      AND c.actor_id=hr.actor_id()
+      AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid
+      AND (SELECT count(*) FROM hr.employee_shift_request_apply_item i
+        WHERE i.transaction_id=c.transaction_id AND i.backend_pid=c.backend_pid
+          AND i.company_id=c.company_id AND i.request_id=c.request_id)=
+        CASE WHEN r.peer_employee_id IS NULL THEN 1 ELSE 2 END
+      AND NOT EXISTS (SELECT 1 FROM hr.employee_shift_request_apply_item i
+        WHERE i.transaction_id=c.transaction_id AND i.backend_pid=c.backend_pid
+          AND i.company_id=c.company_id AND i.request_id=c.request_id
+          AND (NOT i.employee_updated OR NOT i.schedule_inserted
+            OR NOT i.history_inserted
+            OR (i.employee_id IS DISTINCT FROM r.requester_employee_id
+              AND (r.peer_employee_id IS NULL OR
+                i.employee_id IS DISTINCT FROM r.peer_employee_id))))
+      AND NOT EXISTS (SELECT 1 FROM (VALUES(r.requester_employee_id),
+          (r.peer_employee_id)) participant(employee_id)
+        WHERE participant.employee_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM hr.employee_shift_request_apply_item i
+            WHERE i.transaction_id=c.transaction_id AND i.backend_pid=c.backend_pid
+              AND i.company_id=c.company_id AND i.request_id=c.request_id
+              AND i.employee_id=participant.employee_id
+              AND i.employee_updated AND i.schedule_inserted AND i.history_inserted)))
+$$;
+REVOKE ALL ON FUNCTION hr.employee_shift_request_apply_items_complete(uuid,uuid)
+  FROM PUBLIC;
+
+CREATE FUNCTION hr.employee_shift_request_apply_completed(p_company uuid,p_request uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $$
+  SELECT EXISTS (SELECT 1 FROM hr.employee_shift_request_apply_context c
+    WHERE c.transaction_id=txid_current() AND c.backend_pid=pg_backend_pid()
+      AND c.company_id=p_company AND c.request_id=p_request
+      AND c.actor_id=hr.actor_id()
+      AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid
+      AND c.completed_at IS NOT NULL
+      AND hr.employee_shift_request_apply_items_complete(p_company,p_request))
+$$;
+REVOKE ALL ON FUNCTION hr.employee_shift_request_apply_completed(uuid,uuid)
+  FROM PUBLIC;
+
+CREATE FUNCTION hr.guard_employee_shift_request_apply_context_consumed()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM hr.employee_shift_request_apply_context c
+      WHERE c.transaction_id=NEW.transaction_id
+        AND c.backend_pid=NEW.backend_pid AND c.company_id=NEW.company_id) THEN
+    RAISE EXCEPTION 'shift request apply context not consumed'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.guard_employee_shift_request_apply_context_consumed()
+  FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER employee_shift_request_apply_context_consumed
+  AFTER INSERT OR UPDATE ON hr.employee_shift_request_apply_context
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION hr.guard_employee_shift_request_apply_context_consumed();
 CREATE FUNCTION hr.employee_shift_actor_on_request(p_company uuid,p_request uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
@@ -121,10 +209,18 @@ BEGIN
   END IF;
   IF hr.employee_shift_request_apply_valid(p_company,p_request) THEN
     INSERT INTO hr.employee_shift_request_apply_context(
-      transaction_id,backend_pid,company_id,request_id,actor_id,operation_id)
+      transaction_id,backend_pid,company_id,request_id,actor_id,operation_id,
+      completed_at)
     VALUES(txid_current(),pg_backend_pid(),p_company,p_request,hr.actor_id(),
-      nullif(current_setting('hr.operation_id',true),'')::uuid)
+      nullif(current_setting('hr.operation_id',true),'')::uuid,NULL)
     ON CONFLICT (transaction_id,backend_pid,company_id) DO NOTHING;
+    INSERT INTO hr.employee_shift_request_apply_item(
+      transaction_id,backend_pid,company_id,request_id,employee_id)
+    SELECT txid_current(),pg_backend_pid(),p_company,p_request,participant.employee_id
+    FROM (VALUES(v_request.requester_employee_id),(v_request.peer_employee_id))
+      participant(employee_id)
+    WHERE participant.employee_id IS NOT NULL
+    ON CONFLICT (transaction_id,backend_pid,company_id,employee_id) DO NOTHING;
     RETURN true;
   END IF;
   RETURN false;
@@ -141,20 +237,42 @@ SET search_path=pg_catalog,hr AS $$
     WHERE c.transaction_id=txid_current() AND c.backend_pid=pg_backend_pid()
       AND c.company_id=p_company AND c.actor_id=hr.actor_id()
       AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid
+      AND c.completed_at IS NULL
       AND (r.requester_employee_id=p_employee OR r.peer_employee_id=p_employee)
       AND hr.employee_shift_request_apply_valid(p_company,r.id))
 $$;
 REVOKE ALL ON FUNCTION hr.employee_shift_request_apply_allowed(uuid,uuid) FROM PUBLIC;
+
+CREATE FUNCTION hr.complete_employee_shift_request_apply(p_company uuid,p_request uuid)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $$
+BEGIN
+  UPDATE hr.employee_shift_request_apply_context c
+  SET completed_at=clock_timestamp()
+  WHERE c.transaction_id=txid_current() AND c.backend_pid=pg_backend_pid()
+    AND c.company_id=p_company AND c.request_id=p_request
+    AND c.actor_id=hr.actor_id()
+    AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid
+    AND c.completed_at IS NULL
+    AND hr.employee_shift_request_apply_valid(p_company,p_request)
+    AND hr.employee_shift_request_apply_items_complete(p_company,p_request);
+  RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.complete_employee_shift_request_apply(uuid,uuid) FROM PUBLIC;
 
 CREATE FUNCTION hr.end_employee_shift_request_apply(p_company uuid,p_request uuid)
 RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
 BEGIN
   DELETE FROM hr.employee_shift_request_apply_context c
+  USING hr.employee_shift_request r
   WHERE c.transaction_id=txid_current() AND c.backend_pid=pg_backend_pid()
     AND c.company_id=p_company AND c.request_id=p_request
     AND c.actor_id=hr.actor_id()
-    AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid;
+    AND c.operation_id=nullif(current_setting('hr.operation_id',true),'')::uuid
+    AND c.completed_at IS NOT NULL
+    AND r.company_id=c.company_id AND r.id=c.request_id AND r.status='approved';
   RETURN FOUND;
 END
 $$;
@@ -185,6 +303,28 @@ CREATE TRIGGER employee_shift_request_apply_employee_guard
   BEFORE UPDATE ON hr.employee FOR EACH ROW
   EXECUTE FUNCTION hr.guard_employee_shift_request_apply_employee();
 
+CREATE FUNCTION hr.record_employee_shift_request_apply_employee()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF hr.employee_shift_request_apply_allowed(NEW.company_id,NEW.id) THEN
+    UPDATE hr.employee_shift_request_apply_item i
+    SET employee_updated=true
+    WHERE i.transaction_id=txid_current() AND i.backend_pid=pg_backend_pid()
+      AND i.company_id=NEW.company_id AND i.employee_id=NEW.id
+      AND NOT i.employee_updated;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'shift request apply employee evidence invalid'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.record_employee_shift_request_apply_employee() FROM PUBLIC;
+CREATE TRIGGER employee_shift_request_apply_employee_record
+  AFTER UPDATE ON hr.employee FOR EACH ROW
+  EXECUTE FUNCTION hr.record_employee_shift_request_apply_employee();
+
 CREATE FUNCTION hr.guard_employee_shift_request_apply_schedule()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
 DECLARE request_date date;
@@ -198,7 +338,7 @@ BEGIN
         AND (r.requester_employee_id=NEW.employee_id
           OR r.peer_employee_id=NEW.employee_id);
     IF NEW.effective_from IS DISTINCT FROM request_date
-        OR NEW.override_kind NOT IN ('work','rest')
+        OR NEW.override_kind IS NULL OR NEW.override_kind NOT IN ('work','rest')
         OR NEW.created_by IS DISTINCT FROM hr.actor_id() THEN
       RAISE EXCEPTION 'shift request apply schedule change invalid'
         USING ERRCODE='P0409';
@@ -211,6 +351,59 @@ REVOKE ALL ON FUNCTION hr.guard_employee_shift_request_apply_schedule() FROM PUB
 CREATE TRIGGER employee_shift_request_apply_schedule_guard
   BEFORE INSERT ON hr.employee_work_schedule_change FOR EACH ROW
   EXECUTE FUNCTION hr.guard_employee_shift_request_apply_schedule();
+
+CREATE FUNCTION hr.record_employee_shift_request_apply_schedule()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF hr.employee_shift_request_apply_allowed(NEW.company_id,NEW.employee_id) THEN
+    UPDATE hr.employee_shift_request_apply_item i
+    SET schedule_inserted=true
+    WHERE i.transaction_id=txid_current() AND i.backend_pid=pg_backend_pid()
+      AND i.company_id=NEW.company_id AND i.employee_id=NEW.employee_id
+      AND NOT i.schedule_inserted;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'shift request apply schedule evidence invalid'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.record_employee_shift_request_apply_schedule() FROM PUBLIC;
+CREATE TRIGGER employee_shift_request_apply_schedule_record
+  AFTER INSERT ON hr.employee_work_schedule_change FOR EACH ROW
+  EXECUTE FUNCTION hr.record_employee_shift_request_apply_schedule();
+
+CREATE FUNCTION hr.record_employee_shift_request_apply_history()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+DECLARE current_version integer;
+BEGIN
+  IF hr.employee_shift_request_apply_allowed(NEW.company_id,NEW.employee_id) THEN
+    SELECT e.version INTO current_version FROM hr.employee e
+      WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id;
+    IF NEW.user_id IS DISTINCT FROM hr.actor_id()
+        OR NEW.action IS DISTINCT FROM 'employee_schedule_changed'
+        OR NEW.version IS DISTINCT FROM current_version
+        OR NEW.changed_fields IS DISTINCT FROM ARRAY['work_schedule'] THEN
+      RAISE EXCEPTION 'shift request apply history invalid' USING ERRCODE='P0409';
+    END IF;
+    UPDATE hr.employee_shift_request_apply_item i
+    SET history_inserted=true
+    WHERE i.transaction_id=txid_current() AND i.backend_pid=pg_backend_pid()
+      AND i.company_id=NEW.company_id AND i.employee_id=NEW.employee_id
+      AND NOT i.history_inserted;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'shift request apply history evidence invalid'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.record_employee_shift_request_apply_history() FROM PUBLIC;
+CREATE TRIGGER employee_shift_request_apply_history_record
+  AFTER INSERT ON hr.employee_history FOR EACH ROW
+  EXECUTE FUNCTION hr.record_employee_shift_request_apply_history();
 
 ALTER POLICY employee_history_append ON hr.employee_history WITH CHECK (
   user_id=hr.actor_id() AND (
@@ -427,6 +620,8 @@ BEGIN
         SELECT 1 FROM hr.employee_shift_approval_decision d
         WHERE d.company_id=NEW.company_id AND d.request_id=NEW.id
           AND d.decision IS DISTINCT FROM 'approved'))
+      AND (NEW.status<>'approved' OR
+        hr.employee_shift_request_apply_completed(NEW.company_id,NEW.id))
       AND (NEW.status<>'rejected' OR EXISTS (
         SELECT 1 FROM hr.employee_shift_approval_decision d
         WHERE d.company_id=NEW.company_id AND d.request_id=NEW.id
@@ -604,7 +799,7 @@ DO $$ BEGIN
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy_stage FROM hrpro_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_decision FROM hrpro_api';
     EXECUTE 'GRANT UPDATE(decision,reason,actor_id,operation_id,decided_at) ON hr.employee_shift_approval_decision TO hrpro_api';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_shift_actor_on_request(uuid,uuid),hr.employee_shift_actor_on_policy(uuid,uuid),hr.employee_shift_request_apply_valid(uuid,uuid),hr.begin_employee_shift_request_apply(uuid,uuid),hr.employee_shift_request_apply_allowed(uuid,uuid),hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_shift_actor_on_request(uuid,uuid),hr.employee_shift_actor_on_policy(uuid,uuid),hr.employee_shift_request_apply_valid(uuid,uuid),hr.begin_employee_shift_request_apply(uuid,uuid),hr.employee_shift_request_apply_allowed(uuid,uuid),hr.complete_employee_shift_request_apply(uuid,uuid),hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
     EXECUTE 'REVOKE ALL ON hr.employee_shift_request_apply_context FROM hr_dev_api';
@@ -613,6 +808,6 @@ DO $$ BEGIN
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy_stage FROM hr_dev_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_decision FROM hr_dev_api';
     EXECUTE 'GRANT UPDATE(decision,reason,actor_id,operation_id,decided_at) ON hr.employee_shift_approval_decision TO hr_dev_api';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_shift_actor_on_request(uuid,uuid),hr.employee_shift_actor_on_policy(uuid,uuid),hr.employee_shift_request_apply_valid(uuid,uuid),hr.begin_employee_shift_request_apply(uuid,uuid),hr.employee_shift_request_apply_allowed(uuid,uuid),hr.end_employee_shift_request_apply(uuid,uuid) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_shift_actor_on_request(uuid,uuid),hr.employee_shift_actor_on_policy(uuid,uuid),hr.employee_shift_request_apply_valid(uuid,uuid),hr.begin_employee_shift_request_apply(uuid,uuid),hr.employee_shift_request_apply_allowed(uuid,uuid),hr.complete_employee_shift_request_apply(uuid,uuid),hr.end_employee_shift_request_apply(uuid,uuid) TO hr_dev_api';
   END IF;
 END $$;

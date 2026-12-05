@@ -306,7 +306,16 @@ final class EmployeeShiftRequests {
             WHEN r.peer_branch_id IS NULL
               THEN hr.can_access(r.company_id,'employee.read_sensitive')
             ELSE hr.can_access_branch(r.company_id,r.peer_branch_id,
-              'employee.read_sensitive') END AS can_read_change
+              'employee.read_sensitive') END AS can_read_change,
+          CASE WHEN r.requester_branch_id IS NULL
+            THEN hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,r.requester_branch_id,
+              'employee.read_sensitive') END AS can_read_requester,
+          CASE WHEN r.peer_employee_id IS NULL THEN true
+            WHEN r.peer_branch_id IS NULL
+              THEN hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,r.peer_branch_id,
+              'employee.read_sensitive') END AS can_read_peer
         FROM hr.employee_shift_request r
         JOIN hr.employee_shift_approval_decision d
           ON d.company_id=r.company_id AND d.request_id=r.id
@@ -348,8 +357,9 @@ final class EmployeeShiftRequests {
       final request = <String, dynamic>{
         'id': row[0], 'kind': row[2], 'effective_on': row[3],
         'status': row[4], 'version': row[5],
-        'requester_employee_no': row[6],
-        if (row[7] != null) 'peer_employee_no': row[7],
+        'requester_employee_no': row[17] == true ? row[6] : null,
+        if (row[7] != null)
+          'peer_employee_no': row[18] == true ? row[7] : null,
         'branch_ids': [row[8], if (row[9] != null && row[9] != row[8]) row[9]],
         'approval_step': row[12],
         'approval_steps': row[13],
@@ -611,15 +621,22 @@ final class EmployeeShiftRequests {
           overrideKind: overrideKind!,
         );
       }
+      final applyCompleted = await tx.execute(
+        Sql.named('''SELECT hr.complete_employee_shift_request_apply(
+          CAST(@company AS uuid),CAST(@request AS uuid))'''),
+        parameters: {'company': company, 'request': request},
+      );
+      if (applyCompleted.single[0] != true) throw const OperationConflict();
+      final result = await _updateApprovalStatus(
+        tx, company, request, version, 'approved', completedCount,
+      );
       final applyEnded = await tx.execute(
         Sql.named('''SELECT hr.end_employee_shift_request_apply(
           CAST(@company AS uuid),CAST(@request AS uuid))'''),
         parameters: {'company': company, 'request': request},
       );
       if (applyEnded.single[0] != true) throw const OperationConflict();
-      return _updateApprovalStatus(
-        tx, company, request, version, 'approved', completedCount,
-      );
+      return result;
     },
   );
 
