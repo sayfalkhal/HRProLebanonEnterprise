@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T04:59:52Z",
+  "updatedAt": "2026-12-05T05:02:00Z",
   "currentPhase": 4,
   "currentSubphase": "F46 · تدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · PR #353/#358 merged; batch/B010@7939a70cd3d133273c855bc2f8f02caab733c3a8; development@bbc0f05ea9f8f36dc8751571a0b56240035b9193; main@9caaf80d12be184c28570d90a63f29fc88868d96",
@@ -113,10 +113,10 @@
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
       "task": "Review W4 PR #364 exact 965f17c for remaining fleet event/RLS/currency findings; backup W4 regression-matrix review.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "updatedAt": "2026-12-05T05:02:00Z",
+      "lastConfirmedAt": "2026-12-05T05:02:00Z",
       "branch": "task/B010-W6-F47-fleet-sources",
-      "lastDelivery": "W6 matrix/source commit 5b734b4 tracks current W4 event guard and source coverage; NOT RUN."
+      "lastDelivery": "F47 source matrix updated to W4 #364@965f17c at commit 568e441; all source checks NOT RUN."
     }
   ],
   "items": [
@@ -3625,7 +3625,8 @@
     "F47: scope approved in #238; implement fleet/assignment/maintenance. Licensing, insurance and driver eligibility stay policy-configured; no location tracking; expense linkage must deduplicate against F42/#220.",
     "F41: owner approved staged system work in #216. Service/termination history, source snapshots, policy-versioned preview scaffolding and an immutable settlement ledger can proceed; actual legal eligibility/formula/wage basis/offset/rounding and settlement payment activation remain blocked pending applicable official sources, qualified independent review and owner approval. Loan proof #300 and post-payment correction #212 remain separate dependencies.",
     "Process integrity: W3 previously ran one accidental `git diff --check` (empty output; disclosed in #327 comment). W1 inadvertently ran a second `git diff --check` while preparing clean #330 compare (no diagnostics). No tests/build/analyze/format/codegen/setup were run; avoid any further checks.",
-    "F28 UI candidate read: W2 proposal #338/7423245115 and manager review 7423265444 request owner approval for a separate scoped lot-choice read while preserving frozen balance GET. W2 proceeds with accrual-response UI independently."
+    "F28 UI candidate read: W2 proposal #338/7423245115 and manager review 7423265444 request owner approval for a separate scoped lot-choice read while preserving frozen balance GET. W2 proceeds with accrual-response UI independently.",
+    "Process integrity: W5 reported one accidental `git diff --check` while reviewing F47 UI; it produced no output. No tests/build/analyze/format/codegen or application checks were run. Keep test gate locked."
   ],
   "events": [
     {
@@ -4447,12 +4448,17 @@
       "date": "2026-12-05T04:59:52Z",
       "title": "Advanced F46 audit guards and F47 event/UI source coverage",
       "body": "W4 PR #364 advanced to 965f17c with fleet event insert safeguards and source cases. W5 PR #363 advanced to 2afbf3d with localized vehicle history. W6 matrix tracks 5b734b4. W2 PR #365 is d752857 with F46 catalog forms/retry/localization source. Manager is applying W1/W3-reviewed F46 permission, registration and event-integrity fixes on a separate branch. All checks/tests remain NOT RUN."
+    },
+    {
+      "date": "2026-12-05T05:02:00Z",
+      "title": "Updated W6 F47 evidence and recorded one accidental source check",
+      "body": "W6 updated the source matrix to match W4 #364@965f17c at 568e441. W5 disclosed an accidental git diff --check during review (no output); dashboard records this. No tests or application checks/builds ran; scope remains 66/66 and test gate stays locked."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T04:59:52Z",
+    "asOf": "2026-12-05T05:02:00Z",
     "baselineNote": "16/66 items have explicit measurements; 11/66 are code-ready, 0/66 functionally accepted. F42 draft-only partial delivery is 45% under #336; F28 is 73.5% after #353 contract sources and #358 selector UI merged (tests NOT RUN); F26 45%, F41 22.5%. Remaining 50 items await detailed mapping; this is a documented lower bound, not a claim of absent code.",
     "history": [
       {
