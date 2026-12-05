@@ -310,6 +310,16 @@ void main() {
       'Future<Map<String, dynamic>> createMyExpenseClaimDraft(',
       'Future<Map<String, dynamic>> myExpenseClaimDetail(',
     );
+    final revise = _between(
+      source,
+      'Future<Map<String, dynamic>> reviseMyExpenseClaim(',
+      'Future<Map<String, dynamic>> correctMyExpenseClaim(',
+    );
+    final correct = _between(
+      source,
+      'Future<Map<String, dynamic>> correctMyExpenseClaim(',
+      'Future<Map<String, dynamic>> submitMyExpenseClaim(',
+    );
     final withdraw = _between(
       source,
       'Future<Map<String, dynamic>> withdrawMyExpenseClaim(',
@@ -324,6 +334,8 @@ void main() {
     expect(create, contains(r"'/v1/companies/$company/my-expense-claims'"));
     expect(create, contains(r"'if-match': '$employeeVersion'"));
     expect(create, contains("'x-operation-id': operation"));
+    expect(revise, contains("'revisions'"));
+    expect(correct, contains("'corrections'"));
     expect(withdraw, contains(r"'/v1/companies/$company/my-expense-claims/$claimId/withdraw'"));
     expect(withdraw, contains(r"'if-match': '$claimVersion'"));
     expect(withdraw, contains("'x-operation-id': operation"));
