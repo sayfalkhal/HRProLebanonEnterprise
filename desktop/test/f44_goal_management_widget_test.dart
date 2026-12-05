@@ -8,13 +8,14 @@ import 'package:hrpro_desktop/presentation/f44_goal_management_page.dart';
 
 F44GoalRecord _goal({
   F44GoalCapabilities capabilities = const F44GoalCapabilities(),
+  F44GoalScope? scope,
   String status = 'assigned',
   List<F44GoalResultEntry> actuals = const [],
   String? weightPercent,
   int version = 3,
 }) => F44GoalRecord(
   id: 'goal-a',
-  scope: const F44GoalScope(
+  scope: scope ?? const F44GoalScope(
     type: F44GoalScopeType.employee,
     id: 'employee-a',
     label: 'Employee A',
@@ -492,6 +493,28 @@ void main() {
     expect(find.textContaining('score'), findsNothing);
     expect(find.textContaining('salary'), findsNothing);
     expect(find.textContaining('payroll'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('team goal revision remains unavailable pending scope-source approval', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..record = _goal(
+        scope: const F44GoalScope(
+          type: F44GoalScopeType.team,
+          id: 'team-c',
+          label: 'Team C',
+        ),
+        capabilities: const F44GoalCapabilities(canRevise: true),
+      );
+    await tester.pumpWidget(
+      _app(F44GoalDetailPage(goalId: 'goal-a', client: client)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('f44-goal-revise')), findsNothing);
+    expect(client.choicesScope, isNull);
     expect(tester.takeException(), isNull);
   });
 
