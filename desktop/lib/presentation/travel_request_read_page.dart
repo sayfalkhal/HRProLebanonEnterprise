@@ -39,6 +39,7 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   TravelRequestListResult? _result;
   bool _loading = true;
   String? _error;
+  int _subjectsLoadGeneration = 0;
 
   @override
   void initState() {
@@ -47,19 +48,20 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   }
 
   Future<void> _loadSubjects() async {
+    final generation = ++_subjectsLoadGeneration;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final subjects = await widget.client.availableSubjects();
-      if (!mounted) return;
+      if (!mounted || generation != _subjectsLoadGeneration) return;
       setState(() {
         _subjects = subjects;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _subjectsLoadGeneration) return;
       setState(() {
         _error = _travelText(context, 'تعذر تحميل قائمة الموظفين المصرح بها.', 'Could not load the authorized employee list.', 'Impossible de charger la liste des salariés autorisés.');
         _loading = false;
