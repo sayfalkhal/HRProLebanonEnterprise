@@ -517,6 +517,13 @@ final class EmployeeLeaves {
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
             AND archived_at IS NULL
         ''',
+        'contract' => '''
+          SELECT c.id FROM hr.employee_contract c
+          JOIN hr.employee e
+            ON e.company_id=c.company_id AND e.id=c.employee_id
+          WHERE c.company_id=CAST(@company AS uuid)
+            AND c.id=CAST(@id AS uuid) AND e.archived_at IS NULL
+        ''',
         _ => throw const LeaveBalanceConfiguration(),
       };
       final rows = await tx.execute(

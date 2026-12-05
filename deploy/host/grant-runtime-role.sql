@@ -48,6 +48,9 @@ GRANT SELECT ON hr.employee_leave_balance_lot TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation TO hrpro_api;
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot,
   hr.employee_leave_balance_lot_allocation FROM hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_contract_eligibility_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.employee_contract_eligibility_event_id_seq TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_contract_eligibility_event FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
