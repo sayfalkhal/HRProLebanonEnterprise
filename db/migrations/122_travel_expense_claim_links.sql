@@ -149,14 +149,17 @@ BEGIN
   WHERE c.company_id=p_company AND c.id=p_claim
   FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
+  -- Travel authorization locks employee before request; use the same order
+  -- after the claim lock so concurrent transfers cannot deadlock link writes.
+  SELECT e.branch_id INTO v_employee_branch FROM hr.employee e
+  WHERE e.company_id=p_company AND e.id=v_employee AND e.archived_at IS NULL
+  FOR SHARE;
+  IF NOT FOUND THEN RETURN; END IF;
   SELECT t.branch_id,t.status,t.version,t.current_revision,t.current_revision_kind
     INTO v_travel_branch,v_travel_status,v_travel_version,v_travel_revision,v_travel_kind
   FROM hr.travel_request t
   WHERE t.company_id=p_company AND t.employee_id=v_employee AND t.id=p_travel_request
   FOR UPDATE;
-  IF NOT FOUND THEN RETURN; END IF;
-  SELECT e.branch_id INTO v_employee_branch FROM hr.employee e
-  WHERE e.company_id=p_company AND e.id=v_employee AND e.archived_at IS NULL;
   IF NOT FOUND OR v_travel_branch IS DISTINCT FROM v_claim_branch
       OR v_employee_branch IS DISTINCT FROM v_travel_branch
       OR NOT hr.travel_scope_access(p_company,v_travel_branch,'travel.manage')
@@ -203,19 +206,19 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'travel claim link conflict' USING ERRCODE='P0409';
   END IF;
+  SELECT e.branch_id INTO employee_branch FROM hr.employee e
+  WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id
+    AND e.archived_at IS NULL
+  FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'travel claim link conflict' USING ERRCODE='P0409';
+  END IF;
   SELECT t.status,t.version,t.current_revision,t.current_revision_kind,t.branch_id
     INTO travel_status,travel_version,travel_revision,travel_kind,travel_branch
   FROM hr.travel_request t
   WHERE t.company_id=NEW.company_id AND t.employee_id=NEW.employee_id
     AND t.id=NEW.travel_request_id
   FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'travel claim link conflict' USING ERRCODE='P0409';
-  END IF;
-  SELECT e.branch_id INTO employee_branch FROM hr.employee e
-  WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id
-    AND e.archived_at IS NULL
-  FOR SHARE;
   IF NOT FOUND OR claim_status<>'draft' OR claim_version<>NEW.linked_claim_version
       OR claim_revision<>NEW.linked_claim_revision
       OR travel_status<>'approved' OR travel_kind NOT IN ('submission','amendment')
@@ -362,6 +365,7 @@ DECLARE
   travel_status text;
   travel_version integer;
   travel_revision integer;
+  employee_branch uuid;
   link_event text;
 BEGIN
   IF NEW.event NOT IN ('submitted','resubmitted','corrected','review_approved',
@@ -375,6 +379,17 @@ BEGIN
   SELECT c.status,c.current_revision INTO claim_status,claim_revision
   FROM hr.expense_claim c WHERE c.company_id=NEW.company_id
     AND c.employee_id=NEW.employee_id AND c.id=NEW.claim_id;
+  IF NEW.event IN ('submitted','resubmitted','corrected') THEN
+    -- Claim writes hold the claim row. Lock employee before trip to match the
+    -- travel authorization lock order and keep transfer from racing revalidation.
+    SELECT e.branch_id INTO employee_branch FROM hr.employee e
+    WHERE e.company_id=link_row.company_id AND e.id=link_row.employee_id
+      AND e.archived_at IS NULL
+    FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'linked employee unavailable' USING ERRCODE='P0409';
+    END IF;
+  END IF;
   SELECT t.status,t.version,t.current_revision INTO travel_status,travel_version,travel_revision
   FROM hr.travel_request t WHERE t.company_id=link_row.company_id
     AND t.employee_id=link_row.employee_id AND t.id=link_row.travel_request_id
@@ -392,9 +407,7 @@ BEGIN
       OR NOT hr.employee_has_access(link_row.company_id,link_row.employee_id,'employee.read_sensitive')
       OR (link_row.branch_id IS NOT NULL AND NOT hr.attendance_branch_is_active(
         link_row.company_id,link_row.branch_id))
-      OR NOT EXISTS (SELECT 1 FROM hr.employee e WHERE e.company_id=link_row.company_id
-        AND e.id=link_row.employee_id AND e.archived_at IS NULL
-        AND e.branch_id IS NOT DISTINCT FROM link_row.branch_id)
+      OR employee_branch IS DISTINCT FROM link_row.branch_id
       OR NOT EXISTS (SELECT 1 FROM hr.travel_request t WHERE t.company_id=link_row.company_id
         AND t.employee_id=link_row.employee_id AND t.id=link_row.travel_request_id
         AND t.branch_id IS NOT DISTINCT FROM link_row.branch_id)
