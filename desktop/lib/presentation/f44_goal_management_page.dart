@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/f44_goal_client.dart';
+import '../data/f44_goal_history_client.dart';
 import '../data/host_client.dart';
+import 'f44_goal_history_page.dart';
 
 String _goalText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -895,6 +897,17 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
     }
   }
 
+  Future<void> _openHistory(F44GoalRecord goal) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => F44GoalHistoryPage(
+          goalId: goal.id,
+          client: F44GoalHistoryClient(widget.client),
+        ),
+      ),
+    );
+  }
+
   Future<void> _runMutation(
     String signature,
     Future<F44GoalMutationResult> Function(F44GoalRecord goal, String opId)
@@ -1134,6 +1147,12 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                         icon: const Icon(Icons.lock_outline),
                         label: Text(_goalText(context, 'إغلاق الهدف', 'Close goal', 'Clôturer l’objectif')),
                       ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('f44-goal-open-history'),
+                      onPressed: () => _openHistory(goal),
+                      icon: const Icon(Icons.history),
+                      label: Text(_goalText(context, 'سجل الهدف', 'Goal history', 'Historique de l’objectif')),
+                    ),
                   ],
                 ),
                 if (_saving) const LinearProgressIndicator(),
@@ -1163,7 +1182,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                             : null,
                       ),
                     ),
-                    if (result.reviewedAt != null || result.reviewNote != null)
+                    if (result.reviewedAt != null)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(
                           start: 16,
@@ -1173,8 +1192,6 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                         child: Text([
                           if (result.reviewedAt != null)
                             '${_goalText(context, 'تاريخ المراجعة', 'Reviewed', 'Examiné')}: ${result.reviewedAt}',
-                          if (result.reviewNote != null && result.reviewNote!.isNotEmpty)
-                            '${_goalText(context, 'ملاحظة المراجع', 'Reviewer note', 'Note du réviseur')}: ${result.reviewNote}',
                         ].join('\n')),
                       ),
                 const SizedBox(height: 12),
@@ -1190,8 +1207,6 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                         [
                           if (event.summary != null && event.summary!.isNotEmpty)
                             event.summary!,
-                          if (event.note != null && event.note!.isNotEmpty)
-                            event.note!,
                           event.occurredAt,
                         ].join('\n'),
                         textDirection: TextDirection.ltr,
@@ -1220,7 +1235,7 @@ String _goalActionLabel(BuildContext context, String action) => switch (action) 
   'reviewed' => _goalText(context, 'تمت المراجعة', 'Reviewed', 'Examiné'),
   'approved' => _goalText(context, 'تم الاعتماد', 'Approved', 'Approuvé'),
   'closed' => _goalText(context, 'تم الإغلاق', 'Closed', 'Clôturé'),
-  _ => action,
+  _ => _goalText(context, 'تغيير', 'Changed', 'Modifié'),
 };
 
 String _goalHistoryKindLabel(BuildContext context, String kind) => switch (kind) {
