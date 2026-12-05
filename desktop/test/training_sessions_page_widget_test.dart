@@ -59,14 +59,16 @@ Map<String, dynamic> _session({
   String id = _sessionId,
   int version = 3,
   String status = 'scheduled',
+  String deliveryMode = 'in_person',
+  String? location,
   String? branchId,
   TrainingCourseType? trainingType,
 }) => {
   'id': id,
   'course_id': _courseId,
   'branch_id': branchId,
-  'delivery_mode': 'in_person',
-  'location': null,
+  'delivery_mode': deliveryMode,
+  'location': location,
   'starts_at': '2026-12-05T09:00:00Z',
   'ends_at': '2026-12-05T11:00:00Z',
   'capacity': null,
@@ -155,6 +157,88 @@ void main() {
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty session locations are omitted while configured locations remain visible', (tester) async {
+    for (final (locale, locationLabel) in [
+      (const Locale('en'), 'Location'),
+      (const Locale('ar'), 'الموقع'),
+      (const Locale('fr'), 'Lieu'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [
+              _session(id: _sessionId, location: ''),
+              _session(
+                id: '97000000-0000-4000-a000-000000000007',
+                location: '   ',
+              ),
+              _session(
+                id: '97000000-0000-4000-a000-000000000008',
+                location: 'Training room 4',
+              ),
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining('Training room 4'), findsOneWidget);
+      expect(find.textContaining(locationLabel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('unknown session delivery mode uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'نمط غير متاح'),
+      (const Locale('en'), 'Mode unavailable'),
+      (const Locale('fr'), 'Mode indisponible'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session(deliveryMode: 'future_mode')],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_mode'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('unknown session status uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'حالة غير معروفة'),
+      (const Locale('en'), 'Unknown status'),
+      (const Locale('fr'), 'Statut inconnu'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session(status: 'future_state')],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_state'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('session list shows only the returned type snapshot and preserves null as unconfigured', (tester) async {

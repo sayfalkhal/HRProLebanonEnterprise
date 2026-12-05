@@ -20,7 +20,7 @@ String _sessionModeLabel(BuildContext context, String mode) => switch (mode) {
   'in_person' => _sessionText(context, 'حضوري', 'In person', 'En présentiel'),
   'remote' => _sessionText(context, 'عن بُعد', 'Remote', 'À distance'),
   'hybrid' => _sessionText(context, 'مختلط', 'Hybrid', 'Hybride'),
-  _ => mode,
+  _ => _sessionText(context, 'نمط غير متاح', 'Mode unavailable', 'Mode indisponible'),
 };
 
 String _sessionStatusLabel(BuildContext context, String status) => switch (status) {
@@ -28,7 +28,7 @@ String _sessionStatusLabel(BuildContext context, String status) => switch (statu
   'scheduled' => _sessionText(context, 'مجدولة', 'Scheduled', 'Planifiée'),
   'cancelled' => _sessionText(context, 'ملغاة', 'Cancelled', 'Annulée'),
   'completed' => _sessionText(context, 'مكتملة', 'Completed', 'Terminée'),
-  _ => status,
+  _ => _sessionText(context, 'حالة غير معروفة', 'Unknown status', 'Statut inconnu'),
 };
 
 String _sessionTrainingTypeLabel(
@@ -679,7 +679,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                           : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
                       textDirection: TextDirection.ltr,
                     ),
-                    if (session.location != null)
+                    if (session.location?.trim().isNotEmpty == true)
                       Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
                     Text(
                       session.capacity == null

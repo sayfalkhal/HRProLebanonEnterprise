@@ -43,7 +43,7 @@ String _assignmentError(BuildContext context, Object error) => switch (error) {
 String _instructorStatusLabel(BuildContext context, String status) => switch (status) {
   'active' => _assignmentText(context, 'نشط', 'Active', 'Actif'),
   'archived' => _assignmentText(context, 'مؤرشف', 'Archived', 'Archivé'),
-  _ => status,
+  _ => _assignmentText(context, 'حالة غير متاحة', 'Status unavailable', 'Statut indisponible'),
 };
 
 /// Embeddable, add-only instructor assignment panel for a training session.
