@@ -41939,13 +41939,20 @@ void main() {
               'approval_approved',
               operation(47),
             ]);
-            final secondStoredScopeApproval = await decideTravel(
+            final secondStoredScopeApproval = await call(
+              'POST',
+              '/v1/companies/$company/travel/requests/$storedScopeTripId/decision',
               token: reviewer2Token,
-              version: firstStoredScopeApproval.body['request']['version'] as int,
-              op: 50,
-              requestId: storedScopeTripId!,
+              headers: {
+                'If-Match': '${firstStoredScopeApproval.body['request']['version']}',
+                'x-operation-id': operation(50),
+              },
+              body: const {'decision': 'approved', 'reason': null},
             );
-            expect(secondStoredScopeApproval,
+            expect(secondStoredScopeApproval.status, 200,
+                reason: '${secondStoredScopeApproval.body}');
+            expect(secondStoredScopeApproval.body['request']['status'], 'approved');
+            expect(secondStoredScopeApproval.body['request']['version'],
                 greaterThan(firstStoredScopeApproval.body['request']['version'] as int));
             final storedDecisionFact = await owner.execute(Sql.named('''
               SELECT d.actor_id::text,d.decision,d.operation_id::text,
