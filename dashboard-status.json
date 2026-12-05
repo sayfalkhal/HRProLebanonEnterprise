@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:13:47Z",
+  "updatedAt": "2026-12-05T06:15:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,11 +57,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review #367 grants plus #374/#378 integration; backup F46/F43 backend review.",
-      "updatedAt": "2026-12-05T06:10:00Z",
-      "lastConfirmedAt": "2026-12-05T06:10:00Z",
-      "branch": "task/B010-W1-F46-session-instructors-api@fede4b4",
-      "lastDelivery": "Resumed for read-only grant/integration review; no checks."
+      "task": "Implement F46 session instructor assignment UI/client for #377 in isolated files; no unassign; same-op retry and session version propagation.",
+      "updatedAt": "2026-12-05T06:15:00Z",
+      "lastConfirmedAt": "2026-12-05T06:15:00Z",
+      "branch": "task/B010-W1-F46-session-instructors-ui (starting at batch/B010@7939a70)",
+      "lastDelivery": "Confirmed clean branch and isolated session UI work from #368; no shared dispatch or W2 #378 files."
     },
     {
       "id": "W2",
@@ -79,11 +79,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Continue F46 source-only test matrix for #374/#377/latest #378/#376, then F43 NOT RUN sources.",
-      "updatedAt": "2026-12-05T06:10:00Z",
-      "lastConfirmedAt": "2026-12-05T06:10:00Z",
-      "branch": "task/B010-W3-F46-training-tests@8689d88",
-      "lastDelivery": "Resumed to extend source matrix; all tests remain NOT RUN."
+      "task": "Extend NOT RUN source/widget coverage for #378, #376, and registration replay/retry/stale conflicts; no execution.",
+      "updatedAt": "2026-12-05T06:15:00Z",
+      "lastConfirmedAt": "2026-12-05T06:15:00Z",
+      "branch": "task/B010-W3-F46-training-tests@a5af8dc",
+      "lastDelivery": "#W3 pushed a5af8dc source cases for tenant isolation, foreign provider, instructor/assignment event actor/version/replay. NOT RUN."
     },
     {
       "id": "W4",
@@ -111,12 +111,12 @@
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
-      "status": "unknown",
-      "task": "Reassigned to independent #374/#378 source review and later F43 review; latest active confirmation pending.",
-      "updatedAt": "2026-12-05T06:13:47Z",
-      "lastConfirmedAt": "2026-12-05T06:12:00Z",
-      "branch": "task/B010-W6-F47-fleet-sources",
-      "lastDelivery": "#367 grants confirmed; review of W2 branch-reader follow-up pending."
+      "status": "active",
+      "task": "Read-only review #374@823dc6d and #378@48db920 complete; take F43 API review when W4 posts head; secondary F46 review as needed.",
+      "updatedAt": "2026-12-05T06:15:00Z",
+      "lastConfirmedAt": "2026-12-05T06:15:00Z",
+      "branch": "PR review #374/#378",
+      "lastDelivery": "Confirmed #374 branch read/manage/review scope and company-only writes; #378 branch readers survive provider 403. No fixes/checks needed."
     }
   ],
   "items": [
@@ -3865,6 +3865,24 @@
       "branch": "task/B010-M-SIX-WORKER-PROTOCOL@7ac5781",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/379",
       "updatedAt": "2026-12-05T06:13:47Z"
+    },
+    {
+      "id": "B010-F46-INSTRUCTOR-UI-SOURCE-COVERAGE",
+      "status": "in_progress",
+      "worker": "W3",
+      "name": "W3 source checkpoint a5af8dc adds tenant isolation, foreign-provider write rejection with no receipt, and actor/version event + replay assertions for instructor and session assignment. All NOT RUN; extending widget recovery cases.",
+      "branch": "task/B010-W3-F46-training-tests@a5af8dc",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/tree/task/B010-W3-F46-training-tests",
+      "updatedAt": "2026-12-05T06:15:00Z"
+    },
+    {
+      "id": "B010-F46-SESSION-INSTRUCTOR-UI",
+      "status": "in_progress",
+      "worker": "W1",
+      "name": "New isolated localized assignment component/client for #377; same-operation retry, session version propagation, explicit manager gate, no unassign. Branch from batch/B010@7939a70.",
+      "branch": "task/B010-W1-F46-session-instructors-ui",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/362",
+      "updatedAt": "2026-12-05T06:15:00Z"
     }
   ],
   "blockers": [
@@ -5088,6 +5106,24 @@
       "worker": "M",
       "status": "active",
       "message": "Pushed documentation PR #379@7ac5781 to align AGENTS.md, manager protocol and dashboard docs with approved W1–W6 model; no tests/checks."
+    },
+    {
+      "at": "2026-12-05T06:15:00Z",
+      "worker": "W1",
+      "status": "active",
+      "message": "Started isolated #377 session-instructor assignment UI/client branch from current batch/B010; no unassign; no checks."
+    },
+    {
+      "at": "2026-12-05T06:15:00Z",
+      "worker": "W3",
+      "status": "active",
+      "message": "F46 NOT RUN source checkpoint a5af8dc published; expanding UI retry/conflict/error states."
+    },
+    {
+      "at": "2026-12-05T06:15:00Z",
+      "worker": "W6",
+      "status": "active",
+      "message": "Read-only source reviews of #374 and fixed #378 completed with no remaining required correction; F43 API review next."
     }
   ],
   "progressV2": {
