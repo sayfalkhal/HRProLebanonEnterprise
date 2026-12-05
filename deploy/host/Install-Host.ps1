@@ -36,7 +36,7 @@ function Get-InstallerText([string]$Key) {
       companyArPrompt = 'Company name in Arabic'
       companyEnPrompt = 'Company name in English'
       companyFrPrompt = 'Company name in French'
-      usernameInvalid = 'Administrator username must be 1 to 80 lowercase letters, digits, dots, underscores, @ signs, or hyphens, and start with a letter or digit.'
+      usernameInvalid = 'Administrator username must be 1 to 80 ASCII lowercase letters, digits, dots, underscores, @ signs, or hyphens, and start with a letter or digit.'
       passwordShort = 'Administrator password must contain at least 14 characters.'
       companyNamesInvalid = 'Enter Arabic, English, and French company names. Each name must contain 1 to 160 characters.'
     }
@@ -46,7 +46,7 @@ function Get-InstallerText([string]$Key) {
       companyArPrompt = 'Nom de l’entreprise en arabe'
       companyEnPrompt = 'Nom de l’entreprise en anglais'
       companyFrPrompt = 'Nom de l’entreprise en français'
-      usernameInvalid = 'Le nom d’administrateur doit contenir de 1 à 80 caractères : minuscules, chiffres, point, souligné, @ ou tiret. Il doit commencer par une lettre ou un chiffre.'
+      usernameInvalid = 'Le nom d’administrateur doit contenir de 1 à 80 caractères : lettres minuscules ASCII, chiffres, point, souligné, @ ou tiret. Il doit commencer par une lettre ou un chiffre.'
       passwordShort = 'Le mot de passe administrateur doit contenir au moins 14 caractères.'
       companyNamesInvalid = 'Saisissez les noms de l’entreprise en arabe, anglais et français. Chaque nom doit contenir de 1 à 160 caractères.'
     }
@@ -56,7 +56,7 @@ function Get-InstallerText([string]$Key) {
       companyArPrompt = 'اسم الشركة بالعربية'
       companyEnPrompt = 'اسم الشركة بالإنجليزية'
       companyFrPrompt = 'اسم الشركة بالفرنسية'
-      usernameInvalid = 'يجب أن يتكون اسم المسؤول من 1 إلى 80 حرفاً صغيراً أو رقماً أو نقطة أو شرطة سفلية أو @ أو شرطة، وأن يبدأ بحرف أو رقم.'
+      usernameInvalid = 'يجب أن يتكون اسم المسؤول من 1 إلى 80 حرفاً لاتينياً صغيراً أو رقماً أو نقطة أو شرطة سفلية أو @ أو شرطة، وأن يبدأ بحرف أو رقم.'
       passwordShort = 'يجب أن تتكون كلمة مرور المسؤول من 14 حرفاً على الأقل.'
       companyNamesInvalid = 'أدخل أسماء الشركة بالعربية والإنجليزية والفرنسية. يجب أن يتكون كل اسم من 1 إلى 160 حرفاً.'
     }
