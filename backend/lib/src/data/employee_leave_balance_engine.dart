@@ -99,6 +99,87 @@ final class EmployeeLeaveBalanceEngine {
     };
   });
 
+  Future<Map<String, dynamic>> allocationCandidates({
+    required String actor,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String effectiveOn,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await _lockLedger(tx, company, employee, leaveType);
+    final policies = await _policies(tx, company, employee, leaveType);
+    final policy = _policyAt(policies, effectiveOn);
+    if (policy == null) throw const LeaveBalanceUnresolved();
+    final history = await _readHistory(tx, company, employee, effectiveOn);
+    final selected = await _resolveRule(
+      tx,
+      company: company,
+      employee: employee,
+      date: effectiveOn,
+      configuration: policy.configuration,
+      history: history,
+    );
+    if (selected == null) throw const LeaveBalanceUnresolved();
+    if (selected.rule.expiryMode != 'after_days') {
+      throw const OperationConflict();
+    }
+    await _validateScheduleDay(
+      tx,
+      company: company,
+      employee: employee,
+      rule: selected.rule,
+      date: effectiveOn,
+    );
+    final currentUnit = await _ledgerUnit(tx, company, employee, leaveType);
+    if (currentUnit != null && currentUnit != selected.rule.unit) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT l.id::text,
+          (l.original_amount-COALESCE(
+            sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0
+          ))::numeric::text,
+          l.unit,l.effective_on::text,l.expires_on::text
+        FROM hr.employee_leave_balance_lot l
+        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+          ON a.company_id=l.company_id AND a.lot_id=l.id
+        LEFT JOIN hr.employee_leave_balance_ledger reduction
+          ON reduction.company_id=a.company_id
+            AND reduction.id=a.reduction_ledger_id
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid)
+          AND l.leave_type=@leave_type
+          AND l.unit=@unit
+          AND l.effective_on<=CAST(@date AS date)
+          AND (l.expires_on IS NULL OR l.expires_on>CAST(@date AS date))
+        GROUP BY l.id,l.original_amount,l.unit,l.effective_on,l.expires_on
+        HAVING l.original_amount>COALESCE(
+          sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0)
+        ORDER BY l.effective_on,l.id
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'unit': selected.rule.unit,
+        'date': effectiveOn,
+      },
+    );
+    return {
+      'candidates': [
+        for (final row in rows)
+          {
+            'lot_id': row[0], 'available': row[1], 'unit': row[2],
+            'effective_on': row[3], 'expires_on': row[4],
+          },
+      ],
+      'ledger_version': await _ledgerVersion(tx, company, employee, leaveType),
+    };
+  });
+
   Future<Map<String, dynamic>> accrue({
     required String actor,
     required String company,
