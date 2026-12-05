@@ -317,6 +317,7 @@ final class TravelRequests {
           current_policy_version
         FROM hr.travel_request WHERE company_id=CAST(@company AS uuid)
           AND id=CAST(@id AS uuid)
+        FOR SHARE
       '''),
       parameters: {'company': company, 'id': id},
     );
