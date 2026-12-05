@@ -35,6 +35,24 @@ GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
   hr.expense_claim_event TO hrpro_api;
 GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
   TO hrpro_api;
+GRANT SELECT,INSERT ON hr.expense_claim_category,hr.expense_claim_currency,
+  hr.expense_claim_review_policy,hr.expense_claim_config_event,
+  hr.expense_claim_review_cycle,hr.expense_claim_review_step,
+  hr.expense_claim_review_decision TO hrpro_api;
+GRANT UPDATE(status,version,current_revision,current_cycle,updated_at)
+  ON hr.expense_claim TO hrpro_api;
+GRANT UPDATE(label_ar,label_en,label_fr,active,version,updated_by,updated_at)
+  ON hr.expense_claim_category TO hrpro_api;
+GRANT UPDATE(active,version,updated_by,updated_at)
+  ON hr.expense_claim_currency TO hrpro_api;
+GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at)
+  ON hr.expense_claim_review_policy TO hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),
+  hr.expense_claim_config_access(uuid,uuid) TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,
+  hr.expense_claim_review_cycle,hr.expense_claim_review_step,
+  hr.expense_claim_review_decision FROM hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_access(uuid,uuid,text)
   TO hrpro_api;
