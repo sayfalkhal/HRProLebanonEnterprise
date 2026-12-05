@@ -400,12 +400,10 @@ final class ExpenseClaimRequest {
   }
 
   String _currency(Object? value) {
-    if (value is! String) throw const FormatException('Invalid currency');
-    final normalized = value.toUpperCase();
-    if (!_currencyPattern.hasMatch(normalized)) {
+    if (value is! String || !_currencyPattern.hasMatch(value)) {
       throw const FormatException('Invalid currency');
     }
-    return normalized;
+    return value;
   }
 
   String _configuredCurrency(Object? value) {
