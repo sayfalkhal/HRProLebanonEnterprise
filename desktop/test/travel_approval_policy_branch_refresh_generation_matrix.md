@@ -1,8 +1,8 @@
 # F43 travel policy branch refresh generation coverage
 
 **Source dependency:** PR #573 at
-`6be75e35d94267fa2f809b18a62af7f6499d7454` (base at the time: B010
-`841931e12caab4bb143f4b1b77663e4da634ded0`).
+`9662b18419d62981dcb68743a08cf5a0845b3d55` (base: B010
+`2ea6b074edf7e33719bfc0389a3a598027baff78`).
 Both controlled-response widget cases are **NOT RUN**.
 
 | Invariant | Scenario | Status |
