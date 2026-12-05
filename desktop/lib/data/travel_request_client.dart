@@ -89,6 +89,74 @@ class TravelRequestsResult {
       );
 }
 
+class TravelRequestRevisionRecord {
+  const TravelRequestRevisionRecord({
+    required this.revision,
+    required this.revisionKind,
+    required this.branchId,
+    required this.destination,
+    required this.businessPurpose,
+    required this.departureOn,
+    required this.returnOn,
+    required this.projectId,
+    required this.costCenterId,
+    required this.estimatedAmount,
+    required this.estimatedCurrency,
+    required this.approvalPolicyId,
+    required this.approvalPolicyVersion,
+    required this.submittedBy,
+    required this.createdBy,
+    required this.createdAt,
+  });
+
+  final int revision;
+  final String revisionKind;
+  final String? branchId;
+  final String destination;
+  final String businessPurpose;
+  final String departureOn;
+  final String returnOn;
+  final String? projectId;
+  final String? costCenterId;
+  final String? estimatedAmount;
+  final String? estimatedCurrency;
+  final String? approvalPolicyId;
+  final int? approvalPolicyVersion;
+  final String? submittedBy;
+  final String createdBy;
+  final String createdAt;
+
+  factory TravelRequestRevisionRecord.fromJson(Map<String, dynamic> json) =>
+      TravelRequestRevisionRecord(
+        revision: json['revision'] as int,
+        revisionKind: json['revision_kind'] as String,
+        branchId: json['branch_id'] as String?,
+        destination: json['destination'] as String,
+        businessPurpose: json['business_purpose'] as String,
+        departureOn: json['departure_on'] as String,
+        returnOn: json['return_on'] as String,
+        projectId: json['project_id'] as String?,
+        costCenterId: json['cost_center_id'] as String?,
+        estimatedAmount: json['estimated_amount'] as String?,
+        estimatedCurrency: json['estimated_currency'] as String?,
+        approvalPolicyId: json['approval_policy_id'] as String?,
+        approvalPolicyVersion: json['approval_policy_version'] as int?,
+        submittedBy: json['submitted_by'] as String?,
+        createdBy: json['created_by'] as String,
+        createdAt: json['created_at'] as String,
+      );
+}
+
+class TravelRequestDetailResult {
+  const TravelRequestDetailResult({
+    required this.request,
+    required this.revisions,
+  });
+
+  final TravelRequestRecord request;
+  final List<TravelRequestRevisionRecord> revisions;
+}
+
 class TravelRequestClient {
   const TravelRequestClient(this.host);
 
@@ -106,6 +174,28 @@ class TravelRequestClient {
       queryParameters: {'employee_id': employeeId},
     ),
   );
+
+  Future<TravelRequestDetailResult> detail(
+    String token,
+    String companyId,
+    String requestId,
+  ) async {
+    final json = await _request(
+      'GET',
+      '/v1/companies/$companyId/travel/requests/$requestId',
+      token: token,
+    );
+    return TravelRequestDetailResult(
+      request: TravelRequestRecord.fromJson(
+        Map<String, dynamic>.from(json['request'] as Map),
+      ),
+      revisions: ((json['revisions'] as List?) ?? const [])
+          .map((row) => TravelRequestRevisionRecord.fromJson(
+                Map<String, dynamic>.from(row as Map),
+              ))
+          .toList(),
+    );
+  }
 
   Future<void> create(
     String token,
@@ -201,6 +291,64 @@ class TravelRequestClient {
     int version,
     String operationId,
   ) => _transition(token, companyId, requestId, 'cancel', version, operationId);
+
+  Future<void> amendApproved(
+    String token,
+    String companyId,
+    String requestId,
+    int version,
+    String operationId, {
+    required String destination,
+    required String businessPurpose,
+    required String departureOn,
+    required String returnOn,
+    required String? branchId,
+    required String? projectId,
+    required String? costCenterId,
+    required String? estimatedAmount,
+    required String? estimatedCurrency,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$companyId/travel/requests/$requestId/amendments',
+      token: token,
+      headers: {
+        'if-match': '$version',
+        'x-operation-id': operationId,
+      },
+      body: {
+        'kind': 'amendment',
+        'destination': destination,
+        'business_purpose': businessPurpose,
+        'departure_on': departureOn,
+        'return_on': returnOn,
+        'branch_id': branchId,
+        'project_id': projectId,
+        'cost_center_id': costCenterId,
+        'estimated_amount': estimatedAmount,
+        'estimated_currency': estimatedCurrency,
+      },
+    );
+  }
+
+  Future<void> requestApprovedCancellation(
+    String token,
+    String companyId,
+    String requestId,
+    int version,
+    String operationId,
+  ) async {
+    await _request(
+      'POST',
+      '/v1/companies/$companyId/travel/requests/$requestId/amendments',
+      token: token,
+      headers: {
+        'if-match': '$version',
+        'x-operation-id': operationId,
+      },
+      body: const {'kind': 'cancellation'},
+    );
+  }
 
   Future<void> _transition(
     String token,

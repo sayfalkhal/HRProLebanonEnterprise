@@ -7,6 +7,7 @@ import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/travel_request_client.dart';
+import 'employee_travel_request_detail_page.dart';
 
 String _travelText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -17,7 +18,7 @@ String _travelText(BuildContext context, String ar, String en, String fr) =>
 
 String _travelStatus(BuildContext context, String status) => switch (status) {
   'draft' => _travelText(context, 'مسودة', 'Draft', 'Brouillon'),
-  'submitted' => _travelText(context, 'مقدّم', 'Submitted', 'Soumis'),
+  'pending_approval' => _travelText(context, 'بانتظار الموافقة', 'Pending approval', 'En attente d’approbation'),
   'approved' => _travelText(context, 'موافق عليه', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelText(context, 'ملغى', 'Cancelled', 'Annulé'),
@@ -211,6 +212,92 @@ class _EmployeeTravelRequestsPageState
     );
   }
 
+  Future<void> _amendApproved(TravelRequestRecord request) async {
+    if (_capabilities?.canManage != true || request.status != 'approved') return;
+    final draft = await showDialog<_TravelDraft>(
+      context: context,
+      builder: (_) => _TravelRequestFormDialog(
+        request: request,
+        amendment: true,
+        branches: widget.branches,
+        employeeBranchId: widget.employee.branchId,
+      ),
+    );
+    if (draft == null || !mounted) return;
+    final body = draft.amendmentBody();
+    final signature = _signature(
+      'amend:${request.id}',
+      body,
+      version: request.version,
+    );
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    await _mutate(
+      signature,
+      () => _client.amendApproved(
+        token,
+        widget.company.id,
+        request.id,
+        request.version,
+        _operationFor(signature),
+        destination: draft.destination,
+        businessPurpose: draft.businessPurpose,
+        departureOn: draft.departureOn,
+        returnOn: draft.returnOn,
+        branchId: draft.branchId,
+        projectId: draft.projectId,
+        costCenterId: draft.costCenterId,
+        estimatedAmount: draft.estimatedAmount,
+        estimatedCurrency: draft.estimatedCurrency,
+      ),
+    );
+  }
+
+  Future<void> _requestApprovedCancellation(
+    TravelRequestRecord request,
+  ) async {
+    if (_capabilities?.canManage != true || request.status != 'approved') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_travelText(context, 'طلب إلغاء رحلة معتمدة؟', 'Request cancellation of approved travel?', 'Demander l’annulation du voyage approuvé ?')),
+        content: Text(_travelText(
+          context,
+          'سيُرسل الإلغاء كتعديل جديد لمراجعة مستقلة؛ لن يُلغى الطلب فوراً.',
+          'Cancellation will be submitted as a new amendment for independent review; the request will not be cancelled immediately.',
+          'L’annulation sera soumise comme une nouvelle modification pour examen indépendant; la demande ne sera pas annulée immédiatement.',
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_travelText(context, 'رجوع', 'Keep', 'Conserver'))),
+          FilledButton(
+            key: const ValueKey('travel-request-cancellation-amendment-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_travelText(context, 'إرسال للإلغاء للمراجعة', 'Submit cancellation for review', 'Soumettre l’annulation pour examen')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final body = const {'kind': 'cancellation'};
+    final signature = _signature(
+      'cancellation-amendment:${request.id}',
+      body,
+      version: request.version,
+    );
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    await _mutate(
+      signature,
+      () => _client.requestApprovedCancellation(
+        token,
+        widget.company.id,
+        request.id,
+        request.version,
+        _operationFor(signature),
+      ),
+    );
+  }
+
   Future<void> _transition(TravelRequestRecord request, String action) async {
     if (_capabilities?.canManage != true) return;
     final signature = _signature(
@@ -238,6 +325,19 @@ class _EmployeeTravelRequestsPageState
               _operationFor(signature),
             ),
     );
+  }
+
+  Future<void> _openRequestDetail(TravelRequestRecord request) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => EmployeeTravelRequestDetailPage(
+          company: widget.company,
+          requestId: request.id,
+          branches: widget.branches,
+        ),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _mutate(String signature, Future<void> Function() action) async {
@@ -337,6 +437,7 @@ class _EmployeeTravelRequestsPageState
                 '${_travelText(context, 'الإصدار', 'Version', 'Version')} ${request.version} · ${_travelText(context, 'المراجعة', 'Revision', 'Révision')} ${request.currentRevision}',
               ].join('\n')),
               isThreeLine: true,
+              onTap: () => _openRequestDetail(request),
               trailing: canManage
                   ? _actions(context, request)
                   : null,
@@ -366,13 +467,31 @@ class _EmployeeTravelRequestsPageState
         ),
       );
     }
-    if (request.status == 'draft' || request.status == 'submitted') {
+    if (request.status == 'draft' || request.status == 'pending_approval') {
       actions.add(
         IconButton(
           key: ValueKey('travel-request-cancel-${request.id}'),
           tooltip: _travelText(context, 'إلغاء الطلب', 'Cancel request', 'Annuler la demande'),
           onPressed: () => _confirmCancel(context, request),
           icon: const Icon(Icons.cancel_outlined),
+        ),
+      );
+    }
+    if (request.status == 'approved') {
+      actions.add(
+        IconButton(
+          key: ValueKey('travel-request-amend-${request.id}'),
+          tooltip: _travelText(context, 'تعديل الرحلة المعتمدة', 'Amend approved travel', 'Modifier le voyage approuvé'),
+          onPressed: () => _amendApproved(request),
+          icon: const Icon(Icons.edit_note_outlined),
+        ),
+      );
+      actions.add(
+        IconButton(
+          key: ValueKey('travel-request-approved-cancel-${request.id}'),
+          tooltip: _travelText(context, 'طلب إلغاء معتمد', 'Request approved-travel cancellation', 'Demander l’annulation du voyage approuvé'),
+          onPressed: () => _requestApprovedCancellation(request),
+          icon: const Icon(Icons.event_busy_outlined),
         ),
       );
     }
@@ -424,16 +543,31 @@ class _TravelDraft {
     'estimated_currency': estimatedCurrency,
     'status': 'draft',
   };
+
+  Map<String, Object?> amendmentBody() => {
+    'kind': 'amendment',
+    'destination': destination,
+    'business_purpose': businessPurpose,
+    'departure_on': departureOn,
+    'return_on': returnOn,
+    'branch_id': branchId,
+    'project_id': projectId,
+    'cost_center_id': costCenterId,
+    'estimated_amount': estimatedAmount,
+    'estimated_currency': estimatedCurrency,
+  };
 }
 
 class _TravelRequestFormDialog extends StatefulWidget {
   const _TravelRequestFormDialog({
     this.request,
+    this.amendment = false,
     required this.branches,
     required this.employeeBranchId,
   });
 
   final TravelRequestRecord? request;
+  final bool amendment;
   final List<BranchRecord> branches;
   final String? employeeBranchId;
 
@@ -489,6 +623,12 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
       ? _travelText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
       : null;
 
+  String? _maxRunes(String? value, int max) =>
+      value != null &&
+              (value.contains('\u0000') || value.trim().runes.length > max)
+          ? _travelText(context, 'تجاوز النص الحد المسموح أو يحتوي محرفاً غير صالح.', 'Text exceeds the allowed length or contains an invalid character.', 'Le texte dépasse la longueur autorisée ou contient un caractère invalide.')
+          : null;
+
   String? _date(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return _required(value);
@@ -517,7 +657,7 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
     if (amount.isEmpty || currency.isEmpty) {
       return _travelText(context, 'أدخل المبلغ والعملة معاً أو اتركهما فارغين.', 'Enter both estimate amount and currency, or leave both blank.', 'Saisissez le montant et la devise ensemble, ou laissez les deux vides.');
     }
-    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(amount)) {
+    if (!RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(amount)) {
       return _travelText(context, 'أدخل مبلغاً عشرياً صالحاً دون تقريب.', 'Enter a decimal amount without rounding.', 'Saisissez un montant décimal sans arrondi.');
     }
     return null;
@@ -530,7 +670,9 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
     if (amount.isEmpty || currency.isEmpty) {
       return _travelText(context, 'أدخل المبلغ والعملة معاً أو اتركهما فارغين.', 'Enter both estimate amount and currency, or leave both blank.', 'Saisissez le montant et la devise ensemble, ou laissez les deux vides.');
     }
-    return null;
+    return RegExp(r'^[A-Z]{3}$').hasMatch(currency)
+        ? null
+        : _travelText(context, 'أدخل رمز عملة مكوناً من ثلاثة أحرف كبيرة.', 'Enter a three-letter uppercase currency code.', 'Saisissez un code devise de trois lettres majuscules.');
   }
 
   Future<void> _chooseDate(TextEditingController controller) async {
@@ -556,7 +698,7 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
     final selectedBranchExists = selectedBranch == 'company' ||
         (selectedBranch != null && branchIds.contains(selectedBranch));
     return AlertDialog(
-      title: Text(_travelText(context, editing ? 'تعديل مسودة السفر' : 'طلب سفر جديد', editing ? 'Edit travel draft' : 'New travel request', editing ? 'Modifier le brouillon' : 'Nouvelle demande de déplacement')),
+      title: Text(_travelText(context, widget.amendment ? 'تعديل رحلة معتمدة' : editing ? 'تعديل مسودة السفر' : 'طلب سفر جديد', widget.amendment ? 'Amend approved travel' : editing ? 'Edit travel draft' : 'New travel request', widget.amendment ? 'Modifier le voyage approuvé' : editing ? 'Modifier le brouillon' : 'Nouvelle demande de déplacement')),
       content: SizedBox(
         width: 560,
         child: Form(
@@ -565,8 +707,8 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _field('travel-request-destination', _destination, _travelText(context, 'الوجهة', 'Destination', 'Destination'), validator: _required),
-                _field('travel-request-purpose', _purpose, _travelText(context, 'الغرض التجاري', 'Business purpose', 'Objet professionnel'), validator: _required, maxLines: 3),
+                _field('travel-request-destination', _destination, _travelText(context, 'الوجهة', 'Destination', 'Destination'), validator: (value) => _required(value) ?? _maxRunes(value, 240)),
+                _field('travel-request-purpose', _purpose, _travelText(context, 'الغرض التجاري', 'Business purpose', 'Objet professionnel'), validator: (value) => _required(value) ?? _maxRunes(value, 4000), maxLines: 3),
                 _dateField('travel-request-departure', _departure, _travelText(context, 'تاريخ المغادرة', 'Departure date', 'Date de départ')),
                 _dateField('travel-request-return', _return, _travelText(context, 'تاريخ العودة', 'Return date', 'Date de retour'), validator: (value) {
                   final valid = _date(value);
@@ -586,8 +728,17 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
                     DropdownMenuItem(value: 'company', child: Text(_travelText(context, 'على مستوى الشركة (null)', 'Company-wide (null)', 'Entreprise entière (null)'))),
                     for (final branch in branches)
                       DropdownMenuItem(value: branch.id, child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code)),
+                    if (widget.amendment &&
+                        widget.request?.branchId != null &&
+                        !branches.any((branch) => branch.id == widget.request!.branchId))
+                      DropdownMenuItem(
+                        value: widget.request!.branchId,
+                        child: Text(_travelText(context, 'نطاق الفرع الحالي', 'Current branch scope', 'Périmètre actuel de la succursale')),
+                      ),
                   ],
-                  onChanged: (value) => setState(() => _branchChoice = value),
+                  onChanged: widget.amendment
+                      ? null
+                      : (value) => setState(() => _branchChoice = value),
                 ),
                 _field('travel-request-project-id', _project, _travelText(context, 'معرّف المشروع (اختياري)', 'Project ID (optional)', 'ID du projet (facultatif)'), validator: _reference, direction: TextDirection.ltr),
                 _field('travel-request-cost-center-id', _costCenter, _travelText(context, 'معرّف مركز التكلفة (اختياري)', 'Cost center ID (optional)', 'ID du centre de coûts (facultatif)'), validator: _reference, direction: TextDirection.ltr),
@@ -599,9 +750,15 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(_travelText(
                       context,
-                      'سيُحفظ هذا الطلب كمسودة. استخدم إجراء الإرسال بعد مراجعتها.',
-                      'This request will be saved as a draft. Use Submit after reviewing it.',
-                      'Cette demande sera enregistrée comme brouillon. Utilisez Soumettre après vérification.',
+                      widget.amendment
+                          ? 'سيُرسل التعديل كمراجعة مستقلة. لا يمكن تغيير نطاق الفرع.'
+                          : 'سيُحفظ هذا الطلب كمسودة. استخدم إجراء الإرسال بعد مراجعتها.',
+                      widget.amendment
+                          ? 'This amendment will enter independent review. Its branch scope cannot change.'
+                          : 'This request will be saved as a draft. Use Submit after reviewing it.',
+                      widget.amendment
+                          ? 'Cette modification sera soumise à un examen indépendant. Le périmètre de succursale ne peut pas changer.'
+                          : 'Cette demande sera enregistrée comme brouillon. Utilisez Soumettre après vérification.',
                     )),
                   ),
                 ),
@@ -634,7 +791,7 @@ class _TravelRequestFormDialogState extends State<_TravelRequestFormDialog> {
               ),
             );
           },
-          child: Text(_travelText(context, 'حفظ', 'Save', 'Enregistrer')),
+          child: Text(_travelText(context, widget.amendment ? 'إرسال التعديل للمراجعة' : 'حفظ', widget.amendment ? 'Submit amendment for review' : 'Save', widget.amendment ? 'Soumettre la modification' : 'Enregistrer')),
         ),
       ],
     );

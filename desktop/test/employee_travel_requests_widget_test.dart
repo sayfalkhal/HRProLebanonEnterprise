@@ -7,6 +7,7 @@ import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/employee_travel_requests_page.dart';
+import 'package:hrpro_desktop/presentation/employee_travel_request_detail_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -175,7 +176,7 @@ void main() {
       expect(path, '/v1/companies/company-id/travel/requests/request-id/submit');
       expect(request.headers['if-match'], '1');
       expect(jsonDecode(request.body), <String, Object?>{});
-      current = _travelRequest(status: 'submitted', version: 2);
+      current = _travelRequest(status: 'pending_approval', version: 2);
       return http.Response(
         jsonEncode({'request': current}),
         200,
@@ -209,6 +210,190 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(methodsAndPaths, contains('POST /v1/companies/company-id/travel/requests/request-id/submit'));
-    expect(find.textContaining('Submitted'), findsOneWidget);
+    expect(find.textContaining('Pending approval'), findsOneWidget);
+  });
+
+  testWidgets('approved amendment preserves branch and uses the versioned amendment route', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1500, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic> current = _travelRequest(
+      status: 'approved',
+      version: 7,
+    );
+    Map<String, dynamic>? amendmentBody;
+    String? amendmentPath;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({
+            'requests': [current],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': true,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      amendmentPath = request.url.path;
+      amendmentBody = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(request.method, 'POST');
+      expect(
+        amendmentPath,
+        '/v1/companies/company-id/travel/requests/request-id/amendments',
+      );
+      expect(request.headers['if-match'], '7');
+      expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(amendmentBody, {
+        'kind': 'amendment',
+        'destination': 'Trip to Tyre',
+        'business_purpose': 'Customer meeting',
+        'departure_on': '2032-06-01',
+        'return_on': '2032-06-02',
+        'branch_id': null,
+        'project_id': null,
+        'cost_center_id': null,
+        'estimated_amount': null,
+        'estimated_currency': null,
+      });
+      current = _travelRequest(status: 'pending_approval', version: 8);
+      return http.Response('', 202);
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    expect(find.byKey(const ValueKey('travel-request-approved-cancel-request-id')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('travel-request-amend-request-id')));
+    await tester.pumpAndSettle();
+    expect(find.text('This amendment will enter independent review. Its branch scope cannot change.'), findsOneWidget);
+    expect(
+      tester.widget<DropdownButtonFormField<String>>(
+        find.byKey(const ValueKey('travel-request-branch')),
+      ).onChanged,
+      isNull,
+    );
+    (tester.widget<TextFormField>(find.byKey(const ValueKey('travel-request-destination'))).controller!).text = 'Trip to Tyre';
+    await tester.tap(find.byKey(const ValueKey('travel-request-save')));
+    await tester.pumpAndSettle();
+
+    expect(amendmentPath, endsWith('/amendments'));
+    expect(amendmentBody?['branch_id'], isNull);
+    expect(find.textContaining('Pending approval'), findsOneWidget);
+  });
+
+  testWidgets('approved cancellation is a separate review amendment', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({
+            'requests': [_travelRequest(status: 'approved', version: 4)],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': true,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, endsWith('/amendments'));
+      expect(request.headers['if-match'], '4');
+      expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(jsonDecode(request.body), {'kind': 'cancellation'});
+      return http.Response('', 202);
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-approved-cancel-request-id')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('will not be cancelled immediately'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('travel-request-cancellation-amendment-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(paths.where((path) => path.endsWith('/cancel')), isEmpty);
+    expect(paths.where((path) => path.endsWith('/amendments')), hasLength(1));
+  });
+
+  testWidgets('detail renders immutable revision provenance and estimates', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.url.path.endsWith('/travel/requests')) {
+        return http.Response(
+          jsonEncode({
+            'requests': [_travelRequest(status: 'approved')],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': false,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/travel/requests/request-id',
+      );
+      return http.Response(
+        jsonEncode({
+          'request': _travelRequest(status: 'approved', version: 3),
+          'revisions': [
+            {
+              'revision': 2,
+              'revision_kind': 'amendment',
+              'branch_id': 'branch-original',
+              'destination': 'Tyre',
+              'business_purpose': 'Client meeting',
+              'departure_on': '2032-06-03',
+              'return_on': '2032-06-04',
+              'project_id': 'project-original',
+              'cost_center_id': 'cost-center-original',
+              'estimated_amount': '125.50',
+              'estimated_currency': 'USD',
+              'approval_policy_id': 'policy-original',
+              'approval_policy_version': 2,
+              'submitted_by': 'submitter-original',
+              'created_by': 'creator-original',
+              'created_at': '2032-02-03T12:00:00Z',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-request-id')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EmployeeTravelRequestDetailPage), findsOneWidget);
+    expect(paths, contains('/v1/companies/company-id/travel/requests/request-id'));
+    expect(find.textContaining('Amendment'), findsOneWidget);
+    expect(find.text('Branch ID: branch-original'), findsOneWidget);
+    expect(find.text('Submitter ID: submitter-original'), findsOneWidget);
+    expect(find.text('Recorded by ID: creator-original'), findsOneWidget);
+    expect(find.text('125.50 USD'), findsOneWidget);
+    expect(find.textContaining('no actual costs, claims, or payments'), findsOneWidget);
   });
 }
