@@ -14,11 +14,12 @@ final class TrainingCatalogRequest {
   final Store store;
   final TrainingCatalog catalog;
   static final _route = RegExp(
-    '/v1/companies/($directoryUuid)/training/(providers|courses)(?:/($directoryUuid))?',
+    '/v1/companies/($directoryUuid)/training/(providers|courses)(?:/($directoryUuid)(?:/(type))?)?',
     caseSensitive: false,
   );
   static const _providerStatuses = {'active', 'archived'};
   static const _courseStatuses = {'draft', 'active', 'archived'};
+  static const _trainingTypes = {'internal', 'external', 'other'};
 
   Future<bool> handle(HttpRequest request) async {
     final match = _route.matchAsPrefix(request.uri.path);
@@ -26,6 +27,8 @@ final class TrainingCatalogRequest {
     final company = match.group(1)!.toLowerCase();
     final resource = match.group(2)!.toLowerCase();
     final id = match.group(3)?.toLowerCase();
+    final action = match.group(4)?.toLowerCase();
+    if (action != null && resource != 'courses') return false;
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -70,6 +73,7 @@ final class TrainingCatalogRequest {
         _keys(body, const {
           'provider_id', 'code', 'name_ar', 'name_en', 'name_fr',
           'description_ar', 'description_en', 'description_fr', 'status',
+          'training_type',
         });
         final status = _text(body, 'status', 16);
         if (!_courseStatuses.contains(status)) {
@@ -88,8 +92,25 @@ final class TrainingCatalogRequest {
           descriptionEn: _optionalText(body, 'description_en', 4000),
           descriptionFr: _optionalText(body, 'description_fr', 4000),
           status: status,
+          trainingType: _trainingType(body),
         );
         jsonReply(request.response, 201, {'course': course});
+        return true;
+      }
+      if (request.method == 'PATCH' && resource == 'courses' &&
+          id != null && action == 'type') {
+        if (request.uri.hasQuery) throw const FormatException('Unknown course query');
+        final body = await _body(request);
+        _keys(body, const {'training_type'});
+        final course = await catalog.setCourseTypeOnce(
+          actor: actor,
+          company: company,
+          course: id,
+          operation: operationId(request),
+          version: expectedVersion(request),
+          trainingType: _trainingType(body),
+        );
+        jsonReply(request.response, 200, {'course': course});
         return true;
       }
       if (request.method == 'PATCH' && resource == 'providers' && id != null) {
@@ -122,6 +143,8 @@ final class TrainingCatalogRequest {
       jsonReply(request.response, 400, {'error': 'invalid_training_request'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case 'P0409':
+          jsonReply(request.response, 409, {'error': 'training_conflict'});
         case '23503' || '23505' || '23514' || '22023' || '22P02':
           jsonReply(request.response, 400, {'error': 'invalid_training_request'});
         default:
@@ -146,6 +169,14 @@ final class TrainingCatalogRequest {
       throw FormatException('Invalid $key');
     }
     return value.trim();
+  }
+
+  String _trainingType(Map<String, dynamic> body) {
+    final value = _text(body, 'training_type', 16);
+    if (!_trainingTypes.contains(value)) {
+      throw const FormatException('Invalid training type');
+    }
+    return value;
   }
 
   String? _optionalText(Map<String, dynamic> body, String key, int max) {
