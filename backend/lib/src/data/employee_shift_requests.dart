@@ -279,6 +279,419 @@ final class EmployeeShiftRequests {
     );
   }
 
+  Future<Map<String, dynamic>> reviewQueue({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT r.id::text,r.requester_employee_id::text,r.kind,
+          r.effective_on::text,r.status,r.version,r.requester_employee_no,
+          r.peer_employee_no,r.requester_branch_id::text,r.peer_branch_id::text,
+          r.policy_snapshot::text,d.branch_order,d.step,
+          (SELECT count(*) FROM hr.employee_shift_approval_decision all_steps
+            WHERE all_steps.company_id=r.company_id AND all_steps.request_id=r.id
+              AND all_steps.branch_order=d.branch_order),
+          (SELECT count(*) FROM hr.employee_shift_approval_decision completed
+            WHERE completed.company_id=r.company_id AND completed.request_id=r.id
+              AND completed.branch_order=d.branch_order
+              AND completed.decision IS NOT NULL),
+          r.proposed_change_ciphertext,
+          CASE WHEN r.requester_branch_id IS NULL
+            THEN hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,r.requester_branch_id,
+              'employee.read_sensitive') END
+          AND CASE WHEN r.peer_employee_id IS NULL THEN true
+            WHEN r.peer_branch_id IS NULL
+              THEN hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,r.peer_branch_id,
+              'employee.read_sensitive') END AS can_read_change
+        FROM hr.employee_shift_request r
+        JOIN hr.employee_shift_approval_decision d
+          ON d.company_id=r.company_id AND d.request_id=r.id
+        WHERE r.company_id=CAST(@company AS uuid)
+          AND r.status IN ('pending','peer_accepted','review')
+          AND r.approval_policy_complete
+          AND d.decision IS NULL AND d.reviewer_user_id=CAST(@actor AS uuid)
+          AND CASE WHEN d.branch_id IS NULL
+            THEN hr.can_access(r.company_id,'employee.manage')
+              AND hr.can_access(r.company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(r.company_id,d.branch_id,'employee.manage')
+              AND hr.can_access_branch(r.company_id,d.branch_id,'employee.read_sensitive')
+          END
+          AND (hr.employee_identity_subject(r.company_id) IS NULL OR
+            r.requester_employee_id IS DISTINCT FROM
+              hr.employee_identity_subject(r.company_id))
+          AND (r.peer_employee_id IS NULL OR
+            hr.employee_identity_subject(r.company_id) IS NULL OR
+            r.peer_employee_id IS DISTINCT FROM
+              hr.employee_identity_subject(r.company_id))
+          AND NOT EXISTS (SELECT 1 FROM hr.employee_shift_approval_decision prior
+            WHERE prior.company_id=d.company_id AND prior.request_id=d.request_id
+              AND (prior.branch_order<d.branch_order OR
+                (prior.branch_order=d.branch_order AND prior.step<d.step))
+              AND prior.decision IS DISTINCT FROM 'approved')
+          AND NOT EXISTS (SELECT 1 FROM hr.employee_shift_approval_decision stale
+            LEFT JOIN hr.employee_shift_approval_policy p
+              ON p.company_id=stale.company_id AND p.id=stale.policy_id
+            WHERE stale.company_id=r.company_id AND stale.request_id=r.id
+              AND (p.id IS NULL OR NOT p.active OR p.version<>stale.policy_version))
+        ORDER BY r.effective_on,r.id,d.branch_order,d.step
+      '''),
+      parameters: {'company': company, 'actor': actor},
+    );
+    final requests = <Map<String, dynamic>>[];
+    final seenRequests = <String>{};
+    for (final row in rows) {
+      if (!seenRequests.add(row[0] as String)) continue;
+      final request = <String, dynamic>{
+        'id': row[0], 'kind': row[2], 'effective_on': row[3],
+        'status': row[4], 'version': row[5],
+        'requester_employee_no': row[6],
+        if (row[7] != null) 'peer_employee_no': row[7],
+        'branch_ids': [row[8], if (row[9] != null && row[9] != row[8]) row[9]],
+        'approval_step': row[12],
+        'approval_steps': row[13],
+        'policy_versions': [
+          for (final policy in (jsonDecode(row[10] as String) as List<dynamic>))
+            {
+              'branch_id': policy['branch_id'],
+              'version': policy['policy_version'],
+            },
+        ],
+      };
+      if (row[15] != null && row[16] == true) {
+        request['change'] = await cipher.decrypt(
+          row[15] as List<int>, company: company, employee: row[1] as String,
+        );
+      }
+      requests.add(request);
+    }
+    return {'requests': requests};
+  });
+
+  Future<Map<String, dynamic>> decide({
+    required String actor,
+    required String company,
+    required String request,
+    required String operation,
+    required int version,
+    required String decision,
+    required String? reason,
+  }) => operations.apply(
+    actor: actor,
+    company: company,
+    operation: operation,
+    permission: 'employee.manage',
+    scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    resolveScopeBranches: (tx) async {
+      final receipt = await tx.execute(
+        Sql.named('''
+          SELECT to_json(scope_branch_ids)::text FROM hr.operation_receipt
+          WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+            AND operation_id=CAST(@operation AS uuid)
+            AND permission='employee.manage'
+        '''),
+        parameters: {'company': company, 'actor': actor, 'operation': operation},
+      );
+      if (receipt.isNotEmpty) {
+        final storedScopes = jsonDecode(receipt.single[0] as String? ?? 'null');
+        return storedScopes == null
+            ? null
+            : (storedScopes as List<dynamic>).cast<String>();
+      }
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT d.branch_id::text
+          FROM hr.employee_shift_approval_decision d
+          WHERE d.company_id=CAST(@company AS uuid)
+            AND d.request_id=CAST(@request AS uuid)
+            AND d.reviewer_user_id=CAST(@actor AS uuid) AND d.decision IS NULL
+            AND NOT EXISTS (SELECT 1 FROM hr.employee_shift_approval_decision prior
+              WHERE prior.company_id=d.company_id AND prior.request_id=d.request_id
+                AND (prior.branch_order<d.branch_order OR
+                  (prior.branch_order=d.branch_order AND prior.step<d.step))
+                AND prior.decision IS DISTINCT FROM 'approved')
+          ORDER BY d.branch_order,d.step LIMIT 1
+        '''),
+        parameters: {'company': company, 'request': request, 'actor': actor},
+      );
+      if (rows.isEmpty) throw const ShiftRequestNotFound();
+      final branch = rows.single[0] as String?;
+      return branch == null ? null : [branch.toLowerCase()];
+    },
+    canonicalInput: jsonEncode([
+      'employee.shift_request.approval_decision',request,version,decision,reason,
+    ]),
+    mutate: (tx) async {
+      if (decision != 'approved' && decision != 'rejected') {
+        throw const FormatException('Invalid shift approval decision');
+      }
+      if (decision == 'rejected' && (reason == null || reason.trim().isEmpty)) {
+        throw const FormatException('Shift rejection reason required');
+      }
+      await lockAttendanceCompany(tx, company);
+      final requests = await tx.execute(
+        Sql.named('''
+          SELECT id::text,requester_employee_id::text,requester_employee_no,
+            requester_branch_id::text,requester_employee_version,
+            peer_employee_id::text,peer_employee_no,peer_branch_id::text,
+            peer_employee_version,kind,effective_on::text,status,version,
+            proposed_change_ciphertext,proposed_reason,policy_snapshot::text,
+            approval_policy_complete,approval_step,peer_decision
+          FROM hr.employee_shift_request
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+          FOR UPDATE
+        '''),
+        parameters: {'company': company, 'request': request},
+      );
+      if (requests.isEmpty) throw const ShiftRequestNotFound();
+      final row = requests.single;
+      if (row[12] != version ||
+          !{'pending','peer_accepted','review'}.contains(row[11]) ||
+          (row[9] == 'swap' && row[11] == 'pending') ||
+          (row[9] == 'swap' && row[18] != 'accepted') ||
+          row[16] != true) throw const OperationConflict();
+      final currentSubject = await tx.execute(
+        Sql.named('''SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text'''),
+        parameters: {'company': company},
+      );
+      final subject = currentSubject.single[0] as String?;
+      if (subject != null && (subject == row[1] || subject == row[5])) {
+        throw const OperationDenied();
+      }
+
+      final approvalRows = await tx.execute(
+        Sql.named('''
+          SELECT d.id,d.branch_order,d.branch_id::text,d.policy_id::text,
+            d.policy_version,d.step,d.reviewer_user_id::text,d.decision,
+            p.version,p.active
+          FROM hr.employee_shift_approval_decision d
+          LEFT JOIN hr.employee_shift_approval_policy p
+            ON p.company_id=d.company_id AND p.id=d.policy_id
+          WHERE d.company_id=CAST(@company AS uuid)
+            AND d.request_id=CAST(@request AS uuid)
+          ORDER BY d.branch_order,d.step
+          FOR UPDATE OF d
+        '''),
+        parameters: {'company': company, 'request': request},
+      );
+      if (approvalRows.isEmpty || approvalRows.any((step) =>
+          step[8] != step[4] || step[9] != true)) {
+        throw const OperationConflict();
+      }
+      final lockedPolicies = await tx.execute(
+        Sql.named('''
+          SELECT p.id::text,p.version,p.active
+          FROM hr.employee_shift_approval_policy p
+          WHERE p.company_id=CAST(@company AS uuid)
+            AND p.id=ANY(CAST(@policies AS uuid[]))
+          ORDER BY p.id FOR SHARE
+        '''),
+        parameters: {
+          'company': company,
+          'policies': approvalRows.map((step) => step[3] as String).toSet().toList(),
+        },
+      );
+      if (lockedPolicies.length != approvalRows
+              .map((step) => step[3]).toSet().length ||
+          lockedPolicies.any((policy) => policy[2] != true) ||
+          lockedPolicies.any((policy) => approvalRows.any((step) =>
+              step[3] == policy[0] && step[4] != policy[1]))) {
+        throw const OperationConflict();
+      }
+      final nextIndex = approvalRows.indexWhere((step) => step[7] == null);
+      if (nextIndex < 0) throw const OperationConflict();
+      final next = approvalRows[nextIndex];
+      if (next[6] != actor) throw const OperationDenied();
+      final earlier = approvalRows.where((step) {
+        final before = (step[1] as int) < (next[1] as int) ||
+            (step[1] == next[1] && (step[5] as int) < (next[5] as int));
+        return before && step[7] != 'approved';
+      });
+      if (earlier.isNotEmpty) throw const OperationConflict();
+      final updatedApproval = await tx.execute(
+        Sql.named('''
+          UPDATE hr.employee_shift_approval_decision SET decision=@decision,
+            reason=@reason,actor_id=CAST(@actor AS uuid),
+            operation_id=CAST(@operation AS uuid),decided_at=clock_timestamp()
+          WHERE id=@id AND decision IS NULL
+          RETURNING id
+        '''),
+        parameters: {
+          'id': next[0], 'decision': decision, 'reason': reason,
+          'actor': actor, 'operation': operation,
+        },
+      );
+      if (updatedApproval.isEmpty) throw const OperationConflict();
+      final completedCount = approvalRows
+          .where((step) => step[7] != null).length + 1;
+      if (decision == 'rejected') {
+        return _updateApprovalStatus(
+          tx, company, request, version, 'rejected', completedCount,
+        );
+      }
+      final remaining = approvalRows.where((step) =>
+          step[7] == null && step[0] != next[0]).isNotEmpty;
+      if (remaining) {
+        return _updateApprovalStatus(
+          tx, company, request, version, 'review', completedCount,
+        );
+      }
+      final employeeIds = <String>[
+        row[1] as String,
+        if (row[5] != null) row[5] as String,
+      ];
+      final applyContext = await tx.execute(
+        Sql.named('''SELECT hr.begin_employee_shift_request_apply(
+          CAST(@company AS uuid),CAST(@request AS uuid))'''),
+        parameters: {'company': company, 'request': request},
+      );
+      if (applyContext.single[0] != true) throw const OperationConflict();
+      final employees = await _lockApprovedEmployees(tx, company, employeeIds);
+      if (employees.length != employeeIds.length) throw const OperationConflict();
+      final date = row[10] as String;
+      final requester = employees[row[1] as String]!;
+      final requesterSchedule = await schedules.scheduleForShiftRequest(
+        transaction: tx, company: company, employee: row[1] as String, date: date,
+      );
+      if (requester['status'] != 'active' || requester['archived_at'] != null ||
+          requester['branch_id'] != row[3] || requester['version'] != row[4] ||
+          (requester['hire_date'] as String).compareTo(date) > 0 ||
+          requesterSchedule == null) throw const OperationConflict();
+      final weekday = DateTime.parse('${date}T00:00:00Z').weekday;
+      var overnight = false;
+      if (row[9] == 'swap') {
+        final peer = employees[row[5] as String]!;
+        final peerSchedule = await schedules.scheduleForShiftRequest(
+          transaction: tx, company: company, employee: row[5] as String, date: date,
+        );
+        if (row[11] != 'peer_accepted' && row[11] != 'review' ||
+            peer['status'] != 'active' || peer['archived_at'] != null ||
+            peer['branch_id'] != row[7] || peer['version'] != row[8] ||
+            (peer['hire_date'] as String).compareTo(date) > 0 ||
+            !_isAssignedShift(requesterSchedule, weekday) ||
+            !_isAssignedShift(peerSchedule, weekday)) {
+          throw const OperationConflict();
+        }
+        overnight = requesterSchedule['ends_next_day'] == true ||
+            peerSchedule?['ends_next_day'] == true;
+        if (!await _dateOpen(tx, company, date, overnight)) {
+          throw const OperationConflict();
+        }
+        final first = _schedulePayload(requesterSchedule!);
+        final second = _schedulePayload(peerSchedule!);
+        await schedules.applyApprovedShiftRequestChange(
+          transaction: tx, actor: actor, company: company,
+          employee: row[1] as String, version: row[4] as int,
+          effectiveOn: date, schedule: second, overrideKind: 'work',
+        );
+        await schedules.applyApprovedShiftRequestChange(
+          transaction: tx, actor: actor, company: company,
+          employee: row[5] as String, version: row[8] as int,
+          effectiveOn: date, schedule: first, overrideKind: 'work',
+        );
+      } else {
+        final change = await cipher.decrypt(
+          row[13] as List<int>,company: company,employee: row[1] as String,
+        );
+        final overrideKind = change['override_kind'] as String?;
+        final schedulePayload = overrideKind == 'rest'
+            ? <String, Object?>{'reason': row[14] as String}
+            : Map<String, Object?>.from(change['schedule'] as Map);
+        overnight = schedulePayload['ends_next_day'] == true;
+        if (!await _dateOpen(tx, company, date, overnight)) {
+          throw const OperationConflict();
+        }
+        await schedules.applyApprovedShiftRequestChange(
+          transaction: tx, actor: actor, company: company,
+          employee: row[1] as String, version: row[4] as int,
+          effectiveOn: date, schedule: schedulePayload,
+          overrideKind: overrideKind!,
+        );
+      }
+      final applyEnded = await tx.execute(
+        Sql.named('''SELECT hr.end_employee_shift_request_apply(
+          CAST(@company AS uuid),CAST(@request AS uuid))'''),
+        parameters: {'company': company, 'request': request},
+      );
+      if (applyEnded.single[0] != true) throw const OperationConflict();
+      return _updateApprovalStatus(
+        tx, company, request, version, 'approved', completedCount,
+      );
+    },
+  );
+
+  Future<Map<String, dynamic>> _updateApprovalStatus(
+    Session tx,
+    String company,
+    String request,
+    int version,
+    String status,
+    int approvalStep,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        UPDATE hr.employee_shift_request SET status=@status,
+          approval_step=@step,version=version+1,updated_at=now()
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+          AND version=@version
+        RETURNING id::text,status,version,approval_step
+      '''),
+      parameters: {
+        'company': company,'request': request,'version': version,
+        'status': status,'step': approvalStep,
+      },
+    );
+    if (rows.isEmpty) throw const OperationConflict();
+    final row = rows.single;
+    final total = await tx.execute(
+      Sql.named('''SELECT count(*) FROM hr.employee_shift_approval_decision
+        WHERE company_id=CAST(@company AS uuid) AND request_id=CAST(@request AS uuid)'''),
+      parameters: {'company': company, 'request': request},
+    );
+    return {'request': {
+      'id': row[0], 'status': row[1], 'version': row[2],
+      'approval_step': row[3], 'approval_steps': total.single[0],
+    }};
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _lockApprovedEmployees(
+    Session tx,
+    String company,
+    List<String> employees,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT e.id::text,e.employee_no,e.branch_id::text,e.version,e.status,
+          e.hire_date::text,e.archived_at::text
+        FROM hr.employee e
+        WHERE e.company_id=CAST(@company AS uuid)
+          AND e.id=ANY(CAST(@employees AS uuid[]))
+          AND ((hr.employee_has_access(e.company_id,e.id,'employee.manage')
+            AND hr.employee_has_access(e.company_id,e.id,'employee.read_sensitive'))
+            OR hr.employee_shift_request_apply_allowed(e.company_id,e.id))
+        ORDER BY e.id FOR UPDATE OF e
+      '''),
+      parameters: {'company': company, 'employees': employees},
+    );
+    return {
+      for (final row in rows)
+        row[0] as String: {
+          'employee_no': row[1], 'branch_id': row[2], 'version': row[3],
+          'status': row[4], 'hire_date': row[5], 'archived_at': row[6],
+        },
+    };
+  }
+
+  Map<String, Object?> _schedulePayload(Map<String, dynamic> schedule) {
+    final payload = Map<String, Object?>.from(schedule)
+      ..remove('effective_from')
+      ..remove('override_kind');
+    return payload;
+  }
+
   Future<Map<String, dynamic>> mine({
     required String actor,
     required String company,
@@ -436,7 +849,7 @@ final class EmployeeShiftRequests {
               @peer_version,@kind,CAST(@date AS date),@proposal,@reason,'pending',1,
               CAST(@actor AS uuid))
             RETURNING id::text,kind,effective_on::text,status,version,
-              created_at::text,updated_at::text
+              created_at::text,updated_at::text,approval_policy_complete
           '''),
           parameters: {
             'company': company, 'id': id, 'requester': subject,
@@ -451,6 +864,7 @@ final class EmployeeShiftRequests {
           },
         );
         final row = rows.single;
+        if (row[7] != true) throw const OperationConflict();
         return {'request': {
           'id': row[0], 'kind': row[1], 'effective_on': row[2],
           'status': row[3], 'version': row[4], 'created_at': row[5],

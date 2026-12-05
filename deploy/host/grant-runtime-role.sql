@@ -303,3 +303,32 @@ GRANT EXECUTE ON FUNCTION hr.employee_performance_cycle_scope_access(uuid,uuid,t
 REVOKE UPDATE,DELETE ON hr.employee_performance_cycle_subject,
   hr.employee_performance_cycle_event FROM hrpro_api;
 REVOKE DELETE ON hr.employee_performance_cycle FROM hrpro_api;
+-- F25 shift requests and branch-scoped schedule approval (migrations 127/128).
+GRANT SELECT, INSERT ON hr.employee_shift_request TO hrpro_api;
+GRANT UPDATE(status,version,peer_decision,peer_reason,peer_responded_by,
+  peer_responded_at,withdrawn_by,withdrawn_at,updated_at,approval_step)
+  ON hr.employee_shift_request TO hrpro_api;
+REVOKE DELETE ON hr.employee_shift_request FROM hrpro_api;
+GRANT SELECT ON hr.employee_shift_request_event TO hrpro_api;
+REVOKE INSERT,UPDATE,DELETE ON hr.employee_shift_request_event FROM hrpro_api;
+GRANT SELECT,INSERT ON hr.employee_shift_approval_policy TO hrpro_api;
+REVOKE UPDATE ON hr.employee_shift_approval_policy FROM hrpro_api;
+GRANT UPDATE(active,version,updated_by,updated_at)
+  ON hr.employee_shift_approval_policy TO hrpro_api;
+GRANT SELECT,INSERT,DELETE ON hr.employee_shift_approval_policy_stage TO hrpro_api;
+REVOKE UPDATE ON hr.employee_shift_approval_policy_stage FROM hrpro_api;
+GRANT SELECT ON hr.employee_shift_approval_decision TO hrpro_api;
+REVOKE UPDATE ON hr.employee_shift_approval_decision FROM hrpro_api;
+GRANT UPDATE(decision,reason,actor_id,operation_id,decided_at)
+  ON hr.employee_shift_approval_decision TO hrpro_api;
+GRANT SELECT,INSERT ON hr.employee_shift_approval_policy_event TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.employee_shift_approval_policy_event FROM hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE hr.employee_shift_approval_policy_event_id_seq TO hrpro_api;
+REVOKE ALL ON hr.employee_shift_request_apply_context FROM hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,uuid,text),
+  hr.employee_shift_actor_on_request(uuid,uuid),
+  hr.employee_shift_actor_on_policy(uuid,uuid),
+  hr.employee_shift_request_apply_valid(uuid,uuid),
+  hr.begin_employee_shift_request_apply(uuid,uuid),
+  hr.employee_shift_request_apply_allowed(uuid,uuid),
+  hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api;
