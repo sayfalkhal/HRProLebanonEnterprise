@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:30:00Z",
+  "updatedAt": "2026-12-05T06:32:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -90,11 +90,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement F43 request/policy API with mandatory server-side employee_id GET filter and draft-only POST followed by separate versioned submit. #380 identity blocker only.",
-      "updatedAt": "2026-12-05T06:26:00Z",
-      "lastConfirmedAt": "2026-12-05T06:26:00Z",
-      "branch": "task/B010-W4-F43-travel-api",
-      "lastDelivery": "Manager froze request privacy contract: no unfiltered collection; stored company/branch authorization; create draft only; explicit submit route."
+      "task": "F43 request API checkpoint in progress: migration118, employee-scoped GET, draft-only POST, separate versioned submit; policy/reviewer/branch routes. Commit and rebase onto batch/B010@459d601.",
+      "updatedAt": "2026-12-05T06:32:00Z",
+      "lastConfirmedAt": "2026-12-05T06:32:00Z",
+      "branch": "task/B010-W4-F43-travel-request-api (local source checkpoint on #366@e6c7657)",
+      "lastDelivery": "Uncommitted new files only; no checks. #380 subject identity guarantee remains blocked."
     },
     {
       "id": "W5",
@@ -3928,6 +3928,15 @@
       "branch": "task/B010-W2-F43-travel-request-ui@d0b6655",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/385",
       "updatedAt": "2026-12-05T06:30:00Z"
+    },
+    {
+      "id": "B010-F43-TRAVEL-REQUEST-API",
+      "status": "in_progress",
+      "worker": "W4/M/W6",
+      "name": "Source checkpoint (uncommitted) contains migration118 + travel_requests data/request handlers. GET requires employee_id and server scope/employee.read_sensitive/travel.manage; POST draft only; submit/cancel/decision/amendment versioned+operation ID. #380 subject-separation gap remains; W4 to commit/rebase to batch/B010@459d601.",
+      "branch": "task/B010-W4-F43-travel-request-api",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
+      "updatedAt": "2026-12-05T06:32:00Z"
     }
   ],
   "blockers": [
@@ -5257,6 +5266,12 @@
       "worker": "W5",
       "status": "active",
       "message": "Assigned independent F44 localized goal UI/client under approved #228, no unapproved formula or compensation effect."
+    },
+    {
+      "at": "2026-12-05T06:32:00Z",
+      "worker": "W4",
+      "status": "active",
+      "message": "F43 API source checkpoint received: migration118, employee-scoped request GET, draft-only create, explicit submit and versioned workflow; commit/rebase pending. No checks."
     }
   ],
   "progressV2": {
