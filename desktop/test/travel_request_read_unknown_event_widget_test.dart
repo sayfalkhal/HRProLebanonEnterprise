@@ -26,6 +26,8 @@ const _request = TravelRequestRecord(
 );
 
 class _TravelUnknownEventClient implements TravelRequestClient {
+  const _TravelUnknownEventClient();
+
   @override
   Future<List<TravelRequestSubject>> availableSubjects() async => const [];
 
