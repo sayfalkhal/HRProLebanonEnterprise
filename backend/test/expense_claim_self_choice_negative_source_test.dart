@@ -65,7 +65,8 @@ void main() {
     test('disabled, revoked, or replaced identity bindings fail closed', () {
       expect(identityScopeLock, contains("b.status='active'"));
       expect(identityScopeLock, contains('b.company_id=p_company AND b.user_id=v_actor'));
-      expect(identityScopeLock, contains("u.disabled_at IS NOT NULL THEN RETURN"));
+      expect(identityScopeLock, contains('u.disabled_at INTO v_disabled_at'));
+      expect(identityScopeLock, contains('v_disabled_at IS NOT NULL THEN RETURN'));
       expect(identityScopeLock, contains('b.employee_id=v_employee'));
       expect(identityScopeLock, contains('b.user_id=v_actor AND b.status=\'active\''));
       expect(identityScopeLock, contains('FOR SHARE;'));
