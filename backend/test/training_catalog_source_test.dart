@@ -573,6 +573,22 @@ void main() {
         expect(noActorRows, isEmpty);
       });
 
+      test('capacity count hides nonexistent versus out-of-scope sessions', () async {
+        final existingButOutOfScope = await sqlState(() => asActor(outsider, '''
+          SELECT hr.training_registration_capacity_count(
+            CAST(@company AS uuid),CAST(@session AS uuid))
+        ''', {'company': company, 'session': sessionA}));
+        final nonexistent = await sqlState(() => asActor(outsider, '''
+          SELECT hr.training_registration_capacity_count(
+            CAST(@company AS uuid),CAST(@session AS uuid))
+        ''', {
+          'company': company,
+          'session': 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        }));
+        expect(existingButOutOfScope, '42501');
+        expect(nonexistent, existingButOutOfScope);
+      });
+
       test('read, enroll, attendance, review, and manage remain separate', () async {
         final readerMutation = await asActor(readerActor, '''
           UPDATE hr.training_provider SET status='archived',version=version+1
