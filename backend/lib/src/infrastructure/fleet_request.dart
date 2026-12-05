@@ -14,7 +14,7 @@ final class FleetRequest {
   final Store store;
   final Fleet fleet;
   static final _route = RegExp(
-    '^/v1/companies/($directoryUuid)/fleet(?:/vehicles(?:/($directoryUuid)(?:/(assignments|service-records|expense-records|history))?)?|/assignments/($directoryUuid)/return|/reports/summary)$',
+    '^/v1/companies/($directoryUuid)/fleet(?:/capabilities|/vehicles(?:/($directoryUuid)(?:/(assignments|service-records|expense-records|history))?)?|/assignments/($directoryUuid)/return|/reports/summary)$',
     caseSensitive: false,
   );
   static const _vehicleStatuses = {'active','inactive','disposed','maintenance'};
@@ -30,6 +30,7 @@ final class FleetRequest {
     final vehicleChild = match.group(3);
     final assignmentId = match.group(4)?.toLowerCase();
     final isVehicles = request.uri.path.contains('/vehicles');
+    final isCapabilities = request.uri.path.endsWith('/fleet/capabilities');
     final isReport = request.uri.path.endsWith('/reports/summary');
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
@@ -38,6 +39,19 @@ final class FleetRequest {
       return true;
     }
     try {
+      if (request.method=='GET' && isCapabilities) {
+        final query=request.uri.queryParametersAll;
+        if(query.keys.any((key)=>key!='branch_id') ||
+            (query['branch_id']?.length ?? 0)>1) {
+          throw const FormatException();
+        }
+        final rawBranch=query['branch_id']?.single;
+        final branch=rawBranch==null?null:_uuid(rawBranch,'branch_id');
+        jsonReply(request.response,200,await fleet.capabilities(
+          actor:actor,company:company,branch:branch,
+        ));
+        return true;
+      }
       if (request.method=='GET' && isReport) {
         final query=request.uri.queryParameters;
         if(query.keys.any((key)=>!{'from','to','branch_id'}.contains(key))) throw const FormatException();
