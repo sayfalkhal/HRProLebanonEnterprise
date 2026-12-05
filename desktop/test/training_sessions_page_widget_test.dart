@@ -44,19 +44,26 @@ Map<String, dynamic> _capabilities({
   bool recordAttendance = false,
   bool review = false,
   bool export = false,
+bool manageCompany = false,
 }) => {
   'can_read': read,
   'can_manage': manage,
+  'can_manage_company': manageCompany,
   'can_enroll': enroll,
   'can_record_attendance': recordAttendance,
   'can_review': review,
   'can_export': export,
 };
 
-Map<String, dynamic> _session({int version = 3, String status = 'scheduled'}) => {
-  'id': _sessionId,
+Map<String, dynamic> _session({
+  String id = _sessionId,
+  int version = 3,
+  String status = 'scheduled',
+  String? branchId,
+}) => {
+  'id': id,
   'course_id': _courseId,
-  'branch_id': null,
+  'branch_id': branchId,
   'delivery_mode': 'in_person',
   'location': null,
   'starts_at': '2026-12-05T09:00:00Z',
@@ -129,7 +136,7 @@ void main() {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         return _json({
-          'sessions': [_session()],
+          'sessions': [_session(branchId: _branchId)],
           'capabilities': _capabilities(read: true),
         }, 200);
       }
@@ -177,7 +184,7 @@ void main() {
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         scopes.add(request.url);
         return _json({
-          'sessions': [_session()],
+          'sessions': [_session(branchId: _branchId)],
           'capabilities': _capabilities(read: true, manage: true),
         }, 200);
       }
@@ -187,6 +194,7 @@ void main() {
     await _mount(tester, client);
     await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
     await tester.pumpAndSettle();
+    expect(find.text('Company-wide scope'), findsNothing);
     await tester.tap(find.text('North branch').last);
     await tester.pumpAndSettle();
 
@@ -195,6 +203,81 @@ void main() {
     expect(scopes.last.queryParameters, {'branch_id': _branchId});
     expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-session-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsOneWidget);
+  });
+
+  testWidgets('company managers get company-wide controls only in explicit scope', (tester) async {
+    final scopes = <Uri>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        scopes.add(request.url);
+        return _json({
+          'sessions': [
+            _session(id: _sessionId, status: 'scheduled'),
+            _session(
+              id: '97000000-0000-4000-a000-000000000005',
+              branchId: _branchId,
+            ),
+          ],
+          'capabilities': _capabilities(
+            read: true,
+            manage: true,
+            manageCompany: true,
+          ),
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Company-wide scope').last);
+    await tester.pumpAndSettle();
+
+    expect(scopes, hasLength(2));
+    expect(scopes.last.queryParameters, isEmpty);
+    expect(find.byKey(const ValueKey('training-session-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-session-97000000-0000-4000-a000-000000000005')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsOneWidget);
+  });
+
+  testWidgets('company scope label is localized for Arabic and French', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'نطاق الشركة'),
+      (const Locale('fr'), 'Périmètre entreprise'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return _json({'branches': [_branch()], 'can_manage': false}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session()],
+            'capabilities': _capabilities(
+              read: true,
+              manageCompany: true,
+            ),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(_app(client, locale: locale));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('branch-scoped capability envelope controls list and write visibility', (tester) async {
@@ -298,7 +381,10 @@ void main() {
     await tester.tap(find.text('دورة الاختبار').last);
     await tester.tap(find.byKey(const ValueKey('training-session-branch-mode')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('على مستوى الشركة (null)').last);
+    await tester.tap(find.text('الفرع المحدد أعلاه').last);
+    await tester.tap(find.byKey(const ValueKey('training-session-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الشمال').last);
     await tester.tap(find.byKey(const ValueKey('training-session-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('عن بُعد').last);
@@ -317,7 +403,7 @@ void main() {
     expect(post, isNotNull);
     expect(jsonDecode(post!.body), {
       'course_id': _courseId,
-      'branch_id': null,
+      'branch_id': _branchId,
       'delivery_mode': 'remote',
       'location': null,
       'starts_at': '2026-12-05T09:00:00Z',
@@ -340,7 +426,7 @@ void main() {
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         sessionReads++;
         return _json({
-          'sessions': [_session(version: sessionReads == 1 ? 3 : 4)],
+          'sessions': [_session(branchId: _branchId, version: sessionReads == 1 ? 3 : 4)],
           'capabilities': _capabilities(manage: true),
         }, 200);
       }
@@ -457,7 +543,7 @@ void main() {
         }
         if (request.method == 'GET' && request.url.path == _sessionsPath) {
           return _json({
-            'sessions': [_session(status: status)],
+          'sessions': [_session(branchId: _branchId, status: status)],
             'capabilities': _capabilities(manage: true),
           }, 200);
         }
@@ -492,7 +578,7 @@ void main() {
       }
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
         return _json({
-          'sessions': [_session(status: 'draft')],
+          'sessions': [_session(branchId: _branchId, status: 'draft')],
           'capabilities': _capabilities(manage: true),
         }, 200);
       }

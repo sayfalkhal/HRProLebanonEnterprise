@@ -60,6 +60,9 @@ bool _validSessionUuid(String value) => RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 ).hasMatch(value.trim());
 
+const _allTrainingSessionScopes = '';
+const _companyTrainingSessionScope = '@company-wide';
+
 bool _validSessionTimestamp(String value) {
   final match = RegExp(
     r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$',
@@ -127,7 +130,12 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       });
       return;
     }
-    final branch = _branchFilter.text.trim();
+    final scope = _branchFilter.text.trim();
+    final isCompany = scope == _companyTrainingSessionScope ||
+        scope.toLowerCase() == 'company';
+    final branch = scope == _allTrainingSessionScopes || isCompany
+        ? ''
+        : scope;
     if (branch.isNotEmpty && !_validSessionUuid(branch)) {
       setState(() {
         _result = null;
@@ -189,13 +197,19 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       '$action:${version ?? ''}:${jsonEncode(body)}';
 
   Future<void> _createSession() async {
+    if (!canManageCurrentScope) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     final courses = await _loadCourses(token);
     if (courses == null || !mounted) return;
     final draft = await showDialog<_SessionDraft>(
       context: context,
-      builder: (_) => _SessionFormDialog(courses: courses, branches: _branches),
+      builder: (_) => _SessionFormDialog(
+        courses: courses,
+        branches: _branches,
+        companyScope: _isCompanyScope,
+        scopeBranchId: _selectedBranchId,
+      ),
     );
     if (draft == null || !mounted) return;
     final signature = _signature('create', draft.body);
@@ -218,6 +232,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   }
 
   Future<void> _editSession(TrainingSessionRecord session) async {
+    if (!canManageForSession(session)) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     final courses = await _loadCourses(token);
@@ -228,6 +243,8 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         session: session,
         courses: courses,
         branches: _branches,
+        companyScope: _isCompanyScope,
+        scopeBranchId: _selectedBranchId,
       ),
     );
     if (draft == null || !mounted) return;
@@ -287,18 +304,46 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     }
   }
 
+  String? get _selectedBranchId {
+    final scope = _branchFilter.text.trim();
+    return scope.isEmpty || _isCompanyScope ? null : scope;
+  }
+
+  bool get _isCompanyScope =>
+      _branchFilter.text.trim() == _companyTrainingSessionScope ||
+      _branchFilter.text.trim().toLowerCase() == 'company';
+
+  bool get canManageCurrentScope {
+    final capabilities = _result?.capabilities;
+    if (capabilities == null) return false;
+    if (_isCompanyScope) return capabilities.canManageCompany;
+    if (_selectedBranchId != null) return capabilities.canManage;
+    return false;
+  }
+
+  bool canManageForSession(TrainingSessionRecord session) {
+    final capabilities = _result?.capabilities;
+    if (capabilities == null) return false;
+    if (_isCompanyScope) {
+      return capabilities.canManageCompany && session.branchId == null;
+    }
+    final branchId = _selectedBranchId;
+    return branchId != null &&
+        capabilities.canManage &&
+        session.branchId == branchId;
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
     final capabilities = result?.capabilities;
-    // The backend aggregates branch access in this response. Require an
-    // explicit branch filter before exposing mutation controls so the target
-    // scope is known to the user.
-    final canManage = capabilities?.canManage == true &&
-        _branchFilter.text.trim().isNotEmpty;
+    // An unfiltered aggregate is for viewing only. Management requires an
+    // explicit company-wide or branch scope and its matching server gate.
+    final canManage = canManageCurrentScope;
     final canList = capabilities != null &&
         (capabilities.canRead ||
             capabilities.canManage ||
+            capabilities.canManageCompany ||
             capabilities.canEnroll ||
             capabilities.canRecordAttendance ||
             capabilities.canReview);
@@ -332,7 +377,9 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                   child: _branchesLoaded && _branches.isNotEmpty
                       ? DropdownButtonFormField<String>(
                           key: const ValueKey('training-sessions-branch-picker'),
-                          initialValue: _branches.any((branch) => branch.id == _branchFilter.text)
+                          initialValue: _branchFilter.text == _companyTrainingSessionScope
+                              ? _companyTrainingSessionScope
+                              : _branches.any((branch) => branch.id == _branchFilter.text)
                               ? _branchFilter.text
                               : '',
                           decoration: InputDecoration(
@@ -341,9 +388,15 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                           ),
                           items: [
                             DropdownMenuItem(
-                              value: '',
-                              child: Text(_sessionText(context, 'كل النطاقات المتاحة', 'All available scope', 'Tout le périmètre disponible')),
+                              value: _allTrainingSessionScopes,
+                              child: Text(_sessionText(context, 'كل النطاقات المتاحة · عرض فقط', 'All available scope · view only', 'Tout le périmètre disponible · lecture seule')),
                             ),
+                            if (_result?.capabilities.canManageCompany == true ||
+                                _isCompanyScope)
+                              DropdownMenuItem(
+                                value: _companyTrainingSessionScope,
+                                child: Text(_sessionText(context, 'نطاق الشركة', 'Company-wide scope', 'Périmètre entreprise')),
+                              ),
                             for (final branch in _branches)
                               DropdownMenuItem(
                                 value: branch.id,
@@ -361,7 +414,9 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                           textDirection: TextDirection.ltr,
                           decoration: InputDecoration(
                             labelText: _sessionText(context, 'تصفية حسب الفرع · UUID (اختياري)', 'Filter by branch · UUID (optional)', 'Filtrer par succursale · UUID (facultatif)'),
-                            helperText: _sessionText(context, 'اتركه فارغاً لعرض الجلسات ضمن صلاحياتك.', 'Leave blank to show sessions within your access.', 'Laissez vide pour afficher les sessions selon vos accès.'),
+                            helperText: _result?.capabilities.canManageCompany == true
+                                ? _sessionText(context, 'اتركه فارغاً للعرض فقط؛ أدخل company لاختيار نطاق الشركة.', 'Leave blank for view-only; enter company to select company-wide scope.', 'Laissez vide pour lecture seule ; saisissez company pour le périmètre entreprise.')
+                                : _sessionText(context, 'اتركه فارغاً للعرض فقط أو أدخل معرّف فرع صالحاً.', 'Leave blank for view-only or enter a valid branch UUID.', 'Laissez vide pour lecture seule ou saisissez un UUID de succursale valide.'),
                           ),
                           onSubmitted: (_) => _load(),
                         ),
@@ -412,7 +467,11 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         child: Text(_sessionText(context, 'لا تملك صلاحية قراءة الجلسات.', 'You cannot read the session list.', 'Vous ne pouvez pas lire la liste des sessions.')),
       );
     }
-    final sessions = _result!.sessions;
+    final sessions = _result!.sessions.where((session) {
+      if (_isCompanyScope) return session.branchId == null;
+      final branchId = _selectedBranchId;
+      return branchId == null || session.branchId == branchId;
+    }).toList();
     if (sessions.isEmpty) {
       return Center(
         child: Text(_sessionText(context, 'لا توجد جلسات في هذا النطاق.', 'No sessions are in this scope.', 'Aucune session dans ce périmètre.')),
@@ -450,7 +509,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                   ),
                 ],
               ),
-              trailing: canManageForSession
+              trailing: canManageForSession(session)
                   ? IconButton(
                       key: ValueKey('training-session-edit-${session.id}'),
                       tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
@@ -464,9 +523,6 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     );
   }
 
-  bool get canManageForSession =>
-      _result?.capabilities.canManage == true &&
-      _branchFilter.text.trim().isNotEmpty;
 }
 
 enum _SessionBranchMode { company, branch }
@@ -503,10 +559,18 @@ class _SessionDraft {
 }
 
 class _SessionFormDialog extends StatefulWidget {
-  const _SessionFormDialog({this.session, required this.courses, required this.branches});
+  const _SessionFormDialog({
+    this.session,
+    required this.courses,
+    required this.branches,
+    required this.companyScope,
+    required this.scopeBranchId,
+  });
   final TrainingSessionRecord? session;
   final List<TrainingCourseRecord> courses;
   final List<BranchRecord> branches;
+  final bool companyScope;
+  final String? scopeBranchId;
 
   @override
   State<_SessionFormDialog> createState() => _SessionFormDialogState();
@@ -528,7 +592,7 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
   void initState() {
     super.initState();
     final session = widget.session;
-    _branch.text = session?.branchId ?? '';
+    _branch.text = session?.branchId ?? widget.scopeBranchId ?? '';
     _location.text = session?.location ?? '';
     _starts.text = session?.startsAt ?? '';
     _ends.text = session?.endsAt ?? '';
@@ -635,22 +699,24 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
                   decoration: InputDecoration(labelText: _sessionText(context, 'نطاق الفرع *', 'Branch scope *', 'Périmètre de succursale *')),
                   validator: (value) => value == null ? _required(null) : null,
                   items: [
-                    DropdownMenuItem(value: _SessionBranchMode.company, child: Text(_sessionText(context, 'على مستوى الشركة (null)', 'Company-wide (null)', 'Entreprise entière (null)'))),
-                    DropdownMenuItem(value: _SessionBranchMode.branch, child: Text(_sessionText(context, 'فرع محدد', 'Specific branch', 'Succursale précise'))),
+                    if (widget.companyScope)
+                      DropdownMenuItem(value: _SessionBranchMode.company, child: Text(_sessionText(context, 'على مستوى الشركة (null)', 'Company-wide (null)', 'Entreprise entière (null)')))
+                    else
+                      DropdownMenuItem(value: _SessionBranchMode.branch, child: Text(_sessionText(context, 'الفرع المحدد أعلاه', 'The selected branch above', 'La succursale sélectionnée ci-dessus'))),
                   ],
                   onChanged: (value) => setState(() => _branchMode = value),
                 ),
                 if (_branchMode == _SessionBranchMode.branch)
-                  widget.branches.isNotEmpty
+                  widget.branches.any((branch) => branch.id == widget.scopeBranchId)
                       ? DropdownButtonFormField<String>(
                           key: const ValueKey('training-session-branch-picker'),
-                          initialValue: widget.branches.any((branch) => branch.id == _branch.text)
-                              ? _branch.text
+                          initialValue: widget.branches.any((branch) => branch.id == widget.scopeBranchId)
+                              ? widget.scopeBranchId
                               : null,
                           decoration: InputDecoration(labelText: _sessionText(context, 'الفرع *', 'Branch *', 'Succursale *')),
                           validator: (value) => value == null ? _required(null) : null,
                           items: [
-                            for (final branch in widget.branches)
+                            for (final branch in widget.branches.where((branch) => branch.id == widget.scopeBranchId))
                               DropdownMenuItem(
                                 value: branch.id,
                                 child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code),
