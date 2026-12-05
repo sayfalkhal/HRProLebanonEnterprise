@@ -214,6 +214,11 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
       if (mounted) await _load();
     } catch (error) {
       if (mounted) {
+        if (error is HostError && error.reason == ApiFailure.conflict) {
+          _pendingOperations.remove(signature);
+          await _load();
+        }
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_trainingCatalogError(context, error))),
         );
