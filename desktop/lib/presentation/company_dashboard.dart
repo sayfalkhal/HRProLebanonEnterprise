@@ -13,6 +13,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'travel_review_queue_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -467,6 +468,32 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 MaterialPageRoute<void>(
                                   builder: (_) =>
                                       CompanyAccessPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-travel-review-entry'),
+                              title: _text(
+                                context,
+                                'مراجعة طلبات السفر',
+                                'Travel review queue',
+                                'File de révision des voyages',
+                              ),
+                              detail: _text(
+                                context,
+                                'اختر نطاق الشركة أو فرعاً لمراجعة الخطوات المسندة إليك.',
+                                'Choose company or branch scope to review steps assigned to you.',
+                                'Choisissez le périmètre entreprise ou une succursale pour examiner les étapes qui vous sont attribuées.',
+                              ),
+                              icon: Icons.flight_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TravelReviewQueuePage(
+                                    company: company,
+                                  ),
                                 ),
                               ),
                             ),

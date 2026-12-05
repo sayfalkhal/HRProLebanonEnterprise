@@ -82,6 +82,66 @@ typedef AttendancePunchPage = ({
   int? nextOffset,
 });
 
+class TravelReviewQueueRecord {
+  const TravelReviewQueueRecord({
+    required this.id,
+    required this.employeeId,
+    required this.branchId,
+    required this.destination,
+    required this.businessPurpose,
+    required this.departureOn,
+    required this.returnOn,
+    required this.estimatedAmount,
+    required this.estimatedCurrency,
+    required this.version,
+    required this.currentStep,
+  });
+
+  final String id, employeeId, destination, businessPurpose;
+  final String departureOn, returnOn;
+  final String? branchId, estimatedAmount, estimatedCurrency;
+  final int version, currentStep;
+
+  factory TravelReviewQueueRecord.fromJson(Map<String, dynamic> json) =>
+      TravelReviewQueueRecord(
+        id: json['id'] as String,
+        employeeId: json['employee_id'] as String,
+        branchId: json['branch_id'] as String?,
+        destination: json['destination'] as String,
+        businessPurpose: json['business_purpose'] as String,
+        departureOn: json['departure_on'] as String,
+        returnOn: json['return_on'] as String,
+        estimatedAmount: json['estimated_amount'] as String?,
+        estimatedCurrency: json['estimated_currency'] as String?,
+        version: json['version'] as int,
+        currentStep: json['current_step'] as int,
+      );
+}
+
+class TravelReviewQueueResult {
+  const TravelReviewQueueResult({
+    required this.requests,
+    required this.canReview,
+  });
+
+  final List<TravelReviewQueueRecord> requests;
+  final bool canReview;
+
+  factory TravelReviewQueueResult.fromJson(Map<String, dynamic> json) =>
+      TravelReviewQueueResult(
+        requests: (json['requests'] as List)
+            .map(
+              (row) => TravelReviewQueueRecord.fromJson(
+                Map<String, dynamic>.from(row as Map),
+              ),
+            )
+            .toList(),
+        canReview: Map<String, dynamic>.from(json['capabilities'] as Map)
+                ['can_review'] ==
+            true,
+      );
+}
+
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
     required this.roleCode,
@@ -4314,6 +4374,46 @@ class HostClient {
       if (branchId != null) 'branch_id': branchId,
     },
   );
+
+  Future<TravelReviewQueueResult> travelReviewQueue(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/travel/review-queue',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+      },
+    );
+    return TravelReviewQueueResult.fromJson(body);
+  }
+
+  Future<void> decideTravelRequest(
+    String token,
+    String company,
+    String requestId,
+    int version,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/travel/requests/$requestId/decision',
+      token: token,
+      headers: {
+        'if-match': '$version',
+        'x-operation-id': operation,
+      },
+      body: {
+        'decision': decision,
+        'reason': reason,
+      },
+    );
+  }
 
   Future<void> signOut(String token) async =>
       _request('DELETE', '/v1/session', token: token);
