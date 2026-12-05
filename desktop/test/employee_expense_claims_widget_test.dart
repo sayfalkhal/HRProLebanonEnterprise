@@ -55,11 +55,15 @@ Map<String, dynamic> _capabilities({
   required bool canCreateDraft,
   required bool canReviseDraft,
   required bool canWithdrawDraft,
+  bool canSubmit = false,
+  bool canReview = false,
 }) => {
   'can_read': canRead,
   'can_create_draft': canCreateDraft,
   'can_revise_draft': canReviseDraft,
   'can_withdraw_draft': canWithdrawDraft,
+  'can_submit': canSubmit,
+  'can_review': canReview,
 };
 
 Map<String, dynamic> _claimMetadata({
@@ -81,8 +85,10 @@ Map<String, dynamic> _claimDetail({
   String status = 'draft',
   int version = 1,
   int currentRevision = 1,
+  Map<String, dynamic>? capabilities,
   List<Map<String, dynamic>>? revisions,
   List<Map<String, dynamic>>? history,
+  List<Map<String, dynamic>>? reviewCycles,
 }) => {
   'claim': _claimMetadata(
     status: status,
@@ -113,6 +119,14 @@ Map<String, dynamic> _claimDetail({
           'created_at': '2026-12-04T12:00:00Z',
         },
       ],
+  'review_cycles': reviewCycles ?? const [],
+  'capabilities': capabilities ?? {
+    'can_read': true,
+    'can_submit': false,
+    'can_review': false,
+    'can_resubmit': false,
+    'can_correct': false,
+  },
 };
 
 Map<String, dynamic> _collection({
@@ -120,6 +134,8 @@ Map<String, dynamic> _collection({
   required bool canCreateDraft,
   required bool canReviseDraft,
   required bool canWithdrawDraft,
+  bool canSubmit = false,
+  bool canReview = false,
   List<Map<String, dynamic>> claims = const [],
 }) => {
   'claims': claims,
@@ -128,6 +144,8 @@ Map<String, dynamic> _collection({
     canCreateDraft: canCreateDraft,
     canReviseDraft: canReviseDraft,
     canWithdrawDraft: canWithdrawDraft,
+    canSubmit: canSubmit,
+    canReview: canReview,
   ),
 };
 
@@ -280,6 +298,91 @@ void main() {
     expect(find.byKey(const ValueKey('expense-claim-withdraw-draft')),
         findsNothing);
     expect(requests, ['GET $_collectionPath', 'GET $_detailPath']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('detail capabilities gate submit and submit uses claim version', (
+    tester,
+  ) async {
+    final calls = <http.Request>[];
+    var status = 'draft';
+    final cycles = [
+      {
+        'cycle': 1,
+        'revision': 1,
+        'policy_id': 'policy-1',
+        'policy_version': 3,
+        'submitted_by': 'submitter-user',
+        'status': 'pending',
+        'steps': [
+          {
+            'step_number': 1,
+            'reviewer_user_id': 'reviewer-user',
+            'decision': null,
+            'reason': null,
+            'actor_id': null,
+            'decided_at': null,
+          },
+        ],
+      },
+    ];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: false,
+            canReviseDraft: false,
+            canWithdrawDraft: false,
+            canSubmit: true,
+            claims: [_claimMetadata(status: status, version: 4)],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(
+          _claimDetail(
+            status: status,
+            version: 4,
+            capabilities: {
+              'can_read': true,
+              'can_submit': status == 'draft',
+              'can_review': false,
+              'can_resubmit': false,
+              'can_correct': false,
+            },
+            reviewCycles: status == 'submitted' ? cycles : const [],
+          ),
+          200,
+        );
+      }
+      calls.add(request);
+      expect(request.method, 'POST');
+      expect(request.url.path, '$_detailPath/submit');
+      status = 'submitted';
+      return _json({
+        'claim': {'id': _claimId, 'status': status, 'version': 5, 'revision': 1},
+      }, 200);
+    });
+
+    await _openClaims(tester, client);
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expense-claim-submit')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('expense-claim-submit')));
+    await tester.pumpAndSettle();
+
+    expect(calls, hasLength(1));
+    expect(calls.single.headers['if-match'], '4');
+    expect(calls.single.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(jsonDecode(calls.single.body), isEmpty);
+    expect(find.text('Submitted'), findsOneWidget);
+    expect(find.text('Review cycles'), findsOneWidget);
+    expect(find.text('Pending decision'), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense-claim-submit')), findsNothing);
+    expect(find.text('Record payment'), findsNothing);
+    expect(find.text('Export claims'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

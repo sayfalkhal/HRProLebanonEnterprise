@@ -1016,9 +1016,9 @@ class _EmployeeExpenseClaimsViewState
         Text(
           _claimText(
             context,
-            'المسودات غير مقدمة للمراجعة. لا تتوفر إجراءات تقديم أو دفع في هذه المرحلة.',
-            'Drafts are not submitted for review. Submission and payment actions are unavailable in this stage.',
-            'Les brouillons ne sont pas soumis à examen. La soumission et le paiement ne sont pas disponibles dans cette étape.',
+            'تُعرض مسودات المطالبات ودورات المراجعة. الدفع والتصدير خارج هذا الجزء.',
+            'Drafts and review cycles are shown here. Payment and export are outside this slice.',
+            'Les brouillons et cycles de révision sont affichés ici. Le paiement et l’export sont hors de cette étape.',
           ),
           style: Theme.of(context).textTheme.bodySmall,
         ),
@@ -1121,7 +1121,14 @@ class _EmployeeExpenseClaimsViewState
     'submitted' => _claimText(context, 'مقدمة', 'Submitted', 'Soumise'),
     'approved' => _claimText(context, 'موافق عليها', 'Approved', 'Approuvée'),
     'rejected' => _claimText(context, 'مرفوضة', 'Rejected', 'Rejetée'),
+    'pending' => _claimText(context, 'معلقة', 'Pending', 'En attente'),
     _ => status,
+  };
+
+  String _decisionLabel(Object? decision) => switch (decision) {
+    'approve' => _claimText(context, 'موافقة', 'Approved', 'Approuvée'),
+    'reject' => _claimText(context, 'رفض', 'Rejected', 'Rejetée'),
+    _ => _claimText(context, 'بانتظار القرار', 'Pending decision', 'Décision en attente'),
   };
 
   String _historyLabel(String event) => switch (event) {
@@ -1156,6 +1163,12 @@ class _EmployeeExpenseClaimsViewState
     final revisions = _revisions;
     final current = revisions.isEmpty ? const <String, dynamic>{} : revisions.last;
     final locale = Localizations.localeOf(context).languageCode;
+    final claimValue = _detail?['claim'];
+    final claim = claimValue is Map
+        ? Map<String, dynamic>.from(claimValue)
+        : const <String, dynamic>{};
+    final status = '${claim['status'] ?? ''}';
+    final caps = _detailCapabilities;
     return Column(
       key: const ValueKey('expense-claim-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1192,6 +1205,27 @@ class _EmployeeExpenseClaimsViewState
                 label: Text(
                   _claimText(context, 'سحب', 'Withdraw', 'Retirer'),
                 ),
+              ),
+            if (isDraft && caps['can_submit'] == true)
+              TextButton.icon(
+                key: const ValueKey('expense-claim-submit'),
+                onPressed: _withdrawBusy ? null : () => _transitionClaim('submit'),
+                icon: const Icon(Icons.send_outlined),
+                label: Text(_claimText(context, 'تقديم', 'Submit', 'Soumettre')),
+              ),
+            if (status == 'rejected' && caps['can_resubmit'] == true)
+              TextButton.icon(
+                key: const ValueKey('expense-claim-resubmit'),
+                onPressed: _withdrawBusy ? null : () => _transitionClaim('resubmit'),
+                icon: const Icon(Icons.replay_outlined),
+                label: Text(_claimText(context, 'إعادة التقديم', 'Resubmit', 'Soumettre à nouveau')),
+              ),
+            if ((status == 'approved' || status == 'rejected') && caps['can_correct'] == true)
+              TextButton.icon(
+                key: const ValueKey('expense-claim-correct'),
+                onPressed: _withdrawBusy ? null : _correctClaim,
+                icon: const Icon(Icons.edit_note_outlined),
+                label: Text(_claimText(context, 'تصحيح', 'Correct', 'Corriger')),
               ),
           ],
         ),
@@ -1297,7 +1331,7 @@ class _EmployeeExpenseClaimsViewState
                     ),
                     subtitle: Text(
                       [
-                        if (rawStep['decision'] is String) '${rawStep['decision']}',
+                        _decisionLabel(rawStep['decision']),
                         if (rawStep['reason'] is String && (rawStep['reason'] as String).isNotEmpty) rawStep['reason'] as String,
                         if (rawStep['decided_at'] is String) rawStep['decided_at'] as String,
                       ].join(' · '),
