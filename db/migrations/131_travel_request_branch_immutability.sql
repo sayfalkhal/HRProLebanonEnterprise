@@ -31,6 +31,9 @@ BEGIN
         AND OLD.current_revision_kind IN ('amendment','cancellation')
         AND NEW.status='approved'
         AND NEW.current_revision=OLD.current_revision
+        AND NEW.current_revision_kind IS NOT DISTINCT FROM OLD.current_revision_kind
+        AND NEW.current_policy_id IS NOT DISTINCT FROM OLD.current_policy_id
+        AND NEW.current_policy_version IS NOT DISTINCT FROM OLD.current_policy_version
         AND prior.branch_id IS NOT DISTINCT FROM NEW.branch_id
         AND prior.destination=NEW.destination
         AND prior.business_purpose=NEW.business_purpose
