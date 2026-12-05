@@ -13,6 +13,7 @@ class ExpenseClaimLimitCategory {
     required this.labelAr,
     required this.labelEn,
     required this.labelFr,
+    this.active = true,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class ExpenseClaimLimitCategory {
   final String labelAr;
   final String labelEn;
   final String labelFr;
+  final bool active;
 
   String label(String language) => switch (language) {
     'ar' => labelAr,
@@ -34,6 +36,7 @@ class ExpenseClaimLimitCategory {
         labelAr: row['label_ar'] as String,
         labelEn: row['label_en'] as String,
         labelFr: row['label_fr'] as String,
+        active: row['active'] == true,
       );
 }
 
@@ -147,7 +150,6 @@ class HostExpenseClaimLimitClient implements ExpenseClaimLimitClient {
     final currencyBody = responses[2] as Map<String, dynamic>;
     final capabilities = limitBody['capabilities'];
     final categories = _maps(categoryBody['categories'])
-        .where((row) => row['active'] == true)
         .map(ExpenseClaimLimitCategory.fromJson)
         .toList();
     final currencies = _maps(currencyBody['currencies'])
