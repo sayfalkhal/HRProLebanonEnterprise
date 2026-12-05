@@ -59,7 +59,7 @@ final class ExpenseClaimWorkflow {
       'includeInactive':capabilities['can_configure']});
     return {'currencies': [for (final r in rows) capabilities['can_configure']==true ? {
       'branch_id':r[0],'currency':r[1],'active':r[2],'version':r[3],
-    } : {'currency':r[1]}], 'capabilities': capabilities};
+    } : r[1]], 'capabilities': capabilities};
   });
 
   Future<Map<String, dynamic>> reviewPolicy({
