@@ -157,6 +157,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('unknown session status uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'حالة غير معروفة'),
+      (const Locale('en'), 'Unknown status'),
+      (const Locale('fr'), 'Statut inconnu'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session(status: 'future_state')],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_state'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('session list shows only the returned type snapshot and preserves null as unconfigured', (tester) async {
     for (final (locale, typed, unconfigured) in [
       (const Locale('ar'), 'لقطة نوع التدريب: خارجي', 'لقطة نوع التدريب: غير محدد'),
