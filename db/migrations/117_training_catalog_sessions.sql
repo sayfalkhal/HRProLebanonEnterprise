@@ -213,9 +213,9 @@ CREATE TRIGGER training_registration_transition_guard
   BEFORE INSERT OR UPDATE ON hr.training_registration FOR EACH ROW
   EXECUTE FUNCTION hr.guard_training_registration_transition();
 
--- Return only the active seat count needed for a capacity update. The helper
--- validates the session manager's company/branch scope before reading through
--- registration RLS; it reveals no employee identifiers or registration rows.
+-- Return only the active seat count needed for a capacity change or enrollment.
+-- The helper validates the caller's company/branch manage or enrollment scope
+-- before reading registrations; it reveals no employee identifiers or rows.
 CREATE FUNCTION hr.training_registration_capacity_count(
   p_company uuid,p_session uuid)
 RETURNS bigint
@@ -231,11 +231,13 @@ BEGIN
       USING ERRCODE='42501';
   END IF;
   IF session_branch IS NULL THEN
-    IF NOT hr.can_access(p_company,'training.manage') THEN
-      RAISE EXCEPTION 'training session outside manager scope' USING ERRCODE='42501';
+    IF NOT (hr.can_access(p_company,'training.manage')
+      OR hr.can_access(p_company,'training.enroll')) THEN
+      RAISE EXCEPTION 'training session outside authorized scope' USING ERRCODE='42501';
     END IF;
-  ELSIF NOT hr.can_access_branch(p_company,session_branch,'training.manage') THEN
-    RAISE EXCEPTION 'training session outside manager scope' USING ERRCODE='42501';
+  ELSIF NOT (hr.can_access_branch(p_company,session_branch,'training.manage')
+    OR hr.can_access_branch(p_company,session_branch,'training.enroll')) THEN
+    RAISE EXCEPTION 'training session outside authorized scope' USING ERRCODE='42501';
   END IF;
   SELECT count(*) INTO seat_count FROM hr.training_registration
     WHERE company_id=p_company AND session_id=p_session
@@ -582,7 +584,19 @@ CREATE POLICY training_registration_read ON hr.training_registration FOR SELECT
   USING (hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND EXISTS (SELECT 1 FROM hr.training_session s
       WHERE s.company_id=training_registration.company_id
-        AND s.id=training_registration.session_id));
+        AND s.id=training_registration.session_id
+        AND (s.branch_id IS NULL
+          AND (hr.can_access(s.company_id,'training.read')
+            OR hr.can_access(s.company_id,'training.manage')
+            OR hr.can_access(s.company_id,'training.enroll')
+            OR hr.can_access(s.company_id,'training.attendance')
+            OR hr.can_access(s.company_id,'training.review'))
+          OR s.branch_id IS NOT NULL
+          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.read')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.manage')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.enroll')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.review')))));
 CREATE POLICY training_registration_create ON hr.training_registration FOR INSERT
   WITH CHECK (created_by=hr.actor_id()
     AND hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
@@ -615,7 +629,17 @@ CREATE POLICY training_result_read ON hr.training_result FOR SELECT
   USING (hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND EXISTS (SELECT 1 FROM hr.training_session s
       WHERE s.company_id=training_result.company_id
-        AND s.id=training_result.session_id));
+        AND s.id=training_result.session_id
+        AND (s.branch_id IS NULL
+          AND (hr.can_access(s.company_id,'training.read')
+            OR hr.can_access(s.company_id,'training.manage')
+            OR hr.can_access(s.company_id,'training.attendance')
+            OR hr.can_access(s.company_id,'training.review'))
+          OR s.branch_id IS NOT NULL
+          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.read')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.manage')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
+            OR hr.can_access_branch(s.company_id,s.branch_id,'training.review')))));
 CREATE POLICY training_result_create ON hr.training_result FOR INSERT
   WITH CHECK (hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
     AND EXISTS (SELECT 1 FROM hr.training_session s
