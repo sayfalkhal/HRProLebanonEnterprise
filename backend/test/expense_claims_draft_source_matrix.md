@@ -69,11 +69,11 @@ It is not functional acceptance.
   covered as source assertions in `api_integration_test.dart`; the source case
   uses synthetic users, role permissions, employee, claims, revisions, and
   events, with company cleanup under the owner-only append-only-trigger
-  savepoint. It is based on the current batch/B010 integration base and remains
-  NOT RUN.
+  savepoint. It is based on W4's F42 workflow branch at #397@19698f3, which is
+  still open and unmerged, and remains NOT RUN.
 - Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
 - Functional acceptance: **NOT CLAIMED**.
 - The submitter-detail regression uses the frozen #220 boundary and W1's
   migration114 table/trigger names. This is a test-source-only checkpoint
-  based on batch/B010 with #351 and #397 integrated. No production code is
-  changed here.
+  stacked on W4's open #397 branch at `19698f327fb7a0ed784a1d091c62322803d862a9`;
+  it has not been integrated into batch/B010. No production code is changed.
