@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T22:33:04Z",
+  "updatedAt": "2026-12-05T22:38:47Z",
   "currentPhase": 4,
-  "currentSubphase": "Draft #547@5a2280b remains pending W6 independent security review. Native reauth keeps exact SID/elevation checks, local/domain handling, localized CredUI and secure native buffer zeroing; the coverage matrix labels Windows behavior NOT RUN.",
-  "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@3dbd6c7. #577 F46 legacy labels merged. F42 #574/#575 remain unmerged pending binding/employee row-lock helper and bound employee_version for If-Match; W1 preparing additive helper. W2 implements F42 UI without client IDs. W4 preparing F43 read-only path; #404 linked-claim scope excluded. TestGate locked; no tests/build/analyze/format.",
-  "next": "Complete current exact-head reviews and sync stacked PRs by normal merges; implement F42 self-service UI against the #574/#575 binding-derived API; continue independent F43/F46 work. Keep #290/#175 decisions narrow.",
+  "currentSubphase": "F43 unknown travel-history labels and source coverage (#555/#557) merged after exact-head reviews. F42 helper #579 passed manager/W4/W6 source review; #574/#575 call sites still need same-transaction locks and W1 employee_version response. #567 exact current-base review pending. TestGate locked.",
+  "currentBatch": "batch/B010@d67f9a39fa7dad30ecc468f157da6c9fccc43622",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@d67f9a3 after #555/#557. F42 #579 helper reviewed; #574/#575 still blocked until call sites lock/revalidate binding and employee in the same transaction; employee_version response still needed for create UI. F43 #567 review pending and W4 read-scoped endpoints in progress. TestGate locked; no tests/build/analyze/format.",
+  "next": "W1 consume #579 in #574/#575 and expose the bound employee_version; W2 continue list/detail/actions UI; W3 finish #573 controlled-response coverage and sync/review #567; W4 implement read-scoped F43 endpoints; continue exact-head F42 security review. Keep all 66 items and TestGate locked.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "B010@3dbd6c7 after #577; integrating reviewed slices, managing F42 security/API dependencies and F43 read-scope implementation.",
-      "updatedAt": "2026-12-05T22:33:04Z",
-      "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "batch/B010@3dbd6c724ae0d4aaf5f8c721080856948d10646a; dashboard gh-pages",
-      "lastDelivery": "B010@3dbd6c7 after #577; integrating reviewed slices, managing F42 security/API dependencies and F43 read-scope implementation.",
+      "task": "B010@d67f9a3 after #555/#557; integrating F43 fallback, coordinating F42 helper callsites and W4 read-scoped API.",
+      "updatedAt": "2026-12-05T22:38:47Z",
+      "lastConfirmedAt": "2026-12-05T22:38:47Z",
+      "branch": "batch/B010@d67f9a39fa7dad30ecc468f157da6c9fccc43622; dashboard gh-pages",
+      "lastDelivery": "Merged #555/#557 after exact-head source review; dashboard and F42/F43 review coordination.",
       "backupTask": "Direct source review/integration without tests."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Prepare isolated additive locking helper for F42 self-service; serialize active identity binding revocation and employee branch transfer, then extend list GET with bound employee_version.",
+      "task": "Consume reviewed helper #579 in #574/#575 in one transaction, retain locks through reads/mutations, and add binding-derived employee_version to self list GET; no client IDs.",
       "updatedAt": "2026-12-05T22:33:04Z",
       "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "migration helper PR pending; #574/#575 remain source-only drafts on B010@3d71212",
-      "lastDelivery": "Prepare isolated additive locking helper for F42 self-service; serialize active identity binding revocation and employee branch transfer, then extend list GET with bound employee_version.",
+      "branch": "#579@b7adbeb reviewed; #574/#575 callsite update in progress; no tests/checks.",
+      "lastDelivery": "#579 helper isolated and reviewed; implementing #574/#575 callsite lock/revalidation and version response.",
       "backupTask": "F42 self-service API review; no client IDs."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 self-service UI stacked on #575; list/detail/actions continue, draft create waits for employee_version. #573 review clear with W3 coverage pending.",
+      "task": "F42 self-service UI: list/detail/actions continue; create waits for API employee_version. Backup F43 read UI review.",
       "updatedAt": "2026-12-05T22:33:04Z",
       "lastConfirmedAt": "2026-12-05T22:33:04Z",
       "branch": "F42 UI branch in progress; #573@6be75e3",
-      "lastDelivery": "F42 self-service UI stacked on #575; list/detail/actions continue, draft create waits for employee_version. #573 review clear with W3 coverage pending.",
+      "lastDelivery": "F42 self-service UI work remains in progress; create flow awaits server employee_version.",
       "backupTask": "F43 read UI review/desktop audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Draft #576/#578 coverage saved; updating after W1 locks; #557 tests-only retargeted; coverage for W4 read-only F43 endpoints queued.",
-      "updatedAt": "2026-12-05T22:33:04Z",
-      "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "PR #576@98bf1f1 and #578@39766bc; #557@b94b568; NOT RUN",
-      "lastDelivery": "Draft #576/#578 coverage saved; updating after W1 locks; #557 tests-only retargeted; coverage for W4 read-only F43 endpoints queued.",
+      "task": "#576/#578 negative coverage maintained; #579 matrix gap flagged for narrowing; add controlled-response coverage for #573 and exact review #567.",
+      "updatedAt": "2026-12-05T22:38:47Z",
+      "lastConfirmedAt": "2026-12-05T22:38:47Z",
+      "branch": "#576/#578 source coverage; #573 coverage in progress; all tests NOT RUN.",
+      "lastDelivery": "Reviewed #579 matrix and flagged an unsupported migration-126 lock-privilege claim; no tests/checks run.",
       "backupTask": "F42/F43 source coverage."
     },
     {
@@ -94,36 +94,36 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement F43 read-scoped branch/subject/list API for travel.read + employee.read_sensitive; keep manager routes unchanged and exclude #404-linked claims.",
-      "updatedAt": "2026-12-05T22:33:04Z",
-      "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "B010@3dbd6c7; implementation PR pending",
-      "lastDelivery": "Implement F43 read-scoped branch/subject/list API for travel.read + employee.read_sensitive; keep manager routes unchanged and exclude #404-linked claims.",
+      "task": "Implement F43 read-scoped branch/subject/list API; #579 helper review clear, callsite integration remains W1-owned.",
+      "updatedAt": "2026-12-05T22:38:47Z",
+      "lastConfirmedAt": "2026-12-05T22:38:47Z",
+      "branch": "B010@d67f9a3; F43 read-scope PR pending",
+      "lastDelivery": "Independent #579 source review clear; continuing F43 read-scope implementation.",
       "backupTask": "F43 backend source review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
-      "status": "active",
-      "task": "#577 merged; reviewing #555/#557 current heads; no F46 changes overlapping active PRs.",
+      "status": "unknown",
+      "task": "Follow-up assigned: F46 desktop audit for a safe independent source improvement; awaiting resumed-session confirmation.",
       "updatedAt": "2026-12-05T22:33:04Z",
       "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "#577 merged@3dbd6c7; #555/#557 review queue",
+      "branch": "Follow-up sent; no new report yet.",
       "lastDelivery": "#577 merged; reviewing #555/#557 current heads; no F46 changes overlapping active PRs.",
-      "backupTask": "F46 independent UI audit."
+      "backupTask": "Independent F46 source review; no overlapping files."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
-      "status": "active",
-      "task": "Exact security review #574/#575 locking helper; review #555/#557/#573 and new F43 read-only API. Checkpoint #348 current.",
+      "status": "unknown",
+      "task": "Follow-up assigned: exact current-base review #567 and coverage review #578; awaiting resumed-session confirmation.",
       "updatedAt": "2026-12-05T22:33:04Z",
       "lastConfirmedAt": "2026-12-05T22:33:04Z",
-      "branch": "B010@3dbd6c7; current PR queue and #348",
+      "branch": "#579/#557 reviews completed; new review follow-up sent.",
       "lastDelivery": "Exact security review #574/#575 locking helper; review #555/#557/#573 and new F43 read-only API. Checkpoint #348 current.",
-      "backupTask": "Independent source/security review."
+      "backupTask": "Review updated #574/#575 call sites after W1 pushes exact heads."
     }
   ],
   "items": [
@@ -5274,10 +5274,10 @@
     },
     {
       "id": "B010-W3-F43-SUBJECT-REFRESH",
-      "status": "code_ready",
+      "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "Latest-generation guard for travel subject refresh with controlled-completer coverage",
-      "branch": "Implementation #563 merged; coverage #567@f3c32a1 synced tests-only to B010@d764309; NOT RUN",
+      "branch": "Implementation #563 merged; coverage #567@f3c32a1; W5 source review clear, W6 exact-base review pending against B010@d67f9a3; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/567",
       "testStatus": "NOT RUN",
       "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
@@ -5294,10 +5294,10 @@
     },
     {
       "id": "B010-W3-F43-UNKNOWN-EVENT",
-      "status": "in_progress",
-      "worker": "W2/W3/W4/W6",
+      "status": "code_ready",
+      "worker": "W2/W3/W5/W6",
       "name": "Localized unknown travel history event fallback and AR/EN/FR source coverage",
-      "branch": "PR #555@14976eb/#557@b94b568; W6 content clear; bases 55 commits behind; regular-merge sync/retarget pending",
+      "branch": "PR #555/#557 merged to B010@d67f9a3 after exact-head reviews; written coverage NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/555",
       "testStatus": "NOT RUN",
       "backup": "Independent F42/F43/F46 tasks; do not weaken scope or bypass owner decisions."
@@ -5315,10 +5315,10 @@
     {
       "id": "B010-W1-F42-LOCK-HELPER",
       "status": "in_progress",
-      "worker": "W1/W4/W6",
-      "name": "Lock/revalidate active identity binding and employee branch to serialize self-service permission/action with revoke/transfer",
-      "branch": "Isolated additive migration/helper PR pending; manager review before stacking",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/574",
+      "worker": "W1/W3/W4/W6",
+      "name": "Consume reviewed identity/employee lock helper in self-service mutation and choice transactions",
+      "branch": "#579@b7adbeb helper reviewed; #574/#575 callsites remain open; tests NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/579",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
     },
@@ -5347,7 +5347,7 @@
       "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "Read-only travel request branches/subjects/list for travel.read + employee.read_sensitive; manager routes remain scoped",
-      "branch": "Implementation PR pending from B010@3dbd6c; #404 linked-claim path excluded",
+      "branch": "W4 source implementation active against B010@d67f9a3; #404 linked-claim path excluded",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/404",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5457,9 +5457,10 @@
     "W3 and W5 disclosed accidental use of `git diff --check` for whitespace inspection only during source reviews; no tests/build/analyze/format ran. They were directed not to repeat check commands.",
     "F43 TravelRequestReadPage refresh guard: W4 found overlapping refreshes can resolve out of order and stale data/error may overwrite the newest result; focused source change and controlled response coverage are being prepared. No checks/tests.",
     "Process deviation disclosed: W4 used `git push --force-with-lease` while syncing #563, contrary to AGENTS.md prohibition on force-push. Exact head 08b46a1 retained; W6 recorded it on #348. No further force-push; current sync uses a regular merge and W6 exact-head review.",
-    "F42 self-service #574/#575 security race: exact source review found current-branch lookup and active identity-binding checks are not row-locked in the action/choice transaction; a concurrent employee branch transfer or binding revocation could commit after checks. W1 is inspecting existing secure lock helpers and preparing a fix; do not merge until W4/W6 exact-head review clears both. No tests/runtime.",
-    "F42 self-service API contract gap: write requires If-Match employee_version, but current self list/choices responses do not expose a binding-derived version. W1 will add it to GET /my-expense-claims after helper review; W2 holds create UI and continues list/detail/actions without employee/branch IDs.",
-    "F43 travel.read UI path: current desktop availableSubjects calls manager-only `/travel/branches` and `/travel/requests`; W4 is preparing dedicated read-scoped endpoints based on existing `travel.read` + employee.read_sensitive. Linked expense-claim history remains excluded under owner decision #404."
+    "F43 travel.read UI path: current desktop availableSubjects calls manager-only `/travel/branches` and `/travel/requests`; W4 is preparing dedicated read-scoped endpoints based on existing `travel.read` + employee.read_sensitive. Linked expense-claim history remains excluded under owner decision #404.",
+    "F42 self-service #574/#575 remain blocked: #579 identity/employee lock helper reviewed clear at b7adbeb, but the routes do not yet call it in the same transaction; retain the employee and binding locks through permission checks, reads and mutation, and revalidate active identity/branch. No tests/checks.",
+    "F42 create API contract: mutation requires If-Match employee_version; W1 must expose a binding-derived version on self list GET before W2 can finish create UI. No employee or branch IDs may be exposed.",
+    "F42 helper coverage matrix: W3 flagged one source-matrix assertion as claiming migration 126 API-role direct binding lock privileges while the test reads only migration 134; W1/W3 to narrow or substantiate this source case. No tests/checks."
   ],
   "events": [
     {
@@ -7599,6 +7600,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged reviewed F46 legacy employee-training fallback #577 as B010@3dbd6c. W1 is preparing additive SECURITY DEFINER lock helper for F42 identity revocation/branch-transfer races and bound employee_version; #574/#575 held pending exact review. W2 is implementing self-service UI without client identity; W4 is preparing F43 read-scoped request listing from existing `travel.read` contract. No tests/checks; metrics unchanged; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T22:38:47Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #555/#557 localized F43 unknown-event fallback and AR/EN/FR written coverage into B010@d67f9a3 after exact-head source reviews. #579 helper received manager/W4/W6 source clearance; #574/#575 still require same-transaction lock callsites and employee_version response. W3 flagged a narrow helper-matrix claim for correction; W4 continues F43 read-scope API; #567 exact-base review pending. 66/66, 19.9% evidence lower bound, 11 code-ready, 0 accepted; TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
