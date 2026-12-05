@@ -538,7 +538,10 @@ CREATE POLICY training_provider_update ON hr.training_provider FOR UPDATE
 CREATE POLICY training_instructor_read ON hr.training_instructor FOR SELECT
   USING (hr.can_access(company_id,'training.read')
     OR hr.can_access(company_id,'training.manage')
-    OR hr.can_access(company_id,'training.review'));
+    OR hr.can_access(company_id,'training.review')
+    OR hr.training_can_access_any_branch(company_id,'training.read')
+    OR hr.training_can_access_any_branch(company_id,'training.manage')
+    OR hr.training_can_access_any_branch(company_id,'training.review'));
 CREATE POLICY training_instructor_create ON hr.training_instructor FOR INSERT
   WITH CHECK (hr.can_access(company_id,'training.manage')
     AND created_by=hr.actor_id());
