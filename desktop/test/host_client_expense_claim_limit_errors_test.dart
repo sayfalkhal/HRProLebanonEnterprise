@@ -5,7 +5,20 @@ import 'package:hrpro_desktop/data/host_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Future<HostError> _errorFor(int status, Object body) async {
+const _employee = EmployeeRecord(
+  id: 'employee-a',
+  employeeNo: 'E-1',
+  status: 'active',
+  hireDate: '2020-01-01',
+  version: 1,
+);
+
+Future<HostError> _errorFor(
+  int status,
+  Object body, {
+  bool resubmit = false,
+  bool unrelatedRoute = false,
+}) async {
   final client = MockClient((_) async => http.Response(
     jsonEncode(body),
     status,
@@ -18,7 +31,21 @@ Future<HostError> _errorFor(int status, Object body) async {
     allowLoopbackHttp: false,
   );
   try {
-    await host.signIn('synthetic-user', 'synthetic-password');
+    if (unrelatedRoute) {
+      await host.signIn('synthetic-user', 'synthetic-password');
+    } else {
+      final operation = resubmit
+          ? host.resubmitEmployeeExpenseClaim
+          : host.submitEmployeeExpenseClaim;
+      await operation(
+        'synthetic-session',
+        'company-a',
+        _employee,
+        'claim-a',
+        1,
+        'synthetic-operation',
+      );
+    }
   } on HostError catch (error) {
     return error;
   }
@@ -54,6 +81,16 @@ void main() {
       expect(error.code, 'expense_claim_limit_ambiguous');
     });
 
+    test('resubmit transition also preserves the allowlisted limit code', () async {
+      final error = await _errorFor(
+        422,
+        {'error': 'expense_claim_limit_exceeded'},
+        resubmit: true,
+      );
+      expect(error.reason, ApiFailure.unavailable);
+      expect(error.code, 'expense_claim_limit_exceeded');
+    });
+
     test('unrecognized 422 codes retain generic unavailable failure', () async {
       final error = await _errorFor(
         422,
@@ -70,6 +107,26 @@ void main() {
       );
       expect(error.reason, ApiFailure.conflict);
       expect(error.code, isNull);
+    });
+
+    test('allowlisted 422 code on an unrelated route remains generic', () async {
+      final error = await _errorFor(
+        422,
+        {'error': 'expense_claim_limit_exceeded'},
+        unrelatedRoute: true,
+      );
+      expect(error.reason, ApiFailure.unavailable);
+      expect(error.code, isNull);
+    });
+
+    test('other 409 routes preserve their existing generic error code', () async {
+      final error = await _errorFor(
+        409,
+        {'error': 'work_schedule_overlap'},
+        unrelatedRoute: true,
+      );
+      expect(error.reason, ApiFailure.conflict);
+      expect(error.code, 'work_schedule_overlap');
     });
   });
 }
