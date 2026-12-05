@@ -84,12 +84,230 @@ function Assert-NoReparsePointTree {
   }
 }
 
+function Initialize-HostBackupNativeAuthentication {
+  if (([System.Management.Automation.PSTypeName]'HRProHostAuthenticationNative').Type) { return }
+  Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
+
+public static class HRProHostAuthenticationNative
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct CREDUI_INFO
+    {
+        public uint cbSize;
+        public IntPtr hwndParent;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pszMessageText;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pszCaptionText;
+        public IntPtr hbmBanner;
+    }
+
+    private const uint CREDUIWIN_GENERIC = 0x00000001;
+    private const uint CREDUIWIN_DO_NOT_PERSIST = 0x00000002;
+    private const int ERROR_INSUFFICIENT_BUFFER = 122;
+    private const int TokenUser = 1;
+    private const int TokenElevation = 20;
+
+    [DllImport("credui.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint CredUIPromptForWindowsCredentialsW(
+        ref CREDUI_INFO pUiInfo, uint dwAuthError, ref uint pulAuthPackage,
+        IntPtr pvInAuthBuffer, uint ulInAuthBufferSize, out IntPtr ppvOutAuthBuffer,
+        out uint pulOutAuthBufferSize, [MarshalAs(UnmanagedType.Bool)] out bool pfSave,
+        uint dwFlags);
+
+    [DllImport("credui.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern bool CredUnPackAuthenticationBufferW(
+        uint dwFlags, IntPtr pAuthBuffer, uint cbAuthBuffer, IntPtr pszUserName,
+        ref uint pcchMaxUserName, IntPtr pszDomainName, ref uint pcchMaxDomainName,
+        IntPtr pszPassword, ref uint pcchMaxPassword);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern bool LogonUserW(
+        IntPtr lpszUsername, IntPtr lpszDomain, IntPtr lpszPassword,
+        int dwLogonType, int dwLogonProvider, out SafeAccessTokenHandle phToken);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(
+        IntPtr TokenHandle, int TokenInformationClass, out uint TokenInformation,
+        uint TokenInformationLength, out uint ReturnLength);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(
+        IntPtr TokenHandle, int TokenInformationClass, IntPtr TokenInformation,
+        uint TokenInformationLength, out uint ReturnLength);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool CheckTokenMembership(
+        IntPtr TokenHandle, IntPtr SidToCheck,
+        [MarshalAs(UnmanagedType.Bool)] out bool IsMember);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern bool ConvertSidToStringSidW(IntPtr Sid, out IntPtr StringSid);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    public static bool IsCurrentProcessElevatedAdministrator(IntPtr currentToken)
+    {
+        uint elevated = 0, returned = 0;
+        if (currentToken == IntPtr.Zero ||
+            !GetTokenInformation(currentToken, TokenElevation, out elevated, 4, out returned) ||
+            elevated != 1)
+            return false;
+        return IsBuiltinAdministrator(currentToken);
+    }
+
+    public static bool ReauthenticateSameAdministrator(string expectedSid, string operation)
+    {
+        if (String.IsNullOrWhiteSpace(expectedSid) || !Environment.UserInteractive)
+            return false;
+
+        IntPtr packed = IntPtr.Zero, user = IntPtr.Zero, domain = IntPtr.Zero, password = IntPtr.Zero;
+        uint packedBytes = 0, userChars = 0, domainChars = 0, passwordChars = 0;
+        SafeAccessTokenHandle token = null;
+        try
+        {
+            CREDUI_INFO info = new CREDUI_INFO();
+            info.cbSize = (uint)Marshal.SizeOf(typeof(CREDUI_INFO));
+            info.pszCaptionText = "HR Pro host administrator authentication";
+            info.pszMessageText = "Enter the signed-in Windows administrator password to continue with host " + operation + ". Other accounts, passwordless sign-in, and recovery codes are not accepted.";
+            uint authPackage = 0;
+            bool save = false;
+            uint promptResult = CredUIPromptForWindowsCredentialsW(
+                ref info, 0, ref authPackage, IntPtr.Zero, 0, out packed,
+                out packedBytes, out save, CREDUIWIN_GENERIC | CREDUIWIN_DO_NOT_PERSIST);
+            if (promptResult != 0 || packed == IntPtr.Zero || packedBytes == 0 || packedBytes > 1048576)
+                return false;
+
+            bool firstUnpack = CredUnPackAuthenticationBufferW(
+                0, packed, packedBytes, IntPtr.Zero, ref userChars,
+                IntPtr.Zero, ref domainChars, IntPtr.Zero, ref passwordChars);
+            if (firstUnpack || Marshal.GetLastWin32Error() != ERROR_INSUFFICIENT_BUFFER ||
+                userChars < 2 || userChars > 2048 || domainChars > 2048 ||
+                passwordChars < 2 || passwordChars > 4096)
+                return false;
+
+            int userBytes = checked((int)userChars * 2);
+            int domainBytes = checked((int)Math.Max(domainChars, 1) * 2);
+            int passwordBytes = checked((int)passwordChars * 2);
+            user = Marshal.AllocHGlobal(userBytes);
+            domain = Marshal.AllocHGlobal(domainBytes);
+            password = Marshal.AllocHGlobal(passwordBytes);
+            if (!CredUnPackAuthenticationBufferW(
+                0, packed, packedBytes, user, ref userChars,
+                domain, ref domainChars, password, ref passwordChars))
+                return false;
+            if (Marshal.ReadInt16(password) == 0)
+                return false;
+
+            if (!LogonUserW(user, domain, password, 2, 0, out token) ||
+                token == null || token.IsInvalid)
+                return false;
+
+            using (token)
+            {
+                string authenticatedSid = GetTokenSid(token.DangerousGetHandle());
+                return !String.IsNullOrEmpty(authenticatedSid) &&
+                    String.Equals(authenticatedSid, expectedSid, StringComparison.OrdinalIgnoreCase) &&
+                    IsBuiltinAdministrator(token.DangerousGetHandle());
+            }
+        }
+        catch
+        {
+            // Native/API failures are an authorization denial; never include credential data in errors.
+            return false;
+        }
+        finally
+        {
+            if (token != null) token.Dispose();
+            ZeroNativeBuffer(user, userChars > 0 ? checked((int)userChars * 2) : 0);
+            ZeroNativeBuffer(domain, domainChars > 0 ? checked((int)domainChars * 2) : 0);
+            ZeroNativeBuffer(password, passwordChars > 0 ? checked((int)passwordChars * 2) : 0);
+            ZeroNativeBuffer(packed, packedBytes > 0 && packedBytes <= 1048576 ? (int)packedBytes : 0);
+            if (user != IntPtr.Zero) Marshal.FreeHGlobal(user);
+            if (domain != IntPtr.Zero) Marshal.FreeHGlobal(domain);
+            if (password != IntPtr.Zero) Marshal.FreeHGlobal(password);
+            if (packed != IntPtr.Zero) Marshal.FreeCoTaskMem(packed);
+        }
+    }
+
+    private static bool IsBuiltinAdministrator(IntPtr token)
+    {
+        try
+        {
+            byte[] sidBytes = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).GetBinaryForm();
+            IntPtr sid = Marshal.AllocHGlobal(sidBytes.Length);
+            try
+            {
+                Marshal.Copy(sidBytes, 0, sid, sidBytes.Length);
+                bool isMember;
+                return CheckTokenMembership(token, sid, out isMember) && isMember;
+            }
+            finally
+            {
+                ZeroNativeBuffer(sid, sidBytes.Length);
+                Marshal.FreeHGlobal(sid);
+                Array.Clear(sidBytes, 0, sidBytes.Length);
+            }
+        }
+        catch { return false; }
+    }
+
+    private static string GetTokenSid(IntPtr token)
+    {
+        uint needed = 0, returned = 0, ignored = 0;
+        GetTokenInformation(token, TokenUser, IntPtr.Zero, 0, out needed);
+        if (needed == 0 || needed > 65536) return null;
+        IntPtr buffer = Marshal.AllocHGlobal((int)needed), stringSid = IntPtr.Zero;
+        try
+        {
+            if (!GetTokenInformation(token, TokenUser, buffer, needed, out returned)) return null;
+            IntPtr sid = Marshal.ReadIntPtr(buffer);
+            if (sid == IntPtr.Zero || !ConvertSidToStringSidW(sid, out stringSid)) return null;
+            return Marshal.PtrToStringUni(stringSid);
+        }
+        finally
+        {
+            if (stringSid != IntPtr.Zero) LocalFree(stringSid);
+            ZeroNativeBuffer(buffer, (int)needed);
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static void ZeroNativeBuffer(IntPtr buffer, int bytes)
+    {
+        if (buffer == IntPtr.Zero || bytes <= 0) return;
+        for (int i = 0; i < bytes; i++) Marshal.WriteByte(buffer, i, 0);
+    }
+}
+'@ -ErrorAction Stop
+}
+
 function Assert-HostBackupAdmin {
+  Initialize-HostBackupNativeAuthentication
   $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-  $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-  if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'Run host backup and restore as a local Windows administrator.'
-  }
+  try {
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+        ![HRProHostAuthenticationNative]::IsCurrentProcessElevatedAdministrator($identity.Token)) {
+      throw 'Run host backup and restore from an elevated local Windows administrator session.'
+    }
+  } finally { $identity.Dispose() }
+}
+
+function Confirm-HostBackupReauthentication([string]$Operation) {
+  Assert-HostBackupAdmin
+  $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+  try {
+    $expectedSid = [string]$identity.User.Value
+    if (!$expectedSid -or
+        ![HRProHostAuthenticationNative]::ReauthenticateSameAdministrator($expectedSid,$Operation)) {
+      throw 'Fresh password-backed authentication for the same elevated Windows administrator failed. Host backup or restore was not started.'
+    }
+  } finally { $identity.Dispose() }
 }
 
 function Set-HostBackupAclOne {
