@@ -38959,6 +38959,7 @@ void main() {
               'GET', linkPath, token: travelManagerToken,
             );
             expect(finalLinks.status, 200);
+            expect(finalLinks.body['capabilities'], {'can_link': false});
             expect((finalLinks.body['links'] as List).length, 2);
             expect((finalLinks.body['links'] as List).every(
               (row) => row['approved_travel_revision'] == 2 &&
