@@ -13,6 +13,7 @@ String section(String source, String start, String end) {
 void main() {
   final registrations = File('lib/src/data/training_registrations.dart')
       .readAsStringSync();
+  final sessions = File('lib/src/data/training_sessions.dart').readAsStringSync();
   final results = File('lib/src/data/training_results.dart')
       .readAsStringSync();
 
@@ -54,6 +55,21 @@ void main() {
         'Future<_SessionScope> _sessionScope(',
         'Future<bool> _hasSessionPermission(',
       ), contains('FOR SHARE'));
+    });
+
+    test('branch-changing session update holds the conflicting parent lock', () {
+      final update = section(
+        sessions,
+        'Future<Map<String, dynamic>> update({',
+        'bool _validTransition(',
+      );
+      final lock = update.indexOf('SELECT status,capacity,version FROM hr.training_session');
+      final write = update.indexOf('UPDATE hr.training_session SET');
+
+      expect(lock, isNonNegative);
+      expect(write, greaterThan(lock));
+      expect(update.substring(lock, write), contains('FOR UPDATE'));
+      expect(update, contains('WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)'));
     });
   });
 }
