@@ -158,4 +158,48 @@ void main() {
       'reason': 'Insufficient coverage',
     });
   });
+
+  testWidgets('does not fall back from exact branch to company policy', (tester) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path.endsWith('/branches')) {
+        return _json({'branches': [
+          {
+            'id': 'branch-a', 'code': 'A', 'version': 1, 'archived': false,
+            'name_ar': 'الفرع أ', 'name_en': 'Branch A', 'name_fr': 'Succursale A',
+          },
+        ], 'can_manage': true});
+      }
+      if (request.url.path.endsWith('/eligible-reviewers')) return _json({'reviewers': []});
+      if (request.url.path.endsWith('/shift-approval-policies')) {
+        return _json({'policies': [
+          {
+            'id': 'company-policy', 'branch_id': null, 'version': 2, 'active': true,
+            'stages': [{'step': 1, 'reviewer_user_id': 'reviewer-company'}],
+          },
+        ]});
+      }
+      if (request.url.path.endsWith('/review-queue')) return _json({'requests': []});
+      return _json({'reviewers': []});
+    });
+    final host = HostClient(Uri.parse('https://api.example'), client, allowLoopbackHttp: false);
+    addTearDown(client.close);
+    await tester.pumpWidget(_app(host));
+    await tester.pumpAndSettle();
+    expect(find.text('Policy company-policy · version 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('shift-approval-policy-scope')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Branch A').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No policy exists for this scope.'), findsOneWidget);
+    expect(find.text('Policy company-policy · version 2'), findsNothing);
+    expect(
+      requests.where((request) => request.url.path.endsWith('/eligible-reviewers'))
+          .map((request) => request.url.queryParameters['branch_id']),
+      containsAll(['company', 'branch-a']),
+    );
+  });
 }

@@ -135,6 +135,10 @@ void main() {
       'token', 'company-a', request, approve: false,
       reason: 'Insufficient coverage', operationId: 'op-reject',
     );
+    await api.decide(
+      'token', 'company-a', request, approve: true,
+      operationId: 'op-approve',
+    );
 
     expect(requests[0].url.path, '/v1/companies/company-a/shift-requests/review-queue');
     expect(request.approvalStep, 2);
@@ -149,5 +153,8 @@ void main() {
       'decision': 'rejected',
       'reason': 'Insufficient coverage',
     });
+    expect(requests[2].headers['if-match'], '7');
+    expect(requests[2].headers['x-operation-id'], 'op-approve');
+    expect(jsonDecode(requests[2].body), {'decision': 'approved'});
   });
 }

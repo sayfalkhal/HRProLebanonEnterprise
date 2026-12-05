@@ -269,6 +269,7 @@ class _EmployeeShiftRequestsPageState
       }
     } else if (request.kind == 'self_change' && request.change != null) {
       final kind = request.change!['override_kind'];
+      final reason = request.change!['reason'];
       if (kind == 'rest') {
         parts.add(_shiftRequestText(context, 'طلب يوم راحة', 'Rest-day proposal', 'Proposition de jour de repos'));
       } else if (kind == 'work' && request.change!['schedule'] is Map) {
@@ -278,6 +279,9 @@ class _EmployeeShiftRequestsPageState
         final end = schedule['end_time'];
         if (name is String) parts.add(name);
         if (start is String && end is String) parts.add('$start–$end');
+      }
+      if (reason is String && reason.trim().isNotEmpty) {
+        parts.add('${_shiftRequestText(context, 'السبب', 'Reason', 'Motif')}: $reason');
       }
     }
     return parts.join(' · ');
