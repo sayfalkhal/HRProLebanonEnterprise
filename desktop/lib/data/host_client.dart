@@ -3956,23 +3956,6 @@ class HostClient {
     headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
   );
 
-  Future<Map<String, dynamic>> reviewEmployeeExpenseClaim(
-    String token,
-    String company,
-    EmployeeRecord employee,
-    String claimId,
-    int claimVersion,
-    String operation, {
-    required String decision,
-    required String? reason,
-  }) => _request(
-    'POST',
-    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/review',
-    token: token,
-    body: {'decision': decision, 'reason': reason},
-    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
-  );
-
   Future<Map<String, dynamic>> correctEmployeeExpenseClaim(
     String token,
     String company,
