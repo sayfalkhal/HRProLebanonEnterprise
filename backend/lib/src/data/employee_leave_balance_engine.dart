@@ -99,6 +99,89 @@ final class EmployeeLeaveBalanceEngine {
     };
   });
 
+  Future<Map<String, dynamic>> allocationCandidates({
+    required String actor,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String effectiveOn,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _authorizeEmployee(
+      tx, company, employee, manage: true, requireActive: true,
+    );
+    await _lockLedger(tx, company, employee, leaveType);
+    final policies = await _policies(tx, company, employee, leaveType);
+    final policy = _policyAt(policies, effectiveOn);
+    if (policy == null) throw const LeaveBalanceUnresolved();
+    final history = await _readHistory(tx, company, employee, effectiveOn);
+    final selected = await _resolveRule(
+      tx,
+      company: company,
+      employee: employee,
+      date: effectiveOn,
+      configuration: policy.configuration,
+      history: history,
+    );
+    if (selected == null) throw const LeaveBalanceUnresolved();
+    if (selected.rule.expiryMode != 'after_days') {
+      throw const OperationConflict();
+    }
+    await _validateScheduleDay(
+      tx,
+      company: company,
+      employee: employee,
+      rule: selected.rule,
+      date: effectiveOn,
+    );
+    final currentUnit = await _ledgerUnit(tx, company, employee, leaveType);
+    if (currentUnit != null && currentUnit != selected.rule.unit) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT l.id::text,
+          (l.original_amount-COALESCE(
+            sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0
+          ))::numeric::text,
+          l.unit,l.effective_on::text,l.expires_on::text
+        FROM hr.employee_leave_balance_lot l
+        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+          ON a.company_id=l.company_id AND a.lot_id=l.id
+        LEFT JOIN hr.employee_leave_balance_ledger reduction
+          ON reduction.company_id=a.company_id
+            AND reduction.id=a.reduction_ledger_id
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid)
+          AND l.leave_type=@leave_type
+          AND l.unit=@unit
+          AND l.effective_on<=CAST(@date AS date)
+          AND (l.expires_on IS NULL OR l.expires_on>CAST(@date AS date))
+        GROUP BY l.id,l.original_amount,l.unit,l.effective_on,l.expires_on
+        HAVING l.original_amount>COALESCE(
+          sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0)
+        ORDER BY l.effective_on,l.id
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'unit': selected.rule.unit,
+        'date': effectiveOn,
+      },
+    );
+    return {
+      'candidates': [
+        for (final row in rows)
+          {
+            'lot_id': row[0], 'available': row[1], 'unit': row[2],
+            'effective_on': row[3], 'expires_on': row[4],
+          },
+      ],
+      'ledger_version': await _ledgerVersion(tx, company, employee, leaveType),
+    };
+  });
+
   Future<Map<String, dynamic>> accrue({
     required String actor,
     required String company,
@@ -654,8 +737,33 @@ final class EmployeeLeaveBalanceEngine {
     company: company,
     operation: operation,
     permission: 'employee.manage',
-    scopeEmployee: employee,
     scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    resolveScopeBranches: (tx) async {
+      final scoped = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text
+          FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage','employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (scoped.isEmpty) throw const OperationDenied();
+      final active = await tx.execute(
+        Sql.named('''
+          SELECT status='active'
+          FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid)
+            AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (active.isEmpty || active.single.first != true) {
+        throw const OperationConflict();
+      }
+      final branch = scoped.single[0] as String?;
+      return branch == null ? null : [branch];
+    },
     canonicalInput: jsonEncode([
       'employee.leave_balance.adjust',
       employee,
@@ -674,7 +782,9 @@ final class EmployeeLeaveBalanceEngine {
     mutate: (tx) async {
       await _actor(tx, actor);
       await _lockLedger(tx, company, employee, leaveType);
-      await _authorizeEmployee(tx, company, employee, manage: true);
+      await _authorizeEmployee(
+        tx, company, employee, manage: true, requireActive: true,
+      );
       final version = await _ledgerVersion(tx, company, employee, leaveType);
       if (version != ledgerVersion) throw const OperationConflict();
       final latestEffectiveOn = await _latestEffectiveOn(
@@ -2163,18 +2273,23 @@ final class EmployeeLeaveBalanceEngine {
     String company,
     String employee, {
     required bool manage,
+    bool requireActive = false,
   }) async {
     final rows = await tx.execute(
       Sql.named('''
         SELECT EXISTS (SELECT 1 FROM hr.employee
             WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-              AND archived_at IS NULL),
+              AND archived_at IS NULL
+              AND (NOT @require_active OR status='active')),
           (hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
             OR hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')),
           hr.attendance_employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive'),
           hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')
       '''),
-      parameters: {'company': company, 'employee': employee},
+      parameters: {
+        'company': company, 'employee': employee,
+        'require_active': requireActive,
+      },
     );
     if (rows.single[0] != true) throw const OperationConflict();
     if (rows.single[1] != true || rows.single[2] != true ||
