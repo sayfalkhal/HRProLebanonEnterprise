@@ -37,6 +37,8 @@ const _company = Company(
 );
 
 Map<String, dynamic> _vehicle({
+  int? year = 2024,
+  String? vin = 'SYN-VIN-201',
   String? acquiredOn = '2026-10-02',
   String? licenseExpiry = '2027-10-02',
   String? insuranceExpiry = '2027-11-15',
@@ -47,8 +49,8 @@ Map<String, dynamic> _vehicle({
   'vehicle_type': 'sedan',
   'make': 'Synthetic make',
   'model': 'Synthetic model',
-  'year': 2024,
-  'vin': null,
+  'year': year,
+  'vin': vin,
   'plate': 'SYN-201',
   'status': 'active',
   'odometer_km': 250,
@@ -105,12 +107,16 @@ Future<void> _openVehicleFacts(
 }
 
 MockClient _client({
+  int? year = 2024,
+  String? vin = 'SYN-VIN-201',
   String? acquiredOn = '2026-10-02',
   String? licenseExpiry = '2027-10-02',
   String? insuranceExpiry = '2027-11-15',
 }) => MockClient((request) async {
   if (request.method == 'GET' && request.url.path == _vehiclesPath) {
     return _json({'vehicles': [_vehicle(
+      year: year,
+      vin: vin,
       acquiredOn: acquiredOn,
       licenseExpiry: licenseExpiry,
       insuranceExpiry: insuranceExpiry,
@@ -118,6 +124,8 @@ MockClient _client({
   }
   if (request.method == 'GET' && request.url.path == _vehiclePath) {
     return _json({'vehicle': _vehicle(
+      year: year,
+      vin: vin,
       acquiredOn: acquiredOn,
       licenseExpiry: licenseExpiry,
       insuranceExpiry: insuranceExpiry,
@@ -143,15 +151,19 @@ MockClient _client({
 });
 
 void main() {
-  testWidgets('vehicle dates are presented as configured values in AR/EN/FR', (tester) async {
-    for (final (locale, acquired, license, insurance) in [
-      (const Locale('ar'), 'تاريخ الاقتناء', 'انتهاء الترخيص المسجل', 'انتهاء التأمين المسجل'),
-      (const Locale('en'), 'Acquired on', 'Recorded license expiry', 'Recorded insurance expiry'),
-      (const Locale('fr'), 'Acquis le', 'Expiration du permis enregistrée', 'Expiration de l’assurance enregistrée'),
+  testWidgets('vehicle facts are presented in AR/EN/FR', (tester) async {
+    for (final (locale, year, vin, acquired, license, insurance) in [
+      (const Locale('ar'), 'سنة الطراز', 'رقم الهيكل (VIN)', 'تاريخ الاقتناء', 'انتهاء الترخيص المسجل', 'انتهاء التأمين المسجل'),
+      (const Locale('en'), 'Model year', 'VIN', 'Acquired on', 'Recorded license expiry', 'Recorded insurance expiry'),
+      (const Locale('fr'), 'Année modèle', 'VIN', 'Acquis le', 'Expiration du permis enregistrée', 'Expiration de l’assurance enregistrée'),
     ]) {
       final client = _client();
       await _openVehicleFacts(tester, client, locale: locale);
 
+      expect(find.text(year), findsOneWidget);
+      expect(find.text(vin), findsOneWidget);
+      expect(find.text('2024'), findsOneWidget);
+      expect(find.text('SYN-VIN-201'), findsOneWidget);
       expect(find.text(acquired), findsOneWidget);
       expect(find.text(license), findsOneWidget);
       expect(find.text(insurance), findsOneWidget);
@@ -165,13 +177,17 @@ void main() {
 
   testWidgets('vehicle fact tab omits absent optional dates', (tester) async {
     final client = _client(
+      year: null,
+      vin: null,
       acquiredOn: null,
       licenseExpiry: null,
       insuranceExpiry: null,
     );
     await _openVehicleFacts(tester, client);
 
-    expect(find.text('No vehicle dates are recorded.'), findsOneWidget);
+    expect(find.text('No vehicle facts are recorded.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-vehicle-year')), findsNothing);
+    expect(find.byKey(const ValueKey('fleet-vehicle-vin')), findsNothing);
     expect(find.byKey(const ValueKey('fleet-vehicle-acquired-on')), findsNothing);
     expect(find.byKey(const ValueKey('fleet-vehicle-license-expiry')), findsNothing);
     expect(find.byKey(const ValueKey('fleet-vehicle-insurance-expiry')), findsNothing);

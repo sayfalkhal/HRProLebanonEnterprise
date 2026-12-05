@@ -1285,17 +1285,23 @@ class _FleetVehicleDetailsDialogState
     final acquiredOn = dateValue('acquired_on');
     final licenseExpiry = dateValue('license_expires_on');
     final insuranceExpiry = dateValue('insurance_expires_on');
-    final hasDates = acquiredOn != null ||
+    final rawYear = _vehicle['year'];
+    final year = rawYear is int ? rawYear : null;
+    final rawVin = _vehicle['vin'];
+    final vin = rawVin is String && rawVin.isNotEmpty ? rawVin : null;
+    final hasFacts = year != null ||
+        vin != null ||
+        acquiredOn != null ||
         licenseExpiry != null ||
         insuranceExpiry != null;
-    if (!hasDates) {
+    if (!hasFacts) {
       return Center(
         child: Text(
           _fleetText(
             context,
-            'لا توجد تواريخ مسجلة للمركبة.',
-            'No vehicle dates are recorded.',
-            'Aucune date de véhicule n’est enregistrée.',
+            'لا توجد بيانات للمركبة مسجلة.',
+            'No vehicle facts are recorded.',
+            'Aucune donnée de véhicule n’est enregistrée.',
           ),
         ),
       );
@@ -1303,6 +1309,18 @@ class _FleetVehicleDetailsDialogState
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (year != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-year'),
+            title: Text(_fleetText(context, 'سنة الطراز', 'Model year', 'Année modèle')),
+            subtitle: Text('$year', textDirection: TextDirection.ltr),
+          ),
+        if (vin != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-vin'),
+            title: Text(_fleetText(context, 'رقم الهيكل (VIN)', 'VIN', 'VIN')),
+            subtitle: Text(vin, textDirection: TextDirection.ltr),
+          ),
         if (acquiredOn != null)
           ListTile(
             key: const ValueKey('fleet-vehicle-acquired-on'),
