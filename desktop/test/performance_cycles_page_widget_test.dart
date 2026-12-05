@@ -49,11 +49,13 @@ class _FakeCycleClient implements PerformanceCycleClient {
     this.canManage = true,
     this.cycles = const [],
     this.detailResult,
+    this.transitionFailure,
   });
 
   final bool canManage;
   final List<PerformanceCycleRecord> cycles;
   final PerformanceCycleDetail? detailResult;
+  final Object? transitionFailure;
   final branchRequests = <String?>[];
   String? createdBranchId;
   String? createdTitle;
@@ -134,6 +136,7 @@ class _FakeCycleClient implements PerformanceCycleClient {
     transitionActions.add(action);
     transitionVersions.add(version);
     transitionOperations.add(operationId);
+    if (transitionFailure != null) throw transitionFailure!;
   }
 }
 
@@ -325,6 +328,63 @@ void main() {
     expect(client.transitionActions, ['close']);
     expect(client.transitionVersions, [3]);
     expect(client.transitionOperations.single, matches(RegExp(r'^[0-9a-f-]{36}$')));
+  });
+
+  testWidgets('409 and 412 transition conflicts clear stale detail and require refresh', (
+    tester,
+  ) async {
+    for (final (action, status) in [
+      ('open', 'draft'),
+      ('close', 'open'),
+    ]) {
+      final client = _FakeCycleClient(
+        cycles: [_cycle(status: status)],
+        detailResult: _detail(
+          status: status,
+          subjects: const [
+            PerformanceCycleSubject(
+              employeeId: _employeeId,
+              branchIdAtAssignment: null,
+              reviewerUserIds: [_reviewerId],
+              assignmentVersion: 1,
+            ),
+          ],
+        ),
+        transitionFailure: const HostError(ApiFailure.conflict),
+      );
+      await tester.pumpWidget(
+        _app(PerformanceCyclesPage(company: _company, client: client),
+          locale: const Locale('fr')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('performance-cycle-$_cycleId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action == 'open' ? 'Open cycle' : 'Close cycle'));
+      await tester.pumpAndSettle();
+
+      expect(client.transitionActions, [action]);
+      expect(client.transitionVersions, [3]);
+      expect(client.transitionOperations, hasLength(1));
+      expect(
+        find.text('Le cycle a changé. Rechargez-le avant de réessayer.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('performance-cycle-$_cycleId')), findsNothing);
+      expect(find.text('Assign employee'), findsNothing);
+      expect(find.text('New cycle'), findsNothing);
+      expect(find.text('Réessayer'), findsOneWidget);
+
+      await tester.tap(find.text('Réessayer'));
+      await tester.pumpAndSettle();
+
+      expect(client.branchRequests, [null, null]);
+      expect(find.byKey(const ValueKey('performance-cycle-$_cycleId')), findsOneWidget);
+      expect(find.text('New cycle'), findsOneWidget);
+      expect(client.transitionActions, [action]);
+      expect(client.transitionOperations, hasLength(1));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('editing scope invalidates prior manage capability', (tester) async {
