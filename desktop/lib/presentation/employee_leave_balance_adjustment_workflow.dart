@@ -618,6 +618,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             TextFormField(
               key: const ValueKey('employee-leave-adjustment-amount'),
               controller: _amount,
+              enabled: !_saving,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
                 signed: true,
@@ -661,6 +662,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             TextFormField(
               key: const ValueKey('employee-leave-adjustment-source-kind'),
               controller: _sourceKind,
+              enabled: !_saving,
               maxLength: 80,
               decoration: InputDecoration(labelText: _adjustmentText(_locale, 'نوع المصدر *', 'Source kind *', 'Type de source *')),
               onChanged: (_) => setState(() => _invalidateRequest()),
@@ -668,6 +670,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             TextFormField(
               key: const ValueKey('employee-leave-adjustment-source-reference'),
               controller: _sourceReference,
+              enabled: !_saving,
               maxLength: 320,
               decoration: InputDecoration(labelText: _adjustmentText(_locale, 'مرجع المصدر *', 'Source reference *', 'Référence de source *')),
               onChanged: (_) => setState(() => _invalidateRequest()),
@@ -675,6 +678,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             TextFormField(
               key: const ValueKey('employee-leave-adjustment-reason'),
               controller: _reason,
+              enabled: !_saving,
               maxLength: 2000,
               maxLines: 3,
               decoration: InputDecoration(labelText: _adjustmentText(_locale, 'السبب *', 'Reason *', 'Motif *')),
@@ -714,6 +718,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
                         child: TextField(
                           key: ValueKey('employee-leave-adjustment-allocation-${candidate['lot_id']}'),
                           controller: _allocationAmounts[candidate['lot_id'] as String],
+                          enabled: !_saving,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           decoration: InputDecoration(
                             labelText: _adjustmentText(_locale, 'المخصص', 'Allocate', 'Affecter'),
