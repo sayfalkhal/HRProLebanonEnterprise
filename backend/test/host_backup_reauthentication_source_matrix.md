@@ -18,6 +18,6 @@ Windows/runtime acceptance is **NOT RUN**.
 
 The restore's internal pre-restore checkpoint invokes the backup entry point and
 therefore requests its own fresh authentication. No reauthentication behavior
-has been run on Windows; CNG, CredUI, token, and local/domain account behavior
-remain unverified. No tests, checks, builds, analysis, formatting, setup, or key
+has been run on Windows; CredUI, token, and local/domain account behavior remain
+unverified. No tests, checks, builds, analysis, formatting, setup, or key
 operations were performed.
