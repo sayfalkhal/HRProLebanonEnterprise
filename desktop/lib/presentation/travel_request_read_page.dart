@@ -420,7 +420,7 @@ String _travelEventLabel(BuildContext context, String event) => switch (event) {
   'amendment_submitted' => _travelText(context, 'تم تقديم تعديل', 'Amendment submitted', 'Modification soumise'),
   'amendment_approved' => _travelText(context, 'تم اعتماد التعديل', 'Amendment approved', 'Modification approuvée'),
   'amendment_rejected' => _travelText(context, 'رُفض التعديل', 'Amendment rejected', 'Modification rejetée'),
-  _ => event,
+  _ => _travelText(context, 'حدث آخر', 'Other event', 'Autre événement'),
 };
 
 Widget _errorView(BuildContext context, String message, VoidCallback retry) =>
