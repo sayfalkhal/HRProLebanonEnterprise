@@ -137,6 +137,57 @@ void main() {
     expect(created.status, 'draft');
   });
 
+  test('revision PATCH sends revision fields only with version and operation', () async {
+    late http.Request captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return _json({
+        'goal': {'id': 'goal-a', 'status': 'assigned', 'version': 5},
+      });
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _References(),
+    );
+    await goals.revise(
+      'goal-a',
+      const F44GoalRevisionInput(
+        scope: _scope,
+        ownerEmployeeId: 'employee-a',
+        participantEmployeeIds: ['participant-a'],
+        title: 'Reduce response time',
+        periodStart: '2026-01-01',
+        periodEnd: '2026-12-31',
+        effectiveFrom: '2026-06-01',
+        baseline: '20',
+        target: '12',
+        unit: 'minutes',
+        direction: 'lower_is_better',
+      ),
+      version: 4,
+      operationId: 'revision-operation',
+    );
+    expect(captured.method, 'PATCH');
+    expect(captured.url.path, '/v1/companies/company-a/goals/goal-a');
+    expect(captured.headers['if-match'], '4');
+    expect(captured.headers['x-operation-id'], 'revision-operation');
+    expect(jsonDecode(captured.body), {
+      'owner_employee_id': 'employee-a',
+      'participant_employee_ids': ['participant-a'],
+      'title': 'Reduce response time',
+      'period_start': '2026-01-01',
+      'period_end': '2026-12-31',
+      'effective_from': '2026-06-01',
+      'baseline': '20',
+      'target': '12',
+      'unit': 'minutes',
+      'direction': 'lower_is_better',
+    });
+  });
+
   test('actual submission and review use the version and stable actual ID', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {

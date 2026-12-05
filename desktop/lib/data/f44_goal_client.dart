@@ -285,6 +285,8 @@ class F44GoalResultEntry {
     this.sourceReference,
     this.note,
     this.recordedByLabel,
+    this.reviewedAt,
+    this.reviewNote,
   });
 
   final String id;
@@ -297,6 +299,8 @@ class F44GoalResultEntry {
   final String? sourceReference;
   final String? note;
   final String? recordedByLabel;
+  final String? reviewedAt;
+  final String? reviewNote;
 }
 
 enum F44GoalReviewDecision { approve, reject }
@@ -328,7 +332,7 @@ class F44GoalAuditEntry {
 
   final String kind;
   final String action;
-  final int version;
+  final int? version;
   final String occurredAt;
   final String? actorLabel;
   final String? note;

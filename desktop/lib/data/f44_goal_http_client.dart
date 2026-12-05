@@ -119,7 +119,7 @@ class HostF44GoalClient implements F44GoalClient {
         'if-match': '$version',
         'x-operation-id': operationId,
       },
-      body: _revisionBody(input),
+      body: _revisionPatchBody(input),
     );
     return _mutationResult(body, actualId: _actualId(body));
   }
@@ -281,6 +281,21 @@ class HostF44GoalClient implements F44GoalClient {
     if (input.weight != null) 'weight_percent': input.weight,
   };
 
+  Map<String, dynamic> _revisionPatchBody(F44GoalRevisionInput input) => {
+    'owner_employee_id': input.ownerEmployeeId,
+    'participant_employee_ids': input.participantEmployeeIds,
+    'title': input.title,
+    if (input.description != null) 'description': input.description,
+    'period_start': input.periodStart,
+    'period_end': input.periodEnd,
+    'effective_from': input.effectiveFrom,
+    'baseline': input.baseline,
+    'target': input.target,
+    'unit': input.unit,
+    'direction': input.direction,
+    if (input.weight != null) 'weight_percent': input.weight,
+  };
+
   F44GoalRecord _listRecord(
     Map<String, dynamic> row, {
     required List<F44GoalScope> scopes,
@@ -346,6 +361,8 @@ class HostF44GoalClient implements F44GoalClient {
             decision: actual['decision'] as String?,
             sourceReference: actual['source_reference'] as String?,
             note: actual['note'] as String?,
+            reviewedAt: actual['reviewed_at'] as String?,
+            reviewNote: actual['review_note'] as String?,
           );
         })
         .toList();
@@ -392,12 +409,14 @@ class HostF44GoalClient implements F44GoalClient {
       'actual' => row['decision'] == null
           ? 'actual_recorded'
           : 'actual_${row['decision']}',
+      'review' => 'actual_${row['decision']}',
       _ => row['kind'] as String,
     },
-    version: row['version'] as int? ?? row['revision_version'] as int,
+    version: row['version'] as int? ?? row['revision_version'] as int?,
     occurredAt: row['occurred_at'] as String? ??
         row['recorded_at'] as String? ??
-        row['submitted_at'] as String,
+        row['submitted_at'] as String? ??
+        row['reviewed_at'] as String,
     note: row['note'] as String? ?? row['review_note'] as String?,
     summary: row['kind'] == 'revision'
         ? (row['revision'] as Map?)?['title'] as String?

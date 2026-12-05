@@ -34,6 +34,16 @@ String _statusLabel(BuildContext context, String status) => switch (status) {
 
 String _goalOperationSignature(Object value) => jsonEncode(value);
 
+DateTime? _parseGoalDate(String? value) {
+  if (value == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+    return null;
+  }
+  final date = DateTime.tryParse(value);
+  return date != null && date.toIso8601String().substring(0, 10) == value
+      ? date
+      : null;
+}
+
 class F44GoalManagementPage extends StatefulWidget {
   const F44GoalManagementPage({
     super.key,
@@ -394,7 +404,7 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
   String? _numericRequired(String? value) {
     final required = _required(value);
     if (required != null) return required;
-    return RegExp(r'^-?\d{1,12}(?:\.\d{1,8})?$').hasMatch(value!.trim())
+    return RegExp(r'^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,8})?$').hasMatch(value!.trim())
         ? null
         : _goalText(context, 'أدخل قيمة عشرية صالحة.', 'Enter a valid decimal value.', 'Saisissez une valeur décimale valide.');
   }
@@ -402,7 +412,7 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
   String? _validStart(String? value) {
     final required = _required(value);
     if (required != null) return required;
-    return DateTime.tryParse(value!.trim()) == null
+    return _parseGoalDate(value!.trim()) == null
         ? _goalText(context, 'استخدم التاريخ بصيغة YYYY-MM-DD.', 'Use the YYYY-MM-DD date format.', 'Utilisez le format de date AAAA-MM-JJ.')
         : null;
   }
@@ -419,9 +429,9 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       setState(() => _error = _goalText(context, 'أكمل خيارات النطاق والمالك والقياس.', 'Complete the scope, owner, and measurement selections.', 'Complétez le périmètre, le responsable et les mesures.'));
       return;
     }
-    final start = DateTime.tryParse(_start.text.trim());
-    final end = DateTime.tryParse(_end.text.trim());
-    final effectiveFrom = DateTime.tryParse(_effectiveFrom.text.trim());
+    final start = _parseGoalDate(_start.text.trim());
+    final end = _parseGoalDate(_end.text.trim());
+    final effectiveFrom = _parseGoalDate(_effectiveFrom.text.trim());
     if (start == null || end == null || effectiveFrom == null ||
         end.isBefore(start) || effectiveFrom.isBefore(start) ||
         effectiveFrom.isAfter(end)) {
@@ -440,7 +450,7 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
     if (rawWeight.isNotEmpty) {
       final parsedWeight = double.tryParse(rawWeight);
       if (parsedWeight == null || parsedWeight < 0 || parsedWeight > 100 ||
-          !RegExp(r'^\d{1,3}(?:\.\d{1,8})?$').hasMatch(rawWeight)) {
+          !RegExp(r'^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,2})?$').hasMatch(rawWeight)) {
         setState(() => _error = _goalText(context, 'يجب أن تكون نسبة الوزن بين 0 و100.', 'Weight must be a percentage from 0 to 100.', 'Le poids doit être un pourcentage compris entre 0 et 100.'));
         return;
       }
@@ -608,7 +618,13 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
                 key: const ValueKey('f44-goal-unit'),
                 controller: _unit,
                 decoration: InputDecoration(labelText: _goalText(context, 'الوحدة', 'Unit', 'Unité')),
-                validator: _required,
+                validator: (value) {
+                  final required = _required(value);
+                  if (required != null) return required;
+                  return RegExp(r'^[A-Za-z0-9._%/-]{1,32}$').hasMatch(value!.trim())
+                      ? null
+                      : _goalText(context, 'استخدم وحدة من 1 إلى 32 حرفاً لاتينياً أو رقماً.', 'Use a 1–32 character unit with letters, numbers, or . _ % / -.', 'Utilisez une unité de 1 à 32 caractères parmi les lettres latines, chiffres, . _ % / -.');
+                },
               ),
               _choiceDropdown(
                 context,
@@ -937,6 +953,20 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                             : null,
                       ),
                     ),
+                    if (result.reviewedAt != null || result.reviewNote != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 16,
+                          end: 16,
+                          bottom: 12,
+                        ),
+                        child: Text([
+                          if (result.reviewedAt != null)
+                            '${_goalText(context, 'تاريخ المراجعة', 'Reviewed', 'Examiné')}: ${result.reviewedAt}',
+                          if (result.reviewNote != null && result.reviewNote!.isNotEmpty)
+                            '${_goalText(context, 'ملاحظة المراجع', 'Reviewer note', 'Note du réviseur')}: ${result.reviewNote}',
+                        ].join('\n')),
+                      ),
                 const SizedBox(height: 12),
                 Text(_goalText(context, 'سجل التدقيق والإصدارات', 'Audit and version history', 'Historique d’audit et des versions'), style: Theme.of(context).textTheme.titleLarge),
                 if (_history?.entries.isEmpty ?? true)
@@ -956,7 +986,9 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                         ].join('\n'),
                         textDirection: TextDirection.ltr,
                       ),
-                      trailing: Text('${_goalText(context, 'نسخة', 'Version', 'Version')} ${event.version}'),
+                      trailing: event.version == null
+                          ? null
+                          : Text('${_goalText(context, 'نسخة', 'Version', 'Version')} ${event.version}'),
                     ),
               ],
             ),
@@ -972,6 +1004,8 @@ String _goalActionLabel(BuildContext context, String action) => switch (action) 
   'actual_submitted' => _goalText(context, 'أُرسلت النتيجة', 'Actual submitted', 'Résultat soumis'),
   'actual_approve' => _goalText(context, 'تم اعتماد النتيجة', 'Actual approved', 'Résultat approuvé'),
   'actual_reject' => _goalText(context, 'رُفضت النتيجة', 'Actual rejected', 'Résultat rejeté'),
+  'review_approved' => _goalText(context, 'تم اعتماد النتيجة', 'Actual approved', 'Résultat approuvé'),
+  'review_rejected' => _goalText(context, 'رُفضت النتيجة', 'Actual rejected', 'Résultat rejeté'),
   'revised' => _goalText(context, 'تم تعديل النسخة', 'Revision added', 'Révision ajoutée'),
   'reviewed' => _goalText(context, 'تمت المراجعة', 'Reviewed', 'Examiné'),
   'approved' => _goalText(context, 'تم الاعتماد', 'Approved', 'Approuvé'),
@@ -1053,10 +1087,10 @@ class _F44ManualActualDialogState extends State<F44ManualActualDialog> {
             controller: _effectiveOn,
             decoration: InputDecoration(labelText: _goalText(context, 'تاريخ النتيجة (YYYY-MM-DD)', 'Actual date (YYYY-MM-DD)', 'Date du résultat (AAAA-MM-JJ)')),
             validator: (value) {
-              final date = value == null ? null : DateTime.tryParse(value.trim());
-              final start = DateTime.tryParse(widget.goal.periodStart);
-              final end = DateTime.tryParse(widget.goal.periodEnd);
-              final effective = DateTime.tryParse(widget.goal.effectiveFrom);
+              final date = _parseGoalDate(value?.trim());
+              final start = _parseGoalDate(widget.goal.periodStart);
+              final end = _parseGoalDate(widget.goal.periodEnd);
+              final effective = _parseGoalDate(widget.goal.effectiveFrom);
               if (date == null || start == null || end == null || effective == null ||
                   date.isBefore(start) || date.isAfter(end) || date.isBefore(effective)) {
                 return _goalText(context, 'اختر تاريخاً ضمن الفترة وبعد بدء سريان النسخة.', 'Choose a date within the period and on/after this revision’s effective date.', 'Choisissez une date dans la période et après la date d’effet de cette révision.');
@@ -1069,7 +1103,7 @@ class _F44ManualActualDialogState extends State<F44ManualActualDialog> {
             controller: _actual,
             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
             decoration: InputDecoration(labelText: _goalText(context, 'القيمة الفعلية', 'Actual value', 'Valeur réelle')),
-            validator: (value) => value == null || !RegExp(r'^-?\d{1,12}(?:\.\d{1,8})?$').hasMatch(value.trim())
+            validator: (value) => value == null || !RegExp(r'^-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,8})?$').hasMatch(value.trim())
                 ? _goalText(context, 'أدخل قيمة عشرية صالحة.', 'Enter a valid decimal value.', 'Saisissez une valeur décimale valide.')
                 : null,
           ),
