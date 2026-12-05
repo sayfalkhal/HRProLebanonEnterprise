@@ -7,7 +7,7 @@ for the new source-only same-host backup/restore coverage.
 
 | Acceptance item | Source behavior | Runtime acceptance |
 | --- | --- | --- |
-| Recognize an existing supported release | The installer reads the version marker or Inno uninstall version. Version `0.1.0` is recognized; because backup, migration, and restore are not implemented, it refuses the upgrade before file/service/data mutation. | NOT RUN |
+| Recognize an existing supported release | The installer reads the version marker or Inno uninstall version. Version `0.1.0` is recognized; an in-place migration workflow is not included in this package, so it refuses the upgrade before file/service/data mutation. Same-host backup and restore utilities are available separately, but do not enable installer upgrades. | NOT RUN |
 | Reject an unsupported or unversioned existing release before mutation | The installer checks the version marker, uninstall registration, existing data folder, nonempty install folder, and Host services in `PrepareToInstall`. The provisioner repeats marker/data/service preflight before creating the data folder. | NOT RUN |
 | Preserve data, configuration, and secrets on failure | Failure handling stops and removes only services registered by this attempt and removes the Event Log source only if this attempt created it. It does not delete the database, TLS, generated credentials, encryption key, API settings, or data directory. | NOT RUN |
 | Recoverable failure instructions | The provisioner writes `HRProLebanon-install-recovery.txt` into a data directory created by this attempt and reports the preserved paths, cleanup status, backup requirement, and recovery caution. Setup failure points to the note and log. | NOT RUN |
