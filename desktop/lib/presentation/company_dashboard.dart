@@ -14,6 +14,7 @@ import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
 import 'training_catalog_page.dart';
+import 'training_sessions_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -53,6 +54,21 @@ final _trainingCatalogAccessProvider = FutureProvider.autoDispose
       final capabilities = result.capabilities;
       return capabilities.canRead ||
           capabilities.canManage ||
+          capabilities.canReview;
+    });
+
+final _trainingSessionsAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final result = await ref
+          .watch(hostProvider)
+          .trainingSessions(token, companyId);
+      final capabilities = result.capabilities;
+      return capabilities.canRead ||
+          capabilities.canManage ||
+          capabilities.canEnroll ||
+          capabilities.canRecordAttendance ||
           capabilities.canReview;
     });
 
@@ -306,6 +322,14 @@ class CompanyDashboardPage extends ConsumerWidget {
                               context,
                               company,
                               ref.watch(_trainingCatalogAccessProvider(company.id)),
+                              metricWidth: metricWidth,
+                            ),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => _trainingSessionsEntry(
+                              context,
+                              company,
+                              ref.watch(_trainingSessionsAccessProvider(company.id)),
                               metricWidth: metricWidth,
                             ),
                           ),
@@ -716,6 +740,41 @@ Widget _trainingCatalogEntry(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => TrainingCatalogPage(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
+
+Widget _trainingSessionsEntry(
+  BuildContext context,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            key: const ValueKey('dashboard-training-sessions-entry'),
+            title: _text(
+              context,
+              'جدول جلسات التدريب',
+              'Training sessions',
+              'Sessions de formation',
+            ),
+            detail: _text(
+              context,
+              'عرض مواعيد جلسات التدريب وإدارتها حسب الصلاحيات.',
+              'View and manage scheduled training sessions within your access.',
+              'Consultez et gérez les sessions selon vos accès.',
+            ),
+            icon: Icons.event_note_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TrainingSessionsPage(company: company),
               ),
             ),
           ),

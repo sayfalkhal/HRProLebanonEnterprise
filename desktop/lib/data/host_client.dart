@@ -204,6 +204,59 @@ class TrainingCoursesResult {
   final TrainingCatalogCapabilities capabilities;
 }
 
+class TrainingSessionRecord {
+  const TrainingSessionRecord({
+    required this.id,
+    required this.courseId,
+    required this.branchId,
+    required this.deliveryMode,
+    required this.location,
+    required this.startsAt,
+    required this.endsAt,
+    required this.capacity,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, courseId, deliveryMode, startsAt, endsAt, status;
+  final String? branchId, location;
+  final int? capacity;
+  final int version;
+  final String createdAt, updatedAt;
+
+  factory TrainingSessionRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingSessionRecord(
+        id: json['id'] as String,
+        courseId: json['course_id'] as String,
+        branchId: json['branch_id'] as String?,
+        deliveryMode: json['delivery_mode'] as String,
+        location: json['location'] as String?,
+        startsAt: json['starts_at'] as String,
+        endsAt: json['ends_at'] as String,
+        capacity: json['capacity'] as int?,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+}
+
+class TrainingSessionsResult {
+  const TrainingSessionsResult({
+    required this.sessions,
+    required this.capabilities,
+  });
+
+  final List<TrainingSessionRecord> sessions;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingDeliveryMode { in_person, remote, hybrid }
+
+enum TrainingSessionStatus { draft, scheduled, cancelled, completed }
+
 enum TrainingProviderStatus { active, archived }
 
 enum TrainingCourseStatus { draft, active, archived }
@@ -3973,6 +4026,100 @@ class HostClient {
         'description_ar': descriptionAr,
         'description_en': descriptionEn,
         'description_fr': descriptionFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<TrainingSessionsResult> trainingSessions(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+      },
+    );
+    return TrainingSessionsResult(
+      sessions: (body['sessions'] as List)
+          .map(
+            (row) => TrainingSessionRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingSession(
+    String token,
+    String company,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingSession(
+    String token,
+    String company,
+    String sessionId,
+    int version,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/sessions/$sessionId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
         'status': status.name,
       },
     );

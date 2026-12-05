@@ -46,6 +46,24 @@ void main() {
             headers: {'content-type': 'application/json; charset=utf-8'},
           );
         }
+        if (request.url.path ==
+            '/v1/companies/company-id/training/sessions') {
+          return http.Response(
+            jsonEncode({
+              'sessions': [],
+              'capabilities': {
+                'can_read': true,
+                'can_manage': false,
+                'can_enroll': false,
+                'can_record_attendance': false,
+                'can_review': false,
+                'can_export': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
         expect(request.method, 'GET');
         expect(request.url.path, '/v1/companies/company-id/dashboard');
         expect(
@@ -112,6 +130,8 @@ void main() {
       expect(find.text('الفروع'), findsNWidgets(2));
       expect(find.text('الموظفون'), findsOneWidget);
       expect(find.byKey(const ValueKey('dashboard-training-catalog-entry')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('dashboard-training-sessions-entry')),
           findsOneWidget);
       expect(
         Directionality.of(tester.element(find.text('لوحة التحكم'))),
@@ -385,6 +405,24 @@ void main() {
               headers: {'content-type': 'application/json; charset=utf-8'},
             );
           }
+          if (request.url.path ==
+              '/v1/companies/company-id/training/sessions') {
+            return http.Response(
+              jsonEncode({
+                'sessions': [],
+                'capabilities': {
+                  'can_read': false,
+                  'can_manage': false,
+                  'can_enroll': role == 'enroll',
+                  'can_record_attendance': role == 'attendance',
+                  'can_review': false,
+                  'can_export': false,
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
           return http.Response(
             jsonEncode({'error': 'unexpected route'}),
             404,
@@ -417,6 +455,11 @@ void main() {
           find.byKey(const ValueKey('dashboard-training-catalog-entry')),
           findsNothing,
           reason: '$role capability cannot open the catalog',
+        );
+        expect(
+          find.byKey(const ValueKey('dashboard-training-sessions-entry')),
+          findsOneWidget,
+          reason: '$role capability can view the session schedule',
         );
       }
     },
