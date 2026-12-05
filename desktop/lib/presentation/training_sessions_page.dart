@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'training_registrations_page.dart';
 import 'training_session_instructors.dart';
 
 String _sessionText(BuildContext context, String ar, String en, String fr) =>
@@ -402,6 +403,25 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         session.branchId == branchId;
   }
 
+  bool canOpenRegistrationsForSession(TrainingSessionRecord session) {
+    final capabilities = _result?.capabilities;
+    if (capabilities == null) return false;
+    final hasTrainingScope = capabilities.canRead ||
+        capabilities.canManage ||
+        capabilities.canManageCompany ||
+        capabilities.canEnroll ||
+        capabilities.canRecordAttendance ||
+        capabilities.canReview;
+    if (!hasTrainingScope) return false;
+    if (_isCompanyScope) return session.branchId == null;
+    final branchId = _selectedBranchId;
+    if (branchId != null) return session.branchId == branchId;
+    // The unfiltered session list is RLS-filtered; its capability envelope is
+    // aggregate-only. The roster endpoint rechecks the session and employee
+    // scope before returning any participant identifiers.
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
@@ -550,60 +570,81 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
         for (final session in sessions)
-          Card(
-            child: ListTile(
-              key: ValueKey('training-session-${session.id}'),
-              leading: const Icon(Icons.event_note_outlined),
-              title: Text('${session.startsAt} – ${session.endsAt}', textDirection: TextDirection.ltr),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_sessionModeLabel(context, session.deliveryMode)} · ${_sessionStatusLabel(context, session.status)} · ${_sessionText(context, 'الدورة', 'Course', 'Cours')} ${session.courseId} · ${_sessionText(context, 'الإصدار', 'Version', 'Version')} ${session.version}',
-                    textDirection: TextDirection.ltr,
+          Builder(builder: (context) {
+            final actions = <Widget>[];
+            if (canOpenRegistrationsForSession(session)) {
+              actions.add(IconButton(
+                key: ValueKey('training-session-registrations-${session.id}'),
+                tooltip: _sessionText(
+                  context,
+                  'التسجيلات والحضور والنتائج',
+                  'Registrations and outcomes',
+                  'Inscriptions et résultats',
+                ),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => TrainingRegistrationsPage(
+                      company: widget.company,
+                      sessionId: session.id,
+                    ),
                   ),
-                  Text(
-                    session.branchId == null
-                        ? _sessionText(context, 'النطاق: الشركة', 'Scope: company-wide', 'Périmètre : entreprise entière')
-                        : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
-                    textDirection: TextDirection.ltr,
-                  ),
-                  if (session.location != null)
-                    Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
-                  Text(
-                    session.capacity == null
-                        ? _sessionText(context, 'السعة: غير محددة', 'Capacity: not specified', 'Capacité : non précisée')
-                        : '${_sessionText(context, 'السعة', 'Capacity', 'Capacité')}: ${session.capacity}',
-                    textDirection: TextDirection.ltr,
-                  ),
-                ],
+                ),
+                icon: const Icon(Icons.groups_outlined),
+              ));
+            }
+            if (canManageForSession(session)) {
+              actions.add(IconButton(
+                key: ValueKey('training-session-instructors-${session.id}'),
+                tooltip: _sessionText(
+                  context,
+                  'إدارة مدربي الجلسة',
+                  'Manage session instructors',
+                  'Gérer les formateurs de la session',
+                ),
+                onPressed: () => _manageSessionInstructors(session),
+                icon: const Icon(Icons.group_add_outlined),
+              ));
+              actions.add(IconButton(
+                key: ValueKey('training-session-edit-${session.id}'),
+                tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
+                onPressed: () => _editSession(session),
+                icon: const Icon(Icons.edit_outlined),
+              ));
+            }
+            return Card(
+              child: ListTile(
+                key: ValueKey('training-session-${session.id}'),
+                leading: const Icon(Icons.event_note_outlined),
+                title: Text('${session.startsAt} – ${session.endsAt}', textDirection: TextDirection.ltr),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_sessionModeLabel(context, session.deliveryMode)} · ${_sessionStatusLabel(context, session.status)} · ${_sessionText(context, 'الدورة', 'Course', 'Cours')} ${session.courseId} · ${_sessionText(context, 'الإصدار', 'Version', 'Version')} ${session.version}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                    Text(
+                      session.branchId == null
+                          ? _sessionText(context, 'النطاق: الشركة', 'Scope: company-wide', 'Périmètre : entreprise entière')
+                          : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                    if (session.location != null)
+                      Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
+                    Text(
+                      session.capacity == null
+                          ? _sessionText(context, 'السعة: غير محددة', 'Capacity: not specified', 'Capacité : non précisée')
+                          : '${_sessionText(context, 'السعة', 'Capacity', 'Capacité')}: ${session.capacity}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ],
+                ),
+                trailing: actions.isEmpty
+                    ? null
+                    : Row(mainAxisSize: MainAxisSize.min, children: actions),
               ),
-              trailing: canManageForSession(session)
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          key: ValueKey('training-session-instructors-${session.id}'),
-                          tooltip: _sessionText(
-                            context,
-                            'إدارة مدربي الجلسة',
-                            'Manage session instructors',
-                            'Gérer les formateurs de la session',
-                          ),
-                          onPressed: () => _manageSessionInstructors(session),
-                          icon: const Icon(Icons.group_add_outlined),
-                        ),
-                        IconButton(
-                          key: ValueKey('training-session-edit-${session.id}'),
-                          tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
-                          onPressed: () => _editSession(session),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                      ],
-                    )
-                  : null,
-            ),
-          ),
+            );
+          }),
       ],
     );
   }
