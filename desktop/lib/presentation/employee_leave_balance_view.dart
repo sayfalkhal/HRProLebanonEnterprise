@@ -548,16 +548,36 @@ final class _EmployeeLeaveBalanceViewState
     String entryId,
     Map<String, dynamic> allocation,
     String unit,
-  ) => Padding(
-    key: ValueKey(
-      'employee-leave-balance-accrual-allocation-$entryId-${allocation['lot_id']}',
-    ),
-    padding: const EdgeInsetsDirectional.only(start: 12, top: 2),
-    child: Text(
-      '${allocation['lot_id']} · ${allocation['amount']} $unit',
-      textDirection: TextDirection.ltr,
-    ),
-  );
+  ) {
+    final effectiveOn = allocation['effective_on'];
+    final hasExpiry = allocation.containsKey('expires_on');
+    final expiresOn = allocation['expires_on'];
+    return Padding(
+      key: ValueKey(
+        'employee-leave-balance-accrual-allocation-$entryId-${allocation['lot_id']}',
+      ),
+      padding: const EdgeInsetsDirectional.only(start: 12, top: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${allocation['lot_id']} · ${allocation['amount']} $unit',
+            textDirection: TextDirection.ltr,
+          ),
+          if (effectiveOn is String)
+            Text(
+              '${_leaveBalanceText(_locale, 'تاريخ السريان', 'Effective date', 'Date d’effet')}: $effectiveOn',
+              textDirection: TextDirection.ltr,
+            ),
+          if (hasExpiry && (expiresOn == null || expiresOn is String))
+            Text(
+              '${_leaveBalanceText(_locale, 'تاريخ الانتهاء', 'Expiry date', 'Date d’expiration')}: ${expiresOn is String ? expiresOn : _leaveBalanceText(_locale, 'بلا تاريخ انتهاء', 'No expiry date', 'Sans date d’expiration')}',
+              textDirection: TextDirection.ltr,
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
