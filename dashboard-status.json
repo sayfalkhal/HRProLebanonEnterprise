@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:06:55Z",
+  "updatedAt": "2026-12-05T12:11:40Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@bcdf2b2. #363@b24d8a6 capability UI is synced and W4 re-review clean; #415@63b08ce, #418@9cfc8ce, #421@16be037 synced, W4/W6 current review. #423@984c45b five-file history delta synced, W2/W6 review. W3 syncs #425 after #432 merge, then #430. #434 waits for #383. No tests/checks.",
+  "currentSubphase": "B010@a538a58. #363@e000393 exact capability UI, #383@9cee1fd policy UI, and #434@735cd63 retry child have current-head reviews. #423@122421b is five history files, W6 current review. #430@ab5fc5d current capability/read-isolation matrix, W3/W4/W6 review. #418@f15d45c/#421@8f42068 are UI clean but integration held pending #404 decision on transferred employee linked-claim GET branch scope. W5 sync complete. No tests/checks.",
   "currentBatch": "B010@bcdf2b2 (includes #432); open F41 #425/#430 sources and #363/#415/#418/#421/#423 client stacks.",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@bcdf2b2 includes #432. W5 synced #363@b24d8a6 (4 files), #415@63b08ce (2 files), #418@9cfc8ce (3 files), #421@16be037 (1 test file); W4 re-reviewed #363 clean, W4/W6 current reviews assigned for stack. W2 synced #423@984c45b (5 history files), W6 review assigned. W3 syncs #425 after #432 merge, then #430 because they share API integration tests. #434 retry fix clean but waits for #383 parent conflict sync. F47 export and direct RLS decisions remain open. No tests/checks/build/analyze/format/setup; main unchanged.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@a538a58 includes #415/#425/#432/#433. W5 synced #363@e000393, #383@9cee1fd, #434@735cd63, #418@f15d45c, #421@8f42068; #363/#383/#434 reviews active. W2 synced #423@122421b to current B010 with five history files. #430@ab5fc5d is current; W3/W4/W6 review active. #418/#421 are held on #404 owner clarification because linked-claim GET may combine stored-trip branch travel permission with current-branch employee sensitivity after transfer. #404 clarification is posted; no owner reply yet. #360 export/RLS decisions also open. No tests/checks/build/analyze/format/setup; main unchanged.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate refreshed, independently reviewed stacks; continue F47 owner-blocked items separately.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "B010@bcdf2b2",
-      "lastDelivery": "W5 synced four UI heads; W2 synced #423; #432 merged."
+      "task": "Integrate reviewed independent stacks; keep only transfer-read and export/RLS scope decisions blocked.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "B010@a538a58",
+      "lastDelivery": "Merged #415/#425/#432/#433; #418 waits on #404 transfer branch scope."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review current #415@63b08ce and monitor owner replies.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "#415 current review; #434/#383 follow-up",
-      "lastDelivery": "#433/#434 clean pre-sync; current #415 head awaited."
+      "task": "Review refreshed policy retry stack and monitor #404 transfer-scope response.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#383/#434 review; #404 owner reply",
+      "lastDelivery": "#415 current review clean; no new owner replies to #224/#228/#360."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review #423@984c45b current head and coordinate #434 after #383 sync.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "#423 current review; #434 dependency",
-      "lastDelivery": "Synced #423 to latest B010; five history files."
+      "task": "Support W6 review on #423@122421b, five history files only.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#423 current review",
+      "lastDelivery": "Synced #423 with current B010; NOT RUN."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Normally sync #425 after #432 merge; sync #430 after #425 due shared source file.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "#425 sync then #430",
-      "lastDelivery": "#432 merged; source PR sequence is active."
+      "task": "Review current fleet capability UI and read-isolation matrix; add source coverage only if needed.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#363/#430 source review",
+      "lastDelivery": "Synced #430 to a538; #363 current head provided."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review current #418/#421 link-state and no-follow-on-call deltas.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "#418/#421 review; #363 clean",
-      "lastDelivery": "Re-reviewed #363@b24d8a6 clean; #360 RLS/export still open."
+      "task": "Review current fleet UI and read-isolation sources; continue bounded F47 work.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#363/#430 review; #404 clarification",
+      "lastDelivery": "#418/#421 UI source clean; backend linked-claim transfer scope remains open."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Resolve #383 conflict after current F47 stack; keep all changes scoped.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "#363/#415/#418/#421 refreshed",
-      "lastDelivery": "Synced #363/#415/#418/#421 to B010@bcdf2b2."
+      "task": "Keep code stacks synced; no integration for link-list GET until #404 decision/fix.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#363/#383/#434 review handoffs; #418/#421 hold",
+      "lastDelivery": "Synced all five UI PRs to a538; no checks/tests."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Complete current-head reviews across UI stack; no tests.",
-      "updatedAt": "2026-12-05T12:06:55Z",
-      "lastConfirmedAt": "2026-12-05T12:06:55Z",
-      "branch": "current #363/#415/#418/#421/#423 review",
-      "lastDelivery": "Prior #363 clean; current W5/W2 sync review active."
+      "task": "Review all current heads; #418/#421 remain blocked on security scope owner decision.",
+      "updatedAt": "2026-12-05T12:11:40Z",
+      "lastConfirmedAt": "2026-12-05T12:11:40Z",
+      "branch": "#363/#383/#434/#423/#430 current reviews",
+      "lastDelivery": "Reviewed prior heads; current W5/W2 sync reviews underway."
     }
   ],
   "items": [
@@ -4061,11 +4061,11 @@
     {
       "id": "B010-F47-READ-ISOLATION-EXPANSION",
       "status": "in_progress",
-      "name": "#430@8573b3f waits for #425 source merge then current-base sync due shared API integration file; capability tests included. NOT RUN.",
+      "name": "#430@ab5fc5d is synced to B010@a538a58 with three test/matrix files including capability cases; W3/W4/W6 review active. NOT RUN.",
       "worker": "W3/W1/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/430",
-      "branch": "#430@8573b3f",
-      "updatedAt": "2026-12-05T12:06:55Z"
+      "branch": "#430@ab5fc5d",
+      "updatedAt": "2026-12-05T12:11:40Z"
     },
     {
       "id": "B010-F42-SOURCE-MATRIX",
@@ -4142,20 +4142,20 @@
     {
       "id": "B010-F43-AMENDMENT-UI",
       "status": "code_ready",
-      "name": "#410 merged; #418@9cfc8ce and #421@16be037 synced to current batch in dependency order; W4/W6 current review pending.",
+      "name": "#410 merged. #418@f15d45c/#421@8f42068 current UI stack is clean, but integration is held pending #404 transfer-scope owner clarification for linked-claim GET.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/410",
       "branch": "#418@9cfc8ce → #421@16be037",
-      "updatedAt": "2026-12-05T12:06:55Z"
+      "updatedAt": "2026-12-05T12:11:40Z"
     },
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#423@984c45b synced to current B010 with five history files; W2/W6 current review pending.",
+      "name": "#423@122421b normally synced to B010@a538a58 with five history files; W6 current review requested. NOT RUN.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
-      "branch": "#423@984c45b",
-      "updatedAt": "2026-12-05T12:06:55Z"
+      "branch": "#423@122421b",
+      "updatedAt": "2026-12-05T12:11:40Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
@@ -4178,20 +4178,20 @@
     {
       "id": "B010-F47-EXACT-CAPABILITY",
       "status": "code_ready",
-      "name": "#433 route merged; #363@b24d8a6 normal-synced and re-reviewed by W4 clean. W6 current review; exact scope, fail-closed UI, no RLS change. NOT RUN.",
+      "name": "#433 merged; #363@e000393 uses exact branch/company capability, UI fail-closed. Current-head reviews active. NOT RUN.",
       "worker": "W4/W5/W3/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/360#issuecomment-7433963952",
-      "branch": "#363@b24d8a6",
-      "updatedAt": "2026-12-05T12:06:55Z"
+      "branch": "#363@e000393",
+      "updatedAt": "2026-12-05T12:11:40Z"
     },
     {
       "id": "B010-F43-POLICY-RETRY",
       "status": "in_progress",
-      "name": "#434@a032f3a retry source fix clean; parent #383 needs normal current-base conflict sync before stack integration. NOT RUN.",
+      "name": "#434@735cd63 retry child on #383@9cee1fd; both synced to current B010; current W1/W6 review active. NOT RUN.",
       "worker": "W2/W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/434",
-      "branch": "#434@a032f3a → #383@d9d2a00",
-      "updatedAt": "2026-12-05T12:03:44Z"
+      "branch": "#383@9cee1fd → #434@735cd63",
+      "updatedAt": "2026-12-05T12:11:40Z"
     },
     {
       "id": "B010-F47-CAPABILITY-BEHAVIOR",
@@ -4276,7 +4276,8 @@
     "F42 source coverage gap identified by W3: the submit/deactivation race matrix currently exercises category deactivation, while policy/currency deactivation races are only asserted by implementation/matrix and lack their own source regression. Follow-up assigned; no tests run.",
     "F28 #413 UI stale-response race found at synced head d715806: a candidate read started for the old effective date can repopulate lot choices after the date changes. Server revalidation prevents unsafe writes, but UI may present stale lot/version context; W2 adding generation/date guard and source regression before review.",
     "F43 #423 ancestry issue: GitHub reports 78 changed files (including B010 files) although intended revision-history diff is six reader files; W1/W2 tracing a safe normal-merge/retarget sequence. Do not integrate until PR diff is scoped correctly.",
-    "F47 #363 UI lacks server-derived exact-scope manage capability: unconditional mutation controls and freeform branch UUID cannot be safely authorized; W4/W5 now implement the owner-proposed route from #360/7433963952, with uncertain actions fail-closed. Separate unresolved RLS question: migration116 permits fleet.manage for direct SELECT while route GET requires fleet.read; do not alter applied migration or claim security sign-off."
+    "F47 #363 UI lacks server-derived exact-scope manage capability: unconditional mutation controls and freeform branch UUID cannot be safely authorized; W4/W5 now implement the owner-proposed route from #360/7433963952, with uncertain actions fail-closed. Separate unresolved RLS question: migration116 permits fleet.manage for direct SELECT while route GET requires fleet.read; do not alter applied migration or claim security sign-off.",
+    "F43 linked-claim GET transfer scope: W4 found list helper can combine travel permission on stored trip.branch with employee.read_sensitive/expense.claim.read evaluated on employee current branch after transfer, exposing link IDs/status/version metadata. #404 clarification asked whether to require current branch equals trip branch or preserve history through exact stored-link scope. Hold #418/#421 integration until owner resolves; independent work continues."
   ],
   "events": [
     {
@@ -5948,6 +5949,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #432 to B010@bcdf2b2. W5 synced #363@b24d8a6, #415@63b08ce, #418@9cfc8ce, #421@16be037; W4 re-reviewed #363 clean and W4/W6 reviews are active. W2 synced #423@984c45b with five history files; W2/W6 review assigned. W3 syncs #425 then #430 sequentially due shared integration source. #434 retry child waits on #383 conflict sync. Official progress unchanged; test gate locked; no tests/checks/build/analyze/format/setup; main unchanged."
+    },
+    {
+      "at": "2026-12-05T12:11:40Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010 remains @a538a58. W5 synced #363@e000393/#383@9cee1fd/#434@735cd63/#418@f15d45c/#421@8f42068; W2 synced #423@122421b (5 history files). #430@ab5fc5d current; W3/W4/W6 review. W4 found F43 linked-claim GET may combine stored-trip branch travel scope with current-branch sensitive-read after transfer; clarification posted to #404, so hold #418/#421 integration only. #360 export/RLS decisions remain open. No test/check/build/analyze/format/setup; 66/66 and official metrics unchanged; main unchanged."
     }
   ],
   "progressV2": {
