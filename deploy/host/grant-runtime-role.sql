@@ -173,6 +173,26 @@ GRANT EXECUTE ON FUNCTION hr.attendance_device_employee_write_access(uuid,uuid,u
 GRANT EXECUTE ON FUNCTION hr.attendance_device_mapping_target(uuid,uuid,bytea) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_report_config_access(uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_period_is_open(uuid,uuid[],timestamptz) TO hrpro_api;
+-- F47 fleet foundation (migration 116).
+GRANT SELECT, INSERT, UPDATE ON hr.fleet_vehicle, hr.fleet_assignment TO hrpro_api;
+GRANT SELECT, INSERT ON hr.fleet_service_record, hr.fleet_expense_record, hr.fleet_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.fleet_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text),
+  hr.fleet_has_read_scope(uuid),
+  hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid),
+  hr.fleet_vehicle_report(uuid,uuid,date,date),
+  hr.fleet_currency_summary(uuid,uuid,date,date) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.fleet_event, hr.fleet_service_record, hr.fleet_expense_record FROM hrpro_api;
+-- F46 training catalog/session foundation (migration 117).
+GRANT SELECT, INSERT, UPDATE ON hr.training_provider, hr.training_instructor,
+  hr.training_course, hr.training_session, hr.training_registration,
+  hr.training_result TO hrpro_api;
+GRANT SELECT, INSERT ON hr.training_session_instructor, hr.training_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.training_event_id_seq TO hrpro_api;
+REVOKE DELETE ON hr.training_provider, hr.training_instructor, hr.training_course,
+  hr.training_session, hr.training_registration, hr.training_result,
+  hr.training_session_instructor FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.training_event, hr.training_session_instructor FROM hrpro_api;
 -- F38 benefits: catalog writes are company-scoped; enrollment state is
 -- versioned, while revisions, dependent payloads, links, and history append.
 GRANT SELECT, INSERT ON hr.benefit_provider,
