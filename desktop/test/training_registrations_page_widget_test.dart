@@ -287,44 +287,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('stale registration transition reloads version and rotates operation ID', (tester) async {
-    final patches = <http.Request>[];
-    var reads = 0;
-    final client = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path == _registrationsPath) {
-        reads++;
-        return _json({
-          'registrations': [_registration(status: 'invited', version: reads == 1 ? 4 : 5)],
-          'capabilities': _capabilities(enroll: true),
-        }, 200);
-      }
-      if (request.method == 'PATCH' && request.url.path ==
-          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
-        patches.add(request);
-        if (patches.length == 1) return _json({'error': 'training_conflict'}, 409);
-        return _json({}, 200);
-      }
-      return _json({'error': 'unexpected_route'}, 404);
-    });
+  testWidgets('409 transition locks the stale roster and localizes return guidance', (tester) async {
+    for (final (locale, registered, conflictText) in [
+      (
+        const Locale('ar'),
+        'مسجل',
+        'تغيّرت حالة الجلسة أو التسجيل أو السعة. ارجع إلى قائمة الجلسات وافتح التسجيلات مجدداً قبل المحاولة.',
+      ),
+      (
+        const Locale('en'),
+        'Registered',
+        'The session state, registration, or capacity changed. Return to the session list and reopen registrations before retrying.',
+      ),
+      (
+        const Locale('fr'),
+        'Inscrit',
+        'L’état de la session, l’inscription ou la capacité a changé. Revenez à la liste des sessions et rouvrez les inscriptions avant de réessayer.',
+      ),
+    ]) {
+      final patches = <http.Request>[];
+      var reads = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _registrationsPath) {
+          reads++;
+          return _json({
+            'registrations': [
+              _registration(status: 'invited', version: reads == 1 ? 4 : 5),
+            ],
+            'capabilities': _capabilities(enroll: true),
+          }, 200);
+        }
+        if (request.method == 'PATCH' && request.url.path ==
+            '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+          patches.add(request);
+          return _json({'error': 'training_conflict'}, 409);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
 
-    await _mount(tester, client);
-    Future<void> setRegistered() async {
-      await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+      await _mount(tester, client, locale: locale);
+      await tester.tap(find.byKey(
+        const ValueKey('training-registration-status-$_registrationId'),
+      ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Registered').last);
+      await tester.tap(find.text(registered).last);
       await tester.pumpAndSettle();
+
+      expect(reads, 2);
+      expect(patches, hasLength(1));
+      expect(patches.single.headers['if-match'], '4');
+      expect(patches.single.headers['x-operation-id'], isNotEmpty);
+      expect(find.text(conflictText), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('training-registration-return-to-sessions')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('training-registration-add')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('training-registration-status-$_registrationId')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     }
-    await setRegistered();
-    expect(patches, hasLength(1));
-    expect(patches.first.headers['if-match'], '4');
-    expect(find.text('The registration or session capacity changed. Refresh before retrying.'), findsOneWidget);
-    expect(find.textContaining('Version: 5'), findsOneWidget);
-    await setRegistered();
-    expect(patches, hasLength(2));
-    expect(patches.last.headers['if-match'], '5');
-    expect(patches.last.headers['x-operation-id'], isNot(patches.first.headers['x-operation-id']));
-    expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('unchanged registration creation retry after transport failure reuses operation ID', (tester) async {
