@@ -206,8 +206,7 @@ REVOKE ALL ON FUNCTION hr.employee_identity_subject(uuid) FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
     EXECUTE 'GRANT SELECT,INSERT,UPDATE ON hr.employee_identity_binding TO hrpro_api';
-    EXECUTE 'GRANT SELECT,INSERT ON hr.employee_identity_binding_event TO hrpro_api';
-    EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.employee_identity_binding_event_id_seq TO hrpro_api';
+    EXECUTE 'GRANT SELECT ON hr.employee_identity_binding_event TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_identity_subject(uuid) TO hrpro_api';
   END IF;
 END $$;
