@@ -451,8 +451,11 @@ class _MyExpenseClaimEditorState extends State<_MyExpenseClaimEditor> {
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
         parsedDate == null || parsedDate.toIso8601String().substring(0, 10) != date ||
         _category == null || _currency == null ||
+        amount.length > 100 ||
         !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(amount) ||
-        _purpose.text.trim().isEmpty) {
+        amount.replaceAll('.', '').split('').every((digit) => digit == '0') ||
+        _purpose.text.trim().isEmpty || _purpose.text.trim().length > 2000 ||
+        _project.text.trim().length > 200) {
       setState(() => _validation = _myClaimText(context, 'أكمل التاريخ والمبلغ والفئة والعملة والغرض بصيغة صحيحة.', 'Enter a valid date, amount, category, currency, and purpose.', 'Saisissez une date, un montant, une catégorie, une devise et un motif valides.'));
       return;
     }
@@ -478,11 +481,11 @@ class _MyExpenseClaimEditorState extends State<_MyExpenseClaimEditor> {
       title: Text(_myClaimText(context, widget.correction ? 'تصحيح المطالبة' : 'تعديل المسودة', widget.correction ? 'Correct claim' : 'Edit draft', widget.correction ? 'Corriger la demande' : 'Modifier le brouillon')),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: _date, decoration: InputDecoration(labelText: _myClaimText(context, 'تاريخ المصروف (YYYY-MM-DD)', 'Expense date (YYYY-MM-DD)', 'Date de dépense (AAAA-MM-JJ)'))),
-        TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _myClaimText(context, 'المبلغ', 'Amount', 'Montant'))),
+        TextField(controller: _amount, maxLength: 100, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _myClaimText(context, 'المبلغ', 'Amount', 'Montant'))),
         DropdownButtonFormField<String>(value: _category, decoration: InputDecoration(labelText: _myClaimText(context, 'الفئة', 'Category', 'Catégorie')), items: [for (final choice in widget.choices.categories) DropdownMenuItem(value: choice.id, child: Text(choice.label(locale)))], onChanged: (value) => setState(() => _category = value)),
         DropdownButtonFormField<String>(value: _currency, decoration: InputDecoration(labelText: _myClaimText(context, 'العملة', 'Currency', 'Devise')), items: [for (final currency in widget.choices.currencies) DropdownMenuItem(value: currency, child: Text(currency))], onChanged: (value) => setState(() => _currency = value)),
-        TextField(controller: _purpose, maxLines: 3, decoration: InputDecoration(labelText: _myClaimText(context, 'الغرض', 'Purpose', 'Motif'))),
-        TextField(controller: _project, decoration: InputDecoration(labelText: _myClaimText(context, 'مرجع المشروع (اختياري)', 'Project reference (optional)', 'Référence projet (facultative)'))),
+        TextField(controller: _purpose, maxLength: 2000, maxLines: 3, decoration: InputDecoration(labelText: _myClaimText(context, 'الغرض', 'Purpose', 'Motif'))),
+        TextField(controller: _project, maxLength: 200, decoration: InputDecoration(labelText: _myClaimText(context, 'مرجع المشروع (اختياري)', 'Project reference (optional)', 'Référence projet (facultative)'))),
         if (_validation != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_validation!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(_myClaimText(context, 'إلغاء', 'Cancel', 'Annuler'))), FilledButton(onPressed: _save, child: Text(_myClaimText(context, 'حفظ', 'Save', 'Enregistrer')))],
