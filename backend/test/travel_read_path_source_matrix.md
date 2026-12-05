@@ -1,8 +1,8 @@
 # F43 travel read-only path source coverage
 
 **Source dependency:** PR #582 at
-`7247fb59bd225ac6ce5e9a83ea62367f069467a3` (based on B010
-`1dc6ad5812e631a399cf91432ce505a2903a86db`).
+`982761db93ec4ef7cd12164c31fe973a38b85f08` (based on current B010
+`cb5b351c4b2f706f21d736ac77dc08a3537c5548`).
 All source assertions are **NOT RUN**.
 
 | Invariant | Source assertion | Status |
