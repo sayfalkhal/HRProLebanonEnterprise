@@ -15,6 +15,9 @@ void main() {
       .readAsStringSync();
   final workflow = File('lib/src/data/expense_claim_workflow.dart')
       .readAsStringSync();
+  final identityLock = File(
+    '../db/migrations/134_employee_identity_scope_lock.sql',
+  ).readAsStringSync();
   final handler = _between(
     request,
     'Future<bool> handle(HttpRequest request) async {',
@@ -26,6 +29,16 @@ void main() {
     'if (mineRouteMatch != null)',
   );
   final choices = _between(
+    workflow,
+    'Future<Map<String, dynamic>> selfChoices({',
+    'Future<Map<String, dynamic>> currencies(',
+  );
+  final identityScopeLock = _between(
+    identityLock,
+    'CREATE FUNCTION hr.lock_employee_identity_scope',
+    '\n\$\$;',
+  );
+  final identityLockConsumer = _between(
     workflow,
     'Future<Map<String, dynamic>> selfChoices({',
     'Future<Map<String, dynamic>> currencies(',
@@ -43,6 +56,61 @@ void main() {
       expect(choices, contains('AND archived_at IS NULL'));
       expect(choices, contains('if (employeeRows.isEmpty) throw const OperationDenied()'));
       expect(choices, contains("'company': company, 'employee': employee"));
+    });
+
+    test('disabled, revoked, or replaced identity bindings fail closed', () {
+      expect(identityScopeLock, contains("b.status='active'"));
+      expect(identityScopeLock, contains('b.company_id=p_company AND b.user_id=v_actor'));
+      expect(identityScopeLock, contains("u.disabled_at IS NOT NULL THEN RETURN"));
+      expect(identityScopeLock, contains('b.employee_id=v_employee'));
+      expect(identityScopeLock, contains('b.user_id=v_actor AND b.status=\'active\''));
+      expect(identityScopeLock, contains('FOR SHARE;'));
+      expect(
+        workflow,
+        contains('if(rows.isEmpty || (expectedEmployee!=null && rows.single[0]!=expectedEmployee))'),
+      );
+      expect(workflow, contains('throw const OperationDenied()'));
+    });
+
+    test('inactive and terminated employee bindings fail closed', () {
+      expect(identityScopeLock, contains("e.status='active' AND e.archived_at IS NULL"));
+      expect(identityScopeLock, contains('FOR UPDATE;'));
+      expect(identityScopeLock, contains('IF NOT FOUND THEN RETURN; END IF;'));
+    });
+
+    test('same-transaction identity locks precede authorization and choice reads', () {
+      expect(identityLockConsumer, contains('pool.runTx((tx) async {'));
+      final lockAt = identityLockConsumer.indexOf(
+        'final scope = await _lockIdentityScope(tx, company)',
+      );
+      final authorizationAt = identityLockConsumer.indexOf(
+        '_choiceCapabilities(tx, company, branch)',
+      );
+      final categoryReadAt = identityLockConsumer.indexOf(
+        'FROM hr.expense_claim_category',
+      );
+      final currencyReadAt = identityLockConsumer.indexOf(
+        'FROM hr.expense_claim_currency',
+      );
+      expect(lockAt, isNonNegative);
+      expect(authorizationAt, greaterThan(lockAt));
+      expect(categoryReadAt, greaterThan(authorizationAt));
+      expect(currencyReadAt, greaterThan(categoryReadAt));
+      expect(identityScopeLock, contains('FOR UPDATE;'));
+      expect(identityScopeLock, contains('FOR SHARE;'));
+    });
+
+    test('inactive and other-branch choices stay excluded', () {
+      expect(
+        identityLockConsumer,
+        contains('final branch = scope[\'branch_id\'] as String?'),
+      );
+      expect(
+        identityLockConsumer,
+        contains('branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND active'),
+      );
+      expect(identityLockConsumer, isNot(contains("body['branch_id']")));
+      expect(identityLockConsumer, isNot(contains('request.uri.queryParameters')));
     });
 
     test('route rejects client selectors and non-GET queries before data access', () {
