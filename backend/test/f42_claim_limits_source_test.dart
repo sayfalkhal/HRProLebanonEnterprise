@@ -190,6 +190,8 @@ void main() {
       expect(migration, contains('expense_claim_review_cycle_limit_guard'));
 
       final configLock = _canonicalLock(_advisoryLock(configGuard));
+      expect(configLock,
+          contains("concat_ws('|',COMPANY::text,COALESCE(BRANCH::text,'<company>'),CATEGORY::text,CURRENCY),124)"));
       expect(_canonicalLock(_advisoryLock(updateFunction)), configLock);
       expect(_canonicalLock(_advisoryLock(resolver)), configLock);
       expect(_canonicalLock(_advisoryLock(opener)), configLock);
