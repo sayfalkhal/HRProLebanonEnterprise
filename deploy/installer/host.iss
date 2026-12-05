@@ -16,6 +16,7 @@
   #define SetupName "HRProLebanon_Host_Setup"
   #define HostMode "Lan"
 #endif
+#define InstallerVersion "0.1.0"
 
 [Setup]
 #ifdef Standalone
@@ -24,7 +25,7 @@ AppId={{A5861279-109D-4CDA-A67E-C926550455E9}
 AppId={{0E0E807A-BB52-4BA4-BC28-E48E08EB7075}
 #endif
 AppName={#FriendlyName}
-AppVersion=0.1.0
+AppVersion={#InstallerVersion}
 DefaultDirName=E:\HR Pro Lebanon Host
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -77,6 +78,94 @@ begin
   CertificatePage.Add('Private key', 'PEM files|*.pem;*.key|All files|*.*', 'pem');
 end;
 
+function DirectoryHasFiles(Path: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(Path) + '*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          Result := True;
+          Exit;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function ExistingVersionMessage(Version: String): String;
+begin
+  if Version = '0.1.0' then
+    Result := 'A recognized HR Pro 0.1.0 installation was found. This package has no reviewed backup, migration, and restore workflow, so an upgrade is not available. Setup stopped before changing application files, services, data, configuration, or secrets. Preserve the existing data folder and use the verified upgrade workflow when it is available.'
+  else
+    Result := 'An unsupported or unrecognized HR Pro version was found. Setup stopped before changing application files, services, data, configuration, or secrets. Preserve the existing data folder and use the verified recovery workflow; do not reinstall over it.';
+end;
+
+function ExistingInstallBlockReason: String;
+var
+  Target, MarkerPath, Marker, Version, RegisteredVersion, Prefix: String;
+  Separator: Integer;
+begin
+  Result := '';
+  Target := ExpandConstant('{app}');
+  MarkerPath := Target + '\hrpro-host-install.marker';
+  if FileExists(MarkerPath) then
+  begin
+    if not LoadStringFromFile(MarkerPath, Marker) then
+    begin
+      Result := ExistingVersionMessage('');
+      Exit;
+    end;
+    Marker := Trim(Marker);
+    Prefix := 'HRProLebanonEnterprise|';
+    if Copy(Marker, 1, Length(Prefix)) <> Prefix then
+    begin
+      Result := ExistingVersionMessage('');
+      Exit;
+    end;
+    Version := Copy(Marker, Length(Prefix) + 1, Length(Marker));
+    Separator := Pos('|', Version);
+    if Separator > 0 then
+      Version := Copy(Version, Separator + 1, Length(Version))
+    else
+      Version := '';
+    Result := ExistingVersionMessage(Version);
+    Exit;
+  end;
+
+  if RegKeyExists(HKLM,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0E0E807A-BB52-4BA4-BC28-E48E08EB7075}_is1') then
+  begin
+    if not RegQueryStringValue(HKLM,
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0E0E807A-BB52-4BA4-BC28-E48E08EB7075}_is1',
+        'DisplayVersion', RegisteredVersion) then
+      RegisteredVersion := '';
+    Result := ExistingVersionMessage(RegisteredVersion);
+    Exit;
+  end;
+  if RegKeyExists(HKLM,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A5861279-109D-4CDA-A67E-C926550455E9}_is1') then
+  begin
+    if not RegQueryStringValue(HKLM,
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A5861279-109D-4CDA-A67E-C926550455E9}_is1',
+        'DisplayVersion', RegisteredVersion) then
+      RegisteredVersion := '';
+    Result := ExistingVersionMessage(RegisteredVersion);
+    Exit;
+  end;
+
+  if DirExists(DatabasePage.Values[0]) or DirectoryHasFiles(Target) or
+      RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\HRProLebanon.Api') or
+      RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\HRProLebanon.Database') then
+    Result := ExistingVersionMessage('');
+end;
+
 function HostValid(Name: String): Boolean;
 var
   I: Integer;
@@ -115,6 +204,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Target: String;
+  ExistingReason: String;
 begin
   Result := '';
   Target := ExpandConstant('{app}');
@@ -127,12 +217,14 @@ begin
     Result := 'Choose two different TCP ports from 1024 to 65535.'
   else if not SafePath(DatabasePage.Values[0]) or not SafePath(Target) then
     Result := 'Choose local, absolute application and data folders.'
-  else if DirExists(DatabasePage.Values[0]) or
-    FileExists(Target + '\HRProLebanon.HostService.exe') then
-    Result := 'An existing host folder was found. An upgrade requires the separate, verified upgrade workflow.'
   else if not SafePath(CertificatePage.Values[0]) or not SafePath(CertificatePage.Values[1]) or
     not FileExists(CertificatePage.Values[0]) or not FileExists(CertificatePage.Values[1]) then
-    Result := 'Select two existing local HTTPS certificate files.';
+    Result := 'Select two existing local HTTPS certificate files.'
+  else begin
+    ExistingReason := ExistingInstallBlockReason;
+    if ExistingReason <> '' then
+      Result := ExistingReason;
+  end;
 end;
 
 procedure CurStepChanged(Step: TSetupStep);
@@ -145,17 +237,18 @@ begin
   Target := ExpandConstant('{app}');
   Args := '-NoLogo -NoProfile -File "' + Target + '\provision\Install-Host.ps1"' +
     ' -PublicHost "' + Trim(HostPage.Values[0]) + '" -Mode {#HostMode}' +
+    ' -InstallerVersion "{#InstallerVersion}"' +
     ' -HttpsPort ' + Trim(HostPage.Values[1]) + ' -DatabasePort ' + Trim(HostPage.Values[2]) +
     ' -InstallRoot "' + Target + '" -DataRoot "' + DatabasePage.Values[0] + '"' +
     ' -CertificateFile "' + CertificatePage.Values[0] + '" -PrivateKeyFile "' + CertificatePage.Values[1] + '"';
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, Target,
-      SW_SHOWNORMAL, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    RaiseException('Host setup failed. Consult the setup log and preserve the data folder for recovery.');
 #ifdef Standalone
   Origin := 'https://' + Trim(HostPage.Values[0]) + ':' + Trim(HostPage.Values[1]);
   if not SaveStringToFile(Target + '\client\host_config.json', '{"host":"' + Origin + '"}' + #13#10, False) then
-    RaiseException('Could not set the Standalone client address.');
+    RaiseException('Could not save the Standalone client address. No Host services or data were created. Preserve the installation folder and retry only after resolving the file permission issue.');
 #endif
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, Target,
+      SW_SHOWNORMAL, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    RaiseException('Host setup failed. The provisioner stops and removes services registered by this attempt where possible and preserves data, configuration, and secrets. If created, read "' + DatabasePage.Values[0] + '\HRProLebanon-install-recovery.txt" and keep the setup log. Do not delete or reinstall over the data folder.');
 end;
 
 
