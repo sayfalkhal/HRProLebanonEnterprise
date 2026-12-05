@@ -283,6 +283,62 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('failed same-claim reload clears previously loaded private detail', (
+    tester,
+  ) async {
+    int? detailFailureStatus;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: false,
+            canReviseDraft: false,
+            canWithdrawDraft: false,
+            claims: [_claimMetadata()],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        final failureStatus = detailFailureStatus;
+        if (failureStatus != null) {
+          return _json(
+            {'error': failureStatus == 403 ? 'forbidden' : 'not_found'},
+            failureStatus,
+          );
+        }
+        return _json(_claimDetail(), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(tester, client);
+    final row = find.byKey(const ValueKey('expense-claim-row-$_claimId'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsOneWidget);
+
+    detailFailureStatus = 403;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(
+      find.text(
+        'You are not authorized to access this employee’s expense claims.',
+      ),
+      findsOneWidget,
+    );
+
+    detailFailureStatus = 404;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'submit-only actor creates draft, retries ambiguous response identically, then loads own detail',
     (tester) async {

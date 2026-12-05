@@ -112,11 +112,10 @@ class _EmployeeExpenseClaimsViewState
 
   Future<void> _loadDetail(String claimId, {bool showSpinner = true}) async {
     final generation = ++_detailGeneration;
-    final changedSelection = _selectedClaimId != claimId;
     if (showSpinner && mounted) {
       setState(() {
         _selectedClaimId = claimId;
-        if (changedSelection) _detail = null;
+        _detail = null;
         _loadingDetail = true;
         _error = null;
       });
@@ -141,7 +140,7 @@ class _EmployeeExpenseClaimsViewState
       if (!mounted || generation != _detailGeneration) return;
       setState(() {
         _selectedClaimId = claimId;
-        if (changedSelection) _detail = null;
+        _detail = null;
         _loadingDetail = false;
         _error = _failureText(context, error, loadingList: false);
       });
