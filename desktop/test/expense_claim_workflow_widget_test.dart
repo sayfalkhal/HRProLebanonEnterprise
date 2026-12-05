@@ -71,6 +71,7 @@ Future<void> _expectLongRejectionReasonBlocked(
   WidgetTester tester, {
   required Locale locale,
   required String expectedMessage,
+  required String reason,
 }) async {
   http.Request? mutation;
   final client = MockClient((request) async {
@@ -113,7 +114,7 @@ Future<void> _expectLongRejectionReasonBlocked(
   await tester.pumpAndSettle();
   await tester.enterText(
     find.byKey(const ValueKey('expense-review-rejection-reason')),
-    List.filled(2001, 'x').join(),
+    reason,
   );
   await tester.tap(find.byKey(const ValueKey('expense-review-confirm-reject')));
   await tester.pumpAndSettle();
@@ -124,12 +125,73 @@ Future<void> _expectLongRejectionReasonBlocked(
   expect(tester.takeException(), isNull);
 }
 
+Future<void> _expectAstralReasonWithinRuneLimitAllowed(
+  WidgetTester tester,
+) async {
+  final reason = List.filled(1001, '😀').join();
+  http.Request? mutation;
+  final client = MockClient((request) async {
+    if (request.method == 'GET' && request.url.path == _queuePath) {
+      return _json({
+        'claims': [
+          {
+            'claim_id': _claimId,
+            'employee_id': _employeeId,
+            'branch_id_at_submission': _branchId,
+            'status': 'submitted',
+            'incurred_on': '2026-12-02',
+            'amount': '17.5000',
+            'currency': 'XYZ',
+            'category_id': 'category-1',
+            'purpose': 'Synthetic rejection purpose',
+            'version': 9,
+            'revision': 2,
+            'cycle': 1,
+            'current_step': 1,
+            'step_count': 2,
+          },
+        ],
+        'capabilities': {'can_review': true},
+      }, 200);
+    }
+    mutation = request;
+    return _json({
+      'claim': {'id': _claimId, 'status': 'rejected', 'version': 10},
+    }, 200);
+  });
+
+  await _mount(
+    tester,
+    ExpenseClaimReviewQueuePage(company: _company),
+    client,
+  );
+  await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('expense-review-reject-$_claimId')));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('expense-review-rejection-reason')),
+    reason,
+  );
+  await tester.tap(find.byKey(const ValueKey('expense-review-confirm-reject')));
+  await tester.pumpAndSettle();
+
+  expect(reason.runes.length, 1001);
+  expect(reason.length, greaterThan(2000));
+  expect(mutation, isNotNull);
+  expect(mutation!.method, 'POST');
+  expect(mutation!.url.path, _reviewPath);
+  expect((jsonDecode(mutation!.body) as Map)['reason'], reason);
+  expect(tester.takeException(), isNull);
+}
+
 void main() {
   testWidgets('overlong rejection reason is blocked in English', (tester) async {
     await _expectLongRejectionReasonBlocked(
       tester,
       locale: const Locale('en'),
       expectedMessage: 'The rejection reason must be at most 2000 Unicode code points.',
+      reason: List.filled(2001, 'x').join(),
     );
   });
 
@@ -138,6 +200,7 @@ void main() {
       tester,
       locale: const Locale('ar'),
       expectedMessage: 'يجب ألا يتجاوز سبب الرفض 2000 رمز Unicode.',
+      reason: List.filled(2001, 'x').join(),
     );
   });
 
@@ -146,6 +209,20 @@ void main() {
       tester,
       locale: const Locale('fr'),
       expectedMessage: 'Le motif de rejet ne peut pas dépasser 2 000 points de code Unicode.',
+      reason: List.filled(2001, 'x').join(),
+    );
+  });
+
+  testWidgets('1,001 astral symbols fit the 2,000 Unicode rune limit', (tester) async {
+    await _expectAstralReasonWithinRuneLimitAllowed(tester);
+  });
+
+  testWidgets('2,001 astral symbols exceed the 2,000 Unicode rune limit', (tester) async {
+    await _expectLongRejectionReasonBlocked(
+      tester,
+      locale: const Locale('en'),
+      expectedMessage: 'The rejection reason must be at most 2000 Unicode code points.',
+      reason: List.filled(2001, '😀').join(),
     );
   });
 
