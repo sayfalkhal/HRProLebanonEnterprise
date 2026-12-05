@@ -17,6 +17,7 @@ final class TrainingSessions {
     String? branch,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    await _requireListAccess(tx, company, branch);
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,course_id::text,branch_id::text,delivery_mode,location,
@@ -34,6 +35,35 @@ final class TrainingSessions {
       'capabilities': await _capabilities(tx, company, branch),
     };
   });
+
+  Future<void> _requireListAccess(
+    Session tx,
+    String company,
+    String? branch,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (SELECT 1 FROM hr.app_user u
+          WHERE u.id=hr.actor_id() AND u.disabled_at IS NULL)
+          AND (
+            hr.can_access(CAST(@company AS uuid),'training.read')
+            OR hr.can_access(CAST(@company AS uuid),'training.manage')
+            OR hr.can_access(CAST(@company AS uuid),'training.review')
+            OR hr.can_access(CAST(@company AS uuid),'training.enroll')
+            OR hr.can_access(CAST(@company AS uuid),'training.attendance')
+            OR (CAST(@branch AS uuid) IS NOT NULL AND (
+              hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.manage')
+              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.review')
+              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.enroll')
+              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.attendance')
+            ))
+          )
+      '''),
+      parameters: {'company': company, 'branch': branch},
+    );
+    if (rows.single[0] != true) throw const OperationDenied();
+  }
 
   Future<Map<String, dynamic>> create({
     required String actor,

@@ -104,7 +104,7 @@ final class TrainingSessionsRequest {
   Map<String, dynamic> _parseFields(
     Map<String, dynamic> body, {
     required bool create,
-  }) async {
+  }) {
     if (body.keys.toSet().difference(_fields).isNotEmpty ||
         body.keys.toSet().length != _fields.length ||
         !body.keys.toSet().containsAll(_fields)) {
