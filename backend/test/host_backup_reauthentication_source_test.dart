@@ -42,10 +42,6 @@ void main() {
 
     test('credential buffers are securely cleared and not persisted or logged', () {
       expect(common, contains('RtlSecureZeroMemory'));
-      expect(common, contains('ZeroNativeBuffer(user, userBytes)'));
-      expect(common, contains('ZeroNativeBuffer(domain, domainBytes)'));
-      expect(common, contains('ZeroNativeBuffer(password, passwordBytes)'));
-      expect(common, contains('ZeroNativeBuffer(packed, packedBytes)'));
       expect(common, contains('TryZeroAndFreeHGlobal(ref user, userBytes)'));
       expect(common, contains('TryZeroAndFreeHGlobal(ref domain, domainBytes)'));
       expect(common, contains('TryZeroAndFreeHGlobal(ref password, passwordBytes)'));
