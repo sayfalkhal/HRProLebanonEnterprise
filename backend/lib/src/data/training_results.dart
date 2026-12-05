@@ -458,7 +458,7 @@ final class TrainingResults {
         JOIN hr.training_session s
           ON s.company_id=r.company_id AND s.id=r.session_id
         WHERE r.company_id=CAST(@company AS uuid) AND r.id=CAST(@id AS uuid)
-        FOR SHARE OF r,s
+        FOR SHARE OF s
       '''),
       parameters: {'company': company, 'id': id},
     );
