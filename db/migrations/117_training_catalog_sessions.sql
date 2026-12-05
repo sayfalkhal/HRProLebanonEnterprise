@@ -247,6 +247,22 @@ END
 $$;
 REVOKE ALL ON FUNCTION hr.training_registration_capacity_count(uuid,uuid) FROM PUBLIC;
 
+-- Report only whether an actor has a given training permission in any branch
+-- of the requested company. This supports an unfiltered, RLS-limited session
+-- list without revealing branch identifiers to an actor lacking branch.read.
+CREATE FUNCTION hr.training_can_access_any_branch(
+  p_company uuid,p_permission text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT CASE WHEN p_permission NOT IN
+    ('training.read','training.manage','training.enroll','training.attendance',
+     'training.review','training.export') THEN false
+  ELSE EXISTS (SELECT 1 FROM hr.branch b
+    WHERE b.company_id=p_company
+      AND hr.can_access_branch(p_company,b.id,p_permission)) END
+$$;
+REVOKE ALL ON FUNCTION hr.training_can_access_any_branch(uuid,text) FROM PUBLIC;
+
 CREATE TABLE hr.training_result (
   company_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -631,14 +647,10 @@ CREATE POLICY training_result_read ON hr.training_result FOR SELECT
       WHERE s.company_id=training_result.company_id
         AND s.id=training_result.session_id
         AND (s.branch_id IS NULL
-          AND (hr.can_access(s.company_id,'training.read')
-            OR hr.can_access(s.company_id,'training.manage')
-            OR hr.can_access(s.company_id,'training.attendance')
+          AND (hr.can_access(s.company_id,'training.attendance')
             OR hr.can_access(s.company_id,'training.review'))
           OR s.branch_id IS NOT NULL
-          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.read')
-            OR hr.can_access_branch(s.company_id,s.branch_id,'training.manage')
-            OR hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
+          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
             OR hr.can_access_branch(s.company_id,s.branch_id,'training.review')))));
 CREATE POLICY training_result_create ON hr.training_result FOR INSERT
   WITH CHECK (hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
