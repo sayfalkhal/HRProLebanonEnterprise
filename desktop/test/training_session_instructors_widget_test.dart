@@ -350,6 +350,11 @@ void main() {
     expect(find.byKey(const ValueKey('training-session-$_sessionId')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-session-instructors-$_sessionId')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('All available scope · view only'), findsOneWidget);
+    expect(find.text('Company-wide scope'), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
