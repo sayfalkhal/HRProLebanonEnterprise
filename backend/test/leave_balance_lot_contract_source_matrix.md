@@ -140,8 +140,10 @@ employee and company isolation including a denied foreign-company POST with
 unchanged event, ledger, audit, and receipt snapshots, a same-company contract
 owned by another
 employee becoming a nonmatch instead of masking a lower-priority company rule,
-an expired contract selector becoming a nonmatch with the company fallback
-selected, audit/event rollback checks, append-only runtime privileges, and that
+an eligible contract selector becoming a nonmatch after its inclusive `ends_on`
+date with the company fallback selected, and a same-company foreign-employee
+contract hidden by branch RLS becoming a nonmatch rather than unresolved. It
+also covers audit/event rollback, append-only runtime privileges, and that
 creating contract eligibility history leaves the #175 holiday-rule source
 unchanged. The test source depends on W1 migration115/routes and remains NOT
 RUN. A synthetic branch role with row-scoped manage+sensitive permissions reads
@@ -175,7 +177,7 @@ including their values across create and subsequent GET.
   and FIFO balance cap. It is
   aligned to W1's migration113 names/guards. The migration is integrated into
   batch/B010, while this test branch predates that merge; the source remains
-  NOT RUN. The #345 contract-event schema and cleanup seam remain pending; no
-  contract-event table or route is guessed.
+  NOT RUN. The #345 source uses the named event table and migration115 cleanup
+  trigger in the owner savepoint; it remains dependent on #356 integration.
 - Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
 - Functional acceptance: **NOT CLAIMED**.

@@ -29798,6 +29798,87 @@ void main() {
           expect(employeeFallbackAccrual.status, 200,
               reason: '${employeeFallbackAccrual.body}');
           expect(employeeFallbackAccrual.body['ledger_version'], 1);
+          const hiddenContractRuleId =
+              'f3450000-0000-4000-8000-000000000006';
+          const hiddenContractFallbackRuleId =
+              'f3450000-0000-4000-8000-000000000007';
+          final hiddenContractPolicy = await call(
+            'POST',
+            '/v1/companies/$company/leaves/balance-policies',
+            token: token,
+            headers: {'x-operation-id': operation(25)},
+            body: {
+              'leave_type': 'personal',
+              'effective_from': '2040-01-01',
+              'configuration': {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': hiddenContractRuleId,
+                    'priority': 20,
+                    'selector': {'kind': 'contract', 'id': otherContract},
+                    'amount_per_period': '12',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                  {
+                    'rule_id': hiddenContractFallbackRuleId,
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '4',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'annual'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'down', 'scale': 0},
+                    'carryover': {'mode': 'all'},
+                    'expiry': {'mode': 'none'},
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              },
+            },
+          );
+          expect(hiddenContractPolicy.status, 201,
+              reason: '${hiddenContractPolicy.body}');
+          final hiddenContractAccrual = await call(
+            'POST',
+            accrualPath,
+            token: branchToken,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(31),
+            },
+            body: {
+              'leave_type': 'personal',
+              'through_date': '2040-12-31',
+            },
+          );
+          expect(hiddenContractAccrual.status, 200,
+              reason: '${hiddenContractAccrual.body}');
+          final hiddenContractSelectedRule = await owner.execute(
+            Sql.named('''
+              SELECT rule_id::text FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND leave_type='personal'
+              ORDER BY ledger_version
+            '''),
+            parameters: {'company': company, 'employee': employee},
+          );
+          expect(hiddenContractSelectedRule, hasLength(1));
+          expect(hiddenContractSelectedRule.single.first,
+              hiddenContractFallbackRuleId);
           // The contract is explicitly eligible on its inclusive final day.
           // After ends_on, the interval must make that rule a non-match so
           // the company rule wins instead of reusing the last eligible event.
