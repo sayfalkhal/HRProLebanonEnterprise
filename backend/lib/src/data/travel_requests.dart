@@ -413,6 +413,18 @@ final class TravelRequests {
     scopePermissions: const ['travel.manage', 'employee.read_sensitive'],
     resolveScopeBranches: (tx) async {
       final branch = fields['branch_id'] as String?;
+      final employeeScope = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (employeeScope.isEmpty ||
+          (employeeScope.single[0] as String?) != branch) {
+        throw const OperationDenied();
+      }
       await _requireSensitiveScope(tx, actor, company, branch);
       return branch == null ? null : [branch];
     },

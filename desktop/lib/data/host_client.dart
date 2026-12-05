@@ -789,6 +789,42 @@ typedef EmployeeExpenseClaimsDirectory = ({
   bool canCreateDraft,
   bool canReviseDraft,
   bool canWithdrawDraft,
+  bool canSubmit,
+  bool canReview,
+});
+
+final class ExpenseClaimCategoryChoice {
+  const ExpenseClaimCategoryChoice({
+    required this.id,
+    required this.code,
+    required this.labelAr,
+    required this.labelEn,
+    required this.labelFr,
+  });
+
+  final String id;
+  final String code;
+  final String labelAr;
+  final String labelEn;
+  final String labelFr;
+
+  String label(String locale) => switch (locale) {
+    'ar' => labelAr,
+    'fr' => labelFr,
+    _ => labelEn,
+  };
+}
+
+typedef ExpenseClaimCategoryChoices = ({
+  List<ExpenseClaimCategoryChoice> choices,
+  bool canReadChoices,
+  bool canConfigure,
+});
+
+typedef ExpenseClaimCurrencyChoices = ({
+  List<String> choices,
+  bool canReadChoices,
+  bool canConfigure,
 });
 
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
@@ -3761,7 +3797,130 @@ class HostClient {
       canCreateDraft: capabilities['can_create_draft'] == true,
       canReviseDraft: capabilities['can_revise_draft'] == true,
       canWithdrawDraft: capabilities['can_withdraw_draft'] == true,
+      canSubmit: capabilities['can_submit'] == true,
+      canReview: capabilities['can_review'] == true,
     );
+  }
+
+  Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['categories'];
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    if (raw is! List) throw const FormatException('Invalid expense categories');
+    final choices = <ExpenseClaimCategoryChoice>[];
+    for (final value in raw) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      if (row.containsKey('active') && row['active'] is! bool) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (row['active'] == false) continue;
+      choices.add(_expenseClaimCategoryChoice(row));
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  Future<ExpenseClaimCurrencyChoices> expenseClaimDraftCurrencies(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-currencies',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['currencies'];
+    if (raw is! List) throw const FormatException('Invalid expense currencies');
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    final choices = <String>[];
+    for (final value in raw) {
+      if (value is String) {
+        choices.add(_expenseClaimCurrencyCode(value));
+        continue;
+      }
+      if (value is Map) {
+        final row = Map<String, dynamic>.from(value);
+        if (row.containsKey('active') && row['active'] is! bool) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        if (row['active'] == false) continue;
+        final currency = row['currency'];
+        if (currency is! String) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        choices.add(_expenseClaimCurrencyCode(currency));
+        continue;
+      }
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  (bool, bool) _expenseClaimChoiceCapabilities(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    final capabilities = Map<String, dynamic>.from(value);
+    if (capabilities['can_read_choices'] is! bool ||
+        capabilities['can_configure'] is! bool) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    return (
+      capabilities['can_read_choices'] as bool,
+      capabilities['can_configure'] as bool,
+    );
+  }
+
+  ExpenseClaimCategoryChoice _expenseClaimCategoryChoice(
+    Map<String, dynamic> row,
+  ) {
+    final id = row['id'];
+    final code = row['code'];
+    final labelAr = row['label_ar'];
+    final labelEn = row['label_en'];
+    final labelFr = row['label_fr'];
+    if (id is! String ||
+        code is! String ||
+        labelAr is! String ||
+        labelEn is! String ||
+        labelFr is! String) {
+      throw const FormatException('Invalid expense category choice');
+    }
+    return ExpenseClaimCategoryChoice(
+      id: id,
+      code: code,
+      labelAr: labelAr,
+      labelEn: labelEn,
+      labelFr: labelFr,
+    );
+  }
+
+  String _expenseClaimCurrencyCode(String value) {
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(value)) {
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return value;
   }
 
   Future<Map<String, dynamic>> employeeExpenseClaimDetail(
@@ -3776,6 +3935,42 @@ class HostClient {
       token: token,
     );
     return Map<String, dynamic>.from(body);
+  }
+
+  Future<Set<String>> activeExpenseClaimCategoryIds(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final capabilities = body['capabilities'];
+    if (capabilities is! Map || capabilities['can_read_choices'] != true) {
+      throw const HostError(ApiFailure.forbidden);
+    }
+    final rows = body['categories'];
+    if (rows is! List) {
+      throw const FormatException('Invalid expense category choices');
+    }
+    final ids = <String>{};
+    for (final value in rows) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      final id = row['id'];
+      final active = row['active'];
+      if (id is! String ||
+          (row.containsKey('active') && active is! bool)) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (active != false) ids.add(id);
+    }
+    return ids;
   }
 
   Future<Map<String, dynamic>> createEmployeeExpenseClaimDraft(
@@ -3839,6 +4034,167 @@ class HostClient {
     );
     return _expenseClaimMutationReceipt(body['claim'] as Map);
   }
+
+  Future<Map<String, dynamic>> expenseClaimCategories(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-categories',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCategory(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? categoryId,
+    int? version,
+  }) => _request(
+    categoryId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-categories${categoryId == null ? '' : '/$categoryId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimCurrencies(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-currencies',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCurrency(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? currency,
+    int? version,
+  }) => _request(
+    currency == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-currencies${currency == null ? '' : '/$currency'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewPolicy(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-policies',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimReviewPolicy(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? policyId,
+    int? version,
+  }) => _request(
+    policyId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-review-policies${policyId == null ? '' : '/$policyId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> submitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/submit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> resubmitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/resubmit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> correctEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/corrections',
+    token: token,
+    body: fields,
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> reviewExpenseClaim(
+    String token,
+    String company,
+    String employeeId,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/$employeeId/expense-claims/$claimId/review',
+    token: token,
+    body: {'decision': decision, 'reason': reason},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewQueue(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-queue',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
 
   Future<List<Map<String, dynamic>>> employeeAssets(
     String token,
