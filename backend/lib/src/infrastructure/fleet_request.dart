@@ -40,9 +40,13 @@ final class FleetRequest {
     }
     try {
       if (request.method=='GET' && isCapabilities) {
-        final query=request.uri.queryParameters;
-        if(query.keys.any((key)=>key!='branch_id')) throw const FormatException();
-        final branch=query['branch_id']==null?null:_uuid(query['branch_id'],'branch_id');
+        final query=request.uri.queryParametersAll;
+        if(query.keys.any((key)=>key!='branch_id') ||
+            (query['branch_id']?.length ?? 0)>1) {
+          throw const FormatException();
+        }
+        final rawBranch=query['branch_id']?.single;
+        final branch=rawBranch==null?null:_uuid(rawBranch,'branch_id');
         jsonReply(request.response,200,await fleet.capabilities(
           actor:actor,company:company,branch:branch,
         ));
