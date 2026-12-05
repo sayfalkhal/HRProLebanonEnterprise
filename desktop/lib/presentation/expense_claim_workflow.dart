@@ -487,6 +487,15 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
                     setDialogState(() => reasonError = _expenseWorkflowText(dialogContext, 'سبب الرفض مطلوب.', 'A rejection reason is required.', 'Le motif du rejet est obligatoire.'));
                     return;
                   }
+                  if (value.runes.length > 2000) {
+                    setDialogState(() => reasonError = _expenseWorkflowText(
+                      dialogContext,
+                      'يجب ألا يتجاوز سبب الرفض 2000 رمز Unicode.',
+                      'The rejection reason must be at most 2000 Unicode code points.',
+                      'Le motif de rejet ne peut pas dépasser 2 000 points de code Unicode.',
+                    ));
+                    return;
+                  }
                   Navigator.pop(dialogContext, value);
                 },
                 child: Text(_expenseWorkflowText(dialogContext, 'رفض', 'Reject', 'Rejeter')),
