@@ -32,7 +32,9 @@ String? _expenseClaimLimitErrorCode(Object? value) {
 
 bool _isExpenseClaimTransitionRequest(String method, String path) =>
     method == 'POST' &&
-    RegExp(r'/expense-claims/[^/]+/(?:submit|resubmit)$').hasMatch(path);
+    RegExp(
+      r'^/v1/companies/[^/]+/employees/[^/]+/expense-claims/[^/]+/(?:submit|resubmit)$',
+    ).hasMatch(path);
 
 class Company {
   const Company(
