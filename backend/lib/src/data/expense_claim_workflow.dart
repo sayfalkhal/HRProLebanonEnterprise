@@ -46,18 +46,9 @@ final class ExpenseClaimWorkflow {
     required String company,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    final subjectRows = await tx.execute(Sql.named('''
-      SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
-    '''), parameters: {'company': company});
-    final employee = subjectRows.single[0] as String?;
-    if (employee == null) throw const OperationDenied();
-    final employeeRows = await tx.execute(Sql.named('''
-      SELECT branch_id::text FROM hr.employee
-      WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-        AND archived_at IS NULL
-    '''), parameters: {'company': company, 'employee': employee});
-    if (employeeRows.isEmpty) throw const OperationDenied();
-    final branch = employeeRows.single[0] as String?;
+    final scope = await _lockIdentityScope(tx, company);
+    final employee = scope['employee_id'] as String;
+    final branch = scope['branch_id'] as String?;
     final capabilities = await _choiceCapabilities(tx, company, branch);
     if (capabilities['can_read_choices'] != true) throw const OperationDenied();
     final categoryRows = await tx.execute(Sql.named('''
@@ -439,7 +430,7 @@ final class ExpenseClaimWorkflow {
       ? (tx) => _resolveSelfScope(tx,company,employee) : null,
     canonicalInput:jsonEncode(canonical),mutate:(tx) async {
       await _actor(tx,actor);
-      if(selfService) await _requireIdentitySubject(tx,company,employee);
+      if(selfService) await _lockIdentityScope(tx,company,employee);
       final rows=await tx.execute(Sql.named('''
         SELECT c.id::text,c.status,c.version,c.current_revision,c.current_cycle,
           c.branch_id_at_submission::text,c.submitted_by::text
@@ -510,7 +501,7 @@ final class ExpenseClaimWorkflow {
     bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
-    if(selfService) await _requireIdentitySubject(tx,company,employee);
+    if(selfService) await _lockIdentityScope(tx,company,employee);
     final cycles=await tx.execute(Sql.named('''
       SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
         limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
@@ -547,7 +538,7 @@ final class ExpenseClaimWorkflow {
     bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
-    if(selfService) await _requireIdentitySubject(tx,company,employee);
+    if(selfService) await _lockIdentityScope(tx,company,employee);
     final rows=await tx.execute(Sql.named('''
       SELECT e.branch_id::text,
         hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
@@ -659,26 +650,25 @@ final class ExpenseClaimWorkflow {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
   }
 
-  Future<void> _requireIdentitySubject(
-    Session tx,String company,String employee,
+  Future<Map<String,dynamic>> _lockIdentityScope(
+    Session tx,String company,[String? expectedEmployee],
   ) async {
     final rows=await tx.execute(Sql.named('''
-      SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
+      SELECT employee_id::text,branch_id::text,employee_version
+      FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))
     '''),parameters:{'company':company});
-    if(rows.single[0] != employee) throw const OperationDenied();
+    if(rows.isEmpty || (expectedEmployee!=null && rows.single[0]!=expectedEmployee)) {
+      throw const OperationDenied();
+    }
+    return {'employee_id':rows.single[0],'branch_id':rows.single[1],
+      'employee_version':rows.single[2]};
   }
 
   Future<List<String>?> _resolveSelfScope(
     Session tx,String company,String employee,
   ) async {
-    await _requireIdentitySubject(tx,company,employee);
-    final rows=await tx.execute(Sql.named('''
-      SELECT branch_id::text FROM hr.employee
-      WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-        AND archived_at IS NULL
-    '''),parameters:{'company':company,'employee':employee});
-    if(rows.isEmpty) throw const OperationDenied();
-    final branch=rows.single[0] as String?;
+    final scope=await _lockIdentityScope(tx,company,employee);
+    final branch=scope['branch_id'] as String?;
     return branch == null ? null : [branch];
   }
 
