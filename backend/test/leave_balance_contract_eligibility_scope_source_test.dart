@@ -26,7 +26,7 @@ void main() {
       expect(resolver, isNot(contains('occurred_at')));
     });
 
-    test('an unresolved higher-priority eligibility does not fall back silently', () {
+    test('a missing contract key is a known non-match while present null is unknown', () {
       final start = engine.indexOf('Future<_ResolvedRule?> _resolveRule(');
       final end = engine.indexOf('Future<Map<String, bool?>> _contractEligibilityAsOf(', start);
       expect(start, isNonNegative);
@@ -34,7 +34,18 @@ void main() {
       final resolver = engine.substring(start, end);
 
       expect(resolver, contains("'contract' => contractEligibility.containsKey(rule.selectorId)"));
+      expect(resolver, contains("'contract' => contractEligibility.containsKey(rule.selectorId)\n            ? contractEligibility[rule.selectorId]\n            : false"));
       expect(resolver, contains('contractEligibility[rule.selectorId]'));
+      expect(resolver, contains(': false,'));
+    });
+
+    test('an unresolved higher-priority eligibility does not fall back silently', () {
+      final start = engine.indexOf('Future<_ResolvedRule?> _resolveRule(');
+      final end = engine.indexOf('Future<Map<String, bool?>> _contractEligibilityAsOf(', start);
+      expect(start, isNonNegative);
+      expect(end, greaterThan(start));
+      final resolver = engine.substring(start, end);
+
       expect(resolver, contains('highestUnknownPriority'));
       expect(resolver, contains('highestUnknownPriority >= matching.first.priority'));
       expect(resolver, contains('throw const LeaveBalanceUnresolved()'));
