@@ -4447,6 +4447,8 @@
     "F28 #342: expiry uses own lot; reset/cap consumes oldest eligible accrual; negative expiry-linked adjustments require explicit lots. Opening/adjustment lots during carryover reset remain owner-blocked; affected calculation fail-closed.",
     "F25 backend final-flow source is not ready: W3 found cross-branch queue/decision requires both branches instead of only the reviewer stage branch; and successful operation replay cannot resolve the original scope once a stage is complete. W1 is fixing both before checkpoint; no tests run.",
     "F28 #342 positive opening/adjustment lots in carryover reset remain owner-blocked; only that calculation fails closed. F46 #457 fractional-hour and report authorization remain unresolved; no policy guessing/scope widening.",
+    "F25 backend final-flow source is not ready: W3 found cross-branch queue/decision requires both branches instead of only the reviewer stage branch; and successful operation replay cannot resolve the original scope once a stage is complete. W1 is fixing both before checkpoint; no tests run.",
+    "F28 #342 positive opening/adjustment lots in carryover reset remain owner-blocked; only that calculation fails closed. F46 #457 fractional-hour and report authorization remain unresolved; no policy guessing/scope widening.",
     "T07 source backup/restore+coverage merged; Windows/runtime recovery acceptance NOT RUN and existing in-place upgrades remain fail-closed until final owner-authorized acceptance."
   ],
   "events": [
@@ -6311,6 +6313,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged W1 #474 F25 backend foundation + W3 #478 source coverage; B010@817695. W1 continues final branch-local decision/atomic apply in additive migration128. W2 F49 UI + W5 tests, W4 server audit, W3 source tests, W6 security review active. TestGate locked. Model: owner-confirmed/runtime-unverified per #121."
+    },
+    {
+      "at": "2026-12-05T16:54:15Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W3 found two source risks in W1 F25 final flow: require only each stage branch, and replay a successful decision using original stored scope. W1 has a local replay fix and is correcting branch-local authorization before publishing next head. W2/W5 F49 UI/tests; W4/W6 review. Official 66/66, 19.6%, 11 code-ready, 0 accepted; no tests."
     },
     {
       "at": "2026-12-05T16:54:15Z",
