@@ -318,4 +318,52 @@ void main() {
     expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('unchanged registration creation retry after transport failure reuses operation ID', (tester) async {
+    final posts = <http.Request>[];
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        reads++;
+        return _json({
+          'registrations': [],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _registrationsPath) {
+        posts.add(request);
+        if (posts.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> createSameRegistration() async {
+      await tester.tap(find.byKey(const ValueKey('training-registration-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('training-registration-employee-id')),
+        _employeeId,
+      );
+      await tester.tap(find.byKey(const ValueKey('training-registration-create-status')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Registered').last);
+      await tester.tap(find.byKey(const ValueKey('training-registration-save')));
+      await tester.pumpAndSettle();
+    }
+    await createSameRegistration();
+    expect(posts, hasLength(1));
+    expect(find.text('Registrations could not be loaded or saved.'), findsOneWidget);
+    await createSameRegistration();
+    expect(posts, hasLength(2));
+    expect(posts.last.headers['x-operation-id'], posts.first.headers['x-operation-id']);
+    expect(posts.last.headers.containsKey('if-match'), isFalse);
+    expect(jsonDecode(posts.last.body), {
+      'employee_id': _employeeId,
+      'status': 'registered',
+    });
+    expect(reads, 2);
+    expect(tester.takeException(), isNull);
+  });
 }

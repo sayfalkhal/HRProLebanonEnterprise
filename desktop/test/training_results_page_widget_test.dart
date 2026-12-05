@@ -495,4 +495,91 @@ void main() {
     expect(jsonDecode(patches.last.body), jsonDecode(patches.first.body));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('unchanged result creation retry after transport failure reuses operation ID', (tester) async {
+    final posts = <http.Request>[];
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _resultsPath) {
+        reads++;
+        return _json({
+          'results': <Map<String, dynamic>>[],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      if (request.method == 'POST' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId/result') {
+        posts.add(request);
+        if (posts.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> createSameResult() async {
+      await tester.tap(find.byKey(const ValueKey('training-result-create')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-result-create-attendance')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Present').last);
+      await tester.tap(find.byKey(const ValueKey('training-result-create-completion')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Completed').last);
+      await tester.tap(find.byKey(const ValueKey('training-result-create-follow-up-status')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not required').last);
+      await tester.tap(find.byKey(const ValueKey('training-result-create-save')));
+      await tester.pumpAndSettle();
+    }
+    await createSameResult();
+    expect(posts, hasLength(1));
+    expect(find.text('The result could not be loaded or saved.'), findsOneWidget);
+    await createSameResult();
+    expect(posts, hasLength(2));
+    expect(posts.last.headers['x-operation-id'], posts.first.headers['x-operation-id']);
+    expect(posts.last.headers.containsKey('if-match'), isFalse);
+    expect(jsonDecode(posts.last.body), jsonDecode(posts.first.body));
+    expect(reads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unchanged independent review retry after transport failure reuses operation ID', (tester) async {
+    final patches = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _resultsPath) {
+        return _json({
+          'results': [_resultRow()],
+          'capabilities': _capabilities(review: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/results/$_resultId/review') {
+        patches.add(request);
+        if (patches.length == 1) throw http.ClientException('synthetic network loss');
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    Future<void> rejectSameResult() async {
+      await tester.tap(find.byKey(const ValueKey('training-result-review')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-result-review-status')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rejected').last);
+      await tester.tap(find.byKey(const ValueKey('training-result-review-save')));
+      await tester.pumpAndSettle();
+    }
+    await rejectSameResult();
+    expect(patches, hasLength(1));
+    expect(find.text('The result could not be loaded or saved.'), findsOneWidget);
+    await rejectSameResult();
+    expect(patches, hasLength(2));
+    expect(patches.last.headers['if-match'], '7');
+    expect(patches.last.headers['x-operation-id'], patches.first.headers['x-operation-id']);
+    expect(jsonDecode(patches.last.body), {'status': 'rejected'});
+    expect(tester.takeException(), isNull);
+  });
 }

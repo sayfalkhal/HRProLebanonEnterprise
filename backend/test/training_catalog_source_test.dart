@@ -811,6 +811,17 @@ void main() {
         expect(branchSessions, isNotEmpty);
         expect(branchSessions.every((row) => row['branch_id'] == branchA), isTrue);
         expect(branchList.keys.toSet(), {'sessions', 'capabilities'});
+        expect(
+          (branchList['capabilities'] as Map<String, bool>).keys.toSet(),
+          {
+            'can_read', 'can_manage', 'can_enroll', 'can_record_attendance',
+            'can_review', 'can_export', 'can_manage_company',
+          },
+        );
+        expect(
+          (branchList['capabilities'] as Map<String, bool>)['can_manage_company'],
+          isFalse,
+        );
         expect((branchList['capabilities'] as Map<String, bool>)['can_record_attendance'], isTrue);
 
         final outOfBranchList = await api.list(
@@ -835,6 +846,11 @@ void main() {
         expect(unfilteredBranchList.keys.toSet(), {'sessions', 'capabilities'});
         expect(
           (unfilteredBranchList['capabilities'] as Map<String, bool>)
+              ['can_manage_company'],
+          isFalse,
+        );
+        expect(
+          (unfilteredBranchList['capabilities'] as Map<String, bool>)
               ['can_record_attendance'],
           isTrue,
         );
@@ -850,6 +866,11 @@ void main() {
         expect((companyList['sessions'] as List<dynamic>), isNotEmpty);
         expect(
           (companyList['capabilities'] as Map<String, bool>)['can_manage'],
+          isTrue,
+        );
+        expect(
+          (companyList['capabilities'] as Map<String, bool>)
+              ['can_manage_company'],
           isTrue,
         );
 
