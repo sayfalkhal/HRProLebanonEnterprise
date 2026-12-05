@@ -55,7 +55,8 @@ void main() {
     });
 
     test('success marker is written only after provisioning and service startup', () {
-      final markerWrite = provisioner.indexOf(r'[IO.File]::WriteAllText($versionMarker');
+      final markerWrite = provisioner.indexOf(
+          r'$markerStream = [IO.File]::Open($versionMarker,[IO.FileMode]::CreateNew');
       final apiStart = provisioner.indexOf(r'Start-Service -Name $plan.apiService');
       final autoStart = provisioner.indexOf(r'Set-Service -Name $plan.apiService -StartupType Automatic');
       expect(markerWrite, greaterThan(apiStart));
