@@ -10,5 +10,6 @@ The widget case is **NOT RUN**.
 | Linked course fact | Course has a provider ID while the provider-list endpoint denies access. | NOT RUN |
 | Localized fallback | Arabic, English, and French render the linked-provider label. | NOT RUN |
 | Identifier privacy | The unreadable provider ID is not rendered. | NOT RUN |
+| Known association | When provider details are readable, its localized name appears and takes precedence over the generic fallback. | NOT RUN |
 
 No tests, checks, builds, analysis, formatting, or runtime execution were performed.

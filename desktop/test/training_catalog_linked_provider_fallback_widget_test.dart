@@ -55,6 +55,17 @@ Map<String, dynamic> _course() => {
   'updated_at': '2026-12-05T00:00:00Z',
 };
 
+Map<String, dynamic> _provider() => {
+  'id': 'provider-not-readable',
+  'name_ar': 'مزوّد معروف',
+  'name_en': 'Known provider',
+  'name_fr': 'Prestataire connu',
+  'status': 'active',
+  'version': 1,
+  'created_at': '2026-12-05T00:00:00Z',
+  'updated_at': '2026-12-05T00:00:00Z',
+};
+
 Widget _app(MockClient client, Locale locale) => ProviderScope(
   overrides: [
     sessionProvider.overrideWith(_LinkedProviderSession.new),
@@ -106,6 +117,47 @@ void main() {
 
         expect(find.textContaining(courseName), findsOneWidget);
         expect(find.textContaining(linkedLabel), findsOneWidget);
+        expect(find.textContaining('provider-not-readable'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets(
+    'readable linked provider name takes precedence over the generic fallback (NOT RUN)',
+    (tester) async {
+      const locales = [
+        (Locale('ar'), 'مزوّد معروف', 'مزوّد مرتبط'),
+        (Locale('en'), 'Known provider', 'Linked provider'),
+        (Locale('fr'), 'Prestataire connu', 'Prestataire associé'),
+      ];
+
+      for (final (locale, providerName, linkedLabel) in locales) {
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _providersPath) {
+            return _json({
+              'providers': [_provider()],
+              'capabilities': _capabilities(),
+            }, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _coursesPath) {
+            return _json({
+              'courses': [_course()],
+              'capabilities': _capabilities(),
+            }, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(providerName), findsOneWidget);
+        expect(find.textContaining(linkedLabel), findsNothing);
         expect(find.textContaining('provider-not-readable'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
