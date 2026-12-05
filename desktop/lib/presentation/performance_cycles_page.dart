@@ -22,6 +22,14 @@ String _cycleStatus(BuildContext context, String status) => switch (status) {
   _ => _cycleText(context, 'حالة غير معروفة', 'Unknown status', 'État inconnu'),
 };
 
+String _cycleEventAction(BuildContext context, String action) => switch (action) {
+  'created' => _cycleText(context, 'إنشاء الدورة', 'Cycle created', 'Cycle créé'),
+  'subject_assigned' => _cycleText(context, 'تعيين مشارك', 'Participant assigned', 'Participant attribué'),
+  'opened' => _cycleText(context, 'فتح الدورة', 'Cycle opened', 'Cycle ouvert'),
+  'closed' => _cycleText(context, 'إغلاق الدورة', 'Cycle closed', 'Cycle fermé'),
+  _ => _cycleText(context, 'تم تسجيل تغيير', 'Change recorded', 'Modification enregistrée'),
+};
+
 bool _cycleUuid(String value) => RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 ).hasMatch(value.trim());
@@ -507,7 +515,7 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.history),
-                  title: Text(event.action),
+                  title: Text(_cycleEventAction(context, event.action)),
                   subtitle: Text('${event.recordedAt} · v${event.version}'),
                 ),
               const SizedBox(height: 8),
