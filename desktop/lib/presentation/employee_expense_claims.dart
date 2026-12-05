@@ -415,10 +415,21 @@ class _EmployeeExpenseClaimsViewState
   Future<void> _correctClaim() async {
     final revisions = _revisions;
     if (revisions.isEmpty) return;
+    final scope = _selectedClaimBranchScope();
+    if (!scope.valid) {
+      setState(() => _error = _claimText(
+        context,
+        'تعذّر تحديد نطاق الفرع المثبت للمطالبة؛ أعد تحميل التفاصيل.',
+        'Could not resolve the claim’s frozen branch scope; reload its details.',
+        'Impossible de résoudre le périmètre de succursale figé de la demande ; rechargez ses détails.',
+      ));
+      return;
+    }
     final fields = await _openDraftEditor(
       revision: revisions.last,
       creating: false,
       correcting: true,
+      choiceBranchId: scope.branchId,
     );
     if (fields != null && mounted) {
       // The editor performs the immutable correction write before returning.
@@ -428,6 +439,7 @@ class _EmployeeExpenseClaimsViewState
   Future<Map<String, Object?>?> _openDraftEditor({
     Map<String, dynamic>? revision,
     required bool creating,
+    required String? choiceBranchId,
     bool correcting = false,
   }) async {
     final locale = Localizations.localeOf(context).languageCode;
@@ -437,16 +449,15 @@ class _EmployeeExpenseClaimsViewState
     try {
       final token = await _token();
       final host = ref.read(hostProvider);
-      final branchId = widget.employee.branchId;
       final categoryChoices = await host.expenseClaimDraftCategories(
         token,
         widget.company.id,
-        branchId: branchId,
+        branchId: choiceBranchId,
       );
       final currencyChoices = await host.expenseClaimDraftCurrencies(
         token,
         widget.company.id,
-        branchId: branchId,
+        branchId: choiceBranchId,
       );
       if (!categoryChoices.canReadChoices || !currencyChoices.canReadChoices) {
         throw const HostError(ApiFailure.forbidden);
@@ -1105,13 +1116,42 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _createDraft() async {
-    await _openDraftEditor(creating: true);
+    await _openDraftEditor(
+      creating: true,
+      choiceBranchId: widget.employee.branchId,
+    );
   }
 
   Future<void> _reviseDraft() async {
     final revisions = _revisions;
     if (revisions.isEmpty) return;
-    await _openDraftEditor(revision: revisions.last, creating: false);
+    final scope = _selectedClaimBranchScope();
+    if (!scope.valid) {
+      setState(() => _error = _claimText(
+        context,
+        'تعذّر تحديد نطاق الفرع المثبت للمطالبة؛ أعد تحميل التفاصيل.',
+        'Could not resolve the claim’s frozen branch scope; reload its details.',
+        'Impossible de résoudre le périmètre de succursale figé de la demande ; rechargez ses détails.',
+      ));
+      return;
+    }
+    await _openDraftEditor(
+      revision: revisions.last,
+      creating: false,
+      choiceBranchId: scope.branchId,
+    );
+  }
+
+  ({bool valid, String? branchId}) _selectedClaimBranchScope() {
+    final value = _detail?['claim'];
+    if (value is! Map || !value.containsKey('branch_id_at_submission')) {
+      return (valid: false, branchId: null);
+    }
+    final branch = value['branch_id_at_submission'];
+    if (branch != null && branch is! String) {
+      return (valid: false, branchId: null);
+    }
+    return (valid: true, branchId: branch as String?);
   }
 
   List<Map<String, dynamic>> get _revisions {
