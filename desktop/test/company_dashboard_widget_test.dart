@@ -25,6 +25,43 @@ void main() {
     'fr': 'Société test',
   });
 
+  http.Response reportsCatalogResponse({
+    required bool attendance,
+    required bool payroll,
+  }) => http.Response(
+    jsonEncode({
+      'reports': [
+        {'id': 'attendance', 'capabilities': {'can_read': attendance}},
+        {'id': 'payroll', 'capabilities': {'can_read': payroll}},
+      ],
+    }),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  http.Response branchesResponse({bool canReadAttendance = false}) =>
+      http.Response(
+        jsonEncode({
+          'branches': [
+            if (canReadAttendance)
+              {
+                'id': 'branch-id',
+                'code': 'B1',
+                'name_ar': 'فرع',
+                'name_en': 'Branch',
+                'name_fr': 'Succursale',
+                'version': 1,
+                'archived': false,
+                'can_read_attendance': true,
+                'can_manage_attendance': false,
+              },
+          ],
+          'can_manage': false,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+
   testWidgets('report catalog hides attendance without the report read scope', (
     tester,
   ) async {
@@ -37,41 +74,12 @@ void main() {
     );
     final client = MockClient((request) async {
       expect(request.method, 'GET');
-      if (request.url.path == '/v1/companies/company-id/dashboard') {
-        return http.Response(
-          jsonEncode({
-            'employees': {'active': 2, 'suspended': 0, 'terminated': 0},
-            'permissions': {
-              'employees': true,
-              'branches': false,
-              'organization': false,
-            },
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: false);
       }
       expect(request.url.path, '/v1/companies/company-id/branches');
-      return http.Response(
-        jsonEncode({
-          'branches': [
-            {
-              'id': 'branch-id',
-              'code': 'B1',
-              'name_ar': 'فرع',
-              'name_en': 'Branch',
-              'name_fr': 'Succursale',
-              'version': 1,
-              'archived': false,
-              'can_read_attendance': false,
-              'can_manage_attendance': false,
-            },
-          ],
-          'can_manage': false,
-        }),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
+      return branchesResponse();
     });
     addTearDown(client.close);
 
@@ -113,26 +121,12 @@ void main() {
     );
     final client = MockClient((request) async {
       expect(request.method, 'GET');
-      if (request.url.path == '/v1/companies/company-id/dashboard') {
-        return http.Response(
-          jsonEncode({
-            'employees': null,
-            'permissions': {
-              'employees': false,
-              'branches': false,
-              'organization': false,
-            },
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: true);
       }
       expect(request.url.path, '/v1/companies/company-id/branches');
-      return http.Response(
-        jsonEncode({'branches': [], 'can_manage': false}),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
+      return branchesResponse();
     });
     addTearDown(client.close);
 
@@ -160,6 +154,105 @@ void main() {
 
     expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
     expect(find.byKey(const ValueKey('report-center-payroll')), findsOneWidget);
+  });
+
+  testWidgets('branch-only attendance capability exposes attendance only', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: false);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse(canReadAttendance: true);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+  });
+
+  testWidgets('missing or malformed company catalog capabilities fail closed', (
+    tester,
+  ) async {
+    for (final malformedReports in [
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+      ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'payroll', 'capabilities': 'invalid'},
+      ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': 'true'}},
+        {'id': 'payroll', 'capabilities': {'can_read': false}},
+      ],
+    ]) {
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+          expect(request.url.queryParameters, isEmpty);
+          return http.Response(
+            jsonEncode({'reports': malformedReports}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.url.path, '/v1/companies/company-id/branches');
+        return branchesResponse();
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_DashboardSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const ReportCenterPage(company: company),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+      expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets(
