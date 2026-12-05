@@ -89,6 +89,10 @@ class _EmployeeTravelRequestDetailPageState
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
+        _detail = null;
+        _expenseClaimLinks = null;
+        _expenseClaims = null;
+        _selectedClaimId = null;
         _error = const HostError(ApiFailure.unauthorized);
         _loading = false;
         _loadingExpenseClaims = false;
@@ -96,6 +100,7 @@ class _EmployeeTravelRequestDetailPageState
       return;
     }
     setState(() {
+      _detail = null;
       _error = null;
       _loading = true;
       _expenseClaimLinks = null;
@@ -120,6 +125,10 @@ class _EmployeeTravelRequestDetailPageState
     } catch (error) {
       if (!mounted) return;
       setState(() {
+        _detail = null;
+        _expenseClaimLinks = null;
+        _expenseClaims = null;
+        _selectedClaimId = null;
         _error = error;
         _loading = false;
       });
