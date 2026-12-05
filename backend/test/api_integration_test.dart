@@ -40239,7 +40239,7 @@ void main() {
               },
               body: {
                 'branch_id': branchA,
-                'reviewer_user_ids': [splitScopeReviewer.id],
+                'reviewer_user_ids': [splitScopeReviewer.id, reviewer2.id],
               },
             );
             expect(policyForSplitScope.status, 200,
@@ -40263,7 +40263,7 @@ void main() {
               },
               body: {
                 'branch_id': branchA,
-                'reviewer_user_ids': [storedScopeReviewer.id],
+                'reviewer_user_ids': [storedScopeReviewer.id, reviewer2.id],
               },
             );
             expect(policyForStoredScope.status, 200,
@@ -40499,14 +40499,23 @@ void main() {
             expect(storedDetail.body['request']['id'], storedScopeTripId);
             expect(storedDetail.body['request']['branch_id'], branchA);
             expect(storedDetail.body['revisions'], isNotEmpty);
-            final approvedByStoredScope = await decideTravel(
+            final firstStoredScopeApproval = await call(
+              'POST',
+              '/v1/companies/$company/travel/requests/$storedScopeTripId/decision',
               token: storedScopeReviewerToken,
-              version: storedRequest.$2,
-              op: 47,
-              requestId: storedScopeTripId!,
+              headers: {
+                'If-Match': '${storedRequest.$2}',
+                'x-operation-id': operation(47),
+              },
+              body: const {'decision': 'approved', 'reason': null},
             );
-            expect(approvedByStoredScope, greaterThan(storedRequest.$2));
-            final storedDecisionFact = await owner.execute(Sql.named('''
+            expect(firstStoredScopeApproval.status, 200,
+                reason: '${firstStoredScopeApproval.body}');
+            expect(firstStoredScopeApproval.body['request']['status'],
+                'pending_approval');
+            expect(firstStoredScopeApproval.body['request']['version'],
+                greaterThan(storedRequest.$2));
+            final storedFirstDecisionFact = await owner.execute(Sql.named('''
               SELECT d.actor_id::text,d.decision,d.operation_id::text,
                 e.actor_id::text,e.event,e.operation_id::text
               FROM hr.travel_approval_decision d
@@ -40521,14 +40530,46 @@ void main() {
               'request': storedScopeTripId,
               'operation': operation(47),
             });
-            expect(storedDecisionFact, hasLength(1));
-            expect(storedDecisionFact.single.toList(), [
+            expect(storedFirstDecisionFact, hasLength(1));
+            expect(storedFirstDecisionFact.single.toList(), [
               storedScopeReviewer.id,
               'approved',
               operation(47),
               storedScopeReviewer.id,
-              'request_approved',
+              'approval_approved',
               operation(47),
+            ]);
+            final secondStoredScopeApproval = await decideTravel(
+              token: reviewer2Token,
+              version: firstStoredScopeApproval.body['request']['version'] as int,
+              op: 50,
+              requestId: storedScopeTripId!,
+            );
+            expect(secondStoredScopeApproval,
+                greaterThan(firstStoredScopeApproval.body['request']['version'] as int));
+            final storedDecisionFact = await owner.execute(Sql.named('''
+              SELECT d.actor_id::text,d.decision,d.operation_id::text,
+                e.actor_id::text,e.event,e.operation_id::text
+              FROM hr.travel_approval_decision d
+              JOIN hr.travel_event e ON e.company_id=d.company_id
+                AND e.request_id=d.request_id AND e.actor_id=d.actor_id
+                AND e.operation_id=d.operation_id
+              WHERE d.company_id=CAST(@company AS uuid)
+                AND d.request_id=CAST(@request AS uuid)
+                AND d.operation_id=CAST(@operation AS uuid)
+            '''), parameters: {
+              'company': company,
+              'request': storedScopeTripId,
+              'operation': operation(50),
+            });
+            expect(storedDecisionFact, hasLength(1));
+            expect(storedDecisionFact.single.toList(), [
+              reviewer2.id,
+              'approved',
+              operation(50),
+              reviewer2.id,
+              'request_approved',
+              operation(50),
             ]);
 
             final approvedTripAfterTransfer = await call(
