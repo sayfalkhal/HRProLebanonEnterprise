@@ -57,15 +57,36 @@ class ReportCenterPage extends ConsumerWidget {
       data: (allowed) => allowed,
       orElse: () => false,
     );
+    final catalogFailed = catalog.hasError;
     // Company capabilities come from the report catalog endpoint. Branch-only
     // attendance remains available through the branch-scoped capability list.
-    final showAttendance = canReadCompanyAttendance || canReadBranchAttendance;
-    final showPayroll = canReadCompanyPayroll;
+    // A failed catalog request keeps every card hidden until the user retries.
+    final showAttendance = !catalogFailed &&
+        (canReadCompanyAttendance || canReadBranchAttendance);
+    final showPayroll = !catalogFailed && canReadCompanyPayroll;
     final waitingForScope = catalog.isLoading || branchAttendance.isLoading;
-    final scopeLoadFailed = catalog.hasError &&
-        !catalog.hasValue &&
-        branchAttendance.hasError &&
-        !branchAttendance.hasValue;
+    final scopeLoadFailed = catalogFailed ||
+        (branchAttendance.hasError &&
+            !branchAttendance.hasValue &&
+            !showAttendance &&
+            !showPayroll);
+    final loadErrorText = catalogFailed
+        ? _reportCenterText(
+            context,
+            'تعذر تحميل قائمة التقارير. أعد المحاولة؛ تبقى البطاقات مخفية حتى نجاح التحميل.',
+            'Could not load the report catalog. Retry; report cards stay hidden until it loads.',
+            'Impossible de charger le catalogue des rapports. Réessayez ; les cartes restent masquées jusque-là.',
+          )
+        : _reportCenterText(
+            context,
+            'تعذر تحميل صلاحيات تقارير الفروع. أعد المحاولة.',
+            'Could not load branch report access. Retry.',
+            'Impossible de charger les accès aux rapports de succursale. Réessayez.',
+          );
+    void retryScopeLoad() {
+      ref.invalidate(_reportCenterCatalogProvider(company.id));
+      ref.invalidate(_reportCenterBranchAttendanceProvider(company.id));
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -76,10 +97,7 @@ class ReportCenterPage extends ConsumerWidget {
           IconButton(
             key: const ValueKey('report-center-refresh'),
             tooltip: _reportCenterText(context, 'تحديث', 'Refresh', 'Actualiser'),
-            onPressed: () {
-              ref.invalidate(_reportCenterCatalogProvider(company.id));
-              ref.invalidate(_reportCenterBranchAttendanceProvider(company.id));
-            },
+            onPressed: retryScopeLoad,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -90,14 +108,23 @@ class ReportCenterPage extends ConsumerWidget {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  _reportCenterText(
-                    context,
-                    'تعذر تحميل صلاحيات التقارير. حدّث الصفحة لإعادة المحاولة.',
-                    'Could not load report access. Refresh to retry.',
-                    'Impossible de charger les accès aux rapports. Actualisez pour réessayer.',
-                  ),
-                  textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      loadErrorText,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const ValueKey('report-center-catalog-retry'),
+                      onPressed: retryScopeLoad,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(
+                        _reportCenterText(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )

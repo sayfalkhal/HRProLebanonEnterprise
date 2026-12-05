@@ -108,6 +108,7 @@ void main() {
     expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
     expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
     expect(find.text('No reports are available for your access.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsNothing);
   });
 
   testWidgets('company sensitive read without employee row visibility hides attendance', (
@@ -259,6 +260,122 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets('catalog timeout shows retry, while success uses branch capability', (
+    tester,
+  ) async {
+    var catalogReads = 0;
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        catalogReads++;
+        if (catalogReads == 1) {
+          throw TimeoutException('synthetic report catalog timeout');
+        }
+        return reportsCatalogResponse(attendance: false, payroll: false);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse(canReadAttendance: true);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(catalogReads, 1);
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(
+      find.text(
+        'Could not load the report catalog. Retry; report cards stay hidden until it loads.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('report-center-catalog-retry')));
+    await tester.pumpAndSettle();
+
+    expect(catalogReads, 2);
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(find.text('No reports are available for your access.'), findsNothing);
+  });
+
+  for (final localeCase in [
+    (
+      locale: const Locale('ar'),
+      error: 'تعذر تحميل قائمة التقارير. أعد المحاولة؛ تبقى البطاقات مخفية حتى نجاح التحميل.',
+    ),
+    (
+      locale: const Locale('fr'),
+      error: 'Impossible de charger le catalogue des rapports. Réessayez ; les cartes restent masquées jusque-là.',
+    ),
+  ]) {
+    testWidgets(
+      'catalog failure and retry are localized in ${localeCase.locale.languageCode}',
+      (tester) async {
+        final client = MockClient((request) async {
+          expect(request.method, 'GET');
+          if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+            throw TimeoutException('synthetic report catalog timeout');
+          }
+          expect(request.url.path, '/v1/companies/company-id/branches');
+          return branchesResponse();
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_DashboardSession.new),
+              hostProvider.overrideWithValue(
+                HostClient(
+                  Uri.parse('https://server200:8788'),
+                  client,
+                  allowLoopbackHttp: false,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: localeCase.locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: const ReportCenterPage(company: company),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(localeCase.error), findsOneWidget);
+        expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsOneWidget);
+        expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+        expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets(
     'shows real scoped metrics and uses Arabic RTL on a small screen',
