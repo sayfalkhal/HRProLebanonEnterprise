@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'training_registrations_page.dart';
 import 'training_session_instructors.dart';
 
 String _sessionText(BuildContext context, String ar, String en, String fr) =>
@@ -103,6 +104,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   bool _branchesLoaded = false;
   TrainingSessionsResult? _result;
   bool _loading = true;
+  bool _scopeDirty = false;
   Object? _error;
   int _loadGeneration = 0;
   final Map<String, String> _pendingOperations = {};
@@ -128,6 +130,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         _result = null;
         _error = const HostError(ApiFailure.unauthorized);
         _loading = false;
+        _scopeDirty = false;
       });
       return;
     }
@@ -147,6 +150,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
           'Entrez un UUID de succursale valide.',
         );
         _loading = false;
+        _scopeDirty = false;
       });
       return;
     }
@@ -154,6 +158,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       _result = null;
       _error = null;
       _loading = true;
+      _scopeDirty = false;
     });
     try {
       final result = await ref.read(hostProvider).trainingSessions(
@@ -173,6 +178,19 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  void _invalidateLoadedScope(String _) {
+    if (!mounted) return;
+    setState(() {
+      // Invalidate any in-flight response too, so an older request cannot
+      // restore rows and capability flags after the scope field has changed.
+      _loadGeneration++;
+      _result = null;
+      _error = null;
+      _loading = false;
+      _scopeDirty = true;
+    });
   }
 
   Future<void> _loadBranches() async {
@@ -402,6 +420,25 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
         session.branchId == branchId;
   }
 
+  bool canOpenRegistrationsForSession(TrainingSessionRecord session) {
+    final capabilities = _result?.capabilities;
+    if (capabilities == null) return false;
+    final hasTrainingScope = capabilities.canRead ||
+        capabilities.canManage ||
+        capabilities.canManageCompany ||
+        capabilities.canEnroll ||
+        capabilities.canRecordAttendance ||
+        capabilities.canReview;
+    if (!hasTrainingScope) return false;
+    if (_isCompanyScope) return session.branchId == null;
+    final branchId = _selectedBranchId;
+    if (branchId != null) return session.branchId == branchId;
+    // The unfiltered session list is RLS-filtered; its capability envelope is
+    // aggregate-only. The roster endpoint rechecks the session and employee
+    // scope before returning any participant identifiers.
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
@@ -487,6 +524,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                                 ? _sessionText(context, 'اتركه فارغاً للعرض فقط؛ أدخل company لاختيار نطاق الشركة.', 'Leave blank for view-only; enter company to select company-wide scope.', 'Laissez vide pour lecture seule ; saisissez company pour le périmètre entreprise.')
                                 : _sessionText(context, 'اتركه فارغاً للعرض فقط أو أدخل معرّف فرع صالحاً.', 'Leave blank for view-only or enter a valid branch UUID.', 'Laissez vide pour lecture seule ou saisissez un UUID de succursale valide.'),
                           ),
+                          onChanged: _invalidateLoadedScope,
                           onSubmitted: (_) => _load(),
                         ),
                 ),
@@ -508,6 +546,22 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
 
   Widget _body(BuildContext context, bool canList) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_scopeDirty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _sessionText(
+              context,
+              'تغيّر نطاق الفرع. طبّق التصفية لتحميل الجلسات مجدداً.',
+              'The branch scope changed. Apply the filter to load sessions again.',
+              'Le périmètre de succursale a changé. Appliquez le filtre pour recharger les sessions.',
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     if (_error != null) {
       return Center(
         child: Padding(
@@ -550,60 +604,81 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
         for (final session in sessions)
-          Card(
-            child: ListTile(
-              key: ValueKey('training-session-${session.id}'),
-              leading: const Icon(Icons.event_note_outlined),
-              title: Text('${session.startsAt} – ${session.endsAt}', textDirection: TextDirection.ltr),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_sessionModeLabel(context, session.deliveryMode)} · ${_sessionStatusLabel(context, session.status)} · ${_sessionText(context, 'الدورة', 'Course', 'Cours')} ${session.courseId} · ${_sessionText(context, 'الإصدار', 'Version', 'Version')} ${session.version}',
-                    textDirection: TextDirection.ltr,
+          Builder(builder: (context) {
+            final actions = <Widget>[];
+            if (canOpenRegistrationsForSession(session)) {
+              actions.add(IconButton(
+                key: ValueKey('training-session-registrations-${session.id}'),
+                tooltip: _sessionText(
+                  context,
+                  'التسجيلات والحضور والنتائج',
+                  'Registrations and outcomes',
+                  'Inscriptions et résultats',
+                ),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => TrainingRegistrationsPage(
+                      company: widget.company,
+                      sessionId: session.id,
+                    ),
                   ),
-                  Text(
-                    session.branchId == null
-                        ? _sessionText(context, 'النطاق: الشركة', 'Scope: company-wide', 'Périmètre : entreprise entière')
-                        : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
-                    textDirection: TextDirection.ltr,
-                  ),
-                  if (session.location != null)
-                    Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
-                  Text(
-                    session.capacity == null
-                        ? _sessionText(context, 'السعة: غير محددة', 'Capacity: not specified', 'Capacité : non précisée')
-                        : '${_sessionText(context, 'السعة', 'Capacity', 'Capacité')}: ${session.capacity}',
-                    textDirection: TextDirection.ltr,
-                  ),
-                ],
+                ),
+                icon: const Icon(Icons.groups_outlined),
+              ));
+            }
+            if (canManageForSession(session)) {
+              actions.add(IconButton(
+                key: ValueKey('training-session-instructors-${session.id}'),
+                tooltip: _sessionText(
+                  context,
+                  'إدارة مدربي الجلسة',
+                  'Manage session instructors',
+                  'Gérer les formateurs de la session',
+                ),
+                onPressed: () => _manageSessionInstructors(session),
+                icon: const Icon(Icons.group_add_outlined),
+              ));
+              actions.add(IconButton(
+                key: ValueKey('training-session-edit-${session.id}'),
+                tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
+                onPressed: () => _editSession(session),
+                icon: const Icon(Icons.edit_outlined),
+              ));
+            }
+            return Card(
+              child: ListTile(
+                key: ValueKey('training-session-${session.id}'),
+                leading: const Icon(Icons.event_note_outlined),
+                title: Text('${session.startsAt} – ${session.endsAt}', textDirection: TextDirection.ltr),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_sessionModeLabel(context, session.deliveryMode)} · ${_sessionStatusLabel(context, session.status)} · ${_sessionText(context, 'الدورة', 'Course', 'Cours')} ${session.courseId} · ${_sessionText(context, 'الإصدار', 'Version', 'Version')} ${session.version}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                    Text(
+                      session.branchId == null
+                          ? _sessionText(context, 'النطاق: الشركة', 'Scope: company-wide', 'Périmètre : entreprise entière')
+                          : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                    if (session.location != null)
+                      Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
+                    Text(
+                      session.capacity == null
+                          ? _sessionText(context, 'السعة: غير محددة', 'Capacity: not specified', 'Capacité : non précisée')
+                          : '${_sessionText(context, 'السعة', 'Capacity', 'Capacité')}: ${session.capacity}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ],
+                ),
+                trailing: actions.isEmpty
+                    ? null
+                    : Row(mainAxisSize: MainAxisSize.min, children: actions),
               ),
-              trailing: canManageForSession(session)
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          key: ValueKey('training-session-instructors-${session.id}'),
-                          tooltip: _sessionText(
-                            context,
-                            'إدارة مدربي الجلسة',
-                            'Manage session instructors',
-                            'Gérer les formateurs de la session',
-                          ),
-                          onPressed: () => _manageSessionInstructors(session),
-                          icon: const Icon(Icons.group_add_outlined),
-                        ),
-                        IconButton(
-                          key: ValueKey('training-session-edit-${session.id}'),
-                          tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
-                          onPressed: () => _editSession(session),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                      ],
-                    )
-                  : null,
-            ),
-          ),
+            );
+          }),
       ],
     );
   }
