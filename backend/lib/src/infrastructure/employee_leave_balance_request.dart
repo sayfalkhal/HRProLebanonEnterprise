@@ -102,14 +102,18 @@ final class EmployeeLeaveBalanceRequest {
           return true;
         }
         if (childKind == 'adjustments') {
-          if (!_keys(body, {
+          const required = {
             'leave_type',
             'amount',
             'unit',
             'effective_on',
             'source',
             'reason',
-          })) {
+          };
+          const optional = {'allocations'};
+          if (!body.keys.toSet().containsAll(required) ||
+              body.keys.any((key) =>
+                  !required.contains(key) && !optional.contains(key))) {
             throw const FormatException('Invalid adjustment');
           }
           final amount = validateLeaveBalanceDecimal(body['amount'], signed: true);
@@ -129,6 +133,9 @@ final class EmployeeLeaveBalanceRequest {
             effectiveOn: _date(body['effective_on']),
             source: source,
             reason: reason,
+            allocations: body.containsKey('allocations')
+                ? _allocations(body['allocations'])
+                : null,
           ));
           return true;
         }
@@ -282,6 +289,38 @@ final class EmployeeLeaveBalanceRequest {
       throw const FormatException('Invalid reason');
     }
     return value.trim();
+  }
+
+  static List<Map<String, String>> _allocations(Object? value) {
+    if (value is! List || value.isEmpty || value.length > 128) {
+      throw const FormatException('Invalid lot allocations');
+    }
+    final uuid = RegExp(
+      r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+      caseSensitive: false,
+    );
+    final seen = <String>{};
+    return [
+      for (final raw in value)
+        if (raw is Map<String, dynamic> &&
+            _keys(raw, {'lot_id', 'amount'}) &&
+            raw['lot_id'] is String &&
+            uuid.hasMatch(raw['lot_id'] as String) &&
+            raw['amount'] is String)
+          _parseAllocation(raw, seen)
+        else
+          throw const FormatException('Invalid lot allocation'),
+    ];
+  }
+
+  static Map<String, String> _parseAllocation(
+    Map<String, dynamic> raw,
+    Set<String> seen,
+  ) {
+    final id = (raw['lot_id'] as String).toLowerCase();
+    final amount = validateLeaveBalanceDecimal(raw['amount']);
+    if (!seen.add(id)) throw const FormatException('Duplicate lot allocation');
+    return {'lot_id': id, 'amount': amount};
   }
 
   static bool _isZero(String value) =>
