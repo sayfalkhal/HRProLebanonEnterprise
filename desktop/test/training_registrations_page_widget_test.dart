@@ -209,4 +209,37 @@ void main() {
     expect(find.text('Waitlisted'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('attendance/review capability opens the result page from a roster row', (tester) async {
+    var sawResultsGet = false;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [_registration(status: 'registered')],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path ==
+          '/v1/companies/$_companyId/training/sessions/$_sessionId/results') {
+        sawResultsGet = true;
+        return _json({
+          'results': [],
+          'capabilities': {
+            'can_record_attendance': true,
+            'can_review': false,
+          },
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-registration-result-$_registrationId')));
+    await tester.pumpAndSettle();
+
+    expect(sawResultsGet, isTrue);
+    expect(find.text('Training result'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-result-create')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

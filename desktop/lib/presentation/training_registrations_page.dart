@@ -5,6 +5,7 @@ import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/training_registration_client.dart';
+import 'training_results_page.dart';
 
 String _registrationText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -183,6 +184,8 @@ class _TrainingRegistrationsPageState
   Widget build(BuildContext context) {
     final result = _result;
     final canEnroll = result?.capabilities.canEnroll == true;
+    final canOpenResults = result?.capabilities.canRecordAttendance == true ||
+        result?.capabilities.canReview == true;
     return Scaffold(
       appBar: AppBar(
         title: Text(_registrationText(
@@ -213,7 +216,7 @@ class _TrainingRegistrationsPageState
               )),
             )
           : null,
-      body: _body(context, result, canEnroll),
+      body: _body(context, result, canEnroll, canOpenResults),
     );
   }
 
@@ -221,6 +224,7 @@ class _TrainingRegistrationsPageState
     BuildContext context,
     TrainingRegistrationResult? result,
     bool canEnroll,
+    bool canOpenResults,
   ) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
@@ -274,20 +278,40 @@ class _TrainingRegistrationsPageState
               '${_registrationText(context, 'حُدّث', 'Updated', 'Mis à jour')}: ${registration.updatedAt}',
             ].join('\n')),
             isThreeLine: true,
-            trailing: canEnroll && transitions.isNotEmpty
-                ? PopupMenuButton<TrainingRegistrationStatus>(
-                    key: ValueKey('training-registration-status-${registration.id}'),
-                    tooltip: _registrationText(context, 'تغيير الحالة', 'Change status', 'Modifier le statut'),
-                    enabled: !_saving,
-                    onSelected: (status) => _changeStatus(registration, status),
-                    itemBuilder: (context) => [
-                      for (final status in transitions)
-                        PopupMenuItem(
-                          value: status,
-                          child: Text(_registrationStatusLabel(context, status.name)),
+            trailing: canOpenResults || (canEnroll && transitions.isNotEmpty)
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canOpenResults)
+                        IconButton(
+                          key: ValueKey('training-registration-result-${registration.id}'),
+                          tooltip: _registrationText(context, 'الحضور والنتيجة والمراجعة', 'Attendance, outcome, and review', 'Présence, résultat et revue'),
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => TrainingResultsPage(
+                                company: widget.company,
+                                registration: registration,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.assignment_outlined),
+                        ),
+                      if (canEnroll && transitions.isNotEmpty)
+                        PopupMenuButton<TrainingRegistrationStatus>(
+                          key: ValueKey('training-registration-status-${registration.id}'),
+                          tooltip: _registrationText(context, 'تغيير الحالة', 'Change status', 'Modifier le statut'),
+                          enabled: !_saving,
+                          onSelected: (status) => _changeStatus(registration, status),
+                          itemBuilder: (context) => [
+                            for (final status in transitions)
+                              PopupMenuItem(
+                                value: status,
+                                child: Text(_registrationStatusLabel(context, status.name)),
+                              ),
+                          ],
+                          icon: const Icon(Icons.more_vert),
                         ),
                     ],
-                    icon: const Icon(Icons.more_vert),
                   )
                 : null,
           ),
