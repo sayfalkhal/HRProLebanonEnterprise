@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -239,6 +240,72 @@ void main() {
     });
     expect(find.text('Adjustment recorded'), findsOneWidget);
     expect(find.text('6.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale candidate response is discarded after effective date changes', (
+    tester,
+  ) async {
+    final candidateStarted = Completer<void>();
+    final heldCandidates = Completer<http.Response>();
+    var candidateReads = 0;
+    var adjustmentPosts = 0;
+    late String originalDate;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _candidatePath) {
+        candidateReads++;
+        expect(request.url.queryParameters['effective_on'], originalDate);
+        candidateStarted.complete();
+        return heldCandidates.future;
+      }
+      if (request.method == 'POST' && request.url.path == _adjustmentPath) {
+        adjustmentPosts++;
+      }
+      fail('A stale candidate response must not reach the adjustment endpoint');
+    });
+
+    await _mountAdjustment(tester, client);
+    originalDate = await _fillAdjustmentForm(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('employee-leave-adjustment-submit')),
+    );
+    await tester.pump();
+    await candidateStarted.future;
+    await tester.pumpAndSettle();
+
+    final initialDate = DateTime.parse(originalDate);
+    final changedDay = initialDate.day < 28
+        ? initialDate.day + 1
+        : initialDate.day - 1;
+    final changedDate = DateTime(
+      initialDate.year,
+      initialDate.month,
+      changedDay,
+    );
+    final expectedDate =
+        '${changedDate.year.toString().padLeft(4, '0')}-'
+        '${changedDate.month.toString().padLeft(2, '0')}-'
+        '${changedDate.day.toString().padLeft(2, '0')}';
+    await tester.tap(
+      find.byKey(const ValueKey('employee-leave-adjustment-effective-on')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('$changedDay').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(expectedDate), findsOneWidget);
+    heldCandidates.complete(_json(_candidateResponse(), 200));
+    await tester.pumpAndSettle();
+
+    expect(candidateReads, 1);
+    expect(adjustmentPosts, 0);
+    expect(
+      find.byKey(ValueKey('employee-leave-adjustment-allocation-$_lotId')),
+      findsNothing,
+    );
+    expect(find.textContaining(expectedDate), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

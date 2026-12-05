@@ -53,6 +53,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
   String? _notice;
   Map<String, dynamic>? _result;
   _PendingAdjustment? _pending;
+  int _candidateGeneration = 0;
 
   String get _locale => Localizations.localeOf(context).languageCode;
   List<Map<String, dynamic>>? get _displayCandidates =>
@@ -96,6 +97,19 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
     _notice = null;
   }
 
+  bool _candidateRequestStillCurrent({
+    required int generation,
+    required String token,
+    required String leaveType,
+    required String effectiveOn,
+  }) =>
+      mounted &&
+      generation == _candidateGeneration &&
+      ref.read(sessionProvider) == token &&
+      _leaveType == leaveType &&
+      _effectiveOn != null &&
+      _date(_effectiveOn!) == effectiveOn;
+
   Future<void> _chooseEffectiveDate() async {
     final selected = await showDatePicker(
       context: context,
@@ -106,11 +120,13 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
     if (selected == null || !mounted) return;
     final date = DateTime(selected.year, selected.month, selected.day);
     if (_effectiveOn != null && _date(_effectiveOn!) == _date(date)) return;
+    _candidateGeneration++;
     setState(() {
       _effectiveOn = date;
       _candidates = null;
       _candidateLedgerVersion = null;
       _expiryNone = false;
+      _loadingCandidates = false;
       _clearAllocationAmounts();
       _invalidateRequest();
     });
@@ -292,6 +308,7 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
       int ledgerVersion;
       List<Map<String, String>>? allocations;
       if (isNegative && _candidates == null && !_expiryNone) {
+        final candidateGeneration = ++_candidateGeneration;
         setState(() => _loadingCandidates = true);
         try {
           final body = await ref
@@ -327,7 +344,14 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
           if (candidates.any((candidate) => candidate['unit'] != _unit)) {
             throw const _AdjustmentUnitMismatch();
           }
-          if (!mounted || ref.read(sessionProvider) != token) return;
+          if (!_candidateRequestStillCurrent(
+            generation: candidateGeneration,
+            token: token,
+            leaveType: leaveType,
+            effectiveOn: effectiveOn,
+          )) {
+            return;
+          }
           setState(() {
             _candidates = candidates;
             _candidateLedgerVersion = version;
@@ -352,12 +376,28 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
                   );
           });
           return;
-        } on HostError catch (error) {
-          if (error.reason == ApiFailure.conflict &&
+        } catch (error) {
+          if (!_candidateRequestStillCurrent(
+            generation: candidateGeneration,
+            token: token,
+            leaveType: leaveType,
+            effectiveOn: effectiveOn,
+          )) {
+            return;
+          }
+          if (error is HostError &&
+              error.reason == ApiFailure.conflict &&
               error.code == 'employee_conflict') {
             ledgerVersion = await _balanceVersion(token, leaveType, effectiveOn);
             allocations = null;
-            if (!mounted || ref.read(sessionProvider) != token) return;
+            if (!_candidateRequestStillCurrent(
+              generation: candidateGeneration,
+              token: token,
+              leaveType: leaveType,
+              effectiveOn: effectiveOn,
+            )) {
+              return;
+            }
             setState(() {
               _expiryNone = true;
               _candidates = null;
@@ -373,7 +413,9 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             rethrow;
           }
         } finally {
-          if (mounted) setState(() => _loadingCandidates = false);
+          if (mounted && candidateGeneration == _candidateGeneration) {
+            setState(() => _loadingCandidates = false);
+          }
         }
       } else if (isNegative && _expiryNone) {
         ledgerVersion = await _balanceVersion(token, leaveType, effectiveOn);
@@ -664,7 +706,9 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const ValueKey('employee-leave-adjustment-effective-on'),
-              onPressed: _saving ? null : _chooseEffectiveDate,
+              onPressed: _saving && !_loadingCandidates
+                  ? null
+                  : _chooseEffectiveDate,
               icon: const Icon(Icons.calendar_month_outlined),
               label: Text(_effectiveOn == null
                   ? _adjustmentText(_locale, 'اختر تاريخ السريان *', 'Choose effective date *', 'Choisir la date d’effet *')
