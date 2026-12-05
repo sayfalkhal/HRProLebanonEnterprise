@@ -110,6 +110,8 @@ public static class HRProHostAuthenticationNative
     private const int ERROR_INSUFFICIENT_BUFFER = 122;
     private const int TokenUser = 1;
     private const int TokenElevation = 20;
+    private const int LOGON32_LOGON_INTERACTIVE = 2;
+    private const int LOGON32_PROVIDER_DEFAULT = 0;
 
     [DllImport("credui.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern uint CredUIPromptForWindowsCredentialsW(
@@ -150,6 +152,9 @@ public static class HRProHostAuthenticationNative
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr LocalFree(IntPtr hMem);
 
+    [DllImport("kernel32.dll", EntryPoint = "RtlSecureZeroMemory", SetLastError = false)]
+    private static extern IntPtr RtlSecureZeroMemory(IntPtr destination, UIntPtr length);
+
     public static bool IsCurrentProcessElevatedAdministrator(IntPtr currentToken)
     {
         uint elevated = 0, returned = 0;
@@ -167,6 +172,8 @@ public static class HRProHostAuthenticationNative
 
         IntPtr packed = IntPtr.Zero, user = IntPtr.Zero, domain = IntPtr.Zero, password = IntPtr.Zero;
         uint packedBytes = 0, userChars = 0, domainChars = 0, passwordChars = 0;
+        uint userCapacity = 0, domainCapacity = 0, passwordCapacity = 0;
+        int userBytes = 0, domainBytes = 0, passwordBytes = 0;
         SafeAccessTokenHandle token = null;
         try
         {
@@ -190,20 +197,24 @@ public static class HRProHostAuthenticationNative
                 passwordChars < 2 || passwordChars > 4096)
                 return false;
 
-            int userBytes = checked((int)userChars * 2);
-            int domainBytes = checked((int)Math.Max(domainChars, 1) * 2);
-            int passwordBytes = checked((int)passwordChars * 2);
+            userCapacity = userChars;
+            domainCapacity = Math.Max(domainChars, 1);
+            passwordCapacity = passwordChars;
+            userBytes = checked((int)userCapacity * 2);
+            domainBytes = checked((int)domainCapacity * 2);
+            passwordBytes = checked((int)passwordCapacity * 2);
             user = Marshal.AllocHGlobal(userBytes);
             domain = Marshal.AllocHGlobal(domainBytes);
             password = Marshal.AllocHGlobal(passwordBytes);
             if (!CredUnPackAuthenticationBufferW(
-                0, packed, packedBytes, user, ref userChars,
-                domain, ref domainChars, password, ref passwordChars))
+                0, packed, packedBytes, user, ref userCapacity,
+                domain, ref domainCapacity, password, ref passwordCapacity))
                 return false;
             if (Marshal.ReadInt16(password) == 0)
                 return false;
 
-            if (!LogonUserW(user, domain, password, 2, 0, out token) ||
+            if (!LogonUserW(user, domain, password, LOGON32_LOGON_INTERACTIVE,
+                LOGON32_PROVIDER_DEFAULT, out token) ||
                 token == null || token.IsInvalid)
                 return false;
 
@@ -223,10 +234,10 @@ public static class HRProHostAuthenticationNative
         finally
         {
             if (token != null) token.Dispose();
-            ZeroNativeBuffer(user, userChars > 0 ? checked((int)userChars * 2) : 0);
-            ZeroNativeBuffer(domain, domainChars > 0 ? checked((int)domainChars * 2) : 0);
-            ZeroNativeBuffer(password, passwordChars > 0 ? checked((int)passwordChars * 2) : 0);
-            ZeroNativeBuffer(packed, packedBytes > 0 && packedBytes <= 1048576 ? (int)packedBytes : 0);
+            ZeroNativeBuffer(user, userBytes);
+            ZeroNativeBuffer(domain, domainBytes);
+            ZeroNativeBuffer(password, passwordBytes);
+            ZeroNativeBuffer(packed, packedBytes);
             if (user != IntPtr.Zero) Marshal.FreeHGlobal(user);
             if (domain != IntPtr.Zero) Marshal.FreeHGlobal(domain);
             if (password != IntPtr.Zero) Marshal.FreeHGlobal(password);
@@ -258,7 +269,7 @@ public static class HRProHostAuthenticationNative
 
     private static string GetTokenSid(IntPtr token)
     {
-        uint needed = 0, returned = 0, ignored = 0;
+        uint needed = 0, returned = 0;
         GetTokenInformation(token, TokenUser, IntPtr.Zero, 0, out needed);
         if (needed == 0 || needed > 65536) return null;
         IntPtr buffer = Marshal.AllocHGlobal((int)needed), stringSid = IntPtr.Zero;
@@ -280,7 +291,13 @@ public static class HRProHostAuthenticationNative
     private static void ZeroNativeBuffer(IntPtr buffer, int bytes)
     {
         if (buffer == IntPtr.Zero || bytes <= 0) return;
-        for (int i = 0; i < bytes; i++) Marshal.WriteByte(buffer, i, 0);
+        RtlSecureZeroMemory(buffer, new UIntPtr((uint)bytes));
+    }
+
+    private static void ZeroNativeBuffer(IntPtr buffer, uint bytes)
+    {
+        if (buffer == IntPtr.Zero || bytes == 0) return;
+        RtlSecureZeroMemory(buffer, new UIntPtr(bytes));
     }
 }
 '@ -ErrorAction Stop
