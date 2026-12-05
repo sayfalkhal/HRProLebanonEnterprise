@@ -428,13 +428,13 @@ final class TrainingResults {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT r.employee_id::text,r.session_id::text,s.branch_id::text,r.status
+        SELECT r.employee_id::text,r.session_id::text,s.branch_id::text
         FROM hr.training_registration r
         JOIN hr.training_session s
           ON s.company_id=r.company_id AND s.id=r.session_id
         WHERE r.company_id=CAST(@company AS uuid)
           AND r.id=CAST(@registration AS uuid)
-        FOR SHARE OF r,s
+        FOR SHARE OF s
       '''),
       parameters: {'company': company, 'registration': registration},
     );
@@ -443,7 +443,6 @@ final class TrainingResults {
       rows.single[0] as String,
       rows.single[1] as String,
       rows.single[2] as String?,
-      rows.single[3] as String,
     );
   }
 
@@ -454,7 +453,7 @@ final class TrainingResults {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT r.employee_id::text,r.session_id::text,s.branch_id::text
+        SELECT r.employee_id::text,s.branch_id::text
         FROM hr.training_result r
         JOIN hr.training_session s
           ON s.company_id=r.company_id AND s.id=r.session_id
@@ -466,8 +465,7 @@ final class TrainingResults {
     if (rows.isEmpty) throw const OperationDenied();
     return _ResultScope(
       rows.single[0] as String,
-      rows.single[1] as String,
-      rows.single[2] as String?,
+      rows.single[1] as String?,
     );
   }
 
@@ -659,16 +657,14 @@ final class _SessionScope {
 }
 
 final class _RegistrationScope {
-  const _RegistrationScope(this.employee, this.session, this.branch, this.status);
+  const _RegistrationScope(this.employee, this.session, this.branch);
   final String employee;
   final String session;
   final String? branch;
-  final String status;
 }
 
 final class _ResultScope {
-  const _ResultScope(this.employee, this.session, this.branch);
+  const _ResultScope(this.employee, this.branch);
   final String employee;
-  final String session;
   final String? branch;
 }
