@@ -29,6 +29,7 @@ final class TrainingRegistrations {
       Sql.named('''
         SELECT branch_id::text FROM hr.training_session
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@session AS uuid)
+        FOR SHARE
       '''),
       parameters: {'company': company, 'session': session},
     );
