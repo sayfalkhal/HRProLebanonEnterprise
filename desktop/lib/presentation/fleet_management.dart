@@ -63,6 +63,19 @@ String _fleetExpenseType(BuildContext context, String value) => switch (value) {
   _ => value,
 };
 
+String _fleetAssignmentStatus(BuildContext context, String value) => switch (value) {
+  'active' => _fleetText(context, 'قيد الاستخدام', 'Active', 'En cours'),
+  'returned' => _fleetText(context, 'مُعادة', 'Returned', 'Retourné'),
+  _ => value,
+};
+
+String _fleetReturnCondition(BuildContext context, String value) => switch (value) {
+  'good' => _fleetText(context, 'جيدة', 'Good', 'Bon'),
+  'damaged' => _fleetText(context, 'متضررة', 'Damaged', 'Endommagé'),
+  'needs_service' => _fleetText(context, 'تحتاج صيانة', 'Needs service', 'À entretenir'),
+  _ => value,
+};
+
 String _fleetHistoryResource(BuildContext context, String value) => switch (value) {
   'vehicle' => _fleetText(context, 'مركبة', 'Vehicle', 'Véhicule'),
   'assignment' => _fleetText(context, 'تعيين مركبة', 'Vehicle assignment', 'Affectation du véhicule'),
@@ -1290,19 +1303,25 @@ class _FleetVehicleDetailsDialogState
                   final title = employeeLabel == null || employeeLabel.isEmpty
                       ? _fleetText(context, 'تعيين موظف', 'Employee assignment', 'Affectation employé')
                       : employeeLabel;
-                  final dates = [
+                  final facts = [
+                    '${_fleetText(context, 'الحالة', 'Status', 'Statut')}: ${_fleetAssignmentStatus(context, assignment['status'] as String)}',
                     '${_fleetText(context, 'تاريخ التسليم', 'Assigned', 'Affecté le')}: ${assignment['assigned_on']}',
                     if (assignment['expected_return_on'] != null)
                       '${_fleetText(context, 'الإرجاع المتوقع', 'Expected return', 'Retour prévu')}: ${assignment['expected_return_on']}',
                     if (assignment['returned_on'] != null)
                       '${_fleetText(context, 'تم الإرجاع', 'Returned', 'Retourné le')}: ${assignment['returned_on']}',
+                    '${_fleetText(context, 'عداد التسليم', 'Start odometer', 'Compteur au départ')}: ${assignment['odometer_start_km']} km',
+                    if (assignment['odometer_end_km'] != null)
+                      '${_fleetText(context, 'عداد الإرجاع', 'Return odometer', 'Compteur au retour')}: ${assignment['odometer_end_km']} km',
+                    if (assignment['condition_on_return'] is String)
+                      '${_fleetText(context, 'الحالة عند الإرجاع', 'Condition on return', 'État au retour')}: ${_fleetReturnCondition(context, assignment['condition_on_return'] as String)}',
                   ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     child: ListTile(
                       leading: Icon(open ? Icons.assignment_ind_outlined : Icons.assignment_turned_in_outlined),
                       title: Text(title),
-                      subtitle: Text(dates, textDirection: TextDirection.ltr),
+                      subtitle: Text(facts, textDirection: TextDirection.ltr),
                       trailing: open && _canManage
                           ? TextButton(
                               onPressed: () => _return(assignment),
@@ -1336,9 +1355,23 @@ class _FleetVehicleDetailsDialogState
                 itemBuilder: (context, index) {
                   final row = _serviceRecords[index];
                   final amount = row['cost'] == null
-                      ? ''
-                      : ' · ${row['cost']} ${row['currency'] ?? ''}';
+                      ? null
+                      : '${row['cost']} ${row['currency'] ?? ''}';
                   final vendor = row['vendor'] as String?;
+                  final completedOn = row['completed_on'] as String?;
+                  final dueOn = row['due_on'] as String?;
+                  final reference = row['reference'] as String?;
+                  final facts = [
+                    '${row['scheduled_on']} · ${_fleetText(context, 'العداد', 'Odometer', 'Compteur')} ${row['odometer_km']} km',
+                    if (completedOn != null && completedOn.isNotEmpty)
+                      '${_fleetText(context, 'اكتمل في', 'Completed', 'Terminé le')}: $completedOn',
+                    if (dueOn != null && dueOn.isNotEmpty)
+                      '${_fleetText(context, 'موعد الاستحقاق', 'Due', 'Échéance')}: $dueOn',
+                    if (vendor != null && vendor.isNotEmpty) vendor,
+                    if (reference != null && reference.isNotEmpty)
+                      '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
+                    if (amount != null) amount,
+                  ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     child: ListTile(
@@ -1347,7 +1380,7 @@ class _FleetVehicleDetailsDialogState
                         '${_fleetServiceType(context, row['service_type'] as String)} · ${_fleetServiceState(context, row['status'] as String)}',
                       ),
                       subtitle: Text(
-                        '${row['scheduled_on']} · ${_fleetText(context, 'العداد', 'Odometer', 'Compteur')} ${row['odometer_km']} km${vendor == null || vendor.isEmpty ? '' : ' · $vendor'}$amount',
+                        facts,
                         textDirection: TextDirection.ltr,
                       ),
                     ),
@@ -1377,6 +1410,16 @@ class _FleetVehicleDetailsDialogState
                 itemBuilder: (context, index) {
                   final row = _expenseRecords[index];
                   final vendor = row['vendor'] as String?;
+                  final reference = row['reference'] as String?;
+                  final odometer = row['odometer_km'];
+                  final facts = [
+                    row['occurred_on'] as String,
+                    if (vendor != null && vendor.isNotEmpty) vendor,
+                    if (reference != null && reference.isNotEmpty)
+                      '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
+                    if (odometer is int)
+                      '${_fleetText(context, 'العداد', 'Odometer', 'Compteur')}: $odometer km',
+                  ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     child: ListTile(
@@ -1385,7 +1428,7 @@ class _FleetVehicleDetailsDialogState
                         '${_fleetExpenseType(context, row['expense_type'] as String)} · ${row['amount']} ${row['currency']}',
                       ),
                       subtitle: Text(
-                        '${row['occurred_on']}${vendor == null || vendor.isEmpty ? '' : ' · $vendor'}',
+                        facts,
                         textDirection: TextDirection.ltr,
                       ),
                     ),
