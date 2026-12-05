@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T11:28:51Z",
+  "updatedAt": "2026-12-05T11:30:27Z",
   "currentPhase": 4,
-  "currentSubphase": "B010 integration and source review. #409@fb09c5b, #412@96c998f, #425@2c677e9, #430@a11d02f synced; W1/W3/W4 report focused source reviews clean. #405@d966aa8/#423@c01fc25 synced by W2; W4/W6 reviewing. #410@4afdf74 still conflicting; W5 normal merge/resolution underway. #415@6e256a6 is clean but still needs current batch sync. Do not merge until independent review requirements are recorded; GitHub formal review attempts are blocked by PR-author account identity.",
+  "currentSubphase": "Current B010@2c7b782 handoffs: W5 normally synced #410 to batch at 7dacd3c (four-file diff; W6 review active) and is syncing #415. W2 synced #413 to #409@fb09c5b at d715806 (four-file diff); W6 found stale async candidate response can repopulate lots for an old effective date, and W2 is adding generation/date guard + NOT RUN regression. #423 remains 78 changed files because its child branch includes batch ancestry; W1/W2 are resolving presentation safely before review. #409/#412/#425/#430 focused reviews clean; formal review gate remains.",
   "currentBatch": "B010 · current batch/B010@2c7b782; active stacks #409/#412 (F28), #405/#423 (F43 reader), #410/#418/#421 (F43 amendment/link), #415 (F42), #425 (F41), #430 (F47).",
-  "summary": "66/66 requirements remain in scope; verified lower bound 19.6%, 11/66 officially code-ready, 0 accepted. B010 is at 2c7b782. #409/#412/#425/#430 have been synced; W1/W3/W4 source reviews found no blocker on focused deltas, but formal GitHub review is not yet recorded. W2 synced #405/#423; independent source reviews in progress. W5 is resolving #410 against current batch; #418/#421 depend on it, and #415 still needs sync. W3 flagged a source-coverage gap: F42 race coverage asserts category deactivation, but not policy/currency deactivation; follow-up is assigned. Test gate remains locked; no tests/checks/build/analyze/format/setup. No change to main.",
+  "summary": "66/66 scope preserved; official measurements unchanged at 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@2c7b782. #410@7dacd3c now cleanly syncs to batch with four intended files; W6 review active. #413@d715806 syncs to #409 with four UI files; W6 found a stale async effective-date candidate response race, now assigned for a UI guard and source regression. #423 still shows 78 changed files from batch ancestry despite six-file intent; W1/W2 are inspecting branch structure before review. W5 syncs #415; F42 policy/currency source-race cases remain assigned to W3. Review approvals remain blocked by PR-author account identity. Test gate locked; no tests/checks/build/analyze/format/setup; main unchanged.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate only after eligible independent review; coordinate open syncs and continue parallel B010 slices.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "B010@2c7b782",
-      "lastDelivery": "Verified 2c7 batch; new assignment/review gate recorded."
+      "task": "Continue reviewed integration only after required independent reviews; coordinate focused repairs and stack ancestry.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#410/#413 integration gate; B010@2c7b782",
+      "lastDelivery": "B010 unchanged; #410 now four-file sync; review gate remains blocked by PR-author identity."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Find next independent approved F28 backend slice; review #425/#430 source scope.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "#425/#430 source review; next F28 slice audit",
-      "lastDelivery": "W1 found no blocker in #425/#430 source diffs; no formal approval due author restriction."
+      "task": "Identify safe branch ancestry fix for #423 so its PR diff contains intended UI files only; no rewrite/force.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#423 ancestry audit",
+      "lastDelivery": "F28 scan found no unowned backend slice; read-only #423 ancestry investigation assigned."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normally sync PR #413 F28 adjustment/allocation UI with #409@fb09c5b; preserve explicit lot semantics.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "#413 F28 UI; sync to #409@fb09c5b",
-      "lastDelivery": "New primary F28 UI assignment; review #342/#345 scope before edits."
+      "task": "Add generation/date guard and NOT RUN regression to #413; then investigate #423 78-file diff with W1.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#413 stale response fix; #423 ancestry",
+      "lastDelivery": "Synced #413@d715806 to #409; W6 found stale async effective-date response race."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Continue #412/#425 source review; extend F42 policy/currency deactivation race source cases.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "#412/#425 and F42 source matrix",
-      "lastDelivery": "#412 source diff clean; identified bounded F42 race-coverage gap; NOT RUN."
+      "task": "Add policy/currency race source assertions; continue source review, never execute them.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "F42 deactivation race sources; #412/#425",
+      "lastDelivery": "Identified bounded F42 race coverage gap; source-only follow-up active."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review F28 source sync and F43 estimate reader API/UI; backup #425 provenance.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "#412/#405/#423 review",
-      "lastDelivery": "W4 #412 review clean; GitHub PR approval unavailable for author account."
+      "task": "Independent F43 reader review and verify #423 comparison contents; backup #425 provenance.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#405/#423, #425 source review",
+      "lastDelivery": "Reviewed #405/#423 source scopes clean; flagged #423 78-file ancestry concern."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Resolve #410 normally against B010@2c7b782; then sync #415 to current batch.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "#410 then #415",
-      "lastDelivery": "W5 is primary on #410 conflict resolution; #415 sync queued as follow-up."
+      "task": "Normally sync #415 with B010@2c7b782, then obtain W6 review; #410 sync delivered.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#415 batch sync; #410 review follow-up",
+      "lastDelivery": "Pushed #410@7dacd3c after normal batch merge; four-file diff, W6 review requested."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #413 refreshed UI head after W2 sync; then #415 after W5 current-batch sync.",
-      "updatedAt": "2026-12-05T11:28:51Z",
-      "lastConfirmedAt": "2026-12-05T11:28:51Z",
-      "branch": "review #413/#415",
-      "lastDelivery": "Completed #405/#423 read-only review; comments #7437204122/#7437204347 record source evidence."
+      "task": "Review refreshed #410; then review #413 after W2 fix and #415 after current-batch sync.",
+      "updatedAt": "2026-12-05T11:30:27Z",
+      "lastConfirmedAt": "2026-12-05T11:30:27Z",
+      "branch": "#410@7dacd3c, then #413 repair and #415",
+      "lastDelivery": "#410 current head ready for security review; #413 stale-response finding delivered to W2."
     }
   ],
   "items": [
@@ -4142,29 +4142,29 @@
     {
       "id": "B010-F43-AMENDMENT-UI",
       "status": "in_progress",
-      "name": "#410@4afdf74 remains CONFLICTING against batch/B010; W5 is resolving by normal merge. #418/#421 depend on #410. W6 review follows the refreshed head.",
+      "name": "#410@7dacd3c normally synced to batch/B010@2c7b782; four changed files. W6 current-head review active. #418/#421 depend on it.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/410",
-      "branch": "#410@4afdf74; normal merge in progress",
-      "updatedAt": "2026-12-05T11:26:38Z"
+      "branch": "#410@7dacd3c; batch/B010",
+      "updatedAt": "2026-12-05T11:30:27Z"
     },
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#405@d966aa8 API and #423@c01fc25 UI are synced; W4/W6 review comments found no source blocker. NOT RUN.",
+      "name": "#405@d966aa8 API and #423@c01fc25 UI reviewed for source privacy/scope. #423 currently shows 78 files because batch ancestry is on the child; W1/W2 inspect a safe ancestry remedy before integration.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
       "branch": "#405@d966aa8; #423@c01fc25",
-      "updatedAt": "2026-12-05T11:28:51Z"
+      "updatedAt": "2026-12-05T11:30:27Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
       "status": "in_progress",
-      "name": "W2 to normally sync existing PR #413 adjustment/allocation UI against #409@fb09c5b; inspect #342/#345 scope and preserve explicit lot selection, NOT RUN.",
+      "name": "#413@d715806 normally synced to #409@fb09c5b; four UI files. W6 found an async stale-date candidate response race; W2 adds generation/date guard and NOT RUN regression before review.",
       "worker": "W2/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/413",
-      "branch": "task/B010-W2-F28-adjustment-allocation-ui → #409@fb09c5b",
-      "updatedAt": "2026-12-05T11:28:51Z"
+      "branch": "#413@d715806 → #409@fb09c5b",
+      "updatedAt": "2026-12-05T11:30:27Z"
     }
   ],
   "blockers": [
@@ -4237,7 +4237,9 @@
     "F28 #412 source PR still needs normal merge of #409@fb09c5b; W3 sync pending, W4/W6 review after sync.",
     "F41 #425 and F47 #430 source PRs need normal sync from their older batch base to 2c7b782 before integration.",
     "Integration review gate: W1/W3/W4/W6 source inspections found focused deltas clean, but GitHub has no submitted reviews/review requests on current PRs; the configured sayfalkhal GitHub account is also the PR author, and GitHub rejected approval as self-review. Do not merge until a permitted independent review/approval channel is available. Continue unrelated work.",
-    "F42 source coverage gap identified by W3: the submit/deactivation race matrix currently exercises category deactivation, while policy/currency deactivation races are only asserted by implementation/matrix and lack their own source regression. Follow-up assigned; no tests run."
+    "F42 source coverage gap identified by W3: the submit/deactivation race matrix currently exercises category deactivation, while policy/currency deactivation races are only asserted by implementation/matrix and lack their own source regression. Follow-up assigned; no tests run.",
+    "F28 #413 UI stale-response race found at synced head d715806: a candidate read started for the old effective date can repopulate lot choices after the date changes. Server revalidation prevents unsafe writes, but UI may present stale lot/version context; W2 adding generation/date guard and source regression before review.",
+    "F43 #423 ancestry issue: GitHub reports 78 changed files (including B010 files) although intended revision-history diff is six reader files; W1/W2 tracing a safe normal-merge/retarget sequence. Do not integrate until PR diff is scoped correctly."
   ],
   "events": [
     {
@@ -5819,6 +5821,12 @@
       "worker": "M/W2/W6",
       "status": "active",
       "message": "New independent F28 UI work assigned: W2 normally syncs PR #413 adjustment/allocation UI with latest #409@fb09c5b after checking owner decisions #342/#345; W6 reviews refreshed UI head. W6 completed F43 estimate reader review and recorded evidence in #405/#423 comments. Current B010@2c7b782; no tests/checks/build/analyze/format/setup; 66/66 and official progress unchanged; test gate locked."
+    },
+    {
+      "at": "2026-12-05T11:30:27Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W5 pushed #410@7dacd3c after normal merge of batch/B010@2c7b782; GitHub reports four changed files and W6 review is active. W2 synced #413@d715806 to #409@fb09c5b; W6 found an old effective-date async candidate response can repopulate stale lots, and W2 is adding generation/date guard + source regression. #423 still shows 78 files from batch ancestry; W1/W2 investigate safe branch structure. W5 is syncing #415. F42 policy/currency deactivation race cases assigned to W3. No tests/checks/build/analyze/format/setup; testGate locked; no main change."
     }
   ],
   "progressV2": {
