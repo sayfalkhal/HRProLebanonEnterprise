@@ -22,6 +22,7 @@ import '../data/employee_performance.dart';
 import '../data/employee_service_history.dart';
 import '../data/employee_training.dart';
 import '../data/training_catalog.dart';
+import '../data/training_instructors.dart';
 import '../data/training_sessions.dart';
 import '../data/training_registrations.dart';
 import '../data/training_results.dart';
@@ -55,6 +56,7 @@ import 'employee_performance_request.dart';
 import 'employee_service_history_request.dart';
 import 'employee_training_request.dart';
 import 'training_catalog_request.dart';
+import 'training_instructors_request.dart';
 import 'training_sessions_request.dart';
 import 'training_registrations_request.dart';
 import 'training_results_request.dart';
@@ -167,6 +169,10 @@ class Api {
     store,
     TrainingCatalog(store.pool),
   );
+  late final _trainingInstructorsRequest = TrainingInstructorsRequest(
+    store,
+    TrainingInstructors(store.pool),
+  );
   late final _trainingSessionsRequest = TrainingSessionsRequest(
     store,
     TrainingSessions(store.pool),
@@ -244,6 +250,7 @@ class Api {
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
               !await _trainingCatalogRequest.handle(request) &&
+              !await _trainingInstructorsRequest.handle(request) &&
               !await _trainingSessionsRequest.handle(request) &&
               !await _trainingRegistrationsRequest.handle(request) &&
               !await _trainingResultsRequest.handle(request) &&
