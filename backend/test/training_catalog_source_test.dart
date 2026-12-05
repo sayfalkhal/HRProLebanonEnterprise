@@ -855,6 +855,30 @@ void main() {
           isTrue,
         );
 
+        // A branch-only manager has aggregate management capability in an
+        // unfiltered read, but that must not imply company-wide management.
+        await owner.execute(Sql.named('''
+          INSERT INTO hr.role_permission(company_id,role_code,permission)
+          VALUES(CAST(@company AS uuid),@role,'training.manage')
+          ON CONFLICT DO NOTHING
+        '''), parameters: {'company': company, 'role': branchRole});
+        try {
+          final aggregateManagerList = await api.list(
+            actor: branchActor,
+            company: company,
+          );
+          final aggregateCapabilities =
+              aggregateManagerList['capabilities'] as Map<String, bool>;
+          expect(aggregateCapabilities['can_manage'], isTrue);
+          expect(aggregateCapabilities['can_manage_company'], isFalse);
+        } finally {
+          await owner.execute(Sql.named('''
+            DELETE FROM hr.role_permission
+            WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              AND permission='training.manage'
+          '''), parameters: {'company': company, 'role': branchRole});
+        }
+
         final deniedList = await api.list(actor: outsider, company: company);
         expect(deniedList['sessions'], isEmpty);
         expect(
