@@ -33,6 +33,14 @@ void main() {
       late String vehicleA;
       late String vehicleB;
       late String foreignVehicle;
+      late String employeeA;
+      late String employeeB;
+      late String assignmentA;
+      late String assignmentB;
+      late String serviceA;
+      late String serviceB;
+      late String expenseA;
+      late String expenseB;
       late String role;
       late String suffix;
 
@@ -165,6 +173,167 @@ void main() {
             suffix,
             'foreign-company',
           );
+          final employeeAId = (await tx.execute(Sql.named('''
+            INSERT INTO hr.employee(
+              company_id,id,employee_no,hire_date,status,branch_id
+            ) VALUES(
+              CAST(@company AS uuid),gen_random_uuid(),@employee_no,
+              '2040-01-01','active',CAST(@branch AS uuid)
+            ) RETURNING id::text
+          '''), parameters: {
+            'company': companyAId,
+            'branch': branchAId,
+            'employee_no': 'F47A${suffix.toUpperCase()}',
+          })).single.first as String;
+          final employeeBId = (await tx.execute(Sql.named('''
+            INSERT INTO hr.employee(
+              company_id,id,employee_no,hire_date,status,branch_id
+            ) VALUES(
+              CAST(@company AS uuid),gen_random_uuid(),@employee_no,
+              '2040-01-01','active',CAST(@branch AS uuid)
+            ) RETURNING id::text
+          '''), parameters: {
+            'company': companyAId,
+            'branch': branchBId,
+            'employee_no': 'F47B${suffix.toUpperCase()}',
+          })).single.first as String;
+
+          Future<(String, String, String)> seedChildren({
+            required String branch,
+            required String vehicle,
+            required String employee,
+            required String actor,
+            required String label,
+            required String serviceCost,
+            required String expenseAmount,
+          }) async {
+            await tx.execute(
+              Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
+              parameters: {'actor': actor},
+            );
+            final assignmentId = (await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_assignment(
+                id,company_id,branch_id,vehicle_id,employee_id,assigned_on,
+                expected_return_on,odometer_start_km,created_by,last_changed_by
+              ) VALUES(
+                gen_random_uuid(),CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@vehicle AS uuid),CAST(@employee AS uuid),'2040-02-01',
+                '2040-02-10',42,CAST(@actor AS uuid),CAST(@actor AS uuid)
+              ) RETURNING id::text
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'vehicle': vehicle,
+              'employee': employee,
+              'actor': actor,
+            })).single.first as String;
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_event(
+                company_id,branch_id,resource_type,resource_id,action,version,
+                details,user_id
+              ) VALUES(
+                CAST(@company AS uuid),CAST(@branch AS uuid),'assignment',
+                CAST(@resource AS uuid),'assigned',1,
+                jsonb_build_object('assigned_on','2040-02-01',
+                  'expected_return_on','2040-02-10'),CAST(@actor AS uuid)
+              )
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'resource': assignmentId,
+              'actor': actor,
+            });
+
+            final serviceId = (await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_service_record(
+                id,company_id,branch_id,vehicle_id,service_type,status,
+                scheduled_on,completed_on,odometer_km,vendor,reference,cost,
+                currency,note,created_by
+              ) VALUES(
+                gen_random_uuid(),CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@vehicle AS uuid),'inspection','completed','2040-03-01',
+                '2040-03-02',43,@vendor,@reference,CAST(@cost AS numeric),'USD',
+                @note,CAST(@actor AS uuid)
+              ) RETURNING id::text
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'vehicle': vehicle,
+              'vendor': 'private-service-$label-$suffix',
+              'reference': 'private-service-reference-$label-$suffix',
+              'cost': serviceCost,
+              'note': 'private-service-note-$label-$suffix',
+              'actor': actor,
+            })).single.first as String;
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_event(
+                company_id,branch_id,resource_type,resource_id,action,version,
+                details,user_id
+              ) VALUES(
+                CAST(@company AS uuid),CAST(@branch AS uuid),'service_record',
+                CAST(@resource AS uuid),'created',1,'{}',CAST(@actor AS uuid)
+              )
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'resource': serviceId,
+              'actor': actor,
+            });
+
+            final expenseId = (await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_expense_record(
+                id,company_id,branch_id,vehicle_id,expense_type,occurred_on,
+                vendor,reference,amount,currency,note,created_by
+              ) VALUES(
+                gen_random_uuid(),CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@vehicle AS uuid),'fuel','2040-03-03',@vendor,@reference,
+                CAST(@amount AS numeric),'USD',@note,CAST(@actor AS uuid)
+              ) RETURNING id::text
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'vehicle': vehicle,
+              'vendor': 'private-expense-$label-$suffix',
+              'reference': 'private-expense-reference-$label-$suffix',
+              'amount': expenseAmount,
+              'note': 'private-expense-note-$label-$suffix',
+              'actor': actor,
+            })).single.first as String;
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.fleet_event(
+                company_id,branch_id,resource_type,resource_id,action,version,
+                details,user_id
+              ) VALUES(
+                CAST(@company AS uuid),CAST(@branch AS uuid),'expense_record',
+                CAST(@resource AS uuid),'created',1,'{}',CAST(@actor AS uuid)
+              )
+            '''), parameters: {
+              'company': companyAId,
+              'branch': branch,
+              'resource': expenseId,
+              'actor': actor,
+            });
+            return (assignmentId, serviceId, expenseId);
+          }
+
+          final childrenA = await seedChildren(
+            branch: branchAId,
+            vehicle: vehicleAId,
+            employee: employeeAId,
+            actor: actorAId,
+            label: 'branch-a',
+            serviceCost: '120.25',
+            expenseAmount: '33.50',
+          );
+          final childrenB = await seedChildren(
+            branch: branchBId,
+            vehicle: vehicleBId,
+            employee: employeeBId,
+            actor: actorBId,
+            label: 'branch-b',
+            serviceCost: '220.75',
+            expenseAmount: '44.25',
+          );
           return (
             companyAId,
             companyBId,
@@ -176,6 +345,14 @@ void main() {
             vehicleAId,
             vehicleBId,
             foreignVehicleId,
+            employeeAId,
+            employeeBId,
+            childrenA.$1,
+            childrenA.$2,
+            childrenA.$3,
+            childrenB.$1,
+            childrenB.$2,
+            childrenB.$3,
           );
         });
         (
@@ -189,6 +366,14 @@ void main() {
           vehicleA,
           vehicleB,
           foreignVehicle,
+          employeeA,
+          employeeB,
+          assignmentA,
+          serviceA,
+          expenseA,
+          assignmentB,
+          serviceB,
+          expenseB,
         ) = fixture;
 
         client = HttpClient();
@@ -209,20 +394,41 @@ void main() {
           await tx.execute('SAVEPOINT f47_read_scope_cleanup');
           await tx.execute('ALTER TABLE hr.fleet_event DISABLE TRIGGER fleet_event_append_only');
           await tx.execute('ALTER TABLE hr.fleet_vehicle DISABLE TRIGGER fleet_vehicle_update_guard');
+          await tx.execute('ALTER TABLE hr.fleet_assignment DISABLE TRIGGER fleet_assignment_return_guard');
+          await tx.execute('ALTER TABLE hr.fleet_service_record DISABLE TRIGGER fleet_service_record_append_only');
+          await tx.execute('ALTER TABLE hr.fleet_expense_record DISABLE TRIGGER fleet_expense_record_append_only');
           try {
             await tx.execute(Sql.named('''
               DELETE FROM hr.fleet_event
-              WHERE resource_type='vehicle'
-                AND resource_id=ANY(CAST(@vehicles AS uuid[]))
+              WHERE resource_id=ANY(CAST(@resources AS uuid[]))
             '''), parameters: {
-              'vehicles': [vehicleA, vehicleB, foreignVehicle],
+              'resources': [
+                vehicleA, vehicleB, foreignVehicle,
+                assignmentA, assignmentB, serviceA, serviceB, expenseA, expenseB,
+              ],
             });
+            await tx.execute(Sql.named('''
+              DELETE FROM hr.fleet_service_record
+              WHERE id=ANY(CAST(@ids AS uuid[]))
+            '''), parameters: {'ids': [serviceA, serviceB]});
+            await tx.execute(Sql.named('''
+              DELETE FROM hr.fleet_expense_record
+              WHERE id=ANY(CAST(@ids AS uuid[]))
+            '''), parameters: {'ids': [expenseA, expenseB]});
+            await tx.execute(Sql.named('''
+              DELETE FROM hr.fleet_assignment
+              WHERE id=ANY(CAST(@ids AS uuid[]))
+            '''), parameters: {'ids': [assignmentA, assignmentB]});
             await tx.execute(Sql.named('''
               DELETE FROM hr.fleet_vehicle
               WHERE id=ANY(CAST(@vehicles AS uuid[]))
             '''), parameters: {
               'vehicles': [vehicleA, vehicleB, foreignVehicle],
             });
+            await tx.execute(Sql.named('''
+              DELETE FROM hr.employee
+              WHERE id=ANY(CAST(@ids AS uuid[]))
+            '''), parameters: {'ids': [employeeA, employeeB]});
             await tx.execute(Sql.named('''
               DELETE FROM hr.user_branch_role
               WHERE user_id=ANY(CAST(@actors AS uuid[]))
@@ -274,6 +480,9 @@ void main() {
             });
             await tx.execute('ALTER TABLE hr.fleet_event ENABLE TRIGGER fleet_event_append_only');
             await tx.execute('ALTER TABLE hr.fleet_vehicle ENABLE TRIGGER fleet_vehicle_update_guard');
+            await tx.execute('ALTER TABLE hr.fleet_assignment ENABLE TRIGGER fleet_assignment_return_guard');
+            await tx.execute('ALTER TABLE hr.fleet_service_record ENABLE TRIGGER fleet_service_record_append_only');
+            await tx.execute('ALTER TABLE hr.fleet_expense_record ENABLE TRIGGER fleet_expense_record_append_only');
             await tx.execute('RELEASE SAVEPOINT f47_read_scope_cleanup');
           } catch (_) {
             await tx.execute('ROLLBACK TO SAVEPOINT f47_read_scope_cleanup');
@@ -422,6 +631,160 @@ void main() {
             expect(denied.body, {'error': 'not_found'});
             expect(denied.body.toString(), isNot(contains(foreignVehicle)));
             expect(denied.body.toString(), isNot(contains('private-foreign-company-$suffix')));
+          }
+        },
+      );
+
+      test(
+        'assignment, service, expense, and report reads remain exact-scope',
+        () async {
+          final tokenA = await login(actorAName);
+          final tokenB = await login(actorBName);
+          final vehicleRoot = '/v1/companies/$companyA/fleet/vehicles';
+
+          Future<void> assertChildScope({
+            required String childPath,
+            required String collectionKey,
+            required String recordA,
+            required String recordB,
+            String? privateA,
+            String? privateB,
+          }) async {
+            final ownA = await call(
+              'GET', '$vehicleRoot/$vehicleA/$childPath', token: tokenA,
+            );
+            expect(ownA.status, 200, reason: '${ownA.body}');
+            final rowsA = (ownA.body[collectionKey] as List)
+                .cast<Map<String, dynamic>>();
+            expect(rowsA.map((row) => row['id']), contains(recordA));
+            expect(rowsA.map((row) => row['id']), isNot(contains(recordB)));
+            if (privateA != null) {
+              expect(ownA.body.toString(), contains(privateA));
+            }
+            if (privateB != null) {
+              expect(ownA.body.toString(), isNot(contains(privateB)));
+            }
+
+            final ownB = await call(
+              'GET', '$vehicleRoot/$vehicleB/$childPath', token: tokenB,
+            );
+            expect(ownB.status, 200, reason: '${ownB.body}');
+            final rowsB = (ownB.body[collectionKey] as List)
+                .cast<Map<String, dynamic>>();
+            expect(rowsB.map((row) => row['id']), contains(recordB));
+            expect(rowsB.map((row) => row['id']), isNot(contains(recordA)));
+            if (privateB != null) {
+              expect(ownB.body.toString(), contains(privateB));
+            }
+            if (privateA != null) {
+              expect(ownB.body.toString(), isNot(contains(privateA)));
+            }
+
+            for (final denied in [
+              await call(
+                'GET', '$vehicleRoot/$vehicleB/$childPath', token: tokenA,
+              ),
+              await call(
+                'GET', '$vehicleRoot/$vehicleA/$childPath', token: tokenB,
+              ),
+              await call(
+                'GET', '/v1/companies/$companyB/fleet/vehicles/$foreignVehicle/$childPath',
+                token: tokenA,
+              ),
+            ]) {
+              expect(denied.status, anyOf(403, 404));
+              expect(denied.body, anyOf({'error': 'forbidden'}, {'error': 'not_found'}));
+              expect(denied.body.toString(), isNot(contains(recordA)));
+              expect(denied.body.toString(), isNot(contains(recordB)));
+              if (privateA != null) {
+                expect(denied.body.toString(), isNot(contains(privateA)));
+              }
+              if (privateB != null) {
+                expect(denied.body.toString(), isNot(contains(privateB)));
+              }
+            }
+          }
+
+          await assertChildScope(
+            childPath: 'assignments',
+            collectionKey: 'assignments',
+            recordA: assignmentA,
+            recordB: assignmentB,
+            privateA: null,
+            privateB: null,
+          );
+          final ownAssignmentA = await call(
+            'GET', '$vehicleRoot/$vehicleA/assignments', token: tokenA,
+          );
+          final assignmentRow = (ownAssignmentA.body['assignments'] as List)
+              .cast<Map<String, dynamic>>()
+              .singleWhere((row) => row['id'] == assignmentA);
+          expect(assignmentRow['employee_label'], isNull);
+          expect(ownAssignmentA.body.toString(), isNot(contains('employee_no')));
+
+          await assertChildScope(
+            childPath: 'service-records',
+            collectionKey: 'service_records',
+            recordA: serviceA,
+            recordB: serviceB,
+            privateA: 'private-service-branch-a-$suffix',
+            privateB: 'private-service-branch-b-$suffix',
+          );
+          await assertChildScope(
+            childPath: 'expense-records',
+            collectionKey: 'expense_records',
+            recordA: expenseA,
+            recordB: expenseB,
+            privateA: 'private-expense-branch-a-$suffix',
+            privateB: 'private-expense-branch-b-$suffix',
+          );
+
+          final reportRoot = '/v1/companies/$companyA/fleet/reports/summary';
+          final reportA = await call(
+            'GET', '$reportRoot?branch_id=$branchA', token: tokenA,
+          );
+          expect(reportA.status, 200, reason: '${reportA.body}');
+          final reportVehiclesA = (reportA.body['vehicles'] as List)
+              .cast<Map<String, dynamic>>();
+          expect(reportVehiclesA.map((row) => row['vehicle_id']), contains(vehicleA));
+          expect(reportVehiclesA.map((row) => row['vehicle_id']), isNot(contains(vehicleB)));
+          final totalsA = (reportA.body['currencies'] as List)
+              .cast<Map<String, dynamic>>();
+          expect(totalsA.map((row) => row['currency']), contains('USD'));
+          expect(reportA.body.toString(), isNot(contains('220.75')));
+          expect(reportA.body.toString(), isNot(contains('44.25')));
+
+          final reportB = await call(
+            'GET', '$reportRoot?branch_id=$branchB', token: tokenB,
+          );
+          expect(reportB.status, 200, reason: '${reportB.body}');
+          final reportVehiclesB = (reportB.body['vehicles'] as List)
+              .cast<Map<String, dynamic>>();
+          expect(reportVehiclesB.map((row) => row['vehicle_id']), contains(vehicleB));
+          expect(reportVehiclesB.map((row) => row['vehicle_id']), isNot(contains(vehicleA)));
+          expect(reportB.body.toString(), isNot(contains('120.25')));
+          expect(reportB.body.toString(), isNot(contains('33.50')));
+
+          for (final denied in [
+            await call('GET', reportRoot, token: tokenA),
+            await call('GET', '$reportRoot?branch_id=$branchB', token: tokenA),
+            await call('GET', '$reportRoot?branch_id=$branchA', token: tokenB),
+            await call(
+              'GET', '/v1/companies/$companyB/fleet/reports/summary',
+              token: tokenA,
+            ),
+            await call(
+              'GET', '/v1/companies/$companyB/fleet/reports/summary?branch_id=$foreignBranch',
+              token: tokenA,
+            ),
+          ]) {
+            expect(denied.status, 403);
+            expect(denied.body, {'error': 'forbidden'});
+            expect(denied.body.toString(), isNot(contains(vehicleA)));
+            expect(denied.body.toString(), isNot(contains(vehicleB)));
+            expect(denied.body.toString(), isNot(contains(foreignVehicle)));
+            expect(denied.body.toString(), isNot(contains('120.25')));
+            expect(denied.body.toString(), isNot(contains('220.75')));
           }
         },
       );
