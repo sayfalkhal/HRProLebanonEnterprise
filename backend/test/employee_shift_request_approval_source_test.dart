@@ -218,7 +218,13 @@ void main() {
       expect(decide, contains('await schedules.applyApprovedShiftRequestChange('));
       expect(decide, contains("_dateOpen(tx, company, date, overnight)"));
       expect(decide, contains('transaction: tx, actor: actor'));
-      expect(decide, contains("return _updateApprovalStatus(\n        tx, company, request, version, 'approved'"));
+      expect(decide, contains("final result = await _updateApprovalStatus(\n        tx, company, request, version, 'approved'"));
+      expect(decide, contains('final change = await cipher.decrypt('));
+      expect(decide, contains('schedule: schedulePayload'));
+      expect(decide, contains('overrideKind: overrideKind!'));
+      expect(decide, contains('final first = _schedulePayload(requesterSchedule!);'));
+      expect(decide, contains('schedule: second, overrideKind: \'work\''));
+      expect(decide, contains('schedule: first, overrideKind: \'work\''));
       expect(applyContext, contains('LANGUAGE plpgsql VOLATILE SECURITY DEFINER'));
       expect(applyContext, contains('SET search_path=pg_catalog,hr'));
       expect(applyContext, contains('ORDER BY e.id FOR UPDATE'));
