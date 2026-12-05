@@ -25,6 +25,13 @@ final _reportCenterBranchAttendanceProvider = FutureProvider.autoDispose
       );
     });
 
+final _reportCenterCatalogProvider = FutureProvider.autoDispose
+    .family<ReportsCatalogResult, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      return ref.watch(hostProvider).reportsCatalog(token, companyId);
+    });
+
 /// A catalog for already implemented, permission-scoped report surfaces.
 /// Each destination keeps ownership of its existing filters and server checks.
 class ReportCenterPage extends ConsumerWidget {
@@ -34,37 +41,66 @@ class ReportCenterPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dashboard = ref.watch(dashboardProvider(company.id));
     final branchAttendance = ref.watch(
       _reportCenterBranchAttendanceProvider(company.id),
     );
-    final canReadCompanyEmployeeRows = dashboard.maybeWhen(
-      data: (summary) => summary.canReadEmployees,
+    final catalog = ref.watch(_reportCenterCatalogProvider(company.id));
+    final canReadCompanyAttendance = catalog.maybeWhen(
+      data: (reports) => reports.canReadAttendance,
+      orElse: () => false,
+    );
+    final canReadCompanyPayroll = catalog.maybeWhen(
+      data: (reports) => reports.canReadPayroll,
       orElse: () => false,
     );
     final canReadBranchAttendance = branchAttendance.maybeWhen(
       data: (allowed) => allowed,
       orElse: () => false,
     );
-    // Company reports need employee.read_sensitive and employee row visibility;
-    // the company dashboard flag supplies employee.read/manage. Branch
-    // canReadAttendance is already the server-combined branch capability.
-    final showAttendance =
-        (company.canReadSensitive && canReadCompanyEmployeeRows) ||
-        canReadBranchAttendance;
-    final showPayroll = company.canReadSensitive;
-    final waitingForScope = !showAttendance &&
-        !showPayroll &&
-        (dashboard.isLoading || branchAttendance.isLoading);
+    // Company capabilities come from the report catalog endpoint. Branch-only
+    // attendance remains available through the branch-scoped capability list.
+    final showAttendance = canReadCompanyAttendance || canReadBranchAttendance;
+    final showPayroll = canReadCompanyPayroll;
+    final waitingForScope = catalog.isLoading || branchAttendance.isLoading;
+    final scopeLoadFailed = catalog.hasError &&
+        !catalog.hasValue &&
+        branchAttendance.hasError &&
+        !branchAttendance.hasValue;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _reportCenterText(context, 'مركز التقارير', 'Report center', 'Centre de rapports'),
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('report-center-refresh'),
+            tooltip: _reportCenterText(context, 'تحديث', 'Refresh', 'Actualiser'),
+            onPressed: () {
+              ref.invalidate(_reportCenterCatalogProvider(company.id));
+              ref.invalidate(_reportCenterBranchAttendanceProvider(company.id));
+            },
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: waitingForScope
           ? const Center(child: CircularProgressIndicator())
+          : scopeLoadFailed
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _reportCenterText(
+                    context,
+                    'تعذر تحميل صلاحيات التقارير. حدّث الصفحة لإعادة المحاولة.',
+                    'Could not load report access. Refresh to retry.',
+                    'Impossible de charger les accès aux rapports. Actualisez pour réessayer.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
           : !showAttendance && !showPayroll
           ? Center(
               child: Padding(
