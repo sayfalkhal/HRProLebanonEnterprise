@@ -31,6 +31,7 @@ CREATE UNIQUE INDEX expense_claim_category_code_scope_idx
 
 CREATE TABLE hr.expense_claim_currency (
   company_id uuid NOT NULL,
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
   branch_id uuid,
   currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   active boolean NOT NULL,
@@ -39,6 +40,7 @@ CREATE TABLE hr.expense_claim_currency (
   updated_by uuid NOT NULL REFERENCES hr.app_user(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(company_id,id),
   FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id),
   UNIQUE(company_id,branch_id,currency)
 );
@@ -237,6 +239,15 @@ CREATE POLICY expense_claim_review_cycle_reviewer_read ON hr.expense_claim_revie
 CREATE POLICY expense_claim_review_cycle_insert ON hr.expense_claim_review_cycle FOR INSERT
   WITH CHECK (submitted_by=hr.actor_id()
     AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.submit'));
+CREATE POLICY expense_claim_review_cycle_update ON hr.expense_claim_review_cycle FOR UPDATE
+  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+    AND EXISTS (SELECT 1 FROM hr.expense_claim_review_decision d
+      WHERE d.company_id=expense_claim_review_cycle.company_id
+        AND d.claim_id=expense_claim_review_cycle.claim_id
+        AND d.cycle=expense_claim_review_cycle.cycle
+        AND d.actor_id=hr.actor_id()
+        AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid))
+  WITH CHECK (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
 CREATE POLICY expense_claim_review_step_read ON hr.expense_claim_review_step FOR SELECT
   USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.read')
     OR EXISTS (SELECT 1 FROM hr.expense_claim_review_cycle c
@@ -435,8 +446,26 @@ BEGIN
       WHERE d.company_id=NEW.company_id AND d.claim_id=NEW.id
         AND d.cycle=NEW.current_cycle AND d.actor_id=hr.actor_id()
         AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid;
-    IF (decision_row.decision='reject' AND NEW.status='rejected')
-        OR (decision_row.decision='approve' AND NEW.status IN ('submitted','approved')) THEN
+    IF decision_row.decision='reject' AND NEW.status='rejected' THEN
+      RETURN NEW;
+    END IF;
+    IF decision_row.decision='approve' AND NEW.status='approved'
+        AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+          WHERE s.company_id=NEW.company_id AND s.claim_id=NEW.id
+            AND s.cycle=NEW.current_cycle AND NOT EXISTS (
+              SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id
+                AND d.cycle=s.cycle AND d.step_number=s.step_number
+                AND d.decision='approve')) THEN
+      RETURN NEW;
+    END IF;
+    IF decision_row.decision='approve' AND NEW.status='submitted'
+        AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+          WHERE s.company_id=NEW.company_id AND s.claim_id=NEW.id
+            AND s.cycle=NEW.current_cycle AND NOT EXISTS (
+              SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id
+                AND d.cycle=s.cycle AND d.step_number=s.step_number)) THEN
       RETURN NEW;
     END IF;
   END IF;
@@ -652,8 +681,7 @@ BEGIN
       WHERE company_id=NEW.company_id AND id=NEW.resource_id;
   ELSIF NEW.resource_type='currency' THEN
     SELECT version INTO current_version FROM hr.expense_claim_currency
-      WHERE company_id=NEW.company_id AND currency=NEW.snapshot->>'currency'
-        AND branch_id IS NOT DISTINCT FROM NEW.branch_id;
+      WHERE company_id=NEW.company_id AND id=NEW.resource_id;
   ELSE
     SELECT version INTO current_version FROM hr.expense_claim_review_policy
       WHERE company_id=NEW.company_id AND id=NEW.resource_id;
@@ -676,23 +704,13 @@ BEGIN
     WHEN 'expense_claim_category' THEN 'category'
     WHEN 'expense_claim_currency' THEN 'currency'
     ELSE 'review_policy' END;
-  resource_identifier:=CASE WHEN TG_TABLE_NAME='expense_claim_currency'
-    THEN NULL ELSE NEW.id END;
+  resource_identifier:=NEW.id;
   resource_version:=NEW.version;
   IF NOT EXISTS (SELECT 1 FROM hr.expense_claim_config_event e
       WHERE e.company_id=NEW.company_id AND e.resource_type=resource
-        AND e.resource_id=COALESCE(resource_identifier,
-          ('00000000-0000-0000-0000-000000000000'::uuid))
+        AND e.resource_id=resource_identifier
         AND e.version=resource_version) THEN
-    IF TG_TABLE_NAME='expense_claim_currency' AND NOT EXISTS (
-      SELECT 1 FROM hr.expense_claim_config_event e
-      WHERE e.company_id=NEW.company_id AND e.resource_type='currency'
-        AND e.branch_id IS NOT DISTINCT FROM NEW.branch_id
-        AND e.snapshot->>'currency'=NEW.currency AND e.version=resource_version) THEN
-      RAISE EXCEPTION 'expense currency update requires config event' USING ERRCODE='P0409';
-    ELSIF TG_TABLE_NAME<>'expense_claim_currency' THEN
-      RAISE EXCEPTION 'expense configuration update requires config event' USING ERRCODE='P0409';
-    END IF;
+    RAISE EXCEPTION 'expense configuration update requires config event' USING ERRCODE='P0409';
   END IF;
   RETURN NULL;
 END
@@ -724,6 +742,53 @@ CREATE TRIGGER expense_claim_review_step_immutable BEFORE UPDATE OR DELETE
 CREATE TRIGGER expense_claim_review_decision_immutable BEFORE UPDATE OR DELETE
   ON hr.expense_claim_review_decision FOR EACH ROW EXECUTE FUNCTION hr.reject_expense_claim_config_history_mutation();
 
+DROP TRIGGER expense_claim_review_cycle_immutable ON hr.expense_claim_review_cycle;
+CREATE FUNCTION hr.guard_expense_claim_review_cycle_update()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'expense review cycle history is append only' USING ERRCODE='42501';
+  END IF;
+  IF NEW.company_id IS DISTINCT FROM OLD.company_id OR NEW.employee_id IS DISTINCT FROM OLD.employee_id
+      OR NEW.claim_id IS DISTINCT FROM OLD.claim_id OR NEW.revision IS DISTINCT FROM OLD.revision
+      OR NEW.cycle IS DISTINCT FROM OLD.cycle OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
+      OR NEW.policy_id IS DISTINCT FROM OLD.policy_id OR NEW.policy_version IS DISTINCT FROM OLD.policy_version
+      OR NEW.reviewer_user_ids IS DISTINCT FROM OLD.reviewer_user_ids
+      OR NEW.submitted_by IS DISTINCT FROM OLD.submitted_by OR NEW.operation_id IS DISTINCT FROM OLD.operation_id
+      OR NEW.submitted_at IS DISTINCT FROM OLD.submitted_at OR OLD.status<>'pending'
+      OR NEW.status NOT IN ('approved','rejected') THEN
+    RAISE EXCEPTION 'expense review cycle update conflict' USING ERRCODE='P0409';
+  END IF;
+  IF NEW.status='rejected' AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_decision d
+      WHERE d.company_id=NEW.company_id AND d.claim_id=NEW.claim_id AND d.cycle=NEW.cycle
+        AND d.decision='reject' AND d.actor_id=hr.actor_id()
+        AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid) THEN
+    RAISE EXCEPTION 'rejected cycle needs the current reviewer decision' USING ERRCODE='P0409';
+  END IF;
+  IF NEW.status='approved' AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+      WHERE s.company_id=NEW.company_id AND s.claim_id=NEW.claim_id AND s.cycle=NEW.cycle
+        AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_decision d
+          WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id
+            AND d.cycle=s.cycle AND d.step_number=s.step_number AND d.decision='approve')) THEN
+    RAISE EXCEPTION 'all review steps must approve the cycle' USING ERRCODE='P0409';
+  END IF;
+  IF NEW.status='approved' AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
+      JOIN hr.expense_claim_review_decision d ON d.company_id=s.company_id
+        AND d.claim_id=s.claim_id AND d.cycle=s.cycle AND d.step_number=s.step_number
+      WHERE s.company_id=NEW.company_id AND s.claim_id=NEW.claim_id AND s.cycle=NEW.cycle
+        AND s.step_number=(SELECT max(last.step_number) FROM hr.expense_claim_review_step last
+          WHERE last.company_id=NEW.company_id AND last.claim_id=NEW.claim_id AND last.cycle=NEW.cycle)
+        AND d.actor_id=hr.actor_id() AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        AND d.decision='approve') THEN
+    RAISE EXCEPTION 'final approval must match the last reviewer' USING ERRCODE='P0409';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.guard_expense_claim_review_cycle_update() FROM PUBLIC;
+CREATE TRIGGER expense_claim_review_cycle_update_guard BEFORE UPDATE OR DELETE
+  ON hr.expense_claim_review_cycle FOR EACH ROW EXECUTE FUNCTION hr.guard_expense_claim_review_cycle_update();
+
 REVOKE ALL ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),
   hr.expense_claim_config_access(uuid,uuid) FROM PUBLIC;
 REVOKE UPDATE,DELETE ON hr.expense_claim_category,hr.expense_claim_currency,
@@ -738,10 +803,11 @@ BEGIN
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.expense_claim_currency TO hrpro_api';
     EXECUTE 'GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at) ON hr.expense_claim_review_policy TO hrpro_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision TO hrpro_api';
+    EXECUTE 'GRANT UPDATE(status) ON hr.expense_claim_review_cycle TO hrpro_api';
     EXECUTE 'GRANT UPDATE(status,version,current_revision,current_cycle,updated_at) ON hr.expense_claim TO hrpro_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hrpro_api';
-    EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api';
+    EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_category,hr.expense_claim_currency,hr.expense_claim_review_policy,hr.expense_claim_config_event TO hr_dev_api';
@@ -749,10 +815,11 @@ BEGIN
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.expense_claim_currency TO hr_dev_api';
     EXECUTE 'GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at) ON hr.expense_claim_review_policy TO hr_dev_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision TO hr_dev_api';
+    EXECUTE 'GRANT UPDATE(status) ON hr.expense_claim_review_cycle TO hr_dev_api';
     EXECUTE 'GRANT UPDATE(status,version,current_revision,current_cycle,updated_at) ON hr.expense_claim TO hr_dev_api';
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hr_dev_api';
-    EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_cycle,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hr_dev_api';
+    EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hr_dev_api';
   END IF;
 END
 $$;

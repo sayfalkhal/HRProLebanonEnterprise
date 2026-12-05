@@ -47,12 +47,12 @@ GRANT UPDATE(active,version,updated_by,updated_at)
   ON hr.expense_claim_currency TO hrpro_api;
 GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at)
   ON hr.expense_claim_review_policy TO hrpro_api;
+GRANT UPDATE(status) ON hr.expense_claim_review_cycle TO hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),
   hr.expense_claim_config_access(uuid,uuid) TO hrpro_api;
 REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,
-  hr.expense_claim_review_cycle,hr.expense_claim_review_step,
-  hr.expense_claim_review_decision FROM hrpro_api;
+  hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_access(uuid,uuid,text)
   TO hrpro_api;

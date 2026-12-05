@@ -130,9 +130,9 @@ final class ExpenseClaimWorkflow {
       final rows=await tx.execute(Sql.named('''
         INSERT INTO hr.expense_claim_currency(company_id,branch_id,currency,active,version,created_by,updated_by)
         VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),@currency,@active,1,CAST(@actor AS uuid),CAST(@actor AS uuid))
-        RETURNING version
+        RETURNING id::text,version
       '''),parameters:{'company':company,'branch':branch,'currency':currency,'active':active,'actor':actor});
-      await _configEvent(tx,company:company,branch:branch,type:'currency',id:'00000000-0000-0000-0000-000000000000',version:1,
+      await _configEvent(tx,company:company,branch:branch,type:'currency',id:rows.single[0] as String,version:1,
         event:'created',actor:actor,snapshot:{'currency':currency,'active':active});
       return {'currency':{'branch_id':branch,'active':active,'version':rows.single[0]}};
     });
@@ -151,11 +151,11 @@ final class ExpenseClaimWorkflow {
           updated_by=CAST(@actor AS uuid),updated_at=now()
         WHERE company_id=CAST(@company AS uuid) AND currency=@currency
           AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND version=@version
-        RETURNING version
+        RETURNING id::text,version
       '''),parameters:{'company':company,'branch':branch,'currency':currency,'version':version,'active':active,'actor':actor});
       if(rows.isEmpty) throw const OperationConflict();
-      final next=rows.single[0] as int;
-      await _configEvent(tx,company:company,branch:branch,type:'currency',id:'00000000-0000-0000-0000-000000000000',version:next,
+      final next=rows.single[1] as int;
+      await _configEvent(tx,company:company,branch:branch,type:'currency',id:rows.single[0] as String,version:next,
         event:'updated',actor:actor,snapshot:{'currency':currency,'active':active});
       return {'currency':{'branch_id':branch,'active':active,'version':next}};
     });
@@ -206,6 +206,312 @@ final class ExpenseClaimWorkflow {
         event:'updated',actor:actor,snapshot:{'reviewer_user_ids':reviewers,'active':active});
       return {'policy':{'id':id,'branch_id':branch,'active':active,'version':next}};
     });
+
+  Future<Map<String,dynamic>> submit({
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String operation,
+  }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
+    version:version,operation:operation,permission:'expense.claim.submit',
+    canonical:['expense.claim.submit',employee,claim,version],mutate:(tx,row) async {
+      if(row['status']!='draft' || row['version']!=version) throw const OperationConflict();
+      final cycle=(row['current_cycle'] as int)+1;
+      await _openCycle(tx,actor:actor,company:company,employee:employee,claim:claim,
+        revision:row['current_revision'] as int,cycle:cycle,branch:row['branch_id_at_submission'] as String?,
+        operation:operation);
+      final next=version+1;
+      await tx.execute(Sql.named('''
+        UPDATE hr.expense_claim SET status='submitted',current_cycle=@cycle,
+          version=@version,updated_at=now()
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@claim AS uuid)
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'cycle':cycle,'version':next});
+      await _event(tx,actor:actor,company:company,employee:employee,claim:claim,
+        version:next,event:'submitted',operation:operation);
+      await _audit(tx,actor:actor,company:company,claim:claim,event:'submitted',
+        version:next,revision:row['current_revision'] as int,cycle:cycle);
+      return {'id':claim,'status':'submitted','version':next,'revision':row['current_revision']};
+    });
+
+  Future<Map<String,dynamic>> resubmit({
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String operation,
+  }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
+    version:version,operation:operation,permission:'expense.claim.submit',
+    canonical:['expense.claim.resubmit',employee,claim,version],mutate:(tx,row) async {
+      if(row['status']!='rejected' || row['version']!=version) throw const OperationConflict();
+      final cycle=(row['current_cycle'] as int)+1;
+      await _openCycle(tx,actor:actor,company:company,employee:employee,claim:claim,
+        revision:row['current_revision'] as int,cycle:cycle,branch:row['branch_id_at_submission'] as String?,
+        operation:operation);
+      final next=version+1;
+      await tx.execute(Sql.named('''
+        UPDATE hr.expense_claim SET status='submitted',current_cycle=@cycle,
+          version=@version,updated_at=now()
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@claim AS uuid)
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'cycle':cycle,'version':next});
+      await _event(tx,actor:actor,company:company,employee:employee,claim:claim,
+        version:next,event:'resubmitted',operation:operation);
+      await _audit(tx,actor:actor,company:company,claim:claim,event:'resubmitted',
+        version:next,revision:row['current_revision'] as int,cycle:cycle);
+      return {'id':claim,'status':'submitted','version':next,'revision':row['current_revision']};
+    });
+
+  Future<Map<String,dynamic>> review({
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String operation,
+    required String decision,required String? reason,
+  }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
+    version:version,operation:operation,permission:'expense.claim.review',
+    canonical:['expense.claim.review',employee,claim,version,decision,reason],mutate:(tx,row) async {
+      if(row['status']!='submitted' || row['version']!=version) throw const OperationConflict();
+      final cycle=row['current_cycle'] as int;
+      final nextRows=await tx.execute(Sql.named('''
+        SELECT s.step_number,s.reviewer_user_id::text FROM hr.expense_claim_review_step s
+        WHERE s.company_id=CAST(@company AS uuid) AND s.claim_id=CAST(@claim AS uuid)
+          AND s.cycle=@cycle AND NOT EXISTS (SELECT 1 FROM hr.expense_claim_review_decision d
+            WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
+              AND d.step_number=s.step_number)
+        ORDER BY s.step_number LIMIT 1
+      '''),parameters:{'company':company,'claim':claim,'cycle':cycle});
+      if(nextRows.isEmpty || nextRows.single[1]!=actor) throw const OperationDenied();
+      final step=nextRows.single[0] as int;
+      await tx.execute(Sql.named('''
+        INSERT INTO hr.expense_claim_review_decision(company_id,employee_id,claim_id,cycle,
+          step_number,decision,reason,actor_id,operation_id)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@cycle,
+          @step,@decision,@reason,CAST(@actor AS uuid),CAST(@operation AS uuid))
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'cycle':cycle,
+        'step':step,'decision':decision,'reason':reason,'actor':actor,'operation':operation});
+      final nextPending=await tx.execute(Sql.named('''
+        SELECT EXISTS(SELECT 1 FROM hr.expense_claim_review_step s
+          WHERE s.company_id=CAST(@company AS uuid) AND s.claim_id=CAST(@claim AS uuid)
+            AND s.cycle=@cycle AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
+                AND d.step_number=s.step_number))
+      '''),parameters:{'company':company,'claim':claim,'cycle':cycle});
+      final status=decision=='reject'?'rejected':(nextPending.single[0]==true?'submitted':'approved');
+      if(status!='submitted') {
+        await tx.execute(Sql.named('''
+          UPDATE hr.expense_claim_review_cycle SET status=@status
+          WHERE company_id=CAST(@company AS uuid) AND claim_id=CAST(@claim AS uuid)
+            AND cycle=@cycle AND status='pending'
+        '''),parameters:{'company':company,'claim':claim,'cycle':cycle,'status':status});
+      }
+      final nextVersion=version+1;
+      await tx.execute(Sql.named('''
+        UPDATE hr.expense_claim SET status=@status,version=@version,updated_at=now()
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@claim AS uuid)
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,
+        'status':status,'version':nextVersion});
+      final event=decision=='reject'?'rejected':(status=='approved'?'approved':'review_approved');
+      await _event(tx,actor:actor,company:company,employee:employee,claim:claim,
+        version:nextVersion,event:event,operation:operation);
+      await _audit(tx,actor:actor,company:company,claim:claim,event:event,
+        version:nextVersion,revision:row['current_revision'] as int,cycle:cycle);
+      return {'id':claim,'status':status,'version':nextVersion,'revision':row['current_revision']};
+    });
+
+  Future<Map<String,dynamic>> correct({
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String operation,
+    required String incurredOn,required String amount,required String currency,
+    required String? categoryId,required String? projectReference,
+    required String? costCenterId,required String purpose,
+  }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
+    version:version,operation:operation,permission:'expense.claim.submit',
+    canonical:['expense.claim.correct',employee,claim,version,incurredOn,amount,currency,
+      categoryId,projectReference,costCenterId,cipher.fingerprint(purpose)],mutate:(tx,row) async {
+      if(!{'approved','rejected'}.contains(row['status']) || row['version']!=version) {
+        throw const OperationConflict();
+      }
+      final encrypted=await cipher.encrypt({'purpose':purpose},company:company,employee:employee);
+      final revision=(row['current_revision'] as int)+1;
+      final nextVersion=version+1;
+      await tx.execute(Sql.named('''
+        INSERT INTO hr.expense_claim_revision(company_id,employee_id,claim_id,revision,
+          incurred_on,amount,currency,category_id,project_reference,cost_center_id,
+          purpose_ciphertext,created_by,operation_id)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@revision,
+          CAST(@date AS date),CAST(@amount AS numeric),@currency,CAST(@category AS uuid),
+          @project,CAST(@cost AS uuid),@purpose,CAST(@actor AS uuid),CAST(@operation AS uuid))
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'revision':revision,
+        'date':incurredOn,'amount':amount,'currency':currency,'category':categoryId,
+        'project':projectReference,'cost':costCenterId,'purpose':encrypted,'actor':actor,'operation':operation});
+      await tx.execute(Sql.named('''
+        UPDATE hr.expense_claim SET status='draft',current_revision=@revision,version=@version,updated_at=now()
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND id=CAST(@claim AS uuid)
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,
+        'revision':revision,'version':nextVersion});
+      await _event(tx,actor:actor,company:company,employee:employee,claim:claim,
+        version:nextVersion,event:'corrected',operation:operation);
+      await _audit(tx,actor:actor,company:company,claim:claim,event:'corrected',
+        version:nextVersion,revision:revision,cycle:row['current_cycle'] as int);
+      return {'id':claim,'status':'draft','version':nextVersion,'revision':revision};
+    });
+
+  Future<void> _openCycle(Session tx,{
+    required String actor,required String company,required String employee,
+    required String claim,required int revision,required int cycle,
+    required String? branch,required String operation,
+  }) async {
+    final cfg=await tx.execute(Sql.named('''
+      SELECT p.id::text,p.version,p.reviewer_user_ids::text,r.category_id::text,r.currency
+      FROM hr.expense_claim_review_policy p
+      JOIN hr.expense_claim_revision r ON r.company_id=p.company_id
+        AND r.employee_id=CAST(@employee AS uuid) AND r.claim_id=CAST(@claim AS uuid)
+        AND r.revision=@revision
+      JOIN hr.expense_claim_category cat ON cat.company_id=r.company_id
+        AND cat.id=r.category_id AND cat.branch_id IS NOT DISTINCT FROM p.branch_id AND cat.active
+      JOIN hr.expense_claim_currency cur ON cur.company_id=r.company_id
+        AND cur.currency=r.currency AND cur.branch_id IS NOT DISTINCT FROM p.branch_id AND cur.active
+      WHERE p.company_id=CAST(@company AS uuid) AND p.branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+        AND p.active
+      FOR UPDATE OF p
+    '''),parameters:{'company':company,'employee':employee,'claim':claim,
+      'revision':revision,'branch':branch});
+    if(cfg.length!=1) throw const OperationConflict();
+    final policy=cfg.single;
+    final reviewers=_uuidArray(policy[2] as String);
+    if(reviewers.contains(actor)) throw const OperationConflict();
+    await tx.execute(Sql.named('''
+      INSERT INTO hr.expense_claim_review_cycle(company_id,employee_id,claim_id,revision,cycle,
+        branch_id,policy_id,policy_version,reviewer_user_ids,submitted_by,status,operation_id)
+      VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@revision,@cycle,
+        CAST(@branch AS uuid),CAST(@policy AS uuid),@policyVersion,CAST(@reviewers AS uuid[]),
+        CAST(@actor AS uuid),'pending',CAST(@operation AS uuid))
+    '''),parameters:{'company':company,'employee':employee,'claim':claim,'revision':revision,
+      'cycle':cycle,'branch':branch,'policy':policy[0],'policyVersion':policy[1],
+      'reviewers':reviewers,'actor':actor,'operation':operation});
+    for(var i=0;i<reviewers.length;i++) {
+      await tx.execute(Sql.named('''
+        INSERT INTO hr.expense_claim_review_step(company_id,employee_id,claim_id,cycle,step_number,reviewer_user_id)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@cycle,@step,CAST(@reviewer AS uuid))
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'cycle':cycle,
+        'step':i+1,'reviewer':reviewers[i]});
+    }
+  }
+
+  Future<Map<String,dynamic>> _claimMutation({
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String operation,
+    required String permission,required List<dynamic> canonical,
+    required Future<Map<String,dynamic>> Function(Session,Map<String,dynamic>) mutate,
+  }) => operations.apply(actor:actor,company:company,operation:operation,
+    permission:permission,scopeEmployee:employee,
+    scopePermissions:[permission,'employee.read_sensitive'],requireActiveBranches:true,
+    canonicalInput:jsonEncode(canonical),mutate:(tx) async {
+      await _actor(tx,actor);
+      final rows=await tx.execute(Sql.named('''
+        SELECT c.id::text,c.status,c.version,c.current_revision,c.current_cycle,
+          c.branch_id_at_submission::text,c.submitted_by::text
+        FROM hr.expense_claim c WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid) AND c.id=CAST(@claim AS uuid) FOR UPDATE
+      '''),parameters:{'company':company,'employee':employee,'claim':claim});
+      if(rows.isEmpty) throw const ExpenseClaimNotFound();
+      final row={'id':rows.single[0],'status':rows.single[1],'version':rows.single[2],
+        'current_revision':rows.single[3],'current_cycle':rows.single[4],
+        'branch_id_at_submission':rows.single[5],'submitted_by':rows.single[6]};
+      if(row['version']!=version) throw const OperationConflict();
+      return mutate(tx,row);
+    });
+
+  Future<Map<String,dynamic>> queue({
+    required String actor,required String company,required String? branch,
+  }) => pool.runTx((tx) async {
+    await _actor(tx,actor);
+    final allowed=await tx.execute(Sql.named('''
+      SELECT CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+        ELSE hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.review') END
+    '''),parameters:{'company':company,'branch':branch});
+    if(allowed.single[0]!=true) throw const OperationDenied();
+    final rows=await tx.execute(Sql.named('''
+      SELECT c.id::text,c.employee_id::text,c.branch_id_at_submission::text,c.status,
+        r.incurred_on::text,r.amount::text,r.currency,r.category_id::text,r.purpose_ciphertext,
+        c.version,c.current_revision,c.current_cycle,s.step_number,
+        (SELECT count(*) FROM hr.expense_claim_review_step all_steps
+          WHERE all_steps.company_id=s.company_id AND all_steps.claim_id=s.claim_id
+            AND all_steps.cycle=s.cycle)
+      FROM hr.expense_claim c JOIN hr.expense_claim_review_cycle cycle
+        ON cycle.company_id=c.company_id AND cycle.claim_id=c.id AND cycle.cycle=c.current_cycle
+      JOIN hr.expense_claim_review_step s ON s.company_id=cycle.company_id
+        AND s.claim_id=cycle.claim_id AND s.cycle=cycle.cycle AND s.reviewer_user_id=hr.actor_id()
+      JOIN hr.expense_claim_revision r ON r.company_id=c.company_id AND r.claim_id=c.id
+        AND r.revision=c.current_revision
+      WHERE c.company_id=CAST(@company AS uuid) AND c.status='submitted'
+        AND c.branch_id_at_submission IS NOT DISTINCT FROM CAST(@branch AS uuid)
+        AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'employee.read_sensitive')
+        AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+          WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
+            AND d.step_number=s.step_number)
+        AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_step prior
+          WHERE prior.company_id=s.company_id AND prior.claim_id=s.claim_id AND prior.cycle=s.cycle
+            AND prior.step_number<s.step_number AND NOT EXISTS(
+              SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=prior.company_id AND d.claim_id=prior.claim_id
+                AND d.cycle=prior.cycle AND d.step_number=prior.step_number))
+      ORDER BY c.created_at,c.id
+    '''),parameters:{'company':company,'branch':branch});
+    final items=<Map<String,dynamic>>[];
+    for(final r in rows) {
+      final decoded=await cipher.decrypt(r[8] as List<int>,company:company,employee:r[1] as String);
+      items.add({'claim_id':r[0],'employee_id':r[1],'branch_id_at_submission':r[2],
+        'status':r[3],'incurred_on':r[4],'amount':r[5],'currency':r[6],
+        'category_id':r[7],'purpose':decoded['purpose'],'version':r[9],
+        'revision':r[10],'cycle':r[11],'current_step':r[12],'step_count':r[13]});
+    }
+    return {'claims':items,'capabilities':{'can_review':true}};
+  });
+
+  Future<Map<String,dynamic>> reviewHistory({
+    required String actor,required String company,required String employee,required String claim,
+  }) => pool.runTx((tx) async {
+    await _actor(tx,actor);
+    final cycles=await tx.execute(Sql.named('''
+      SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status
+      FROM hr.expense_claim_review_cycle WHERE company_id=CAST(@company AS uuid)
+        AND employee_id=CAST(@employee AS uuid) AND claim_id=CAST(@claim AS uuid) ORDER BY cycle
+    '''),parameters:{'company':company,'employee':employee,'claim':claim});
+    final result=<Map<String,dynamic>>[];
+    for(final c in cycles) {
+      final steps=await tx.execute(Sql.named('''
+        SELECT s.step_number,s.reviewer_user_id::text,d.decision,d.reason,d.actor_id::text,d.decided_at::text
+        FROM hr.expense_claim_review_step s LEFT JOIN hr.expense_claim_review_decision d
+          ON d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
+            AND d.step_number=s.step_number
+        WHERE s.company_id=CAST(@company AS uuid) AND s.claim_id=CAST(@claim AS uuid)
+          AND s.cycle=@cycle ORDER BY s.step_number
+      '''),parameters:{'company':company,'claim':claim,'cycle':c[0]});
+      result.add({'cycle':c[0],'revision':c[1],'policy_id':c[2],'policy_version':c[3],
+        'submitted_by':c[4],'status':c[5],'steps':[for(final s in steps){
+          'step_number':s[0],'reviewer_user_id':s[1],'decision':s[2],
+          'reason':s[3],'actor_id':s[4],'decided_at':s[5],
+        }]});
+    }
+    return {'review_cycles':result};
+  });
+
+  Future<void> _event(Session tx,{
+    required String actor,required String company,required String employee,
+    required String claim,required int version,required String event,required String operation,
+  }) async => tx.execute(Sql.named('''
+    INSERT INTO hr.expense_claim_event(company_id,employee_id,claim_id,version,event,actor_id,operation_id)
+    VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@version,
+      @event,CAST(@actor AS uuid),CAST(@operation AS uuid))
+  '''),parameters:{'company':company,'employee':employee,'claim':claim,'version':version,
+    'event':event,'actor':actor,'operation':operation});
+
+  Future<void> _audit(Session tx,{
+    required String actor,required String company,required String claim,
+    required String event,required int version,required int revision,required int cycle,
+  }) async => tx.execute(Sql.named('''
+    INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
+    VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@action,CAST(@claim AS uuid),CAST(@details AS jsonb))
+  '''),parameters:{'company':company,'actor':actor,'action':'expense.claim_$event','claim':claim,
+    'details':jsonEncode({'claim_id':claim,'event':event,'version':version,'revision':revision,'cycle':cycle})});
 
   Future<Map<String, dynamic>> _configEvent(Session tx,{
     required String company,required String? branch,required String type,required String id,

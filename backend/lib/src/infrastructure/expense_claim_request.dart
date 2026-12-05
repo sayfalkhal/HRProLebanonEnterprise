@@ -24,8 +24,8 @@ final class ExpenseClaimRequest {
   );
   static final _configurationRoute = RegExp(
     '^/v1/companies/($directoryUuid)/'
-    '(expense-claim-categories|expense-claim-currencies|expense-claim-review-policies)'
-    '(?:/([a-f0-9-]{36}))?$',
+    '(expense-claim-categories|expense-claim-currencies|expense-claim-review-policy)'
+    '(?:/([a-zA-Z0-9-]{1,80}))?$',
     caseSensitive: false,
   );
   static final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
@@ -35,6 +35,7 @@ final class ExpenseClaimRequest {
   );
   static final _amountPattern = RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$');
   static final _currencyPattern = RegExp(r'^[A-Z]{3}$');
+  static final _currencyPathPattern = RegExp(r'^[A-Z]{3}$');
 
   Future<bool> handle(HttpRequest request) async {
     final match = _route.matchAsPrefix(request.uri.path);
@@ -165,7 +166,7 @@ final class ExpenseClaimRequest {
     HttpRequest request,String actor,String company,RegExpMatch match,
   ) async {
     final resource=match.group(2)!;
-    final id=match.group(3)?.toLowerCase();
+    final id=match.group(3);
     final query=request.uri.queryParametersAll;
     if(query.keys.any((key)=>key!='branch_id') ||
         (query['branch_id']?.length ?? 0)>1) {
@@ -191,6 +192,11 @@ final class ExpenseClaimRequest {
       jsonReply(request.response,201,result); return true;
     }
     if(request.method=='PATCH' && id!=null) {
+      if(resource=='expense-claim-currencies') {
+        if(!_currencyPathPattern.hasMatch(id)) throw const FormatException('Invalid currency code');
+      } else if(!_uuidPattern.hasMatch(id)) {
+        throw const FormatException('Invalid configuration ID');
+      }
       final version=expectedVersion(request);
       final operation=operationId(request);
       final body=await _body(request);
@@ -227,17 +233,17 @@ final class ExpenseClaimRequest {
     _exactKeys(body,{'branch_id','currency','active'});
     if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
     return workflow.createCurrency(actor:actor,company:company,operation:operation,branch:branch,
-      currency:_currency(body['currency']),active:_bool(body['active']));
+      currency:_configuredCurrency(body['currency']),active:_bool(body['active']));
   }
 
   Future<Map<String,dynamic>> _updateCurrency(String actor,String company,String? branch,String code,
     int version,String operation,Map<String,dynamic> body) async {
     _exactKeys(body,{'branch_id','currency','active'});
-    if(_nullableUuid(body['branch_id'])!=branch || _currency(body['currency'])!=code.toUpperCase()) {
+    if(_nullableUuid(body['branch_id'])!=branch || _configuredCurrency(body['currency'])!=code) {
       throw const FormatException('Scope or currency mismatch');
     }
     return workflow.updateCurrency(actor:actor,company:company,operation:operation,branch:branch,
-      currency:code.toUpperCase(),version:version,active:_bool(body['active']));
+      currency:code,version:version,active:_bool(body['active']));
   }
 
   Future<Map<String,dynamic>> _createPolicy(String actor,String company,String? branch,
@@ -327,6 +333,13 @@ final class ExpenseClaimRequest {
       throw const FormatException('Invalid currency');
     }
     return normalized;
+  }
+
+  String _configuredCurrency(Object? value) {
+    if(value is! String || !_currencyPathPattern.hasMatch(value)) {
+      throw const FormatException('Currency code must be uppercase');
+    }
+    return value;
   }
 
   String? _nullableUuid(Object? value) {
