@@ -18,14 +18,14 @@ String _trainingCatalogText(BuildContext context, String ar, String en, String f
 String _providerStatusLabel(BuildContext context, String status) => switch (status) {
   'active' => _trainingCatalogText(context, 'نشط', 'Active', 'Actif'),
   'archived' => _trainingCatalogText(context, 'مؤرشف', 'Archived', 'Archivé'),
-  _ => status,
+  _ => _trainingCatalogText(context, 'حالة غير متاحة', 'Status unavailable', 'Statut indisponible'),
 };
 
 String _courseStatusLabel(BuildContext context, String status) => switch (status) {
   'draft' => _trainingCatalogText(context, 'مسودة', 'Draft', 'Brouillon'),
   'active' => _trainingCatalogText(context, 'نشط', 'Active', 'Actif'),
   'archived' => _trainingCatalogText(context, 'مؤرشف', 'Archived', 'Archivé'),
-  _ => status,
+  _ => _trainingCatalogText(context, 'حالة غير متاحة', 'Status unavailable', 'Statut indisponible'),
 };
 
 String _trainingTypeLabel(BuildContext context, TrainingCourseType? type) => switch (type) {
