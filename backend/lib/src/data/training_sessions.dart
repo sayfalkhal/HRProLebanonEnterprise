@@ -259,7 +259,8 @@ final class TrainingSessions {
             hr.can_access(CAST(@company AS uuid),'training.export')
               OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.export')
           ELSE hr.can_access(CAST(@company AS uuid),'training.export')
-            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.export') END
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.export') END,
+          hr.can_access(CAST(@company AS uuid),'training.manage')
       '''),
       parameters: {'company': company, 'branch': branch},
     );
@@ -271,6 +272,7 @@ final class TrainingSessions {
       'can_record_attendance': row[3] == true,
       'can_review': row[4] == true,
       'can_export': row[5] == true,
+      'can_manage_company': row[6] == true,
     };
   }
 
