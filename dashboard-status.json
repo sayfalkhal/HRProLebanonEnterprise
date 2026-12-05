@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T11:53:38Z",
+  "updatedAt": "2026-12-05T11:56:29Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@03f3b61. W4 normal-synced owner-proposed capability endpoint PR #433@f751c33 to current base; three intended backend/request/source files; W3/W6 review. W5 integrates this exact route in #363, gating writes by exact company/branch `can_manage` and failing closed. No RLS changes. #425/#432 are current-base source PRs; W4/W6 review. #415/#418/#421/#423 await normal sync to latest B010. #383 current source review found retry error clearing issue; W5/W2 will address after fleet stack.",
+  "currentSubphase": "B010@03f3b61. #433@2703c56 rejects duplicate branch_id keys and has source regression; W1/W3/W6 review. W2 opened #434@a032f3a to clear stale #383 error after successful retry, stacked and NOT RUN; W6 reviewed clean. W5 integrates exact capability in #363 and refreshes #415/#418/#421. W2 syncs #423 with current B010. #425/#432 are synced source PRs; #430 waits for capability route. No tests/checks.",
   "currentBatch": "B010@03f3b61 (includes #410); current F43 stacks #418/#421/#423, F42 #415, source #425/#430/#432, F47 #363 capability work.",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@03f3b61. W4 opened #433@f751c33 after normal merge of latest batch; exact capability route uses company-only omission and exact branch validation, reads no fleet rows, and leaves migration116 RLS unchanged. W3/W6 review; W5 integrates the route in #363 with fail-closed controls. #425/#432 synced and pending refreshed reviews; #430 capability matrix held until route lands. #415/#418/#421/#423 need latest-base sync. #383 has a retry error-state defect. No tests/checks/build/analyze/format/setup; main unchanged and test gate locked.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@03f3b61. W4 fixed #433 duplicate branch_id handling at 2703c56 via queryParametersAll and source assertion; W1/W3/W6 review current head. W2 opened #434@a032f3a for #383 retry-state defect, stacked on #383; one page/widget source pair, NOT RUN, W6 review clean. W5 owns #363 exact capability UI and needs latest-base sync for #415/#418/#421; #423 likewise syncs after #410. #425/#432 latest source heads ready for review. RLS question on #360 remains separate. No tests/checks/build/analyze/format/setup; main unchanged.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate review-clean B010 stacks; coordinate exact F47 capability UI and separate RLS blocker.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
+      "task": "Integrate current review-clean stacks, coordinate #433 capability API and dependent UI.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
       "branch": "B010@03f3b61",
-      "lastDelivery": "W4 opened synced #433@f751c33; W5 wiring UI; test gate locked."
+      "lastDelivery": "W4 fixed duplicate branch filter; W2 opened #434 retry regression; RLS remains separate."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Support W5/W2 with retry-state fix and verify current #415/#418/#421 after sync.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#383/#415 review; F28 follow-up",
-      "lastDelivery": "Reviewed #415/#410 clean; #383 retry behavior defect identified."
+      "task": "Review #433@2703c56 exact scope/duplicate query handling and #415 after latest sync.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#433 endpoint review; #415 current-base review",
+      "lastDelivery": "Reviewed #415/#410 clean; #383 retry-state defect assigned."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Complete #423 current-head sync/review and prepare isolated retry-error fix after W5 fleet edit.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#423 current base; #383 retry-state plan",
-      "lastDelivery": "#423 previously narrowed to five files; #383 scope is aligned but retry error persists after success."
+      "task": "Complete current #434 dependency chain; sync #423 to latest B010 after current route/stack.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#434 retry fix; #423 current sync",
+      "lastDelivery": "Opened #434@a032f3a; W6 review clean, NOT RUN."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review #433 current head and add source cases if a coverage gap remains; review refreshed source PRs.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#433 behavior cases; #425/#432",
-      "lastDelivery": "#425/#432 synced to 03f3; capability contract tied to #360."
+      "task": "Cover duplicate branch_id denial in source matrix; review latest source PRs.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#433 source matrix; #425/#432 review",
+      "lastDelivery": "Prepared F47 capability matrix; duplicate query case assigned."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement/finalize exact scope endpoint; review W3 cases; leave migration116 RLS untouched.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#433 exact capability API",
-      "lastDelivery": "#433@f751c33 synced to B010 with exactly three files."
+      "task": "Confirm current #433 review and find next unblocked backend requirement, no RLS changes.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#433 capability API fixed; next F47 slice",
+      "lastDelivery": "Pushed #433@2703c56 repeated-branch rejection."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Sync #363 to current base and consume #433 exact endpoint; fail closed; refresh dependents.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#363 exact capability UI; #415/#418/#421 sync",
-      "lastDelivery": "#363 sync to 9d6; new endpoint head #433 ready for UI integration."
+      "task": "Consume exact #433 API in fleet UI; sync current branch and dependency stacks.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#363 capability UI; #415/#418/#421 sync",
+      "lastDelivery": "W4 endpoint head #433 available; #363/latest dependents need refresh."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review current #433 and refreshed source PRs; review #363 after W5 wiring.",
-      "updatedAt": "2026-12-05T11:53:38Z",
-      "lastConfirmedAt": "2026-12-05T11:53:38Z",
-      "branch": "#433/#425/#432 reviews; current UI stack",
-      "lastDelivery": "Previously reviewed F43/F42 stacks clean before latest-base sync."
+      "task": "Review #433 duplicate query fix, #434 retry fix, and current F42/F43/F41 source heads.",
+      "updatedAt": "2026-12-05T11:56:29Z",
+      "lastConfirmedAt": "2026-12-05T11:56:29Z",
+      "branch": "#433/#434 and current source review",
+      "lastDelivery": "Found duplicate branch_id gap; W4 fixed it; #434 retry review clean."
     }
   ],
   "items": [
@@ -4124,11 +4124,11 @@
     {
       "id": "B010-F42-CLAIM-CURRENCY-PREFLIGHT",
       "status": "in_progress",
-      "name": "#415@eb51a92 two intended files reviewed; needs current-base sync after #410 before integration.",
+      "name": "#415 two-file F42 delta reviewed by W1/W6; current B010 sync after #410 pending.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/415",
       "branch": "#415@6e256a6",
-      "updatedAt": "2026-12-05T11:53:38Z"
+      "updatedAt": "2026-12-05T11:56:29Z"
     },
     {
       "id": "B010-F43-STORED-SCOPE-SOURCE",
@@ -4142,20 +4142,20 @@
     {
       "id": "B010-F43-AMENDMENT-UI",
       "status": "code_ready",
-      "name": "#410 merged; #418/#421 need normal sync with latest B010@03f3b61 before integration.",
+      "name": "#410 merged; #418/#421 refreshed sync with latest batch pending.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/410",
       "branch": "batch/B010@03f3b61",
-      "updatedAt": "2026-12-05T11:53:38Z"
+      "updatedAt": "2026-12-05T11:56:29Z"
     },
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#423@df7549b five-file history delta passed W6 review; latest B010 sync queued after #410 merge.",
+      "name": "#423 five-file history delta reviewed clean, latest-base sync pending; W2 owns current sync.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
       "branch": "#423@df7549b; batch/B010@9d64ba8",
-      "updatedAt": "2026-12-05T11:52:14Z"
+      "updatedAt": "2026-12-05T11:56:29Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
@@ -4178,11 +4178,20 @@
     {
       "id": "B010-F47-EXACT-CAPABILITY",
       "status": "in_progress",
-      "name": "PR #433@f751c33 is synced to B010@03f3b61; exact-scope company/branch can_manage only, no vehicle/child reads, RLS unchanged. W3/W6 review and W5 UI integration active.",
+      "name": "#433@2703c56 rejects repeated branch_id via queryParametersAll and source assertion; W1/W3/W6 current review. RLS unchanged.",
       "worker": "W4/W5/W3/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/360#issuecomment-7433963952",
-      "branch": "#433@f751c33; batch/B010@03f3b61",
-      "updatedAt": "2026-12-05T11:53:38Z"
+      "branch": "#433@2703c56",
+      "updatedAt": "2026-12-05T11:56:29Z"
+    },
+    {
+      "id": "B010-F43-POLICY-RETRY",
+      "status": "in_progress",
+      "name": "#383 retry defect: #434@a032f3a clears old error after successful branch retry and adds a failed-first/successful-retry widget source case. Stacked on #383; NOT RUN.",
+      "worker": "W2/W5/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/434",
+      "branch": "#434@a032f3a → #383@d9d2a00",
+      "updatedAt": "2026-12-05T11:56:29Z"
     }
   ],
   "blockers": [
@@ -5894,6 +5903,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W4 normal-synced #433@f751c33 with B010@03f3b61; three-file endpoint/request/source-test diff. Owner proposal #360/7433963952 is now implemented as exact company-only/branch capability, no fleet-row reads, no RLS change. W3/W6 review; W5 consumes in #363 fail-closed. #425/#432 synced; #430 capability matrix awaits route. #383 retry-state bug and #415/#418/#421/#423 latest sync remain active. No tests/checks/build/analyze/format/setup; no main change."
+    },
+    {
+      "at": "2026-12-05T11:56:29Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W4 fixed #433 duplicate branch_id gap at 2703c56 using queryParametersAll and source assertion; W1/W3/W6 current review. W2 opened #434@a032f3a for stale error after successful #383 branch reload, one page and widget source test; W6 review clean, NOT RUN. W5 continues #363 capability UI and base refresh; W2 #423 sync; #425/#432 current source review. No tests/checks/build/analyze/format/setup; testGate locked; 66/66 and official metrics unchanged; main unchanged."
     }
   ],
   "progressV2": {
