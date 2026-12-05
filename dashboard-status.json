@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:55:00Z",
+  "updatedAt": "2026-12-05T06:58:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,10 +68,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 reviewer queue UI follow-up to #385 using actor-bound current-step contract #224/#7433590617; F42 claim UI/payment audit as backup.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
-      "branch": "PR #385@d0b6655; PR #387@5633bd8",
+      "task": "F43 reviewer queue UI delivered as #390@7b4ce32; now audit approved F42 claims UI/payment workflow gaps and prepare next client slice.",
+      "updatedAt": "2026-12-05T06:58:00Z",
+      "lastConfirmedAt": "2026-12-05T06:58:00Z",
+      "branch": "task/B010-W2-F43-review-queue-ui@7b4ce32",
       "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
     },
     {
@@ -79,9 +79,9 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Add NOT RUN F43 source regressions for actual submitter vs creator, rejection/resubmission, and event actor/op guards for #389.",
-      "updatedAt": "2026-12-05T06:50:00Z",
-      "lastConfirmedAt": "2026-12-05T06:50:00Z",
+      "task": "F43 NOT RUN regression source for #389: server employee filter, submitter provenance, reviewer queue scope, amendment rollback, event actor/op guards; checkpoint pending.",
+      "updatedAt": "2026-12-05T06:58:00Z",
+      "lastConfirmedAt": "2026-12-05T06:58:00Z",
       "branch": "task/B010-W3-F43-travel-tests (starting from batch/B010)",
       "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
     },
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #389@ccaf327; advise merge readiness with W3 sources, then review W4 F42 policy/workflow contract.",
-      "updatedAt": "2026-12-05T06:55:00Z",
-      "lastConfirmedAt": "2026-12-05T06:55:00Z",
+      "task": "F47 source audit #363/#364 vs #238/#360, separating safe fixes from unresolved owner policy; then review #390/F42 branch.",
+      "updatedAt": "2026-12-05T06:58:00Z",
+      "lastConfirmedAt": "2026-12-05T06:58:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Verified #388 scope controls and #389 latest grant coverage; F43 queue contract is manager execution detail; no checks."
     }
@@ -3959,11 +3959,11 @@
     {
       "id": "B010-F43-REVIEW-QUEUE",
       "status": "in_progress",
-      "worker": "W2/W3/W4/W6",
-      "name": "Actor-bound review queue contract #224/#7433590617: exact company or branch scope, only current pending step assigned to authenticated actor, employee.read_sensitive; W4 API, W2 UI, W3 NOT RUN coverage, W6 review.",
-      "branch": "PR #389@d035f27",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
-      "updatedAt": "2026-12-05T06:46:00Z"
+      "worker": "W2/W3/W6",
+      "name": "W2 delivered #390@7b4ce32 stacked on #385: explicit company/branch scope, server-assigned current steps, can_review decision gate, If-Match/op-id, NOT RUN scope/deny/localization/replay/conflict cases; W3 API coverage and W6 review pending.",
+      "branch": "task/B010-W2-F43-review-queue-ui@7b4ce32",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/390",
+      "updatedAt": "2026-12-05T06:58:00Z"
     },
     {
       "id": "B010-F42-REVIEW-POLICY-WORKFLOW",
@@ -3973,6 +3973,15 @@
       "branch": "F42 task branch from batch/B010@459d601",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
       "updatedAt": "2026-12-05T06:55:00Z"
+    },
+    {
+      "id": "B010-F42-UI-NEXT-SLICE",
+      "status": "in_progress",
+      "worker": "W2/W6",
+      "name": "W2 begins F42 approved #220 UI audit/next client slice after #390; no guessed route or payment policy. W6 supplies source audit and #220 stage boundaries.",
+      "branch": "F42 UI follow-up after PR #390",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
+      "updatedAt": "2026-12-05T06:58:00Z"
     }
   ],
   "blockers": [
@@ -5412,6 +5421,18 @@
       "worker": "W4",
       "status": "active",
       "message": "Assigned F42 stage-2 backend work under owner-approved #220, migration120 after F44 migration119; no tests."
+    },
+    {
+      "at": "2026-12-05T06:58:00Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "Pushed #390@7b4ce32 actor-bound travel reviewer queue UI/client with NOT RUN widget cases; assigned next F42 approved-scope UI slice."
+    },
+    {
+      "at": "2026-12-05T06:58:00Z",
+      "worker": "W6",
+      "status": "active",
+      "message": "Started F47 source audit against #238/#360, distinguishing policy-blocked access from independent implementation."
     }
   ],
   "progressV2": {
