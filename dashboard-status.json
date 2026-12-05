@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:57:14Z",
+  "updatedAt": "2026-12-05T21:58:30Z",
   "currentPhase": 4,
   "currentSubphase": "Draft #547@5a2280b remains pending W6 independent security review. Native reauth keeps exact SID/elevation checks, local/domain handling, localized CredUI and secure native buffer zeroing; the coverage matrix labels Windows behavior NOT RUN.",
   "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 retained; evidence lower bound 19.9% (1315.25/66); 11 code-ready, 0 accepted. B010@77f6903 after #550. #548 synced to new base at 81508cb. Open drafts #549/#551, #552/#553, #554/#555/#557/#558/#559. W1 is implementing exact F42 route anchoring from owner #391. #290 and #175 remain narrow owner decisions. No tests/build/analyze/format; TestGate locked; W3/W5 disclosed accidental whitespace-only git diff --check usage.",
+  "summary": "66/66 retained; evidence lower bound 19.9% (1315.25/66); 11 code-ready, 0 accepted. B010@77f6903 after #550. #548 synced@81508cb. #560 F42 exact-route fix opened; W4 is preparing an F43 stale-refresh guard. Open drafts #549/#551, #552/#553, #554/#555/#557/#558/#559. #290 and #175 owner decisions remain pending. TestGate locked; no tests/build/analyze/format; W3/W5 disclosed prior whitespace-only diff checks.",
   "next": "Complete exact-head source reviews and coverage; integrate reviewed drafts in dependency order; continue F42/F43/F46 independent implementation. Preserve six-phase/TestGate gates and all 66 requirements.",
   "testGate": "locked",
   "phases": [
@@ -58,12 +58,12 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implementing F42 full-route anchor for expense submit/resubmit under owner #391; exact route defect isolated.",
-      "updatedAt": "2026-12-05T21:57:14Z",
-      "lastConfirmedAt": "2026-12-05T21:57:14Z",
-      "branch": "task/B010-W1-F42-exact-transition-path; B010@77f6903",
-      "lastDelivery": "Implementing F42 full-route anchor for expense submit/resubmit under owner #391; exact route defect isolated.",
-      "backupTask": "Independent F42 source audit outside blocked payment #220."
+      "task": "PR #560@e5d0d80 anchors F42 submit/resubmit transition to exact full route; W3 coverage requested.",
+      "updatedAt": "2026-12-05T21:58:30Z",
+      "lastConfirmedAt": "2026-12-05T21:58:30Z",
+      "branch": "PR #560@e5d0d80; base B010@77f6903",
+      "lastDelivery": "PR #560@e5d0d80 anchors F42 submit/resubmit transition to exact full route; W3 coverage requested.",
+      "backupTask": "Independent F42 backend audit outside payment #220."
     },
     {
       "id": "W2",
@@ -82,24 +82,24 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "#548 synced@81508cb after #550; coverage queue includes #557/#558/#559 and W1 F42 exact-route.",
-      "updatedAt": "2026-12-05T21:57:14Z",
-      "lastConfirmedAt": "2026-12-05T21:57:14Z",
-      "branch": "PR #548@81508cb; #551@681f300; #552@d063430; #557@b94b568",
-      "lastDelivery": "#548 synced@81508cb after #550; coverage queue includes #557/#558/#559 and W1 F42 exact-route.",
-      "backupTask": "Independent source coverage across F42/F43/F46."
+      "task": "Coverage queued for #560 exact route and upcoming W4 stale-refresh guard; PR #557 covers #555; syncing/reviewing #548 and other drafts.",
+      "updatedAt": "2026-12-05T21:58:30Z",
+      "lastConfirmedAt": "2026-12-05T21:58:30Z",
+      "branch": "PR #548@81508cb; #557@b94b568; new coverage branches pending",
+      "lastDelivery": "Coverage queued for #560 exact route and upcoming W4 stale-refresh guard; PR #557 covers #555; syncing/reviewing #548 and other drafts.",
+      "backupTask": "F43/F46 source coverage for #558/#559."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "#555 reviewed; authored #559@fc8c9c5 for unknown travel decision label; continue F43 source audit.",
-      "updatedAt": "2026-12-05T21:57:14Z",
-      "lastConfirmedAt": "2026-12-05T21:57:14Z",
-      "branch": "PR #559@fc8c9c5; base B010@686cc2a",
-      "lastDelivery": "#555 reviewed; authored #559@fc8c9c5 for unknown travel decision label; continue F43 source audit.",
-      "backupTask": "Review-independent F43 read screen."
+      "task": "Preparing F43 TravelRequestReadPage generation guard; overlapping refresh may let stale response overwrite newer result. PR pending, coverage requested.",
+      "updatedAt": "2026-12-05T21:58:30Z",
+      "lastConfirmedAt": "2026-12-05T21:58:30Z",
+      "branch": "audit current B010@77f6903; W4 implementation branch/PR pending",
+      "lastDelivery": "Preparing F43 TravelRequestReadPage generation guard; overlapping refresh may let stale response overwrite newer result. PR pending, coverage requested.",
+      "backupTask": "Independent F43 read-flow source audit."
     },
     {
       "id": "W5",
@@ -5056,11 +5056,11 @@
       "id": "B010-W1-F42-EXACT-ROUTE",
       "status": "in_progress",
       "worker": "W1/W3/W6",
-      "name": "Anchor expense submit/resubmit transition detection to exact F42 routes; reject unrelated suffix matches",
-      "branch": "task/B010-W1-F42-exact-transition-path; based on B010@77f6903; PR pending",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/391",
+      "name": "Anchor expense submit/resubmit transition detection to exact F42 routes; reject arbitrary prefix/suffix matches",
+      "branch": "PR #560@e5d0d80; base B010@77f690399cbdacdd1d7e6f068ce60c079a7fd89f; coverage pending",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/560",
       "testStatus": "NOT RUN",
-      "backup": "F42 independent backend audit, excluding payment details in #220"
+      "backup": "F42 source audit excluding owner-blocked payment #220"
     },
     {
       "id": "B010-W3-F43-EVENT-COVERAGE",
@@ -5091,6 +5091,16 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/559",
       "testStatus": "NOT RUN",
       "backup": "Independent F43 source audit"
+    },
+    {
+      "id": "B010-W4-F43-REFRESH-GUARD",
+      "status": "in_progress",
+      "worker": "W4/W3/W6",
+      "name": "Prevent stale travel-list refresh responses from overwriting newer requests or errors",
+      "branch": "Audit current B010@77f6903; implementation PR pending; controlled-completer coverage requested",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/348",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F43 read-flow audit"
     }
   ],
   "blockers": [
@@ -5184,7 +5194,8 @@
     "T07 #290: #547 is merged to B010@686cc2a; #550@a2c2cc9 hardens all-buffer cleanup and awaits W6 exact-head review. Owner clarification is pending on whether cached domain credentials satisfy fresh reauthentication; W1 research indicates INTERACTIVE success alone cannot prove online DC validation. No runtime/tests.",
     "Prior worker sessions returned “workspace is out of credits”; replacement W1–W6 are now confirmed running in this session with current assignments. Do not claim background activity beyond this confirmed session. TestGate remains locked.",
     "Owner decisions pending: #290 cached-domain online validation behavior; #175 contract event semantics/effective eligibility and simultaneous branch-vs-employment_type conflict handling. Only affected dependencies are paused; independent work continues.",
-    "W3 and W5 disclosed accidental use of `git diff --check` for whitespace inspection only during source reviews; no tests/build/analyze/format ran. They were directed not to repeat check commands."
+    "W3 and W5 disclosed accidental use of `git diff --check` for whitespace inspection only during source reviews; no tests/build/analyze/format ran. They were directed not to repeat check commands.",
+    "F43 TravelRequestReadPage refresh guard: W4 found overlapping refreshes can resolve out of order and stale data/error may overwrite the newest result; focused source change and controlled response coverage are being prepared. No checks/tests."
   ],
   "events": [
     {
@@ -7270,12 +7281,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#550 merged into B010@77f6903 after W6 source review; #548 synced and now 81508cb on new base. W1 isolated an exact-route F42 contract defect and is preparing an implementation PR; W2 reviewed #554 with no issue and continues audit; W4 opened #559; W5 opened #558; W3 opened #557 and is covering newly assigned work; W6 continues exact-head review/checkpoint. No tests/build/analyze/format; W3/W5 disclosed earlier whitespace-only git diff --check usage. 66/66; 19.9%; 11 ready; 0 accepted; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T21:58:30Z",
+      "worker": "M/W1/W3/W4",
+      "status": "active",
+      "message": "W1 opened #560@e5d0d80 on B010@77f6903 to enforce exact F42 full-route recognition; W3 coverage requested. W4 found F43 travel-list refresh responses can race and is preparing a generation guard with controlled-Completer coverage; PR pending. No tests/checks. Dashboard metrics unchanged; TestGate locked."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:57:14Z",
+    "asOf": "2026-12-05T21:58:30Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
@@ -7694,6 +7711,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Updated B010 state to 77f6903, synced #548@81508cb, recorded F42 exact-route defect and new F43/F46 drafts #557–#559. Checkpoint #348 refresh requested. No tests/build/analyze/format; whitespace-only diff-check disclosures recorded; metrics unchanged/TestGate locked."
+    },
+    {
+      "at": "2026-12-05T21:58:30Z",
+      "worker": "M/W1/W3/W4",
+      "status": "active",
+      "message": "Recorded #560 exact F42 route PR and W4 F43 stale-refresh source fix in preparation; requested W3 coverage and updated assignments. No tests/checks; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
