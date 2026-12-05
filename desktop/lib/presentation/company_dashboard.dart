@@ -13,6 +13,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'fleet_management.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -411,6 +412,30 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              title: _text(
+                                context,
+                                'أسطول المركبات',
+                                'Fleet',
+                                'Parc automobile',
+                              ),
+                              detail: _text(
+                                context,
+                                'سجل المركبات والتعيينات والصيانة.',
+                                'Vehicles, assignments, and service history.',
+                                'Véhicules, affectations et historique d’entretien.',
+                              ),
+                              icon: Icons.directions_car_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      FleetManagementPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
                           if (summary.canReadOrganization)
                             SizedBox(
                               width: metricWidth,

@@ -1364,6 +1364,183 @@ class HostClient {
     );
   }
 
+  Future<List<Map<String, dynamic>>> fleetVehicles(
+    String token,
+    String company, {
+    String? branchId,
+    String? status,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+        if (status != null) 'status': status,
+      },
+    );
+    return (body['vehicles'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> fleetVehicle(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
+  Future<Map<String, dynamic>> createFleetVehicle(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetAssignments(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/assignments',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetAssignment(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/assignments',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['assignment'] as Map);
+  }
+
+  Future<Map<String, dynamic>> returnFleetAssignment(
+    String token,
+    String company,
+    Map<String, dynamic> assignment,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'PATCH',
+      '/v1/companies/$company/fleet/assignments/${assignment['id']}/return',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${assignment['version']}',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['assignment'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetServiceRecords(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/service-records',
+      token: token,
+    );
+    return (body['service_records'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetServiceRecord(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/service-records',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['service_record'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetExpenseRecords(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/expense-records',
+      token: token,
+    );
+    return (body['expense_records'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetExpenseRecord(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/expense-records',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['expense_record'] as Map);
+  }
+
   Future<String> signIn(String name, String password) async {
     final body = await _request(
       'POST',
