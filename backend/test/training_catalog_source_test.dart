@@ -38,6 +38,7 @@ void main() {
       late String trainingToken;
       late String sensitiveToken;
       late String company;
+      late String companyB;
       late String branchA;
       late String branchB;
       late String employeeA;
@@ -184,6 +185,9 @@ void main() {
         runtime = open('hr_dev_api', env['HRPRO_DB_PASSWORD']!);
         company = (await owner.execute(
           "SELECT id::text FROM hr.company WHERE code='SYNTH_A'",
+        )).single.first as String;
+        companyB = (await owner.execute(
+          "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
         )).single.first as String;
 
         await owner.runTx((tx) async {
@@ -1791,6 +1795,13 @@ void main() {
           'can_review': false, 'can_export': false,
         });
 
+        final otherCompanyList = await callSessionApi(
+          'GET', '/v1/companies/$companyB/training/instructors',
+          token: managerToken,
+        );
+        expect(otherCompanyList.status, 403);
+        expect(otherCompanyList.body, {'error': 'forbidden'});
+
         final malformed = await callSessionApi(
           'POST', basePath,
           token: managerToken,
@@ -1799,6 +1810,60 @@ void main() {
         );
         expect(malformed.status, 400);
         expect(malformed.body, {'error': 'invalid_training_request'});
+
+        final foreignProvider = await owner.runTx((tx) async {
+          await setActor(tx, manager);
+          return (await tx.execute(Sql.named('''
+            INSERT INTO hr.training_provider(company_id,name_ar,name_en,name_fr,
+              status,created_by)
+            VALUES(CAST(@company AS uuid),@nameAr,@nameEn,@nameFr,'active',
+              CAST(@actor AS uuid)) RETURNING id::text
+          '''), parameters: {
+            'company': companyB,
+            'nameAr': 'مزود اختباري أجنبي',
+            'nameEn': 'Synthetic foreign provider',
+            'nameFr': 'Prestataire synthétique étranger',
+            'actor': manager,
+          })).single.first as String;
+        });
+        try {
+          final beforeForeignReference = await owner.execute(Sql.named('''
+            SELECT count(*) FROM hr.training_instructor
+            WHERE company_id=CAST(@company AS uuid)
+          '''), parameters: {'company': company});
+          final foreignReferenceOperation = operationId(65);
+          final foreignReference = await callSessionApi(
+            'POST', basePath,
+            token: managerToken,
+            body: {...instructorBody, 'provider_id': foreignProvider},
+            headers: {'x-operation-id': foreignReferenceOperation},
+          );
+          expect(foreignReference.status, 400);
+          expect(foreignReference.body, {'error': 'invalid_training_request'});
+          final afterForeignReference = await owner.execute(Sql.named('''
+            SELECT count(*) FROM hr.training_instructor
+            WHERE company_id=CAST(@company AS uuid)
+          '''), parameters: {'company': company});
+          expect(afterForeignReference.single.first,
+              beforeForeignReference.single.first);
+          final foreignReferenceReceipt = await owner.execute(Sql.named('''
+            SELECT count(*) FROM hr.operation_receipt
+            WHERE company_id=CAST(@company AS uuid)
+              AND user_id=CAST(@actor AS uuid)
+              AND operation_id=CAST(@operation AS uuid)
+          '''), parameters: {
+            'company': company, 'actor': manager,
+            'operation': foreignReferenceOperation,
+          });
+          expect(foreignReferenceReceipt.single.first, 0);
+        } finally {
+          await owner.execute(Sql.named('''
+            DELETE FROM hr.training_provider
+            WHERE company_id=CAST(@company AS uuid) AND name_en=@nameEn
+          '''), parameters: {
+            'company': companyB, 'nameEn': 'Synthetic foreign provider',
+          });
+        }
 
         final createOperation = operationId(61);
         final created = await callSessionApi(
@@ -1831,6 +1896,18 @@ void main() {
         expect(replay.body, created.body);
 
         final instructorId = instructor['id'] as String;
+        final createdEvents = await owner.execute(Sql.named('''
+          SELECT event_type,actor_id::text,resource_version
+          FROM hr.training_event
+          WHERE company_id=CAST(@company AS uuid)
+            AND instructor_id=CAST(@instructor AS uuid)
+          ORDER BY resource_version
+        '''), parameters: {'company': company, 'instructor': instructorId});
+        expect(createdEvents, hasLength(1));
+        expect(createdEvents.single[0], 'instructor_created');
+        expect(createdEvents.single[1], manager);
+        expect(createdEvents.single[2], 1);
+
         final listed = await callSessionApi(
           'GET', '$basePath?provider_id=$provider', token: reviewToken,
         );
@@ -1948,6 +2025,19 @@ void main() {
         );
         expect(changedPayloadReplay.status, 409);
         expect(changedPayloadReplay.body, {'error': 'training_conflict'});
+        final instructorEvents = await owner.execute(Sql.named('''
+          SELECT event_type,actor_id::text,resource_version
+          FROM hr.training_event
+          WHERE company_id=CAST(@company AS uuid)
+            AND instructor_id=CAST(@instructor AS uuid)
+          ORDER BY resource_version
+        '''), parameters: {'company': company, 'instructor': instructorId});
+        expect(instructorEvents, hasLength(2));
+        expect(instructorEvents.map((row) => row[0]), [
+          'instructor_created', 'instructor_changed',
+        ]);
+        expect(instructorEvents.map((row) => row[1]), [manager, manager]);
+        expect(instructorEvents.map((row) => row[2]), [1, 2]);
 
         final deniedBefore = await owner.execute(Sql.named('''
           SELECT count(*) FROM hr.training_instructor
@@ -2064,7 +2154,7 @@ void main() {
         expect(replay.body, assigned.body);
 
         final eventRows = await owner.execute(Sql.named('''
-          SELECT event_type,resource_version FROM hr.training_event
+          SELECT event_type,actor_id::text,resource_version FROM hr.training_event
           WHERE company_id=CAST(@company AS uuid)
             AND session_id=CAST(@session AS uuid)
           ORDER BY resource_version DESC LIMIT 1
@@ -2076,7 +2166,8 @@ void main() {
         '''), parameters: {'company': company, 'session': sessionA});
         expect(eventCountAfterAssignment.single.first, nextSessionEventCount);
         expect(eventRows.single[0], 'session_changed');
-        expect(eventRows.single[1], nextSessionVersion);
+        expect(eventRows.single[1], manager);
+        expect(eventRows.single[2], nextSessionVersion);
 
         final assignedList = await callSessionApi(
           'GET', sessionPath, token: managerToken,
