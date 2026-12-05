@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T23:05:00Z",
+  "updatedAt": "2026-12-05T23:09:48Z",
   "currentPhase": 4,
-  "currentSubphase": "F42 locked API/routes/choices and self-service UI #580 plus #578/#588 source coverage are merged to B010; F42 list cap 200/no cursor is raised for owner decision #220. F43 #573 retry guard merged; #586 exact coverage review pending. #582/#587 read-scope pair awaits sync. F46 #589 roster lock fix open; TestGate locked.",
-  "currentBatch": "batch/B010@adf0a9a504513579179f1f344f34138a3883c5d6",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@adf0a9a after #573. F42 self-service helper, API, choices, UI and negative coverage (#579/#583/#584/#578/#580/#588) merged; list pagination cap awaiting owner decision #220. F43 retry guard merged; F43 read-scope routes/coverage pending. F46 roster lock PR #589 pending review. No tests/checks/build/analyze/format.",
-  "next": "W6 review #586/#589, W4 sync #589 and #582 to current B010, W3 finish #587 and source coverage, W2 continue F46 UI audit, W1 continue F41/F43 backend audit. Track owner response on #220; preserve 66 scope and locked TestGate.",
+  "currentSubphase": "Merged F46 roster read-lock fix #589. F43 #582 read-scope API and #587 coverage are being synced after the merge. #586 retry coverage is merged with #573. F44 #590 duplicate actual-history key fix and F42 assertion repair #591 are in review/sync. F42 pagination cap remains owner-pending #220; TestGate locked.",
+  "currentBatch": "batch/B010@b10111b2e197c3c93655cb09994739317455339a",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@b10111b after #589 F46 roster read-lock merge. F42 helper/routes/UI and F43 policy retry+coverage are integrated; #220 200-row pagination decision pending. F43 read-scope #582/#587 and F44 #590/#591 test-only follow-up await sync/review. No tests/checks/build/analyze/format.",
+  "next": "W4 sync #582 to B010@b10111b; W3 retarget #587, sync #591, then W6 review; W5 sync #590; W6 exact review; W2 prepare F46 localized length validation; W1 continue F41 audit. Preserve full scope and locked TestGate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,23 +46,23 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "B010@adf0a9a; merged F42 self-service plus #573 retry guard and coverage; coordinating #582/#587 and #589.",
-      "updatedAt": "2026-12-05T23:05:00Z",
-      "lastConfirmedAt": "2026-12-05T23:05:00Z",
+      "task": "B010@b10111b after #589; coordinate F43 read-scope sync, #590/#591 follow-up reviews, and owner #220 pagination question.",
+      "updatedAt": "2026-12-05T23:09:48Z",
+      "lastConfirmedAt": "2026-12-05T23:09:48Z",
       "branch": "batch/B010@adf0a9a; dashboard gh-pages",
-      "lastDelivery": "Merged #580/#588 and #573; posted F42 list-cap pagination decision #220; dashboard refreshed.",
+      "lastDelivery": "Merged #589; refreshed issue/dashboard state with current blockers; no tests.",
       "backupTask": "Direct source review/integration without tests."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "F41 backend/source audit against #216 and legal constraint; no in-scope settlement policy inference. F42 pagination question #220 pending owner.",
+      "status": "unknown",
+      "task": "Follow-up assigned: F41 backend source audit against #216 and legal constraints; awaiting next report.",
       "updatedAt": "2026-12-05T23:05:00Z",
       "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "B010@adf0a9a; no local changes",
-      "lastDelivery": "Post-merge F42 audit found no concrete auth/identity/response defect; recorded 200-row list cap decision #220; reviewed #582 F43 clear.",
+      "branch": "B010@b10111b; follow-up sent",
+      "lastDelivery": "Reviewed #589 exact session lock and completed F42/F43 source audit; no tests/checks.",
       "backupTask": "F42 self-service API review; no client IDs."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Independent F46 desktop course/session UX audit after F42 self-service merge; no tests/checks.",
-      "updatedAt": "2026-12-05T23:05:00Z",
-      "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "B010@adf0a9a; follow-up F46 UI audit",
-      "lastDelivery": "F42 UI #580 integrated; exact W6 review clear, no tests/checks.",
+      "task": "F46 catalog UI validation for provider/course/code/description server length limits; localized feedback and source coverage on disjoint files.",
+      "updatedAt": "2026-12-05T23:09:48Z",
+      "lastConfirmedAt": "2026-12-05T23:09:48Z",
+      "branch": "F46 form-validation PR in progress; base B010@cb5b351",
+      "lastDelivery": "F42 UI/coverage merged; identified oversized F46 catalog inputs that receive generic server 400, preparing validation.",
       "backupTask": "F43 read UI review/desktop audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "W6 re-review/merge #586 test-only coverage for #573; finish #587 after #582 sync and continue source coverage.",
-      "updatedAt": "2026-12-05T23:05:00Z",
-      "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "#586@628dd3e; #587@2ca0d6a; all source tests NOT RUN",
-      "lastDelivery": "Synced #586 normally to B010 after #573 merge; exact test/matrix diff only, W6 review pending; NOT RUN.",
+      "task": "Sync #587 after W4 updates #582; sync #591 assertion fix to current B010; continue test-source coverage for F43/F46.",
+      "updatedAt": "2026-12-05T23:09:48Z",
+      "lastConfirmedAt": "2026-12-05T23:09:48Z",
+      "branch": "#587@8f296be; #591@1e286c9; sync pending",
+      "lastDelivery": "#591 disabled-account assertion follow-up saved and W6 source-cleared; base cb5 is stale after #589 merge.",
       "backupTask": "F42/F43 source coverage."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Sync #589 F46 roster lock and #582 F43 read-scope branch normally to latest B010; #589 adds session FOR SHARE plus source coverage.",
-      "updatedAt": "2026-12-05T23:05:00Z",
-      "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "#589@9733129 based on B010@2ea6; #582@7247fb5 pending sync",
-      "lastDelivery": "Published #589 at 9733129 for session-row FOR SHARE in TrainingRegistrations.list; source matrix/test written, NOT RUN.",
+      "task": "Normal-sync #582 and #589 to current B010@b10111b; #589 code merged, then prepare exact #582 integration and coordinate #587.",
+      "updatedAt": "2026-12-05T23:09:48Z",
+      "lastConfirmedAt": "2026-12-05T23:09:48Z",
+      "branch": "#582@982761d; #589 merged",
+      "lastDelivery": "Merged #589 F46 session/roster lock at B010@b10111b; #582 sync pending after this merge.",
       "backupTask": "F43 backend source review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "unknown",
-      "task": "Follow-up assigned: F44 history UI audit and then review current F42/F46 UI; awaiting next report.",
+      "task": "Follow-up assigned: sync #590 normally after #589, then await W6 review; awaiting new session confirmation.",
       "updatedAt": "2026-12-05T22:50:00Z",
       "lastConfirmedAt": "2026-12-05T22:50:00Z",
-      "branch": "B010@adf0a9a",
-      "lastDelivery": "Previous delivery #585 merged to B010; F44 history audit follow-up sent.",
+      "branch": "#590@f67fc27, previously base cb5",
+      "lastDelivery": "Published #590 duplicate-actual-history key fix and source cases; sync to new B010 assigned.",
       "backupTask": "Independent F46 source review; no overlapping files."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #586 exact current coverage; #589 exact backend lock fix; #582/#587 read-scope pair; #580/#588 integrated, F42 chain clear.",
-      "updatedAt": "2026-12-05T23:05:00Z",
-      "lastConfirmedAt": "2026-12-05T23:05:00Z",
-      "branch": "Review queue #586@628dd3e, #589@9733129, #582@7247fb5, #587@2ca0d6a",
-      "lastDelivery": "Exact review clear #580/#588 and #573/#586 source, #583/#584 chain; #589/#586 latest review pending.",
+      "task": "Review #590 after sync, #582/#587 after sync, #591 after normal sync; continue #589 follow-up if new issues.",
+      "updatedAt": "2026-12-05T23:09:48Z",
+      "lastConfirmedAt": "2026-12-05T23:09:48Z",
+      "branch": "Review queue #582@982761d, #587@8f296be, #590@f67fc27, #591@1e286c9",
+      "lastDelivery": "Cleared #589 session lock and #591 disabled-account assertion fix; #586 coverage is merged; no tests.",
       "backupTask": "Review updated #574/#575 call sites after W1 pushes exact heads."
     }
   ],
@@ -5324,10 +5324,10 @@
     },
     {
       "id": "B010-W3-F42-SELF-CHOICE-COVERAGE",
-      "status": "code_ready",
+      "status": "in_progress",
       "worker": "W3/W1/W6",
       "name": "Negative source coverage for absent binding, inactive employee, permission/query/body rejection, ID minimization and lock revalidation",
-      "branch": "#578@812d72f merged to B010@0f6649e; negative source coverage NOT RUN",
+      "branch": "#578 merged but disabled-account assertion needed exact correction; #591@1e286c9 W6-clear, sync to B010@b10111b before integration; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/575",
       "testStatus": "NOT RUN",
       "backup": "Continue disjoint F42/F43/F46 work; no client identity or scope expansion."
@@ -5347,7 +5347,7 @@
       "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "Read-only travel request branches/subjects/list for travel.read + employee.read_sensitive; manager routes remain scoped",
-      "branch": "#582@7247fb5 source-clear; #587 coverage at 2ca0d6a needs W6 assertion review and normal sync to B010@adf0a9a; #404 claims excluded",
+      "branch": "#582@982761d source-clear; normal-sync to B010@b10111b pending before #587 retarget; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/582",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5397,20 +5397,30 @@
       "status": "in_progress",
       "worker": "W3/W4/W6",
       "name": "Source coverage for read-scoped travel subjects/list endpoint selectors and scope boundaries",
-      "branch": "#587 current review requested; will sync after #582 normal merge; NOT RUN",
+      "branch": "#587@8f296be source coverage clear; waiting for #582 normal sync then retarget to current B010; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/587",
       "testStatus": "NOT RUN",
       "backup": "Continue F42 denial coverage without claiming runtime test results."
     },
     {
       "id": "B010-W4-F46-REGISTRATION-READ-LOCK",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W4/W3/W6",
       "name": "Hold session scope stable while listing registrations and computing capabilities",
-      "branch": "PR #589@9733129 from B010@2ea6; normal sync to current B010@adf0a9a and W6 review pending; NOT RUN",
+      "branch": "#589@a7910de merged into B010@b10111b; session FOR SHARE + update FOR UPDATE source coverage written, NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/589",
       "testStatus": "NOT RUN",
       "backup": "Continue #582 F43 read-scoped API integration."
+    },
+    {
+      "id": "B010-W2-F46-CATALOG-LENGTH-VALIDATION",
+      "status": "in_progress",
+      "worker": "W2/W3/W6",
+      "name": "Give localized feedback for provider/course/code/description fields beyond server-approved lengths",
+      "branch": "W2 preparing independent UI PR from B010; source coverage NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
+      "testStatus": "NOT RUN",
+      "backup": "Continue F42 UI audit after owner #220 response."
     }
   ],
   "blockers": [
@@ -5516,8 +5526,9 @@
     "F42 security hold: W4 exact review found #583 reviewHistory locks identity but does not recheck scoped claim-read permission in that same transaction; permission may be revoked after separate detail authorization. W1 is fixing. #584@1527b1d inherits #583 and needs explicit source assertions for both submit and employee.read_sensitive. Do not merge until W4/W6 clear updated heads.",
     "F42 self UI #580: W2 is implementing create with `If-Match` bound employee_version from #583. Existing PR is stacked on stale #575; it must sync normally to #584 after implementation/review. No employee/branch IDs may be accepted or exposed.",
     "F42 owner decision #220: self-service claim list is capped at newest 200 without a cursor/has_more field; no silently unbounded query or claim of complete history until owner chooses explicit cap signaling or keyset pagination.",
-    "F43 #582@7247fb5 read-scope API and #587 coverage are reviewed clear but need normal sync to current B010@adf0a9a; #404-linked claims remain excluded.",
-    "F46 roster read consistency: PR #589@9733129 adds session FOR SHARE before registration roster/capability reads plus written source coverage; current base is stale at B010@2ea6, normal sync and W6 review pending. Aggregate reports/hour semantics remain owner-blocked under #457."
+    "F43 #582@982761d and #587@8f296be are source/coverage clear; #582 needs normal sync to B010@b10111b after #589 merge before #587 can retarget and merge.",
+    "F42 #220 owner decision remains pending: newest-200 self claims have no cursor/has_more; keep the existing bound and do not claim complete history until owner chooses signaling or keyset pagination.",
+    "F42 negative coverage follow-up: #578 merged with an inaccurate disabled-account assertion; #591@1e286c9 corrects the assertion to migration 134 and awaits normal sync to B010@b10111b."
   ],
   "events": [
     {
@@ -7699,6 +7710,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #580 F42 self-service UI plus #588 widget/source coverage into B010 (head 2ea6b07); merged #573 retry guard at B010@adf0a9a. #586 is synced test-only coverage awaiting W6 exact review. Logged #220 owner decision for the self-service 200-claim cap without pagination signal. #589 F46 roster lock fix is open from B010@2ea6; #582/#587 read-scope pair needs normal sync. Metrics unchanged; TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-05T23:09:48Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged F46 #589 session/roster read lock into B010@b10111b after exact W1/W6 source review. #586 retry coverage is merged with #573. W4 normal-syncs F43 #582 to the new base; W3 will retarget #587 and sync #591 assertion correction. W5 #590 F44 duplicate history keys awaits sync/review. F42 #220 pagination decision remains owner-pending. F46 W2 length validation started. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
