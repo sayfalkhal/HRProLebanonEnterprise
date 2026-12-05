@@ -618,7 +618,7 @@ class _EmployeeExpenseClaimsViewState
     final signature = jsonEncode({
       'action': creating ? 'create' : 'revise',
       'employee_id': widget.employee.id,
-      'employee_version': widget.employee.version,
+      if (creating) 'employee_version': widget.employee.version,
       'claim_id': creating ? null : claimId,
       'claim_version': creating ? null : version,
       'fields': fields,
