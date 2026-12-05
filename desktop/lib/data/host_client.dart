@@ -21,6 +21,19 @@ class HostError implements Exception {
   final ({String date, String start, String end})? scheduleOverlap;
 }
 
+String? _expenseClaimLimitErrorCode(Object? value) {
+  const codes = {
+    'expense_claim_limit_exceeded',
+    'expense_claim_limit_setup_required',
+    'expense_claim_limit_ambiguous',
+  };
+  return value is String && codes.contains(value) ? value : null;
+}
+
+bool _isExpenseClaimTransitionRequest(String method, String path) =>
+    method == 'POST' &&
+    RegExp(r'/expense-claims/[^/]+/(?:submit|resubmit)$').hasMatch(path);
+
 class Company {
   const Company(
     this.id,
@@ -5785,7 +5798,11 @@ class HostClient {
         ({String date, String start, String end})? overlap;
         try {
           final body = jsonDecode(utf8.decode(response.bodyBytes));
-          if (body case {'error': final String errorCode}) code = errorCode;
+          if (body case {'error': final String errorCode}) {
+            code = _isExpenseClaimTransitionRequest(method, path)
+                ? _expenseClaimLimitErrorCode(errorCode)
+                : errorCode;
+          }
           if (body case {
             'error': 'work_schedule_overlap',
             'date': final String date,
@@ -5802,6 +5819,20 @@ class HostClient {
           code: code,
           scheduleOverlap: overlap,
         );
+      }
+      if (response.statusCode == 422) {
+        String? code;
+        if (_isExpenseClaimTransitionRequest(method, path)) {
+          try {
+            final body = jsonDecode(utf8.decode(response.bodyBytes));
+            if (body case {'error': final Object errorCode}) {
+              code = _expenseClaimLimitErrorCode(errorCode);
+            }
+          } on FormatException {
+            // Keep unknown or malformed claim-transition errors generic.
+          }
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
       }
       if (response.statusCode == 413) {
         String? code;
