@@ -27,6 +27,7 @@ import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
 import 'f44_goal_management_page.dart';
 import 'performance_cycles_page.dart';
+import 'employee_shift_requests_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -672,6 +673,32 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 metricWidth: metricWidth,
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-f25-my-shift-requests'),
+                              title: _text(
+                                context,
+                                'طلباتي للمناوبات',
+                                'My shift requests',
+                                'Mes demandes de service',
+                              ),
+                              detail: _text(
+                                context,
+                                'إرسال طلب تغيير ذاتي أو تبديل مناوبة والرد على الدعوات الموجهة إليك.',
+                                'Request a self shift change or swap and respond to invitations addressed to you.',
+                                'Demandez un changement personnel ou un échange de service et répondez aux invitations qui vous sont adressées.',
+                              ),
+                              icon: Icons.swap_horiz,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => EmployeeShiftRequestsPage(
+                                    company: company,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
