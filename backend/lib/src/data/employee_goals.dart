@@ -368,7 +368,6 @@ final class EmployeeGoals {
         cipher.fingerprint(fields['description'] as String)}],
     mutate: (tx) async {
       final locked = await _lockGoal(tx, company, goal);
-      await _requireSameGoalScope(tx, company, goal, fields);
       if (locked.version != version ||
           !{'draft','assigned'}.contains(locked.status) ||
           await _hasActual(tx, company, goal)) {
@@ -852,28 +851,6 @@ final class EmployeeGoals {
       parameters: {'company': company, 'goal': goal},
     );
     return rows.single[0] == true;
-  }
-
-  Future<void> _requireSameGoalScope(
-    Session tx,
-    String company,
-    String goal,
-    Map<String, dynamic> fields,
-  ) async {
-    final rows = await tx.execute(
-      Sql.named('''SELECT scope_kind,employee_id::text,team_id::text,branch_id::text
-        FROM hr.employee_goal
-        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@goal AS uuid)'''),
-      parameters: {'company': company, 'goal': goal},
-    );
-    if (rows.isEmpty) throw const OperationDenied();
-    final row = rows.single;
-    if (fields['scope_kind'] != row[0] ||
-        fields['employee_id'] != row[1] ||
-        fields['team_id'] != row[2] ||
-        fields['branch_id'] != row[3]) {
-      throw const OperationConflict();
-    }
   }
 
   Future<int> _nextActualSequence(Session tx, String company, String goal) async {
