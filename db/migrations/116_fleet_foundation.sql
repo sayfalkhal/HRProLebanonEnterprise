@@ -227,9 +227,102 @@ CREATE TABLE hr.fleet_event (
   details jsonb NOT NULL DEFAULT '{}',
   user_id uuid NOT NULL REFERENCES hr.app_user(id),
   occurred_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id)
+  FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id),
+  UNIQUE(company_id,resource_type,resource_id,version)
 );
 CREATE INDEX fleet_event_resource_idx ON hr.fleet_event(company_id,resource_type,resource_id,occurred_at);
+
+CREATE FUNCTION hr.fleet_event_fact_guard()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  target_count integer;
+  target_branch uuid;
+  target_version integer;
+  target_action text;
+  target_details jsonb;
+BEGIN
+  IF NEW.user_id IS DISTINCT FROM hr.actor_id() OR jsonb_typeof(NEW.details)<>'object' THEN
+    RAISE EXCEPTION 'invalid fleet event actor or details' USING ERRCODE='55000';
+  END IF;
+
+  SELECT count(*) INTO target_count FROM (
+    SELECT 'vehicle'::text AS resource_type FROM hr.fleet_vehicle
+      WHERE company_id=NEW.company_id AND id=NEW.resource_id
+    UNION ALL
+    SELECT 'assignment'::text FROM hr.fleet_assignment
+      WHERE company_id=NEW.company_id AND id=NEW.resource_id
+    UNION ALL
+    SELECT 'service_record'::text FROM hr.fleet_service_record
+      WHERE company_id=NEW.company_id AND id=NEW.resource_id
+    UNION ALL
+    SELECT 'expense_record'::text FROM hr.fleet_expense_record
+      WHERE company_id=NEW.company_id AND id=NEW.resource_id
+  ) targets;
+  IF target_count<>1 THEN
+    RAISE EXCEPTION 'fleet event must target exactly one record' USING ERRCODE='23514';
+  END IF;
+
+  CASE NEW.resource_type
+    WHEN 'vehicle' THEN
+      SELECT branch_id,version,
+        CASE WHEN version=1 THEN 'created' ELSE 'updated' END,
+        CASE WHEN version=1 THEN jsonb_build_object('vehicle_type',vehicle_type)
+          ELSE NULL END
+      INTO target_branch,target_version,target_action,target_details
+      FROM hr.fleet_vehicle WHERE company_id=NEW.company_id AND id=NEW.resource_id;
+    WHEN 'assignment' THEN
+      SELECT branch_id,version,
+        CASE WHEN version=1 AND status='active' THEN 'assigned'
+          WHEN version=2 AND status='returned' THEN 'returned' ELSE NULL END,
+        CASE WHEN version=1 THEN jsonb_build_object(
+          'assigned_on',assigned_on::text,'expected_return_on',expected_return_on::text)
+          WHEN version=2 THEN jsonb_build_object(
+            'returned_on',returned_on::text,'odometer_end_km',odometer_end_km,
+            'condition_on_return',condition_on_return)
+          ELSE NULL END
+      INTO target_branch,target_version,target_action,target_details
+      FROM hr.fleet_assignment WHERE company_id=NEW.company_id AND id=NEW.resource_id;
+    WHEN 'service_record' THEN
+      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb
+      INTO target_branch,target_version,target_action,target_details
+      FROM hr.fleet_service_record WHERE company_id=NEW.company_id AND id=NEW.resource_id;
+    WHEN 'expense_record' THEN
+      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb
+      INTO target_branch,target_version,target_action,target_details
+      FROM hr.fleet_expense_record WHERE company_id=NEW.company_id AND id=NEW.resource_id;
+    ELSE
+      RAISE EXCEPTION 'invalid fleet event resource type' USING ERRCODE='23514';
+  END CASE;
+
+  IF target_version IS DISTINCT FROM NEW.version
+    OR target_branch IS DISTINCT FROM NEW.branch_id
+    OR target_action IS DISTINCT FROM NEW.action THEN
+    RAISE EXCEPTION 'fleet event does not match target fact' USING ERRCODE='23514';
+  END IF;
+  IF NEW.resource_type='vehicle' AND NEW.version>1 THEN
+    IF jsonb_typeof(NEW.details->'changed_fields') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'invalid fleet vehicle change facts' USING ERRCODE='23514';
+    END IF;
+    IF NEW.details - 'changed_fields'<>'{}'::jsonb
+      OR jsonb_array_length(NEW.details->'changed_fields')=0
+      OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(NEW.details->'changed_fields') AS x(field)
+        WHERE field NOT IN ('vehicle_type','make','model','year','vin','plate','status',
+          'odometer_km','acquired_on','license_expires_on','insurance_expires_on')
+      )
+      OR (SELECT count(*) FROM jsonb_array_elements_text(NEW.details->'changed_fields'))
+        <>(SELECT count(DISTINCT x.field) FROM jsonb_array_elements_text(NEW.details->'changed_fields') AS x(field)) THEN
+      RAISE EXCEPTION 'invalid fleet vehicle change facts' USING ERRCODE='23514';
+    END IF;
+  ELSIF target_details IS DISTINCT FROM NEW.details THEN
+    RAISE EXCEPTION 'fleet event details do not match target fact' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.fleet_event_fact_guard() FROM PUBLIC;
+CREATE TRIGGER fleet_event_fact_guard BEFORE INSERT ON hr.fleet_event
+FOR EACH ROW EXECUTE FUNCTION hr.fleet_event_fact_guard();
 
 CREATE FUNCTION hr.fleet_append_only()
 RETURNS trigger LANGUAGE plpgsql AS $$
