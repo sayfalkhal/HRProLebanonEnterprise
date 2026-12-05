@@ -10,7 +10,8 @@ void main() {
   group('T07 #290 fresh same-SID reauthentication source invariants (NOT RUN)', () {
     test('native prompt performs nonpersistent interactive password logon', () {
       expect(common, contains('CredUIPromptForWindowsCredentialsW'));
-      expect(common, contains('CREDUIWIN_GENERIC | CREDUIWIN_DO_NOT_PERSIST'));
+      expect(common, contains('CREDUIWIN_GENERIC'));
+      expect(common, isNot(contains('CREDUIWIN_DO_NOT_PERSIST')));
       expect(common, contains('CultureInfo.CurrentUICulture.TwoLetterISOLanguageName'));
       expect(common, contains('مصادقة مسؤول مضيف HR Pro'));
       expect(common, contains('Authentification administrateur de l’hôte HR Pro'));
@@ -25,6 +26,7 @@ void main() {
       );
       expect(common, contains('!Environment.UserInteractive'));
       expect(common, contains('if (promptResult != 0'));
+      expect(common, contains('promptResult != 0 || save || packed == IntPtr.Zero'));
       expect(common, contains('catch\n        {\n            // Native/API failures are an authorization denial'));
     });
 

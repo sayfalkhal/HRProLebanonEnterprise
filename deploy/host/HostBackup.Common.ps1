@@ -107,7 +107,6 @@ public static class HRProHostAuthenticationNative
     }
 
     private const uint CREDUIWIN_GENERIC = 0x00000001;
-    private const uint CREDUIWIN_DO_NOT_PERSIST = 0x00000002;
     private const int ERROR_INSUFFICIENT_BUFFER = 122;
     private const int TokenUser = 1;
     private const int TokenElevation = 20;
@@ -206,8 +205,8 @@ public static class HRProHostAuthenticationNative
             bool save = false;
             uint promptResult = CredUIPromptForWindowsCredentialsW(
                 ref info, 0, ref authPackage, IntPtr.Zero, 0, out packed,
-                out packedBytes, out save, CREDUIWIN_GENERIC | CREDUIWIN_DO_NOT_PERSIST);
-            if (promptResult != 0 || packed == IntPtr.Zero || packedBytes == 0 || packedBytes > 1048576)
+                out packedBytes, out save, CREDUIWIN_GENERIC);
+            if (promptResult != 0 || save || packed == IntPtr.Zero || packedBytes == 0 || packedBytes > 1048576)
                 return false;
 
             bool firstUnpack = CredUnPackAuthenticationBufferW(
