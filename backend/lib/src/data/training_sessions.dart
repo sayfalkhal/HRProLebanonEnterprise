@@ -26,7 +26,7 @@ final class TrainingSessions {
         FROM hr.training_session
         WHERE company_id=CAST(@company AS uuid)
           AND (@branch IS NULL OR branch_id=CAST(@branch AS uuid))
-        ORDER BY starts_at,id LIMIT 500
+        ORDER BY starts_at,id
       '''),
       parameters: {'company': company, 'branch': branch},
     );
