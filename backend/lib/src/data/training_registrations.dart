@@ -87,6 +87,10 @@ final class TrainingRegistrations {
         final locked = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, locked.branch);
         await _lockSensitiveEmployee(tx, company, employee);
+        if (locked.status != 'scheduled' &&
+            !(locked.status == 'draft' && status == 'invited')) {
+          throw const OperationConflict();
+        }
         if (status == 'registered' && locked.capacity != null) {
           final count = await _registrationCount(tx, company, session);
           if (count >= locked.capacity!) throw const OperationConflict();
@@ -178,6 +182,9 @@ final class TrainingRegistrations {
         final lockedSession = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, lockedSession.branch);
         await _lockSensitiveEmployee(tx, company, employee);
+        if (status != 'cancelled' && lockedSession.status != 'scheduled') {
+          throw const OperationConflict();
+        }
         final current = await tx.execute(
           Sql.named('''
             SELECT status,version FROM hr.training_registration
@@ -239,14 +246,18 @@ final class TrainingRegistrations {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT branch_id::text,capacity FROM hr.training_session
+        SELECT branch_id::text,capacity,status FROM hr.training_session
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@session AS uuid)
         FOR UPDATE
       '''),
       parameters: {'company': company, 'session': session},
     );
     if (rows.isEmpty) throw const OperationDenied();
-    return _SessionSnapshot(rows.single[0] as String?, rows.single[1] as int?);
+    return _SessionSnapshot(
+      rows.single[0] as String?,
+      rows.single[1] as int?,
+      rows.single[2] as String,
+    );
   }
 
   Future<void> _requireEnrollScope(
@@ -397,8 +408,9 @@ final class TrainingRegistrations {
 }
 
 final class _SessionSnapshot {
-  const _SessionSnapshot(this.branch, this.capacity);
+  const _SessionSnapshot(this.branch, this.capacity, this.status);
 
   final String? branch;
   final int? capacity;
+  final String status;
 }
