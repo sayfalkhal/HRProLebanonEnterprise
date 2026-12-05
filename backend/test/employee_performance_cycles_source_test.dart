@@ -10,8 +10,27 @@ void main() {
   final migration = File('../db/migrations/125_employee_performance_cycles.sql')
       .readAsStringSync();
   final cipher = File('lib/src/security/field_cipher.dart').readAsStringSync();
+  final api = File('lib/src/infrastructure/api.dart').readAsStringSync();
+  final hostGrants = File('../deploy/host/grant-runtime-role.sql')
+      .readAsStringSync();
+  final devSetup = File('../tools/start-dev-db.ps1').readAsStringSync();
 
   group('F45 performance cycle source contract', () {
+    test('API dispatcher registers the encrypted cycle request and grants match', () {
+      expect(api, contains("import '../data/employee_performance_cycles.dart';"));
+      expect(api, contains("import 'employee_performance_cycles_request.dart';"));
+      expect(api, contains('EmployeePerformanceCycles(store.pool, fieldCipher)'));
+      expect(api, contains('_employeePerformanceCyclesRequest.handle(request)'));
+      expect(hostGrants, contains('hr.employee_performance_cycle_event_id_seq TO hrpro_api'));
+      expect(hostGrants, contains('hr.employee_performance_cycle_scope_access(uuid,uuid,text)'));
+      expect(hostGrants, contains('GRANT UPDATE(status,version,updated_at,updated_by)'));
+      expect(hostGrants, contains('REVOKE UPDATE,DELETE ON hr.employee_performance_cycle,'));
+      expect(devSetup, contains('hr.employee_performance_cycle_event_id_seq TO hr_dev_api'));
+      expect(devSetup, contains('hr.employee_performance_cycle_scope_access(uuid,uuid,text) TO hr_dev_api'));
+      expect(devSetup, contains('GRANT UPDATE(status,version,updated_at,updated_by) ON hr.employee_performance_cycle TO hr_dev_api'));
+      expect(devSetup, contains('REVOKE UPDATE, DELETE ON hr.employee_performance_cycle, hr.employee_performance_cycle_subject'));
+    });
+
     test('request handlers expose only approved cycle setup routes', () {
       expect(request, contains("request.method == 'GET' && cycle == null"));
       expect(request, contains("request.method == 'POST' && cycle == null"));
