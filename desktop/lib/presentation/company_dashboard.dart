@@ -48,19 +48,6 @@ final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
       return directory.items.isNotEmpty;
     });
 
-final _goalManagementAccessProvider = FutureProvider.autoDispose
-    .family<bool, Company>((ref, company) async {
-      final token = ref.watch(sessionProvider);
-      if (token == null) throw const HostError(ApiFailure.unauthorized);
-      final host = ref.watch(hostProvider);
-      final references = F44AuthorizedDirectoryReferences(
-        host: host,
-        token: token,
-        company: company,
-      );
-      return (await references.scopes()).isNotEmpty;
-    });
-
 final _trainingCatalogAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
       final token = ref.watch(sessionProvider);
@@ -100,7 +87,6 @@ final _trainingSessionsAccessProvider = FutureProvider.autoDispose
           capabilities.canRecordAttendance ||
           capabilities.canReview;
     });
-
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -357,45 +343,38 @@ class CompanyDashboardPage extends ConsumerWidget {
                               ),
                             ),
                           Consumer(
-                            builder: (context, ref, _) => ref
-                                .watch(_goalManagementAccessProvider(company))
-                                .maybeWhen(
-                                  data: (allowed) => allowed
-                                      ? SizedBox(
-                                          width: metricWidth,
-                                          child: _QuickAccessCard(
-                                            key: const ValueKey('dashboard-f44-goals-entry'),
-                                            title: _text(context, 'الأهداف ومؤشرات الأداء', 'Goals and KPIs', 'Objectifs et indicateurs'),
-                                            detail: _text(context, 'إدارة الأهداف والنتائج اليدوية ضمن النطاق المصرح به.', 'Manage goals and manual results within your authorized scope.', 'Gérer les objectifs et résultats manuels dans votre périmètre autorisé.'),
-                                            icon: Icons.track_changes_outlined,
-                                            onTap: () {
-                                              final token = ref.read(sessionProvider);
-                                              if (token == null) return;
-                                              final host = ref.read(hostProvider);
-                                              final references = F44AuthorizedDirectoryReferences(
-                                                host: host,
-                                                token: token,
-                                                company: company,
-                                              );
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute<void>(
-                                                  builder: (_) => F44GoalManagementPage(
-                                                    company: company,
-                                                    client: HostF44GoalClient(
-                                                      host: host,
-                                                      token: token,
-                                                      companyId: company.id,
-                                                      references: references,
-                                                    ),
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(),
-                                  orElse: () => const SizedBox.shrink(),
-                                ),
+                            builder: (context, ref, _) => SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-f44-goals-entry'),
+                                title: _text(context, 'الأهداف ومؤشرات الأداء', 'Goals and KPIs', 'Objectifs et indicateurs'),
+                                detail: _text(context, 'إدارة الأهداف والنتائج اليدوية ضمن النطاق المصرح به.', 'Manage goals and manual results within your authorized scope.', 'Gérer les objectifs et résultats manuels dans votre périmètre autorisé.'),
+                                icon: Icons.track_changes_outlined,
+                                onTap: () {
+                                  final token = ref.read(sessionProvider);
+                                  if (token == null) return;
+                                  final host = ref.read(hostProvider);
+                                  final references = F44AuthorizedDirectoryReferences(
+                                    host: host,
+                                    token: token,
+                                    company: company,
+                                  );
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => F44GoalManagementPage(
+                                        company: company,
+                                        client: HostF44GoalClient(
+                                          host: host,
+                                          token: token,
+                                          companyId: company.id,
+                                          references: references,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                           ),
                           Consumer(
                             builder: (context, ref, _) => _trainingCatalogEntry(

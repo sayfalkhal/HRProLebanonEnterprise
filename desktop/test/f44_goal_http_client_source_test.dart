@@ -20,6 +20,12 @@ const _scope = F44GoalScope(
   label: 'Employee A',
 );
 
+const _branchScope = F44GoalScope(
+  type: F44GoalScopeType.branch,
+  id: 'branch-b',
+  label: 'Branch B',
+);
+
 class _References implements F44GoalReferenceSource {
   @override
   Future<List<F44GoalScope>> scopes() async => const [_scope];
@@ -36,7 +42,131 @@ class _References implements F44GoalReferenceSource {
   };
 }
 
+class _UnavailableReferences implements F44GoalReferenceSource {
+  @override
+  Future<List<F44GoalScope>> scopes() async =>
+      throw const HostError(ApiFailure.forbidden);
+
+  @override
+  Future<F44GoalChoices> choices(
+    F44GoalScopeType scopeType, {
+    String? targetId,
+  }) async =>
+      throw const HostError(ApiFailure.forbidden);
+
+  @override
+  Future<Map<String, String>> employeeLabels() async =>
+      throw const HostError(ApiFailure.forbidden);
+}
+
 void main() {
+  test('company scope is sent as an explicit scope kind without target ID', () async {
+    late http.Request captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return _json({
+        'goals': [],
+        'capabilities': {'can_read': true, 'can_manage': true},
+      });
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+    await goals.list(const F44GoalListFilter(
+      scope: F44GoalScope(type: F44GoalScopeType.company, id: null, label: 'Company'),
+    ));
+
+    expect(captured.url.queryParameters, {
+      'scope_kind': 'company',
+      'limit': '100',
+      'offset': '0',
+    });
+    expect(captured.url.queryParameters.keys, isNot(contains('employee_id')));
+    expect(captured.url.queryParameters.keys, isNot(contains('team_id')));
+    expect(captured.url.queryParameters.keys, isNot(contains('branch_id')));
+  });
+
+  test('a target scope without its required target ID sends no capability query', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return _json({'goals': [], 'capabilities': {'can_read': true, 'can_manage': true}});
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+
+    await expectLater(
+      goals.list(const F44GoalListFilter(
+        scope: F44GoalScope(type: F44GoalScopeType.branch, id: null, label: 'Branch'),
+      )),
+      throwsA(isA<FormatException>()),
+    );
+    expect(requests, 0);
+  });
+
+  test('an explicit team tuple remains blocked pending the owner decision', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return _json({'goals': [], 'capabilities': {'can_read': true, 'can_manage': true}});
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+
+    await expectLater(
+      goals.list(const F44GoalListFilter(
+        scope: F44GoalScope(type: F44GoalScopeType.team, id: 'team-c', label: 'Team C'),
+      )),
+      throwsA(isA<FormatException>()),
+    );
+    expect(requests, 0);
+  });
+
+  test('exact branch goal list uses server capabilities without company directory access', () async {
+    late http.Request captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return _json({
+        'goals': [],
+        'capabilities': {'can_read': true, 'can_manage': true},
+      });
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+    final page = await goals.list(const F44GoalListFilter(scope: _branchScope));
+
+    expect(captured.method, 'GET');
+    expect(captured.url.queryParameters, {
+      'scope_kind': 'branch',
+      'branch_id': 'branch-b',
+      'limit': '100',
+      'offset': '0',
+    });
+    expect(page.canRead, isTrue);
+    expect(page.canManage, isTrue);
+    expect(page.goals, isEmpty);
+    expect(page.scopes, contains(_branchScope));
+  });
+
   test('collection filter is one exact scope and preserves scalar revision', () async {
     late http.Request captured;
     final client = MockClient((request) async {

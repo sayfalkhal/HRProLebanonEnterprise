@@ -59,10 +59,12 @@ class F44GoalManagementPage extends StatefulWidget {
 
 class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   F44GoalListResult? _result;
+  List<F44GoalScope> _scopeOptions = const [];
   F44GoalScope? _scope;
   bool _loading = true;
   String? _error;
   bool _creating = false;
+  int _loadGeneration = 0;
   final Map<String, String> _operations = {};
 
   @override
@@ -72,20 +74,48 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
+    final requestedScope = _scope;
     setState(() {
       _loading = true;
       _error = null;
+      _result = null;
     });
     try {
-      final result = await widget.client.list(F44GoalListFilter(scope: _scope));
-      if (!mounted) return;
+      if (_scopeOptions.isEmpty) {
+        try {
+          final scopes = await widget.client.availableScopes();
+          if (!mounted || generation != _loadGeneration) return;
+          setState(() => _scopeOptions = _mergeScopes(
+                const [
+                  F44GoalScope(
+                    type: F44GoalScopeType.company,
+                    id: null,
+                    label: 'Company',
+                    names: {'ar': 'الشركة', 'en': 'Company', 'fr': 'Entreprise'},
+                  ),
+                ],
+                scopes,
+              ));
+        } catch (_) {
+          // Goal data and capabilities come from the goals endpoint. A
+          // directory failure must not grant access or block a direct scope
+          // selected from the server response.
+        }
+      }
+      final result = await widget.client.list(
+        F44GoalListFilter(scope: requestedScope),
+      );
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _result = result;
+        _scopeOptions = _mergeScopes(_scopeOptions, result.scopes);
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _result = null;
         _error = _goalText(
           context,
           'تعذر تحميل الأهداف. تحقق من نطاق الوصول وحاول مجدداً.',
@@ -97,11 +127,55 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
     }
   }
 
+  List<F44GoalScope> _mergeScopes(
+    List<F44GoalScope> first,
+    List<F44GoalScope> second,
+  ) {
+    final result = <F44GoalScope>[...first];
+    for (final scope in second) {
+      // Team-target choices stay closed until the owner resolves #228; a
+      // directory row alone does not establish an F44 target capability.
+      if (scope.type == F44GoalScopeType.team) continue;
+      if (!result.contains(scope)) result.add(scope);
+    }
+    return result;
+  }
+
+  Widget _scopeFilter(BuildContext context) => DropdownButtonFormField<F44GoalScope?>(
+    key: const ValueKey('f44-goal-scope-filter'),
+    initialValue: _scope,
+    decoration: InputDecoration(
+      labelText: _goalText(context, 'نطاق الأهداف', 'Goal scope', 'Périmètre des objectifs'),
+    ),
+    items: [
+      DropdownMenuItem<F44GoalScope?>(
+        value: null,
+        child: Text(_goalText(context, 'كل النطاقات المصرح بها', 'All authorized scopes', 'Tous les périmètres autorisés')),
+      ),
+      for (final scope in _scopeOptions)
+        DropdownMenuItem<F44GoalScope?>(
+          value: scope,
+          child: Text('${_scopeLabel(context, scope.type)} · ${_goalScopeName(context, scope)}'),
+        ),
+    ],
+    onChanged: _loading
+        ? null
+        : (scope) {
+            setState(() {
+              _scope = scope;
+              _result = null;
+            });
+            _load();
+          },
+  );
+
   String _operation(String signature) =>
       _operations.putIfAbsent(signature, newOperationId);
 
   Future<void> _createGoal() async {
-    if (_creating || _scope == null || _result?.canManage != true) return;
+    if (_creating || _loading || _scope == null || _result?.canManage != true) {
+      return;
+    }
     final input = await showDialog<F44GoalRevisionInput>(
       context: context,
       builder: (_) => F44GoalCreateDialog(
@@ -180,7 +254,9 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: _scope != null && _result?.canManage == true
+      floatingActionButton: !_loading &&
+              _scope != null &&
+              _result?.canManage == true
           ? FloatingActionButton.extended(
               key: const ValueKey('f44-goal-create'),
               onPressed: _creating ? null : _createGoal,
@@ -189,9 +265,25 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Column(
+              children: [
+                if (_scopeOptions.isNotEmpty) Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _scopeFilter(context),
+                ),
+                const Expanded(child: Center(child: CircularProgressIndicator())),
+              ],
+            )
           : _error != null
-          ? _errorPane(context, _error!, _load)
+          ? Column(
+              children: [
+                if (_scopeOptions.isNotEmpty) Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _scopeFilter(context),
+                ),
+                Expanded(child: _errorPane(context, _error!, _load)),
+              ],
+            )
           : _result == null
           ? const SizedBox.shrink()
           : RefreshIndicator(
@@ -207,28 +299,7 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
                     'Les résultats suivent le périmètre et les droits du serveur. Les unités différentes ne sont pas agrégées en un score unique.',
                   )),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<F44GoalScope?>(
-                    key: const ValueKey('f44-goal-scope-filter'),
-                    initialValue: _scope,
-                    decoration: InputDecoration(
-                      labelText: _goalText(context, 'نطاق الأهداف', 'Goal scope', 'Périmètre des objectifs'),
-                    ),
-                    items: [
-                      DropdownMenuItem<F44GoalScope?>(
-                        value: null,
-                        child: Text(_goalText(context, 'كل النطاقات المصرح بها', 'All authorized scopes', 'Tous les périmètres autorisés')),
-                      ),
-                      for (final scope in _result!.scopes)
-                        DropdownMenuItem<F44GoalScope?>(
-                          value: scope,
-                          child: Text('${_scopeLabel(context, scope.type)} · ${_goalScopeName(context, scope)}'),
-                        ),
-                    ],
-                    onChanged: (scope) {
-                      setState(() => _scope = scope);
-                      _load();
-                    },
-                  ),
+                  _scopeFilter(context),
                   const SizedBox(height: 12),
                   if (_result!.goals.isEmpty)
                     Padding(
@@ -357,6 +428,17 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       _loading = false;
     });
     if (type == null) return;
+    if (type == F44GoalScopeType.team) {
+      setState(() {
+        _error = _goalText(
+          context,
+          'خيارات أهداف الفرق تنتظر اعتماد مصدر النطاق.',
+          'Team goal choices are unavailable pending an approved scope source.',
+          'Les choix d’objectifs d’équipe attendent une source de périmètre approuvée.',
+        );
+      });
+      return;
+    }
     setState(() => _loading = true);
     try {
       final choices = await widget.client.choices(type);
@@ -549,7 +631,10 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
               initialValue: _scopeType,
               decoration: InputDecoration(labelText: _goalText(context, 'مستوى الهدف', 'Goal level', 'Niveau de l’objectif')),
               items: [
-                for (final type in F44GoalScopeType.values)
+                // #426 requires the matching target with scope_kind. Team
+                // targets remain unavailable pending the owner decision #228.
+                for (final type in F44GoalScopeType.values
+                    .where((type) => type != F44GoalScopeType.team))
                   DropdownMenuItem(value: type, child: Text(_scopeLabel(context, type))),
               ],
               validator: (value) => value == null ? _required(null) : null,
@@ -766,6 +851,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  int _loadGeneration = 0;
   final Map<String, String> _operations = {};
 
   String _operation(String key) => _operations.putIfAbsent(key, newOperationId);
@@ -777,9 +863,12 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
+      _goal = null;
+      _history = null;
     });
     try {
       final values = await Future.wait([
@@ -788,7 +877,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
       ]);
       final goal = values[0] as F44GoalRecord;
       final history = values[1] as F44GoalHistory;
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _goal = goal;
         _history = history;
@@ -796,8 +885,10 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
         _saving = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _goal = null;
+        _history = null;
         _error = _goalText(context, 'تعذر تحميل تفاصيل الهدف.', 'Goal details could not be loaded.', 'Impossible de charger les détails de l’objectif.');
         _loading = false;
       });
