@@ -590,6 +590,10 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
     setState(() {
       _result = Map<String, dynamic>.from(response);
       _result!['entry'] = entry;
+      // The adjustment receipt is intentionally compact and omits allocation
+      // rows. Preserve the exact explicit allocation accepted by the server so
+      // the result remains auditable in the UI after candidate inputs clear.
+      _result!['allocations'] = pending.allocations;
       _candidates = null;
       _candidateLedgerVersion = null;
       _expiryNone = false;
@@ -830,6 +834,17 @@ class _EmployeeLeaveBalanceAdjustmentWorkflowState
               Text('${_adjustmentText(_locale, 'نسخة الحركة', 'Entry ledger version', 'Version de l’écriture')}: ${result['entry']['ledger_version']}'),
               Text('${_adjustmentText(_locale, 'الرصيد بعد التعديل', 'Balance after adjustment', 'Solde après ajustement')}: ${result['balance']}', textDirection: TextDirection.ltr),
               Text('${_adjustmentText(_locale, 'نسخة دفتر الحركات', 'Ledger version', 'Version du registre')}: ${result['ledger_version']}'),
+              if (result['allocations'] is List && (result['allocations'] as List).isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(_adjustmentText(_locale, 'تخصيص الدفعات المسجل', 'Recorded lot allocations', 'Affectations de lots enregistrées')),
+                for (final allocation in result['allocations'] as List)
+                  if (allocation is Map)
+                    Text(
+                      '${allocation['lot_id']} · ${allocation['amount']} ${result['entry']['unit']}',
+                      key: ValueKey('employee-leave-adjustment-result-allocation-${allocation['lot_id']}'),
+                      textDirection: TextDirection.ltr,
+                    ),
+              ],
             ],
           ],
         ),
