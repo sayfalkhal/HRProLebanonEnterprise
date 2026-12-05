@@ -213,6 +213,37 @@ CREATE TRIGGER training_registration_transition_guard
   BEFORE INSERT OR UPDATE ON hr.training_registration FOR EACH ROW
   EXECUTE FUNCTION hr.guard_training_registration_transition();
 
+-- Return only the active seat count needed for a capacity update. The helper
+-- validates the session manager's company/branch scope before reading through
+-- registration RLS; it reveals no employee identifiers or registration rows.
+CREATE FUNCTION hr.training_registration_capacity_count(
+  p_company uuid,p_session uuid)
+RETURNS bigint
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+DECLARE
+  session_branch uuid;
+  seat_count bigint;
+BEGIN
+  SELECT branch_id INTO session_branch FROM hr.training_session
+    WHERE company_id=p_company AND id=p_session;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'training session not found' USING ERRCODE='P0002';
+  END IF;
+  IF session_branch IS NULL THEN
+    IF NOT hr.can_access(p_company,'training.manage') THEN
+      RAISE EXCEPTION 'training session outside manager scope' USING ERRCODE='42501';
+    END IF;
+  ELSIF NOT hr.can_access_branch(p_company,session_branch,'training.manage') THEN
+    RAISE EXCEPTION 'training session outside manager scope' USING ERRCODE='42501';
+  END IF;
+  SELECT count(*) INTO seat_count FROM hr.training_registration
+    WHERE company_id=p_company AND session_id=p_session
+      AND status IN ('registered','confirmed');
+  RETURN seat_count;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.training_registration_capacity_count(uuid,uuid) FROM PUBLIC;
+
 CREATE TABLE hr.training_result (
   company_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT gen_random_uuid(),
