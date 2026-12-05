@@ -20,6 +20,7 @@ import '../data/employee_loans.dart';
 import '../data/employee_assets.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_service_history.dart';
+import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
 import '../data/training_catalog.dart';
 import '../data/training_instructors.dart';
@@ -55,6 +56,7 @@ import 'employee_loan_request.dart';
 import 'employee_asset_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_service_history_request.dart';
+import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
 import 'training_catalog_request.dart';
 import 'training_instructors_request.dart';
@@ -163,6 +165,11 @@ class Api {
     store,
     EmployeeServiceHistory(store.pool, fieldCipher),
   );
+  late final _employeeEosPolicySourcesRequest =
+      EmployeeEosPolicySourcesRequest(
+        store,
+        EmployeeEosPolicySources(store.pool),
+      );
   late final _employeeTrainingRequest = EmployeeTrainingRequest(
     store,
     EmployeeTraining(store.pool, fieldCipher),
@@ -254,6 +261,7 @@ class Api {
               !await _employeeLoanRequest.handle(request) &&
               !await _employeeAssetRequest.handle(request) &&
               !await _employeePerformanceRequest.handle(request) &&
+              !await _employeeEosPolicySourcesRequest.handle(request) &&
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
               !await _trainingCatalogRequest.handle(request) &&
