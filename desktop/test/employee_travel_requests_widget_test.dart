@@ -94,7 +94,63 @@ Future<void> _pumpTravelPage(
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectUnknownTravelStatusLocalized(
+  WidgetTester tester, {
+  required Locale locale,
+  required String expectedLabel,
+}) async {
+  const unknownStatus = 'future_server_status_code';
+  final client = MockClient((request) async {
+    expect(request.method, 'GET');
+    expect(request.url.path, '/v1/companies/company-id/travel/requests');
+    expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+    return http.Response(
+      jsonEncode({
+        'requests': [_travelRequest(status: unknownStatus)],
+        'capabilities': {
+          'can_read': true,
+          'can_manage': false,
+          'can_review': false,
+        },
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+  addTearDown(client.close);
+
+  await _pumpTravelPage(tester, client, locale: locale);
+  expect(find.byKey(const ValueKey('travel-request-request-id')), findsOneWidget);
+  expect(find.textContaining(expectedLabel), findsOneWidget);
+  expect(find.text(unknownStatus), findsNothing);
+  expect(tester.takeException(), isNull);
+}
+
 void main() {
+  testWidgets('unknown travel status is localized in English', (tester) async {
+    await _expectUnknownTravelStatusLocalized(
+      tester,
+      locale: const Locale('en'),
+      expectedLabel: 'Other status',
+    );
+  });
+
+  testWidgets('unknown travel status is localized in Arabic', (tester) async {
+    await _expectUnknownTravelStatusLocalized(
+      tester,
+      locale: const Locale('ar'),
+      expectedLabel: 'حالة أخرى',
+    );
+  });
+
+  testWidgets('unknown travel status is localized in French', (tester) async {
+    await _expectUnknownTravelStatusLocalized(
+      tester,
+      locale: const Locale('fr'),
+      expectedLabel: 'Autre état',
+    );
+  });
+
   testWidgets('reads only the selected employee and gates draft actions', (
     tester,
   ) async {
