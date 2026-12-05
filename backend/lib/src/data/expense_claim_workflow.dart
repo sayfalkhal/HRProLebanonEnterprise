@@ -501,11 +501,13 @@ final class ExpenseClaimWorkflow {
     final rows=await tx.execute(Sql.named('''
       SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
         hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit'),
-        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review')
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review'),
+        hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')
     '''),parameters:{'company':company,'employee':employee});
     final canRead=rows.single[0]==true;
-    final canSubmit=rows.single[1]==true;
-    final canReview=rows.single[2]==true;
+    final sensitive=rows.single[3]==true;
+    final canSubmit=rows.single[1]==true && sensitive;
+    final canReview=rows.single[2]==true && sensitive;
     return {'can_read':canRead,'can_submit':canSubmit,'can_review':canReview,
       'can_resubmit':canSubmit && status=='rejected',
       'can_correct':canSubmit && (status=='approved' || status=='rejected')};
