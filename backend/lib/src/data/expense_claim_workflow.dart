@@ -369,7 +369,7 @@ final class ExpenseClaimWorkflow {
         AND cur.currency=r.currency AND cur.branch_id IS NOT DISTINCT FROM p.branch_id AND cur.active
       WHERE p.company_id=CAST(@company AS uuid) AND p.branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
         AND p.active
-      FOR UPDATE OF p
+      FOR UPDATE OF p,cat,cur
     '''),parameters:{'company':company,'employee':employee,'claim':claim,
       'revision':revision,'branch':branch});
     if(cfg.length!=1) throw const OperationConflict();
