@@ -3,8 +3,8 @@
 Source-only regression coverage for migration121 and the policy-source request
 handler. All fixtures are synthetic. **NOT RUN**; this is not functional
 acceptance. The suite covers the request handler directly and through the main
-`Api` dispatcher at `/v1/companies/{company}/eos/policy-sources`. The dispatcher
-is integrated in current batch/B010 at `2c7b782`.
+`Api` dispatcher at `/v1/companies/{company}/eos/policy-sources`. The feature
+is `f400ea8` and entered batch/B010 via merge `4d145f5`.
 
 | Contract area | Source assertion | Status/dependency |
 |---|---|---|
@@ -15,6 +15,6 @@ is integrated in current batch/B010 at `2c7b782`.
 | Append-only enforcement | Runtime grants provide SELECT/INSERT only; API PATCH/DELETE and ID-targeted mutation paths are absent. Runtime UPDATE/DELETE fail, and source-table immutable trigger remains active even for the owner. Host `hrpro_api` and dev `hr_dev_api` grants are SELECT/INSERT with explicit UPDATE/DELETE revokes; no sequence or direct trigger-function EXECUTE grant is needed. | Grant setup is tracked with W4; no grant scripts are modified here. NOT RUN. |
 | Invalid or denied writes | Invalid verification transition and unauthorized POST do not add a source row, operation receipt, or audit event. | Counts are snapshotted before/after; NOT RUN. |
 | Teardown | Test deletes only its synthetic receipt/audit/source rows inside an owner transaction savepoint with the immutable trigger disabled; rollback restores trigger state on cleanup failure. | No real policy documents or company data; NOT RUN. |
-| Public dispatcher | Main `Api` dispatches the public company-scoped GET and POST routes to the same source request contract. | Integrated in batch/B010@`2c7b782`; direct-handler and dispatcher cases are source-only, NOT RUN. |
+| Public dispatcher | Main `Api` dispatches the public company-scoped GET and POST routes to the same source request contract. | Feature `f400ea8`, integrated by batch merge `4d145f5`; direct-handler and dispatcher cases are source-only, NOT RUN. |
 
 **Execution record:** tests/build/analyze/format/check/codegen/setup NOT RUN.
