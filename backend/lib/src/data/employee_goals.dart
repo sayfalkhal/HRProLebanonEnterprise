@@ -67,10 +67,13 @@ final class EmployeeGoals {
         ? 'branch'
         : null;
     final companyScope = scopeKind == 'company' && targetCount == 0;
-    final exactTargetScope = targetCount == 1 &&
-        (scopeKind == null || scopeKind == targetKind);
+    final exactTargetScope = targetCount == 1 && scopeKind == targetKind;
     final exactScope = companyScope || exactTargetScope;
-    final capabilityScopeKind = companyScope ? 'company' : targetKind;
+    final capabilityScopeKind = companyScope
+        ? 'company'
+        : exactTargetScope
+        ? targetKind
+        : null;
     final hasScopeSelector = scopeKind != null ||
         employee != null || team != null || branch != null;
     final canRead = exactScope
