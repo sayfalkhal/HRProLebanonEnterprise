@@ -1,8 +1,8 @@
 # F46 training catalog rune-length validation coverage
 
 **Source dependency:** PR #592 at
-`de5f1d5b279132a37a65e017c5778896453b1836` (based on B010
-`0b25c3eea606868c3ff7e8d150aa1f4836ad570f`).
+`6789be2cd86ac2d99c115cf21f5ba1b674657408` (based on current B010
+`64a53e43552f056b4ac888eb7ac30b4d0c57aec1`).
 All boundary and localized feedback widget cases are **NOT RUN**.
 
 | Invariant | Scenario | Status |
