@@ -41,6 +41,39 @@ final class ExpenseClaimWorkflow {
     }], 'capabilities': capabilities};
   });
 
+  Future<Map<String, dynamic>> selfChoices({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final scope = await _lockIdentityScope(tx, company);
+    final employee = scope['employee_id'] as String;
+    final branch = scope['branch_id'] as String?;
+    final capabilities = await _choiceCapabilities(tx, company, branch);
+    if (capabilities['can_read_choices'] != true) throw const OperationDenied();
+    final categoryRows = await tx.execute(Sql.named('''
+      SELECT id::text,code,label_ar,label_en,label_fr
+      FROM hr.expense_claim_category
+      WHERE company_id=CAST(@company AS uuid)
+        AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND active
+      ORDER BY lower(code),id
+    '''), parameters: {'company': company, 'branch': branch});
+    final currencyRows = await tx.execute(Sql.named('''
+      SELECT currency FROM hr.expense_claim_currency
+      WHERE company_id=CAST(@company AS uuid)
+        AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND active
+      ORDER BY currency
+    '''), parameters: {'company': company, 'branch': branch});
+    return {
+      'categories': [for (final row in categoryRows) {
+        'id': row[0], 'code': row[1], 'label_ar': row[2],
+        'label_en': row[3], 'label_fr': row[4],
+      }],
+      'currencies': [for (final row in currencyRows) row[0]],
+      'capabilities': {'can_read_choices': true},
+    };
+  });
+
   Future<Map<String, dynamic>> currencies({
     required String actor, required String company, required String? branch,
   }) => pool.runTx((tx) async {
@@ -222,8 +255,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,dynamic>> submit({
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.submit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='draft' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
@@ -247,8 +282,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,dynamic>> resubmit({
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.resubmit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='rejected' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
@@ -331,8 +368,10 @@ final class ExpenseClaimWorkflow {
     required String incurredOn,required String amount,required String currency,
     required String? categoryId,required String? projectReference,
     required String? costCenterId,required String purpose,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.correct',employee,claim,version,incurredOn,amount,currency,
       categoryId,projectReference,costCenterId,cipher.fingerprint(purpose)],mutate:(tx,row) async {
       if(!{'approved','rejected'}.contains(row['status']) || row['version']!=version) {
@@ -382,12 +421,16 @@ final class ExpenseClaimWorkflow {
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
     required String permission,required List<dynamic> canonical,
+    bool selfService = false,
     required Future<Map<String,dynamic>> Function(Session,Map<String,dynamic>) mutate,
   }) => operations.apply(actor:actor,company:company,operation:operation,
-    permission:permission,scopeEmployee:employee,
+    permission:permission,scopeEmployee:selfService ? null : employee,
     scopePermissions:[permission,'employee.read_sensitive'],requireActiveBranches:true,
+    resolveScopeBranches:selfService
+      ? (tx) => _resolveSelfScope(tx,company,employee) : null,
     canonicalInput:jsonEncode(canonical),mutate:(tx) async {
       await _actor(tx,actor);
+      if(selfService) await _lockIdentityScope(tx,company,employee);
       final rows=await tx.execute(Sql.named('''
         SELECT c.id::text,c.status,c.version,c.current_revision,c.current_cycle,
           c.branch_id_at_submission::text,c.submitted_by::text
@@ -455,8 +498,11 @@ final class ExpenseClaimWorkflow {
 
   Future<Map<String,dynamic>> reviewHistory({
     required String actor,required String company,required String employee,required String claim,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
+    if(selfService) await _lockIdentityScope(tx,company,employee);
+    if(selfService) await _requireDetailEmployeeAccess(tx,company,employee);
     final cycles=await tx.execute(Sql.named('''
       SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
         limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
@@ -474,14 +520,17 @@ final class ExpenseClaimWorkflow {
         WHERE s.company_id=CAST(@company AS uuid) AND s.claim_id=CAST(@claim AS uuid)
           AND s.cycle=@cycle ORDER BY s.step_number
       '''),parameters:{'company':company,'claim':claim,'cycle':c[0]});
-      result.add({'cycle':c[0],'revision':c[1],'policy_id':c[2],'policy_version':c[3],
-        'submitted_by':c[4],'status':c[5],
+      result.add({'cycle':c[0],'revision':c[1],if(!selfService) 'policy_id':c[2],
+        'policy_version':c[3],
+        if(!selfService) 'submitted_by':c[4],'status':c[5],
         'limit':c[6]==null ? null : {
-          'policy_id':c[6],'version':c[7],'kind':c[8],'amount':c[9],
-          'match_kind':c[10],'job_title_id':c[11],'effective_on':c[12],
+          if(!selfService) 'policy_id':c[6],'version':c[7],'kind':c[8],'amount':c[9],
+          'match_kind':c[10],if(!selfService) 'job_title_id':c[11],
+          'effective_on':c[12],
         },'steps':[for(final s in steps){
-          'step_number':s[0],'reviewer_user_id':s[1],'decision':s[2],
-          'reason':s[3],'actor_id':s[4],'decided_at':s[5],
+          'step_number':s[0],if(!selfService) 'reviewer_user_id':s[1],
+          'decision':s[2],'reason':s[3],if(!selfService) 'actor_id':s[4],
+          'decided_at':s[5],
         }]});
     }
     return {'review_cycles':result};
@@ -490,8 +539,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,bool>> capabilities({
     required String actor,required String company,required String employee,String? status,
     String? claim,bool isCreator=false,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
+    if(selfService) await _lockIdentityScope(tx,company,employee);
     final rows=await tx.execute(Sql.named('''
       SELECT e.branch_id::text,
         hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
@@ -601,6 +652,42 @@ final class ExpenseClaimWorkflow {
 
   Future<void> _actor(Session tx,String actor) async {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
+  }
+
+  Future<void> _requireDetailEmployeeAccess(
+    Session tx,String company,String employee,
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.read')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.submit')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.review')
+    '''),parameters:{'company':company,'employee':employee});
+    if(rows.single[0]!=true) throw const OperationDenied();
+  }
+
+  Future<Map<String,dynamic>> _lockIdentityScope(
+    Session tx,String company,[String? expectedEmployee],
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT employee_id::text,branch_id::text,employee_version
+      FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))
+    '''),parameters:{'company':company});
+    if(rows.isEmpty || (expectedEmployee!=null && rows.single[0]!=expectedEmployee)) {
+      throw const OperationDenied();
+    }
+    return {'employee_id':rows.single[0],'branch_id':rows.single[1],
+      'employee_version':rows.single[2]};
+  }
+
+  Future<List<String>?> _resolveSelfScope(
+    Session tx,String company,String employee,
+  ) async {
+    final scope=await _lockIdentityScope(tx,company,employee);
+    final branch=scope['branch_id'] as String?;
+    return branch == null ? null : [branch];
   }
 
   Future<void> _requireConfig(Session tx,String company,String? branch) async {

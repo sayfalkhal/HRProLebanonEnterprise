@@ -118,6 +118,7 @@ class _TravelApprovalPolicyPageState
   bool _loadingScope = false;
   bool _saving = false;
   int _generation = 0;
+  int _branchesLoadGeneration = 0;
   final Map<String, String> _pendingOperations = {};
 
   @override
@@ -127,6 +128,7 @@ class _TravelApprovalPolicyPageState
   }
 
   Future<void> _loadBranches() async {
+    final generation = ++_branchesLoadGeneration;
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
@@ -135,22 +137,28 @@ class _TravelApprovalPolicyPageState
       });
       return;
     }
+    setState(() {
+      _loadingBranches = true;
+      _error = null;
+    });
     try {
       final result = await TravelApprovalPolicyClient(
         ref.read(hostProvider),
       ).branches(token, widget.company.id);
-      if (!mounted) return;
+      if (!mounted || generation != _branchesLoadGeneration) return;
       setState(() {
         _branchDirectory = result;
         _error = null;
-        _loadingBranches = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _branchesLoadGeneration) return;
       setState(() {
         _error = error;
-        _loadingBranches = false;
       });
+    } finally {
+      if (mounted && generation == _branchesLoadGeneration) {
+        setState(() => _loadingBranches = false);
+      }
     }
   }
 

@@ -20,6 +20,16 @@ final class ExpenseClaimRequest {
   final ExpenseClaimWorkflow workflow;
   final ExpenseClaimLimits limits;
 
+  static final _mineRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/my-expense-claims'
+    '(?:/($directoryUuid)(?:/(revisions|withdraw|submit|resubmit|corrections))?)?$',
+    caseSensitive: false,
+  );
+  static final _mineChoicesRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/my-expense-claim-choices$',
+    caseSensitive: false,
+  );
+
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/employees/($directoryUuid)'
     '/expense-claims(?:/($directoryUuid)(?:/(revisions|withdraw|submit|review|resubmit|corrections))?)?$',
@@ -45,17 +55,27 @@ final class ExpenseClaimRequest {
   static final _currencyPathPattern = RegExp(r'^[A-Z]{3}$');
 
   Future<bool> handle(HttpRequest request) async {
+    final mineChoicesMatch = _mineChoicesRoute.matchAsPrefix(request.uri.path);
+    final mineMatch = _mineRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
     final configMatch = _configurationRoute.matchAsPrefix(request.uri.path);
     final queueMatch = _queueRoute.matchAsPrefix(request.uri.path);
+    final mineChoicesRouteMatch = mineChoicesMatch != null &&
+        mineChoicesMatch.end == request.uri.path.length
+        ? mineChoicesMatch : null;
+    final mineRouteMatch = mineMatch != null && mineMatch.end == request.uri.path.length
+        ? mineMatch : null;
     final routeMatch = match != null && match.end == request.uri.path.length
         ? match : null;
     final configRouteMatch = configMatch != null && configMatch.end == request.uri.path.length
         ? configMatch : null;
     final queueRouteMatch = queueMatch != null && queueMatch.end == request.uri.path.length
         ? queueMatch : null;
-    if (routeMatch == null && configRouteMatch == null && queueRouteMatch == null) return false;
-    final company = (routeMatch?.group(1) ?? configRouteMatch?.group(1) ?? queueRouteMatch!.group(1)!).toLowerCase();
+    if (routeMatch == null && configRouteMatch == null && queueRouteMatch == null &&
+        mineRouteMatch == null && mineChoicesRouteMatch == null) return false;
+    final company = (routeMatch?.group(1) ?? configRouteMatch?.group(1) ??
+      queueRouteMatch?.group(1) ?? mineRouteMatch?.group(1) ??
+      mineChoicesRouteMatch!.group(1)!).toLowerCase();
     final employee = routeMatch?.group(2)?.toLowerCase();
     final claim = routeMatch?.group(3)?.toLowerCase();
     final action = routeMatch?.group(4);
@@ -66,6 +86,19 @@ final class ExpenseClaimRequest {
       return true;
     }
     try {
+      if (mineChoicesRouteMatch != null) {
+        if (request.method != 'GET') return _methodNotAllowed(request);
+        if (request.uri.queryParameters.isNotEmpty) {
+          throw const FormatException('Unexpected self-service expense choice query');
+        }
+        jsonReply(request.response, 200, await workflow.selfChoices(
+          actor: actor, company: company,
+        ));
+        return true;
+      }
+      if (mineRouteMatch != null) {
+        return await _handleMine(request, actor, company, mineRouteMatch);
+      }
       if (configRouteMatch != null) {
         return await _handleConfiguration(request, actor, company, configRouteMatch);
       }
@@ -236,6 +269,122 @@ final class ExpenseClaimRequest {
     } on FormatException {
       jsonReply(request.response, 400, {'error': 'invalid_expense_claim'});
     }
+    return true;
+  }
+
+  Future<bool> _handleMine(
+    HttpRequest request,
+    String actor,
+    String company,
+    RegExpMatch match,
+  ) async {
+    if (request.uri.queryParameters.isNotEmpty) {
+      throw const FormatException('Unexpected self-service expense claim query');
+    }
+    final employee = await claims.identitySubject(actor: actor, company: company);
+    final claim = match.group(2)?.toLowerCase();
+    final action = match.group(3)?.toLowerCase();
+    if (claim == null && action == null && request.method == 'GET') {
+      final result = await claims.list(
+        actor: actor, company: company, employee: employee, selfService: true,
+      );
+      final capabilities = await workflow.capabilities(
+        actor: actor, company: company, employee: employee,
+        selfService: true,
+      );
+      (result['capabilities'] as Map<String, dynamic>).addAll(capabilities);
+      jsonReply(request.response, 200, result);
+      return true;
+    }
+    if (claim == null && action == null && request.method == 'POST') {
+      final input = await _revisionInput(request);
+      final result = await claims.createDraft(
+        actor: actor, company: company, employee: employee,
+        employeeVersion: expectedVersion(request), operation: operationId(request),
+        incurredOn: input.incurredOn, amount: input.amount, currency: input.currency,
+        categoryId: input.categoryId, projectReference: input.projectReference,
+        costCenterId: input.costCenterId, purpose: input.purpose, selfService: true,
+      );
+      jsonReply(request.response, 201, {'claim': result});
+      return true;
+    }
+    if (claim != null && action == null && request.method == 'GET') {
+      final result = await claims.detail(
+        actor: actor, company: company, employee: employee,
+        claim: claim, selfService: true,
+      );
+      result.addAll(await workflow.reviewHistory(
+        actor: actor, company: company, employee: employee, claim: claim,
+        selfService: true,
+      ));
+      final isCreator = result.remove('_self_is_creator') == true;
+      final claimData = result['claim'] as Map<String, dynamic>;
+      final capabilities = await workflow.capabilities(
+        actor: actor, company: company, employee: employee,
+        status: claimData['status'] as String?, claim: claim,
+        isCreator: isCreator,
+        selfService: true,
+      );
+      capabilities['can_read'] = true;
+      result['capabilities'] = capabilities;
+      jsonReply(request.response, 200, result);
+      return true;
+    }
+    if (claim == null || action == null) return _methodNotAllowed(request);
+    if (request.method != 'POST') return _methodNotAllowed(request);
+    if (action == 'submit' || action == 'resubmit') {
+      await _emptyObject(request);
+      final result = action == 'submit'
+          ? await workflow.submit(
+              actor: actor, company: company, employee: employee, claim: claim,
+              version: expectedVersion(request), operation: operationId(request),
+              selfService: true,
+            )
+          : await workflow.resubmit(
+              actor: actor, company: company, employee: employee, claim: claim,
+              version: expectedVersion(request), operation: operationId(request),
+              selfService: true,
+            );
+      jsonReply(request.response, 200, {'claim': result});
+      return true;
+    }
+    if (action == 'withdraw') {
+      if (request.contentLength != 0) {
+        throw const FormatException('Withdrawal body is not accepted');
+      }
+      final result = await claims.withdrawDraft(
+        actor: actor, company: company, employee: employee, claim: claim,
+        expectedClaimVersion: expectedVersion(request), operation: operationId(request),
+        selfService: true,
+      );
+      jsonReply(request.response, 200, {'claim': result});
+      return true;
+    }
+    if (action == 'revisions') {
+      final input = await _revisionInput(request);
+      final result = await claims.reviseDraft(
+        actor: actor, company: company, employee: employee, claim: claim,
+        expectedClaimVersion: expectedVersion(request), operation: operationId(request),
+        incurredOn: input.incurredOn, amount: input.amount, currency: input.currency,
+        categoryId: input.categoryId, projectReference: input.projectReference,
+        costCenterId: input.costCenterId, purpose: input.purpose, selfService: true,
+      );
+      jsonReply(request.response, 200, {'claim': result});
+      return true;
+    }
+    if (action == 'corrections') {
+      final input = await _revisionInput(request);
+      final result = await workflow.correct(
+        actor: actor, company: company, employee: employee, claim: claim,
+        version: expectedVersion(request), operation: operationId(request),
+        incurredOn: input.incurredOn, amount: input.amount, currency: input.currency,
+        categoryId: input.categoryId, projectReference: input.projectReference,
+        costCenterId: input.costCenterId, purpose: input.purpose, selfService: true,
+      );
+      jsonReply(request.response, 200, {'claim': result});
+      return true;
+    }
+    jsonReply(request.response, 404, {'error': 'not_found'});
     return true;
   }
 

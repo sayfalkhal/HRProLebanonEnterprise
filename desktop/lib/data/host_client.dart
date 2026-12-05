@@ -917,6 +917,123 @@ typedef ExpenseClaimCurrencyChoices = ({
   bool canConfigure,
 });
 
+class MyExpenseClaimsResult {
+  const MyExpenseClaimsResult({
+    required this.claims,
+    required this.capabilities,
+    this.employeeVersion,
+  });
+
+  final List<Map<String, dynamic>> claims;
+  final Map<String, dynamic> capabilities;
+  final int? employeeVersion;
+
+  factory MyExpenseClaimsResult.fromJson(Map<String, dynamic> json) {
+    final rawClaims = json['claims'];
+    final rawCapabilities = json['capabilities'];
+    final rawEmployeeVersion = json['employee_version'];
+    if (rawClaims is! List || rawCapabilities is! Map ||
+        (rawEmployeeVersion != null && rawEmployeeVersion is! int)) {
+      throw const FormatException('Invalid self-service expense claims response');
+    }
+    return MyExpenseClaimsResult(
+      claims: [
+        for (final value in rawClaims)
+          _myExpenseClaimMetadata(value as Map),
+      ],
+      capabilities: Map<String, dynamic>.from(rawCapabilities),
+      employeeVersion: rawEmployeeVersion as int?,
+    );
+  }
+}
+
+class MyExpenseClaimChoices {
+  const MyExpenseClaimChoices({
+    required this.categories,
+    required this.currencies,
+    required this.canReadChoices,
+  });
+
+  final List<ExpenseClaimCategoryChoice> categories;
+  final List<String> currencies;
+  final bool canReadChoices;
+}
+
+Map<String, dynamic> _myExpenseClaimMetadata(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = ['id', 'status', 'version', 'current_revision', 'created_at', 'updated_at'];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
+Map<String, dynamic> _myExpenseClaimDetail(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const headerFields = [
+    'id', 'status', 'version', 'current_revision', 'created_at', 'updated_at',
+  ];
+  const revisionFields = [
+    'revision', 'incurred_on', 'amount', 'currency', 'category_id',
+    'project_reference', 'cost_center_id', 'purpose', 'created_at',
+  ];
+  const historyFields = ['version', 'event', 'created_at'];
+  const cycleFields = ['cycle', 'revision', 'status', 'limit', 'steps'];
+  const limitFields = [
+    'kind', 'amount', 'match_kind', 'effective_on',
+  ];
+  const stepFields = ['step_number', 'decision', 'reason', 'decided_at'];
+  final rawClaim = row['claim'];
+  final rawRevisions = row['revisions'];
+  final rawHistory = row['history'];
+  final rawCycles = row['review_cycles'];
+  final rawCapabilities = row['capabilities'];
+  if (rawClaim is! Map || rawRevisions is! List || rawHistory is! List ||
+      rawCycles is! List || rawCapabilities is! Map) {
+    throw const FormatException('Invalid self-service expense claim detail');
+  }
+  return {
+    'claim': _pickFields(Map<String, dynamic>.from(rawClaim), headerFields),
+    'revisions': [
+      for (final value in rawRevisions)
+        _pickFields(Map<String, dynamic>.from(value as Map), revisionFields),
+    ],
+    'history': [
+      for (final value in rawHistory)
+        _pickFields(Map<String, dynamic>.from(value as Map), historyFields),
+    ],
+    'review_cycles': [
+      for (final value in rawCycles)
+        if (value is Map)
+          () {
+            final cycle = Map<String, dynamic>.from(value);
+            final limit = cycle['limit'];
+            final steps = cycle['steps'];
+            return {
+              ..._pickFields(cycle, cycleFields),
+              if (limit is Map)
+                'limit': _pickFields(Map<String, dynamic>.from(limit), limitFields),
+              if (steps is List)
+                'steps': [
+                  for (final step in steps)
+                    if (step is Map)
+                      _pickFields(Map<String, dynamic>.from(step), stepFields),
+                ],
+            };
+          }(),
+    ],
+    'capabilities': Map<String, dynamic>.from(rawCapabilities),
+  };
+}
+
+Map<String, dynamic> _pickFields(
+  Map<String, dynamic> source,
+  List<String> fields,
+) => {
+  for (final field in fields)
+    if (source.containsKey(field)) field: source[field],
+};
+
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
   final row = Map<String, dynamic>.from(source);
   const fields = [
@@ -4164,6 +4281,155 @@ class HostClient {
       canSubmit: capabilities['can_submit'] == true,
       canReview: capabilities['can_review'] == true,
     );
+  }
+
+  Future<MyExpenseClaimsResult> myExpenseClaims(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claims',
+      token: token,
+    );
+    return MyExpenseClaimsResult.fromJson(body);
+  }
+
+  Future<MyExpenseClaimChoices> myExpenseClaimChoices(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claim-choices',
+      token: token,
+    );
+    final rawCategories = body['categories'];
+    final rawCurrencies = body['currencies'];
+    final capabilities = body['capabilities'];
+    if (rawCategories is! List || rawCurrencies is! List ||
+        capabilities is! Map || capabilities['can_read_choices'] is! bool) {
+      throw const FormatException('Invalid self-service expense choices');
+    }
+    return MyExpenseClaimChoices(
+      categories: [
+        for (final value in rawCategories)
+          _expenseClaimCategoryChoice(Map<String, dynamic>.from(value as Map)),
+      ],
+      currencies: [
+        for (final value in rawCurrencies)
+          _expenseClaimCurrencyCode(value as String),
+      ],
+      canReadChoices: capabilities['can_read_choices'] == true,
+    );
+  }
+
+  Future<Map<String, dynamic>> createMyExpenseClaimDraft(
+    String token,
+    String company,
+    int employeeVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$employeeVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> myExpenseClaimDetail(
+    String token,
+    String company,
+    String claimId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claims/$claimId',
+      token: token,
+    );
+    return _myExpenseClaimDetail(body);
+  }
+
+  Future<Map<String, dynamic>> reviseMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _myExpenseClaimMutation(
+    token, company, claimId, 'revisions', claimVersion, operation, fields,
+  );
+
+  Future<Map<String, dynamic>> correctMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _myExpenseClaimMutation(
+    token, company, claimId, 'corrections', claimVersion, operation, fields,
+  );
+
+  Future<Map<String, dynamic>> submitMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required bool resubmit,
+  }) => _myExpenseClaimMutation(
+    token, company, claimId, resubmit ? 'resubmit' : 'submit',
+    claimVersion, operation, const {},
+  );
+
+  Future<Map<String, dynamic>> withdrawMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims/$claimId/withdraw',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> _myExpenseClaimMutation(
+    String token,
+    String company,
+    String claimId,
+    String action,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims/$claimId/$action',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
   }
 
   Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(
