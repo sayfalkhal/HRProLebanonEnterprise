@@ -22,6 +22,7 @@ http.Response _json(Object value, int status) => http.Response.bytes(
 );
 
 const _companyId = '93000000-0000-4000-a000-000000000001';
+const _branchId = '97000000-0000-4000-a000-000000000001';
 const _vehicleId = '94000000-0000-4000-a000-000000000001';
 const _employeeId = '95000000-0000-4000-a000-000000000001';
 const _vehiclesPath = '/v1/companies/$_companyId/fleet/vehicles';
@@ -40,7 +41,7 @@ Company _company({bool canReadSensitive = false}) => Company(
 Map<String, dynamic> _vehicle({int version = 4}) => {
   'id': _vehicleId,
   'company_id': _companyId,
-  'branch_id': null,
+  'branch_id': _branchId,
   'vehicle_type': 'sedan',
   'make': 'Synthetic make',
   'model': 'Synthetic model',
@@ -107,7 +108,7 @@ Future<void> _mount(WidgetTester tester, MockClient client, {Locale locale = con
 }
 
 void main() {
-  testWidgets('fleet list opens scoped vehicle detail and assignment history', (tester) async {
+  testWidgets('authorized branch actor sees the server-filtered employee label', (tester) async {
     final requests = <String>[];
     final client = MockClient((request) async {
       requests.add('${request.method} ${request.url.path}');
@@ -142,9 +143,40 @@ void main() {
       'GET $_serviceRecordsPath',
       'GET $_expenseRecordsPath',
     ]);
-    expect(find.text('PRIVATE_DRIVER_SENTINEL'), findsNothing);
-    expect(find.text('Employee assignment'), findsOneWidget);
+    // The cached Company capability is false; the current branch-scoped API
+    // response is the authority for whether the label is present.
+    expect(find.text('PRIVATE_DRIVER_SENTINEL'), findsOneWidget);
+    expect(find.text('Employee assignment'), findsNothing);
     expect(find.byKey(const ValueKey('fleet-add-assignment')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a null server-masked employee label stays hidden', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment(employeeLabel: null)]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, canReadSensitive: true);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Employee assignment'), findsOneWidget);
+    expect(find.text('PRIVATE_DRIVER_SENTINEL'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -212,6 +244,116 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('blank required vehicle fields block creation', (tester) async {
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+        postCount++;
+        return _json({'vehicle': _vehicle(version: 1)}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a status.'), findsOneWidget);
+    expect(find.text('Enter a non-negative whole number.'), findsOneWidget);
+    expect(postCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blank required service fields block append', (tester) async {
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _serviceRecordsPath) {
+        postCount++;
+        return _json({'service_record': <String, Object?>{}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-service')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a service type.'), findsOneWidget);
+    expect(find.text('Choose a status.'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    expect(postCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blank required expense fields block append without currency default', (tester) async {
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _expenseRecordsPath) {
+        postCount++;
+        return _json({'expense_record': <String, Object?>{}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-expense')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose an expense type.'), findsOneWidget);
+    expect(find.text('Use YYYY-MM-DD.'), findsOneWidget);
+    expect(find.text('Enter a non-negative decimal amount.'), findsOneWidget);
+    expect(find.text('Use a three-letter currency code.'), findsOneWidget);
+    expect(postCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('assignment uses fetched vehicle version and scoped route', (tester) async {
     http.Request? assignmentRequest;
     var detailReads = 0;
@@ -265,6 +407,87 @@ void main() {
       'odometer_start_km': 12,
     });
     expect(find.text('Authorized driver'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blank required assignment fields block append', (tester) async {
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _assignmentsPath) {
+        postCount++;
+        return _json({'assignment': _assignment()}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-assignment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-assignment-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Required'), findsNWidgets(2));
+    expect(find.text('Enter a non-negative whole number.'), findsOneWidget);
+    expect(postCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blank required return fields block closure', (tester) async {
+    var patchCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/return')) {
+        patchCount++;
+        return _json({'assignment': _assignment()}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Return'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm return'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Use YYYY-MM-DD.'), findsOneWidget);
+    expect(find.text('Choose a condition.'), findsOneWidget);
+    expect(find.text('Enter a non-negative whole number.'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    expect(patchCount, 0);
     expect(tester.takeException(), isNull);
   });
 }

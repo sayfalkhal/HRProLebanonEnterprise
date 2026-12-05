@@ -766,8 +766,8 @@ class _FleetVehicleDetailsDialogState
                   final assignment = _assignments[index];
                   final open = assignment['returned_on'] == null;
                   final rawEmployeeLabel = assignment['employee_label'];
-                  final employeeLabel = widget.company.canReadSensitive &&
-                          rawEmployeeLabel is String
+                  final employeeLabel = rawEmployeeLabel is String &&
+                          rawEmployeeLabel.isNotEmpty
                       ? rawEmployeeLabel
                       : null;
                   final title = employeeLabel == null || employeeLabel.isEmpty
