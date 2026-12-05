@@ -152,8 +152,8 @@ void main() {
               'ALTER TABLE hr.employee_service_history_event DISABLE TRIGGER employee_service_history_event_immutable',
             );
             // Append-only triggers are disabled only while deleting the
-            // synthetic balance and service-history fixtures. Transaction
-            // rollback restores them if any cleanup step fails.
+            // synthetic contract-eligibility, balance, and service-history
+            // fixtures. Transaction rollback restores them if cleanup fails.
             await tx.execute('SAVEPOINT f28_ledger_test_cleanup');
             await tx.execute('SET CONSTRAINTS ALL DEFERRED');
             for (final statement in [
@@ -168,6 +168,7 @@ void main() {
             }
             try {
               for (final table in [
+                'employee_contract_eligibility_event',
                 'employee_leave_balance_opening_review',
                 'employee_leave_balance_lot_allocation',
                 'employee_leave_balance_lot',
@@ -318,7 +319,6 @@ void main() {
                 'employee_service_history_event',
                 'employee_history',
                 'employee_contract_revision',
-                'employee_contract_eligibility_event',
                 'employee_contract_approval_event',
                 'employee_contract_history',
                 'employee_contract',
