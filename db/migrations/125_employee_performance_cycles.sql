@@ -269,8 +269,7 @@ BEGIN
     RAISE EXCEPTION 'performance cycle reviewer list invalid' USING ERRCODE='23514';
   END IF;
   FOREACH reviewer IN ARRAY NEW.reviewer_user_ids LOOP
-    IF reviewer=NEW.assigned_by OR reviewer=cycle_row.created_by
-      OR NOT EXISTS (SELECT 1 FROM hr.app_user u JOIN hr.membership m
+    IF NOT EXISTS (SELECT 1 FROM hr.app_user u JOIN hr.membership m
         ON m.company_id=NEW.company_id AND m.user_id=u.id
       WHERE u.id=reviewer AND u.disabled_at IS NULL)
       OR NOT hr.employee_performance_cycle_user_access(

@@ -70,8 +70,6 @@ void main() {
       expect(migration, contains("AND e.status='active' FOR SHARE"));
       expect(migration, contains('reviewer_user_ids uuid[] NOT NULL'));
       expect(migration, contains('u.disabled_at IS NULL'));
-      expect(migration, contains('reviewer=NEW.assigned_by'));
-      expect(migration, contains('reviewer=cycle_row.created_by'));
       expect(migration, contains("'employee.manage')"));
       expect(migration, contains("'employee.read_sensitive')"));
       expect(migration, contains('NEW.branch_id_at_assignment IS DISTINCT FROM employee_branch'));
