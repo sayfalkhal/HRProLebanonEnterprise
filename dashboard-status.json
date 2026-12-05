@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:19:49Z",
+  "updatedAt": "2026-12-05T15:20:40Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged F42 policy backend/UI (#447/#446) and encrypted F45 cycle foundation (#445) into B010. W4 is adding F45 API dispatch/grants; W3 is syncing #444 source coverage; M/W2 review #442. All tests remain NOT RUN.",
+  "currentSubphase": "Merged F42 policy backend/UI (#447/#446) and encrypted F45 cycle foundation (#445) into B010. W4 is adding F45 API dispatch/grants; W3 is syncing #444 source coverage; M/W2 review #442. All tests remain NOT RUN. W6 inadvertently ran `git diff --check` on W4 uncommitted F45 integration (no output); documented, and no further checks are allowed.",
   "currentBatch": "B010@a6816ab (#445 F45 foundation, #446 F42 UI, #447 F42 backend merged; #444 source tests and #442 UI remain in review)",
-  "summary": "66/66 requirements preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@a6816ab includes F42 exact-scope backend and UI plus F45 encrypted cycle foundation. F45 endpoint dispatch/dev+host grants still pending W4; #444 F42 written-source coverage is syncing/reviewing; #442 F45 setup UI waits on dispatch/grants. Owner #232 correction applied: no reviewer actor/creator exclusion before #246. #418/#421 remain held on #404; #360 remains open. TestGate locked; main ec2c2dd unchanged.",
-  "next": "W4 wire F45 API/FieldCipher dispatch and host/dev grants plus source assertions; W3 sync and finalize #444; W6 re-review #444 and W4 wiring; W2 review #442; W1 begin approved F28 #338 accrual slice on current B010; W5 audit #362 for a contract-ready UI slice. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 requirements preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@a6816ab includes F42 exact-scope backend and UI plus F45 encrypted cycle foundation. F45 endpoint dispatch/dev+host grants still pending W4; #444 F42 written-source coverage is syncing/reviewing; #442 F45 setup UI waits on dispatch/grants. Owner #232 correction applied: no reviewer actor/creator exclusion before #246. #418/#421 remain held on #404; #360 remains open. TestGate locked; main ec2c2dd unchanged. One prohibited check command, `git diff --check`, was inadvertently run by W6 against uncommitted F45 wiring; it returned no output. No tests/build/analyze/format/setup were run; W6 was instructed to stop all checks and record this accurately.",
+  "next": "W4 wire F45 API/FieldCipher dispatch and host/dev grants plus source assertions; W3 sync and finalize #444; W6 re-review #444 and W4 wiring; W2 review #442; W1 begin approved F28 #338 accrual slice on current B010; W5 audit #362 for a contract-ready UI slice. No tests/checks/build/analyze/format/setup. W6 reported one accidental git diff --check (no output); document and do not repeat.",
   "testGate": "locked",
   "phases": [
     {
