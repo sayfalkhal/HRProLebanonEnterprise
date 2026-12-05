@@ -1476,7 +1476,7 @@ class _EmployeeExpenseClaimsViewState
     'approved' => _claimText(context, 'موافق عليها', 'Approved', 'Approuvée'),
     'rejected' => _claimText(context, 'مرفوضة', 'Rejected', 'Rejetée'),
     'pending' => _claimText(context, 'معلقة', 'Pending', 'En attente'),
-    _ => status,
+    _ => _claimText(context, 'حالة أخرى', 'Other status', 'Autre état'),
   };
 
   String _decisionLabel(Object? decision) => switch (decision) {
@@ -1497,7 +1497,12 @@ class _EmployeeExpenseClaimsViewState
     'rejected' => _claimText(context, 'رفض', 'Rejected', 'Rejetée'),
     'resubmitted' => _claimText(context, 'إعادة تقديم', 'Resubmitted', 'Resoumise'),
     'corrected' => _claimText(context, 'تصحيح', 'Corrected', 'Corrigée'),
-    _ => event,
+    _ => _claimText(
+      context,
+      'تغيير حالة آخر',
+      'Other status change',
+      'Autre changement d’état',
+    ),
   };
 
   List<Map<String, dynamic>> get _reviewCycles {
