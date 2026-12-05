@@ -921,7 +921,10 @@ final class _EmployeeProfileDialogState
     if (!_serviceHistoryEventsValid(events, rawVersion)) {
       return _invalidServiceHistory(locale);
     }
-    final nextEventType = _nextServiceEventType(events);
+    final hasUnknownEvent = events.any(
+      (event) => !_knownServiceEventTypes.contains(event['event_type']),
+    );
+    final nextEventType = hasUnknownEvent ? null : _nextServiceEventType(events);
     final lastEffectiveOn = events.isEmpty
         ? null
         : _string(events.last['effective_on']);
@@ -1032,7 +1035,7 @@ final class _EmployeeProfileDialogState
     int version,
   ) {
     if (version != events.length) return false;
-    var expectedType = 'service_started';
+    String? expectedType = 'service_started';
     DateTime? previousDate;
     for (var index = 0; index < events.length; index++) {
       final event = events[index];
@@ -1041,7 +1044,9 @@ final class _EmployeeProfileDialogState
       final effectiveOn = event['effective_on'];
       final reason = event['reason'];
       final source = event['source'];
-      if (eventType != expectedType ||
+      if (eventType is! String ||
+          (_knownServiceEventTypes.contains(eventType) &&
+              expectedType != null && eventType != expectedType) ||
           eventVersion != index + 1 ||
           effectiveOn is! String ||
           reason is! String ||
@@ -1063,7 +1068,7 @@ final class _EmployeeProfileDialogState
         'service_started' => 'terminated',
         'terminated' => 'rehired',
         'rehired' => 'terminated',
-        _ => '',
+        _ => null,
       };
     }
     return true;
@@ -1130,7 +1135,18 @@ final class _EmployeeProfileDialogState
       'Rehire',
       'Réembauche',
     ),
-    _ => eventType,
+    _ => _profileText(
+      locale,
+      'حدث خدمة غير معروف',
+      'Unknown service event',
+      'Événement de service inconnu',
+    ),
+  };
+
+  static const _knownServiceEventTypes = {
+    'service_started',
+    'terminated',
+    'rehired',
   };
 
   Future<void> _addServiceEvent(
