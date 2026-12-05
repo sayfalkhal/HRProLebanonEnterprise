@@ -292,7 +292,13 @@ final class Fleet {
     return pool.runTx((tx) async {
       await _actor(tx,actor);
       if(branch==null) await _scope(tx,company,null,'fleet.read');
-      else await _scopeAny(tx,company,branch,const ['fleet.read','fleet.review']);
+      else {
+        try {
+          await _scope(tx,company,branch,'fleet.read');
+        } on OperationDenied {
+          await _scope(tx,company,null,'fleet.review');
+        }
+      }
       final rows=await tx.execute(Sql.named('''
         SELECT id,resource_type,resource_id::text,action,version,details::text,user_id::text,occurred_at::text
         FROM hr.fleet_vehicle_history(CAST(@company AS uuid),CAST(@vehicle AS uuid))

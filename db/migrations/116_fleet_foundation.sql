@@ -376,7 +376,7 @@ BEGIN
     WHERE v.company_id=p_company AND v.id=p_vehicle;
   IF NOT FOUND OR NOT (CASE WHEN scoped_branch IS NULL THEN hr.can_access(p_company,'fleet.read')
       ELSE hr.fleet_scope_access(p_company,scoped_branch,'fleet.read')
-        OR hr.fleet_scope_access(p_company,scoped_branch,'fleet.review') END) THEN
+        OR hr.can_access(p_company,'fleet.review') END) THEN
     RAISE EXCEPTION 'fleet history scope denied' USING ERRCODE='42501';
   END IF;
   RETURN QUERY SELECT e.id,e.resource_type,e.resource_id,e.action,e.version,e.details,e.user_id,e.occurred_at
