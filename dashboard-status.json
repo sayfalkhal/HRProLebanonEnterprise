@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:17:00Z",
+  "updatedAt": "2026-12-05T06:18:30Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -47,10 +47,10 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "F46 integration/review; documentation PR #379 updates six-worker operating model; then F43 dispatch after W4 handoff.",
-      "updatedAt": "2026-12-05T06:13:47Z",
-      "lastConfirmedAt": "2026-12-05T06:13:47Z",
+      "updatedAt": "2026-12-05T06:18:30Z",
+      "lastConfirmedAt": "2026-12-05T06:18:30Z",
       "branch": "task/B010-M-F46-training-catalog@e6c7657",
-      "lastDelivery": "PR #379@7ac5781 updates AGENTS, manager protocol and dashboard docs for M+W1–W6; no checks."
+      "lastDelivery": "Merged docs PR #379@a7c9c1 into batch/B010; F43 #380 subject identity decision open; integration continues."
     },
     {
       "id": "W1",
@@ -3859,12 +3859,12 @@
     },
     {
       "id": "B010-M-SIX-WORKER-PROTOCOL",
-      "status": "in_progress",
+      "status": "completed",
       "worker": "M",
-      "name": "Manager updated AGENTS.md, MANAGER_PROTOCOL.md and dashboard protocol for owner-approved six-worker model; draft PR #379@7ac5781, documentation only, no checks.",
-      "branch": "task/B010-M-SIX-WORKER-PROTOCOL@7ac5781",
+      "name": "Merged documentation-only PR #379 at a7c9c1dc7c21b5d9345a741dc11513937d9f22e0 into batch/B010; AGENTS, manager protocol, dashboard docs now describe M+W1–W6.",
+      "branch": "batch/B010@a7c9c1d",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/379",
-      "updatedAt": "2026-12-05T06:13:47Z"
+      "updatedAt": "2026-12-05T06:18:30Z"
     },
     {
       "id": "B010-F46-INSTRUCTOR-UI-SOURCE-COVERAGE",
@@ -5140,6 +5140,12 @@
       "worker": "M/W4",
       "status": "blocked",
       "message": "Opened owner decision #380 on F43 reviewer-vs-subject identity; unsafe cross-domain UUID comparison rejected; rest of F43 continues."
+    },
+    {
+      "at": "2026-12-05T06:18:30Z",
+      "worker": "M",
+      "status": "completed",
+      "message": "Merged documentation-only PR #379 into batch/B010 at a7c9c1d; no tests/checks."
     }
   ],
   "progressV2": {
