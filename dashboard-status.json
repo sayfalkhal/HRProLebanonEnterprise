@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:49:00Z",
+  "updatedAt": "2026-12-05T06:50:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -79,9 +79,9 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Add NOT RUN source regression for draft creator vs actual submitter, amendment/resubmit provenance and reviewer-self-denial in #389.",
-      "updatedAt": "2026-12-05T06:49:00Z",
-      "lastConfirmedAt": "2026-12-05T06:49:00Z",
+      "task": "Add NOT RUN F43 source regressions for actual submitter vs creator, rejection/resubmission, and event actor/op guards for #389.",
+      "updatedAt": "2026-12-05T06:50:00Z",
+      "lastConfirmedAt": "2026-12-05T06:50:00Z",
       "branch": "task/B010-W3-F43-travel-tests (starting from batch/B010)",
       "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
     },
@@ -90,11 +90,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F43 backend #389@d70bbb4 fixes submitter provenance: draft creator separate, authenticated submit actor captured on each submission/amendment, DB guard and steps bound to active submitter. W6 re-review/W3 sources pending.",
-      "updatedAt": "2026-12-05T06:49:00Z",
-      "lastConfirmedAt": "2026-12-05T06:49:00Z",
+      "task": "Fix #389 DB provenance: rejected amendment/cancellation must restore prior submitted_by; migration event guards must bind actor/op to request/revision/final decision. Grants already included.",
+      "updatedAt": "2026-12-05T06:50:00Z",
+      "lastConfirmedAt": "2026-12-05T06:50:00Z",
       "branch": "task/B010-W4-F43-travel-request-api@d035f27",
-      "lastDelivery": "Published correction of W6 provenance finding; all checks/tests NOT RUN."
+      "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
     },
     {
       "id": "W5",
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #389 latest @d70bbb4 submitter/DB guard fix and finish #388 review; report remaining F43 security risks.",
-      "updatedAt": "2026-12-05T06:49:00Z",
-      "lastConfirmedAt": "2026-12-05T06:49:00Z",
+      "task": "Review F44 #228 scope/actual lineage contract and W1 migration119 when pushed; re-review #389 reject restore/event actor-op fix.",
+      "updatedAt": "2026-12-05T06:50:00Z",
+      "lastConfirmedAt": "2026-12-05T06:50:00Z",
       "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "Reviewed F43 UI route/scopes clean; #384 localized status confirmed; active review on refreshed F46 PR #388 and #389."
+      "lastDelivery": "Verified #388 scope controls and #389 latest grant coverage; F43 queue contract is manager execution detail; no checks."
     }
   ],
   "items": [
@@ -3933,10 +3933,10 @@
       "id": "B010-F43-TRAVEL-REQUEST-API",
       "status": "in_progress",
       "worker": "W4/W6/W3",
-      "name": "#389@d70bbb4 fixes actual submitter provenance: draft `submitted_by` unset; authenticated actor set on versioned submit/amendment, revision snapshot and DB guard/approval steps use current submitter. W6 re-review + W3 source coverage pending.",
+      "name": "#389@d70bbb4 includes migration118, actor-bound reviewer queue, least-privilege runtime/dev grants and actual submitter capture. W6 found remaining reject restoration + event guard actor/op binding gaps; W4/W3 fixing; NOT RUN.",
       "branch": "task/B010-W4-F43-travel-request-api@d70bbb4",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
-      "updatedAt": "2026-12-05T06:49:00Z"
+      "updatedAt": "2026-12-05T06:50:00Z"
     },
     {
       "id": "B010-F46-COMPANY-SESSION-SCOPE",
@@ -4006,7 +4006,8 @@
     "RESOLVED: F46 dispatch dependency gap fixed; migration117, grants and all five handler/data pairs merged in #366@459d601 to batch/B010.",
     "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
     "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks.",
-    "RESOLVED: #382 closed with deleted base; replacement PR #388 is open on batch/B010 at #388@7e284a1, mergeability awaiting GitHub refresh and W6 review."
+    "RESOLVED: #382 closed with deleted base; replacement PR #388 is open on batch/B010 at #388@7e284a1, mergeability awaiting GitHub refresh and W6 review.",
+    "F43 #389@d70bbb4 remains blocked from integration on W6 findings: rejected amendment/cancellation must restore prior submitted_by, and event guards must bind actor/operation to current revision/decision. W4 fixing; W3 adds NOT RUN cases; independent work continues."
   ],
   "events": [
     {
@@ -5384,6 +5385,12 @@
       "worker": "W6/W3",
       "status": "active",
       "message": "Re-review and NOT RUN regression source assigned for F43 submitter provenance correction."
+    },
+    {
+      "at": "2026-12-05T06:50:00Z",
+      "worker": "W6/W4/W3",
+      "status": "in_progress",
+      "message": "W6 review found two remaining #389 integrity gaps (restore prior submitted_by on rejected amendments; bind transition event actor/op to revision/decision). W4 fixes and W3 writes NOT RUN regressions."
     }
   ],
   "progressV2": {
