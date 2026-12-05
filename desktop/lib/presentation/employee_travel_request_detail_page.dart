@@ -18,7 +18,7 @@ String _revisionKindLabel(BuildContext context, String kind) => switch (kind) {
   'submission' => _travelHistoryText(context, 'تقديم', 'Submission', 'Soumission'),
   'amendment' => _travelHistoryText(context, 'تعديل', 'Amendment', 'Modification'),
   'cancellation' => _travelHistoryText(context, 'طلب إلغاء', 'Cancellation request', 'Demande d’annulation'),
-  _ => kind,
+  _ => _travelHistoryText(context, 'إصدار طلب آخر', 'Other revision', 'Autre révision'),
 };
 
 String _travelHistoryStatus(BuildContext context, String status) => switch (status) {
