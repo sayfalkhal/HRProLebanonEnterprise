@@ -19,7 +19,7 @@ final class EmployeeLeaveBalanceRequest {
     caseSensitive: false,
   );
   static final _child = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/(accruals|adjustments|opening-imports)$',
+    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/(accruals|adjustments|opening-imports|allocation-candidates)$',
     caseSensitive: false,
   );
   static final _review = RegExp(
@@ -47,6 +47,9 @@ final class EmployeeLeaveBalanceRequest {
       final openingQueueRead = child != null &&
           child.group(3) == 'opening-imports' &&
           request.method == 'GET';
+      final allocationCandidatesRead = child != null &&
+          child.group(3) == 'allocation-candidates' &&
+          request.method == 'GET';
       if (base != null && request.method == 'GET') {
         final query = request.uri.queryParametersAll;
         if (!_keys(query, {'leave_type', 'as_of'}) ||
@@ -65,7 +68,10 @@ final class EmployeeLeaveBalanceRequest {
         return true;
       }
       if ((base != null && request.method != 'GET') ||
-          (child != null && request.method != 'POST' && !openingQueueRead) ||
+          (child != null && request.method != 'POST' &&
+              !openingQueueRead && !allocationCandidatesRead) ||
+          (child != null && child.group(3) == 'allocation-candidates' &&
+              !allocationCandidatesRead) ||
           (review != null && request.method != 'POST')) {
         jsonReply(request.response, 405, {'error': 'method_not_allowed'});
         return true;
@@ -78,6 +84,21 @@ final class EmployeeLeaveBalanceRequest {
           actor: actor,
           company: company,
           employee: employee,
+        ));
+        return true;
+      }
+      if (allocationCandidatesRead) {
+        final query = request.uri.queryParametersAll;
+        if (!_keys(query, {'leave_type', 'effective_on'}) ||
+            query.values.any((values) => values.length != 1)) {
+          throw const FormatException('Invalid allocation candidate query');
+        }
+        jsonReply(request.response, 200, await engine.allocationCandidates(
+          actor: actor,
+          company: company,
+          employee: employee,
+          leaveType: _leaveType(request.uri.queryParameters['leave_type']),
+          effectiveOn: _date(request.uri.queryParameters['effective_on']),
         ));
         return true;
       }
