@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:04:41Z",
+  "updatedAt": "2026-12-05T15:06:43Z",
   "currentPhase": 4,
-  "currentSubphase": "#443 F46 retry recovery merged after W6 review. #442 F45 manager UI current head c091cfd has stale-scope guards confirmed by W6; held as draft until W1 migration125/API handlers. W1/W4/W2/W3 continue F45/F42 lanes; W5 audits #329.",
-  "currentBatch": "B010@185a1c5 (#438-441/#443 merged; #442 draft)",
-  "summary": "66/66 scope preserved; 19.6% official lower bound, 11/66 code-ready, 0 accepted. B010@185a1c5 now includes #438/#439/#440/#441/#443. #443 F46 retry recovery and widget source cases are merged, NOT RUN. #442 F45 UI draft has W6-confirmed exact loaded-scope guards but awaits backend implementation. W4 F42 has open lock-order hardening; W1 migration125 F45, W2 F42 UI, W3 F42 source tests. #418/#421 held pending #404; #360 export/RLS open. Main@ec2c2dd unchanged; TestGate locked.",
-  "next": "W1 finish F45 backend and PR; W4 finish F42 migration124 lock order and route; W2 F42 configuration UI; W3 source tests against final contract; W5 assess legacy #329; W6 review #442 backend dependency/new PRs. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "W1 committed F45 backend at 5344db3 and is syncing/opening PR; W4 F42 function/grants strategy changed, W3 updating #444 source tests; W2 builds F42 UI. Manager #442 F45 UI scope guard confirmed, held until backend. W5 syncs #329; W6 replacement reviews.",
+  "currentBatch": "B010@185a1c5 (#438-441/#443 merged; #442 draft; F45/F42 backend PRs pending)",
+  "summary": "66/66 preserved; 19.6% official lower bound, 11/66 code-ready, 0 accepted. B010@185a1c5 includes #438-#441/#443. F45 backend W1 committed migration125/data/request/source tests at 5344db3; draft PR pending current-base sync. F42 W4 changed updates to exact-scope versioned function (EXECUTE grants, no direct UPDATE); W3 #444 must refresh assertions. W2 F42 UI, W5 syncing legacy #329. #442 manager F45 UI draft awaits backend. #418/#421 held pending #404; #360 export/RLS open. Main@ec2c2dd unchanged; TestGate locked.",
+  "next": "W1 sync/open #232 backend PR; W6 review. W4 resolve lock inversion and finalize migration124/service. W3 update/review #444 against function strategy. W2 F42 settings UI. W5 sync #329 preserving conflicts. W6 independent review. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Implement F45 UI and coordinate B010 backend/client integration.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
+      "task": "Implement F45 UI and coordinate F45/F42 integration; hold client merge until backend.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
       "branch": "PR #442@c091cfd",
-      "lastDelivery": "W6 confirmed final scope guard; draft pending W1 backend, NOT RUN.",
+      "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
       "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #232 F45 backend foundation on migration125; no review routes pending #246.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
-      "branch": "W1 replacement backend",
-      "lastDelivery": "Exact route contract is posted; backend implementation still pending.",
+      "task": "Sync/open PR for #232 F45 backend foundation on migration125.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
+      "branch": "task/B010-W1-F45-cycle-foundation@5344db3",
+      "lastDelivery": "Backend migration/data/request/source tests committed; NOT RUN.",
       "backupTask": "Independent review of #436/F48 or another approved backend contract."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement #391 F42 limit setup UI from W4 contract.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
+      "task": "Implement F42 exact-scope limit policy setup UI from W4 route DTO.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
       "branch": "W2 replacement F42 UI",
-      "lastDelivery": "#439 merged; F42 client/page in progress.",
+      "lastDelivery": "W4 posted GET/POST/PATCH route and exact DTO; implementation active.",
       "backupTask": "F42 settings UI once W4 publishes endpoint contract."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Author #391 F42 limit source regression tests/matrix from W4 contract.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
-      "branch": "W3 replacement F42 tests",
-      "lastDelivery": "Reviewing W4 migration124/workflow/request contract; NOT RUN.",
+      "task": "Update #444 F42 source tests/matrix to W4 versioned function and final grants.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
+      "branch": "PR #444 F42 tests",
+      "lastDelivery": "PR opened at 356a91c; W4 now aligned service/grants to function strategy.",
       "backupTask": "F41 #401 API source coverage after #437 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Finish F42 migration124 service/workflow/grants and resolve lock-order risk.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
+      "task": "Finalize F42 migration124/service/function with exact lock ordering and grants.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
       "branch": "task/B010-W4-F42-limits",
-      "lastDelivery": "Identified trigger/advisory lock inversion and redundant definer for correction.",
+      "lastDelivery": "Service calls versioned SECURITY DEFINER function; exact-scope/version checks, EXECUTE grants.",
       "backupTask": "F43 #404 after owner decision."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Assess open legacy PR #329 against F26 scope and current B010.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
-      "branch": "PR #329 review",
-      "lastDelivery": "Merged #443 F46 retry recovery, NOT RUN.",
+      "task": "Normal-sync legacy PR #329 to B010 and resolve four preserved conflicts.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
+      "branch": "PR #329 sync lane",
+      "lastDelivery": "Static review found approved scope but stale base and four conflicts.",
       "backupTask": "F42 settings UI after W4 API contract."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review new W1/W4/W2 PRs; #442 exact scope guard confirmed.",
-      "updatedAt": "2026-12-05T15:04:41Z",
-      "lastConfirmedAt": "2026-12-05T15:04:41Z",
-      "branch": "B010 independent review",
-      "lastDelivery": "Reviewed #442@c091cfd and #443; no checks/tests.",
+      "task": "Independent review of #444 final contract and W1 F45 backend PR.",
+      "updatedAt": "2026-12-05T15:06:43Z",
+      "lastConfirmedAt": "2026-12-05T15:06:43Z",
+      "branch": "W6 replacement review",
+      "lastDelivery": "Review requested; no tests run.",
       "backupTask": "Review source matrix gaps after current PR queue."
     }
   ],
@@ -6105,6 +6105,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #443 into B010@185a1c5 after W6 review. #442 F45 UI c091cfd scope guard confirmed, held for backend dependency. W1/W4/W2/W3 active on F45/F42; W5 audits #329. TestGate locked; main@ec2c2dd unchanged."
+    },
+    {
+      "at": "2026-12-05T15:06:43Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W1 committed F45 backend at 5344db3, syncing/opening PR. W4 aligned F42 update service and function grants; W3 updating #444. W2 F42 UI, W5 syncs #329, W6 reviews. B010@185a1c5, TestGate locked, main@ec2c2dd unchanged."
     }
   ]
 }
