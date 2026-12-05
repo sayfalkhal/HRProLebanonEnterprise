@@ -53,8 +53,8 @@ void main() {
       expect(common, contains('if (!cleanupSucceeded)'));
       expect(common, contains('try { ZeroNativeBuffer(buffer, bytes); }'));
       expect(common, contains('try { Marshal.FreeHGlobal(buffer); }'));
-      expect(common, contains('Marshal.FreeCoTaskMem(packed)'));
-      expect(common, contains('Marshal.FreeHGlobal(password)'));
+      expect(common, contains('Marshal.FreeCoTaskMem(buffer)'));
+      expect(common, contains('Marshal.FreeHGlobal(buffer)'));
       expect(common, isNot(contains('CREDUIWIN_DO_NOT_PERSIST')));
       expect(common, isNot(contains(r'Write-Host $password')));
       expect(common, isNot(contains(r'Write-Output $password')));
