@@ -499,6 +499,7 @@ final class ExpenseClaimWorkflow {
 
   Future<Map<String,bool>> capabilities({
     required String actor,required String company,required String employee,String? status,
+    String? claim,bool isCreator=false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final rows=await tx.execute(Sql.named('''
@@ -526,11 +527,38 @@ final class ExpenseClaimWorkflow {
     if(rows.isEmpty) throw const OperationDenied();
     final canRead=rows.single[1]==true;
     final sensitive=rows.single[4]==true;
-    final canSubmit=rows.single[2]==true && sensitive;
-    final canReview=rows.single[3]==true && sensitive;
+    final canSubmitScope=rows.single[2]==true && sensitive;
+    final rowAccessible=claim==null || canRead || isCreator;
+    final canSubmit=claim==null
+      ? canSubmitScope
+      : canSubmitScope && rowAccessible && status=='draft';
+    var canReview=rows.single[3]==true && sensitive;
+    if(canReview && claim!=null && status=='submitted') {
+      final assigned=await tx.execute(Sql.named('''
+        SELECT EXISTS(SELECT 1 FROM hr.expense_claim c
+          JOIN hr.expense_claim_review_step s ON s.company_id=c.company_id
+            AND s.claim_id=c.id AND s.cycle=c.current_cycle
+          WHERE c.company_id=CAST(@company AS uuid) AND c.employee_id=CAST(@employee AS uuid)
+            AND c.id=CAST(@claim AS uuid) AND c.status='submitted'
+            AND s.reviewer_user_id=CAST(@actor AS uuid)
+            AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id
+                AND d.cycle=s.cycle AND d.step_number=s.step_number)
+            AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_step prior
+              WHERE prior.company_id=s.company_id AND prior.claim_id=s.claim_id
+                AND prior.cycle=s.cycle AND prior.step_number<s.step_number
+                AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+                  WHERE d.company_id=prior.company_id AND d.claim_id=prior.claim_id
+                    AND d.cycle=prior.cycle AND d.step_number=prior.step_number)))
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'actor':actor});
+      canReview=assigned.single[0]==true;
+    } else if(claim!=null) {
+      canReview=false;
+    }
     return {'can_read':canRead,'can_submit':canSubmit,'can_review':canReview,
-      'can_resubmit':canSubmit && status=='rejected',
-      'can_correct':canSubmit && (status=='approved' || status=='rejected')};
+      'can_resubmit':canSubmitScope && rowAccessible && status=='rejected',
+      'can_correct':canSubmitScope && rowAccessible
+        && (status=='approved' || status=='rejected')};
   });
 
   Future<void> _event(Session tx,{
