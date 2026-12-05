@@ -195,6 +195,147 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('branch-only fleet list renders only vehicles returned in scope', (tester) async {
+    final listRequests = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        listRequests.add(request);
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        return _json({'currencies': [], 'vehicles': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+
+    expect(listRequests, hasLength(1));
+    // Branch-only authorization is enforced by the API/RLS. An omitted branch
+    // filter must display the branch-visible rows returned by that contract.
+    expect(listRequests.single.url.queryParameters, isEmpty);
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+    expect(find.text('Synthetic make Synthetic model'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('service form exposes service types, not fuel expense types', (tester) async {
+    http.Request? serviceRequest;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _serviceRecordsPath) {
+        serviceRequest = request;
+        return _json({'service_record': <String, Object?>{}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-service')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fuel'), findsNothing);
+    expect(find.text('Record fuel purchases as vehicle expenses.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-service-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inspection').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-service-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Completed').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-service-date')), '2026-12-05');
+    await tester.enterText(find.byKey(const ValueKey('fleet-service-odometer')), '100');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(serviceRequest, isNotNull);
+    expect(serviceRequest!.headers['if-match'], '4');
+    expect(serviceRequest!.headers['x-operation-id'], isNotEmpty);
+    final body = jsonDecode(serviceRequest!.body) as Map<String, dynamic>;
+    expect(body['service_type'], 'inspection');
+    expect(body['status'], 'completed');
+    expect(body['scheduled_on'], '2026-12-05');
+    expect(body['odometer_km'], 100);
+    expect(body.containsKey('expense_type'), isFalse);
+    expect(body.containsKey('amount'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fuel is created as an expense with amount and currency', (tester) async {
+    http.Request? expenseRequest;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _expenseRecordsPath) {
+        expenseRequest = request;
+        return _json({'expense_record': <String, Object?>{}}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-expense')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-expense-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fuel').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-expense-date')), '2026-12-05');
+    await tester.enterText(find.byKey(const ValueKey('fleet-expense-amount')), '12.50');
+    await tester.enterText(find.byKey(const ValueKey('fleet-expense-currency')), 'usd');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(expenseRequest, isNotNull);
+    expect(expenseRequest!.headers['if-match'], '4');
+    expect(expenseRequest!.headers['x-operation-id'], isNotEmpty);
+    final body = jsonDecode(expenseRequest!.body) as Map<String, dynamic>;
+    expect(body['expense_type'], 'fuel');
+    expect(body['occurred_on'], '2026-12-05');
+    expect(body['amount'], '12.50');
+    expect(body['currency'], 'USD');
+    expect(body.containsKey('service_type'), isFalse);
+    expect(body.containsKey('status'), isFalse);
+    expect(body.containsKey('cost'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('summary uses filters and localizes per-currency totals and alerts', (tester) async {
     final reportRequests = <http.Request>[];
     final client = MockClient((request) async {

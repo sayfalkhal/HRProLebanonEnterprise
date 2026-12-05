@@ -47,7 +47,6 @@ String _fleetServiceType(BuildContext context, String value) => switch (value) {
   'maintenance' => _fleetText(context, 'صيانة', 'Maintenance', 'Entretien'),
   'repair' => _fleetText(context, 'إصلاح', 'Repair', 'Réparation'),
   'inspection' => _fleetText(context, 'فحص', 'Inspection', 'Inspection'),
-  'fuel' => _fleetText(context, 'وقود', 'Fuel', 'Carburant'),
   _ => value,
 };
 
@@ -1633,21 +1632,37 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
           child: Column(
             children: [
               DropdownButtonFormField<String>(
+                key: const ValueKey('fleet-service-type'),
                 initialValue: _type,
                 decoration: InputDecoration(labelText: _fleetText(context, 'نوع الخدمة', 'Service type', 'Type d’entretien')),
                 items: [
                   DropdownMenuItem(value: 'maintenance', child: Text(_fleetText(context, 'صيانة', 'Maintenance', 'Entretien'))),
                   DropdownMenuItem(value: 'repair', child: Text(_fleetText(context, 'إصلاح', 'Repair', 'Réparation'))),
                   DropdownMenuItem(value: 'inspection', child: Text(_fleetText(context, 'فحص', 'Inspection', 'Inspection'))),
-                  DropdownMenuItem(value: 'fuel', child: Text(_fleetText(context, 'وقود', 'Fuel', 'Carburant'))),
                 ],
                 validator: (value) => value == null
                     ? _fleetText(context, 'اختر نوع الخدمة.', 'Choose a service type.', 'Choisissez un type de service.')
                     : null,
                 onChanged: (value) => setState(() => _type = value),
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _fleetText(
+                      context,
+                      'تُسجّل مشتريات الوقود ضمن مصروفات المركبة.',
+                      'Record fuel purchases as vehicle expenses.',
+                      'Enregistrez le carburant dans les dépenses du véhicule.',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
+                key: const ValueKey('fleet-service-status'),
                 initialValue: _status,
                 decoration: InputDecoration(labelText: _fleetText(context, 'الحالة (مطلوبة)', 'Status (required)', 'Statut (obligatoire)')),
                 items: [
@@ -1660,7 +1675,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
                     : null,
                 onChanged: (value) => setState(() => _status = value),
               ),
-              _dateInput(_scheduledOn, _fleetText(context, 'موعد الخدمة · YYYY-MM-DD', 'Scheduled on · YYYY-MM-DD', 'Planifié le · AAAA-MM-JJ'), (value) => _date(value, required: true)),
+              _dateInput(_scheduledOn, _fleetText(context, 'موعد الخدمة · YYYY-MM-DD', 'Scheduled on · YYYY-MM-DD', 'Planifié le · AAAA-MM-JJ'), (value) => _date(value, required: true), key: const ValueKey('fleet-service-date')),
               _dateInput(_completedOn, _fleetText(context, 'تاريخ الإكمال (اختياري)', 'Completed on (optional)', 'Terminé le (facultatif)'), _date),
               _dateInput(_dueOn, _fleetText(context, 'تاريخ الاستحقاق (اختياري)', 'Due on (optional)', 'Échéance (facultatif)'), _date),
               _input(_vendor, _fleetText(context, 'المورّد (اختياري)', 'Vendor (optional)', 'Fournisseur (facultatif)')),
@@ -1668,6 +1683,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
               _input(
                 _odometer,
                 _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'),
+                key: const ValueKey('fleet-service-odometer'),
                 keyboardType: TextInputType.number,
                 validator: (value) {
                   final number = int.tryParse(value?.trim() ?? '');
@@ -1722,8 +1738,15 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
   Widget _dateInput(
     TextEditingController controller,
     String label,
-    String? Function(String?) validator,
-  ) => _input(controller, label, validator: validator, textDirection: TextDirection.ltr);
+    String? Function(String?) validator, {
+    Key? key,
+  }) => _input(
+    controller,
+    label,
+    validator: validator,
+    textDirection: TextDirection.ltr,
+    key: key,
+  );
 
   Widget _input(
     TextEditingController controller,
@@ -1731,10 +1754,12 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
     String? Function(String?)? validator,
     TextInputType? keyboardType,
     TextDirection? textDirection,
+    Key? key,
     int maxLines = 1,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      key: key,
       controller: controller,
       validator: validator,
       keyboardType: keyboardType,
@@ -1831,6 +1856,7 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
           child: Column(
             children: [
               DropdownButtonFormField<String>(
+                key: const ValueKey('fleet-expense-type'),
                 initialValue: _type,
                 decoration: InputDecoration(labelText: _fleetText(context, 'نوع المصروف', 'Expense type', 'Type de dépense')),
                 items: [
@@ -1842,9 +1868,9 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
                     : null,
                 onChanged: (value) => setState(() => _type = value),
               ),
-              _input(_occurredOn, _fleetText(context, 'تاريخ المصروف · YYYY-MM-DD', 'Occurred on · YYYY-MM-DD', 'Date · AAAA-MM-JJ'), validator: _date, textDirection: TextDirection.ltr),
-              _input(_amount, _fleetText(context, 'المبلغ', 'Amount', 'Montant'), validator: _amountValue, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr),
-              _input(_currency, _fleetText(context, 'رمز العملة', 'Currency code', 'Code de devise'), validator: _currencyValue, textDirection: TextDirection.ltr),
+              _input(_occurredOn, _fleetText(context, 'تاريخ المصروف · YYYY-MM-DD', 'Occurred on · YYYY-MM-DD', 'Date · AAAA-MM-JJ'), validator: _date, textDirection: TextDirection.ltr, key: const ValueKey('fleet-expense-date')),
+              _input(_amount, _fleetText(context, 'المبلغ', 'Amount', 'Montant'), validator: _amountValue, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr, key: const ValueKey('fleet-expense-amount')),
+              _input(_currency, _fleetText(context, 'رمز العملة', 'Currency code', 'Code de devise'), validator: _currencyValue, textDirection: TextDirection.ltr, key: const ValueKey('fleet-expense-currency')),
               _input(_vendor, _fleetText(context, 'المورّد (اختياري)', 'Vendor (optional)', 'Fournisseur (facultatif)')),
               _input(_reference, _fleetText(context, 'المرجع (اختياري)', 'Reference (optional)', 'Référence (facultatif)')),
               _input(
@@ -1912,10 +1938,12 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
     String? Function(String?)? validator,
     TextInputType? keyboardType,
     TextDirection? textDirection,
+    Key? key,
     int maxLines = 1,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      key: key,
       controller: controller,
       validator: validator,
       keyboardType: keyboardType,
