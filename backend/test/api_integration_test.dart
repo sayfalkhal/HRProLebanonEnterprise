@@ -38409,6 +38409,23 @@ void main() {
             );
             expect(lowerCurrency.status, 400);
             expect(lowerCurrency.body, {'error': 'invalid_expense_claim'});
+            final lowerCurrencyPostWrites = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.expense_claim_currency
+                  WHERE company_id=CAST(@company AS uuid) AND currency='usd'),
+                (SELECT count(*)::int FROM hr.expense_claim_config_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND actor_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': configManagerId,
+              'operation': operation(29),
+            });
+            expect(lowerCurrencyPostWrites.single.toList(), [0, 0, 0]);
             final currencyBody = {
               'branch_id': null, 'currency': currencyCode, 'active': true,
             };
@@ -38447,6 +38464,32 @@ void main() {
             );
             expect(createdCurrencies.body['currencies'], hasLength(1));
             expect(createdCurrencies.body['currencies'].single['currency'], currencyCode);
+            final lowerCurrencyUpdate = await call(
+              'PATCH', '$companyPath$currencyPath/$currencyCode',
+              token: managerToken,
+              headers: {'if-match': '1', 'x-operation-id': operation(33)},
+              body: {...currencyBody, 'currency': 'usd', 'active': false},
+            );
+            expect(lowerCurrencyUpdate.status, 400);
+            expect(lowerCurrencyUpdate.body, {'error': 'invalid_expense_claim'});
+            final lowerCurrencyPatchWrites = await owner.execute(Sql.named('''
+              SELECT c.active,c.version,
+                (SELECT count(*)::int FROM hr.expense_claim_config_event e
+                  WHERE e.company_id=c.company_id AND e.resource_id=c.id
+                    AND e.actor_id=CAST(@actor AS uuid)
+                    AND e.operation_id=CAST(@operation AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt r
+                  WHERE r.company_id=c.company_id
+                    AND r.user_id=CAST(@actor AS uuid)
+                    AND r.operation_id=CAST(@operation AS uuid))
+              FROM hr.expense_claim_currency c
+              WHERE c.company_id=CAST(@company AS uuid) AND c.currency=@currency
+                AND c.branch_id IS NULL
+            '''), parameters: {
+              'company': company, 'currency': currencyCode,
+              'actor': configManagerId, 'operation': operation(33),
+            });
+            expect(lowerCurrencyPatchWrites.single.toList(), [true, 1, 0, 0]);
             final currencyUpdate = await call(
               'PATCH', '$companyPath$currencyPath/$currencyCode',
               token: managerToken,
@@ -38702,7 +38745,9 @@ void main() {
 
           Future<(String actor, String role)> createScopedActor(
             String label,
-            String claimPermission,
+            String claimPermission, {
+            bool sensitive = true,
+          }
           ) async {
             final role = 'f42_${label}_${suffix.substring(0, 8)}';
             final username = 'f42_${label}_${suffix}';
@@ -38729,7 +38774,7 @@ void main() {
               );
               for (final rolePermission in [
                 claimPermission,
-                'employee.read_sensitive',
+                if (sensitive) 'employee.read_sensitive',
               ]) {
                 await tx.execute(
                   Sql.named('''
@@ -38779,6 +38824,19 @@ void main() {
             'claim_reader',
             'expense.claim.read',
           );
+          final assignedReviewer = await createScopedActor(
+            'claim_review_assigned',
+            'expense.claim.review',
+          );
+          final unassignedReviewer = await createScopedActor(
+            'claim_review_unassigned',
+            'expense.claim.review',
+          );
+          final reviewerWithoutSensitive = await createScopedActor(
+            'claim_review_no_sensitive',
+            'expense.claim.review',
+            sensitive: false,
+          );
 
           final branchCreated = await call(
             'POST',
@@ -38820,6 +38878,44 @@ void main() {
           final claimsPath =
               '/v1/companies/$company/employees/$employee/expense-claims';
 
+          final categoryCode = 'F42C$code';
+          final category = await call(
+            'POST',
+            '/v1/companies/$company/expense-claim-categories?branch_id=$branch',
+            token: managerToken,
+            headers: {'x-operation-id': operation(50)},
+            body: {
+              'branch_id': branch,
+              'code': categoryCode,
+              'label_ar': 'فئة مراجعة مطالبة اصطناعية',
+              'label_en': 'Synthetic review claim category',
+              'label_fr': 'Catégorie synthétique de demande à examiner',
+              'active': true,
+            },
+          );
+          expect(category.status, 201, reason: '${category.body}');
+          final categoryId = category.body['category']['id'] as String;
+          final currency = await call(
+            'POST',
+            '/v1/companies/$company/expense-claim-currencies?branch_id=$branch',
+            token: managerToken,
+            headers: {'x-operation-id': operation(51)},
+            body: {'branch_id': branch, 'currency': 'USD', 'active': true},
+          );
+          expect(currency.status, 201, reason: '${currency.body}');
+          final policy = await call(
+            'POST',
+            '/v1/companies/$company/expense-claim-review-policy?branch_id=$branch',
+            token: managerToken,
+            headers: {'x-operation-id': operation(52)},
+            body: {
+              'branch_id': branch,
+              'reviewer_user_ids': [assignedReviewer.actor],
+              'active': true,
+            },
+          );
+          expect(policy.status, 201, reason: '${policy.body}');
+
           Future<String> loginActor(String actorName) async {
             final response = await call(
               'POST',
@@ -38837,6 +38933,26 @@ void main() {
             'f42_claim_submitter_$suffix',
           );
           final readerToken = await loginActor('f42_claim_reader_$suffix');
+          final assignedReviewerToken = await loginActor(
+            'f42_claim_review_assigned_$suffix',
+          );
+          final unassignedReviewerToken = await loginActor(
+            'f42_claim_review_unassigned_$suffix',
+          );
+          final noSensitiveReviewerToken = await loginActor(
+            'f42_claim_review_no_sensitive_$suffix',
+          );
+          Future<bool> waitForLock(String queryPattern) async {
+            for (var attempt = 0; attempt < 100; attempt++) {
+              final waiting = await owner.execute(Sql.named('''
+                SELECT count(*)::int FROM pg_stat_activity
+                WHERE wait_event_type='Lock' AND query ILIKE @pattern
+              '''), parameters: {'pattern': queryPattern});
+              if ((waiting.single.first as int) > 0) return true;
+              await Future.delayed(const Duration(milliseconds: 20));
+            }
+            return false;
+          }
           Future<String> createDraft(
             String token,
             int op,
@@ -38854,7 +38970,7 @@ void main() {
                 'incurred_on': '2055-01-15',
                 'amount': '77.25',
                 'currency': 'USD',
-                'category_id': null,
+                'category_id': categoryId,
                 'project_reference': 'synthetic-project-$suffix',
                 'cost_center_id': null,
                 'purpose': purpose,
@@ -38876,6 +38992,148 @@ void main() {
             4,
             ownDraftPurpose,
           );
+          final raceDraft = await createDraft(
+            submitOnlyToken,
+            7,
+            'config-race-private-$suffix',
+          );
+          final submitted = await call(
+            'POST',
+            '$claimsPath/$otherDraft/submit',
+            token: creatorToken,
+            headers: {'If-Match': '1', 'x-operation-id': operation(5)},
+            body: const <String, Object?>{},
+          );
+          expect(submitted.status, 200, reason: '${submitted.body}');
+          expect(submitted.body['claim']['status'], 'submitted');
+
+          final reviewerDetail = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: assignedReviewerToken,
+          );
+          expect(reviewerDetail.status, 200,
+              reason: '${reviewerDetail.body}');
+          expect(reviewerDetail.body['capabilities']['can_review'], isTrue);
+          expect(reviewerDetail.body['capabilities']['can_read'], isTrue);
+          expect(reviewerDetail.body['revisions'].single['purpose'],
+              otherDraftPurpose);
+          final unassignedReviewerDetail = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: unassignedReviewerToken,
+          );
+          expect(unassignedReviewerDetail.status, 404);
+          expect(unassignedReviewerDetail.body, {'error': 'not_found'});
+          expect(unassignedReviewerDetail.body.toString(),
+              isNot(contains(otherDraftPurpose)));
+          final noSensitiveReviewerDetail = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: noSensitiveReviewerToken,
+          );
+          expect(noSensitiveReviewerDetail.status, 403);
+          expect(noSensitiveReviewerDetail.body, {'error': 'forbidden'});
+          expect(noSensitiveReviewerDetail.body.toString(),
+              isNot(contains(otherDraftPurpose)));
+
+          final approved = await call(
+            'POST',
+            '$claimsPath/$otherDraft/review',
+            token: assignedReviewerToken,
+            headers: {'If-Match': '2', 'x-operation-id': operation(6)},
+            body: const {'decision': 'approve', 'reason': null},
+          );
+          expect(approved.status, 200, reason: '${approved.body}');
+          expect(approved.body['claim']['status'], 'approved');
+          final completedReviewerDetail = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: assignedReviewerToken,
+          );
+          expect(completedReviewerDetail.status, 200,
+              reason: '${completedReviewerDetail.body}');
+          expect(completedReviewerDetail.body['capabilities']['can_review'], isFalse);
+
+          final lockReady = Completer<void>();
+          final releaseLock = Completer<void>();
+          final lockHolder = owner.runTx((tx) async {
+            await tx.execute(Sql.named('''
+              SELECT id FROM hr.expense_claim_category
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@category AS uuid)
+              FOR UPDATE
+            '''), parameters: {'company': company, 'category': categoryId});
+            lockReady.complete();
+            await releaseLock.future;
+          });
+          await lockReady.future;
+          Future<dynamic>? deactivationFuture;
+          Future<dynamic>? racedSubmitFuture;
+          var deactivationWaiting = false;
+          var submissionWaiting = false;
+          try {
+            deactivationFuture = call(
+              'PATCH',
+              '/v1/companies/$company/expense-claim-categories/$categoryId',
+              token: managerToken,
+              headers: {'If-Match': '1', 'x-operation-id': operation(8)},
+              body: {
+                'branch_id': branch,
+                'code': categoryCode,
+                'label_ar': 'فئة مراجعة مطالبة اصطناعية',
+                'label_en': 'Synthetic review claim category',
+                'label_fr': 'Catégorie synthétique de demande à examiner',
+                'active': false,
+              },
+            );
+            deactivationWaiting = await waitForLock(
+              '%UPDATE hr.expense_claim_category SET%',
+            );
+            racedSubmitFuture = call(
+              'POST',
+              '$claimsPath/$raceDraft/submit',
+              token: submitOnlyToken,
+              headers: {'If-Match': '1', 'x-operation-id': operation(9)},
+              body: const <String, Object?>{},
+            );
+            submissionWaiting = await waitForLock(
+              '%SELECT p.id::text,p.version,p.reviewer_user_ids::text%',
+            );
+          } finally {
+            if (!releaseLock.isCompleted) releaseLock.complete();
+            await lockHolder;
+          }
+          final raceResponses = await Future.wait([
+            deactivationFuture!,
+            racedSubmitFuture!,
+          ]);
+          expect(deactivationWaiting, isTrue);
+          expect(submissionWaiting, isTrue);
+          expect(raceResponses[0].status, 200,
+              reason: '${raceResponses[0].body}');
+          expect(raceResponses[1].status, 409);
+          expect(raceResponses[1].body, {'error': 'expense_claim_conflict'});
+          final racedSubmissionState = await owner.execute(Sql.named('''
+            SELECT c.status,c.version,
+              (SELECT count(*)::int FROM hr.expense_claim_review_cycle cy
+                WHERE cy.company_id=c.company_id AND cy.claim_id=c.id),
+              (SELECT count(*)::int FROM hr.expense_claim_review_step st
+                WHERE st.company_id=c.company_id AND st.claim_id=c.id),
+              (SELECT count(*)::int FROM hr.audit_event a
+                WHERE a.company_id=c.company_id AND a.resource_id=c.id
+                  AND a.action='expense.claim_submitted'),
+              (SELECT count(*)::int FROM hr.operation_receipt r
+                WHERE r.company_id=c.company_id AND r.user_id=CAST(@actor AS uuid)
+                  AND r.operation_id=CAST(@operation AS uuid))
+            FROM hr.expense_claim c
+            WHERE c.company_id=CAST(@company AS uuid) AND c.id=CAST(@claim AS uuid)
+          '''), parameters: {
+            'company': company, 'actor': submitOnly.actor,
+            'operation': operation(9), 'claim': raceDraft,
+          });
+          expect(racedSubmissionState.single.toList(), [
+            'draft', 1, 0, 0, 0, 0,
+          ]);
           final collection = await call(
             'GET',
             claimsPath,
