@@ -323,6 +323,23 @@ final class TravelRequests {
       tx, actor, company, request['branch_id'] as String?,
       const ['travel.read','travel.manage','travel.review'],
     );
+    final revisions = await tx.execute(
+      Sql.named('''
+        SELECT revision,revision_kind,branch_id::text,destination,
+          business_purpose,departure_on::text,return_on::text,project_id::text,
+          cost_center_id::text,estimated_amount::text,estimated_currency,
+          approval_policy_id::text,approval_policy_version,submitted_by::text,
+          created_by::text,created_at::text
+        FROM hr.travel_request_revision
+        WHERE company_id=CAST(@company AS uuid)
+          AND request_id=CAST(@id AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+        ORDER BY revision
+      '''),
+      parameters: {
+        'company': company, 'id': id, 'employee': request['employee_id'],
+      },
+    );
     final approvals = await tx.execute(
       Sql.named('''
         SELECT s.revision,s.step_number,s.reviewer_user_id::text,
@@ -346,6 +363,19 @@ final class TravelRequests {
     );
     return {
       'request': request,
+      'revisions': [
+        for (final row in revisions)
+          {
+            'revision': row[0], 'revision_kind': row[1],
+            'branch_id': row[2], 'destination': row[3],
+            'business_purpose': row[4], 'departure_on': row[5],
+            'return_on': row[6], 'project_id': row[7],
+            'cost_center_id': row[8], 'estimated_amount': row[9],
+            'estimated_currency': row[10], 'approval_policy_id': row[11],
+            'approval_policy_version': row[12], 'submitted_by': row[13],
+            'created_by': row[14], 'created_at': row[15],
+          },
+      ],
       'approval_steps': [
         for (final row in approvals)
           {'revision': row[0], 'step_number': row[1],
