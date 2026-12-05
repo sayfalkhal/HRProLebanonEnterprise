@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:29:28Z",
+  "updatedAt": "2026-12-05T12:30:34Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@e25f4c8 now includes #436 F48 API catalog source matrix coverage. W3 starts source-only F44 history API coverage per #228/#394. W2 implements F41 metadata UI, W4 #391 per-claim limits. #418/#421 held pending #404 scope.",
+  "currentSubphase": "B010@e25f4c8: W1 freezes F45 backend workflow contract (#232), W2 F41 EOS source metadata UI (#216/#401), W3 F44 history source coverage (#228/#394), W4 F42 claim limits (#391). Current main ec2c2dd confirms #121 model exception.",
   "currentBatch": "B010@e25f4c8 (#436 merged; #383/#434/#423 merged; #418/#421 held)",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@e25f4c8 includes reviewed #383/#434/#423/#436. #436 synthetic API source cases merged, NOT RUN. W2 F41 source metadata UI and W4 F42 limit backend in progress. #418/#421 held pending #404 owner decision; #360 export/RLS open. TestGate locked; main unchanged by development work.",
-  "next": "W4 continue #391 backend and publish contract; W2 implement F41 metadata-only UI and canReadSensitive tile; W3 open F44 source API coverage PR; W1 report separate backend slice; W5 review #418/#421 and prepare F42 settings UI after API contract; W6 review current heads. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@e25f4c8 includes reviewed #383/#434/#423/#436. All changes NOT RUN. #418/#421 held pending #404 transfer-read decision; #360 export/RLS open. Model state OWNER-CONFIRMED / RUNTIME UNVERIFIED under current main@ec2c2dd. TestGate locked; main unchanged.",
+  "next": "W1 post F45 contract checkpoint then implement; W2 deliver F41 source UI and sensitive-read tile; W3 open F44 source-coverage PR; W4 implement F42 per-claim limits; W5 review #418/#421 and prepare F42 UI after API contract; W6 re-review refreshed #418/#421 and new PRs. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Coordinate B010 and implement manager contract #391; integrate reviewed work.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "B010@e25f4c8",
       "lastDelivery": "Merged #436 after W6 review; TestGate locked; main unchanged.",
       "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
@@ -58,72 +58,72 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Find distinct backend implementation slice outside W4 F42 limits; report exact files/contracts.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
-      "branch": "B010 backend lane",
-      "lastDelivery": "Current main@ec2c2dd policy reviewed.",
-      "backupTask": "Backup: review #436/F48 current scope once W6 is done, then pick backend gap outside F42 limits."
+      "task": "Freeze F45 backend workflow contract per #232, then implement bounded cycle foundation.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
+      "branch": "B010 F45 backend lane",
+      "lastDelivery": "Owner approval #232; no score/weight/compensation calculation in this slice.",
+      "backupTask": "Independent backend review of #436/F48; then identify a different approved backend gap."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F41 legal source metadata UI and canReadSensitive navigation entry per #216/#401.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "task": "Implement F41 legal-source metadata page/client and company_dashboard entry gated by canReadSensitive.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "F41 source metadata UI",
       "lastDelivery": "Metadata-only screen contract frozen.",
-      "backupTask": "Backup: F42 limit configuration UI after W4 publishes request/response contract; isolated desktop files."
+      "backupTask": "F42 limit configuration UI after W4 posts the API contract."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Implement F44 history API source coverage per #228/#394.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "task": "Write F44 history API source regression coverage per #228/#394; keep NOT RUN.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "F44 history source coverage",
       "lastDelivery": "Merged #436 source coverage at B010; tests NOT RUN.",
-      "backupTask": "Backup: source coverage for F41 #401 API after #436; NOT RUN."
+      "backupTask": "F41 #401 API source coverage after current F44 handoff."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement #391 F42 per-claim limit backend per owner-approved match/snapshot rules.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "task": "Implement F42 per-claim limit backend under #391; post exact contract and snapshot semantics.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "task/B010-W4-F42-limits",
       "lastDelivery": "Resumed under #121 owner exception; code in progress.",
-      "backupTask": "Backup: resume F43 #404 read-scope fix only after owner decision; until then continue #391."
+      "backupTask": "F43 #404 read-scope backend only after owner resolves transfer behavior."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Post current-head reviews on #418/#421; prepare separate F42 settings UI after W4 contract.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "task": "Review current #418/#421 heads; then prepare F42 settings UI after W4 contract.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "#418/#421 and F42 UI",
       "lastDelivery": "Synced #418/#421 to B010; integration held on #404.",
-      "backupTask": "Backup: F42 limit admin UI after W4 contract freeze; isolated from W2 F41 and #418/#421."
+      "backupTask": "Review W2 F41 source UI without editing its files."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review current #418/#421 heads and incoming W4/W2 PRs.",
-      "updatedAt": "2026-12-05T12:29:28Z",
-      "lastConfirmedAt": "2026-12-05T12:29:28Z",
+      "task": "Refresh independent reviews of #418/#421 and incoming W1/W2/W3/W4 PRs.",
+      "updatedAt": "2026-12-05T12:30:34Z",
+      "lastConfirmedAt": "2026-12-05T12:30:34Z",
       "branch": "#418/#421 review",
       "lastDelivery": "Reviewed #436@bb11d60 clean; #418/#421 review assigned.",
-      "backupTask": "Backup: re-review #418/#421 current-head diffs; integration remains blocked by #404."
+      "backupTask": "Review source matrix gaps after current PR queue."
     }
   ],
   "items": [
@@ -6008,7 +6008,7 @@
     "reviewWait": null,
     "executionState": "running"
   },
-  "modelConfiguration": "Luna 6 High / High; OWNER-CONFIRMED / RUNTIME UNVERIFIED under owner #121 exception comment 7368023053 and current main AGENTS.md; no alternate selected.",
+  "modelConfiguration": "Luna 6 High / High; OWNER-CONFIRMED / RUNTIME UNVERIFIED under owner #121 exception and current main AGENTS.md; no alternate selected.",
   "updates": [
     {
       "at": "2026-12-05T12:24:00Z",
@@ -6027,6 +6027,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #436 into B010@e25f4c8 after current-head W6 review; synthetic API cases remain NOT RUN. W3 starts F44 history source coverage, W2 F41 metadata UI, W4 #391 limit backend. #418/#421 held on #404. 66/66 scope and progress unchanged; TestGate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T12:30:34Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W1 assigned F45 contract/implementation per #232, W2 F41 metadata UI, W3 F44 source coverage, W4 F42 limits. B010@e25f4c8 includes #436; #418/#421 held on #404. Owner #121 exception applies: OWNER-CONFIRMED / RUNTIME UNVERIFIED. TestGate locked, main unchanged."
     }
   ]
 }
