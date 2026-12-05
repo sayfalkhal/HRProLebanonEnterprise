@@ -3702,6 +3702,42 @@ class HostClient {
     return Map<String, dynamic>.from(body);
   }
 
+  Future<Set<String>> activeExpenseClaimCategoryIds(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final capabilities = body['capabilities'];
+    if (capabilities is! Map || capabilities['can_read_choices'] != true) {
+      throw const HostError(ApiFailure.forbidden);
+    }
+    final rows = body['categories'];
+    if (rows is! List) {
+      throw const FormatException('Invalid expense category choices');
+    }
+    final ids = <String>{};
+    for (final value in rows) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      final id = row['id'];
+      final active = row['active'];
+      if (id is! String ||
+          (row.containsKey('active') && active is! bool)) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (active != false) ids.add(id);
+    }
+    return ids;
+  }
+
   Future<Map<String, dynamic>> createEmployeeExpenseClaimDraft(
     String token,
     String company,

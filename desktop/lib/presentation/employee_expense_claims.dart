@@ -45,6 +45,10 @@ class _EmployeeExpenseClaimsViewState
   String? _error;
   bool _loadingList = false;
   bool _loadingDetail = false;
+  bool _loadingActiveCategories = false;
+  bool _activeCategoriesReady = false;
+  bool _activeCategoriesUnavailable = false;
+  Set<String> _activeExpenseCategoryIds = const {};
   bool _withdrawBusy = false;
   int _listGeneration = 0;
   int _detailGeneration = 0;
@@ -97,6 +101,10 @@ class _EmployeeExpenseClaimsViewState
         );
         _detail = null;
         _selectedClaimId = null;
+        _activeExpenseCategoryIds = const {};
+        _activeCategoriesReady = false;
+        _loadingActiveCategories = false;
+        _activeCategoriesUnavailable = false;
         _error = _failureText(context, error, loadingList: true);
       });
     } finally {
@@ -131,6 +139,10 @@ class _EmployeeExpenseClaimsViewState
         _selectedClaimId = claimId;
         _detail = null;
         _loadingDetail = true;
+        _activeExpenseCategoryIds = const {};
+        _activeCategoriesReady = false;
+        _loadingActiveCategories = false;
+        _activeCategoriesUnavailable = false;
         _error = null;
       });
     }
@@ -144,21 +156,87 @@ class _EmployeeExpenseClaimsViewState
             claimId,
           );
       if (!mounted || generation != _detailGeneration) return;
+      final claimValue = detail['claim'];
+      final claim = claimValue is Map
+          ? Map<String, dynamic>.from(claimValue)
+          : const <String, dynamic>{};
+      final detailCapabilities = detail['capabilities'];
+      final canSubmit = detailCapabilities is Map &&
+          detailCapabilities['can_submit'] == true &&
+          claim['status'] == 'draft';
       setState(() {
         _selectedClaimId = claimId;
         _detail = detail;
         _loadingDetail = false;
+        _loadingActiveCategories = canSubmit;
         _error = null;
       });
+      if (canSubmit) {
+        await _loadActiveCategoriesForClaim(
+          claimId,
+          generation,
+          claim,
+        );
+      }
     } catch (error) {
       if (!mounted || generation != _detailGeneration) return;
       setState(() {
         _selectedClaimId = claimId;
         _detail = null;
         _loadingDetail = false;
+        _activeExpenseCategoryIds = const {};
+        _activeCategoriesReady = false;
+        _loadingActiveCategories = false;
+        _activeCategoriesUnavailable = false;
         _error = _failureText(context, error, loadingList: false);
       });
       rethrow;
+    }
+  }
+
+  Future<void> _loadActiveCategoriesForClaim(
+    String claimId,
+    int generation,
+    Map<String, dynamic> claim,
+  ) async {
+    try {
+      if (!claim.containsKey('branch_id_at_submission')) {
+        throw const FormatException('Missing claim branch scope snapshot');
+      }
+      final rawBranch = claim['branch_id_at_submission'];
+      if (rawBranch != null && rawBranch is! String) {
+        throw const FormatException('Invalid claim branch scope snapshot');
+      }
+      final activeIds = await ref
+          .read(hostProvider)
+          .activeExpenseClaimCategoryIds(
+            await _token(),
+            widget.company.id,
+            branchId: rawBranch as String?,
+          );
+      if (!mounted ||
+          generation != _detailGeneration ||
+          _selectedClaimId != claimId) {
+        return;
+      }
+      setState(() {
+        _activeExpenseCategoryIds = activeIds;
+        _activeCategoriesReady = true;
+        _loadingActiveCategories = false;
+        _activeCategoriesUnavailable = false;
+      });
+    } catch (_) {
+      if (!mounted ||
+          generation != _detailGeneration ||
+          _selectedClaimId != claimId) {
+        return;
+      }
+      setState(() {
+        _activeExpenseCategoryIds = const {};
+        _activeCategoriesReady = false;
+        _loadingActiveCategories = false;
+        _activeCategoriesUnavailable = true;
+      });
     }
   }
 
@@ -1405,7 +1483,9 @@ class _EmployeeExpenseClaimsViewState
     final status = '${claim['status'] ?? ''}';
     final caps = _detailCapabilities;
     final hasActiveCategoryChoice = current['category_id'] is String &&
-        (current['category_id'] as String).trim().isNotEmpty;
+        (current['category_id'] as String).trim().isNotEmpty &&
+        _activeCategoriesReady &&
+        _activeExpenseCategoryIds.contains(current['category_id']);
     return Column(
       key: const ValueKey('expense-claim-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1506,12 +1586,26 @@ class _EmployeeExpenseClaimsViewState
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              _claimText(
-                context,
-                'يلزم اختيار فئة نشطة في النطاق الدقيق للموظف قبل التقديم.',
-                'Choose an active category in the employee’s exact scope before submitting.',
-                'Choisissez une catégorie active dans la portée exacte de l’employé avant la soumission.',
-              ),
+              _loadingActiveCategories
+                  ? _claimText(
+                      context,
+                      'جارٍ التحقق من الفئة النشطة في نطاق المطالبة.',
+                      'Checking active categories in the claim scope.',
+                      'Vérification des catégories actives dans la portée de la demande.',
+                    )
+                  : _activeCategoriesUnavailable
+                  ? _claimText(
+                      context,
+                      'تعذّر التحقق من الفئة النشطة في نطاق المطالبة؛ أعد تحميل التفاصيل قبل التقديم.',
+                      'Could not verify an active category in the claim scope; refresh the details before submitting.',
+                      'Impossible de vérifier une catégorie active dans la portée de la demande ; actualisez les détails avant de soumettre.',
+                    )
+                  : _claimText(
+                      context,
+                      'يلزم اختيار فئة نشطة في النطاق الدقيق للموظف قبل التقديم.',
+                      'Choose an active category in the employee’s exact scope before submitting.',
+                      'Choisissez une catégorie active dans la portée exacte de l’employé avant la soumission.',
+                    ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
