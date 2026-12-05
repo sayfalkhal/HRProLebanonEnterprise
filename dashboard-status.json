@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:01:12Z",
+  "updatedAt": "2026-12-05T17:04:31Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@817695 remains current. W1 final F25 source has local migration128/atomic-apply work; W6 found an invalid request_id reference in an uncommitted policy RLS check, so W1 must fix before publishing. W2 #481 F49 dashboard entry gate is being fixed after W6 found a missing SizedBox close; W5 has #482 source tests open. W4/W6 review W1 final flow. #342/#457 remain fail-closed.",
-  "currentBatch": "B010@817695 (#474/#478 F25 foundation; #481 F49 UI draft with syntax fix pending; #482 F49 source tests; #477 F28 contract scope; #480 F25 version details; #476 F28 receipt; other F47/F46/T07 partials merged)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@817695 includes F25 backend foundation/coverage (#474/#478), F25 UI (#471/#480), F49 UI draft #481 and source test draft #482, F28 #470/#477/#476, F47 #461/#464/#473/#475, F46 #466/#468/#469 and T07 #463. Tests NOT RUN. W1 final F25 decision/atomic apply is local on a clean continuation branch; W6 found a bad `request_id` reference in uncommitted policy RLS SQL, fix pending before checkpoint. W2 #481 dashboard entry is gated but missing a SizedBox close per W6; W2 is fixing, W5 #482 covers UI. W4/W6 review W1. #342/#457 remain fail-closed; T07 runtime NOT RUN; main@ec2c2dd unchanged. Three accidental diff --check invocations documented, no output; model per #121 owner-confirmed/runtime-unverified.",
-  "next": "W1 repair policy RLS predicate and finish branch-local decision/replay/atomic apply, commit exact head; W3 add source coverage; W4/W6 review. W2 fix #481 SizedBox syntax; W5 #482 tests; W6 re-review. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "B010@817695 remains current. W2 patched F49 dashboard syntax and W5 synced test-only #482 to the updated branch; W6 final review pending. W1 final F25 remains uncommitted: W6 flagged an invalid request_id reference in a WIP policy RLS check in migration127; W1 must restore merged migration127 and place valid new RLS in additive migration128. Manager has clarified global deterministic branch_order/step order for queue and decisions, with each reviewer only needing their own branch scope. W3/W4/W6 await exact clean head.",
+  "currentBatch": "B010@817695 (#474/#478 F25 foundation; #481 F49 UI updated, #482 F49 tests updated; #477/#480/#476 F28/F25; #471 F25 UI; F47/F46/T07 partials merged)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@817695 includes F25 foundation/coverage (#474/#478), F25 UI (#471/#480), F49 UI #481 with W5 test PR #482, F28 #470/#477/#476, F47 #461/#464/#473/#475, F46 #466/#468/#469 and T07 #463. Tests NOT RUN. W2 corrected F49 dashboard tile syntax and W5 synced #482 to exact UI head; W6 re-review pending. W1 F25 final flow is still uncommitted; W6 found invalid request_id reference in WIP RLS SQL, W1 must restore migration127 and move correct predicate to migration128. Cross-branch queue/decision order is deterministic branch_order then step; each reviewer has only own scope. W3/W4/W6 await pushed source. #342/#457 remain fail-closed; T07 runtime NOT RUN; main@ec2c2dd unchanged. Three accidental diff --check calls documented, no output; model per #121 owner-confirmed/runtime-unverified.",
+  "next": "W1 restore merged migration127, fix migration128 RLS, push clean queue/decision/replay/atomic apply; W3 update source coverage; W4/W6 review. W6 clear #481/#482 F49 UI. Continue F49/F25 implementation; no tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate B010; manage W1 final security/atomic flow and F49 UI merge gates.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
-      "branch": "B010@817695",
-      "lastDelivery": "W1 invalid RLS predicate and W2 dashboard syntax findings are assigned for fixes; #482 source PR open.",
+      "task": "Integrate B010; track F25 migration128/atomic flow and close F49 UI review.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
+      "branch": "B010@817695 / #458",
+      "lastDelivery": "Manager clarified deterministic queue order; W1 invalid WIP RLS reference remains pending; #481/#482 W6 review pending.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Fix migration128 policy RLS source issue and finish F25 branch-local queue/decision/idempotent atomic apply.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
+      "task": "Restore migration127 and implement valid migration128 RLS; finish deterministic F25 queue/decide/replay/atomic apply.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
       "branch": "task/B010-W1-F25-approval-apply-817695",
-      "lastDelivery": "Preserved WIP in clean current-base branch; W6 found invalid request_id in uncommitted RLS predicate; no tests.",
+      "lastDelivery": "WIP uncommitted; W6 found invalid request_id RLS predicate in old migration; no tests.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix missing SizedBox close in F49 dashboard entry #481, preserve company.canManage gate.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
-      "branch": "PR #481 / branch task/B010-W2-F49-identity-binding-ui",
-      "lastDelivery": "W6 syntax finding assigned; source tests #482 open; no tests.",
+      "task": "F49 dashboard entry gate company.canManage and layout structure patched; await W6 review.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
+      "branch": "PR #481@38371b2",
+      "lastDelivery": "W6 syntax blockers addressed; source tests #482 updated; NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Prepare F25 final-flow source tests after W1 migration128 exact head.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
+      "task": "Update F25 final-flow source cases to deterministic branch_order/step queue and migration128 implementation.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
       "branch": "task/B010-W3-F25-approval-source@a72c8d7",
-      "lastDelivery": "Source matrix draft pending W1 fix/head; NOT RUN.",
+      "lastDelivery": "Plan isolated; awaiting W1 clean exact commit; NOT RUN.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Independently review W1 F25 final transaction/security after exact checkpoint.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
+      "task": "Independent source review W1 migration128 and transaction once exact pushed head arrives.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
       "branch": "Review W1 continuation / #458",
-      "lastDelivery": "Waiting for clean pushed head; no tests/checks.",
+      "lastDelivery": "Located W1 uncommitted worktree, waiting exact head; no tests/checks.",
       "backupTask": "Backup: F46 link after #457 mapping."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Source-test W2 F49 UI per #451; ensure dashboard gate and no password rendering.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
-      "branch": "PR #482@3140c20",
-      "lastDelivery": "Two-file test-only draft open; tests NOT RUN.",
+      "task": "F49 client/widget tests synced to W2 updated UI; confirm exact new head and privacy/gate cases.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
+      "branch": "PR #482@ff75143",
+      "lastDelivery": "Test-only diff synced to W2@38371b2, W6 final source review pending; NOT RUN.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review W1 migration128/RLS and W2 #481 after fixes; review #482 source coverage.",
-      "updatedAt": "2026-12-05T17:01:12Z",
-      "lastConfirmedAt": "2026-12-05T17:01:12Z",
+      "task": "Review W1 migration128 and final queue/apply; clear F49 #481/#482 after refreshed heads.",
+      "updatedAt": "2026-12-05T17:04:31Z",
+      "lastConfirmedAt": "2026-12-05T17:04:31Z",
       "branch": "Review #458 / #481 / #482",
-      "lastDelivery": "Found W1 RLS request_id typo and W2 SizedBox syntax; fixes pending; no tests.",
+      "lastDelivery": "W1 invalid WIP RLS reference and prior F49 syntax issues are assigned for fixes; no tests.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -6361,6 +6361,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 final F25 RLS has a W6-found invalid request_id column reference in uncommitted SQL; fix required before push. W2 #481 dashboard entry gate syntax needs missing SizedBox close; W5 #482 UI tests ready. All work remains NOT RUN; 66/66 19.6%, 11 code-ready, 0 accepted."
+    },
+    {
+      "at": "2026-12-05T17:04:31Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W2 fixed F49 dashboard SizedBox/gate; W5 synced test PR #482 to updated #481, W6 re-review pending. W1 F25 final flow still uncommitted; invalid policy RLS reference in WIP migration127 must be moved to a correct additive migration128. Owner contract on #458 now defines deterministic branch_order/step queue and stage-local permissions. 66/66, 19.6%, 11 code-ready, 0 accepted; NOT RUN."
     }
   ],
   "progressV2": {
