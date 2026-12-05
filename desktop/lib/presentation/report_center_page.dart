@@ -34,22 +34,28 @@ class ReportCenterPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final dashboard = ref.watch(dashboardProvider(company.id));
     final branchAttendance = ref.watch(
       _reportCenterBranchAttendanceProvider(company.id),
+    );
+    final canReadCompanyEmployeeRows = dashboard.maybeWhen(
+      data: (summary) => summary.canReadEmployees,
+      orElse: () => false,
     );
     final canReadBranchAttendance = branchAttendance.maybeWhen(
       data: (allowed) => allowed,
       orElse: () => false,
     );
-    // Company.canReadSensitive and branch.canReadAttendance are server-derived
-    // capabilities matching the existing report read paths. Dashboard
-    // employee-read/manage flags do not authorize sensitive report rows.
+    // Company reports need employee.read_sensitive and employee row visibility;
+    // the company dashboard flag supplies employee.read/manage. Branch
+    // canReadAttendance is already the server-combined branch capability.
     final showAttendance =
-        company.canReadSensitive || canReadBranchAttendance;
+        (company.canReadSensitive && canReadCompanyEmployeeRows) ||
+        canReadBranchAttendance;
     final showPayroll = company.canReadSensitive;
     final waitingForScope = !showAttendance &&
         !showPayroll &&
-        branchAttendance.isLoading;
+        (dashboard.isLoading || branchAttendance.isLoading);
 
     return Scaffold(
       appBar: AppBar(

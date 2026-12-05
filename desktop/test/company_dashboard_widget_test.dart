@@ -37,6 +37,20 @@ void main() {
     );
     final client = MockClient((request) async {
       expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'employees': {'active': 2, 'suspended': 0, 'terminated': 0},
+            'permissions': {
+              'employees': true,
+              'branches': false,
+              'organization': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       expect(request.url.path, '/v1/companies/company-id/branches');
       return http.Response(
         jsonEncode({
@@ -86,6 +100,66 @@ void main() {
     expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
     expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
     expect(find.text('No reports are available for your access.'), findsOneWidget);
+  });
+
+  testWidgets('company sensitive read without employee row visibility hides attendance', (
+    tester,
+  ) async {
+    const sensitiveOnlyCompany = Company(
+      'company-id',
+      'LB01',
+      {'ar': 'شركة اختبار', 'en': 'Test company', 'fr': 'Société test'},
+      canReadSensitive: true,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'employees': null,
+            'permissions': {
+              'employees': false,
+              'branches': false,
+              'organization': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return http.Response(
+        jsonEncode({'branches': [], 'can_manage': false}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: sensitiveOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsOneWidget);
   });
 
   testWidgets(
