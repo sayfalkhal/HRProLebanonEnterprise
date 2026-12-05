@@ -267,7 +267,9 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
       context: context,
       builder: (context) => const _AssignSubjectDialog(),
     );
-    if (draft == null || !mounted) return;
+    if (draft == null || !mounted || !_scopeIsCurrent || _result?.canManage != true) {
+      return;
+    }
     if (detail.subjects.any((subject) => subject.employeeId == draft.employeeId)) {
       setState(() {
         _detail = null;
