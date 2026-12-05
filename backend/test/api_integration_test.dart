@@ -33566,6 +33566,558 @@ void main() {
         },
       );
 
+      test(
+        'F28 allocation candidates are scoped, opaque, ordered, and effective-dated',
+        () async {
+          final login = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(login.status, 201);
+          final token = login.body['token'] as String;
+          final company = firstId!;
+          final prefix = suffix.substring(0, 7).toUpperCase();
+          String operation(int index) =>
+              'f28c0000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';
+          final companyPath = '/v1/companies/$company';
+          String? scopedActor;
+          final scopedRole = 'f28c_candidate_$suffix';
+
+          try {
+          final branchCreated = await call(
+            'POST',
+            '$companyPath/branches',
+            token: token,
+            headers: {'x-operation-id': operation(1)},
+            body: {
+              'code': 'F28C$prefix',
+              'name_ar': 'فرع مرشحي دفعات اصطناعي',
+              'name_en': 'Synthetic allocation candidates branch',
+              'name_fr': 'Succursale synthétique de lots candidats',
+            },
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branch = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branch);
+          final otherBranchCreated = await call(
+            'POST',
+            '$companyPath/branches',
+            token: token,
+            headers: {'x-operation-id': operation(2)},
+            body: {
+              'code': 'F28D$prefix',
+              'name_ar': 'فرع مرشحين آخر اصطناعي',
+              'name_en': 'Other synthetic candidate branch',
+              'name_fr': 'Autre succursale synthétique de candidats',
+            },
+          );
+          expect(otherBranchCreated.status, 201,
+              reason: '${otherBranchCreated.body}');
+          final otherBranch = otherBranchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(otherBranch);
+
+          Future<String> createEmployee(String employeeNo, String employeeBranch,
+              int opIndex) async {
+            final created = await call(
+              'POST',
+              '$companyPath/employees',
+              token: token,
+              headers: {'x-operation-id': operation(opIndex)},
+              body: {
+                'employee_no': employeeNo,
+                'hire_date': '2057-01-01',
+                'branch_id': employeeBranch,
+                'personal': {
+                  'name_ar': 'موظف مرشحي دفعات اصطناعي',
+                  'name_en': 'Synthetic allocation candidate employee',
+                },
+              },
+            );
+            expect(created.status, 201, reason: '${created.body}');
+            final employee = created.body['employee']['id'] as String;
+            employeeIds.add(employee);
+            return employee;
+          }
+
+          final employee = await createEmployee('F28C$prefix', branch, 3);
+          final otherEmployee = await createEmployee('F28D$prefix', otherBranch, 4);
+          final started = await call(
+            'POST',
+            '$companyPath/employees/$employee/service-history/events',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(5)},
+            body: {
+              'event_type': 'service_started',
+              'effective_on': '2057-01-01',
+              'reason': 'Synthetic allocation-candidate eligibility',
+              'source': {
+                'kind': 'synthetic_test_fixture',
+                'reference': 'f28-candidates-$suffix',
+              },
+            },
+          );
+          expect(started.status, 201, reason: '${started.body}');
+
+          Map<String, dynamic> configuration(String ruleId,
+                  {required Map<String, dynamic> expiry}) =>
+              {
+                'schema_version': 1,
+                'rules': [
+                  {
+                    'rule_id': ruleId,
+                    'priority': 10,
+                    'selector': {'kind': 'company'},
+                    'amount_per_period': '2.00',
+                    'unit': 'days',
+                    'eligible_service_states': ['in_service'],
+                    'cadence': {'kind': 'monthly'},
+                    'basis': 'calendar_day',
+                    'proration': 'none',
+                    'rounding': {'mode': 'half_up', 'scale': 2},
+                    'carryover': {'mode': 'all'},
+                    'expiry': expiry,
+                    'balance_cap': {'mode': 'unlimited'},
+                    'negative_balance': {'mode': 'forbidden'},
+                  },
+                ],
+              };
+
+          Future<void> createPolicy(String leaveType, String ruleId,
+              Map<String, dynamic> expiry, int opIndex) async {
+            final response = await call(
+              'POST',
+              '$companyPath/leaves/balance-policies',
+              token: token,
+              headers: {'x-operation-id': operation(opIndex)},
+              body: {
+                'leave_type': leaveType,
+                'effective_from': '2057-01-01',
+                'configuration': configuration(ruleId, expiry: expiry),
+              },
+            );
+            expect(response.status, 201, reason: '${response.body}');
+          }
+
+          await createPolicy(
+            'annual',
+            'f28c0000-0000-4000-8000-000000000001',
+            {'mode': 'after_days', 'days': 400},
+            6,
+          );
+          await createPolicy(
+            'sick',
+            'f28c0000-0000-4000-8000-000000000002',
+            {'mode': 'none'},
+            7,
+          );
+
+          final accrual = await call(
+            'POST',
+            '$companyPath/employees/$employee/leave-balances/accruals',
+            token: token,
+            headers: {'If-Match': '0', 'x-operation-id': operation(8)},
+            body: {'leave_type': 'annual', 'through_date': '2057-02-28'},
+          );
+          expect(accrual.status, 200, reason: '${accrual.body}');
+          expect(accrual.body['ledger_version'], 2);
+
+          final rolePassword = (await owner.execute(
+            Sql.named('SELECT password_hash FROM hr.app_user WHERE id=CAST(@id AS uuid)'),
+            parameters: {'id': id},
+          )).single.first as String;
+          final actorName = 'f28c_candidate_$suffix';
+          scopedActor = (await owner.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@password) RETURNING id::text
+            '''),
+            parameters: {'username': actorName, 'password': rolePassword},
+          )).single.first as String;
+          await owner.runTx((tx) async {
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic balance candidate reader')
+            '''), parameters: {'company': company, 'role': scopedRole});
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,'employee.manage'),
+                (CAST(@company AS uuid),@role,'employee.read_sensitive')
+            '''), parameters: {'company': company, 'role': scopedRole});
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.membership(company_id,user_id)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            '''), parameters: {'company': company, 'actor': scopedActor});
+            await tx.execute(Sql.named('''
+              INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+            '''), parameters: {
+              'company': company, 'branch': branch, 'actor': scopedActor,
+              'role': scopedRole, 'creator': id,
+            });
+          });
+          final scopedLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': actorName, 'password': secret},
+          );
+          expect(scopedLogin.status, 201, reason: '${scopedLogin.body}');
+          final scopedToken = scopedLogin.body['token'] as String;
+          final candidatesPath =
+              '$companyPath/employees/$employee/leave-balances/allocation-candidates';
+
+            final candidateResponse = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(candidateResponse.status, 200,
+                reason: '${candidateResponse.body}');
+            expect(candidateResponse.body.keys.toSet(), {'candidates', 'ledger_version'});
+            expect(candidateResponse.body['ledger_version'], 2);
+            final candidates = candidateResponse.body['candidates'] as List;
+            expect(candidates, hasLength(2));
+            for (final candidate in candidates) {
+              expect(candidate.keys.toSet(), {
+                'lot_id', 'available', 'unit', 'effective_on', 'expires_on',
+              });
+              expect(candidate['unit'], 'days');
+              expect(candidate['expires_on'], isNotNull);
+            }
+            expect(candidates.map((row) => row['effective_on']).toList(), [
+              '2057-01-31', '2057-02-28',
+            ]);
+            expect(candidates.map((row) => row['available']).toList(), [
+              '2.000000', '2.000000',
+            ]);
+            final januaryLot = candidates.first['lot_id'] as String;
+            expect(januaryLot, matches(RegExp(r'^[0-9a-f-]{36}$')));
+            expect(jsonEncode(candidateResponse.body), isNot(contains('source_ciphertext')));
+            expect(jsonEncode(candidateResponse.body), isNot(contains('created_by')));
+
+            final afterAdjustmentBody = <String, dynamic>{
+              'leave_type': 'annual',
+              'amount': '-1.00',
+              'unit': 'days',
+              'effective_on': '2057-03-01',
+              'allocations': [{'lot_id': januaryLot, 'amount': '1.00'}],
+              'source': {
+                'kind': 'synthetic_candidate_fixture',
+                'reference': 'f28-candidate-reduction-$suffix',
+              },
+              'reason': 'Synthetic post-date reduction for candidate as-of test',
+            };
+            final afterAdjustment = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '2', 'x-operation-id': operation(9)},
+              body: afterAdjustmentBody,
+            );
+            expect(afterAdjustment.status, 201,
+                reason: '${afterAdjustment.body}');
+            expect(afterAdjustment.body['ledger_version'], 3);
+
+            final beforeReductionCandidates = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(beforeReductionCandidates.status, 200);
+            expect(beforeReductionCandidates.body['ledger_version'], 3);
+            expect(
+              (beforeReductionCandidates.body['candidates'] as List)
+                  .map((row) => row['available']).toList(),
+              ['2.000000', '2.000000'],
+            );
+            final onReductionDateCandidates = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-03-01',
+              token: scopedToken,
+            );
+            expect(onReductionDateCandidates.status, 200);
+            expect(onReductionDateCandidates.body['ledger_version'], 3);
+            expect(
+              (onReductionDateCandidates.body['candidates'] as List)
+                  .map((row) => row['available']).toList(),
+              ['1.000000', '2.000000'],
+            );
+
+            final sameDatePositiveOne = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '3', 'x-operation-id': operation(10)},
+              body: {
+                'leave_type': 'annual',
+                'amount': '0.25',
+                'unit': 'days',
+                'effective_on': '2057-03-02',
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-candidate-tie-a-$suffix',
+                },
+                'reason': 'Synthetic same-date candidate ordering fixture A',
+              },
+            );
+            expect(sameDatePositiveOne.status, 201,
+                reason: '${sameDatePositiveOne.body}');
+            final sameDatePositiveTwo = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '4', 'x-operation-id': operation(11)},
+              body: {
+                'leave_type': 'annual',
+                'amount': '0.75',
+                'unit': 'days',
+                'effective_on': '2057-03-02',
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-candidate-tie-b-$suffix',
+                },
+                'reason': 'Synthetic same-date candidate ordering fixture B',
+              },
+            );
+            expect(sameDatePositiveTwo.status, 201,
+                reason: '${sameDatePositiveTwo.body}');
+            final sameDateCandidates = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-03-02',
+              token: scopedToken,
+            );
+            expect(sameDateCandidates.status, 200,
+                reason: '${sameDateCandidates.body}');
+            expect(sameDateCandidates.body['ledger_version'], 5);
+            final sameDateRows = (sameDateCandidates.body['candidates'] as List)
+                .where((row) => row['effective_on'] == '2057-03-02')
+                .toList();
+            final expectedSameDateLotIds = [
+              sameDatePositiveOne.body['entry']['id'] as String,
+              sameDatePositiveTwo.body['entry']['id'] as String,
+            ]..sort();
+            expect(sameDateRows.map((row) => row['lot_id']).toList(),
+                expectedSameDateLotIds);
+
+            final invalidQuery = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual',
+              token: scopedToken,
+            );
+            expect(invalidQuery.status, 400);
+            expect(invalidQuery.body, {'error': 'invalid_leave_balance'});
+            final outOfBranch = await call(
+              'GET',
+              '$companyPath/employees/$otherEmployee/leave-balances/allocation-candidates?leave_type=annual&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(outOfBranch.status, 403);
+            expect(outOfBranch.body, {'error': 'forbidden'});
+
+            final noExpiry = await call(
+              'GET',
+              '$candidatesPath?leave_type=sick&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(noExpiry.status, 409);
+            expect(noExpiry.body, {'error': 'employee_conflict'});
+            final unresolved = await call(
+              'GET',
+              '$candidatesPath?leave_type=personal&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(unresolved.status, 409);
+            expect(unresolved.body, {'error': 'leave_balance_unresolved'});
+
+            await owner.execute(Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                AND permission='employee.read_sensitive'
+            '''), parameters: {'company': company, 'role': scopedRole});
+            final noSensitive = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-02-28',
+              token: scopedToken,
+            );
+            expect(noSensitive.status, 403);
+            expect(noSensitive.body, {'error': 'forbidden'});
+            expect(jsonEncode(noSensitive.body), isNot(contains(januaryLot)));
+
+            Future<List<dynamic>> inactiveBalanceSnapshot(
+              String targetEmployee,
+              int newOperation,
+            ) async => (await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_leave_balance_ledger
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)),
+                (SELECT COALESCE(max(ledger_version),0)::int
+                  FROM hr.employee_leave_balance_ledger
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.employee_leave_balance_lot_allocation
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND employee_id=CAST(@employee AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND resource_id=CAST(@employee AS uuid)
+                    AND action='employee.leave_balance_adjusted'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@prior_operation AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND user_id=CAST(@actor AS uuid)
+                    AND operation_id=CAST(@new_operation AS uuid))
+            '''), parameters: {
+              'company': company,
+              'employee': targetEmployee,
+              'actor': id,
+              'prior_operation': operation(9),
+              'new_operation': operation(newOperation),
+            })).single.toList();
+
+            Future<int> employeeVersion(String targetEmployee) async =>
+                (await owner.execute(Sql.named('''
+                  SELECT version FROM hr.employee
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+                '''), parameters: {
+                  'company': company,
+                  'employee': targetEmployee,
+                })).single.first as int;
+
+            Future<void> changeEmployeeStatus(
+              String targetEmployee,
+              String status,
+              int opIndex,
+            ) async {
+              final version = await employeeVersion(targetEmployee);
+              final changed = await call(
+                'PATCH',
+                '$companyPath/employees/$targetEmployee/status',
+                token: token,
+                headers: {
+                  'If-Match': '$version',
+                  'x-operation-id': operation(opIndex),
+                },
+                body: {'status': status},
+              );
+              expect(changed.status, 200, reason: '${changed.body}');
+              expect(changed.body['employee']['status'], status);
+              final persisted = await owner.execute(Sql.named('''
+                SELECT status,archived_at IS NULL
+                FROM hr.employee
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@employee AS uuid)
+              '''), parameters: {
+                'company': company,
+                'employee': targetEmployee,
+              });
+              expect(persisted.single.toList(), [status, true]);
+            }
+
+            await changeEmployeeStatus(employee, 'suspended', 12);
+            final suspendedBefore = await inactiveBalanceSnapshot(employee, 13);
+            final suspendedCandidates = await call(
+              'GET',
+              '$candidatesPath?leave_type=annual&effective_on=2057-03-02',
+              token: token,
+            );
+            expect(suspendedCandidates.status, 409);
+            expect(suspendedCandidates.body, {'error': 'employee_conflict'});
+            expect(jsonEncode(suspendedCandidates.body), isNot(contains(januaryLot)));
+            final suspendedReplay = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '2', 'x-operation-id': operation(9)},
+              body: afterAdjustmentBody,
+            );
+            expect(suspendedReplay.status, 409);
+            expect(suspendedReplay.body, {'error': 'employee_conflict'});
+            final suspendedNewAdjustment = await call(
+              'POST',
+              '$companyPath/employees/$employee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '5', 'x-operation-id': operation(13)},
+              body: {
+                ...afterAdjustmentBody,
+                'amount': '-0.25',
+                'effective_on': '2057-03-03',
+                'allocations': [{'lot_id': januaryLot, 'amount': '0.25'}],
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-suspended-denial-$suffix',
+                },
+                'reason': 'Synthetic suspended employee adjustment denial',
+              },
+            );
+            expect(suspendedNewAdjustment.status, 409);
+            expect(suspendedNewAdjustment.body, {'error': 'employee_conflict'});
+            expect(await inactiveBalanceSnapshot(employee, 13), suspendedBefore);
+
+            await changeEmployeeStatus(otherEmployee, 'terminated', 14);
+            final terminatedBefore = await inactiveBalanceSnapshot(otherEmployee, 15);
+            final terminatedCandidates = await call(
+              'GET',
+              '$companyPath/employees/$otherEmployee/leave-balances/allocation-candidates?leave_type=annual&effective_on=2057-02-28',
+              token: token,
+            );
+            expect(terminatedCandidates.status, 409);
+            expect(terminatedCandidates.body, {'error': 'employee_conflict'});
+            final terminatedAdjustment = await call(
+              'POST',
+              '$companyPath/employees/$otherEmployee/leave-balances/adjustments',
+              token: token,
+              headers: {'If-Match': '0', 'x-operation-id': operation(15)},
+              body: {
+                'leave_type': 'annual',
+                'amount': '0.25',
+                'unit': 'days',
+                'effective_on': '2057-02-28',
+                'source': {
+                  'kind': 'synthetic_candidate_fixture',
+                  'reference': 'f28-terminated-denial-$suffix',
+                },
+                'reason': 'Synthetic terminated employee adjustment denial',
+              },
+            );
+            expect(terminatedAdjustment.status, 409);
+            expect(terminatedAdjustment.body, {'error': 'employee_conflict'});
+            expect(await inactiveBalanceSnapshot(otherEmployee, 15), terminatedBefore);
+          } finally {
+            if (scopedActor != null) {
+              await owner.runTx((tx) async {
+                for (final table in [
+                  'operation_receipt', 'audit_event', 'session',
+                  'user_branch_role_version', 'user_branch_role',
+                  'user_company_role', 'permission_grant', 'membership',
+                ]) {
+                  await tx.execute(Sql.named(
+                    'DELETE FROM hr.$table WHERE user_id=CAST(@actor AS uuid)',
+                  ), parameters: {'actor': scopedActor});
+                }
+                await tx.execute(Sql.named('''
+                  DELETE FROM hr.role_permission
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''), parameters: {'company': company, 'role': scopedRole});
+                await tx.execute(Sql.named('''
+                  DELETE FROM hr.company_role
+                  WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                '''), parameters: {'company': company, 'role': scopedRole});
+                await tx.execute(Sql.named(
+                  'DELETE FROM hr.app_user WHERE id=CAST(@actor AS uuid)',
+                ), parameters: {'actor': scopedActor});
+              });
+            }
+          }
+        },
+      );
+
       test('F26 company holiday applicability review is guarded by closed periods', () async {
         final login = await call(
           'POST',
