@@ -340,6 +340,82 @@ void main() {
     },
   );
 
+  testWidgets('fresh draft persists an explicitly selected active category', (
+    tester,
+  ) async {
+    const categoryId = '93000000-0000-4000-a000-000000000010';
+    const branchId = '81000000-0000-4000-a000-000000000002';
+    final choiceReads = <http.Request>[];
+    Map<String, dynamic>? savedBody;
+    var saved = false;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: !saved,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          claims: saved ? [_claimMetadata()] : const [],
+        ), 200);
+      }
+      if (request.method == 'POST' && request.url.path == _collectionPath) {
+        savedBody = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
+        saved = true;
+        return _json({
+          'claim': {
+            'id': _claimId,
+            'status': 'draft',
+            'version': 1,
+            'revision': 1,
+          },
+        }, 201);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          categoryId: categoryId,
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(branchId: branchId),
+      choiceReads: choiceReads,
+    );
+    await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+    await tester.pumpAndSettle();
+    await _fillRequiredDraft(tester);
+
+    final categoryField = find.byKey(const ValueKey('expense-claim-category'));
+    await tester.ensureVisible(categoryField);
+    await tester.tap(categoryField);
+    await tester.pumpAndSettle();
+    expect(find.text('TRAVEL · Travel'), findsOneWidget);
+    await tester.tap(find.text('TRAVEL · Travel').last);
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const ValueKey('expense-claim-save-draft'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(savedBody?['category_id'], categoryId);
+    expect(
+      choiceReads.map((request) => request.url.queryParameters['branch_id']),
+      [branchId, branchId],
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final snapshotCase in [
     (name: 'missing', includeSnapshot: false, malformed: false),
     (name: 'malformed', includeSnapshot: true, malformed: true),
