@@ -30,7 +30,7 @@ String _statusLabel(BuildContext context, String status) => switch (status) {
   'submitted' => _goalText(context, 'مُرسل للمراجعة', 'Submitted', 'Soumis'),
   'approved' => _goalText(context, 'معتمد', 'Approved', 'Approuvé'),
   'closed' => _goalText(context, 'مغلق', 'Closed', 'Clôturé'),
-  _ => status,
+  _ => _goalText(context, 'حالة غير معروفة', 'Unknown status', 'Statut inconnu'),
 };
 
 String _goalOperationSignature(Object value) => jsonEncode(value);
@@ -1242,7 +1242,7 @@ String _goalHistoryKindLabel(BuildContext context, String kind) => switch (kind)
   'revision' => _goalText(context, 'نسخة', 'Revision', 'Révision'),
   'event' => _goalText(context, 'حدث', 'Workflow event', 'Événement'),
   'actual' => _goalText(context, 'نتيجة', 'Actual', 'Résultat'),
-  _ => kind,
+  _ => _goalText(context, 'سجل الهدف', 'Goal history', 'Historique de l’objectif'),
 };
 
 String _actualDecisionLabel(BuildContext context, String? decision) => switch (decision) {
@@ -1254,12 +1254,12 @@ String _actualDecisionLabel(BuildContext context, String? decision) => switch (d
 String _directionLabel(BuildContext context, String direction) => switch (direction) {
   'higher_is_better' => _goalText(context, 'الأعلى أفضل', 'Higher is better', 'Plus élevé est préférable'),
   'lower_is_better' => _goalText(context, 'الأدنى أفضل', 'Lower is better', 'Plus faible est préférable'),
-  _ => direction,
+  _ => _goalText(context, 'اتجاه غير معروف', 'Unknown direction', 'Sens inconnu'),
 };
 
 String _sourceKindLabel(BuildContext context, String source) => switch (source) {
   'manual' => _goalText(context, 'يدوي', 'Manual', 'Manuel'),
-  _ => source,
+  _ => _goalText(context, 'مصدر غير معروف', 'Unknown source', 'Source inconnue'),
 };
 
 Widget _detailLine(BuildContext context, String label, String value) => Padding(
