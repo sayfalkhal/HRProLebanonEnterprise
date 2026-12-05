@@ -17,7 +17,7 @@ String _travelText(BuildContext context, String ar, String en, String fr) =>
 
 String _travelStatus(BuildContext context, String status) => switch (status) {
   'draft' => _travelText(context, 'مسودة', 'Draft', 'Brouillon'),
-  'submitted' => _travelText(context, 'مقدّم', 'Submitted', 'Soumis'),
+  'pending_approval' => _travelText(context, 'بانتظار الموافقة', 'Pending approval', 'En attente d’approbation'),
   'approved' => _travelText(context, 'موافق عليه', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelText(context, 'ملغى', 'Cancelled', 'Annulé'),
@@ -366,7 +366,7 @@ class _EmployeeTravelRequestsPageState
         ),
       );
     }
-    if (request.status == 'draft' || request.status == 'submitted') {
+    if (request.status == 'draft' || request.status == 'pending_approval') {
       actions.add(
         IconButton(
           key: ValueKey('travel-request-cancel-${request.id}'),

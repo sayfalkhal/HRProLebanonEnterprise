@@ -175,7 +175,7 @@ void main() {
       expect(path, '/v1/companies/company-id/travel/requests/request-id/submit');
       expect(request.headers['if-match'], '1');
       expect(jsonDecode(request.body), <String, Object?>{});
-      current = _travelRequest(status: 'submitted', version: 2);
+      current = _travelRequest(status: 'pending_approval', version: 2);
       return http.Response(
         jsonEncode({'request': current}),
         200,
@@ -209,6 +209,50 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(methodsAndPaths, contains('POST /v1/companies/company-id/travel/requests/request-id/submit'));
-    expect(find.textContaining('Submitted'), findsOneWidget);
+    expect(find.textContaining('Pending approval'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+  });
+
+  testWidgets('localizes pending approval status in Arabic and French', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [_travelRequest(status: 'pending_approval', version: 2)],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('ar'));
+    expect(find.textContaining('بانتظار الموافقة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('fr'));
+    expect(find.textContaining('En attente d’approbation'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
   });
 }
