@@ -43485,6 +43485,49 @@ void main() {
             });
             expect(afterVerificationAttempt.single.toList(),
                 beforeVerificationAttempt.single.toList());
+
+            final beforeInvalidWindow = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(7),
+            });
+            final invalidWindow = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operation(7)},
+              body: {
+                ...source,
+                'effective_from': '2059-01-01',
+                'effective_to': '2058-12-31',
+              },
+            );
+            expect(invalidWindow.status, 400);
+            expect(invalidWindow.body,
+                {'error': 'invalid_eos_policy_source'});
+            final afterInvalidWindow = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(7),
+            });
+            expect(afterInvalidWindow.single.toList(),
+                beforeInvalidWindow.single.toList());
             for (final method in ['PATCH', 'DELETE']) {
               final deniedMethod = await sourceCall(method, path, token: managerToken);
               expect(deniedMethod.status, 405);
