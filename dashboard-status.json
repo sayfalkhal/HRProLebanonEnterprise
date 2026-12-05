@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:22:00Z",
+  "updatedAt": "2026-12-05T06:23:45Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -79,11 +79,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Extend NOT RUN source/widget coverage for #378, #376, and registration replay/retry/stale conflicts; no execution.",
-      "updatedAt": "2026-12-05T06:15:00Z",
-      "lastConfirmedAt": "2026-12-05T06:15:00Z",
-      "branch": "task/B010-W3-F46-training-tests@a5af8dc",
-      "lastDelivery": "#W3 pushed a5af8dc source cases for tenant isolation, foreign provider, instructor/assignment event actor/version/replay. NOT RUN."
+      "task": "Draft #382 source/widget suite covers instructor provider-403, load/error/empty/retry/stale, registration and result retry/conflict. W6 integration review pending; NOT RUN.",
+      "updatedAt": "2026-12-05T06:23:45Z",
+      "lastConfirmedAt": "2026-12-05T06:23:45Z",
+      "branch": "task/B010-W3-F46-training-tests@1b10923",
+      "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
     },
     {
       "id": "W4",
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Read-only integration map for #366 missing F46 handler dependencies (#369/#371/#372/#374/#377) and #367 grants/migration compatibility.",
-      "updatedAt": "2026-12-05T06:20:00Z",
-      "lastConfirmedAt": "2026-12-05T06:20:00Z",
-      "branch": "PR review #374/#378",
-      "lastDelivery": "#365/#378 UI review clean; identified dangling handler imports in #366@e6c7657 and is mapping safe merge order."
+      "task": "Review #368/#370/#373 and aggregate #382 file/dependency integration; prior #365/#378 check clean. Then F43 API review.",
+      "updatedAt": "2026-12-05T06:23:45Z",
+      "lastConfirmedAt": "2026-12-05T06:23:45Z",
+      "branch": "PR review #382/#368/#370/#373",
+      "lastDelivery": "W3 opened #382@1b10923 with source/test suite and UI dependency commits; W6 reviewing stack safety."
     }
   ],
   "items": [
@@ -3901,6 +3901,15 @@
       "branch": "PR #366@e6c7657",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
       "updatedAt": "2026-12-05T06:20:00Z"
+    },
+    {
+      "id": "B010-F46-SOURCE-WIDGET-SUITE",
+      "status": "in_progress",
+      "worker": "W3/W6",
+      "name": "#382@1b10923 draft; NOT RUN widget coverage for instructor branch provider-403/load/error/empty/retry/stale states and results/registration retries. Diff currently includes production dependencies/UI; W6 reviewing integration base/scope.",
+      "branch": "task/B010-W3-F46-training-tests@1b10923",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
+      "updatedAt": "2026-12-05T06:23:45Z"
     }
   ],
   "blockers": [
@@ -3941,7 +3950,8 @@
     "AWAITING OWNER: F46 approved-result timeline link #375; no legacy row is fabricated or duplicated while mapping of required legacy type/status/integer hours is unresolved. All other F46 work continues.",
     "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
     "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues.",
-    "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks."
+    "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
+    "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks."
   ],
   "events": [
     {
@@ -5175,6 +5185,18 @@
       "worker": "W5",
       "status": "active",
       "message": "F43 approval policy UI/client and source cases ready for source-only pass; accidental diff-check disclosed; no tests run."
+    },
+    {
+      "at": "2026-12-05T06:23:45Z",
+      "worker": "W3",
+      "status": "active",
+      "message": "Published draft #382@1b10923 with expanded F46 UI retry/error/conflict source coverage; all NOT RUN."
+    },
+    {
+      "at": "2026-12-05T06:23:45Z",
+      "worker": "W6",
+      "status": "active",
+      "message": "Assigned integration review of #382 and F46 UI dependencies; no checks."
     }
   ],
   "progressV2": {
