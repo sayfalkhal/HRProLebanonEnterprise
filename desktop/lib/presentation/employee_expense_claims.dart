@@ -369,6 +369,50 @@ class _EmployeeExpenseClaimsViewState
     );
   }
 
+  String _choiceFailureText(BuildContext context, Object error) {
+    final strings = _claimText;
+    if (error is HostError) {
+      return switch (error.reason) {
+        ApiFailure.forbidden => strings(
+          context,
+          'لا تملك صلاحية قراءة خيارات المصاريف الفعالة لهذا النطاق.',
+          'You are not authorized to read active expense choices in this scope.',
+          'Vous n’êtes pas autorisé à lire les options de dépense actives dans ce périmètre.',
+        ),
+        ApiFailure.conflict => strings(
+          context,
+          'تعذر حسم خيارات الفئة والعملة لهذا النطاق؛ لم يُفتح نموذج المسودة.',
+          'Category and currency choices could not be resolved for this scope; the draft editor was not opened.',
+          'Les choix de catégorie et de devise n’ont pas pu être résolus dans ce périmètre ; le formulaire n’a pas été ouvert.',
+        ),
+        ApiFailure.invalidCredentials || ApiFailure.unauthorized => strings(
+          context,
+          'انتهت الجلسة. سجّل الدخول مجدداً.',
+          'Your session expired. Sign in again.',
+          'Votre session a expiré. Reconnectez-vous.',
+        ),
+        ApiFailure.rateLimited => strings(
+          context,
+          'تجاوزت حد الطلبات. حاول لاحقاً.',
+          'Too many requests. Try again later.',
+          'Trop de requêtes. Réessayez plus tard.',
+        ),
+        ApiFailure.unavailable => strings(
+          context,
+          'تعذر تحميل خيارات الفئة والعملة الفعالة. لم تُحفظ المسودة.',
+          'Could not load active category and currency choices. The draft was not saved.',
+          'Impossible de charger les catégories et devises actives. Le brouillon n’a pas été enregistré.',
+        ),
+      };
+    }
+    return strings(
+      context,
+      'تعذر تحميل خيارات الفئة والعملة الفعالة. لم تُحفظ المسودة.',
+      'Could not load active category and currency choices. The draft was not saved.',
+      'Impossible de charger les catégories et devises actives. Le brouillon n’a pas été enregistré.',
+    );
+  }
+
   String _operationId(String signature) {
     return _pendingOperations.putIfAbsent(signature, newOperationId);
   }
@@ -449,10 +493,21 @@ class _EmployeeExpenseClaimsViewState
   Future<void> _correctClaim() async {
     final revisions = _revisions;
     if (revisions.isEmpty) return;
+    final scope = _selectedClaimBranchScope();
+    if (!scope.valid) {
+      setState(() => _error = _claimText(
+        context,
+        'تعذّر تحديد نطاق الفرع المثبت للمطالبة؛ أعد تحميل التفاصيل.',
+        'Could not resolve the claim’s frozen branch scope; reload its details.',
+        'Impossible de résoudre le périmètre de succursale figé de la demande ; rechargez ses détails.',
+      ));
+      return;
+    }
     final fields = await _openDraftEditor(
       revision: revisions.last,
       creating: false,
       correcting: true,
+      choiceBranchId: scope.branchId,
     );
     if (fields != null && mounted) {
       // The editor performs the immutable correction write before returning.
@@ -462,13 +517,40 @@ class _EmployeeExpenseClaimsViewState
   Future<Map<String, Object?>?> _openDraftEditor({
     Map<String, dynamic>? revision,
     required bool creating,
+    required String? choiceBranchId,
     bool correcting = false,
   }) async {
     final locale = Localizations.localeOf(context).languageCode;
+    if (!_directory.canCreateDraft && !_directory.canReviseDraft) return null;
+    late final List<ExpenseClaimCategoryChoice> categories;
+    late final List<String> currencies;
+    try {
+      final token = await _token();
+      final host = ref.read(hostProvider);
+      final categoryChoices = await host.expenseClaimDraftCategories(
+        token,
+        widget.company.id,
+        branchId: choiceBranchId,
+      );
+      final currencyChoices = await host.expenseClaimDraftCurrencies(
+        token,
+        widget.company.id,
+        branchId: choiceBranchId,
+      );
+      if (!categoryChoices.canReadChoices || !currencyChoices.canReadChoices) {
+        throw const HostError(ApiFailure.forbidden);
+      }
+      categories = categoryChoices.choices;
+      currencies = currencyChoices.choices;
+      if (!mounted) return null;
+    } catch (error) {
+      if (!mounted) return null;
+      setState(() {
+        _error = _choiceFailureText(context, error);
+      });
+      return null;
+    }
     final amount = TextEditingController(text: '${revision?['amount'] ?? ''}');
-    final currency = TextEditingController(
-      text: '${revision?['currency'] ?? ''}',
-    );
     final purpose = TextEditingController(
       text: '${revision?['purpose'] ?? ''}',
     );
@@ -482,7 +564,8 @@ class _EmployeeExpenseClaimsViewState
     String? costCenterId = costCenters.any((unit) => unit.id == savedCostCenter)
         ? savedCostCenter
         : null;
-    final categoryId = revision?['category_id'] as String?;
+    String? categoryId = revision?['category_id'] as String?;
+    String? currencyCode = revision?['currency'] as String?;
     DateTime? incurredOn;
     final rawDate = revision?['incurred_on'];
     if (rawDate is String) incurredOn = DateTime.tryParse(rawDate);
@@ -572,19 +655,52 @@ class _EmployeeExpenseClaimsViewState
                       ),
                     ),
                     const SizedBox(height: 12),
-                    TextField(
+                    DropdownButtonFormField<String>(
                       key: const ValueKey('expense-claim-currency'),
-                      controller: currency,
-                      textCapitalization: TextCapitalization.characters,
+                      initialValue: currencyCode,
                       decoration: InputDecoration(
                         labelText: _claimText(
                           dialogContext,
-                          'رمز العملة (3 أحرف)',
-                          'Currency code (3 letters)',
-                          'Code devise (3 lettres)',
+                          'العملة *',
+                          'Currency *',
+                          'Devise *',
                         ),
                       ),
+                      items: [
+                        if (currencyCode != null && !currencies.contains(currencyCode))
+                          DropdownMenuItem(
+                            value: currencyCode,
+                            enabled: false,
+                            child: Text(_claimText(
+                              dialogContext,
+                              'العملة المحفوظة غير متاحة حالياً؛ اختر عملة فعالة.',
+                              'The saved currency is unavailable; choose an active currency.',
+                              'La devise enregistrée est indisponible ; choisissez une devise active.',
+                            )),
+                          ),
+                        for (final currency in currencies)
+                          DropdownMenuItem(
+                            value: currency,
+                            child: Text(currency, textDirection: TextDirection.ltr),
+                          ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (value) => setDialogState(() => currencyCode = value),
                     ),
+                    if (currencies.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _claimText(
+                            dialogContext,
+                            'لا توجد عملات فعالة في نطاق الموظف المحدد؛ لا يمكن حفظ المسودة دون اختيار عملة.',
+                            'No active currencies are configured for this employee scope; a draft cannot be saved without one.',
+                            'Aucune devise active n’est configurée pour ce périmètre d’employé ; le brouillon ne peut pas être enregistré sans devise.',
+                          ),
+                          style: Theme.of(dialogContext).textTheme.bodySmall,
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     TextField(
                       key: const ValueKey('expense-claim-purpose'),
@@ -648,18 +764,71 @@ class _EmployeeExpenseClaimsViewState
                           : (value) => setDialogState(() => costCenterId = value),
                     ),
                     const SizedBox(height: 8),
+                    DropdownButtonFormField<String?>(
+                      key: const ValueKey('expense-claim-category'),
+                      initialValue: categoryId,
+                      decoration: InputDecoration(
+                        labelText: _claimText(
+                          dialogContext,
+                          'الفئة (اختيارية للمسودة)',
+                          'Category (optional for draft)',
+                          'Catégorie (facultative pour le brouillon)',
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(_claimText(
+                            dialogContext,
+                            'غير محددة',
+                            'Unassigned',
+                            'Non attribuée',
+                          )),
+                        ),
+                        if (categoryId != null &&
+                            categories.every((choice) => choice.id != categoryId))
+                          DropdownMenuItem<String?>(
+                            value: categoryId,
+                            enabled: false,
+                            child: Text(_claimText(
+                              dialogContext,
+                              'الفئة المحفوظة غير فعالة؛ اختر فئة فعالة أو أزلها.',
+                              'The saved category is inactive; choose an active category or clear it.',
+                              'La catégorie enregistrée est inactive ; choisissez-en une active ou effacez-la.',
+                            )),
+                          ),
+                        for (final category in categories)
+                          DropdownMenuItem<String?>(
+                            value: category.id,
+                            child: Text('${category.code} · ${category.label(locale)}'),
+                          ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (value) => setDialogState(() => categoryId = value),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       _claimText(
                         dialogContext,
-                            correcting
-                                ? 'يُحفظ التصحيح كإصدار جديد في حالة مسودة؛ قدّم الإصدار لاحقاً للمراجعة.'
-                                : 'الفئة اختيارية في المسودة. لا تُقدم المسودة تلقائياً.',
-                            correcting
-                                ? 'A correction appends a new revision as a draft; submit it separately.'
-                                : 'Category is optional on a draft. Drafts are never submitted automatically.',
-                            correcting
-                                ? 'La correction ajoute une révision au brouillon ; soumettez-la séparément.'
-                                : 'La catégorie est facultative dans un brouillon. Il n’est jamais soumis automatiquement.',
+                        'تُعرض الخيارات الفعالة ضمن نطاق الموظف فقط. الفئة اختيارية في المسودة ولا يمكن إرسالها بلا فئة فعالة.',
+                        'Only active choices in this employee’s exact scope are shown. Category is optional in a draft; submission requires an active category.',
+                        'Seules les options actives du périmètre exact de l’employé sont affichées. La catégorie est facultative dans un brouillon ; l’envoi exige une catégorie active.',
+                      ),
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                    Text(
+                      _claimText(
+                        dialogContext,
+                        correcting
+                            ? 'يُحفظ التصحيح كإصدار جديد في حالة مسودة؛ قدّم الإصدار لاحقاً للمراجعة.'
+                            : 'لا تُقدّم المسودة تلقائياً للمراجعة.',
+                        correcting
+                            ? 'A correction appends a new revision as a draft; submit it separately.'
+                            : 'Drafts are never submitted automatically.',
+                        correcting
+                            ? 'La correction ajoute une révision au brouillon ; soumettez-la séparément.'
+                            : 'Le brouillon n’est jamais soumis automatiquement.',
                       ),
                       style: Theme.of(dialogContext).textTheme.bodySmall,
                     ),
@@ -691,7 +860,7 @@ class _EmployeeExpenseClaimsViewState
                     ? null
                     : () async {
                         final amountValue = amount.text.trim();
-                        final currencyValue = currency.text.trim().toUpperCase();
+                        final currencyValue = currencyCode;
                         final purposeValue = purpose.text.trim();
                         final projectValue = project.text.trim();
                         if (incurredOn == null) {
@@ -720,13 +889,25 @@ class _EmployeeExpenseClaimsViewState
                           );
                           return;
                         }
-                        if (!RegExp(r'^[A-Z]{3}$').hasMatch(currencyValue)) {
+                        if (currencyValue == null || !currencies.contains(currencyValue)) {
                           setDialogState(
                             () => formError = _claimText(
                               dialogContext,
-                              'أدخل رمز عملة من ثلاثة أحرف.',
-                              'Enter a three-letter currency code.',
-                              'Saisissez un code devise de trois lettres.',
+                              'اختر عملة فعالة من النطاق المحدد.',
+                              'Choose an active currency from the selected scope.',
+                              'Choisissez une devise active dans le périmètre sélectionné.',
+                            ),
+                          );
+                          return;
+                        }
+                        if (categoryId != null &&
+                            categories.every((choice) => choice.id != categoryId)) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'اختر فئة فعالة أو أزل الفئة المحفوظة غير الفعالة.',
+                              'Choose an active category or clear the saved inactive category.',
+                              'Choisissez une catégorie active ou effacez la catégorie inactive.',
                             ),
                           );
                           return;
@@ -818,7 +999,6 @@ class _EmployeeExpenseClaimsViewState
       );
     } finally {
       amount.dispose();
-      currency.dispose();
       purpose.dispose();
       project.dispose();
     }
@@ -1014,13 +1194,42 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _createDraft() async {
-    await _openDraftEditor(creating: true);
+    await _openDraftEditor(
+      creating: true,
+      choiceBranchId: widget.employee.branchId,
+    );
   }
 
   Future<void> _reviseDraft() async {
     final revisions = _revisions;
     if (revisions.isEmpty) return;
-    await _openDraftEditor(revision: revisions.last, creating: false);
+    final scope = _selectedClaimBranchScope();
+    if (!scope.valid) {
+      setState(() => _error = _claimText(
+        context,
+        'تعذّر تحديد نطاق الفرع المثبت للمطالبة؛ أعد تحميل التفاصيل.',
+        'Could not resolve the claim’s frozen branch scope; reload its details.',
+        'Impossible de résoudre le périmètre de succursale figé de la demande ; rechargez ses détails.',
+      ));
+      return;
+    }
+    await _openDraftEditor(
+      revision: revisions.last,
+      creating: false,
+      choiceBranchId: scope.branchId,
+    );
+  }
+
+  ({bool valid, String? branchId}) _selectedClaimBranchScope() {
+    final value = _detail?['claim'];
+    if (value is! Map || !value.containsKey('branch_id_at_submission')) {
+      return (valid: false, branchId: null);
+    }
+    final branch = value['branch_id_at_submission'];
+    if (branch != null && branch is! String) {
+      return (valid: false, branchId: null);
+    }
+    return (valid: true, branchId: branch as String?);
   }
 
   List<Map<String, dynamic>> get _revisions {
