@@ -25,6 +25,10 @@ final class ExpenseClaimRequest {
     '(?:/($directoryUuid)(?:/(revisions|withdraw|submit|resubmit|corrections))?)?$',
     caseSensitive: false,
   );
+  static final _mineChoicesRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/my-expense-claim-choices$',
+    caseSensitive: false,
+  );
 
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/employees/($directoryUuid)'
@@ -51,10 +55,14 @@ final class ExpenseClaimRequest {
   static final _currencyPathPattern = RegExp(r'^[A-Z]{3}$');
 
   Future<bool> handle(HttpRequest request) async {
+    final mineChoicesMatch = _mineChoicesRoute.matchAsPrefix(request.uri.path);
     final mineMatch = _mineRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
     final configMatch = _configurationRoute.matchAsPrefix(request.uri.path);
     final queueMatch = _queueRoute.matchAsPrefix(request.uri.path);
+    final mineChoicesRouteMatch = mineChoicesMatch != null &&
+        mineChoicesMatch.end == request.uri.path.length
+        ? mineChoicesMatch : null;
     final mineRouteMatch = mineMatch != null && mineMatch.end == request.uri.path.length
         ? mineMatch : null;
     final routeMatch = match != null && match.end == request.uri.path.length
@@ -64,9 +72,10 @@ final class ExpenseClaimRequest {
     final queueRouteMatch = queueMatch != null && queueMatch.end == request.uri.path.length
         ? queueMatch : null;
     if (routeMatch == null && configRouteMatch == null && queueRouteMatch == null &&
-        mineRouteMatch == null) return false;
+        mineRouteMatch == null && mineChoicesRouteMatch == null) return false;
     final company = (routeMatch?.group(1) ?? configRouteMatch?.group(1) ??
-      queueRouteMatch?.group(1) ?? mineRouteMatch!.group(1)!).toLowerCase();
+      queueRouteMatch?.group(1) ?? mineRouteMatch?.group(1) ??
+      mineChoicesRouteMatch!.group(1)!).toLowerCase();
     final employee = routeMatch?.group(2)?.toLowerCase();
     final claim = routeMatch?.group(3)?.toLowerCase();
     final action = routeMatch?.group(4);
@@ -77,6 +86,16 @@ final class ExpenseClaimRequest {
       return true;
     }
     try {
+      if (mineChoicesRouteMatch != null) {
+        if (request.method != 'GET') return _methodNotAllowed(request);
+        if (request.uri.queryParameters.isNotEmpty) {
+          throw const FormatException('Unexpected self-service expense choice query');
+        }
+        jsonReply(request.response, 200, await workflow.selfChoices(
+          actor: actor, company: company,
+        ));
+        return true;
+      }
       if (mineRouteMatch != null) {
         return await _handleMine(request, actor, company, mineRouteMatch);
       }
