@@ -62,8 +62,12 @@ Map<String, dynamic> _provider() => {
   'updated_at': '2026-12-05T00:00:00Z',
 };
 
-Map<String, dynamic> _instructor({int version = 4, String status = 'active'}) => {
-  'id': _instructorId,
+Map<String, dynamic> _instructor({
+  String id = _instructorId,
+  int version = 4,
+  String status = 'active',
+}) => {
+  'id': id,
   'provider_id': _providerId,
   'name_ar': 'مدرب',
   'name_en': 'Instructor',
@@ -169,6 +173,45 @@ void main() {
       await _mount(tester, client, locale: locale);
       expect(find.textContaining(label), findsOneWidget);
       expect(find.textContaining('future_state'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('known active and archived instructor statuses keep localized labels', (tester) async {
+    for (final (locale, activeLabel, archivedLabel) in [
+      (const Locale('ar'), 'نشط', 'مؤرشف'),
+      (const Locale('en'), 'Active', 'Archived'),
+      (const Locale('fr'), 'Actif', 'Archivé'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _providersPath) {
+          return _json({'providers': [], 'capabilities': _capabilities(read: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({'courses': [], 'capabilities': _capabilities(read: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _instructorsPath) {
+          return _json({
+            'instructors': [
+              _instructor(status: 'active'),
+              _instructor(
+                id: '97200000-0000-4000-a000-000000000004',
+                status: 'archived',
+              ),
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+      addTearDown(client.close);
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(activeLabel), findsOneWidget);
+      expect(find.textContaining(archivedLabel), findsOneWidget);
+      expect(find.textContaining('active'), findsNothing);
+      expect(find.textContaining('archived'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
