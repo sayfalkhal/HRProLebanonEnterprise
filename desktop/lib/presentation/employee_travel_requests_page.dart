@@ -343,6 +343,7 @@ class _EmployeeTravelRequestsPageState
       MaterialPageRoute<void>(
         builder: (_) => EmployeeTravelRequestDetailPage(
           company: widget.company,
+          employee: widget.employee,
           requestId: request.id,
           branches: widget.branches,
         ),

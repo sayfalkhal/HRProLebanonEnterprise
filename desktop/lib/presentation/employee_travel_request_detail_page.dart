@@ -34,11 +34,13 @@ class EmployeeTravelRequestDetailPage extends ConsumerStatefulWidget {
   const EmployeeTravelRequestDetailPage({
     super.key,
     required this.company,
+    required this.employee,
     required this.requestId,
     this.branches = const [],
   });
 
   final Company company;
+  final EmployeeRecord employee;
   final String requestId;
   final List<BranchRecord> branches;
 
@@ -50,8 +52,15 @@ class EmployeeTravelRequestDetailPage extends ConsumerStatefulWidget {
 class _EmployeeTravelRequestDetailPageState
     extends ConsumerState<EmployeeTravelRequestDetailPage> {
   TravelRequestDetailResult? _detail;
+  TravelExpenseClaimLinksResult? _expenseClaimLinks;
+  EmployeeExpenseClaimsDirectory? _expenseClaims;
   Object? _error;
+  String? _expenseClaimError;
   bool _loading = true;
+  bool _loadingExpenseClaims = false;
+  String? _selectedClaimId;
+  bool _linkingClaim = false;
+  final Map<String, String> _pendingLinkOperations = {};
 
   TravelRequestClient get _client => TravelRequestClient(ref.read(hostProvider));
 
@@ -67,12 +76,19 @@ class _EmployeeTravelRequestDetailPageState
       setState(() {
         _error = const HostError(ApiFailure.unauthorized);
         _loading = false;
+        _loadingExpenseClaims = false;
       });
       return;
     }
     setState(() {
       _error = null;
       _loading = true;
+      _expenseClaimLinks = null;
+      _expenseClaims = null;
+      _expenseClaimError = null;
+      _selectedClaimId = null;
+      _loadingExpenseClaims = false;
+      _linkingClaim = false;
     });
     try {
       final detail = await _client.detail(
@@ -85,11 +101,126 @@ class _EmployeeTravelRequestDetailPageState
         _detail = detail;
         _loading = false;
       });
+      await _loadExpenseClaims(token, detail);
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error;
         _loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadExpenseClaims(
+    String token,
+    TravelRequestDetailResult detail,
+  ) async {
+    if (mounted) setState(() => _loadingExpenseClaims = true);
+    try {
+      final links = await _client.expenseClaimLinks(
+        token,
+        widget.company.id,
+        widget.requestId,
+      );
+      EmployeeExpenseClaimsDirectory? claims;
+      if (links.canLink && detail.request.employeeId == widget.employee.id) {
+        claims = await ref
+            .read(hostProvider)
+            .employeeExpenseClaims(
+              token,
+              widget.company.id,
+              widget.employee,
+            );
+      }
+      if (!mounted) return;
+      setState(() {
+        _expenseClaimLinks = links;
+        _expenseClaims = claims;
+        _expenseClaimError = null;
+        _loadingExpenseClaims = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _expenseClaimLinks = null;
+        _expenseClaims = null;
+        _expenseClaimError = error is HostError &&
+                error.reason == ApiFailure.forbidden
+            ? _travelHistoryText(context, 'لا تملك صلاحية قراءة روابط المطالبات لهذا الطلب.', 'You cannot read linked claim metadata for this request.', 'Vous ne pouvez pas lire les métadonnées des demandes liées à ce voyage.')
+            : _travelHistoryText(context, 'تعذر تحميل روابط مطالبات المصاريف.', 'Could not load expense claim links.', 'Impossible de charger les liens des notes de frais.');
+        _loadingExpenseClaims = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> _linkableClaims(TravelRequestRecord request) {
+    final directory = _expenseClaims;
+    if (directory == null ||
+        !directory.canRead ||
+        !directory.canCreateDraft ||
+        request.status != 'approved' ||
+        request.employeeId != widget.employee.id) {
+      return const [];
+    }
+    final linkedIds = {
+      for (final link in _expenseClaimLinks?.links ?? const <TravelExpenseClaimLink>[])
+        link.claimId,
+    };
+    return directory.claims.where((claim) {
+      return claim['status'] == 'draft' &&
+          claim['branch_id_at_submission'] == request.branchId &&
+          claim['id'] is String &&
+          claim['version'] is int &&
+          !linkedIds.contains(claim['id']);
+    }).toList();
+  }
+
+  String _claimOperationId(String claimId, int claimVersion, int travelVersion) {
+    final signature = '$claimId:$claimVersion:$travelVersion';
+    return _pendingLinkOperations.putIfAbsent(signature, newOperationId);
+  }
+
+  Future<void> _linkSelectedClaim() async {
+    final detail = _detail;
+    final claimId = _selectedClaimId;
+    if (detail == null || claimId == null || _linkingClaim) return;
+    final matches = _linkableClaims(detail.request)
+        .where((claim) => claim['id'] == claimId)
+        .toList();
+    if (matches.length != 1 || matches.single['version'] is! int) return;
+    final claimVersion = matches.single['version'] as int;
+    final signature = '$claimId:$claimVersion:${detail.request.version}';
+    setState(() {
+      _linkingClaim = true;
+      _expenseClaimError = null;
+    });
+    try {
+      final token = ref.read(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      await _client.linkExpenseClaim(
+        token,
+        widget.company.id,
+        detail.request.id,
+        detail.request.version,
+        _claimOperationId(claimId, claimVersion, detail.request.version),
+        claimId: claimId,
+        claimVersion: claimVersion,
+      );
+      _pendingLinkOperations.remove(signature);
+      if (!mounted) return;
+      setState(() {
+        _linkingClaim = false;
+        _selectedClaimId = null;
+      });
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _linkingClaim = false;
+        _expenseClaimError = error is HostError &&
+                error.reason == ApiFailure.conflict
+            ? _travelHistoryText(context, 'تغير الطلب أو المطالبة. حدّث البيانات قبل إعادة المحاولة.', 'The request or claim changed. Refresh before retrying.', 'La demande ou la réclamation a changé. Actualisez avant de réessayer.')
+            : _travelHistoryText(context, 'تعذر ربط مطالبة المصاريف. يمكنك إعادة المحاولة.', 'Could not link the expense claim. You can retry.', 'Impossible de lier la note de frais. Vous pouvez réessayer.');
       });
     }
   }
@@ -152,6 +283,12 @@ class _EmployeeTravelRequestDetailPageState
                     ),
                   ),
                 ),
+                if (_expenseClaimLinks != null ||
+                    _loadingExpenseClaims ||
+                    _expenseClaimError != null) ...[
+                  const SizedBox(height: 12),
+                  _expenseClaimLinksCard(detail),
+                ],
                 const SizedBox(height: 12),
                 Text(_travelHistoryText(context, 'إصدارات الطلب غير القابلة للتغيير', 'Immutable request revisions', 'Révisions immuables de la demande'), style: Theme.of(context).textTheme.titleLarge),
                 Text(_travelHistoryText(
@@ -203,6 +340,95 @@ class _EmployeeTravelRequestDetailPageState
                     ),
               ],
             ),
+    );
+  }
+
+  Widget _expenseClaimLinksCard(TravelRequestDetailResult detail) {
+    final result = _expenseClaimLinks;
+    final linkable = _linkableClaims(detail.request);
+    final canOfferLink = result?.canLink == true &&
+        detail.request.status == 'approved' &&
+        detail.request.employeeId == widget.employee.id &&
+        _expenseClaims?.canRead == true &&
+        _expenseClaims?.canCreateDraft == true;
+    final linked = result?.links ?? const <TravelExpenseClaimLink>[];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _travelHistoryText(context, 'مطالبات المصاريف المرتبطة', 'Linked expense claims', 'Notes de frais liées'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (_loadingExpenseClaims)
+              const LinearProgressIndicator()
+            else if (_expenseClaimError != null)
+              Text(_expenseClaimError!)
+            else if (linked.isEmpty)
+              Text(_travelHistoryText(context, 'لا توجد مطالبات مرتبطة.', 'No expense claims are linked.', 'Aucune note de frais n’est liée.'))
+            else
+              for (final link in linked)
+                ListTile(
+                  key: ValueKey('travel-expense-link-${link.claimId}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${_travelHistoryText(context, 'معرّف المطالبة', 'Claim ID', 'ID de la note')}: ${link.claimId}', textDirection: TextDirection.ltr),
+                  subtitle: Text('${_travelHistoryText(context, 'الحالة', 'Status', 'Statut')}: ${link.claimStatus} · ${_travelHistoryText(context, 'الإصدار', 'Version', 'Version')} ${link.claimVersion}'),
+                ),
+            if (canOfferLink) ...[
+              const SizedBox(height: 8),
+              if (linkable.isEmpty)
+                Text(_travelHistoryText(context, 'لا توجد مسودات مؤهلة ضمن نطاق هذا الطلب.', 'No eligible drafts exist in this request scope.', 'Aucun brouillon admissible dans le périmètre de cette demande.'))
+              else ...[
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('travel-expense-claim-picker'),
+                  value: linkable.any((claim) => claim['id'] == _selectedClaimId)
+                      ? _selectedClaimId
+                      : null,
+                  decoration: InputDecoration(
+                    labelText: _travelHistoryText(context, 'مسودة المطالبة', 'Draft claim', 'Brouillon de note'),
+                  ),
+                  items: [
+                    for (final claim in linkable)
+                      DropdownMenuItem<String>(
+                        value: claim['id'] as String,
+                        child: Text('${claim['id']} · v${claim['version']}', textDirection: TextDirection.ltr),
+                      ),
+                  ],
+                  onChanged: _linkingClaim
+                      ? null
+                      : (value) => setState(() => _selectedClaimId = value),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  key: const ValueKey('travel-expense-claim-link-submit'),
+                  onPressed: _selectedClaimId == null || _linkingClaim
+                      ? null
+                      : _linkSelectedClaim,
+                  icon: _linkingClaim
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.link),
+                  label: Text(_travelHistoryText(context, 'ربط المسودة', 'Link draft', 'Lier le brouillon')),
+                ),
+              ],
+            ],
+            if (_expenseClaimError != null && !_loadingExpenseClaims)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: _loadingExpenseClaims ? null : _load,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(_travelHistoryText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
