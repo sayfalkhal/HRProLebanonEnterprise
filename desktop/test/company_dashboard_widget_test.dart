@@ -464,4 +464,95 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'branch-scoped instructor reader can open catalog when provider list is forbidden',
+    (tester) async {
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/companies/company-id/dashboard') {
+          return http.Response(
+            jsonEncode({
+              'employees': {'active': 0, 'suspended': 0, 'terminated': 0},
+              'permissions': {
+                'employees': false,
+                'branches': false,
+                'organization': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/training/providers') {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/training/courses') {
+          return http.Response(
+            jsonEncode({'error': 'forbidden'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path ==
+            '/v1/companies/company-id/training/instructors') {
+          return http.Response(
+            jsonEncode({
+              'instructors': [],
+              'capabilities': {
+                'can_read': true,
+                'can_manage': false,
+                'can_review': false,
+                'can_export': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'error': 'unexpected route'}),
+          404,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_DashboardSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const CompanyDashboardPage(company: company),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('dashboard-training-catalog-entry')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('dashboard-training-catalog-entry')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-instructors-tab')));
+      await tester.pumpAndSettle();
+      expect(find.text('No instructors are in this scope.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

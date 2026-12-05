@@ -48,10 +48,22 @@ final _trainingCatalogAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
       final token = ref.watch(sessionProvider);
       if (token == null) throw const HostError(ApiFailure.unauthorized);
-      final result = await ref
-          .watch(hostProvider)
-          .trainingProviders(token, companyId);
-      final capabilities = result.capabilities;
+      final host = ref.watch(hostProvider);
+      try {
+        final result = await host.trainingProviders(token, companyId);
+        final capabilities = result.capabilities;
+        if (capabilities.canRead ||
+            capabilities.canManage ||
+            capabilities.canReview) {
+          return true;
+        }
+      } on HostError catch (error) {
+        if (error.reason == ApiFailure.unauthorized) rethrow;
+      }
+      // Instructor rows are readable by branch-scoped training roles even
+      // when company-scoped provider metadata is not available to the actor.
+      final instructors = await host.trainingInstructors(token, companyId);
+      final capabilities = instructors.capabilities;
       return capabilities.canRead ||
           capabilities.canManage ||
           capabilities.canReview;
