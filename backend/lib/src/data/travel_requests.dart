@@ -250,6 +250,66 @@ final class TravelRequests {
     };
   });
 
+  Future<Map<String, dynamic>> readSubjects({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _setActor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,employee_no
+        FROM hr.travel_read_subjects(CAST(@company AS uuid))
+        ORDER BY employee_no,employee_id
+      '''),
+      parameters: {'company': company},
+    );
+    return {
+      'subjects': [
+        for (final row in rows) {'id': row[0], 'employee_no': row[1]},
+      ],
+    };
+  });
+
+  Future<Map<String, dynamic>> listEmployeeRead({
+    required String actor,
+    required String company,
+    required String employee,
+  }) => pool.runTx((tx) async {
+    await _setActor(tx, actor);
+    final allowed = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+          SELECT 1 FROM hr.travel_read_subjects(CAST(@company AS uuid)) s
+          WHERE s.employee_id=CAST(@employee AS uuid)
+        )
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (allowed.single[0] != true) throw const OperationDenied();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,employee_id::text,branch_id::text,destination,
+          business_purpose,departure_on::text,return_on::text,project_id::text,
+          cost_center_id::text,estimated_amount::text,estimated_currency,status,
+          version,current_revision,created_by::text,submitted_by::text,
+          created_at::text,updated_at::text
+        FROM hr.travel_request WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND hr.travel_scope_access(company_id,branch_id,'travel.read')
+          AND CASE WHEN branch_id IS NULL
+            THEN hr.can_access(company_id,'employee.read_sensitive')
+            ELSE hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')
+          END
+        ORDER BY created_at DESC,id
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return {
+      'requests': [for (final row in rows) _request(row)],
+      'capabilities': {'can_read': true},
+    };
+  });
+
   Future<Map<String, dynamic>> reviewQueue({
     required String actor,
     required String company,
