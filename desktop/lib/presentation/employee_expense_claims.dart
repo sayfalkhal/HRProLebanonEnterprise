@@ -268,6 +268,29 @@ class _EmployeeExpenseClaimsViewState
   }) {
     final strings = _claimText;
     if (error is HostError) {
+      switch (error.code) {
+        case 'expense_claim_limit_exceeded':
+          return strings(
+            context,
+            'يتجاوز مبلغ المطالبة الحد المعتمد لهذه الفئة والعملة في هذا النطاق. عدّل المطالبة أو اطلب مراجعة إعداد الحد.',
+            'The claim amount exceeds the configured limit for this category, currency, and scope. Revise the claim or ask an administrator to review the limit.',
+            'Le montant de la demande dépasse la limite configurée pour cette catégorie, cette devise et cette portée. Modifiez la demande ou demandez à un administrateur de vérifier la limite.',
+          );
+        case 'expense_claim_limit_setup_required':
+          return strings(
+            context,
+            'يجب إعداد حد معتمد للمطالبة في هذا النطاق قبل التقديم. تواصل مع مسؤول المصاريف.',
+            'An approved expense limit must be configured for this scope before submission. Contact an expense administrator.',
+            'Une limite approuvée doit être configurée pour cette portée avant l’envoi. Contactez un administrateur des notes de frais.',
+          );
+        case 'expense_claim_limit_ambiguous':
+          return strings(
+            context,
+            'تتعارض إعدادات الحد ولا يمكن تحديد قاعدة واحدة للمطالبة. تواصل مع مسؤول المصاريف.',
+            'The limit configuration is ambiguous, so one rule cannot be selected for this claim. Contact an expense administrator.',
+            'La configuration des limites est ambiguë et aucune règle unique ne peut être sélectionnée. Contactez un administrateur des notes de frais.',
+          );
+      }
       return switch (error.reason) {
         ApiFailure.forbidden => strings(
           context,
