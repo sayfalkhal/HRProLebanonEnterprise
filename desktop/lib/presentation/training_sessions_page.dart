@@ -222,6 +222,19 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     }
   }
 
+  String _branchDisplayName(String branchId, String locale) {
+    for (final branch in _branches) {
+      if (branch.id != branchId) continue;
+      final localizedName = branch.names[locale]?.trim();
+      if (localizedName != null && localizedName.isNotEmpty) {
+        return localizedName;
+      }
+      final code = branch.code.trim();
+      return code.isNotEmpty ? code : branch.id;
+    }
+    return branchId;
+  }
+
   String _signature(String action, Map<String, Object?> body, {int? version}) =>
       '$action:${version ?? ''}:${jsonEncode(body)}';
 
@@ -676,8 +689,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                     Text(
                       session.branchId == null
                           ? _sessionText(context, 'النطاق: الشركة', 'Scope: company-wide', 'Périmètre : entreprise entière')
-                          : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${session.branchId}',
-                      textDirection: TextDirection.ltr,
+                          : '${_sessionText(context, 'الفرع', 'Branch', 'Succursale')}: ${_branchDisplayName(session.branchId!, Localizations.localeOf(context).languageCode)}',
                     ),
                     if (session.location?.trim().isNotEmpty == true)
                       Text('${_sessionText(context, 'الموقع', 'Location', 'Lieu')}: ${session.location}'),
