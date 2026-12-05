@@ -24,6 +24,8 @@ const _branchId = '97000000-0000-4000-a000-000000000004';
 const _sessionsPath = '/v1/companies/$_companyId/training/sessions';
 const _coursesPath = '/v1/companies/$_companyId/training/courses';
 const _branchesPath = '/v1/companies/$_companyId/branches';
+const _registrationsPath =
+    '/v1/companies/$_companyId/training/sessions/$_sessionId/registrations';
 
 http.Response _json(Object value, int status) => http.Response.bytes(
   utf8.encode(jsonEncode(value)),
@@ -53,10 +55,14 @@ Map<String, dynamic> _capabilities({
   'can_export': export,
 };
 
-Map<String, dynamic> _session({int version = 3, String status = 'scheduled'}) => {
+Map<String, dynamic> _session({
+  int version = 3,
+  String status = 'scheduled',
+  String? branchId,
+}) => {
   'id': _sessionId,
   'course_id': _courseId,
-  'branch_id': null,
+  'branch_id': branchId,
   'delivery_mode': 'in_person',
   'location': null,
   'starts_at': '2026-12-05T09:00:00Z',
@@ -142,6 +148,57 @@ void main() {
     expect(find.text('Planifiée'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('enroll capability opens registrations for the exact scoped session', (tester) async {
+    final urls = <Uri>[];
+    final authHeaders = <String?>[];
+    final client = MockClient((request) async {
+      urls.add(request.url);
+      authHeaders.add(request.headers['authorization']);
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        return _json({
+          'sessions': [_session(branchId: _branchId)],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [],
+          'capabilities': {
+            'can_enroll': true,
+            'can_record_attendance': false,
+            'can_review': false,
+          },
+        }, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('training-session-registrations-$_sessionId')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session registrations'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-registration-add')), findsOneWidget);
+    final registrationRequest = urls.lastWhere((uri) => uri.path == _registrationsPath);
+    expect(registrationRequest.path, _registrationsPath);
+    expect(registrationRequest.queryParameters, isEmpty);
+    expect(authHeaders.last, 'Bearer training-sessions-test-session');
+    expect(
+      urls.where((uri) => uri.path == _sessionsPath).last.queryParameters,
+      {'branch_id': _branchId},
+    );
     expect(tester.takeException(), isNull);
   });
 

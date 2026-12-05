@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'training_registrations_page.dart';
 
 String _sessionText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -252,6 +253,21 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     );
   }
 
+  void _openRegistrations(TrainingSessionRecord session) {
+    final host = ref.read(hostProvider);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProviderScope(
+          overrides: [hostProvider.overrideWithValue(host)],
+          child: TrainingRegistrationsPage(
+            company: widget.company,
+            sessionId: session.id,
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<List<TrainingCourseRecord>?> _loadCourses(String token) async {
     try {
       return (await ref.read(hostProvider).trainingCourses(token, widget.company.id)).courses;
@@ -291,6 +307,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   Widget build(BuildContext context) {
     final result = _result;
     final capabilities = result?.capabilities;
+    final canEnroll = capabilities?.canEnroll == true;
     // The backend aggregates branch access in this response. Require an
     // explicit branch filter before exposing mutation controls so the target
     // scope is known to the user.
@@ -450,12 +467,25 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                   ),
                 ],
               ),
-              trailing: canManageForSession
-                  ? IconButton(
-                      key: ValueKey('training-session-edit-${session.id}'),
-                      tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
-                      onPressed: () => _editSession(session),
-                      icon: const Icon(Icons.edit_outlined),
+              trailing: canEnroll || canManageForSession
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (canEnroll)
+                          IconButton(
+                            key: ValueKey('training-session-registrations-${session.id}'),
+                            tooltip: _sessionText(context, 'المشاركون والتسجيلات', 'Participants and registrations', 'Participants et inscriptions'),
+                            onPressed: () => _openRegistrations(session),
+                            icon: const Icon(Icons.people_alt_outlined),
+                          ),
+                        if (canManageForSession)
+                          IconButton(
+                            key: ValueKey('training-session-edit-${session.id}'),
+                            tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
+                            onPressed: () => _editSession(session),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                      ],
                     )
                   : null,
             ),
