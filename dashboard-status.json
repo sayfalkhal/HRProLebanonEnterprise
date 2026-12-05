@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T08:34:25Z",
+  "updatedAt": "2026-12-05T08:37:28Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
-  "currentBatch": "B010 · #400/#404 owner-approved and implementation active; F42 #397/#403, F28 #409/#413, F43 #408/#410, F48 #411, F41 #401/#402.",
-  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. After owner approval #400/#404 at 08:16Z, W4/W2/W3 implement exact submitter category/currency reads and W1/W5 implement 1:N F43→F42 actual claim links. W5 fixed #410 company-scope gating and #411 attendance/payroll catalog sensitive-read gating; W6 verified #410 and is checking #411. F28 #409/#413 and #412 passed W6 source review. Tests remain locked; no tests/builds run.",
-  "next": "Complete the approved #400 API/RLS/UI and #404 link schema/API/UI with NOT RUN source coverage, recheck ownership/status/version at submit/resubmit, and preserve no-copy/no-double-payment rules. Review/merge only source-reviewed stacks. Continue other open #391/#380/#375/#360 boundaries and all 66 requirements.",
+  "currentBatch": "B010 · #400/#404 owner approvals active; W4/W2/W1/W3 implementing; #410/#411 fixes checkpointed. F28 #409/#413; F42 #397/#403; F43 #408/#410; F48 #411.",
+  "summary": "66/66 scope preserved; measured lower bound remains 19.6% overall, F28 73.5%, F42 45% draft-only, 11/66 code-ready, 0 accepted. Owner-approved #400/#404 are now in active implementation: W4 and W2 are updating F42 API/UI for active exact-scope category/currency allowlists; W1/W5/W3 are planning/implementing 1:N trip→claim links with append-only lifecycle and no amount copies. No PR checkpoint for the two owner-approved decisions yet as of this refresh. W5 fixed #410/#411 permission/scope findings; W6 re-review pending. Existing F28 #409/#413 and F42 #397/#403 remain; test gate stays locked and no tests/builds run.",
+  "next": "Checkpoint #400 schema/RLS/API and #404 migration/data/request slices promptly; update clients and NOT RUN sources; review #410/#411 permission fixes. Continue all 66 requirements and preserve locked testing.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager coordinates approved #400/#404 implementation; delivers API dispatchers #392/#395/#402 and dashboard integration.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "Coordinate #400/#404 owner-approved implementation; manager maintains dispatchers and dashboard.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "manager integration",
-      "lastDelivery": "Owner decisions #400/#404 recorded on GitHub; dashboard updated; tests still locked."
+      "lastDelivery": "Owner approvals recorded; dashboard refreshed. No tests/checks."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved #404 actual expense link backend and coordinate F42 #400 policy resolver.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "F43 #404 backend linkage schema/API; coordinate with W4 on F42 permissions.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "F43 actual claim link (active)",
-      "lastDelivery": "F28/F43 API checkpoints #409/#408; review of F28 #413 found no gap. No tests."
+      "lastDelivery": "#409/#408 source slices delivered; #404 implementation underway, PR checkpoint pending."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Update F42 #403 UI with owner-approved active category/currency selectors; F28 #413 delivered.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "F42 #403 selector client for owner-approved category/currency read; F28 #413 preserved.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "F42 selector follow-up / F28 #413",
-      "lastDelivery": "#413 reviewed clean by W6; active exact-scope choices now approved under #400. No tests."
+      "lastDelivery": "#413 F28 UI in PR; #403 selector update in progress, checkpoint pending."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Add NOT RUN sources for #400 privacy/RLS and #404 link lifecycle; maintain #407/#412 coverage.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "Write NOT RUN regression sources for #400 submitter privacy and #404 lifecycle; refresh #407.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "F42 #407; F28 #412",
-      "lastDelivery": "F28 #412 source suite reviewed clean; F42 sources require updates for latest owner-approved reads and link lifecycle."
+      "lastDelivery": "#407/#412 existing source PRs; owner-approved scope coverage update pending."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement #400 F42 active category/currency reads and internal policy resolver; keep policy table private.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "F42 #397 API/RLS resolver for #400, with active-only options and policy privacy.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "F42 #397 follow-up",
-      "lastDelivery": "F42 #397 workflow foundation; owner-approved submitter read API follow-up active."
+      "lastDelivery": "#397 workflow base #7fa441b; #400 implementation started, source checkpoint pending."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Implement #404 F43 actual-claim link UI; #410 company scope and #411 sensitive catalog gates fixed.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "F43 #404 link UI after backend contract; #410/#411 scope/permission fixes delivered; #411 catalog.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "F43 #410@3d7e466; F48 #411@5e16e5d",
-      "lastDelivery": "Fixed exact company-scope gate and report catalog employee.read_sensitive permission; no tests."
+      "lastDelivery": "#410@3d7e466 company-scope gate and #411@5e16e5d sensitive-read gate fixed; no tests."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #411 sensitive report catalog gate and upcoming #400/#404 implementation PRs.",
-      "updatedAt": "2026-12-05T08:34:25Z",
-      "lastConfirmedAt": "2026-12-05T08:34:25Z",
+      "task": "Review #411/#410 fixes and upcoming #400/#404 implementation branches.",
+      "updatedAt": "2026-12-05T08:37:28Z",
+      "lastConfirmedAt": "2026-12-05T08:37:28Z",
       "branch": "read-only reviews",
-      "lastDelivery": "Reverified #410 company scope; #411 review pending. F28 #412/#413 had no source blocker."
+      "lastDelivery": "F28 #412/#413 and #410 previously reviewed; re-review of W5 fixes pending."
     }
   ],
   "items": [
