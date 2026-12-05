@@ -893,6 +893,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
         _history = null;
         _error = _goalText(context, 'تعذر تحميل تفاصيل الهدف.', 'Goal details could not be loaded.', 'Impossible de charger les détails de l’objectif.');
         _loading = false;
+        _saving = false;
       });
     }
   }
@@ -915,19 +916,46 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   ) async {
     final goal = _goal;
     if (goal == null || _saving) return;
+    final key = '$signature:${goal.id}:${goal.version}';
     setState(() => _saving = true);
     try {
-      final key = '$signature:${goal.id}:${goal.version}';
       await mutation(goal, _operation(key));
       _operations.remove(key);
       if (mounted) await _load();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_goalText(context, 'تعذر حفظ التغيير. حدّث البيانات قبل إعادة المحاولة.', 'Could not save the change. Refresh before retrying.', 'Impossible d’enregistrer. Actualisez avant de réessayer.')),
-      );
+    } catch (error) {
+      await _handleMutationFailure(error, key);
     }
+  }
+
+  Future<void> _handleMutationFailure(Object error, String operationKey) async {
+    if (!mounted) return;
+    final conflict = error is HostError && error.reason == ApiFailure.conflict;
+    if (conflict) {
+      // A definite conflict is not an ambiguous transport retry. Drop the old
+      // version-bound operation ID and reload the server's current state.
+      _operations.remove(operationKey);
+      await _load();
+    } else {
+      setState(() => _saving = false);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(conflict
+            ? _goalText(
+                context,
+                'تغيّر الهدف. راجع النسخة الحالية قبل إعادة المحاولة.',
+                'The goal changed. Review the current version before retrying.',
+                'L’objectif a changé. Vérifiez la version actuelle avant de réessayer.',
+              )
+            : _goalText(
+                context,
+                'تعذر حفظ التغيير. حدّث البيانات قبل إعادة المحاولة.',
+                'Could not save the change. Refresh before retrying.',
+                'Impossible d’enregistrer. Actualisez avant de réessayer.',
+              )),
+      ),
+    );
   }
 
   Future<void> _assign() => _runMutation(
@@ -1011,12 +1039,8 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
       );
       _operations.remove(signature);
       if (mounted) await _load();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_goalText(context, 'تعذر تسجيل النتيجة اليدوية.', 'The manual result could not be recorded.', 'Impossible d’enregistrer le résultat manuel.')),
-      );
+    } catch (error) {
+      await _handleMutationFailure(error, signature);
     } finally {
       if (mounted && _saving) setState(() => _saving = false);
     }

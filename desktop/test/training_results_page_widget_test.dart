@@ -158,6 +158,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('registration status is localized beside the recorded attendance', (tester) async {
+    for (final (locale, status, label) in [
+      (const Locale('en'), 'cancelled', 'Cancelled'),
+      (const Locale('ar'), 'waitlisted', 'على قائمة الانتظار'),
+      (const Locale('fr'), 'confirmed', 'Participation confirmée'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _resultsPath) {
+          return _json({
+            'results': [_resultRow()],
+            'capabilities': _capabilities(),
+          }, 200);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+      await _mount(tester, client, locale: locale, registrationStatus: status);
+
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('Cancelled'), status == 'cancelled' ? findsOneWidget : findsNothing);
+      expect(find.text('Waitlisted'), status == 'waitlisted' ? findsOneWidget : findsNothing);
+      expect(find.text('Participation confirmée'), status == 'confirmed' ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('ineligible roster status stays visible without an outcome action', (tester) async {
+    var writes = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _resultsPath) {
+        return _json({
+          'results': <Object>[],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      writes++;
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(
+      tester,
+      client,
+      locale: const Locale('fr'),
+      registrationStatus: 'cancelled',
+    );
+
+    expect(find.text('Statut d’inscription : Inscription annulée'), findsOneWidget);
+    expect(find.text('An outcome requires a registered or confirmed enrollment.'), findsNothing);
+    expect(find.text('Un résultat exige une inscription ou une confirmation.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-result-create')), findsNothing);
+    expect(writes, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('review timestamp is shown as returned UTC text in AR/EN/FR', (tester) async {
     for (final (locale, label) in [
       (const Locale('en'), 'Reviewed at (UTC)'),
