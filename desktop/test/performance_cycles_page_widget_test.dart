@@ -159,7 +159,7 @@ void main() {
     ),
     (
       locale: const Locale('fr'),
-      actions: ['Cycle créée', 'Participant attribué', 'Cycle ouverte', 'Cycle fermée'],
+      actions: ['Cycle créé', 'Participant attribué', 'Cycle ouvert', 'Cycle fermé'],
     ),
   ]) {
     testWidgets('localizes cycle event actions in ${localeCase.locale.languageCode}', (

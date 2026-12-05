@@ -23,10 +23,10 @@ String _cycleStatus(BuildContext context, String status) => switch (status) {
 };
 
 String _cycleEventAction(BuildContext context, String action) => switch (action) {
-  'created' => _cycleText(context, 'إنشاء الدورة', 'Cycle created', 'Cycle créée'),
+  'created' => _cycleText(context, 'إنشاء الدورة', 'Cycle created', 'Cycle créé'),
   'subject_assigned' => _cycleText(context, 'تعيين مشارك', 'Participant assigned', 'Participant attribué'),
-  'opened' => _cycleText(context, 'فتح الدورة', 'Cycle opened', 'Cycle ouverte'),
-  'closed' => _cycleText(context, 'إغلاق الدورة', 'Cycle closed', 'Cycle fermée'),
+  'opened' => _cycleText(context, 'فتح الدورة', 'Cycle opened', 'Cycle ouvert'),
+  'closed' => _cycleText(context, 'إغلاق الدورة', 'Cycle closed', 'Cycle fermé'),
   _ => _cycleText(context, 'تم تسجيل تغيير', 'Change recorded', 'Modification enregistrée'),
 };
 
