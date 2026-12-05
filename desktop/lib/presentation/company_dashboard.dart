@@ -700,6 +700,7 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
