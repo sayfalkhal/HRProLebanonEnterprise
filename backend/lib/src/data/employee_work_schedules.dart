@@ -672,6 +672,74 @@ final class EmployeeWorkSchedules {
     return schedule.map((key, value) => MapEntry(key, value));
   }
 
+  Future<Map<String, dynamic>?> scheduleForShiftRequest({
+    required Session transaction,
+    required String company,
+    required String employee,
+    required String date,
+  }) async {
+    final rows = await transaction.execute(
+      Sql.named('''
+        SELECT effective_on::text,payload_ciphertext,override_kind
+        FROM hr.employee_shift_schedule_history_for_request(
+          CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@date AS date))
+      '''),
+      parameters: {'company': company, 'employee': employee, 'date': date},
+    );
+    Map<String, dynamic>? regular;
+    Map<String, dynamic>? override;
+    for (final row in rows) {
+      final fields = {
+        ...await cipher.decrypt(row[1] as List<int>,
+          company: company, employee: employee),
+        'effective_from': row[0] as String,
+      };
+      if (row[2] == null) {
+        regular = workScheduleOnDate(fields, date);
+      } else {
+        override = {...fields, 'override_kind': row[2]};
+      }
+    }
+    return applyScheduleOverride(regular, override);
+  }
+
+  Future<Map<String, dynamic>> applyApprovedShiftRequestChange({
+    required Session transaction,
+    required String actor,
+    required String company,
+    required String employee,
+    required int version,
+    required String effectiveOn,
+    required Map<String, Object?> schedule,
+    required String overrideKind,
+  }) async {
+    final rows = await transaction.execute(
+      Sql.named('''
+        SELECT version,status,hire_date::text
+        FROM hr.employee WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND version=@version
+          AND archived_at IS NULL FOR UPDATE
+      '''),
+      parameters: {
+        'company': company,'employee': employee,'version': version,
+      },
+    );
+    if (rows.isEmpty || rows.single[1] != 'active') {
+      throw const OperationConflict();
+    }
+    return _appendChange(
+      transaction,
+      actor: actor,
+      company: company,
+      employee: employee,
+      version: rows.single[0] as int,
+      hireDate: rows.single[2] as String,
+      effectiveFrom: effectiveOn,
+      schedule: schedule,
+      overrideKind: overrideKind,
+    );
+  }
+
   Future<Map<String, dynamic>> _appendChange(
     Session tx, {
     required String actor,

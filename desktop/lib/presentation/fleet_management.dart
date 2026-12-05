@@ -1276,6 +1276,82 @@ class _FleetVehicleDetailsDialogState
     }
   }
 
+  Widget _vehicleFactsView(BuildContext context) {
+    String? dateValue(String key) {
+      final value = _vehicle[key];
+      return value is String && value.isNotEmpty ? value : null;
+    }
+
+    final acquiredOn = dateValue('acquired_on');
+    final licenseExpiry = dateValue('license_expires_on');
+    final insuranceExpiry = dateValue('insurance_expires_on');
+    final rawType = _vehicle['vehicle_type'];
+    final vehicleType = rawType is String && rawType.isNotEmpty ? rawType : null;
+    final rawYear = _vehicle['year'];
+    final year = rawYear is int ? rawYear : null;
+    final rawVin = _vehicle['vin'];
+    final vin = rawVin is String && rawVin.isNotEmpty ? rawVin : null;
+    final hasFacts = vehicleType != null ||
+        year != null ||
+        vin != null ||
+        acquiredOn != null ||
+        licenseExpiry != null ||
+        insuranceExpiry != null;
+    if (!hasFacts) {
+      return Center(
+        child: Text(
+          _fleetText(
+            context,
+            'لا توجد بيانات للمركبة مسجلة.',
+            'No vehicle facts are recorded.',
+            'Aucune donnée de véhicule n’est enregistrée.',
+          ),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if (vehicleType != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-type-fact'),
+            title: Text(_fleetText(context, 'نوع المركبة', 'Vehicle type', 'Type de véhicule')),
+            subtitle: Text(vehicleType, textDirection: TextDirection.ltr),
+          ),
+        if (year != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-year'),
+            title: Text(_fleetText(context, 'سنة الطراز', 'Model year', 'Année modèle')),
+            subtitle: Text('$year', textDirection: TextDirection.ltr),
+          ),
+        if (vin != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-vin'),
+            title: Text(_fleetText(context, 'رقم الهيكل (VIN)', 'VIN', 'VIN')),
+            subtitle: Text(vin, textDirection: TextDirection.ltr),
+          ),
+        if (acquiredOn != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-acquired-on'),
+            title: Text(_fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le')),
+            subtitle: Text(acquiredOn, textDirection: TextDirection.ltr),
+          ),
+        if (licenseExpiry != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-license-expiry'),
+            title: Text(_fleetText(context, 'انتهاء الترخيص المسجل', 'Recorded license expiry', 'Expiration du permis enregistrée')),
+            subtitle: Text(licenseExpiry, textDirection: TextDirection.ltr),
+          ),
+        if (insuranceExpiry != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-insurance-expiry'),
+            title: Text(_fleetText(context, 'انتهاء التأمين المسجل', 'Recorded insurance expiry', 'Expiration de l’assurance enregistrée')),
+            subtitle: Text(insuranceExpiry, textDirection: TextDirection.ltr),
+          ),
+      ],
+    );
+  }
+
   Widget _assignmentsView(BuildContext context) => Column(
     children: [
       _sectionHeader(
@@ -1483,7 +1559,7 @@ class _FleetVehicleDetailsDialogState
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
+    length: 5,
     child: Dialog(
       child: SizedBox(
         width: 800,
@@ -1531,6 +1607,7 @@ class _FleetVehicleDetailsDialogState
                 Tab(text: _fleetText(context, 'الخدمة', 'Service', 'Entretien')),
                 Tab(text: _fleetText(context, 'المصروفات', 'Expenses', 'Dépenses')),
                 Tab(text: _fleetText(context, 'السجل', 'History', 'Historique')),
+                Tab(text: _fleetText(context, 'بيانات المركبة', 'Vehicle facts', 'Fiche véhicule')),
               ],
             ),
             Expanded(
@@ -1549,6 +1626,7 @@ class _FleetVehicleDetailsDialogState
                         _serviceView(context),
                         _expensesView(context),
                         _historyView(context),
+                        _vehicleFactsView(context),
                       ],
                     ),
             ),

@@ -97,6 +97,7 @@ void main() {
       operationId: 'op-self-1',
       change: {
         'override_kind': 'work',
+        'reason': 'Requested adjustment',
         'schedule': {
           'name': 'Proposed shift',
           'type': 'fixed',
@@ -117,6 +118,7 @@ void main() {
       'effective_on': '2026-12-15',
       'change': {
         'override_kind': 'work',
+        'reason': 'Requested adjustment',
         'schedule': {
           'name': 'Proposed shift',
           'type': 'fixed',

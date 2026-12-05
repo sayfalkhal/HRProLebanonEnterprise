@@ -28,6 +28,8 @@ import 'training_sessions_page.dart';
 import 'f44_goal_management_page.dart';
 import 'performance_cycles_page.dart';
 import 'employee_shift_requests_page.dart';
+import 'shift_approval_page.dart';
+import 'employee_identity_bindings_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -702,6 +704,32 @@ class CompanyDashboardPage extends ConsumerWidget {
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-f25-shift-approvals'),
+                              title: _text(
+                                context,
+                                'سياسات وموافقات المناوبات',
+                                'Shift approval policies and queue',
+                                'Politiques et révisions des services',
+                              ),
+                              detail: _text(
+                                context,
+                                'إدارة سلاسل المراجعين ومراجعة الخطوة المخصصة لك حسب النطاق.',
+                                'Configure ordered reviewers and handle the next request step in your scope.',
+                                'Configurez les réviseurs ordonnés et traitez la prochaine étape de votre périmètre.',
+                              ),
+                              icon: Icons.rule_folder_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ShiftApprovalPage(
+                                    company: company,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
                               title: _text(
                                 context,
                                 'أدوار الشركة',
@@ -723,6 +751,33 @@ class CompanyDashboardPage extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          if (company.canManage)
+                            SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-employee-identity-bindings'),
+                                title: _text(
+                                  context,
+                                  'روابط حسابات الموظفين',
+                                  'Employee identity bindings',
+                                  'Liens d’identité des employés',
+                                ),
+                                detail: _text(
+                                  context,
+                                  'إدارة الربط المدقق بين حساب عضو الشركة وهوية موظف فعّال.',
+                                  'Manage audited links between company member accounts and active employee identities.',
+                                  'Gérez les liens audités entre les comptes membres de l’entreprise et les identités d’employés actives.',
+                                ),
+                                icon: Icons.link_outlined,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => EmployeeIdentityBindingsPage(
+                                      company: company,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(

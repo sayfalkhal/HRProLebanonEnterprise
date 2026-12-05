@@ -145,10 +145,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('shift-request-self-change-save')));
     await tester.pumpAndSettle();
+    expect(find.text('A reason is required.'), findsOneWidget);
+    expect(client.selfChanges, isEmpty);
+    await tester.enterText(
+      find.byKey(const ValueKey('shift-request-reason')),
+      'Requested adjustment',
+    );
+    await tester.tap(find.byKey(const ValueKey('shift-request-self-change-save')));
+    await tester.pumpAndSettle();
 
     expect(client.selfChanges.single.date, '2026-12-15');
     expect(client.selfChanges.single.change, {
       'override_kind': 'work',
+      'reason': 'Requested adjustment',
       'schedule': {
         'name': 'Proposed shift',
         'type': 'fixed',
@@ -164,7 +173,6 @@ void main() {
         'rounding_mode': 'nearest',
         'minimum_overtime_minutes': 0,
         'overtime_multipliers': const <String, Object?>{},
-        'reason': '',
       },
     });
     expect(client.selfChanges.single.change, isNot(contains('employee_id')));
