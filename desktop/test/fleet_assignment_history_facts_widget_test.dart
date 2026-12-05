@@ -122,6 +122,8 @@ MockClient _client({
   String status = 'returned',
   int? odometerEnd = 170,
   String? condition = 'needs_service',
+  List<Map<String, dynamic>> serviceRecords = const [],
+  List<Map<String, dynamic>> expenseRecords = const [],
 }) => MockClient((request) async {
   if (request.method == 'GET' && request.url.path == _vehiclesPath) {
     return _json({'vehicles': [_vehicle()]}, 200);
@@ -143,16 +145,60 @@ MockClient _client({
     }, 200);
   }
   if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
-    return _json({'service_records': []}, 200);
+    return _json({'service_records': serviceRecords}, 200);
   }
   if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
-    return _json({'expense_records': []}, 200);
+    return _json({'expense_records': expenseRecords}, 200);
   }
   if (request.method == 'GET' && request.url.path == _historyPath) {
     return _json({'history': []}, 200);
   }
   return _json({'error': 'not_found'}, 404);
 });
+
+Map<String, dynamic> _serviceRecord({
+  String? completedOn = '2026-12-04',
+  String? dueOn = '2027-01-04',
+  String? reference = 'SVC-REF-7',
+}) => {
+  'id': '95000000-0000-4000-a000-000000000101',
+  'vehicle_id': _vehicleId,
+  'service_type': 'maintenance',
+  'status': 'completed',
+  'scheduled_on': '2026-12-03',
+  'completed_on': completedOn,
+  'due_on': dueOn,
+  'vendor': null,
+  'reference': reference,
+  'odometer_km': 165,
+  'cost': '120.50',
+  'currency': 'USD',
+  'note': null,
+  'attachment_refs': <String>[],
+  'corrects_record_id': null,
+  'version': 1,
+  'created_at': '2026-12-03T00:00:00Z',
+};
+
+Map<String, dynamic> _expenseRecord({
+  String? reference = 'EXP-REF-8',
+  int? odometer = 168,
+}) => {
+  'id': '95000000-0000-4000-a000-000000000102',
+  'vehicle_id': _vehicleId,
+  'expense_type': 'fuel',
+  'occurred_on': '2026-12-04',
+  'vendor': null,
+  'reference': reference,
+  'odometer_km': odometer,
+  'amount': '45.75',
+  'currency': 'USD',
+  'note': null,
+  'attachment_refs': <String>[],
+  'corrects_record_id': null,
+  'version': 1,
+  'created_at': '2026-12-04T00:00:00Z',
+};
 
 void main() {
   testWidgets('returned assignment history shows odometers and condition without driver ID or note', (tester) async {
@@ -192,6 +238,73 @@ void main() {
       expect(find.textContaining(start), findsOneWidget);
       expect(find.textContaining(end), findsOneWidget);
       expect(find.textContaining(condition), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('service history shows completed, due, and reference fields', (tester) async {
+    final client = _client(serviceRecords: [_serviceRecord()]);
+    await _openAssignmentHistory(tester, client);
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Completed: 2026-12-04'), findsOneWidget);
+    expect(find.textContaining('Due: 2027-01-04'), findsOneWidget);
+    expect(find.textContaining('Reference: SVC-REF-7'), findsOneWidget);
+    expect(find.textContaining('120.50 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('expense history shows reference and optional odometer', (tester) async {
+    final client = _client(expenseRecords: [_expenseRecord()]);
+    await _openAssignmentHistory(tester, client);
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Reference: EXP-REF-8'), findsOneWidget);
+    expect(find.textContaining('Odometer: 168 km'), findsOneWidget);
+    expect(find.textContaining('45.75 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('service and expense facts omit null optional values', (tester) async {
+    final client = _client(
+      serviceRecords: [_serviceRecord(completedOn: null, dueOn: null, reference: null)],
+      expenseRecords: [_expenseRecord(reference: null, odometer: null)],
+    );
+    await _openAssignmentHistory(tester, client);
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Completed:'), findsNothing);
+    expect(find.textContaining('Due:'), findsNothing);
+    expect(find.textContaining('Reference:'), findsNothing);
+
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reference:'), findsNothing);
+    expect(find.textContaining('Odometer:'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('service and expense facts localize optional labels in Arabic and French', (tester) async {
+    for (final (locale, service, due, reference, odometer) in [
+      (const Locale('ar'), 'اكتمل في: 2026-12-04', 'موعد الاستحقاق: 2027-01-04', 'المرجع: SVC-REF-7', 'العداد: 168 km'),
+      (const Locale('fr'), 'Terminé le: 2026-12-04', 'Échéance: 2027-01-04', 'Référence: SVC-REF-7', 'Compteur: 168 km'),
+    ]) {
+      final client = _client(
+        serviceRecords: [_serviceRecord()],
+        expenseRecords: [_expenseRecord()],
+      );
+      await _openAssignmentHistory(tester, client, locale: locale);
+      await tester.tap(find.text(locale.languageCode == 'ar' ? 'الخدمة' : 'Entretien'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(service), findsOneWidget);
+      expect(find.textContaining(due), findsOneWidget);
+      expect(find.textContaining(reference), findsOneWidget);
+
+      await tester.tap(find.text(locale.languageCode == 'ar' ? 'المصروفات' : 'Dépenses'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(odometer), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
