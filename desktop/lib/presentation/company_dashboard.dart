@@ -13,6 +13,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'training_catalog_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -287,6 +288,30 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-training-catalog-entry'),
+                              title: _text(
+                                context,
+                                'كتالوج التدريب',
+                                'Training catalog',
+                                'Catalogue de formation',
+                              ),
+                              detail: _text(
+                                context,
+                                'إدارة مزوّدي التدريب والدورات حسب الصلاحيات.',
+                                'Manage training providers and courses within your access.',
+                                'Gérez les prestataires et les cours selon vos accès.',
+                              ),
+                              icon: Icons.school_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TrainingCatalogPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
                           if (summary.canReadEmployees)
                             SizedBox(
                               width: metricWidth,

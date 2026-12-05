@@ -82,6 +82,132 @@ typedef AttendancePunchPage = ({
   int? nextOffset,
 });
 
+class TrainingCatalogCapabilities {
+  const TrainingCatalogCapabilities({
+    required this.canRead,
+    required this.canManage,
+    required this.canEnroll,
+    required this.canRecordAttendance,
+    required this.canReview,
+    required this.canExport,
+  });
+
+  final bool canRead, canManage, canEnroll, canRecordAttendance, canReview, canExport;
+
+  factory TrainingCatalogCapabilities.fromJson(Map<String, dynamic> json) =>
+      TrainingCatalogCapabilities(
+        canRead: json['can_read'] == true,
+        canManage: json['can_manage'] == true,
+        canEnroll: json['can_enroll'] == true,
+        canRecordAttendance: json['can_record_attendance'] == true,
+        canReview: json['can_review'] == true,
+        canExport: json['can_export'] == true,
+      );
+}
+
+class TrainingProviderRecord {
+  const TrainingProviderRecord({
+    required this.id,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final int version;
+
+  factory TrainingProviderRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingProviderRecord(
+        id: json['id'] as String,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingCourseRecord {
+  const TrainingCourseRecord({
+    required this.id,
+    required this.providerId,
+    required this.code,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.descriptionAr,
+    required this.descriptionEn,
+    required this.descriptionFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId, code, descriptionAr, descriptionEn, descriptionFr;
+  final int version;
+
+  factory TrainingCourseRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingCourseRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        code: json['code'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        descriptionAr: json['description_ar'] as String?,
+        descriptionEn: json['description_en'] as String?,
+        descriptionFr: json['description_fr'] as String?,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingProvidersResult {
+  const TrainingProvidersResult({
+    required this.providers,
+    required this.capabilities,
+  });
+
+  final List<TrainingProviderRecord> providers;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+class TrainingCoursesResult {
+  const TrainingCoursesResult({
+    required this.courses,
+    required this.capabilities,
+  });
+
+  final List<TrainingCourseRecord> courses;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingProviderStatus { active, archived }
+
+enum TrainingCourseStatus { draft, active, archived }
+
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
     required this.roleCode,
@@ -3718,6 +3844,138 @@ class HostClient {
     return (body['training'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+  }
+
+  Future<TrainingProvidersResult> trainingProviders(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/providers',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingProvidersResult(
+      providers: (body['providers'] as List)
+          .map(
+            (row) => TrainingProviderRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<void> createTrainingProvider(
+    String token,
+    String company,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/providers',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingProvider(
+    String token,
+    String company,
+    String providerId,
+    int version,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/providers/$providerId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<TrainingCoursesResult> trainingCourses(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/courses',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingCoursesResult(
+      courses: (body['courses'] as List)
+          .map(
+            (row) => TrainingCourseRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<void> createTrainingCourse(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String? code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required String? descriptionAr,
+    required String? descriptionEn,
+    required String? descriptionFr,
+    required TrainingCourseStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/courses',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'description_ar': descriptionAr,
+        'description_en': descriptionEn,
+        'description_fr': descriptionFr,
+        'status': status.name,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> recordEmployeeTraining(
