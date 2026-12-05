@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T19:03:07Z",
+  "updatedAt": "2026-12-05T19:05:53Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@37fec221: #529/#532 F43 UI cases merged. #531/#533 F45 deferred subject-event guard/source merged. #518/#525 and #530/#534 await final exact-head integration; #527/#528 already merged. W2 found F44 409 refresh gap. All tests remain NOT RUN.",
-  "currentBatch": "batch/B010@37fec221 (#505/#506/#507/#508/#509/#510/#511/#512/#513/#515/#516/#517/#519/#520/#521/#522/#524/#526/#527/#528/#529/#531/#532/#533 merged; #518/#525/#530/#534 open)",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25% on measured merged slices (#447/#446/#444/#505/#506/#508/#511/#513/#516/#521). F46 #515/#517 lifecycle and #527/#528 catalog source are merged; #518/#525 registration UI/source pending. F43 #519/#524/#526 amendment invariants, #529 rune validation and #532 unknown-status UI/source are merged. F45 #531/#533 subject-event/receipt guard and source are merged. F42 #530/#534 category-code fix/source pending. F41/#216, F43/#404, F47/#360, F44 team target remain narrow policy/contract blockers. Main unchanged; TestGate locked; tests NOT RUN.",
-  "next": "Finish exact-head review and merge #518/#525 and #530/#534. W2 implements F44 stale-version 409 refresh UX; W1 audits completed-result API; W3 covers #530 and #518 matrices; W4/W5 continue independent T07 backend/desktop audits; W6 re-reviews exact heads. No tests/checks.",
+  "currentSubphase": "B010@5f88a9d: F46 #518/#525 and F42 #530/#534 merged after W6 review. F44 #535 409-refresh UI is clear; source pending. T07 #536 installer validation UX synced to latest base with sources; W6 review pending. W4 preparing temp-file ACL/cleanup fix from T07 restore audit.",
+  "currentBatch": "batch/B010@5f88a9d (#505-513, #515-517, #519-522, #524-534 merged; #535/#536 open)",
+  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25% on merged fixed slices (#447/#446/#444/#505/#506/#508/#511/#513/#516/#521). F46 #515/#517 registration lifecycle, #518/#525 registration UI/source, and #527/#528 catalog localization are merged. F43 #519/#524/#526, #529/#532 and F45 #531/#533 are merged. F42 #530/#534 is merged. F44 #535 stale-version refresh and T07 #536 localized installer validation are in progress; tests NOT RUN. #342/#404/#457/#360 and #216 terms remain narrowly isolated.",
+  "next": "Review/integrate #535 after W3 source cases; review #536 exact head; implement W4 T07 temp-file permission/cleanup fix; W1 F28 approved original-lot audit; W2/W3 F44 conflict recovery; W5 F46 attendance UI audit. Keep all 66 items and locked test gate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate reviewed B010 changes; update owner/dashboard; keep 66 items and locked test gate.",
-      "updatedAt": "2026-12-05T19:03:07Z",
-      "lastConfirmedAt": "2026-12-05T19:03:07Z",
-      "branch": "batch/B010@37fec221; gh-pages dashboard-status.json",
-      "lastDelivery": "Merged #529/#532, #531/#533. F42 remains 56.25%; global lower bound 19.9%.",
-      "backupTask": "Continue #342/#404/#216 owner blockers without pausing independent lanes."
+      "task": "Integrate reviewed B010 work and update evidence/dashboard; maintain owner blockers and test gate.",
+      "updatedAt": "2026-12-05T19:05:53Z",
+      "lastConfirmedAt": "2026-12-05T19:05:53Z",
+      "branch": "batch/B010@5f88a9d; gh-pages dashboard-status.json",
+      "lastDelivery": "Integrated #518/#525 and #530/#534; F42=56.25%; latest main remains protected.",
+      "backupTask": "Continue #342/#404/#216 owner decisions without pausing other work."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "unknown",
-      "task": "Sync #530 F42 category-code fix to latest B010, hand off to W6/W3; continue F46 completed-result API audit under #457.",
+      "task": "F28 backend/source audit against original approved #342 lot rules; exclude positive opening/adjustment reset pending owner.",
       "updatedAt": "2026-12-05T18:59:28Z",
       "lastConfirmedAt": "2026-12-05T18:59:28Z",
-      "branch": "PR #530@8ebcebc (base c27c6b2; normal sync to 37fec221 pending)",
-      "lastDelivery": "F42 settlement audit found no safe schema/approval slice without payment policy; #530 changes one backend WHERE predicate only. NOT RUN.",
-      "backupTask": "F42 settlement contract audit; do not invent payment/reversal policy."
+      "branch": "audit only; batch/B010@5f88a9d; PR #530/#534 merged",
+      "lastDelivery": "F46 completed-result API has no safe link without #457 timezone/attended-hours/report decisions; #530/#534 merged.",
+      "backupTask": "F42 exact-scope category/config audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F44 #228 stale-version 409 conflict recovery: clear stale operation ID and reload detail/history across versioned manual-result actions; no score/authority changes.",
-      "updatedAt": "2026-12-05T19:03:07Z",
-      "lastConfirmedAt": "2026-12-05T19:03:07Z",
-      "branch": "new W2 F44 branch/PR pending; latest B010@37fec221",
-      "lastDelivery": "F46 result/history route remains owner-blocked by #457; found safe F44 UI stale-detail conflict gap, source cases requested.",
-      "backupTask": "F46 course/registration UI already delivered; F42 UI audit on disjoint files."
+      "task": "F44 #535 stale-version 409 refresh UI; invalidate only version-bound op key and reload detail/history; source coverage pending.",
+      "updatedAt": "2026-12-05T19:05:53Z",
+      "lastConfirmedAt": "2026-12-05T19:05:53Z",
+      "branch": "PR #535@93771a9; base B010@37fec22; W6 clear",
+      "lastDelivery": "F46 result/history UI remains blocked on #457; identified and implemented bounded F44 conflict recovery, NOT RUN.",
+      "backupTask": "F44 team target discovery remains blocked on #228; F46 report remains blocked on #457."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "W3 F42 #530 source assertion and refresh #525 matrix; also cover W2 F44 conflict refresh and any exact F46 #518 UI handoff.",
-      "updatedAt": "2026-12-05T19:03:07Z",
-      "lastConfirmedAt": "2026-12-05T19:03:07Z",
-      "branch": "PR #534@b24463e depends #530; #525@2bf22d0; current B010@37fec221",
-      "lastDelivery": "Merged F43 #533 sources and refreshed F46/F42 source branches; #534 F42 category code source opened. NOT RUN.",
-      "backupTask": "F45/F46 source-only coverage after production head handoff."
+      "task": "Add F44 #535 source cases and keep #525 matrix dependency current; W3 owns source-only changes.",
+      "updatedAt": "2026-12-05T19:05:53Z",
+      "lastConfirmedAt": "2026-12-05T19:05:53Z",
+      "branch": "new W3 source PR for #535 pending; #530/#534 and #518/#525 are now integrated",
+      "lastDelivery": "Merged W3 coverage PRs #525/#534; source #521/#522/#526/#528/#533 already integrated. NOT RUN.",
+      "backupTask": "F45/F46 source coverage on disjoint files."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
-      "status": "unknown",
-      "task": "Assigned T07 backend security audit under #290: path validation, DB globals/role integrity, rollback cleanup and fail-closed upgrades; no runtime execution.",
-      "updatedAt": "2026-12-05T18:59:28Z",
-      "lastConfirmedAt": "2026-12-05T18:59:28Z",
-      "branch": "audit only; current B010@37fec221",
-      "lastDelivery": "Merged #531/#533 F45 event/receipt guard and coverage; no checks.",
-      "backupTask": "F47 audit outside owner-bound #360 export/RLS questions."
+      "status": "active",
+      "task": "T07 restore script fix: create attempt temp securely, apply restrictive ACL before write, and clean only attempt-owned plaintext temp in finally.",
+      "updatedAt": "2026-12-05T19:05:53Z",
+      "lastConfirmedAt": "2026-12-05T19:05:53Z",
+      "branch": "new W4 T07 branch from B010@5f88a9d; PR/head pending",
+      "lastDelivery": "F45 #531/#533 merged; T07 audit found plaintext replacement temp is written before ACL and can be left after failure. No runtime/checks.",
+      "backupTask": "F47 backend audit outside #360 owner policy."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "unknown",
-      "task": "Assigned T07 installer/setup desktop UX audit under #290; no installer/build/runtime execution.",
+      "task": "F46 attendance UI audit under #236, limited to roster/status; exclude hours/report/history #457.",
       "updatedAt": "2026-12-05T18:59:28Z",
       "lastConfirmedAt": "2026-12-05T18:59:28Z",
-      "branch": "audit only; current B010@37fec221; #523 remains stacked on #418/#404",
-      "lastDelivery": "Merged #529/#532 F43 rune-limit and unknown-status UI/source; F43 approval-policy audit clean.",
-      "backupTask": "F43 request/review UI audit; leave #404-linked claim flow blocked."
+      "branch": "PR #536@2063dfe; base B010@5f88a9d; W6 review pending",
+      "lastDelivery": "Opened #536 T07 installer AR/EN/FR validation UX; source coverage written, no installers/tests/checks.",
+      "backupTask": "F43 UI audit outside #404 linked-claim path."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
-      "status": "unknown",
-      "task": "Re-review exact heads #530/#534, #518/#525 after matrix metadata update; then F45/F47/F49 independent security matrix.",
-      "updatedAt": "2026-12-05T18:59:28Z",
-      "lastConfirmedAt": "2026-12-05T18:59:28Z",
-      "branch": "review-only assignments; current B010@37fec221",
-      "lastDelivery": "W6 cleared #518/#525/#529/#530/#531/#532/#533 on prior exact heads and findings; #519/#524/#526 merged.",
-      "backupTask": "F47/F49 security audit outside unresolved #360/#504 policy."
+      "status": "active",
+      "task": "Review T07 #536 exact head; #535 is clear but awaits W3 sources; continue independent F28/security review.",
+      "updatedAt": "2026-12-05T19:05:53Z",
+      "lastConfirmedAt": "2026-12-05T19:05:53Z",
+      "branch": "PR #536@2063dfe; base B010@5f88a9d",
+      "lastDelivery": "Cleared #535 F44 UI and #518/#525/#530/#534; #536 exact current review pending. No tests/checks.",
+      "backupTask": "F28 #342 source audit outside positive reset pending owner."
     }
   ],
   "items": [
@@ -3833,10 +3833,10 @@
     },
     {
       "id": "B010-F46-REGISTRATION-UI",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W2/W3",
       "name": "F46 registration state choices and stale-session guidance",
-      "branch": "PR #518@c0f5203; W6 clear; dependency source #525@2bf22d0 needs matrix update/merge",
+      "branch": "batch/B010@5f88a9d (PR #518/#525 merged; NOT RUN)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/518",
       "updatedAt": "2026-12-05T05:43:45Z"
     },
@@ -4717,7 +4717,7 @@
       "status": "code_ready",
       "worker": "W2/W3/W6",
       "name": "F46 localized generic labels for unknown provider/course status",
-      "branch": "batch/B010@c27c6b2 (PR #527/#528 merged; NOT RUN)",
+      "branch": "batch/B010@5f88a9d (PR #527/#528 merged; NOT RUN)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/527",
       "testStatus": "NOT RUN",
       "backup": "F43 trip request/review UI audit"
@@ -4744,10 +4744,10 @@
     },
     {
       "id": "B010-F42-CATEGORY-CODE-UPDATE",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W1/W3/W6",
       "name": "Allow versioned exact-scope F42 category code update",
-      "branch": "PR #530@8ebcebc; source #534@b24463e; normal sync/review pending",
+      "branch": "batch/B010@5f88a9d (PR #530/#534 merged; NOT RUN)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/530",
       "testStatus": "NOT RUN",
       "backup": "F46 completed-result audit"
@@ -4791,6 +4791,26 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/290",
       "testStatus": "NOT RUN",
       "backup": "F43 request/review UI audit excluding #404"
+    },
+    {
+      "id": "B010-T07-INSTALLER-VALIDATION-UX",
+      "status": "in_progress",
+      "worker": "W5/W6",
+      "name": "T07 localized installer first-admin validation and safety source coverage",
+      "branch": "PR #536@2063dfe; base B010@5f88a9d; W6 review pending",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/536",
+      "testStatus": "NOT RUN",
+      "backup": "F46 attendance UI audit"
+    },
+    {
+      "id": "B010-F46-ATTENDANCE-UI-AUDIT",
+      "status": "in_progress",
+      "worker": "W5",
+      "name": "F46 roster attendance status UI audit under #236; no hours/result/report assumptions",
+      "branch": "audit only; B010@5f88a9d",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/236",
+      "testStatus": "NOT RUN",
+      "backup": "F43 UI outside #404 link scope"
     }
   ],
   "blockers": [
@@ -4879,7 +4899,8 @@
     "Process integrity: W4 disclosed one accidental `git diff --check` during prior #515 review; it produced no output and was reported in #337 comment 7443201688. No tests/build/analyze/format/codegen ran. No further checks; TestGate remains locked.",
     "F43 linked expense-claim history remains blocked on owner #404: W6 finds stored trip-branch permission combined with employee current-branch claim-read can disclose link ID/status/version after transfer; client may also accept stale in-flight response after refresh. Keep #418/#421 path fail-closed until owner decides. Independent amendment branch guard under #224 continues.",
     "F41: #401 source-register backend, #402 dispatcher, #425/#438 coverage and #439 UI are already merged; service history is also implemented. W1 found no safe non-calculating backend slice without exact capture/schema contract for legal source snapshots. Legal formula/eligibility/salary/offset/rounding/payment remain blocked by #216; work moved to independent F42.",
-    "W5 #523 stale linked-claim UI race fix remains stacked on #418: B010 has no claim-link state/loader, and importing it would cross owner-blocked #404. Preserve draft; continue separate F43 request/review UI work."
+    "W5 #523 stale linked-claim UI race fix remains stacked on #418: B010 has no claim-link state/loader, and importing it would cross owner-blocked #404. Preserve draft; continue separate F43 request/review UI work.",
+    "T07 backup/restore: W4 found replacement plaintext temp is written before restrictive ACL and can remain if replace fails. W4 is implementing CreateNew + restrictive ACL-before-write + attempt-owned cleanup in finally; no runtime/test execution."
   ],
   "events": [
     {
@@ -6863,12 +6884,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #529/#532 F43 UI/source and #531/#533 F45 DB/source into B010@37fec221. W6 cleared exact source heads. F42 #530/#534 and F46 #518/#525 remain open pending exact review/source metadata. W2 opened F44 409-refresh UX; W4/W5 on independent T07 audits. F42=56.25%, 66/66 preserved, 0 accepted; all tests NOT RUN."
+    },
+    {
+      "at": "2026-12-05T19:05:53Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@5f88a9d. Merged F46 #518/#525, F42 #530/#534 after W6 exact-head review. W2 #535 F44 stale-version refresh is clear, W3 sources pending. W5 #536 T07 installer validation UX synced to this head; source written, W6 review pending. W4 T07 restore audit found secure temp ACL/cleanup gap and is implementing a bounded fix. TestGate locked; NOT RUN."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T18:59:28Z",
+    "asOf": "2026-12-05T19:05:53Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
