@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:25:00Z",
+  "updatedAt": "2026-12-05T06:26:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,20 +68,20 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix #378 branch-reader instructor page with optional provider metadata; then continue F43 request UI.",
-      "updatedAt": "2026-12-05T06:12:00Z",
-      "lastConfirmedAt": "2026-12-05T06:12:00Z",
+      "task": "Implement F43 employee-profile proxy UI using mandatory server-side employee_id request filter; draft-only create then explicit versioned submit.",
+      "updatedAt": "2026-12-05T06:26:00Z",
+      "lastConfirmedAt": "2026-12-05T06:26:00Z",
       "branch": "task/B010-W2-F46-instructor-catalog-ui@48db920",
-      "lastDelivery": "#378@48db920 independently loads branch-readable instructors, makes provider metadata best-effort and adds source case for provider 403; NOT RUN."
+      "lastDelivery": "Caught privacy risk of client-side filtering across branch collection; manager froze employee_id required server-side authorization and draft-only create contract."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Draft #382 source/widget suite covers instructor provider-403, load/error/empty/retry/stale, registration and result retry/conflict. W6 integration review pending; NOT RUN.",
-      "updatedAt": "2026-12-05T06:23:45Z",
-      "lastConfirmedAt": "2026-12-05T06:23:45Z",
+      "task": "Continue NOT RUN F46 source coverage for result create/review, registration create and session instructor assignment; update draft #382.",
+      "updatedAt": "2026-12-05T06:26:00Z",
+      "lastConfirmedAt": "2026-12-05T06:26:00Z",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
     },
@@ -90,20 +90,20 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement F43 request/policy API and branch/reviewer endpoints; enforce active scoped reviewers and reviewer ≠ submitting actor. Employee-subject separation awaits #380/#246 mapping decision.",
-      "updatedAt": "2026-12-05T06:17:00Z",
-      "lastConfirmedAt": "2026-12-05T06:17:00Z",
+      "task": "Implement F43 request/policy API with mandatory server-side employee_id GET filter and draft-only POST followed by separate versioned submit. #380 identity blocker only.",
+      "updatedAt": "2026-12-05T06:26:00Z",
+      "lastConfirmedAt": "2026-12-05T06:26:00Z",
       "branch": "task/B010-W4-F43-travel-api",
-      "lastDelivery": "Schema inventory found no employee↔app_user mapping; avoids unsafe UUID comparison, continues all independent F43 API work."
+      "lastDelivery": "Manager froze request privacy contract: no unfiltered collection; stored company/branch authorization; create draft only; explicit submit route."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Open draft PR for F43 approval policy UI/client at d9d2a00; scoped branch/reviewer endpoints, AR/EN/FR source cases; NOT RUN.",
-      "updatedAt": "2026-12-05T06:25:00Z",
-      "lastConfirmedAt": "2026-12-05T06:25:00Z",
+      "task": "Open draft PR from F43 approval policy UI/client head d9d2a00 and document disclosed accidental diff-check; no further checks.",
+      "updatedAt": "2026-12-05T06:26:00Z",
+      "lastConfirmedAt": "2026-12-05T06:26:00Z",
       "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
@@ -5218,6 +5218,12 @@
       "worker": "W5",
       "status": "active",
       "message": "Pushed F43 approval policy UI/client source at d9d2a00; draft PR requested; cases NOT RUN; accidental diff-check disclosed."
+    },
+    {
+      "at": "2026-12-05T06:26:00Z",
+      "worker": "M/W2/W4",
+      "status": "active",
+      "message": "F43 request privacy contract frozen: required employee_id query, server-side scope + row filter, draft-only create, explicit versioned submit. No broad list/client-side filtering."
     }
   ],
   "progressV2": {
