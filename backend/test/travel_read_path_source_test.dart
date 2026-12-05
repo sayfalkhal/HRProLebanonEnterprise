@@ -97,6 +97,7 @@ void main() {
     test('subject helper limits discovery to active employees with read scopes', () {
       expect(subjectsMigration, contains('e.company_id=p_company'));
       expect(subjectsMigration, contains("e.status='active' AND e.archived_at IS NULL"));
+      expect(subjectsMigration, contains("hr.employee_has_access(e.company_id,e.id,'employee.read_sensitive')"));
       expect(subjectsMigration, contains("employee.read_sensitive"));
       expect(subjectsMigration, contains("travel_scope_access(e.company_id,e.branch_id,'travel.read')"));
       expect(subjectsMigration, contains("travel_scope_access(r.company_id,r.branch_id,'travel.read')"));
