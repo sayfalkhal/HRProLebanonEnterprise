@@ -19,6 +19,14 @@ class _HistoryOnlyGoalClient implements F44GoalClient {
         note: 'Please attach the approved source.',
       ),
       F44GoalAuditEntry(
+        kind: 'actual',
+        action: 'actual_recorded',
+        version: 2,
+        occurredAt: '2026-08-03T10:30:00Z',
+        summary: '13.00',
+        note: 'Follow-up result for the same revision.',
+      ),
+      F44GoalAuditEntry(
         kind: 'event',
         action: 'created',
         version: 1,
@@ -63,10 +71,23 @@ void main() {
 
         expect(find.text(localeCase.expected), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('f44-goal-history-note-1')),
+          find.textContaining('Follow-up result for the same revision.'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('f44-goal-history-actual-2-0')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('f44-goal-history-actual-2-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('f44-goal-history-note-1-2')),
           findsNothing,
         );
         expect(find.text('actual_reject'), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
   }
