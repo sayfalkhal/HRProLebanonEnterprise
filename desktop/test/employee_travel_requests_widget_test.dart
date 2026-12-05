@@ -130,6 +130,9 @@ void main() {
 
     final methodsAndPaths = <String>[];
     Map<String, dynamic>? savedBody;
+    String? cancelPath;
+    String? cancelIfMatch;
+    String? cancelOperationId;
     var current = <String, dynamic>{};
     final client = MockClient((request) async {
       final path = request.url.path;
@@ -186,6 +189,18 @@ void main() {
         );
       }
       expect(request.method, 'POST');
+      if (path.endsWith('/cancel')) {
+        cancelPath = path;
+        cancelIfMatch = request.headers['if-match'];
+        cancelOperationId = request.headers['x-operation-id'];
+        expect(jsonDecode(request.body), <String, Object?>{});
+        current = _travelRequest(status: 'cancelled', version: 3);
+        return http.Response(
+          jsonEncode({'request': current}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       expect(path, '/v1/companies/company-id/travel/requests/request-id/submit');
       expect(request.headers['if-match'], '1');
       expect(jsonDecode(request.body), <String, Object?>{});
@@ -225,6 +240,19 @@ void main() {
     expect(methodsAndPaths, contains('POST /v1/companies/company-id/travel/requests/request-id/submit'));
     expect(find.textContaining('Pending approval'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('travel-request-cancel-request-id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel request').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      cancelPath,
+      '/v1/companies/company-id/travel/requests/request-id/cancel',
+    );
+    expect(cancelIfMatch, '2');
+    expect(cancelOperationId, matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(find.textContaining('Cancelled'), findsOneWidget);
   });
 
   testWidgets('approved amendment preserves branch and uses the versioned amendment route', (
