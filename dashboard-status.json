@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:37:00Z",
+  "updatedAt": "2026-12-05T06:40:01Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,21 +57,21 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F44 backend design on branch from #459d601; post exact #228 API/schema/state/auth contract to W5 before coding. F46 #386/#384 source delivered.",
-      "updatedAt": "2026-12-05T06:37:00Z",
-      "lastConfirmedAt": "2026-12-05T06:37:00Z",
+      "task": "F44 backend contract amended for actual/revision IDs, reviewer target and append-only rejection; implementing migration119 + new request/data files from batch/B010@459d601.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
       "branch": "task/B010-W1-F44-goals@459d601",
-      "lastDelivery": "Pushed localized assigned-instructor active/archived labels and company-only manage capability source; no checks."
+      "lastDelivery": "Published proposed contract #228; manager froze with record-link amendments at comment 7433527278; source work starting."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 request UI #385 delivered; #368 company scope fix source in progress: explicit Company-wide only with can_manage_company; all-scope view-only.",
-      "updatedAt": "2026-12-05T06:37:00Z",
-      "lastConfirmedAt": "2026-12-05T06:37:00Z",
-      "branch": "task/B010-W2-F46-company-session-scope; #385@d0b6655",
+      "task": "F43 request UI #385; #387 company-scope session UI ready with explicit scope and exact capabilities; W3 source coverage in #388.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "branch": "PR #385@d0b6655; PR #387@5633bd8",
       "lastDelivery": "W2 confirms company-vs-branch scope controls implemented locally; PR checkpoint pending."
     },
     {
@@ -79,32 +79,32 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "#382 NOT RUN source suite: rebase against current manager F46 integration to clear DIRTY base; incorporate W2 scope UI and test company/branch behavior.",
-      "updatedAt": "2026-12-05T06:37:00Z",
-      "lastConfirmedAt": "2026-12-05T06:37:00Z",
-      "branch": "task/B010-W3-F46-training-tests@1b10923",
-      "lastDelivery": "W3 added #386 source assertions; #382 current remote merge state DIRTY and requires integration-base refresh."
+      "task": "Update #388 source suite with #387 company/branch session controls, #386 capability and #384 panel; all NOT RUN.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "branch": "task/B010-W3-F46-training-tests@7e284a1",
+      "lastDelivery": "Pushed #388@7e284a1 with session company-vs-branch cases, assignment/localization, replay/conflict and updated matrix; all NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F43 request API checkpoint in progress: migration118, employee-scoped GET, draft-only POST, separate versioned submit; policy/reviewer/branch routes. Commit and rebase onto batch/B010@459d601.",
-      "updatedAt": "2026-12-05T06:32:00Z",
-      "lastConfirmedAt": "2026-12-05T06:32:00Z",
-      "branch": "task/B010-W4-F43-travel-request-api (local source checkpoint on #366@e6c7657)",
-      "lastDelivery": "Uncommitted new files only; no checks. #380 subject identity guarantee remains blocked."
+      "task": "F43 backend PR #389@d035f27 on batch/B010; migration118 + scoped request/policy/reviewer routes; #380 identity guarantee remains blocked.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "branch": "task/B010-W4-F43-travel-request-api@d035f27",
+      "lastDelivery": "Opened #389 after rebasing migration118+travel API to current batch base; no tests/checks."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Build F44 localized goal UI/client from #228 scope on batch/B010@459d601, route-less typed interface until W1 backend contract; no formulas/compensation.",
-      "updatedAt": "2026-12-05T06:33:30Z",
-      "lastConfirmedAt": "2026-12-05T06:33:30Z",
-      "branch": "F44 task branch from batch/B010@459d601; #383@d9d2a00",
+      "task": "F44 localized UI/client implementing #228/#7433527272 routes/DTOs; no score aggregation/compensation; #383 review pending.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "branch": "task/B010-W5-F44-goals-ui from batch/B010@459d601",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Read-only review F43 #383/#385 and F46 #382/#384/#386; verify exact #384 localization and #382 integration base; review W4 once published.",
-      "updatedAt": "2026-12-05T06:37:00Z",
-      "lastConfirmedAt": "2026-12-05T06:37:00Z",
+      "task": "Review #389 F43 API, #388 F46 UI+source aggregate, #383/#385 F43 UI and #387/#386 company-scope session fixes.",
+      "updatedAt": "2026-12-05T06:40:01Z",
+      "lastConfirmedAt": "2026-12-05T06:40:01Z",
       "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "Confirmed #384 AR/EN/FR status localization is already present; prior note retracted. No tests."
+      "lastDelivery": "Reviewed F43 UI route/scopes clean; #384 localized status confirmed; active review on refreshed F46 PR #388 and #389."
     }
   ],
   "items": [
@@ -3904,12 +3904,12 @@
     },
     {
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
-      "status": "blocked",
+      "status": "in_progress",
       "worker": "W3/W6",
-      "name": "W3 #382 includes #386 assertions but remote head 1b10923 is DIRTY against manager integration and stale #368; rebase/refresh needed before continuing source cases. No tests run.",
-      "branch": "task/B010-W3-F46-training-tests@1b10923",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
-      "updatedAt": "2026-12-05T06:37:00Z"
+      "name": "#388@7e284a1 replaces closed #382 on current batch/B010; includes #387 explicit company scope and NOT RUN coverage for company-vs-branch controls, provider-403, retries/conflicts, assignment version/localization.",
+      "branch": "task/B010-W3-F46-training-tests@7e284a1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/388",
+      "updatedAt": "2026-12-05T06:40:01Z"
     },
     {
       "id": "B010-F46-BACKEND-FOUNDATION",
@@ -3932,11 +3932,11 @@
     {
       "id": "B010-F43-TRAVEL-REQUEST-API",
       "status": "in_progress",
-      "worker": "W4/M/W6",
-      "name": "Source checkpoint (uncommitted) contains migration118 + travel_requests data/request handlers. GET requires employee_id and server scope/employee.read_sensitive/travel.manage; POST draft only; submit/cancel/decision/amendment versioned+operation ID. #380 subject-separation gap remains; W4 to commit/rebase to batch/B010@459d601.",
-      "branch": "task/B010-W4-F43-travel-request-api",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
-      "updatedAt": "2026-12-05T06:32:00Z"
+      "worker": "W4/W6/W3",
+      "name": "#389@d035f27 draft rebased onto batch/B010@459d601; migration118 and travel request/policy/reviewer/branch APIs. W6 review and W3 source cases pending; no checks. #380 subject identity separation remains blocked.",
+      "branch": "task/B010-W4-F43-travel-request-api@d035f27",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
+      "updatedAt": "2026-12-05T06:40:01Z"
     },
     {
       "id": "B010-F46-COMPANY-SESSION-SCOPE",
@@ -3994,10 +3994,10 @@
     "Resolved: F46 #372 result-row lock contention was removed at c8ddd3b; W6 re-review confirms same-op receipt serialization and stale-version 409. W3 source regression remains NOT RUN.",
     "AWAITING OWNER: F46 approved-result timeline link #375; no legacy row is fabricated or duplicated while mapping of required legacy type/status/integer hours is unresolved. All other F46 work continues.",
     "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
-    "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues.",
+    "RESOLVED: F46 dispatch dependency gap fixed; migration117, grants and all five handler/data pairs merged in #366@459d601 to batch/B010.",
     "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
     "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks.",
-    "F46 test-source PR #382 has DIRTY merge state against manager integration; W3 is refreshing its base before additional coverage. Only the PR stack is blocked; other F46/F43/F44 work continues."
+    "RESOLVED: #382 closed with deleted base; replacement PR #388 is open on batch/B010 at #388@7e284a1, mergeability awaiting GitHub refresh and W6 review."
   ],
   "events": [
     {
@@ -5315,6 +5315,24 @@
       "worker": "W3",
       "status": "blocked",
       "message": "#382 remote merge state DIRTY; refreshing source branch against manager integration before adding W2 scope cases."
+    },
+    {
+      "at": "2026-12-05T06:40:01Z",
+      "worker": "W4",
+      "status": "active",
+      "message": "Opened #389@d035f27 against current batch/B010 with migration118 and F43 API sources; no checks. #380 remains the subject identity exception."
+    },
+    {
+      "at": "2026-12-05T06:40:01Z",
+      "worker": "W3",
+      "status": "active",
+      "message": "Pushed #388@7e284a1 incorporating #387 company/branch controls and source coverage; all NOT RUN."
+    },
+    {
+      "at": "2026-12-05T06:40:01Z",
+      "worker": "W1/W5",
+      "status": "active",
+      "message": "F44 contract technical freeze and implementation started in parallel; data integrity IDs required, no formula/compensation."
     }
   ],
   "progressV2": {
