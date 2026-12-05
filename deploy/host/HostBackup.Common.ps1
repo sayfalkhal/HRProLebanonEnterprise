@@ -205,16 +205,19 @@ function Write-EncryptedHostBackup {
   $key = New-Object byte[] 32
   $iv = New-Object byte[] 16
   $macKey = New-Object byte[] 0
-  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-  try { $rng.GetBytes($key); $rng.GetBytes($iv) } finally { $rng.Dispose() }
-  $entropy = Get-HostBackupEntropy $Context.MachineId
-  $wrapped = [Security.Cryptography.ProtectedData]::Protect(
-    $key,$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
-  $cipherPath = "$EncryptedFile.cipher"
-  $aes = [Security.Cryptography.Aes]::Create()
-  $aes.KeySize = 256; $aes.BlockSize = 128; $aes.Mode = [Security.Cryptography.CipherMode]::CBC
-  $aes.Padding = [Security.Cryptography.PaddingMode]::PKCS7; $aes.Key = $key; $aes.IV = $iv
+  $entropy = $null
+  $wrapped = $null
+  $aes = $null
   try {
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($key); $rng.GetBytes($iv) } finally { $rng.Dispose() }
+    $entropy = Get-HostBackupEntropy $Context.MachineId
+    $wrapped = [Security.Cryptography.ProtectedData]::Protect(
+      $key,$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+    $cipherPath = "$EncryptedFile.cipher"
+    $aes = [Security.Cryptography.Aes]::Create()
+    $aes.KeySize = 256; $aes.BlockSize = 128; $aes.Mode = [Security.Cryptography.CipherMode]::CBC
+    $aes.Padding = [Security.Cryptography.PaddingMode]::PKCS7; $aes.Key = $key; $aes.IV = $iv
     $sourceStream = [IO.File]::OpenRead($PlainZip)
     $output = [IO.File]::Open($cipherPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try {
@@ -256,11 +259,14 @@ function Write-EncryptedHostBackup {
       try { $cipher.CopyTo($output); $output.Flush($true) } finally { $cipher.Dispose() }
     } finally { $output.Dispose() }
   } finally {
-    $aes.Dispose()
-    [Array]::Clear($key,0,$key.Length)
-    [Array]::Clear($entropy,0,$entropy.Length)
-    [Array]::Clear($wrapped,0,$wrapped.Length)
-    [Array]::Clear($macKey,0,$macKey.Length)
+    try { if ($null -ne $aes) { $aes.Dispose() } }
+    finally {
+      [Array]::Clear($key,0,$key.Length)
+      [Array]::Clear($iv,0,$iv.Length)
+      if ($null -ne $entropy) { [Array]::Clear($entropy,0,$entropy.Length) }
+      if ($null -ne $wrapped) { [Array]::Clear($wrapped,0,$wrapped.Length) }
+      [Array]::Clear($macKey,0,$macKey.Length)
+    }
   }
 }
 
