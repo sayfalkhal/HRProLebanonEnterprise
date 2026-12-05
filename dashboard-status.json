@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:49:05Z",
+  "updatedAt": "2026-12-05T17:54:00Z",
   "currentPhase": 4,
-  "currentSubphase": "W1 #494 is synced to B010@bde11e5 at 560e09d; W4/W6 source reviews clear. W3 coverage has source head cf53102 with W6-cleared route/query cases but still needs a standalone PR #498 based on B010. W2 #493/#497 and W1 #494 need current-base status for integration. Manager froze safe F28 provenance extension: return immutable source lot effective/expiry dates within existing allocation DTO; W1 #499 backend and W5 #500 UI started. W4 reviews #499. #457/#342 remain scoped owner decisions.",
-  "currentBatch": "B010@bde11e5 (#495/#496 F44 merged; #494 F46 backend synced/source-cleared; #493 F46 UI and #497 F49 tests need sync; #498 F46 source PR pending; #499/#500 F28 lot-date slice started)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@bde11e5 includes merged F49/F25/#483/#484, six-worker docs #488, F47 #489, F45 #492 and F44 #495/#496; source tests NOT RUN. F46 backend #494@560e09d is W4/W6-cleared on current base; F46 UI #493 and F49 retry tests #497 W6-cleared on earlier base, sync needed. F46 test-only PR #498 still to open from W3 two source files @cf53102. F28 #499/#500 adds only immutable lot effective/expiry metadata to existing read allocation DTO/UI; no reset/eligibility change. W1/W5 implement and W4 reviews. #342 carryover and #457 timezone/attended-duration owner questions stay fail-closed; main unchanged, TestGate locked.",
-  "next": "W3 open standalone PR #498; W2 sync #493/#497 to bde11e5; after #498 W6 review then integrate #494/#498/#493. W1/W5 build #499/#500; W4 reviews. Follow #342/#457. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F46 course-type backend/UI/source coverage (#494/#498/#493) and F49 retry-source (#497) are merged on B010@644d899; F28 backend immutable lot provenance #501 merged. W5 syncs dependent #502 UI; W3 publishes #499 source coverage. W1/W2 audit independent F42/F43 gaps; #342 and #404 transfer-read remain fail-closed.",
+  "currentBatch": "B010@644d899 (#494/#498/#493/#497/#501 merged; #502 UI and F28 coverage pending)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@644d899 includes F46 backend/UI/source coverage, F49 retry source, F28 immutable lot date response, and previous merged work. #502 consumes #501 date fields. W3 source coverage remains pending. #342 carryover and #404 historical transfer authorization remain fail-closed. Main unchanged; TestGate locked; all test source files remain NOT RUN.",
+  "next": "Sync/review/merge dependent F28 #502 and its source coverage; continue W1/W2 independent F42/F43 audit and implementation. Follow new owner instructions in #348; keep #342/#404 blocked slices fail-closed. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate F46 source-cleared backend/UI/tests; coordinate F28 lot-date slice, follow #342/#457 owner decisions and publish dashboard.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "B010@bde11e5 / #494/#493/#498/#499/#500",
-      "lastDelivery": "W4/W6 clear #494 current-base; froze F28 lot-date provenance slice and opened #499/#500.",
-      "backupTask": "Backup: B010 integration and owner decisions."
+      "task": "Integrate B010@644d899 (#494/#498/#493/#497/#501); coordinate and review F28 #502/coverage, continue F42/F43 manager implementation, follow #348 and publish evidence.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "Merged #493/#497/#501 after current-base review; B010@644d899. TestGate locked.",
+      "backupTask": "B010 integration, owner decisions, dashboard every five minutes."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F28 #499 immutable lot effective/expiry metadata in existing ledger allocation DTO; preserve balance semantics.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "F28 task #499 (base bde11e5); #494@560e09d clear",
-      "lastDelivery": "F28 audit found no reset-independent calc gap; now implementing safe read-only lot dates with source cases, NOT RUN.",
-      "backupTask": "Backup: downstream F49 self-service routes."
+      "task": "Audit F42/F43 backend for the next owner-authorized bounded gap, excluding blocked #404 transfer-history access; start a PR only for a clear safe contract.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "F28 #501 merged at B010@644d899; no checks run.",
+      "backupTask": "F28 source coverage review after W3 handoff."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #493 F46 UI and #497 F49 retry-source PRs to B010@bde11e5; preserve source-cleared diffs.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "PR #493@9f1f160 / #497@54565c0 (sync pending)",
-      "lastDelivery": "W6 cleared source review; no test execution; sync requested after F44 merges.",
-      "backupTask": "Backup: F46 report UI after #457."
+      "task": "Audit F42 expense claim UI against owner decisions and merged API contract; identify or implement one safe bounded UI gap.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "Synced/review-cleared #493@e0fed69 and #497@0a89ff5; both merged to B010.",
+      "backupTask": "F46 UI follow-up only if #457 is answered; otherwise continue independent F42 inventory."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Open standalone current-base PR #498 for F46 two source files at cf53102 and request W6 review.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "F46 coverage source @cf53102 (PR #498 pending)",
-      "lastDelivery": "Added exact route-suffix and query rejection source cases; W6 review clear on stacked branch; standalone PR needed.",
-      "backupTask": "Backup: F25 API source coverage after W1 handoff."
+      "task": "Publish standalone source coverage PR for merged F28 #499 backend and #500 UI contract; no execution.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "F46 source coverage #498 merged; preparing F28 allocation/date coverage.",
+      "backupTask": "F42 source coverage after W1 handoff."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review W1 F28 #499 immutable lot-date DTO against exact employee permission and no balance-rule change.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "Review #499; #494 clear backup",
-      "lastDelivery": "Independent #494 review clear on B010@bde11e5; new #499 review queued.",
-      "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
+      "task": "Review synced F28 #502 exact head and audit a separate safe F42/F43 backend slice.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "Reviewed #501 clean; merged at B010@644d899.",
+      "backupTask": "Source audit Phase 6 T07 remaining scope."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Implement F28 #500 UI display of server lot effective/expiry dates with AR/EN/FR and no-expiry label.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "Issue #500 (base bde11e5)",
-      "lastDelivery": "Found that history allocations omit immutable lot dates; implementation split with W1; NOT RUN.",
-      "backupTask": "Backup: F25 client review after W1 handoff."
+      "task": "Sync #502 UI normally to B010@644d899, preserve assigned files, then request W4/W6 review.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "#502 adds AR/EN/FR immutable lot dates and explicit null-expiry label; awaiting base sync.",
+      "backupTask": "F25 client source review after #502 handoff."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review current-base #494/#493/#497/#498 and F28 #499/#500 when ready.",
-      "updatedAt": "2026-12-05T17:49:05Z",
-      "lastConfirmedAt": "2026-12-05T17:49:05Z",
-      "branch": "Review queue #494/#493/#497/#498/#499/#500",
-      "lastDelivery": "#494 clear; #498 route/query assertions reviewed on current feature source; awaits standalone PR; no tests.",
-      "backupTask": "Backup: B010 security review."
+      "task": "Re-review #502 after sync and review W3 F28 source coverage; keep TestGate locked.",
+      "updatedAt": "2026-12-05T17:54:00Z",
+      "lastConfirmedAt": "2026-12-05T17:54:00Z",
+      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
+      "lastDelivery": "Cleared #501 and #502 old head; #493/#497 current heads and #494/#498 reviewed; no tests run.",
+      "backupTask": "B010 security review."
     }
   ],
   "items": [
@@ -6367,6 +6367,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W2 fixed F49 dashboard SizedBox/gate; W5 synced test PR #482 to updated #481, W6 re-review pending. W1 F25 final flow still uncommitted; invalid policy RLS reference in WIP migration127 must be moved to a correct additive migration128. Owner contract on #458 now defines deterministic branch_order/step queue and stage-local permissions. 66/66, 19.6%, 11 code-ready, 0 accepted; NOT RUN."
+    },
+    {
+      "at": "2026-12-05T17:54:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@644d899 now includes #494/#498/#493/#497/#501. W5 synchronizes dependent #502 UI; W3 publishes F28 source cases. W1/W2 moved to independent F42/F43 gap audits. #342/#404 remain fail-closed pending owner authority. No tests or checks."
     }
   ],
   "progressV2": {
@@ -6731,6 +6737,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@bde11e5. W4/W6 clear #494; W3 must publish standalone test-only #498 from cf53102. W2 syncs #493/#497. W1/W5 start F28 #499/#500 to expose/display immutable lot dates without changing balance rules; W4 reviews. Metrics unchanged; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T17:54:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #493 F46 UI and #497 F49 source coverage after W6 review, then merged #501 F28 immutable lot dates after W4/W6 review. B010@644d899. W5 syncs dependent #502; W3 publishes source coverage; W1/W2 audit independent F42/F43 gaps. All source tests NOT RUN; TestGate locked; 66/66 preserved."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
