@@ -18,12 +18,22 @@ final class ExpenseClaims {
   final FieldCipher cipher;
   final IdempotentOperations operations;
 
+  Future<String> identitySubject({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    return _identitySubject(tx, company);
+  });
+
   Future<Map<String, dynamic>> list({
     required String actor,
     required String company,
     required String employee,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    if (selfService) await _requireIdentitySubject(tx, company, employee);
     final permissions = await tx.execute(
       Sql.named('''
         SELECT hr.expense_claim_employee_access(
@@ -82,8 +92,10 @@ final class ExpenseClaims {
     required String company,
     required String employee,
     required String claim,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    if (selfService) await _requireIdentitySubject(tx, company, employee);
     await _requireDetailEmployeeAccess(tx, company, employee);
     final claimRows = await tx.execute(
       Sql.named('''
@@ -169,14 +181,18 @@ final class ExpenseClaims {
     required String? projectReference,
     required String? costCenterId,
     required String purpose,
+    bool selfService = false,
   }) async {
     return operations.apply(
     actor: actor,
     company: company,
     operation: operation,
     permission: 'expense.claim.submit',
-    scopeEmployee: employee,
+    scopeEmployee: selfService ? null : employee,
     scopePermissions: const ['expense.claim.submit', 'employee.read_sensitive'],
+    resolveScopeBranches: selfService
+        ? (tx) => _resolveSelfScope(tx, company, employee)
+        : null,
     requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'expense.claim.draft.create',
@@ -192,6 +208,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
+      if (selfService) await _requireIdentitySubject(tx, company, employee);
       final employeeRows = await tx.execute(
         Sql.named('''
           SELECT branch_id::text,employee_version
@@ -287,6 +304,7 @@ final class ExpenseClaims {
     required String? projectReference,
     required String? costCenterId,
     required String purpose,
+    bool selfService = false,
   }) async {
     final isCreator = await _isCreatorForMutation(
       actor: actor,
@@ -299,12 +317,15 @@ final class ExpenseClaims {
     company: company,
     operation: operation,
     permission: 'expense.claim.submit',
-    scopeEmployee: employee,
+    scopeEmployee: selfService ? null : employee,
     scopePermissions: [
       'expense.claim.submit',
       'employee.read_sensitive',
       if (!isCreator) 'expense.claim.read',
     ],
+    resolveScopeBranches: selfService
+        ? (tx) => _resolveSelfScope(tx, company, employee)
+        : null,
     requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'expense.claim.draft.revise',
@@ -321,6 +342,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
+      if (selfService) await _requireIdentitySubject(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT version,current_revision,status
@@ -413,6 +435,7 @@ final class ExpenseClaims {
     required String claim,
     required int expectedClaimVersion,
     required String operation,
+    bool selfService = false,
   }) async {
     final isCreator = await _isCreatorForMutation(
       actor: actor,
@@ -425,12 +448,15 @@ final class ExpenseClaims {
     company: company,
     operation: operation,
     permission: 'expense.claim.submit',
-    scopeEmployee: employee,
+    scopeEmployee: selfService ? null : employee,
     scopePermissions: [
       'expense.claim.submit',
       'employee.read_sensitive',
       if (!isCreator) 'expense.claim.read',
     ],
+    resolveScopeBranches: selfService
+        ? (tx) => _resolveSelfScope(tx, company, employee)
+        : null,
     requireActiveBranches: true,
     canonicalInput: jsonEncode([
       'expense.claim.draft.withdraw',
@@ -440,6 +466,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
+      if (selfService) await _requireIdentitySubject(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT version,current_revision,status
@@ -671,6 +698,47 @@ final class ExpenseClaims {
       Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),
       parameters: {'actor': actor},
     );
+  }
+
+  Future<String> _identitySubject(Session tx, String company) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
+      '''),
+      parameters: {'company': company},
+    );
+    final subject = rows.single[0] as String?;
+    if (subject == null) throw const OperationDenied();
+    return subject;
+  }
+
+  Future<void> _requireIdentitySubject(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    if (await _identitySubject(tx, company) != employee) {
+      throw const OperationDenied();
+    }
+  }
+
+  Future<List<String>?> _resolveSelfScope(
+    Session tx,
+    String company,
+    String employee,
+  ) async {
+    await _requireIdentitySubject(tx, company, employee);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    final branch = rows.single[0] as String?;
+    return branch == null ? null : [branch];
   }
 
   Map<String, dynamic> _claimHeader(List<dynamic> row) => {
