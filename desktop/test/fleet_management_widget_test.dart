@@ -793,6 +793,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('403 service append denial leaves the detail record unchanged', (
+    tester,
+  ) async {
+    var vehicleReads = 0;
+    var serviceReads = 0;
+    var servicePosts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        vehicleReads++;
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        serviceReads++;
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _serviceRecordsPath) {
+        servicePosts++;
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-service')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-service-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inspection').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-service-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Completed').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-service-date')), '2026-12-05');
+    await tester.enterText(find.byKey(const ValueKey('fleet-service-odometer')), '100');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(servicePosts, 1);
+    expect(serviceReads, 1);
+    expect(vehicleReads, 1);
+    expect(find.text('No service records.'), findsOneWidget);
+    expect(find.text('You do not have access to fleet records.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('blank required service fields block append', (tester) async {
     var postCount = 0;
     final client = MockClient((request) async {
