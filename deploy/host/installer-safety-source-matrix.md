@@ -1,0 +1,15 @@
+# Host installer safety source matrix
+
+Source review only at B010@373e051. No Windows installer, PowerShell provisioning,
+database setup, build, test, or check was executed. All runtime acceptance remains
+**NOT RUN**.
+
+| Acceptance item | Source behavior | Runtime acceptance |
+| --- | --- | --- |
+| Recognize an existing supported release | The installer reads the version marker or Inno uninstall version. Version `0.1.0` is recognized; because backup, migration, and restore are not implemented, it refuses the upgrade before file/service/data mutation. | NOT RUN |
+| Reject an unsupported or unversioned existing release before mutation | The installer checks the version marker, uninstall registration, existing data folder, nonempty install folder, and Host services in `PrepareToInstall`. The provisioner repeats marker/data/service preflight before creating the data folder. | NOT RUN |
+| Preserve data, configuration, and secrets on failure | Failure handling stops and removes only services registered by this attempt and removes the Event Log source only if this attempt created it. It does not delete the database, TLS, generated credentials, encryption key, API settings, or data directory. | NOT RUN |
+| Recoverable failure instructions | The provisioner writes `HRProLebanon-install-recovery.txt` into a data directory created by this attempt and reports the preserved paths, cleanup status, backup requirement, and recovery caution. Setup failure points to the note and log. | NOT RUN |
+| Marker records a completed setup | The version marker is written only after migrations, first administrator enrollment, API service startup, and startup policy succeed. | NOT RUN |
+| Backup, database rollback, and supported in-place upgrade | Not implemented in this bounded change. Existing releases remain blocked until a reviewed backup/migration/restore workflow is available. | NOT RUN |
+| Host/Standalone Windows install, interruption, and recovery | No Windows runtime evidence was collected. | NOT RUN |
