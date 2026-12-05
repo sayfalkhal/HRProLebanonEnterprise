@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:13:20Z",
+  "updatedAt": "2026-12-05T15:19:49Z",
   "currentPhase": 4,
-  "currentSubphase": "W6 reviewed #446 and found two fixable client-input issues: POST/PATCH map spread can override exact branch_id; amount accepts noncanonical/overlong decimal. W2 patches, then W6 re-reviews. #445 encryption/dispatch/grants pending; W4 F42 backend and W3 tests continue.",
-  "currentBatch": "B010@185a1c5 (#438-441/#443 merged; #442 draft; F45/F42 backend PRs pending)",
-  "summary": "66/66 preserved; 19.6% official lower bound, 11/66 code-ready, 0 accepted. B010@185a1c5 includes #438-#443. Draft #446 F42 UI has W6-identified hardening gaps: branch_id body precedence and amount canonical syntax/100-char bound. W2 assigned fix; NOT RUN. #445 F45 backend still needs encrypted title plus W4 dispatcher/grants. #444 source tests aligned; #442 depends on F45 backend. #418/#421 held; #360 open. TestGate locked; main unchanged.",
-  "next": "W2 fix #446 payload scope precedence/amount validation, then W6 review. W1 fix #445 title encryption; W4 dispatch/grants/F42 backend; W3 source test review; W5 F48 audit. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "Merged F42 policy backend/UI (#447/#446) and encrypted F45 cycle foundation (#445) into B010. W4 is adding F45 API dispatch/grants; W3 is syncing #444 source coverage; M/W2 review #442. All tests remain NOT RUN.",
+  "currentBatch": "B010@a6816ab (#445 F45 foundation, #446 F42 UI, #447 F42 backend merged; #444 source tests and #442 UI remain in review)",
+  "summary": "66/66 requirements preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@a6816ab includes F42 exact-scope backend and UI plus F45 encrypted cycle foundation. F45 endpoint dispatch/dev+host grants still pending W4; #444 F42 written-source coverage is syncing/reviewing; #442 F45 setup UI waits on dispatch/grants. Owner #232 correction applied: no reviewer actor/creator exclusion before #246. #418/#421 remain held on #404; #360 remains open. TestGate locked; main ec2c2dd unchanged.",
+  "next": "W4 wire F45 API/FieldCipher dispatch and host/dev grants plus source assertions; W3 sync and finalize #444; W6 re-review #444 and W4 wiring; W2 review #442; W1 begin approved F28 #338 accrual slice on current B010; W5 audit #362 for a contract-ready UI slice. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Implement F45 UI and coordinate F45/F42 integration; hold client merge until backend.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
+      "task": "Implementing F45 UI; review and integrate after W4 dispatch/grants.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
       "branch": "PR #442@c091cfd",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
+      "backupTask": "Backup: integration review of source-reviewed B010 PRs; do not merge to main."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Fix #445 cycle-title encryption per #232 and update source assertions.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "PR #445@e1d131e",
+      "task": "Resume bounded F28 backend accrual/ledger slice per #171/#342/#345; exclude F29/#181 and F41/#216.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "#338 F28 accrual engine (sync current B010 before coding)",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Independent review of #436/F48 or another approved backend contract."
+      "backupTask": "Backup: review owner-approved F26/F28 implementation gaps without changing contract."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix #446 branch_id payload override and canonical decimal input validation, then request W6 review.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "PR #446@247281f",
+      "task": "Review F45 UI source against #232 and phase-one contract; fix only concrete gaps after coordination.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "PR #442 review",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "F42 settings UI once W4 publishes endpoint contract."
+      "backupTask": "Backup: F45 UI source coverage if an unowned gap remains; NOT RUN."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Finalize #444 F42 source coverage to W4 versioned-function/grant strategy.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "PR #444@5340f30",
+      "task": "Sync F42 source coverage to current B010 and request W6 review; then F45 dispatch coverage after W4 handoff.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "PR #444@781e530",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "F41 #401 API source coverage after #437 handoff."
+      "backupTask": "Backup: additional F42/F45 negative source cases; NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Finish F42 lock order and add F45 request dispatch plus dev/host grants after W1 fix.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "task/B010-W4-F42-limits",
+      "task": "Register EmployeePerformanceCyclesRequest with FieldCipher injection; add host/dev grants and source assertions.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "F45 dispatch/grants on current B010",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "F43 #404 after owner decision."
+      "backupTask": "Backup: F42 API integration source review; no tests/checks."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Scan 66-item plan for next approved unblocked desktop gap; then review W2 F42 UI.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "W5 UI scan",
+      "task": "Identify a concrete API-ready F46 client slice without guessing routes.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "#362 F46 UI/contract audit",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
-      "backupTask": "F42 settings UI after W4 API contract."
+      "backupTask": "Backup: source-only review of F47/#360 dependencies."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #446 after input hardening; then review W4 final backend and #445.",
-      "updatedAt": "2026-12-05T15:13:20Z",
-      "lastConfirmedAt": "2026-12-05T15:13:20Z",
-      "branch": "PR #446 review",
+      "task": "Review current F42 source coverage and F45 integration/UI for exact scope, grants and contract alignment.",
+      "updatedAt": "2026-12-05T15:19:49Z",
+      "lastConfirmedAt": "2026-12-05T15:19:49Z",
+      "branch": "Independent review: #444, W4 F45 dispatch, #442",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Review source matrix gaps after current PR queue."
+      "backupTask": "Backup: cross-feature security and authorization review; NOT RUN."
     }
   ],
   "items": [
