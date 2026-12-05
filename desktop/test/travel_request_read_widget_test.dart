@@ -26,6 +26,8 @@ const _request = TravelRequestRecord(
 class _TravelClient implements TravelRequestClient {
   String? requestedEmployeeId;
   String? openedRequestId;
+  List<TravelRequestRevision> revisions = const [];
+  bool denyDetail = false;
 
   @override
   Future<List<TravelRequestSubject>> availableSubjects() async => const [
@@ -44,9 +46,10 @@ class _TravelClient implements TravelRequestClient {
   @override
   Future<TravelRequestDetail> detail(String requestId) async {
     openedRequestId = requestId;
-    return const TravelRequestDetail(
+    if (denyDetail) throw const HostError(ApiFailure.forbidden);
+    return TravelRequestDetail(
       request: _request,
-      approvalSteps: [
+      approvalSteps: const [
         TravelRequestApprovalStep(
           revision: 1,
           stepNumber: 1,
@@ -55,14 +58,15 @@ class _TravelClient implements TravelRequestClient {
           decidedAt: '2026-07-03T10:00:00Z',
         ),
       ],
-      events: [
+      events: const [
         TravelRequestEvent(
           version: 1,
           event: 'request_created',
           occurredAt: '2026-07-01T10:00:00Z',
         ),
       ],
-      capabilities: TravelRequestCapabilities(canRead: true),
+      capabilities: const TravelRequestCapabilities(canRead: true),
+      revisions: revisions,
     );
   }
 }
@@ -113,6 +117,149 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Demandes de voyage et estimations'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('detail displays ordered estimate revision snapshots verbatim', (
+    tester,
+  ) async {
+    final client = _TravelClient()
+      ..revisions = const [
+        TravelRequestRevision(
+          revision: 1,
+          revisionKind: 'draft',
+          destination: 'Tripoli',
+          businessPurpose: 'Initial client visit',
+          departureOn: '2026-08-01',
+          returnOn: '2026-08-03',
+          estimatedAmount: '000125.5000',
+          estimatedCurrency: 'USD',
+          createdAt: '2026-07-01T10:00:00Z',
+        ),
+        TravelRequestRevision(
+          revision: 2,
+          revisionKind: 'amendment',
+          destination: 'Tripoli',
+          businessPurpose: 'Extended client visit',
+          departureOn: '2026-08-01',
+          returnOn: '2026-08-04',
+          estimatedAmount: '140.750',
+          estimatedCurrency: 'USD',
+          createdAt: '2026-07-02T10:00:00Z',
+        ),
+      ];
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.binding.setSurfaceSize(const Size(1100, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _app(TravelRequestReadPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-001').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Estimate revision history'), findsOneWidget);
+    expect(find.text('000125.5000 USD'), findsOneWidget);
+    expect(find.text('140.750 USD'), findsOneWidget);
+    expect(find.text('Initial client visit'), findsOneWidget);
+    expect(find.text('Extended client visit'), findsOneWidget);
+    expect(
+      tester.getTopLeft(
+        find.byKey(const ValueKey('f43-travel-estimate-revision-1')),
+      ).dy,
+      lessThan(
+        tester.getTopLeft(
+          find.byKey(const ValueKey('f43-travel-estimate-revision-2')),
+        ).dy,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty revision history has a localized empty state', (
+    tester,
+  ) async {
+    final client = _TravelClient();
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(TravelRequestReadPage(company: company, client: client), locale: 'fr'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-001').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Historique des révisions d’estimation'), findsOneWidget);
+    expect(find.text('Aucune révision d’estimation enregistrée.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('other-scope denial shows no request or estimate history', (
+    tester,
+  ) async {
+    final client = _TravelClient()
+      ..revisions = const [
+        TravelRequestRevision(
+          revision: 1,
+          revisionKind: 'submission',
+          destination: 'Tripoli',
+          businessPurpose: 'Private authorized purpose',
+          departureOn: '2026-08-01',
+          returnOn: '2026-08-03',
+          estimatedAmount: '125.50',
+          estimatedCurrency: 'USD',
+          createdAt: '2026-07-01T10:00:00Z',
+        ),
+      ];
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(TravelRequestReadPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-001').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+    await tester.pumpAndSettle();
+    expect(find.text('Private authorized purpose'), findsOneWidget);
+
+    client.denyDetail = true;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load authorized request details.'), findsOneWidget);
+    expect(find.text('Estimate revision history'), findsNothing);
+    expect(find.text('Private authorized purpose'), findsNothing);
+    expect(find.text('Tripoli'), findsNothing);
+    expect(find.text('125.50 USD'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('estimate revision heading and empty state are localized', (
+    tester,
+  ) async {
+    final client = _TravelClient();
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(TravelRequestReadPage(company: company, client: client), locale: 'ar'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EMP-001').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+    await tester.pumpAndSettle();
+    expect(find.text('تاريخ تقديرات الطلب'), findsOneWidget);
+    expect(find.text('لا توجد إصدارات تقدير مسجلة.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -89,6 +89,30 @@ void main() {
             'occurred_at': '2026-07-01T10:00:00Z',
           },
         ],
+        'revisions': [
+          {
+            'revision': 1,
+            'revision_kind': 'submission',
+            'branch_id': 'private-branch-id',
+            'destination': 'Tripoli',
+            'business_purpose': 'Client visit',
+            'departure_on': '2026-08-01',
+            'return_on': '2026-08-03',
+            'project_id': null,
+            'cost_center_id': null,
+            'estimated_amount': '000125.5000',
+            'estimated_currency': 'USD',
+            'approval_policy_id': 'private-policy-id',
+            'approval_policy_version': 3,
+            'submitted_by': 'private-submitter-id',
+            'created_by': 'private-creator-id',
+            'created_at': '2026-07-01T10:00:00Z',
+            'actual_amount': '999999.99',
+            'actual_currency': 'XXX',
+            'expense_claim_id': 'private-claim-id',
+            'payment_id': 'private-payment-id',
+          },
+        ],
         'capabilities': {'can_read': true, 'can_manage': false, 'can_review': false},
       });
     });
@@ -105,6 +129,11 @@ void main() {
     expect(detail.approvalSteps.single.decision, 'approved');
     expect(detail.events.single.event, 'request_created');
     expect(detail.capabilities.canRead, isTrue);
+    expect(detail.revisions.single.revision, 1);
+    expect(detail.revisions.single.revisionKind, 'submission');
+    expect(detail.revisions.single.estimatedAmount, '000125.5000');
+    expect(detail.revisions.single.estimatedCurrency, 'USD');
+    expect(detail.revisions.single.destination, 'Tripoli');
   });
 
   test('subject choices need both sensitive employee and managed branch scope', () async {

@@ -218,6 +218,7 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
   TravelRequestDetail? _detail;
   String? _error;
   bool _loading = true;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -226,20 +227,23 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
+      _detail = null;
     });
     try {
       final detail = await widget.client.detail(widget.requestId);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _detail = detail;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _detail = null;
         _error = _travelText(context, 'تعذر تحميل تفاصيل الطلب المصرح بها.', 'Could not load authorized request details.', 'Impossible de charger les détails autorisés de la demande.');
         _loading = false;
       });
@@ -291,6 +295,62 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                Text(
+                  _travelText(context, 'تاريخ تقديرات الطلب', 'Estimate revision history', 'Historique des révisions d’estimation'),
+                  key: const ValueKey('f43-travel-estimate-revisions'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                if (_detail!.revisions.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(_travelText(
+                      context,
+                      'لا توجد إصدارات تقدير مسجلة.',
+                      'No estimate revisions are recorded.',
+                      'Aucune révision d’estimation enregistrée.',
+                    )),
+                  )
+                else
+                  for (final revision in _detail!.revisions)
+                    Card(
+                      key: ValueKey('f43-travel-estimate-revision-${revision.revision}'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              '${_travelText(context, 'الإصدار', 'Revision', 'Révision')} ${revision.revision} · ${_travelRevisionKindLabel(context, revision.revisionKind)}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(revision.destination),
+                            Text(revision.businessPurpose),
+                            Text(
+                              '${revision.departureOn} – ${revision.returnOn}',
+                              textDirection: TextDirection.ltr,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _travelText(context, 'التقدير المحفوظ', 'Saved estimate', 'Estimation enregistrée'),
+                            ),
+                            Text(
+                              revision.estimatedAmount == null ||
+                                      revision.estimatedCurrency == null
+                                  ? _travelText(context, 'لا يوجد تقدير', 'No estimate', 'Aucune estimation')
+                                  : '${revision.estimatedAmount} ${revision.estimatedCurrency}',
+                              key: ValueKey('f43-travel-revision-estimate-${revision.revision}'),
+                              textDirection: TextDirection.ltr,
+                            ),
+                            Text(
+                              '${_travelText(context, 'تاريخ التسجيل', 'Recorded at', 'Enregistré le')}: ${revision.createdAt}',
+                              textDirection: TextDirection.ltr,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                const SizedBox(height: 12),
                 Text(_travelText(context, 'خطوات الموافقة', 'Approval steps', 'Étapes d’approbation'), style: Theme.of(context).textTheme.titleLarge),
                 if (_detail!.approvalSteps.isEmpty)
                   Text(_travelText(context, 'لا توجد خطوات موافقة مسجلة.', 'No approval steps are recorded.', 'Aucune étape d’approbation enregistrée.'))
@@ -335,6 +395,14 @@ String _travelDecisionLabel(BuildContext context, String decision) => switch (de
   'approved' => _travelText(context, 'موافقة', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'رفض', 'Rejected', 'Rejeté'),
   _ => decision,
+};
+
+String _travelRevisionKindLabel(BuildContext context, String kind) => switch (kind) {
+  'draft' => _travelText(context, 'مسودة', 'Draft', 'Brouillon'),
+  'submission' => _travelText(context, 'تقديم', 'Submission', 'Soumission'),
+  'amendment' => _travelText(context, 'تعديل', 'Amendment', 'Modification'),
+  'cancellation' => _travelText(context, 'إلغاء', 'Cancellation', 'Annulation'),
+  _ => _travelText(context, 'إصدار طلب', 'Request revision', 'Révision de la demande'),
 };
 
 String _travelEventLabel(BuildContext context, String event) => switch (event) {

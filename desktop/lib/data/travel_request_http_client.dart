@@ -91,6 +91,53 @@ class HostTravelRequestClient implements TravelRequestClient {
           })
           .toList(),
       capabilities: _capabilities(body['capabilities']),
+      revisions: _revisionHistory(body['revisions']),
+    );
+  }
+
+  List<TravelRequestRevision> _revisionHistory(Object? value) {
+    // The projection was added additively to the authorized detail response.
+    // Treat a response from an older server as empty history without widening
+    // the fields accepted or displayed by the desktop.
+    if (value == null) return const [];
+    if (value is! List) throw const FormatException('Invalid travel revisions');
+    return [
+      for (final item in value)
+        _revision(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
+  TravelRequestRevision _revision(Map<String, dynamic> row) {
+    final revision = row['revision'];
+    final revisionKind = row['revision_kind'];
+    final destination = row['destination'];
+    final purpose = row['business_purpose'];
+    final departure = row['departure_on'];
+    final returning = row['return_on'];
+    final amount = row['estimated_amount'];
+    final currency = row['estimated_currency'];
+    final createdAt = row['created_at'];
+    if (revision is! int ||
+        revisionKind is! String ||
+        destination is! String ||
+        purpose is! String ||
+        departure is! String ||
+        returning is! String ||
+        (amount != null && amount is! String) ||
+        (currency != null && currency is! String) ||
+        createdAt is! String) {
+      throw const FormatException('Invalid travel estimate revision');
+    }
+    return TravelRequestRevision(
+      revision: revision,
+      revisionKind: revisionKind,
+      destination: destination,
+      businessPurpose: purpose,
+      departureOn: departure,
+      returnOn: returning,
+      estimatedAmount: amount as String?,
+      estimatedCurrency: currency as String?,
+      createdAt: createdAt,
     );
   }
 
