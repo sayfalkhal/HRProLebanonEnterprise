@@ -6,16 +6,19 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../data/expense_claims.dart';
 import '../data/expense_claim_workflow.dart';
+import '../data/expense_claim_limits.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
 
 final class ExpenseClaimRequest {
   ExpenseClaimRequest(this.store, this.claims)
-    : workflow = ExpenseClaimWorkflow(claims);
+    : workflow = ExpenseClaimWorkflow(claims),
+      limits = ExpenseClaimLimits(claims.pool);
 
   final Store store;
   final ExpenseClaims claims;
   final ExpenseClaimWorkflow workflow;
+  final ExpenseClaimLimits limits;
 
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/employees/($directoryUuid)'
@@ -28,7 +31,7 @@ final class ExpenseClaimRequest {
   );
   static final _configurationRoute = RegExp(
     '^/v1/companies/($directoryUuid)/'
-    '(expense-claim-categories|expense-claim-currencies|expense-claim-review-policy)'
+    '(expense-claim-categories|expense-claim-currencies|expense-claim-review-policy|expense-claim-limits)'
     '(?:/([a-zA-Z0-9-]{1,80}))?$',
     caseSensitive: false,
   );
@@ -217,6 +220,12 @@ final class ExpenseClaimRequest {
       switch (error.code) {
         case '42501':
           jsonReply(request.response, 403, {'error': 'forbidden'});
+        case 'P0413':
+          jsonReply(request.response, 422, {'error': 'expense_claim_limit_exceeded'});
+        case 'P0414':
+          jsonReply(request.response, 409, {'error': 'expense_claim_limit_setup_required'});
+        case 'P0415':
+          jsonReply(request.response, 409, {'error': 'expense_claim_limit_ambiguous'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'expense_claim_conflict'});
         case '23514' || '22P02' || '22007' || '22003':
@@ -245,6 +254,7 @@ final class ExpenseClaimRequest {
       final result=switch(resource) {
         'expense-claim-categories'=>await workflow.categories(actor:actor,company:company,branch:branch),
         'expense-claim-currencies'=>await workflow.currencies(actor:actor,company:company,branch:branch),
+        'expense-claim-limits'=>await limits.list(actor:actor,company:company,branch:branch),
         _=>await workflow.reviewPolicy(actor:actor,company:company,branch:branch),
       };
       jsonReply(request.response,200,result); return true;
@@ -255,6 +265,7 @@ final class ExpenseClaimRequest {
       final result= switch(resource) {
         'expense-claim-categories'=>await _createCategory(actor,company,branch,operation,body),
         'expense-claim-currencies'=>await _createCurrency(actor,company,branch,operation,body),
+        'expense-claim-limits'=>await _createLimit(actor,company,branch,operation,body),
         _=>await _createPolicy(actor,company,branch,operation,body),
       };
       jsonReply(request.response,201,result); return true;
@@ -262,6 +273,8 @@ final class ExpenseClaimRequest {
     if(request.method=='PATCH' && id!=null) {
       if(resource=='expense-claim-currencies') {
         if(!_currencyPathPattern.hasMatch(id)) throw const FormatException('Invalid currency code');
+      } else if(resource=='expense-claim-limits') {
+        if(!_uuidPattern.hasMatch(id)) throw const FormatException('Invalid limit ID');
       } else if(!_uuidPattern.hasMatch(id)) {
         throw const FormatException('Invalid configuration ID');
       }
@@ -271,6 +284,7 @@ final class ExpenseClaimRequest {
       final result=switch(resource) {
         'expense-claim-categories'=>await _updateCategory(actor,company,branch,id,version,operation,body),
         'expense-claim-currencies'=>await _updateCurrency(actor,company,branch,id,version,operation,body),
+        'expense-claim-limits'=>await _updateLimit(actor,company,branch,id,version,operation,body),
         _=>await _updatePolicy(actor,company,branch,id,version,operation,body),
       };
       jsonReply(request.response,200,result); return true;
@@ -328,6 +342,30 @@ final class ExpenseClaimRequest {
     if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
     return workflow.updateReviewPolicy(actor:actor,company:company,operation:operation,id:id,
       branch:branch,version:version,reviewers:_uuidList(body['reviewer_user_ids']),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _createLimit(String actor,String company,String? branch,
+    String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','category_id','currency','job_title_id','effective_from',
+      'effective_to','limit_kind','maximum_amount','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    final kind=_limitKind(body['limit_kind']);
+    return limits.create(actor:actor,company:company,branch:branch,operation:operation,
+      category:_requiredUuid(body['category_id']),currency:_configuredCurrency(body['currency']),
+      jobTitle:_nullableUuid(body['job_title_id']),effectiveFrom:_configDate(body['effective_from']),
+      effectiveTo:_nullableConfigDate(body['effective_to']),kind:kind,
+      amount:_limitAmount(body['maximum_amount'],kind),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _updateLimit(String actor,String company,String? branch,String id,
+    int version,String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','effective_from','effective_to','limit_kind','maximum_amount','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    final kind=_limitKind(body['limit_kind']);
+    return limits.update(actor:actor,company:company,branch:branch,operation:operation,id:id,
+      version:version,effectiveFrom:_configDate(body['effective_from']),
+      effectiveTo:_nullableConfigDate(body['effective_to']),kind:kind,
+      amount:_limitAmount(body['maximum_amount'],kind),active:_bool(body['active']));
   }
 
   Future<({
@@ -412,6 +450,42 @@ final class ExpenseClaimRequest {
     }
     return value;
   }
+
+  String _limitKind(Object? value) {
+    if(value is! String || !{'maximum','unlimited'}.contains(value)) {
+      throw const FormatException('Invalid expense limit kind');
+    }
+    return value;
+  }
+
+  String? _limitAmount(Object? value,String kind) {
+    if(kind=='unlimited') {
+      if(value!=null) throw const FormatException('Unlimited policy has no amount');
+      return null;
+    }
+    if(value is! String || value.length>100 ||
+        !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(value)) {
+      throw const FormatException('Maximum amount must be a plain decimal string');
+    }
+    return value;
+  }
+
+  String _requiredUuid(Object? value) {
+    final parsed=_nullableUuid(value);
+    if(parsed==null) throw const FormatException('Reference ID required');
+    return parsed;
+  }
+
+  String _configDate(Object? value) {
+    if(value is! String || !_datePattern.hasMatch(value)) {
+      throw const FormatException('Invalid effective date');
+    }
+    final date=DateTime.tryParse('${value}T00:00:00Z');
+    if(date==null || _dateKey(date)!=value) throw const FormatException('Invalid effective date');
+    return value;
+  }
+
+  String? _nullableConfigDate(Object? value) => value==null ? null : _configDate(value);
 
   String? _nullableUuid(Object? value) {
     if (value == null) return null;
