@@ -119,7 +119,7 @@ final class ExpenseClaimWorkflow {
         UPDATE hr.expense_claim_category SET code=@code,label_ar=@ar,label_en=@en,label_fr=@fr,
           active=@active,version=version+1,updated_by=CAST(@actor AS uuid),updated_at=now()
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
-          AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND code=@code AND version=@version
+          AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND version=@version
         RETURNING active,version
       '''),parameters:{'company':company,'id':id,'branch':branch,'code':code,'ar':ar,'en':en,
         'fr':fr,'active':active,'actor':actor,'version':version});
