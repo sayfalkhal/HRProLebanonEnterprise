@@ -325,6 +325,7 @@ GRANT SELECT,INSERT ON hr.employee_shift_approval_policy_event TO hrpro_api;
 REVOKE UPDATE,DELETE ON hr.employee_shift_approval_policy_event FROM hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.employee_shift_approval_policy_event_id_seq TO hrpro_api;
 REVOKE ALL ON hr.employee_shift_request_apply_context FROM hrpro_api;
+REVOKE ALL ON hr.employee_shift_request_apply_item FROM hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,uuid,text),
   hr.employee_shift_actor_on_request(uuid,uuid),
   hr.employee_shift_actor_on_policy(uuid,uuid),

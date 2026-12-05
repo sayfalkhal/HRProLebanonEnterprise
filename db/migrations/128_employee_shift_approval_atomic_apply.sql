@@ -794,6 +794,7 @@ REVOKE ALL ON FUNCTION hr.guard_employee_shift_approval_policy_stage() FROM PUBL
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
     EXECUTE 'REVOKE ALL ON hr.employee_shift_request_apply_context FROM hrpro_api';
+    EXECUTE 'REVOKE ALL ON hr.employee_shift_request_apply_item FROM hrpro_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy FROM hrpro_api';
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.employee_shift_approval_policy TO hrpro_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy_stage FROM hrpro_api';
@@ -803,6 +804,7 @@ DO $$ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
     EXECUTE 'REVOKE ALL ON hr.employee_shift_request_apply_context FROM hr_dev_api';
+    EXECUTE 'REVOKE ALL ON hr.employee_shift_request_apply_item FROM hr_dev_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy FROM hr_dev_api';
     EXECUTE 'GRANT UPDATE(active,version,updated_by,updated_at) ON hr.employee_shift_approval_policy TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE ON hr.employee_shift_approval_policy_stage FROM hr_dev_api';
