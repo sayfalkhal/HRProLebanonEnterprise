@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:hrpro_backend/src/application/idempotent_operations.dart';
+import 'package:hrpro_backend/src/data/employee_goals.dart';
 import 'package:hrpro_backend/src/data/employee_work_schedules.dart';
 import 'package:hrpro_backend/src/data/schedule_timeline.dart';
 import 'package:hrpro_backend/src/data/store.dart';
@@ -699,6 +700,42 @@ void main() {
           expect(unchanged.map((row) => row[0]), [
             'test.audit_immutability_guard',
           ]);
+        },
+      );
+
+      test(
+        'F44 scope capabilities do not treat partial selectors as company scope',
+        () async {
+          final goals = EmployeeGoals(runtime, cipher);
+          final unfiltered = await goals.list(
+            actor: id!,
+            company: firstId!,
+          );
+          expect(unfiltered['capabilities'], {
+            'can_read': true,
+            'can_manage': false,
+          });
+
+          const unrelatedEmployee = '00000000-0000-4000-a000-000000000001';
+          const unrelatedTeam = '00000000-0000-4000-a000-000000000002';
+          for (final invalidTarget in [
+            (scopeKind: 'employee', employee: null, team: null),
+            (scopeKind: null, employee: unrelatedEmployee, team: null),
+            (scopeKind: 'employee', employee: null, team: unrelatedTeam),
+            (scopeKind: 'company', employee: unrelatedEmployee, team: null),
+          ]) {
+            final result = await goals.list(
+              actor: id!,
+              company: firstId!,
+              scopeKind: invalidTarget.scopeKind,
+              employee: invalidTarget.employee,
+              team: invalidTarget.team,
+            );
+            expect(result['capabilities'], {
+              'can_read': false,
+              'can_manage': false,
+            });
+          }
         },
       );
 

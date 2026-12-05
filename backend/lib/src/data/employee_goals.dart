@@ -63,6 +63,8 @@ final class EmployeeGoals {
             (scopeKind == 'employee' && employee != null && team == null && branch == null) ||
             (scopeKind == 'team' && team != null && employee == null && branch == null) ||
             (scopeKind == 'branch' && branch != null && employee == null && team == null));
+    final hasScopeSelector = scopeKind != null ||
+        employee != null || team != null || branch != null;
     final canRead = exactScope
         ? await _targetAccess(
             tx,
@@ -73,7 +75,8 @@ final class EmployeeGoals {
             branch: branch,
             permission: 'employee.read_sensitive',
           )
-        : await _companyAccess(tx, company, 'employee.read_sensitive');
+        : !hasScopeSelector &&
+            await _companyAccess(tx, company, 'employee.read_sensitive');
     final canManage = exactScope &&
         await _targetAccess(
           tx,
