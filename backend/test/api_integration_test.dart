@@ -43366,6 +43366,58 @@ void main() {
             expect(replay.status, 201);
             expect(replay.body, created.body);
 
+            final beforeChangedReplay = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT source_version FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND id=CAST(@source AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'
+                   AND resource_id=CAST(@source AS uuid)),
+                (SELECT response::text FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'source': sourceId, 'actor': id,
+              'operation': operationId,
+            });
+            final changedPayloadReplay = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operationId},
+              body: {
+                ...source,
+                'source_title': 'Changed EOS source under reused operation $tag',
+              },
+            );
+            expect(changedPayloadReplay.status, 409);
+            expect(changedPayloadReplay.body,
+                {'error': 'eos_policy_source_conflict'});
+            final afterChangedReplay = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT source_version FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND id=CAST(@source AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'
+                   AND resource_id=CAST(@source AS uuid)),
+                (SELECT response::text FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'source': sourceId, 'actor': id,
+              'operation': operationId,
+            });
+            expect(afterChangedReplay.single.toList(),
+                beforeChangedReplay.single.toList());
+
             // Exercise the same public route through Api.handle, in addition
             // to the isolated request-handler listener used above.
             final dispatcherCreated = await call(
