@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:42:05Z",
+  "updatedAt": "2026-12-05T17:45:50Z",
   "currentPhase": 4,
-  "currentSubphase": "W1 published F46 backend PR #494@8e37bb8 on current B010@2c1e539; W4/W6 review and W3 exact source coverage are active. W2 PR #493@9f1f160 passed W6 source review and awaits #494 backend dependency. W5 opened F44 history note PR #495@c278ba5, rendering authorized nonempty note only with AR/EN/FR labels; W6 review pending. W5 is now auditing the separate F44 goal detail screen for disjoint safe presentation work. W2 completed #493 UI with W6 source clearance; it remains integration-held on #494. To keep the lane active, W2 now audits merged F49 identity-binding UI/client under #451 independently of the F46 files.",
-  "currentBatch": "B010@2c1e539 (#492 F45 localization merged; #484 F25 coverage merged; F46 #490/#491 active)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@2c1e539 contains merged F49/F25 backends and source coverage, six-worker docs, F47 #489 and F45 #492; all tests NOT RUN. F46 backend #494@8e37bb8 adds explicit legacy enum course type, type-once API, server can_set_type and DB session snapshot; W4/W6 review and W3 coverage pending. F46 UI #493@9f1f160 is W6-cleared but held for backend dependency. W5 F44 history note PR #495@c278ba5 is under W6 review; no permission/scope change. #457 timezone and attended-duration decision remains pending; linking/report fail-closed. #342 scoped blocker remains. main@ec2c2dd unchanged; model per #121. W2 has a separate F49 identity-binding UI/client audit (#451) while #493 waits for backend #494; no overlap with W5 F44 or W1/W2 F46 changes.",
-  "next": "Review #494/#495; W3 bind tests; merge backend then UI if source-clear; W2 F49 audit and any narrow safe fix; W5 F44 detail audit. No tests/checks.",
+  "currentSubphase": "B010 advanced to bde11e5 after merging #495/#496 F44 UI source slices. W6 cleared #494 backend, #493 UI and #497 F49 retry case on their original base; all three need no-force sync to bde11e5 before merge. W4 independently re-reviews #494 after sync. W3 F46 coverage commit 71fb48b is ready but no PR yet; manager requested #498 current-base PR/sync. W1 audits F28 backend, W5 F28 desktop, W2 F49 retry coverage sync, W6 reviews. #457 owner question pending.",
+  "currentBatch": "B010@bde11e5 (#495/#496 F44 fixes merged; F46 #494/#493 source-cleared pending sync/coverage; #497 F49 retry source pending sync)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@bde11e5 includes merged F49/F25/F46 previous batches, six-worker docs #488, F47 #489, F45 #492, F44 #495/#496. Tests NOT RUN. F46 backend #494@8e37bb8 and UI #493@9f1f160 are W6-cleared but stale base; W4/W1/W2 sync before merge. F46 source coverage #490 commit 71fb48b awaits draft PR/sync. F49 retry-source PR #497@54565c0 is W6-clear, needs current-base sync. W1/W5 audit F28 backend/UI against approved lot rules, without guessing unresolved reset lots. #457 timezone/attended-duration and #342 opening/adjustment lot eligibility remain scoped owner questions. main unchanged; model per #121.",
+  "next": "W1/W2 sync #494/#493 to current B010; W3 open/sync #498 for #494; W6 review current heads; W4 re-review #494; W2 sync #497; W1/W5 F28 independent audits. Follow #457/#342. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate F46 #494/#493 after exact review/coverage, track owner #457 and F44 #495, maintain dashboard.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "B010@2c1e539 / #494/#493/#495",
-      "lastDelivery": "W1 backend PR #494 published; W2 UI #493 source-cleared pending API; W5 #495 F44 note PR opened.",
+      "task": "Manage current-base sync/merge for #494/#493/#497 and source PR #498; parallelize F28 audit and maintain owner decisions/dashboard.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "B010@bde11e5 / #494/#493/#497/#498",
+      "lastDelivery": "Merged #495/#496 after W6; #494/#493/#497 source-cleared on older base, sync requested; W3 coverage awaits PR.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Respond to independent review on F46 backend #494 and fix exact source findings if any.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "PR #494@8e37bb8 (base 2c1e539)",
-      "lastDelivery": "Migration129 + course API/session snapshot code published; W4/W6 reviewing; no tests/checks.",
+      "task": "Audit F28 #338/#342 for safe backend work; also sync/review-clear #494 after F44 merges.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "#494@8e37bb8 (sync pending); F28 source audit",
+      "lastDelivery": "W6/W4 source review clear on #494; current-base sync requested; no tests.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Primary: integrate #493 after #494. Backup: audit merged F49 identity-binding UI/client against #451 for a narrow safe fix.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "PR #493@9f1f160; F49 audit",
-      "lastDelivery": "W6 source-cleared #493; backend dependency pending; separate F49 audit started.",
+      "task": "Sync #493 and #497 to B010@bde11e5; preserve reviewed F46 UI and F49 retry-only test diff.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "PR #493@9f1f160 / #497@54565c0 (sync pending)",
+      "lastDelivery": "W6 source-cleared both on older base; current-base sync requested; tests NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Add exact F46 #490 source assertions and matrix against W1 #494@8e37bb8.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "Source matrix #490@ab4adf1 (base 2c1e539)",
-      "lastDelivery": "Preparing API/database assertions for immutable source handoff; NOT RUN.",
+      "task": "Open/sync PR #498 for F46 source coverage commit 71fb48b and request W6 current-base review.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "F46 source coverage @71fb48b (PR #498 pending)",
+      "lastDelivery": "Coverage bound to exact W1 #494 source; W6 needs published PR/ref to review.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Independent backend/DB review of #494 course type/set-once/snapshot safeguards.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "Review #494@8e37bb8",
-      "lastDelivery": "Exact #494 source handoff received; review active; no tests.",
+      "task": "Re-review #494 after sync to B010@bde11e5; return to #404 only on owner reply.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "Review #494 (current-base re-review)",
+      "lastDelivery": "Independent transaction/RLS review of #494 clean; re-review queued after sync.",
       "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Maintain W6 review of F44 history note PR #495; audit separate goal detail UI for a disjoint safe gap.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "PR #495@c278ba5; F44 detail audit",
-      "lastDelivery": "Found authorized history `note` display gap; #495 adds localized note + source cases, NOT RUN.",
+      "task": "Audit F28 balance UI against #338/#342 for an approved, server-backed display slice.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "F28 UI audit",
+      "lastDelivery": "Merged F44 #495/#496 after W6 review; F28 audit active, no tests.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #494 F46 backend and #495 F44 history note; source-only.",
-      "updatedAt": "2026-12-05T17:42:05Z",
-      "lastConfirmedAt": "2026-12-05T17:42:05Z",
-      "branch": "Reviews #494/#495",
-      "lastDelivery": "W6 previously cleared #493; reviewing #494 and privacy-scoped #495 now.",
+      "task": "Review current-base #494/#493/#497/#498 after sync and keep NOT RUN.",
+      "updatedAt": "2026-12-05T17:45:50Z",
+      "lastConfirmedAt": "2026-12-05T17:45:50Z",
+      "branch": "Reviews #494/#493/#497/#498",
+      "lastDelivery": "Source-cleared #494/#493/#497 on prior base; current-base re-review requested; no tests.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -6719,6 +6719,12 @@
       "worker": "W2/M",
       "status": "active",
       "message": "W2 completed source-cleared #493; it waits on #494 backend. W2 is now auditing merged F49 #481/#482/#485 against #451 on disjoint files, implementing only a safe narrow fix if evidence supports it."
+    },
+    {
+      "at": "2026-12-05T17:45:50Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #495/#496 F44 safe UI slices into B010@bde11e5. W6 cleared #494/#493/#497 on old base; syncing all. W3 coverage source commit 71fb48b needs PR #498; W4 re-reviews #494. W1/W5 audit F28; #457/#342 owner details remain fail-closed. No tests/checks."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
