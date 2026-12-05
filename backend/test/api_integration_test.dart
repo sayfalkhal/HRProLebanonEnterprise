@@ -38442,8 +38442,8 @@ void main() {
                 'branch_id': branchA,
                 'project_id': null,
                 'cost_center_id': null,
-                'estimated_amount': null,
-                'estimated_currency': null,
+                'estimated_amount': '502.75',
+                'estimated_currency': 'USD',
                 'status': 'draft',
               },
             );
@@ -38479,6 +38479,45 @@ void main() {
             expect(approvedTrip.status, 200);
             expect(approvedTrip.body['request']['status'], 'approved');
             expect(approvedTrip.body['request']['current_revision'], 2);
+            expect(approvedTrip.body['request']['employee_id'], employeeId);
+            final tripRevisions = (approvedTrip.body['revisions'] as List)
+                .cast<Map<String, dynamic>>();
+            const revisionKeys = {
+              'revision', 'revision_kind', 'branch_id', 'destination',
+              'business_purpose', 'departure_on', 'return_on', 'project_id',
+              'cost_center_id', 'estimated_amount', 'estimated_currency',
+              'approval_policy_id', 'approval_policy_version', 'submitted_by',
+              'created_by', 'created_at',
+            };
+            expect(tripRevisions, hasLength(2));
+            expect(tripRevisions.map((row) => row['revision']), [1, 2]);
+            for (final revision in tripRevisions) {
+              expect(revision.keys.toSet(), revisionKeys);
+              expect(revision['branch_id'], branchA);
+              expect(revision['destination'], 'Synthetic destination $tag');
+              expect(revision['business_purpose'],
+                  'Synthetic approved travel $tag');
+              expect(revision['departure_on'], '2055-04-10');
+              expect(revision['return_on'], '2055-04-15');
+              expect(revision['estimated_amount'], '502.75');
+              expect(revision['estimated_currency'], 'USD');
+              expect(revision['created_by'], travelManager.id);
+            }
+            expect(tripRevisions.first['revision_kind'], 'draft');
+            expect(tripRevisions.first['approval_policy_id'], isNull);
+            expect(tripRevisions.first['approval_policy_version'], isNull);
+            expect(tripRevisions.first['submitted_by'], isNull);
+            expect(tripRevisions.last['revision_kind'], 'submission');
+            expect(tripRevisions.last['approval_policy_id'], policyId);
+            expect(tripRevisions.last['approval_policy_version'], 1);
+            expect(tripRevisions.last['submitted_by'], travelManager.id);
+            expect(jsonEncode(tripRevisions), isNot(contains('actual_cost')));
+            expect(jsonEncode(tripRevisions), isNot(contains('payment')));
+            final otherBranchTripDetail = await call(
+              'GET', tripPath, token: otherReaderToken,
+            );
+            expect(otherBranchTripDetail.status, 403);
+            expect(otherBranchTripDetail.body, {'error': 'forbidden'});
 
             Future<String> createClaim({
               required String token,
