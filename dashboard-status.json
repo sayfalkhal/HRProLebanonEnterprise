@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:26:00Z",
+  "updatedAt": "2026-12-05T06:28:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,10 +57,10 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Embed #381 session-instructor assignment panel into #368 session UI on a separate stacked PR; update parent session version.",
-      "updatedAt": "2026-12-05T06:25:00Z",
-      "lastConfirmedAt": "2026-12-05T06:25:00Z",
-      "branch": "task/B010-W1-F46-instructor-assignment-ui@2ae5b31",
+      "task": "Implement `can_manage_company` session capability source in backend; coordinate exact envelope with W2. #384 panel integration already pushed.",
+      "updatedAt": "2026-12-05T06:28:00Z",
+      "lastConfirmedAt": "2026-12-05T06:28:00Z",
+      "branch": "task/B010-W1-F46-session-capability-fix (starting from batch/B010)",
       "lastDelivery": "#381@2ae5b31 standalone component/client delivered; embedding follow-up assigned."
     },
     {
@@ -68,20 +68,20 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F43 employee-profile proxy UI using mandatory server-side employee_id request filter; draft-only create then explicit versioned submit.",
-      "updatedAt": "2026-12-05T06:26:00Z",
-      "lastConfirmedAt": "2026-12-05T06:26:00Z",
+      "task": "F43 employee-scoped request UI; also fix #368 explicit company-wide session scope gated by W1 can_manage_company, branch edits only on selected branch.",
+      "updatedAt": "2026-12-05T06:28:00Z",
+      "lastConfirmedAt": "2026-12-05T06:28:00Z",
       "branch": "task/B010-W2-F46-instructor-catalog-ui@48db920",
-      "lastDelivery": "Caught privacy risk of client-side filtering across branch collection; manager froze employee_id required server-side authorization and draft-only create contract."
+      "lastDelivery": "W6 found company-wide session action visibility gap; follow-up fix assigned in parallel with F43."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Continue NOT RUN F46 source coverage for result create/review, registration create and session instructor assignment; update draft #382.",
-      "updatedAt": "2026-12-05T06:26:00Z",
-      "lastConfirmedAt": "2026-12-05T06:26:00Z",
+      "task": "Extend NOT RUN F46 source coverage for #384 panel/version/localization and W1/W2 company-scope capability fix; continue PR #382.",
+      "updatedAt": "2026-12-05T06:28:00Z",
+      "lastConfirmedAt": "2026-12-05T06:28:00Z",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
     },
@@ -101,9 +101,9 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Open draft PR from F43 approval policy UI/client head d9d2a00 and document disclosed accidental diff-check; no further checks.",
-      "updatedAt": "2026-12-05T06:26:00Z",
-      "lastConfirmedAt": "2026-12-05T06:26:00Z",
+      "task": "Draft PR #383 F43 approval policy UI/client; reviewed source, no checks, accidental diff-check disclosed; next independent approved UI slice.",
+      "updatedAt": "2026-12-05T06:28:00Z",
+      "lastConfirmedAt": "2026-12-05T06:28:00Z",
       "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #382 aggregate F46 UI/source dependency integration and #368/#370/#373; then review W1 #381 embed and W4 F43 API.",
-      "updatedAt": "2026-12-05T06:25:00Z",
-      "lastConfirmedAt": "2026-12-05T06:25:00Z",
+      "task": "Review #384 embedded assignment UI and #383 F43 policy UI; review company-scope capability correction and #382 integration.",
+      "updatedAt": "2026-12-05T06:28:00Z",
+      "lastConfirmedAt": "2026-12-05T06:28:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "W3 opened #382@1b10923 with source/test suite and UI dependency commits; W6 reviewing stack safety."
     }
@@ -3824,11 +3824,11 @@
     {
       "id": "B010-F43-APPROVAL-POLICY-UI",
       "status": "in_progress",
-      "worker": "W5",
-      "name": "W5 pushed source head d9d2a00: exact branch-scoped policy page/client, at least two active distinct reviewers, op-id and If-Match updates, AR/EN/FR source widget cases; PR pending. No tests.",
+      "worker": "W5/W6",
+      "name": "Draft PR #383@d9d2a00 adds scoped localized F43 approval policy UI/client and NOT RUN source widget cases; W6 review pending; git diff-check incident disclosed.",
       "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
-      "updatedAt": "2026-12-05T06:25:00Z"
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/383",
+      "updatedAt": "2026-12-05T06:28:00Z"
     },
     {
       "id": "B010-F46-GRANTS-REVIEW",
@@ -3878,11 +3878,11 @@
     {
       "id": "B010-F46-SESSION-INSTRUCTOR-UI",
       "status": "in_progress",
-      "worker": "W1",
-      "name": "#381@2ae5b31 draft adds localized session instructor panel/client; matches #377, no unassign, retains operation ID and returns session version. Needs embedding in #368 parent.",
-      "branch": "task/B010-W1-F46-instructor-assignment-ui@2ae5b31",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/381",
-      "updatedAt": "2026-12-05T06:22:00Z"
+      "worker": "W1/M/W6",
+      "name": "#384@a9813ce stacks on #368, embeds #381 component into manageable session cards and propagates returned session_version. Duplicate standalone #381 closed; W6 review pending.",
+      "branch": "task/B010-W1-F46-session-instructor-panel@a9813ce",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/384",
+      "updatedAt": "2026-12-05T06:28:00Z"
     },
     {
       "id": "B010-F43-REVIEWER-SUBJECT-IDENTITY",
@@ -5224,6 +5224,18 @@
       "worker": "M/W2/W4",
       "status": "active",
       "message": "F43 request privacy contract frozen: required employee_id query, server-side scope + row filter, draft-only create, explicit versioned submit. No broad list/client-side filtering."
+    },
+    {
+      "at": "2026-12-05T06:28:00Z",
+      "worker": "W1",
+      "status": "active",
+      "message": "Pushed #384@a9813ce embedding instructor assignment panel into session page with parent version propagation; #381 duplicate closed."
+    },
+    {
+      "at": "2026-12-05T06:28:00Z",
+      "worker": "M/W1/W2",
+      "status": "active",
+      "message": "Company-wide session management capability/UI fix assigned: separate can_manage_company and explicit company-scope controls; branch controls require selected branch."
     }
   ],
   "progressV2": {
