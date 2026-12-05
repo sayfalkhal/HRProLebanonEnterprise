@@ -13,7 +13,9 @@ It is not functional acceptance.
 - Revision: `POST .../{claim_id}/revisions`.
 - Draft withdrawal: `POST .../{claim_id}/withdraw`.
 - No submit, review, approval, payment, reversal, or export route in this slice.
-- Manager/proxy only until #246 provides a trusted employee/session binding.
+- Manager/proxy may read scoped claims. A submit-only actor receives no claim
+  collection rows and may read detail only for its own draft; it cannot
+  enumerate or retrieve another submitter's draft.
 - Every mutation uses authenticated actor, `If-Match`, and UUID
   `x-operation-id`. Claim/revision/history are append-only; stale or conflicting
   writes return generic 409.
@@ -31,7 +33,7 @@ It is not functional acceptance.
 
 | Area | Synthetic source case and expected assertions | Status/dependency |
 |---|---|---|
-| Scope and authorization | Company manager with claim read/submit and employee sensitive access can list/detail/create. Branch-only actor is limited to the employee’s DB-resolved branch. A foreign employee or cross-employee claim is denied without revealing claim existence or values; missing claim is generic 404. A caller without claim permission is generic 403. | Planned against frozen routes; W1 route implementation not yet available in this checkout. |
+| Scope and authorization | Company manager with claim read/submit and employee sensitive access can list/detail/create. Submit-only creators can GET their own draft detail; a different submit-only actor receives exact generic 404 for that draft, with no claim/revision/history payload. A read-authorized actor can still GET the same detail. Branch-only actor is limited to the employee’s DB-resolved branch. | Backend source case added to `api_integration_test.dart`; depends on W1 PR #351 migration114/API being integrated. NOT RUN. |
 | Capability envelope | Branch submit-only actor can GET its authorized employee collection and receives capability booleans plus `claims: []`, including after creating a draft. Adding read scope exposes metadata for that scope. Removing all claim scopes returns 403. | Amendment from M; no client-supplied branch. |
 | Create/list/detail | Create revision 1 with explicit date, decimal amount, currency, nullable category and purpose; optional project reference is opaque. Assert minimal receipt-safe create response. List contains metadata and omits purpose/amount/category/project/cost-center values. Detail returns only authorized revision values and history. | Draft may be incomplete; no defaults, receipt fields, or receipt IDs. |
 | Employee version and create replay | Missing/stale employee `If-Match` returns generic 409 with no claim, receipt, or audit side effect. Same actor/key/request replays the same minimal response without a duplicate draft/revision/history/audit. Changed input under the same key conflicts without a second mutation. | Query receipt by synthetic operation UUID; assert response JSON excludes sentinel amount/category/project/purpose. |
@@ -44,7 +46,14 @@ It is not functional acceptance.
 
 ## Execution record
 
+- Submit-only creator/noncreator detail boundary and read-authorized detail are
+  covered as source assertions in `api_integration_test.dart`; the source case
+  uses synthetic users, role permissions, employee, claims, revisions, and
+  events, with company cleanup under the owner-only append-only-trigger
+  savepoint. It depends on #351 and remains NOT RUN.
 - Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
 - Functional acceptance: **NOT CLAIMED**.
-- Source cases depend on W1’s draft API implementation and final database
-  fixture/cleanup names; no production code is changed here.
+- The submitter-detail regression uses the frozen #220 boundary and W1's
+  migration114 table/trigger names. It is a test-source-only checkpoint based
+  on `batch/B010@d52acf8`, dependent on W1 PR #351 integration. No production
+  code is changed here.
