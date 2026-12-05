@@ -4,13 +4,20 @@ import 'package:test/test.dart';
 
 void main() {
   final source = File('../lib/data/host_client.dart').readAsStringSync();
-  final routePatternMatch = RegExp(
-    r"RegExp\(\s*r'([^']+)'\s*,?\s*\)\.hasMatch\(path\)",
+  final transitionFunctionMatch = RegExp(
+    r"bool _isExpenseClaimTransitionRequest\(String method, String path\) =>([\s\S]*?);",
   ).firstMatch(source);
+  final transitionFunction = transitionFunctionMatch?.group(1);
+  final routePatternMatch = transitionFunction == null
+      ? null
+      : RegExp(
+    r"RegExp\(\s*r'([^']+)'\s*,?\s*\)\.hasMatch\(path\)",
+  ).firstMatch(transitionFunction);
 
   group('F42 expense limit exact transition route source invariants (NOT RUN)', () {
     test('source pins exact company and employee route prefix', () {
-      expect(source, contains("method == 'POST' &&"));
+      expect(transitionFunction, isNotNull);
+      expect(transitionFunction, contains("method == 'POST' &&"));
       expect(routePatternMatch, isNotNull);
       expect(
         routePatternMatch!.group(1),
