@@ -142,6 +142,7 @@ class _TravelApprovalPolicyPageState
       if (!mounted) return;
       setState(() {
         _branchDirectory = result;
+        _error = null;
         _loadingBranches = false;
       });
     } catch (error) {
