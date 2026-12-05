@@ -502,6 +502,7 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     if(selfService) await _lockIdentityScope(tx,company,employee);
+    if(selfService) await _requireDetailEmployeeAccess(tx,company,employee);
     final cycles=await tx.execute(Sql.named('''
       SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
         limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
@@ -519,14 +520,17 @@ final class ExpenseClaimWorkflow {
         WHERE s.company_id=CAST(@company AS uuid) AND s.claim_id=CAST(@claim AS uuid)
           AND s.cycle=@cycle ORDER BY s.step_number
       '''),parameters:{'company':company,'claim':claim,'cycle':c[0]});
-      result.add({'cycle':c[0],'revision':c[1],'policy_id':c[2],'policy_version':c[3],
-        'submitted_by':c[4],'status':c[5],
+      result.add({'cycle':c[0],'revision':c[1],if(!selfService) 'policy_id':c[2],
+        'policy_version':c[3],
+        if(!selfService) 'submitted_by':c[4],'status':c[5],
         'limit':c[6]==null ? null : {
-          'policy_id':c[6],'version':c[7],'kind':c[8],'amount':c[9],
-          'match_kind':c[10],'job_title_id':c[11],'effective_on':c[12],
+          if(!selfService) 'policy_id':c[6],'version':c[7],'kind':c[8],'amount':c[9],
+          'match_kind':c[10],if(!selfService) 'job_title_id':c[11],
+          'effective_on':c[12],
         },'steps':[for(final s in steps){
-          'step_number':s[0],'reviewer_user_id':s[1],'decision':s[2],
-          'reason':s[3],'actor_id':s[4],'decided_at':s[5],
+          'step_number':s[0],if(!selfService) 'reviewer_user_id':s[1],
+          'decision':s[2],'reason':s[3],if(!selfService) 'actor_id':s[4],
+          'decided_at':s[5],
         }]});
     }
     return {'review_cycles':result};
@@ -648,6 +652,20 @@ final class ExpenseClaimWorkflow {
 
   Future<void> _actor(Session tx,String actor) async {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
+  }
+
+  Future<void> _requireDetailEmployeeAccess(
+    Session tx,String company,String employee,
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.read')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.submit')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.review')
+    '''),parameters:{'company':company,'employee':employee});
+    if(rows.single[0]!=true) throw const OperationDenied();
   }
 
   Future<Map<String,dynamic>> _lockIdentityScope(

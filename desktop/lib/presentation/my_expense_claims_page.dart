@@ -23,6 +23,15 @@ String _myClaimStatus(BuildContext context, Object? value) => switch (value) {
   _ => _myClaimText(context, 'حالة غير معروفة', 'Unknown status', 'État inconnu'),
 };
 
+String _myClaimDate(Object? value) {
+  if (value is! String) return '—';
+  final date = DateTime.tryParse(value);
+  if (date == null) return '—';
+  return '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+}
+
 String _myClaimEvent(BuildContext context, Object? value) => switch (value) {
   'draft_created' => _myClaimText(context, 'إنشاء المسودة', 'Draft created', 'Brouillon créé'),
   'draft_revised' => _myClaimText(context, 'تعديل المسودة', 'Draft revised', 'Brouillon modifié'),
@@ -358,7 +367,10 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
                       selected: selected,
                       leading: const Icon(Icons.receipt_long_outlined),
                       title: Text(_myClaimStatus(context, row['status'])),
-                      subtitle: Text(_myClaimText(context, 'مطالبة رقم ${revision ?? '—'}', 'Claim revision ${revision ?? '—'}', 'Révision ${revision ?? '—'}')),
+                      subtitle: Text(
+                        '${_myClaimText(context, 'الإصدار ${revision ?? '—'}', 'Revision ${revision ?? '—'}', 'Révision ${revision ?? '—'}')} · '
+                        '${_myClaimText(context, 'تاريخ الإنشاء', 'Created', 'Créée le')} ${_myClaimDate(row['created_at'])}',
+                      ),
                       onTap: _saving ? null : () => _loadDetail(id),
                     );
                   },
