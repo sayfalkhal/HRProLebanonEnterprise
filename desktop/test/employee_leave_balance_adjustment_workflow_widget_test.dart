@@ -60,9 +60,10 @@ Map<String, dynamic> _candidateResponse({
   int ledgerVersion = 12,
   String available = '2.000',
   bool includeCandidate = true,
+  List<Map<String, dynamic>>? candidates,
 }) => {
   'ledger_version': ledgerVersion,
-  'candidates': [
+  'candidates': candidates ?? [
     if (includeCandidate)
       {
         'lot_id': _lotId,
@@ -243,6 +244,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('oldest-first helper allocates across FIFO candidates and receipt keeps them visible', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    late String effectiveOn;
+    const oldestLot = '94000000-0000-4000-a000-000000000002';
+    const newerLot = '94000000-0000-4000-a000-000000000003';
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path == _candidatePath) {
+        return _json(_candidateResponse(candidates: [
+          {
+            'lot_id': oldestLot,
+            'available': '2.000',
+            'unit': 'days',
+            'effective_on': '2025-01-01',
+            'expires_on': '2027-01-01',
+          },
+          {
+            'lot_id': newerLot,
+            'available': '2.000',
+            'unit': 'days',
+            'effective_on': '2026-01-01',
+            'expires_on': '2028-01-01',
+          },
+        ]), 200);
+      }
+      if (request.method == 'POST' && request.url.path == _adjustmentPath) {
+        return _json(_adjustmentReceipt(effectiveOn: effectiveOn), 201);
+      }
+      fail('Unexpected request ${request.method} ${request.url}');
+    });
+
+    await _mountAdjustment(tester, client);
+    effectiveOn = await _fillAdjustmentForm(tester, amount: '-3');
+    await tester.tap(find.byKey(const ValueKey('employee-leave-adjustment-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('employee-leave-adjustment-fill-oldest')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byKey(ValueKey('employee-leave-adjustment-allocation-$oldestLot'))).controller!.text,
+      '2',
+    );
+    expect(
+      tester.widget<TextField>(find.byKey(ValueKey('employee-leave-adjustment-allocation-$newerLot'))).controller!.text,
+      '1',
+    );
+    await tester.tap(find.byKey(const ValueKey('employee-leave-adjustment-submit')));
+    await tester.pumpAndSettle();
+
+    final post = requests.singleWhere((request) => request.method == 'POST');
+    expect((jsonDecode(post.body) as Map<String, dynamic>)['allocations'], [
+      {'lot_id': oldestLot, 'amount': '2'},
+      {'lot_id': newerLot, 'amount': '1'},
+    ]);
+    expect(find.text('$oldestLot · 2 days'), findsOneWidget);
+    expect(find.text('$newerLot · 1 days'), findsOneWidget);
+  });
+
   testWidgets('stale candidate response is discarded after effective date changes', (
     tester,
   ) async {
@@ -305,6 +366,8 @@ void main() {
       find.byKey(ValueKey('employee-leave-adjustment-allocation-$_lotId')),
       findsNothing,
     );
+    expect(find.text('Recorded lot allocations'), findsOneWidget);
+    expect(find.text('$_lotId · 1.25 days'), findsOneWidget);
     expect(find.textContaining(expectedDate), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
