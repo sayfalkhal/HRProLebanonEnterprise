@@ -1,6 +1,6 @@
 # F42 self-service dispatch boundary source matrix
 
-**Source dependency:** current B010 `73f1edf9c312bf3023347e198268c6ebaefb66e7`, including the locked identity helper (#579) and self-claim call sites (#583). Assertions target `ExpenseClaimRequest.handle` and `_handleMine`; they do not reference the retired identity resolver.
+**Source dependency:** current B010 `7841019ab0aacbb864662383f8e763fe9a182f92`, including the locked identity helper (#579) and self-claim call sites (#583). Assertions target `ExpenseClaimRequest.handle` and `_handleMine`; they do not reference the retired identity resolver.
 
 Coverage is source-only and **NOT RUN**.
 
