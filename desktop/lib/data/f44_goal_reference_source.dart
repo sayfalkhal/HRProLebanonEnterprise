@@ -16,7 +16,8 @@ class F44AuthorizedDirectoryReferences implements F44GoalReferenceSource {
 
   Future<EmployeeDirectoryResult>? _directoryFuture;
 
-  Future<EmployeeDirectoryResult> _directory() async {
+  Future<EmployeeDirectoryResult> _directory({bool refresh = false}) async {
+    if (refresh) _directoryFuture = null;
     final cached = _directoryFuture;
     if (cached != null) return cached;
     final future = host.employees(token, company.id);
@@ -112,7 +113,10 @@ class F44AuthorizedDirectoryReferences implements F44GoalReferenceSource {
     F44GoalScopeType scopeType, {
     String? targetId,
   }) async {
-    final directory = await _directory();
+    // Goal owner and participant choices must reflect current employee
+    // status, especially when a goal form remains open while a person is
+    // suspended or terminated.
+    final directory = await _directory(refresh: true);
     final people = [
       for (final employee in directory.items.where(
         (employee) => employee.status == 'active' && employee.canReadSensitive,
