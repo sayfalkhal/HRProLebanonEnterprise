@@ -146,7 +146,7 @@ final class ExpenseClaimWorkflow {
       '''),parameters:{'company':company,'branch':branch,'currency':currency,'active':active,'actor':actor});
       await _configEvent(tx,company:company,branch:branch,type:'currency',id:rows.single[0] as String,version:1,
         event:'created',actor:actor,snapshot:{'currency':currency,'active':active});
-      return {'currency':{'branch_id':branch,'active':active,'version':rows.single[0]}};
+      return {'currency':{'branch_id':branch,'active':active,'version':rows.single[1]}};
     });
 
   Future<Map<String, dynamic>> updateCurrency({
