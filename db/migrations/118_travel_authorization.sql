@@ -61,7 +61,7 @@ CREATE TABLE hr.travel_request (
   current_policy_id uuid,
   current_policy_version integer,
   created_by uuid NOT NULL REFERENCES hr.app_user(id),
-  submitted_by uuid NOT NULL REFERENCES hr.app_user(id),
+  submitted_by uuid REFERENCES hr.app_user(id),
   last_changed_by uuid NOT NULL REFERENCES hr.app_user(id),
   created_operation uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -93,6 +93,7 @@ CREATE TABLE hr.travel_request_revision (
   revision_kind text NOT NULL CHECK (revision_kind IN (
     'draft','submission','amendment','cancellation'
   )),
+  submitted_by uuid REFERENCES hr.app_user(id),
   approval_policy_id uuid,
   approval_policy_version integer,
   destination text NOT NULL,
@@ -321,6 +322,23 @@ REVOKE ALL ON FUNCTION hr.guard_travel_policy_event() FROM PUBLIC;
 CREATE TRIGGER travel_policy_event_guard BEFORE INSERT OR UPDATE OR DELETE
   ON hr.travel_policy_event FOR EACH ROW EXECUTE FUNCTION hr.guard_travel_policy_event();
 
+CREATE FUNCTION hr.ensure_travel_policy_event()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM hr.travel_policy_event e
+    WHERE e.company_id=NEW.company_id AND e.policy_id=NEW.id
+      AND e.version=NEW.version) THEN
+    RAISE EXCEPTION 'travel policy change requires event' USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.ensure_travel_policy_event() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER travel_policy_event_presence
+  AFTER INSERT OR UPDATE ON hr.travel_approval_policy
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION hr.ensure_travel_policy_event();
+
 CREATE FUNCTION hr.guard_travel_request()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
 DECLARE
@@ -347,7 +365,7 @@ BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.version<>1 OR NEW.current_revision<>1 OR NEW.status<>'draft'
       OR NEW.created_by IS DISTINCT FROM hr.actor_id()
-      OR NEW.submitted_by IS DISTINCT FROM hr.actor_id()
+      OR NEW.submitted_by IS NOT NULL
       OR NEW.last_changed_by IS DISTINCT FROM hr.actor_id()
       OR NEW.created_operation IS DISTINCT FROM NULLIF(
         current_setting('hr.operation_id',true),'')::uuid THEN
@@ -358,12 +376,17 @@ BEGIN
         OR NEW.id IS DISTINCT FROM OLD.id
         OR NEW.employee_id IS DISTINCT FROM OLD.employee_id
         OR NEW.created_by IS DISTINCT FROM OLD.created_by
-        OR NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
         OR NEW.created_at IS DISTINCT FROM OLD.created_at
         OR NEW.version<>OLD.version+1
         OR NEW.current_revision NOT BETWEEN OLD.current_revision AND OLD.current_revision+1
         OR NEW.last_changed_by IS DISTINCT FROM hr.actor_id() THEN
       RAISE EXCEPTION 'travel request version/identity mismatch' USING ERRCODE='P0409';
+    END IF;
+    IF NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
+        AND (NEW.current_revision<>OLD.current_revision+1
+          OR NEW.current_revision_kind NOT IN ('submission','amendment','cancellation')
+          OR NEW.submitted_by IS DISTINCT FROM hr.actor_id()) THEN
+      RAISE EXCEPTION 'travel submitter must be the actor creating an approval revision' USING ERRCODE='P0409';
     END IF;
     IF NOT hr.travel_scope_access(NEW.company_id,NEW.branch_id,'travel.manage') THEN
       SELECT d.decision INTO current_decision FROM hr.travel_approval_decision d
@@ -432,6 +455,19 @@ BEGIN
       ) THEN
       RAISE EXCEPTION 'travel request status transition invalid' USING ERRCODE='P0409';
     END IF;
+    IF NEW.current_revision=OLD.current_revision
+        AND (NEW.branch_id IS DISTINCT FROM OLD.branch_id
+          OR NEW.destination IS DISTINCT FROM OLD.destination
+          OR NEW.business_purpose IS DISTINCT FROM OLD.business_purpose
+          OR NEW.departure_on IS DISTINCT FROM OLD.departure_on
+          OR NEW.return_on IS DISTINCT FROM OLD.return_on
+          OR NEW.project_id IS DISTINCT FROM OLD.project_id
+          OR NEW.cost_center_id IS DISTINCT FROM OLD.cost_center_id
+          OR NEW.estimated_amount IS DISTINCT FROM OLD.estimated_amount
+          OR NEW.estimated_currency IS DISTINCT FROM OLD.estimated_currency)
+        AND NOT amendment_restore_ok THEN
+      RAISE EXCEPTION 'travel details require a new revision' USING ERRCODE='P0409';
+    END IF;
     IF NEW.status='approved' AND OLD.status='pending_approval'
         AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
           WHERE d.company_id=OLD.company_id AND d.request_id=OLD.id
@@ -488,6 +524,7 @@ BEGIN
           AND r.employee_id=NEW.employee_id
           AND r.current_revision=NEW.revision
           AND r.current_revision_kind=NEW.revision_kind
+          AND r.submitted_by IS NOT DISTINCT FROM NEW.submitted_by
           AND r.current_policy_id IS NOT DISTINCT FROM NEW.approval_policy_id
           AND r.current_policy_version IS NOT DISTINCT FROM NEW.approval_policy_version
           AND r.destination=NEW.destination
@@ -506,6 +543,24 @@ $$;
 REVOKE ALL ON FUNCTION hr.guard_travel_revision() FROM PUBLIC;
 CREATE TRIGGER travel_revision_guard BEFORE INSERT OR UPDATE OR DELETE
   ON hr.travel_request_revision FOR EACH ROW EXECUTE FUNCTION hr.guard_travel_revision();
+
+CREATE FUNCTION hr.ensure_travel_current_revision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM hr.travel_request_revision r
+    WHERE r.company_id=NEW.company_id AND r.employee_id=NEW.employee_id
+      AND r.request_id=NEW.id AND r.revision=NEW.current_revision
+      AND r.revision_kind=NEW.current_revision_kind) THEN
+    RAISE EXCEPTION 'travel request revision snapshot missing' USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.ensure_travel_current_revision() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER travel_request_revision_presence
+  AFTER INSERT OR UPDATE ON hr.travel_request
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION hr.ensure_travel_current_revision();
 
 CREATE FUNCTION hr.guard_travel_step()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
@@ -526,7 +581,8 @@ BEGIN
       OR request_row.current_revision<>NEW.revision
       OR NEW.step_number>cardinality(policy_row.reviewer_user_ids)
       OR policy_row.reviewer_user_ids[NEW.step_number] IS DISTINCT FROM NEW.reviewer_user_id
-  OR NEW.reviewer_user_id= request_row.submitted_by
+      OR request_row.submitted_by IS NULL
+      OR NEW.reviewer_user_id=request_row.submitted_by
       OR NOT EXISTS (SELECT 1 FROM hr.app_user u JOIN hr.membership m
         ON m.user_id=u.id AND m.company_id=NEW.company_id
         WHERE u.id=NEW.reviewer_user_id AND u.disabled_at IS NULL)
@@ -564,7 +620,7 @@ BEGIN
       OR NEW.actor_id IS DISTINCT FROM hr.actor_id()
       OR NEW.operation_id IS DISTINCT FROM NULLIF(current_setting('hr.operation_id',true),'')::uuid
       OR request_status<>'pending_approval' OR request_revision<>NEW.revision
-      OR submitter=NEW.actor_id
+      OR submitter IS NULL OR submitter=NEW.actor_id
       OR EXISTS (SELECT 1 FROM hr.travel_approval_decision d
         WHERE d.company_id=NEW.company_id AND d.request_id=NEW.request_id
           AND d.revision=NEW.revision AND d.step_number<NEW.step_number
@@ -590,11 +646,19 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr 
 DECLARE
   request_version integer;
   request_status text;
+  request_revision integer;
+  revision_kind text;
+  submitter uuid;
+  creator uuid;
+  changed_by uuid;
 BEGIN
   IF TG_OP<>'INSERT' THEN
     RAISE EXCEPTION 'travel events are append only' USING ERRCODE='42501';
   END IF;
-  SELECT version,status INTO request_version,request_status
+  SELECT version,status,current_revision,current_revision_kind,submitted_by,
+      created_by,last_changed_by
+    INTO request_version,request_status,request_revision,revision_kind,submitter,
+      creator,changed_by
     FROM hr.travel_request r WHERE r.company_id=NEW.company_id
       AND r.id=NEW.request_id AND r.employee_id=NEW.employee_id;
   IF NOT FOUND OR NEW.actor_id IS DISTINCT FROM hr.actor_id()
@@ -602,17 +666,61 @@ BEGIN
       OR NEW.version<>request_version THEN
     RAISE EXCEPTION 'travel event actor/version mismatch' USING ERRCODE='P0409';
   END IF;
-  IF (NEW.event='request_created' AND (request_version<>1 OR request_status<>'draft'))
+  IF (NEW.event='request_created' AND (request_version<>1 OR request_status<>'draft'
+      OR creator<>NEW.actor_id))
     OR (NEW.event='request_updated' AND request_status<>'draft')
-    OR (NEW.event IN ('request_submitted','amendment_submitted')
-      AND request_status<>'pending_approval')
+    OR (NEW.event='request_submitted' AND (request_status<>'pending_approval'
+      OR revision_kind<>'submission' OR submitter<>NEW.actor_id OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
+          AND s.request_id=NEW.request_id AND s.revision=request_revision)))
+    OR (NEW.event='amendment_submitted' AND (request_status<>'pending_approval'
+      OR revision_kind NOT IN ('amendment','cancellation') OR submitter<>NEW.actor_id
+      OR NOT EXISTS (SELECT 1 FROM hr.travel_approval_step s
+        WHERE s.company_id=NEW.company_id AND s.request_id=NEW.request_id
+          AND s.revision=request_revision)))
     OR (NEW.event='approval_approved'
-      AND request_status NOT IN ('pending_approval','approved'))
-    OR (NEW.event IN ('request_approved','amendment_approved')
-      AND request_status<>'approved')
-    OR (NEW.event IN ('request_rejected','amendment_rejected')
-      AND request_status NOT IN ('rejected','approved'))
-    OR (NEW.event='request_cancelled' AND request_status<>'cancelled') THEN
+      AND (request_status NOT IN ('pending_approval','approved') OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_decision d WHERE d.company_id=NEW.company_id
+          AND d.request_id=NEW.request_id AND d.revision=request_revision
+          AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
+          AND d.decision='approved')))
+    OR (NEW.event='request_approved' AND (request_status<>'approved'
+      OR revision_kind<>'submission' OR EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
+          AND s.request_id=NEW.request_id AND s.revision=request_revision
+          AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+            WHERE d.company_id=s.company_id AND d.request_id=s.request_id
+              AND d.revision=s.revision AND d.step_number=s.step_number
+              AND d.decision='approved'))))
+    OR (NEW.event='amendment_approved' AND (request_status<>'approved'
+      OR revision_kind<>'amendment' OR EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
+          AND s.request_id=NEW.request_id AND s.revision=request_revision
+          AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+            WHERE d.company_id=s.company_id AND d.request_id=s.request_id
+              AND d.revision=s.revision AND d.step_number=s.step_number
+              AND d.decision='approved'))))
+    OR (NEW.event='request_rejected' AND (request_status<>'rejected'
+      OR revision_kind<>'submission' OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_decision d WHERE d.company_id=NEW.company_id
+          AND d.request_id=NEW.request_id AND d.revision=request_revision
+          AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
+          AND d.decision='rejected')))
+    OR (NEW.event='amendment_rejected' AND (request_status<>'approved'
+      OR revision_kind NOT IN ('amendment','cancellation') OR NOT EXISTS (
+        SELECT 1 FROM hr.travel_approval_decision d WHERE d.company_id=NEW.company_id
+          AND d.request_id=NEW.request_id AND d.revision=request_revision
+          AND d.actor_id=NEW.actor_id AND d.operation_id=NEW.operation_id
+          AND d.decision='rejected')))
+    OR (NEW.event='request_cancelled' AND (request_status<>'cancelled'
+      OR changed_by<>NEW.actor_id
+      OR (revision_kind='cancellation' AND EXISTS (
+        SELECT 1 FROM hr.travel_approval_step s WHERE s.company_id=NEW.company_id
+          AND s.request_id=NEW.request_id AND s.revision=request_revision
+          AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+            WHERE d.company_id=s.company_id AND d.request_id=s.request_id
+              AND d.revision=s.revision AND d.step_number=s.step_number
+              AND d.decision='approved'))))) THEN
     RAISE EXCEPTION 'travel event does not match request state' USING ERRCODE='P0409';
   END IF;
   NEW.occurred_at:=clock_timestamp();
@@ -622,6 +730,23 @@ $$;
 REVOKE ALL ON FUNCTION hr.guard_travel_event() FROM PUBLIC;
 CREATE TRIGGER travel_event_guard BEFORE INSERT OR UPDATE OR DELETE
   ON hr.travel_event FOR EACH ROW EXECUTE FUNCTION hr.guard_travel_event();
+
+CREATE FUNCTION hr.ensure_travel_request_event()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM hr.travel_event e
+    WHERE e.company_id=NEW.company_id AND e.request_id=NEW.id
+      AND e.version=NEW.version) THEN
+    RAISE EXCEPTION 'travel request change requires event' USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.ensure_travel_request_event() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER travel_request_event_presence
+  AFTER INSERT OR UPDATE ON hr.travel_request
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION hr.ensure_travel_request_event();
 
 ALTER TABLE hr.travel_approval_policy ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.travel_policy_event ENABLE ROW LEVEL SECURITY;
@@ -659,7 +784,7 @@ CREATE POLICY travel_request_read ON hr.travel_request FOR SELECT USING (
     OR hr.travel_scope_access(company_id,branch_id,'travel.review'))
 );
 CREATE POLICY travel_request_create ON hr.travel_request FOR INSERT WITH CHECK (
-  created_by=hr.actor_id() AND submitted_by=hr.actor_id()
+  created_by=hr.actor_id() AND submitted_by IS NULL
   AND hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
   AND hr.travel_scope_access(company_id,branch_id,'travel.manage')
 );

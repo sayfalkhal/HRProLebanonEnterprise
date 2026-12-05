@@ -15,7 +15,7 @@ final class TravelRequestsRequest {
   final TravelRequests travel;
   static final _route = RegExp(
     '/v1/companies/($directoryUuid)/travel/'
-    '(requests|approval-policies|reviewers|branches)'
+    '(requests|approval-policies|reviewers|branches|review-queue)'
     '(?:/($directoryUuid)(?:/(submit|cancel|decision|amendments))?)?',
     caseSensitive: false,
   );
@@ -54,6 +54,13 @@ final class TravelRequestsRequest {
       if (request.method == 'GET' && resource == 'reviewers' && id == null) {
         final branch = _queryBranch(request);
         jsonReply(request.response, 200, await travel.reviewers(
+          actor: actor, company: company, branch: branch,
+        ));
+        return true;
+      }
+      if (request.method == 'GET' && resource == 'review-queue' && id == null) {
+        final branch = _queryBranch(request);
+        jsonReply(request.response, 200, await travel.reviewQueue(
           actor: actor, company: company, branch: branch,
         ));
         return true;

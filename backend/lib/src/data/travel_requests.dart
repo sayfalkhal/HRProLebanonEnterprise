@@ -250,6 +250,53 @@ final class TravelRequests {
     };
   });
 
+  Future<Map<String, dynamic>> reviewQueue({
+    required String actor,
+    required String company,
+    String? branch,
+  }) => pool.runTx((tx) async {
+    await _requireScope(tx, actor, company, branch, 'travel.review');
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT r.id::text,r.employee_id::text,r.branch_id::text,r.destination,
+          r.business_purpose,r.departure_on::text,r.return_on::text,
+          r.estimated_amount::text,r.estimated_currency,r.version
+        FROM hr.travel_request r
+        JOIN hr.travel_approval_step s ON s.company_id=r.company_id
+          AND s.request_id=r.id AND s.employee_id=r.employee_id
+          AND s.revision=r.current_revision
+        WHERE r.company_id=CAST(@company AS uuid)
+          AND r.branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+          AND r.status='pending_approval'
+          AND s.reviewer_user_id=CAST(@actor AS uuid)
+          AND hr.employee_has_access(r.company_id,r.employee_id,'employee.read_sensitive')
+          AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+            WHERE d.company_id=s.company_id AND d.request_id=s.request_id
+              AND d.revision=s.revision AND d.step_number=s.step_number)
+          AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_step earlier
+            WHERE earlier.company_id=s.company_id AND earlier.request_id=s.request_id
+              AND earlier.revision=s.revision AND earlier.step_number<s.step_number
+              AND NOT EXISTS (SELECT 1 FROM hr.travel_approval_decision d
+                WHERE d.company_id=earlier.company_id AND d.request_id=earlier.request_id
+                  AND d.revision=earlier.revision AND d.step_number=earlier.step_number
+                  AND d.decision='approved'))
+        ORDER BY r.departure_on,r.id
+      '''),
+      parameters: {'company': company, 'branch': branch, 'actor': actor},
+    );
+    return {
+      'requests': [
+        for (final row in rows)
+          {'id': row[0], 'employee_id': row[1], 'branch_id': row[2],
+            'destination': row[3], 'business_purpose': row[4],
+            'departure_on': row[5], 'return_on': row[6],
+            'estimated_amount': row[7], 'estimated_currency': row[8],
+            'version': row[9]},
+      ],
+      'capabilities': {'can_review': true},
+    };
+  });
+
   Future<Map<String, dynamic>> getRequest({
     required String actor,
     required String company,
@@ -308,7 +355,7 @@ final class TravelRequests {
       'events': [
         for (final row in events)
           {'version': row[0], 'event': row[1], 'actor_id': row[2],
-            'details': row[3], 'occurred_at': row[4]},
+            'details': jsonDecode(row[3] as String), 'occurred_at': row[4]},
       ],
       'capabilities': await _capabilities(
         tx, actor, company, request['branch_id'] as String?,
@@ -350,7 +397,7 @@ final class TravelRequests {
             CAST(@branch AS uuid),@destination,@purpose,CAST(@departure AS date),
             CAST(@return AS date),CAST(@project AS uuid),CAST(@costCenter AS uuid),
             CAST(@amount AS numeric),@currency,'draft',1,1,'draft',
-            CAST(@actor AS uuid),CAST(@actor AS uuid),CAST(@actor AS uuid),
+            CAST(@actor AS uuid),NULL,CAST(@actor AS uuid),
             CAST(@operation AS uuid))
           RETURNING id::text,employee_id::text,branch_id::text,destination,
             business_purpose,departure_on::text,return_on::text,project_id::text,
@@ -584,7 +631,7 @@ final class TravelRequests {
       final updated = await _advanceRequest(tx, company, id, actor, version,
         fields: amendmentFields, status: 'pending_approval', revisionKind: kind,
         policyId: policy['id'] as String,
-        policyVersion: policy['version'] as int);
+        policyVersion: policy['version'] as int, recordSubmitter: true);
       await _revision(tx, company, updated, actor, operation, kind);
       final pending = await _insertSteps(
         tx, company, actor, updated, policy['reviewers'] as List<String>,
@@ -679,6 +726,7 @@ final class TravelRequests {
       fields: fields, status: 'pending_approval', revisionKind: 'submission',
       policyId: policy['id'] as String,
       policyVersion: policy['version'] as int,
+      recordSubmitter: true,
     );
     await _revision(tx, company, updated, actor, operation, 'submission');
     final result = await _insertSteps(
@@ -767,6 +815,7 @@ final class TravelRequests {
     required String revisionKind,
     String? policyId,
     int? policyVersion,
+    bool recordSubmitter = false,
   }) async {
     final rows = await tx.execute(
       Sql.named('''
@@ -777,6 +826,8 @@ final class TravelRequests {
           estimated_amount=CAST(@amount AS numeric),estimated_currency=@currency,
           status=@status,version=version+1,current_revision=current_revision+1,
           current_revision_kind=@kind,last_changed_by=CAST(@actor AS uuid),
+          submitted_by=CASE WHEN @recordSubmitter
+            THEN CAST(@actor AS uuid) ELSE submitted_by END,
           current_policy_id=CAST(@policy AS uuid),current_policy_version=@policyVersion,
           updated_at=now()
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
@@ -797,6 +848,7 @@ final class TravelRequests {
         'currency': fields['estimated_currency'], 'status': status,
         'kind': revisionKind, 'actor': actor,
         'policy': policyId, 'policyVersion': policyVersion,
+        'recordSubmitter': recordSubmitter,
       },
     );
     if (rows.isEmpty) throw const OperationConflict();
@@ -888,12 +940,13 @@ final class TravelRequests {
         INSERT INTO hr.travel_request_revision(company_id,employee_id,request_id,
           revision,revision_kind,destination,business_purpose,departure_on,return_on,
           branch_id,project_id,cost_center_id,estimated_amount,estimated_currency,
-          approval_policy_id,approval_policy_version,created_by,operation_id)
+          approval_policy_id,approval_policy_version,submitted_by,created_by,operation_id)
         VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@id AS uuid),
           @revision,@kind,@destination,@purpose,CAST(@departure AS date),
           CAST(@return AS date),CAST(@branch AS uuid),CAST(@project AS uuid),
           CAST(@costCenter AS uuid),CAST(@amount AS numeric),@currency,
-          CAST(@policy AS uuid),@policyVersion,CAST(@actor AS uuid),
+          CAST(@policy AS uuid),@policyVersion,CAST(@submittedBy AS uuid),
+          CAST(@actor AS uuid),
           CAST(@operation AS uuid))
       '''),
       parameters: {
@@ -906,6 +959,7 @@ final class TravelRequests {
         'currency': request['estimated_currency'], 'actor': actor,
         'policy': request['current_policy_id'],
         'policyVersion': request['current_policy_version'],
+        'submittedBy': request['submitted_by'],
         'operation': operation,
       },
     );
