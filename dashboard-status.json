@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:05:44Z",
+  "updatedAt": "2026-12-05T12:06:55Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@bcdf2b2 after #432 merge. W3 syncs #425 then #430, preserving source-only files and reviewing after each integration. W5 syncs #363/#415/#418/#421; W2 syncs #423; W6/W1/W4 review current heads. #363 exact capability route and fail-closed UI current head reviewed clean before sync; #434 waits on #383 conflict repair. No tests/checks.",
-  "currentBatch": "B010@bcdf2b2 (includes #432 F42 race matrix); open current stacks #425/#430/#363/#415/#418/#421/#423.",
-  "summary": "66/66 scope preserved; official progress 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@bcdf2b2 now includes #432 F42 category/policy/currency deactivation-race source regressions (NOT RUN). W5/W2 sync #363/#415/#418/#421/#423 with this latest base; W3 syncs #425 then #430 sequentially because source PRs share api_integration_test.dart. #363 capability UI passed W3/W4/W6 review pre-sync. #415/#423 are scoped and reviewed pre-sync. #434 retry fix is clean but parent #383 needs current-base conflict repair. Owner RLS and export questions remain open. No tests/checks/build/analyze/format/setup; main unchanged.",
+  "currentSubphase": "B010@bcdf2b2. #363@b24d8a6 capability UI is synced and W4 re-review clean; #415@63b08ce, #418@9cfc8ce, #421@16be037 synced, W4/W6 current review. #423@984c45b five-file history delta synced, W2/W6 review. W3 syncs #425 after #432 merge, then #430. #434 waits for #383. No tests/checks.",
+  "currentBatch": "B010@bcdf2b2 (includes #432); open F41 #425/#430 sources and #363/#415/#418/#421/#423 client stacks.",
+  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@bcdf2b2 includes #432. W5 synced #363@b24d8a6 (4 files), #415@63b08ce (2 files), #418@9cfc8ce (3 files), #421@16be037 (1 test file); W4 re-reviewed #363 clean, W4/W6 current reviews assigned for stack. W2 synced #423@984c45b (5 history files), W6 review assigned. W3 syncs #425 after #432 merge, then #430 because they share API integration tests. #434 retry fix clean but waits for #383 parent conflict sync. F47 export and direct RLS decisions remain open. No tests/checks/build/analyze/format/setup; main unchanged.",
   "next": "W4/W3 complete and review #419 employee lock/correction; W1 then sync #420 to latest #419 and W6 review. W5 sync #410 to #385@1b6f9a6; W6 review #385/#410; W1 #426; W2 #398/#424; W3 #407/#425/#427. Do not run any checks.",
   "testGate": "locked",
   "phases": [
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate source-reviewed batch slices; coordinate current-base sync and owner decision blockers.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
+      "task": "Integrate refreshed, independently reviewed stacks; continue F47 owner-blocked items separately.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
       "branch": "B010@bcdf2b2",
-      "lastDelivery": "Merged #432; current source PRs are being resynced by owners."
+      "lastDelivery": "W5 synced four UI heads; W2 synced #423; #432 merged."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review #415 after W5 current-base sync, monitor #224/#228/#360.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#415 current review; owner decision monitoring",
-      "lastDelivery": "Previous #415 head clean; new sync requested after #432."
+      "task": "Review current #415@63b08ce and monitor owner replies.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "#415 current review; #434/#383 follow-up",
+      "lastDelivery": "#433/#434 clean pre-sync; current #415 head awaited."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #423 with B010@bcdf2b2 and verify five history files; #434 waits for #383 sync.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#423 current sync; #434 parent",
-      "lastDelivery": "#423 previous head clean; latest sync requested."
+      "task": "Review #423@984c45b current head and coordinate #434 after #383 sync.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "#423 current review; #434 dependency",
+      "lastDelivery": "Synced #423 to latest B010; five history files."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Normal-sync #425 first, then #430 after #425 integration due shared source file.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#425 then #430 source sync",
-      "lastDelivery": "Merged #432; source PRs remain NOT RUN."
+      "task": "Normally sync #425 after #432 merge; sync #430 after #425 due shared source file.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "#425 sync then #430",
+      "lastDelivery": "#432 merged; source PR sequence is active."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #363 after sync, monitor owner decisions, search independent F47 slices.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#363 current review; export/RLS",
-      "lastDelivery": "#363 prior head clean; F47 export/RLS remain separate blockers."
+      "task": "Review current #418/#421 link-state and no-follow-on-call deltas.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "#418/#421 review; #363 clean",
+      "lastDelivery": "Re-reviewed #363@b24d8a6 clean; #360 RLS/export still open."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync B010@bcdf2b2 into UI stack branches in dependency order.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#363/#415/#418/#421 current sync",
-      "lastDelivery": "#363 current capability UI reviewed clean; #415 at two-file diff pre-sync."
+      "task": "Resolve #383 conflict after current F47 stack; keep all changes scoped.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "#363/#415/#418/#421 refreshed",
+      "lastDelivery": "Synced #363/#415/#418/#421 to B010@bcdf2b2."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review refreshed heads after W5/W2 syncs; no tests.",
-      "updatedAt": "2026-12-05T12:05:44Z",
-      "lastConfirmedAt": "2026-12-05T12:05:44Z",
-      "branch": "#415/#418/#421/#423 current review",
-      "lastDelivery": "Reviewed #363/#425/#432 current heads clean before latest batch advance."
+      "task": "Complete current-head reviews across UI stack; no tests.",
+      "updatedAt": "2026-12-05T12:06:55Z",
+      "lastConfirmedAt": "2026-12-05T12:06:55Z",
+      "branch": "current #363/#415/#418/#421/#423 review",
+      "lastDelivery": "Prior #363 clean; current W5/W2 sync review active."
     }
   ],
   "items": [
@@ -4061,11 +4061,11 @@
     {
       "id": "B010-F47-READ-ISOLATION-EXPANSION",
       "status": "in_progress",
-      "name": "#430@8573b3f needs normal sync after #425/#432 integration; preserve source-only capability/read matrix, then review. NOT RUN.",
+      "name": "#430@8573b3f waits for #425 source merge then current-base sync due shared API integration file; capability tests included. NOT RUN.",
       "worker": "W3/W1/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/430",
       "branch": "#430@8573b3f",
-      "updatedAt": "2026-12-05T12:05:44Z"
+      "updatedAt": "2026-12-05T12:06:55Z"
     },
     {
       "id": "B010-F42-SOURCE-MATRIX",
@@ -4124,11 +4124,11 @@
     {
       "id": "B010-F42-CLAIM-CURRENCY-PREFLIGHT",
       "status": "in_progress",
-      "name": "#415@70f8095 two intended F42 files, clean pre-sync; W5 syncs latest B010@bcdf2b2 before integration.",
+      "name": "#415@63b08ce synced to B010@bcdf2b2 with two intended F42 files; W1/W6 current-head review pending.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/415",
-      "branch": "#415@70f8095; batch/B010@42d9b6d",
-      "updatedAt": "2026-12-05T12:05:44Z"
+      "branch": "#415@63b08ce",
+      "updatedAt": "2026-12-05T12:06:55Z"
     },
     {
       "id": "B010-F43-STORED-SCOPE-SOURCE",
@@ -4142,20 +4142,20 @@
     {
       "id": "B010-F43-AMENDMENT-UI",
       "status": "code_ready",
-      "name": "#410 merged; #418/#421 require current-base sync/retarget after W5 refresh.",
+      "name": "#410 merged; #418@9cfc8ce and #421@16be037 synced to current batch in dependency order; W4/W6 current review pending.",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/410",
-      "branch": "batch/B010@03f3b61",
-      "updatedAt": "2026-12-05T12:03:44Z"
+      "branch": "#418@9cfc8ce → #421@16be037",
+      "updatedAt": "2026-12-05T12:06:55Z"
     },
     {
       "id": "B010-F43-ESTIMATE-READER",
       "status": "in_progress",
-      "name": "#423@841a7e8 five-file history delta reviewed clean; W2 syncs latest B010@bcdf2b2 before integration.",
+      "name": "#423@984c45b synced to current B010 with five history files; W2/W6 current review pending.",
       "worker": "W2/W4/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/405 → https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/423",
-      "branch": "#423@841a7e8",
-      "updatedAt": "2026-12-05T12:05:44Z"
+      "branch": "#423@984c45b",
+      "updatedAt": "2026-12-05T12:06:55Z"
     },
     {
       "id": "B010-F28-ADJUSTMENT-UI",
@@ -4178,11 +4178,11 @@
     {
       "id": "B010-F47-EXACT-CAPABILITY",
       "status": "code_ready",
-      "name": "#433 exact capability route merged; #363 uses it with company/branch exact scopes, explicit branch ID, fail-closed controls; UI current review clean. NOT RUN.",
+      "name": "#433 route merged; #363@b24d8a6 normal-synced and re-reviewed by W4 clean. W6 current review; exact scope, fail-closed UI, no RLS change. NOT RUN.",
       "worker": "W4/W5/W3/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/360#issuecomment-7433963952",
-      "branch": "#433 merged; #363@70869ca",
-      "updatedAt": "2026-12-05T12:05:44Z"
+      "branch": "#363@b24d8a6",
+      "updatedAt": "2026-12-05T12:06:55Z"
     },
     {
       "id": "B010-F43-POLICY-RETRY",
@@ -5942,6 +5942,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #432@f6ff01a into B010@bcdf2b2 after W4/W6 independent source review; tests NOT RUN. W5/W2 resync #363/#415/#418/#421/#423 to current base; W3 will sync #425 then #430 sequentially due shared API integration test file. #363 capability UI, #415/#423 and source PRs were clean on prior heads. #434 waits for #383 parent sync. Official progress unchanged; 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; test gate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T12:06:55Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #432 to B010@bcdf2b2. W5 synced #363@b24d8a6, #415@63b08ce, #418@9cfc8ce, #421@16be037; W4 re-reviewed #363 clean and W4/W6 reviews are active. W2 synced #423@984c45b with five history files; W2/W6 review assigned. W3 syncs #425 then #430 sequentially due shared integration source. #434 retry child waits on #383 conflict sync. Official progress unchanged; test gate locked; no tests/checks/build/analyze/format/setup; main unchanged."
     }
   ],
   "progressV2": {
