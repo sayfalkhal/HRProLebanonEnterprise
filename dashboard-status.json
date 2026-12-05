@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T16:45:36Z",
+  "updatedAt": "2026-12-05T16:51:40Z",
   "currentPhase": 4,
-  "currentSubphase": "W1 is coding F25 manager decision queue/branch-local stages and atomic apply; owner contract is clarified in #458 so separate branch reviewers do not need both scopes. W1 has reserved exact runtime grant files and is finishing route wiring locally; #474 checkpoint remains foundation only. W3 #478 has foundation source tests draft. W4 #477 updated to b3d8b46 with the missing-contract-key assertion and awaits W6 review. W2 F28 receipt #476 merged; W5 F25 version-pairs UI #480 draft; W6 reviews #477/#480 and W1 final head.",
-  "currentBatch": "B010@5f0f954 (#476 F28 receipt merged; #474 F25 backend foundation, #478 foundation source tests; #477 F28 contract-scope fix awaiting review; #480 F25 queue version details UI draft; #471 F25 base UI; #473/#475 F47 vehicle details)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@5f0f954 includes F28 explicit lot receipt #476, F25 base policy UI #471 and backend foundation #474 (reviewed but incomplete), F25 source tests #478 draft, F28 #345 exact-scope source fix #477 updated, F25 queue branch-policy version details #480 draft, F46 #466/#468/#469, F47 #461/#464/#473/#475, and T07 #463. All tests NOT RUN. W1 is coding manager decision routes/atomic apply, including a narrow authorization design for per-branch reviewers; W2 completed #476. #342 reset lot eligibility and #457 fractional/report scope remain fail-closed; T07 runtime NOT RUN; main@ec2c2dd unchanged. Three accidental git diff --check invocations (W3/W6 earlier, W6 on #475) returned no diagnostics; no tests/build/analyze.",
-  "next": "W1 checkpoint final branch-local approval decisions and one atomic apply path, W6 review. W3 source-PR #478 stays scoped to foundation and prepare later decision/apply tests. W4 #477 awaits W6 review. W5 #480 awaits W6 review, then support W1 UI. W6 review #477/#480/W1 final. Manager merge only after source coverage/review; update board. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "B010@817695 includes F25 request/policy CRUD foundation #474 and source coverage #478; W1 now adds manager queue, branch-local decisions and atomic apply on additive migration128. F25 cross-branch reviewers each act only in their branch; final transaction verifies all policies/approvals. W2 starts F49 UI; W5 owns its source client/widget cases; W4 audits the already merged F49 server contract; W3 prepares F25 final-flow coverage; W6 reviews W1. #342/#457 scoped rules remain fail-closed.",
+  "currentBatch": "B010@817695 (#474 F25 backend foundation + #478 source coverage merged; #477 F28 contract-scope fix; #480 F25 version pairs; #476 F28 receipt; #471 F25 UI; #475/#473 F47; #469/#468/#466 F46; #470 F28; #463 T07)",
+  "summary": "66/66 preserved; official lower bound 19.6%, 11/66 code-ready, 0 accepted. B010@817695 contains reviewed F25 foundation+source coverage (#474/#478), F25 UI (#471/#480), F28 source/UI (#470/#477/#476), F47 UI (#461/#464/#473/#475), F46 (#466/#468/#469) and T07 source/coverage (#463). Source tests NOT RUN. W1 is coding final F25 manager queue/branch-local decisions/atomic apply using additive migration128; no merge/full completion yet. W2 starts F49 UI; W5 owns its source tests; W4 audits F49 backend; W3 prepares F25 final-flow cases; W6 reviews W1. #342 positive opening/adjustment reset and #457 fractional-hour/report access remain fail-closed. T07 runtime NOT RUN, installer upgrades fail-closed. Main@ec2c2dd unchanged. Runtime model remains OWNER-CONFIRMED / RUNTIME UNVERIFIED per #121 (Luna 6 High / High). Three accidental `git diff --check` invocations documented, all no output; no tests/build/analyze.",
+  "next": "W1 finish F25 manager queue/branch-local decisions and atomic apply in migration128; W3 add source coverage; W6 review exact head. W2 implement F49 UI; W5 test files; W4 audit/implement approved F49 backend gaps. Continue #342/#457 fail-closed; no tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate B010; coordinate branch-local F25 approval/apply design; review W1/W4/W5 handoffs.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "B010@5f0f954 / #458",
-      "lastDelivery": "Documented cross-branch reviewer resolution in #458; W1 final routes active; dashboard current.",
+      "task": "Integrate B010; coordinate F25 branch-local atomic apply, active worker assignments, dashboard and owner updates.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "B010@817695 / #348 / #458",
+      "lastDelivery": "Merged #474/#478 foundation; remaining F25 final flows still in progress.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement branch-local queue/decisions and narrow atomic apply; reserve grants only for required runtime functions.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "PR #474@eed23b2; local continuation",
-      "lastDelivery": "Foundation W6-reviewed; final queue/decision/apply routes currently local and uncommitted; no checks.",
+      "task": "Implement F25 manager queue/branch-local decisions and atomic schedule apply using additive migration128.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "F25 continuation from B010@817695",
+      "lastDelivery": "Foundation #474/#478 merged; queue/apply work in progress locally; no tests.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F28 explicit adjustment lot receipt UI merged; available for next independent approved UI work.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "PR #476 merged @5f0f954",
-      "lastDelivery": "W6 source-reviewed; no reset policy changes; NOT RUN.",
+      "task": "Implement F49 employee identity-binding UI from frozen #451 routes; W5 owns client/widget source tests.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "task/B010-W2-F49-identity-binding-ui",
+      "lastDelivery": "Separate UI branch prepared from B010@5f0f954; implementation started; NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F25 source PR #478 covers foundation; prepare separate decision/apply coverage after W1 checkpoint.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "#478@9ef6626",
-      "lastDelivery": "Test-only draft PR; no tests run; final workflow source coverage pending.",
+      "task": "Prepare source coverage for F25 final approval/atomic-apply paths when W1 posts exact head.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "task/B010-W3-F25-approval-source@a72c8d7",
+      "lastDelivery": "Foundation coverage #478 merged; final-flow case plan separate and NOT RUN.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F28 #345 exact company+employee resolver; source assertion updated for missing-key nonmatch; awaiting W6.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "PR #477@b3d8b46",
-      "lastDelivery": "Three paths including source matrix; no migrations/permissions; NOT RUN.",
+      "task": "Audit F49 backend #454 against #246/#451; implement only a concrete approved backend gap.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "B010 F49 server audit",
+      "lastDelivery": "F28 #477 scope fix merged at 5172766; new F49 audit active.",
       "backupTask": "Backup: F46 link after #457 mapping."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F25 queue displays exact returned branch policy version pairs with explicit company scope.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "PR #480@5277f63 / #479",
-      "lastDelivery": "Draft two-file localized UI/source cases; W6 review pending; NOT RUN.",
+      "task": "Own F49 client/widget source tests for W2 UI; coordinate exact public UI surface.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "F49 tests branch pending W2 surface",
+      "lastDelivery": "F25 policy version display #480 merged; new test assignment active; NOT RUN.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review W4 #477, W5 #480, then W1 final decision/apply exact head.",
-      "updatedAt": "2026-12-05T16:45:36Z",
-      "lastConfirmedAt": "2026-12-05T16:45:36Z",
-      "branch": "Review #477 / #480 / #474",
-      "lastDelivery": "Cross-branch branch-local policy resolution documented; no test/check.",
+      "task": "Independent review W1 F25 migration128/decision/apply and F49 backend/UI when heads arrive.",
+      "updatedAt": "2026-12-05T16:51:40Z",
+      "lastConfirmedAt": "2026-12-05T16:51:40Z",
+      "branch": "Review #458 / #451",
+      "lastDelivery": "Reviewed #477/#480 and F25 foundation; final flow not yet delivered.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -6297,6 +6297,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 continues F25 branch-local decision + atomic-apply routes under clarified #458 contract; W3 #478 foundation coverage is draft; W4 updated #477 exact-scope assertion; W5 #480 version-pairs UI. W2 F28 #476 merged; W6 reviews #477/#480. Metrics unchanged; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-05T16:51:40Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged W1 #474 F25 backend foundation + W3 #478 source coverage; B010@817695. W1 continues final branch-local decision/atomic apply in additive migration128. W2 F49 UI + W5 tests, W4 server audit, W3 source tests, W6 security review active. TestGate locked. Model: owner-confirmed/runtime-unverified per #121."
     }
   ],
   "progressV2": {
@@ -6548,5 +6554,6 @@
       "status": "active",
       "message": "W1/W2 F25 code in parallel from frozen #458. W5 draft #461 adds safe F47 assignment facts. W4/W3 T07 backup/restore in progress with manager source review requests for attempt DB cleanup and global role state. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked."
     }
-  ]
+  ],
+  "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per resolved owner decision #121; no alternate model selected."
 }
