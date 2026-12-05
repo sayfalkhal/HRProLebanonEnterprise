@@ -29,6 +29,7 @@ CREATE UNIQUE INDEX employee_identity_binding_active_user
   ON hr.employee_identity_binding(company_id,user_id) WHERE status='active';
 CREATE INDEX employee_identity_binding_user_company
   ON hr.employee_identity_binding(user_id,company_id,status);
+REVOKE ALL ON hr.employee_identity_binding FROM PUBLIC;
 
 CREATE TABLE hr.employee_identity_binding_event (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -44,6 +45,7 @@ CREATE TABLE hr.employee_identity_binding_event (
 );
 CREATE INDEX employee_identity_binding_event_timeline
   ON hr.employee_identity_binding_event(company_id,binding_id,version);
+REVOKE ALL ON hr.employee_identity_binding_event FROM PUBLIC;
 
 ALTER TABLE hr.employee_identity_binding ENABLE ROW LEVEL SECURITY;
 CREATE POLICY employee_identity_binding_read ON hr.employee_identity_binding
@@ -95,9 +97,23 @@ BEGIN
       OR OLD.created_at IS DISTINCT FROM NEW.created_at
       OR OLD.status<>'active' OR NEW.status<>'revoked'
       OR NEW.version<>OLD.version+1
+      OR NEW.revoked_by IS DISTINCT FROM hr.actor_id()
       OR NOT (hr.can_access(OLD.company_id,'company.manage')
         OR hr.can_access(OLD.company_id,'employee.manage')) THEN
     RAISE EXCEPTION 'identity binding transition invalid' USING ERRCODE='P0409';
+  END IF;
+  SELECT e.status,e.archived_at,u.disabled_at
+    INTO employee_status,employee_archived,account_disabled
+    FROM hr.employee e JOIN hr.app_user u ON u.id=NEW.user_id
+    WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id;
+  IF NOT FOUND
+      OR (NEW.revocation_reason='employee_ended'
+        AND employee_status IS DISTINCT FROM 'terminated'
+        AND employee_archived IS NULL)
+      OR (NEW.revocation_reason='user_disabled' AND account_disabled IS NULL)
+      OR (NEW.revocation_reason='revoked'
+        AND NOT hr.can_access(NEW.company_id,'company.manage')) THEN
+    RAISE EXCEPTION 'identity binding revocation reason invalid' USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
 END
@@ -146,6 +162,32 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION hr.revoke_employee_identity_binding(uuid,uuid,text,uuid) FROM PUBLIC;
+
+CREATE FUNCTION hr.revoke_employee_identity_binding_admin(
+  p_company uuid,p_binding uuid,p_expected integer,p_actor uuid
+) RETURNS TABLE(id uuid,status text,version integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+DECLARE current_version integer; current_status text;
+BEGIN
+  IF p_actor IS DISTINCT FROM hr.actor_id()
+      OR NOT hr.can_access(p_company,'company.manage') THEN
+    RAISE EXCEPTION 'identity binding revoke denied' USING ERRCODE='42501';
+  END IF;
+  SELECT b.version,b.status INTO current_version,current_status
+    FROM hr.employee_identity_binding b
+    WHERE b.company_id=p_company AND b.id=p_binding FOR UPDATE;
+  IF NOT FOUND OR current_status<>'active' OR current_version<>p_expected THEN
+    RAISE EXCEPTION 'identity binding version conflict' USING ERRCODE='P0409';
+  END IF;
+  RETURN QUERY UPDATE hr.employee_identity_binding b
+    SET status='revoked',version=b.version+1,revoked_by=p_actor,
+      revoked_at=clock_timestamp(),revocation_reason='revoked'
+    WHERE b.company_id=p_company AND b.id=p_binding
+    RETURNING b.id,b.status,b.version;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid)
+  FROM PUBLIC;
 
 CREATE FUNCTION hr.employee_identity_binding_lifecycle()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -205,8 +247,19 @@ REVOKE ALL ON FUNCTION hr.employee_identity_subject(uuid) FROM PUBLIC;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
-    EXECUTE 'GRANT SELECT,INSERT,UPDATE ON hr.employee_identity_binding TO hrpro_api';
+    EXECUTE 'GRANT SELECT,INSERT ON hr.employee_identity_binding TO hrpro_api';
+    EXECUTE 'REVOKE UPDATE,DELETE ON hr.employee_identity_binding FROM hrpro_api';
+    EXECUTE 'REVOKE INSERT,UPDATE,DELETE ON hr.employee_identity_binding_event FROM hrpro_api';
     EXECUTE 'GRANT SELECT ON hr.employee_identity_binding_event TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_identity_subject(uuid) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid) TO hrpro_api';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
+    EXECUTE 'GRANT SELECT,INSERT ON hr.employee_identity_binding TO hr_dev_api';
+    EXECUTE 'REVOKE UPDATE,DELETE ON hr.employee_identity_binding FROM hr_dev_api';
+    EXECUTE 'REVOKE INSERT,UPDATE,DELETE ON hr.employee_identity_binding_event FROM hr_dev_api';
+    EXECUTE 'GRANT SELECT ON hr.employee_identity_binding_event TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_identity_subject(uuid) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid) TO hr_dev_api';
   END IF;
 END $$;

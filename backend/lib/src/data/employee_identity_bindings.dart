@@ -147,13 +147,15 @@ final class EmployeeIdentityBindings {
       }
       final changed = await tx.execute(
         Sql.named('''
-          UPDATE hr.employee_identity_binding SET status='revoked',
-            version=version+1,revoked_by=CAST(@actor AS uuid),revoked_at=now(),
-            revocation_reason='revoked'
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@binding AS uuid)
-          RETURNING id::text,status,version
+          SELECT id::text,status,version
+          FROM hr.revoke_employee_identity_binding_admin(
+            CAST(@company AS uuid),CAST(@binding AS uuid),@expected,
+            CAST(@actor AS uuid))
         '''),
-        parameters: {'company': company, 'binding': binding, 'actor': actor},
+        parameters: {
+          'company': company, 'binding': binding, 'expected': expected,
+          'actor': actor,
+        },
       );
       final row = changed.single;
       return {'id': row[0], 'status': row[1], 'version': row[2]};
