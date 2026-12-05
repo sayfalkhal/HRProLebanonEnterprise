@@ -1,7 +1,7 @@
 # T07 #290 credential prompt locale and local-domain source matrix
 
-**Source dependency:** PR #547 at `9a6f1d777669937c0a0ad9cfcba1d2bac79f5e78`.
-Base: `batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5`.
+**Source dependency:** PR #547 merged as `686cc2a76d43dcc360f1e9eafdff6c932fe0c39e`.
+Base: `batch/B010@77f690399cbdacdd1d7e6f068ce60c079a7fd89f`.
 All assertions are source-only and **NOT RUN**. Windows/CredUI behavior and
 local/domain authentication remain unverified.
 
