@@ -30,6 +30,10 @@ void main() {
       late String actorB;
       late String actorAName;
       late String actorBName;
+      late String branchManager;
+      late String branchManagerName;
+      late String companyManager;
+      late String companyManagerName;
       late String vehicleA;
       late String vehicleB;
       late String foreignVehicle;
@@ -42,6 +46,7 @@ void main() {
       late String expenseA;
       late String expenseB;
       late String role;
+      late String managerRole;
       late String suffix;
 
       const secret = 'synthetic F47 read-scope credential';
@@ -67,7 +72,10 @@ void main() {
             .join();
         actorAName = 'f47_reader_a_$suffix';
         actorBName = 'f47_reader_b_$suffix';
+        branchManagerName = 'f47_manage_branch_$suffix';
+        companyManagerName = 'f47_manage_company_$suffix';
         role = 'f47_reader_${suffix.substring(0, 10)}';
+        managerRole = 'f47_manager_${suffix.substring(0, 9)}';
         owner = open('hr_dev_owner', env['HRPRO_DB_OWNER_PASSWORD']!);
         runtime = open('hr_dev_api', env['HRPRO_DB_PASSWORD']!);
 
@@ -103,6 +111,8 @@ void main() {
           final hash = await passwords.hash(secret);
           final actorAId = await _insertActor(tx, actorAName, hash);
           final actorBId = await _insertActor(tx, actorBName, hash);
+          final branchManagerId = await _insertActor(tx, branchManagerName, hash);
+          final companyManagerId = await _insertActor(tx, companyManagerName, hash);
           await tx.execute(
             Sql.named('''
               INSERT INTO hr.company_role(company_id,role_code,title)
@@ -117,7 +127,21 @@ void main() {
             '''),
             parameters: {'company': companyAId, 'role': role},
           );
-          for (final actorId in [actorAId, actorBId]) {
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic F47 fleet manager')
+            '''),
+            parameters: {'company': companyAId, 'role': managerRole},
+          );
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,'fleet.manage')
+            '''),
+            parameters: {'company': companyAId, 'role': managerRole},
+          );
+          for (final actorId in [actorAId, actorBId, branchManagerId, companyManagerId]) {
             await tx.execute(
               Sql.named('''
                 INSERT INTO hr.membership(company_id,user_id)
@@ -126,6 +150,34 @@ void main() {
               parameters: {'company': companyAId, 'actor': actorId},
             );
           }
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.user_branch_role(
+                company_id,branch_id,user_id,role_code,created_by
+              ) VALUES(
+                CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@actor AS uuid),@role,CAST(@creator AS uuid)
+              )
+            '''),
+            parameters: {
+              'company': companyAId,
+              'branch': branchAId,
+              'actor': branchManagerId,
+              'role': managerRole,
+              'creator': actorAId,
+            },
+          );
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+            '''),
+            parameters: {
+              'company': companyAId,
+              'actor': companyManagerId,
+              'role': managerRole,
+            },
+          );
           for (final assignment in [
             (actorAId, branchAId),
             (actorBId, branchBId),
@@ -342,6 +394,8 @@ void main() {
             foreignBranchId,
             actorAId,
             actorBId,
+            branchManagerId,
+            companyManagerId,
             vehicleAId,
             vehicleBId,
             foreignVehicleId,
@@ -363,6 +417,8 @@ void main() {
           foreignBranch,
           actorA,
           actorB,
+          branchManager,
+          companyManager,
           vehicleA,
           vehicleB,
           foreignVehicle,
@@ -435,37 +491,60 @@ void main() {
                 AND company_id=CAST(@company AS uuid)
                 AND branch_id=ANY(CAST(@branches AS uuid[]))
             '''), parameters: {
-              'actors': [actorA, actorB],
+              'actors': [actorA, actorB, branchManager],
               'company': companyA,
               'branches': [branchA, branchB],
             });
             await tx.execute(Sql.named('''
+              DELETE FROM hr.user_company_role
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid) AND role_code=@role
+            '''), parameters: {
+              'company': companyA,
+              'actor': companyManager,
+              'role': managerRole,
+            });
+            await tx.execute(Sql.named('''
               DELETE FROM hr.session WHERE user_id=ANY(CAST(@actors AS uuid[]))
-            '''), parameters: {'actors': [actorA, actorB]});
+            '''), parameters: {
+              'actors': [actorA, actorB, branchManager, companyManager],
+            });
             await tx.execute(Sql.named('''
               DELETE FROM hr.membership
               WHERE company_id=CAST(@company AS uuid)
                 AND user_id=ANY(CAST(@actors AS uuid[]))
             '''), parameters: {
               'company': companyA,
-              'actors': [actorA, actorB],
+              'actors': [actorA, actorB, branchManager, companyManager],
             });
             await tx.execute(Sql.named('''
               DELETE FROM hr.role_permission
               WHERE company_id=CAST(@company AS uuid) AND role_code=@role
             '''), parameters: {'company': companyA, 'role': role});
             await tx.execute(Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''), parameters: {'company': companyA, 'role': managerRole});
+            await tx.execute(Sql.named('''
               DELETE FROM hr.company_role
               WHERE company_id=CAST(@company AS uuid) AND role_code=@role
             '''), parameters: {'company': companyA, 'role': role});
             await tx.execute(Sql.named('''
+              DELETE FROM hr.company_role
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+            '''), parameters: {'company': companyA, 'role': managerRole});
+            await tx.execute(Sql.named('''
               DELETE FROM hr.audit_event
               WHERE user_id=ANY(CAST(@actors AS uuid[]))
                 AND action='auth.login'
-            '''), parameters: {'actors': [actorA, actorB]});
+            '''), parameters: {
+              'actors': [actorA, actorB, branchManager, companyManager],
+            });
             await tx.execute(Sql.named('''
               DELETE FROM hr.app_user WHERE id=ANY(CAST(@actors AS uuid[]))
-            '''), parameters: {'actors': [actorA, actorB]});
+            '''), parameters: {
+              'actors': [actorA, actorB, branchManager, companyManager],
+            });
             await tx.execute(Sql.named('''
               DELETE FROM hr.branch
               WHERE (company_id=CAST(@company_a AS uuid)
@@ -526,6 +605,63 @@ void main() {
         expect(response.status, 201, reason: '${response.body}');
         return response.body['token'] as String;
       }
+
+      test(
+        'fleet capability is company or exact-branch scoped without resource disclosure',
+        () async {
+          final branchToken = await login(branchManagerName);
+          final companyToken = await login(companyManagerName);
+          final companyPath = '/v1/companies/$companyA/fleet/capabilities';
+
+          Future<void> expectCapability(
+            String path,
+            String token,
+            bool expected,
+          ) async {
+            final result = await call('GET', path, token: token);
+            expect(result.status, 200, reason: '$path ${result.body}');
+            expect(result.body, {
+              'capabilities': {'can_manage': expected},
+            });
+            expect(result.body.toString(), isNot(contains(vehicleA)));
+            expect(result.body.toString(), isNot(contains(vehicleB)));
+            expect(result.body.toString(), isNot(contains(foreignVehicle)));
+            expect(result.body.toString(), isNot(contains('private-')));
+          }
+
+          // No branch query means company scope, so a branch-only manager is
+          // not promoted to a company capability.
+          await expectCapability(companyPath, branchToken, false);
+          await expectCapability(companyPath, companyToken, true);
+
+          // A company manager can address an owned branch; the branch actor
+          // remains limited to the exact branch assigned to that actor.
+          await expectCapability('$companyPath?branch_id=$branchA', branchToken, true);
+          await expectCapability('$companyPath?branch_id=$branchA', companyToken, true);
+          await expectCapability('$companyPath?branch_id=$branchB', branchToken, false);
+          await expectCapability('$companyPath?branch_id=$foreignBranch', companyToken, false);
+          await expectCapability(
+            '/v1/companies/$companyB/fleet/capabilities',
+            companyToken,
+            false,
+          );
+          await expectCapability(
+            '/v1/companies/$companyB/fleet/capabilities?branch_id=$foreignBranch',
+            companyToken,
+            false,
+          );
+
+          final repeatedBranch = await call(
+            'GET',
+            '$companyPath?branch_id=$branchA&branch_id=$branchB',
+            token: companyToken,
+          );
+          expect(repeatedBranch.status, 400);
+          expect(repeatedBranch.body, {'error': 'invalid_fleet_request'});
+          expect(repeatedBranch.body.toString(), isNot(contains(branchA)));
+          expect(repeatedBranch.body.toString(), isNot(contains(branchB)));
+        },
+      );
 
       test(
         'branch and company reads do not expose other-scope fleet rows',
