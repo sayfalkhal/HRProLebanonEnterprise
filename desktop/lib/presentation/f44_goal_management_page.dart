@@ -63,6 +63,7 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   bool _loading = true;
   String? _error;
   bool _creating = false;
+  int _loadGeneration = 0;
   final Map<String, String> _operations = {};
 
   @override
@@ -72,20 +73,22 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final result = await widget.client.list(F44GoalListFilter(scope: _scope));
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _result = result;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _result = null;
         _error = _goalText(
           context,
           'تعذر تحميل الأهداف. تحقق من نطاق الوصول وحاول مجدداً.',
@@ -766,6 +769,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  int _loadGeneration = 0;
   final Map<String, String> _operations = {};
 
   String _operation(String key) => _operations.putIfAbsent(key, newOperationId);
@@ -777,9 +781,12 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
+      _goal = null;
+      _history = null;
     });
     try {
       final values = await Future.wait([
@@ -788,7 +795,7 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
       ]);
       final goal = values[0] as F44GoalRecord;
       final history = values[1] as F44GoalHistory;
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _goal = goal;
         _history = history;
@@ -796,8 +803,10 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
         _saving = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _goal = null;
+        _history = null;
         _error = _goalText(context, 'تعذر تحميل تفاصيل الهدف.', 'Goal details could not be loaded.', 'Impossible de charger les détails de l’objectif.');
         _loading = false;
       });

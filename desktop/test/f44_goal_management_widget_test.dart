@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/data/f44_goal_client.dart';
@@ -8,6 +10,7 @@ F44GoalRecord _goal({
   F44GoalCapabilities capabilities = const F44GoalCapabilities(),
   String status = 'assigned',
   List<F44GoalResultEntry> actuals = const [],
+  String? weightPercent,
   int version = 3,
 }) => F44GoalRecord(
   id: 'goal-a',
@@ -30,7 +33,7 @@ F44GoalRecord _goal({
   unit: 'minutes',
   direction: 'lower_is_better',
   sourceKind: 'manual',
-  weightPercent: null,
+  weightPercent: weightPercent,
   status: status,
   version: version,
   currentRevisionVersion: 2,
@@ -54,6 +57,10 @@ class _FakeF44GoalClient implements F44GoalClient {
   F44GoalScopeType? choicesScope;
   String? choicesTargetId;
   F44GoalScope? lastFilterScope;
+  final List<Future<F44GoalListResult> Function(F44GoalListFilter)>
+      listOverrides = [];
+  final List<Future<F44GoalRecord> Function()> detailOverrides = [];
+  final List<Future<F44GoalHistory> Function()> historyOverrides = [];
 
   static const _scope = F44GoalScope(
     type: F44GoalScopeType.employee,
@@ -67,6 +74,7 @@ class _FakeF44GoalClient implements F44GoalClient {
   @override
   Future<F44GoalListResult> list(F44GoalListFilter filter) async {
     lastFilterScope = filter.scope;
+    if (listOverrides.isNotEmpty) return listOverrides.removeAt(0)(filter);
     return F44GoalListResult(
       goals: [record],
       canRead: true,
@@ -103,10 +111,15 @@ class _FakeF44GoalClient implements F44GoalClient {
   }
 
   @override
-  Future<F44GoalRecord> detail(String goalId) async => record;
+  Future<F44GoalRecord> detail(String goalId) async {
+    if (detailOverrides.isNotEmpty) return detailOverrides.removeAt(0)();
+    return record;
+  }
 
   @override
-  Future<F44GoalHistory> history(String goalId) async => const F44GoalHistory(
+  Future<F44GoalHistory> history(String goalId) async {
+    if (historyOverrides.isNotEmpty) return historyOverrides.removeAt(0)();
+    return const F44GoalHistory(
     entries: [
       F44GoalAuditEntry(
         kind: 'event',
@@ -115,7 +128,8 @@ class _FakeF44GoalClient implements F44GoalClient {
         occurredAt: '2026-01-01T00:00:00Z',
       ),
     ],
-  );
+    );
+  }
 
   @override
   Future<F44GoalMutationResult> revise(
@@ -217,6 +231,160 @@ Widget _app(Widget home, {String locale = 'en'}) => MaterialApp(
 );
 
 void main() {
+  testWidgets('latest exact-scope capability result wins overlapping refreshes', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient();
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f44-goal-scope-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employee A').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsOneWidget);
+
+    final stale = Completer<F44GoalListResult>();
+    client.listOverrides
+      ..add((_) => stale.future)
+      ..add((_) async => F44GoalListResult(
+        goals: [client.record],
+        canRead: true,
+        canManage: false,
+        scopes: const [_FakeF44GoalClient._scope],
+      ));
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+
+    stale.complete(F44GoalListResult(
+      goals: [client.record],
+      canRead: true,
+      canManage: true,
+      scopes: const [_FakeF44GoalClient._scope],
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sensitive-read access does not imply exact-scope management', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..listOverrides.add((_) async => F44GoalListResult(
+            goals: [_goal()],
+            canRead: true,
+            canManage: false,
+            scopes: const [_FakeF44GoalClient._scope],
+          ))
+      ..listOverrides.add((_) async => F44GoalListResult(
+            goals: [_goal()],
+            canRead: true,
+            canManage: false,
+            scopes: const [_FakeF44GoalClient._scope],
+          ));
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('f44-goal-scope-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employee A').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reduce response time'), findsOneWidget);
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+    expect(client.lastFilterScope?.id, 'employee-a');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a stale authorized detail cannot replace a newer scope denial', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient();
+    await tester.pumpWidget(
+      _app(F44GoalDetailPage(goalId: 'goal-a', client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reduce response time'), findsOneWidget);
+
+    final oldDetail = Completer<F44GoalRecord>();
+    final oldHistory = Completer<F44GoalHistory>();
+    client.detailOverrides
+      ..add(() => oldDetail.future)
+      ..add(() async => throw const HostError(ApiFailure.forbidden));
+    client.historyOverrides
+      ..add(() => oldHistory.future)
+      ..add(() async => throw const HostError(ApiFailure.forbidden));
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goal details could not be loaded.'), findsOneWidget);
+    expect(find.text('Reduce response time'), findsNothing);
+
+    oldDetail.complete(client.record);
+    oldHistory.complete(const F44GoalHistory(entries: []));
+    await tester.pumpAndSettle();
+    expect(find.text('Goal details could not be loaded.'), findsOneWidget);
+    expect(find.text('Reduce response time'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty goal scope and localized list error are explicit', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..listOverrides.add((_) async => const F44GoalListResult(
+        goals: [],
+        canRead: true,
+        canManage: false,
+        scopes: [_FakeF44GoalClient._scope],
+      ));
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client), locale: 'fr'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aucun objectif dans ce périmètre.'), findsOneWidget);
+
+    client.listOverrides.add((_) async => throw const HostError(ApiFailure.forbidden));
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client), locale: 'ar'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('تعذر تحميل الأهداف. تحقق من نطاق الوصول وحاول مجدداً.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('f44-goal-retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('weight stays labeled as metadata without a score or pay effect', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..record = _goal(weightPercent: '25.50');
+    await tester.pumpWidget(
+      _app(F44GoalDetailPage(goalId: 'goal-a', client: client)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Weight (metadata only)'), findsOneWidget);
+    expect(find.text('25.50%'), findsOneWidget);
+    expect(find.textContaining('score'), findsNothing);
+    expect(find.textContaining('salary'), findsNothing);
+    expect(find.textContaining('payroll'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('goal list localizes and shows authorized scope/state/version', (
     tester,
   ) async {
