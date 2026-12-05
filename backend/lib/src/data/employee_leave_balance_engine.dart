@@ -1811,7 +1811,8 @@ final class EmployeeLeaveBalanceEngine {
             sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0
           )::numeric::text,
           s.policy_id::text,s.policy_version,s.rule_id::text,
-          s.period_start::text,s.period_end::text,s.unit
+          s.period_start::text,s.period_end::text,s.unit,
+          l.effective_on::text,l.expires_on::text
         FROM hr.employee_leave_balance_lot l
         JOIN hr.employee_leave_balance_ledger s
           ON s.company_id=l.company_id AND s.id=l.source_ledger_id
@@ -1823,7 +1824,7 @@ final class EmployeeLeaveBalanceEngine {
           AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
           AND s.event_type='accrual' AND l.expires_on=CAST(@date AS date)
         GROUP BY l.id,s.policy_id,s.policy_version,s.rule_id,
-          s.period_start,s.period_end,l.original_amount
+          s.period_start,s.period_end,l.original_amount,l.effective_on,l.expires_on
         HAVING l.original_amount>COALESCE(
           sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0)
         ORDER BY l.effective_on,l.id
@@ -1879,7 +1880,12 @@ final class EmployeeLeaveBalanceEngine {
         'period_end': lot[7],
         'policy_id': lot[3],
         'policy_version': lot[4],
-        'allocations': [{'lot_id': lot[0], 'amount': remaining}],
+        'allocations': [{
+          'lot_id': lot[0],
+          'amount': remaining,
+          'effective_on': lot[9],
+          'expires_on': lot[10],
+        }],
         'balance': await _balanceAt(
           tx,
           company: company,
@@ -2011,6 +2017,13 @@ final class EmployeeLeaveBalanceEngine {
     required List<Map<String, String>> lots,
   }) async {
     final allocations = await _oldestAllocations(tx, lots, reduction);
+    final allocationDetails = await _allocationDetails(
+      tx,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      allocations: allocations,
+    );
     final id = await _insertLedger(
       tx,
       actor: actor,
@@ -2053,7 +2066,7 @@ final class EmployeeLeaveBalanceEngine {
       'period_end': _dateKey(period.end),
       'policy_id': policy.id,
       'policy_version': policy.version,
-      'allocations': allocations,
+      'allocations': allocationDetails,
       'balance': await _balanceAt(
         tx,
         company: company,
@@ -2107,6 +2120,41 @@ final class EmployeeLeaveBalanceEngine {
       for (final row in rows)
         {'lot_id': row[0] as String, 'amount': row[1] as String},
     ];
+  }
+
+  Future<List<Map<String, Object?>>> _allocationDetails(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required List<Map<String, String>> allocations,
+  }) async {
+    final details = <Map<String, Object?>>[];
+    for (final allocation in allocations) {
+      final rows = await tx.execute(
+        Sql.named('''
+          SELECT effective_on::text,expires_on::text
+          FROM hr.employee_leave_balance_lot
+          WHERE company_id=CAST(@company AS uuid)
+            AND employee_id=CAST(@employee AS uuid)
+            AND leave_type=@leave_type AND id=CAST(@lot AS uuid)
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'leave_type': leaveType,
+          'lot': allocation['lot_id'],
+        },
+      );
+      if (rows.length != 1) throw const LeaveBalanceUnresolved();
+      details.add({
+        'lot_id': allocation['lot_id'],
+        'amount': allocation['amount'],
+        'effective_on': rows.single[0],
+        'expires_on': rows.single[1],
+      });
+    }
+    return details;
   }
 
   Future<bool> _hasNonAccrualCarryoverSource(
