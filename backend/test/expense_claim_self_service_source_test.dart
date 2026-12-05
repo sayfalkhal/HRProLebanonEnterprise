@@ -17,6 +17,12 @@ void main() {
   final handlerStart = request.indexOf('Future<bool> _handleMine(');
   final handlerEnd = request.indexOf('Future<bool> _handleConfiguration(', handlerStart);
   final mineHandler = request.substring(handlerStart, handlerEnd);
+  final historyStart = workflow.indexOf('Future<Map<String,dynamic>> reviewHistory(');
+  final historyEnd = workflow.indexOf('Future<Map<String,bool>> capabilities(', historyStart);
+  final reviewHistory = workflow.substring(historyStart, historyEnd);
+  final detailAccessStart = workflow.indexOf('Future<void> _requireDetailEmployeeAccess(');
+  final detailAccessEnd = workflow.indexOf('Future<Map<String,dynamic>> _lockIdentityScope(', detailAccessStart);
+  final detailAccess = workflow.substring(detailAccessStart, detailAccessEnd);
 
   group('F42 identity-bound self-service source invariants (NOT RUN)', () {
     test('mine route contains no employee or branch selector', () {
@@ -58,6 +64,15 @@ void main() {
       expect(workflow, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
       expect(claims, contains('final scope = await _lockIdentityScope(tx, company, employee)'));
       expect(workflow, contains('final scope=await _lockIdentityScope(tx,company,employee)'));
+    });
+
+    test('review history rechecks current scoped access in its locked transaction', () {
+      expect(reviewHistory, contains('if(selfService) await _lockIdentityScope(tx,company,employee)'));
+      expect(reviewHistory, contains('if(selfService) await _requireDetailEmployeeAccess(tx,company,employee)'));
+      expect(detailAccess, contains("'expense.claim.read'"));
+      expect(detailAccess, contains("'expense.claim.submit'"));
+      expect(detailAccess, contains("'expense.claim.review'"));
+      expect(detailAccess, contains('hr.expense_claim_employee_access'));
     });
 
     test('self list returns the locked employee version without identity selectors', () {

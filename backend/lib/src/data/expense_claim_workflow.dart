@@ -469,6 +469,7 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     if(selfService) await _lockIdentityScope(tx,company,employee);
+    if(selfService) await _requireDetailEmployeeAccess(tx,company,employee);
     final cycles=await tx.execute(Sql.named('''
       SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
         limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
@@ -615,6 +616,20 @@ final class ExpenseClaimWorkflow {
 
   Future<void> _actor(Session tx,String actor) async {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
+  }
+
+  Future<void> _requireDetailEmployeeAccess(
+    Session tx,String company,String employee,
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.read')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.submit')
+        OR hr.expense_claim_employee_access(CAST(@company AS uuid),
+          CAST(@employee AS uuid),'expense.claim.review')
+    '''),parameters:{'company':company,'employee':employee});
+    if(rows.single[0]!=true) throw const OperationDenied();
   }
 
   Future<Map<String,dynamic>> _lockIdentityScope(
