@@ -20,7 +20,7 @@ String _sessionModeLabel(BuildContext context, String mode) => switch (mode) {
   'in_person' => _sessionText(context, 'حضوري', 'In person', 'En présentiel'),
   'remote' => _sessionText(context, 'عن بُعد', 'Remote', 'À distance'),
   'hybrid' => _sessionText(context, 'مختلط', 'Hybrid', 'Hybride'),
-  _ => mode,
+  _ => _sessionText(context, 'نمط غير متاح', 'Mode unavailable', 'Mode indisponible'),
 };
 
 String _sessionStatusLabel(BuildContext context, String status) => switch (status) {
