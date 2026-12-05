@@ -260,7 +260,7 @@ final class TravelRequests {
       Sql.named('''
         SELECT r.id::text,r.employee_id::text,r.branch_id::text,r.destination,
           r.business_purpose,r.departure_on::text,r.return_on::text,
-          r.estimated_amount::text,r.estimated_currency,r.version
+          r.estimated_amount::text,r.estimated_currency,r.version,s.step_number
         FROM hr.travel_request r
         JOIN hr.travel_approval_step s ON s.company_id=r.company_id
           AND s.request_id=r.id AND s.employee_id=r.employee_id
@@ -291,7 +291,7 @@ final class TravelRequests {
             'destination': row[3], 'business_purpose': row[4],
             'departure_on': row[5], 'return_on': row[6],
             'estimated_amount': row[7], 'estimated_currency': row[8],
-            'version': row[9]},
+            'version': row[9], 'current_step': row[10]},
       ],
       'capabilities': {'can_review': true},
     };
