@@ -162,7 +162,28 @@ function Assert-HostGlobalRoleStateMatches {
   $currentGlobals = Join-Path $WorkDirectory ('current-globals-' + [Guid]::NewGuid().ToString('N') + '.sql')
   Invoke-HostChecked $Context.PgDumpAll @('-w','-h','127.0.0.1','-p',[string]$Context.Settings.DatabasePort,
     '-U','hrpro_owner','--globals-only','--no-password','--file',$currentGlobals)
-  if ((Get-FileSha256 $currentGlobals) -cne (Get-FileSha256 $ArchivedGlobals)) {
+  $currentText = [IO.File]::ReadAllText($currentGlobals)
+  $archivedText = [IO.File]::ReadAllText($ArchivedGlobals)
+  $restrictPattern = '(?m)^\\restrict[ \t]+([A-Za-z0-9_+/-]+={0,2})\r?$'
+  $unrestrictPattern = '(?m)^\\unrestrict[ \t]+([A-Za-z0-9_+/-]+={0,2})\r?$'
+  foreach ($dump in @($currentText,$archivedText)) {
+    $restrict = [Regex]::Matches($dump,$restrictPattern)
+    $unrestrict = [Regex]::Matches($dump,$unrestrictPattern)
+    if (($restrict.Count -eq 0) -xor ($unrestrict.Count -eq 0) -or
+        ($restrict.Count -gt 0 -and ($restrict.Count -ne 1 -or $unrestrict.Count -ne 1 -or $restrict[0].Groups[1].Value -cne $unrestrict[0].Groups[1].Value))) {
+      throw 'The PostgreSQL globals dump has an invalid restrict-token pair.'
+    }
+  }
+  $currentText = [Regex]::Replace($currentText,$restrictPattern,'')
+  $currentText = [Regex]::Replace($currentText,$unrestrictPattern,'')
+  $archivedText = [Regex]::Replace($archivedText,$restrictPattern,'')
+  $archivedText = [Regex]::Replace($archivedText,$unrestrictPattern,'')
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try {
+    $currentHash = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($currentText)))
+    $archivedHash = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($archivedText)))
+  } finally { $sha.Dispose() }
+  if ($currentHash -cne $archivedHash) {
     throw 'Cluster-global PostgreSQL role/password state differs from the backup; host restore is blocked to prevent credential mismatch.'
   }
 }
