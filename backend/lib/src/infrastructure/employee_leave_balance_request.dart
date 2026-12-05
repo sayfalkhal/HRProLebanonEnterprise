@@ -15,15 +15,15 @@ final class EmployeeLeaveBalanceRequest {
   final EmployeeLeaveBalanceEngine engine;
 
   static final _base = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances$',
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances$',
     caseSensitive: false,
   );
   static final _child = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/(accruals|adjustments|opening-imports|allocation-candidates)$',
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/(accruals|adjustments|opening-imports|allocation-candidates)$',
     caseSensitive: false,
   );
   static final _review = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/opening-imports/($directoryUuid)/review$',
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/leave-balances/opening-imports/($directoryUuid)/review$',
     caseSensitive: false,
   );
   static const _leaveTypes = EmployeeLeaveBalanceEngine.leaveTypes;

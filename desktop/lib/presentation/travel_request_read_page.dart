@@ -16,7 +16,7 @@ String _travelStatusLabel(BuildContext context, String status) => switch (status
   'approved' => _travelText(context, 'معتمد', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelText(context, 'ملغى', 'Cancelled', 'Annulé'),
-  _ => status,
+  _ => _travelText(context, 'حالة أخرى', 'Other status', 'Autre état'),
 };
 
 class TravelRequestReadPage extends StatefulWidget {
