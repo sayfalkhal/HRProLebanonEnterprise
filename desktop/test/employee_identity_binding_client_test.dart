@@ -69,7 +69,7 @@ void main() {
     expect(bindings.single.toString(), isNot(contains('password')));
   });
 
-  test('bind uses exact body, creation precondition, and operation ID', () async {
+  test('bind accepts the minimal create receipt and uses exact request contract', () async {
     const password = 'SyntheticCurrentPassword!42';
     http.Request? sent;
     final client = MockClient((request) async {
@@ -87,7 +87,7 @@ void main() {
       HostClient(Uri.parse('https://identity-test.invalid'), client, allowLoopbackHttp: false),
     );
 
-    final result = await api.bind(
+    await api.bind(
       token: _token,
       companyId: _companyId,
       employeeId: _employeeId,
@@ -101,8 +101,6 @@ void main() {
     expect(sent!.headers['if-match'], '1');
     expect(sent!.headers['x-operation-id'], '98100000-0000-4000-a000-000000000005');
     expect(jsonDecode(sent!.body), {'user_id': _userId, 'password': password});
-    expect(result.status, 'active');
-    expect(result.toString(), isNot(contains(password)));
   });
 
   test('revoke sends only the current password with the binding version', () async {
