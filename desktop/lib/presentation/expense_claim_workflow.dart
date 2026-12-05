@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
+import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'expense_claim_limits_page.dart';
 
 String _expenseWorkflowText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -349,6 +351,23 @@ class _ExpenseClaimConfigurationPageState
           FilledButton.icon(key: const ValueKey('expense-review-policy-edit'), onPressed: _busy ? null : _reviewPolicy, icon: const Icon(Icons.people_alt_outlined), label: Text(_expenseWorkflowText(context, _policy == null ? 'إعداد مراجعين صراحةً' : 'تعديل ترتيب المراجعين', _policy == null ? 'Set reviewers explicitly' : 'Edit reviewer order', _policy == null ? 'Définir explicitement les réviseurs' : 'Modifier l’ordre des réviseurs'))),
           if (_policy != null) ListTile(title: Text(_expenseWorkflowText(context, 'ترتيب المراجعين', 'Reviewer order', 'Ordre des réviseurs')), subtitle: Text((( _policy!['reviewer_user_ids'] as List?) ?? const []).join(' → ')), trailing: IconButton(key: const ValueKey('expense-review-policy-toggle'), onPressed: _busy ? null : () => _save(action: 'policy', id: _policy!['id'] as String?, version: _policy!['version'] as int?, fields: {'branch_id': _branchId, 'reviewer_user_ids': _policy!['reviewer_user_ids'], 'active': _policy!['active'] != true}), icon: Icon(_policy!['active'] == true ? Icons.archive_outlined : Icons.restore))),
           Text(_expenseWorkflowText(context, 'لا تُنشأ فئة أو عملة أو سلسلة مراجعين تلقائياً. يجب أن يطابق النطاق المحدد الموظف، ولا يجوز لمقدم المطالبة مراجعتها.', 'No category, currency, or reviewer chain is seeded. Scope must exactly match the employee, and submitters cannot review their own claim.', 'Aucune catégorie, devise ou chaîne de révision n’est prédéfinie. La portée doit correspondre à l’employé et le demandeur ne peut pas examiner sa propre demande.')),
+        ]),
+        _section(context, 'expense-claim-limits-section', _expenseWorkflowText(context, 'حدود كل مطالبة', 'Per-claim limits', 'Plafonds par demande'), [
+          Text(_expenseWorkflowText(context, 'تُهيّأ الحدود للفئة والعملة والنطاق المحدد؛ يمكن اختيار دور وظيفي أو قاعدة عامة صراحةً.', 'Configure limits for this exact scope, category, and currency; choose a job title or general rule explicitly.', 'Configurez les plafonds pour cette portée, catégorie et devise exactes ; choisissez explicitement un poste ou une règle générale.'),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const ValueKey('expense-claim-limits-open'),
+            onPressed: _busy ? null : () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => ExpenseClaimLimitsPage(
+                  company: widget.company,
+                  branchId: _branchId,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.tune),
+            label: Text(_expenseWorkflowText(context, 'تهيئة حدود المطالبات', 'Configure claim limits', 'Configurer les plafonds')),
+          ),
         ]),
       ],
     ]),
