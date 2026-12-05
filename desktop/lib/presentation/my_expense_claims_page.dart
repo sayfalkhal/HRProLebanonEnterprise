@@ -109,6 +109,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       final result = await ref.read(hostProvider).myExpenseClaimDetail(
         await _token(), widget.company.id, id,
       );
+      if (mounted && generation == _detailGeneration) {
+        setState(() { _detail = result; _detailLoading = false; });
+      }
       MyExpenseClaimChoices? choices;
       try {
         choices = await ref.read(hostProvider).myExpenseClaimChoices(
@@ -118,7 +121,7 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
         // Claim detail remains available when the branch has no active choices.
       }
       if (mounted && generation == _detailGeneration) {
-        setState(() { _detail = result; _choices = choices; });
+        setState(() => _choices = choices);
       }
     } catch (error) {
       if (mounted && generation == _detailGeneration) setState(() => _error = error);
