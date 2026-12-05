@@ -1291,12 +1291,18 @@ class _FleetVehicleDetailsDialogState
     final year = rawYear is int ? rawYear : null;
     final rawVin = _vehicle['vin'];
     final vin = rawVin is String && rawVin.isNotEmpty ? rawVin : null;
+    final rawBranchId = _vehicle['branch_id'];
+    final branchId = rawBranchId is String && _fleetUuidIsValid(rawBranchId)
+        ? rawBranchId
+        : null;
+    final hasValidScope = rawBranchId == null || branchId != null;
     final hasFacts = vehicleType != null ||
         year != null ||
         vin != null ||
         acquiredOn != null ||
         licenseExpiry != null ||
-        insuranceExpiry != null;
+        insuranceExpiry != null ||
+        hasValidScope;
     if (!hasFacts) {
       return Center(
         child: Text(
@@ -1312,6 +1318,17 @@ class _FleetVehicleDetailsDialogState
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (hasValidScope)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-scope'),
+            title: Text(_fleetText(context, 'نطاق المركبة', 'Vehicle scope', 'Périmètre du véhicule')),
+            subtitle: Text(
+              branchId == null
+                  ? _fleetText(context, 'على مستوى الشركة', 'Company-wide', 'À l’échelle de l’entreprise')
+                  : '${_fleetText(context, 'الفرع', 'Branch', 'Succursale')} · $branchId',
+              textDirection: TextDirection.ltr,
+            ),
+          ),
         if (vehicleType != null)
           ListTile(
             key: const ValueKey('fleet-vehicle-type-fact'),
