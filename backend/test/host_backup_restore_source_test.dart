@@ -110,13 +110,24 @@ void main() {
       expect(common, contains(r"$header.machineId -cne $Context.MachineId"));
       expect(common, contains(r"$header.version -cne $ExpectedVersion"));
       expect(common, contains(r"$header.mode -cne $Context.Mode"));
-      expect(common, contains('CryptographicOperations]::FixedTimeEquals'));
+      expect(common, contains(r'$difference = $provided.Length -bxor $expected.Length'));
+      expect(common, contains(r'$difference = $difference -bor ($provided[$i] -bxor $expected[$i])'));
+      expect(common, contains(r'if ($difference -ne 0)'));
       expect(common, contains(r"$item.length"));
       expect(common, contains(r"$item.sha256"));
       expect(common, contains(r"$actual.Count -ne $requiredPaths.Count"));
       expect(common, contains("'database/hrpro.dump'"));
       expect(common, contains("'database/globals.sql'"));
       expect(common, contains('unsafe path'));
+      expect(common, contains(r'$restrictPattern ='));
+      expect(common, contains(r'$unrestrictPattern ='));
+      expect(common, contains(r'$restrict.Count -eq 0) -xor ($unrestrict.Count -eq 0)'));
+      expect(common, contains(r'$restrict.Count -ne 1 -or $unrestrict.Count -ne 1'));
+      expect(common, contains(r"[Regex]::Replace($currentText,$restrictPattern,'')"));
+      expect(common, contains(r"[Regex]::Replace($currentText,$unrestrictPattern,'')"));
+      expect(common, contains(r"[Regex]::Replace($archivedText,$restrictPattern,'')"));
+      expect(common, contains(r"[Regex]::Replace($archivedText,$unrestrictPattern,'')"));
+      expect(common, contains(r'$currentHash -cne $archivedHash'));
     });
 
     test('restore stages and checkpoints current state, and preserves recoverability on failure', () {
