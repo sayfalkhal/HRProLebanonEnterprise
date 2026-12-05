@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:01:00Z",
+  "updatedAt": "2026-12-05T07:06:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,11 +68,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F42 stage-2 localized UI/client from #220/7433773107; current branch task/B010-W2-F42-stage2-ui on batch/B010@ea28038. No limits/receipts/payment/export.",
-      "updatedAt": "2026-12-05T07:01:00Z",
-      "lastConfirmedAt": "2026-12-05T07:01:00Z",
+      "task": "F42 stage-2 UI/client active on task/B010-W2-F42-stage2-ui; next separate #363 F47 UI permission gating from exact server capability, without #360 changes.",
+      "updatedAt": "2026-12-05T07:06:00Z",
+      "lastConfirmedAt": "2026-12-05T07:06:00Z",
       "branch": "task/B010-W2-F42-stage2-ui (batch/B010@ea28038)",
-      "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
+      "lastDelivery": "Started #220/7433773107 UI; now preparing #363 manage-control visibility fix as independent backup."
     },
     {
       "id": "W3",
@@ -90,9 +90,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F42 stage-2 backend migration120 + categories/currencies/review policy and claim submit/review/reject/resubmit/correction per #220/7433773107; limit semantics separately await #391.",
-      "updatedAt": "2026-12-05T07:00:00Z",
-      "lastConfirmedAt": "2026-12-05T07:00:00Z",
+      "task": "Implement F42 migration120/backend on task/B010-W4-F42-workflow-foundation; add independent partial-unique correction guard to #364 migration116; do not alter #360 policy.",
+      "updatedAt": "2026-12-05T07:06:00Z",
+      "lastConfirmedAt": "2026-12-05T07:06:00Z",
       "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
       "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
     },
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Read-only F47 #363/#364 audit versus owner #238/#360; then review W4 F42 #220 stage-2 backend and W2 UI.",
-      "updatedAt": "2026-12-05T07:00:00Z",
-      "lastConfirmedAt": "2026-12-05T07:00:00Z",
+      "task": "F47 #363/#364 audit complete: report forked correction records and unconditional UI actions; assess owner-blocked #360 pieces separately.",
+      "updatedAt": "2026-12-05T07:06:00Z",
+      "lastConfirmedAt": "2026-12-05T07:06:00Z",
       "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "Verified #388 scope controls and #389 latest grant coverage; F43 queue contract is manager execution detail; no checks."
+      "lastDelivery": "Found duplicate correction-chain risk in #364; targeted partial unique indexes. Found unconditional #363 buttons; backend authorization remains authoritative."
     }
   ],
   "items": [
@@ -3991,6 +3991,24 @@
       "branch": "issue #391",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/391",
       "updatedAt": "2026-12-05T07:00:00Z"
+    },
+    {
+      "id": "B010-F47-CORRECTION-CHAIN-INTEGRITY",
+      "status": "in_progress",
+      "worker": "W4/W6",
+      "name": "W6 source audit found duplicate service/expense correction chains can both affect totals. W4 to add partial unique (company,vehicle,corrects_record_id) indexes where non-null to unmerged migration116/#364. Independent of owner policy #360.",
+      "branch": "PR #364 migration116 correction",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/364",
+      "updatedAt": "2026-12-05T07:06:00Z"
+    },
+    {
+      "id": "B010-F47-UI-GATING",
+      "status": "in_progress",
+      "worker": "W2/W6",
+      "name": "W6 source audit found #363 fleet create/add/return UI controls unconditional. W2 to gate by server capability; no direct SELECT or ISO changes pending #360.",
+      "branch": "PR #363 follow-up",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/363",
+      "updatedAt": "2026-12-05T07:06:00Z"
     }
   ],
   "blockers": [
@@ -5455,6 +5473,18 @@
       "worker": "W2",
       "status": "active",
       "message": "Started F42 stage-2 UI branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038; contract #220/7433773107, no checks."
+    },
+    {
+      "at": "2026-12-05T07:06:00Z",
+      "worker": "W6/W4",
+      "status": "active",
+      "message": "F47 audit found correction-chain fork risk; W4 assigned unique indexes on unmerged migration116, unrelated to #360 policy."
+    },
+    {
+      "at": "2026-12-05T07:06:00Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "F42 stage-2 UI ongoing; separate F47 #363 manage-control gating assigned, no #360 policy changes."
     }
   ],
   "progressV2": {
