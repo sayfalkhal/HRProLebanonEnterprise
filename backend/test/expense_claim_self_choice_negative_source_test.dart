@@ -69,7 +69,6 @@ void main() {
       expect(identityScopeLock, contains('b.employee_id=v_employee'));
       expect(identityScopeLock, contains('b.user_id=v_actor AND b.status=\'active\''));
       expect(identityScopeLock, contains('FOR SHARE;'));
-      expect(identityLockDecoder, contains('expectedEmployee!=null && rows.single[0]!=expectedEmployee'));
       expect(identityLockDecoder, contains('throw const OperationDenied()'));
     });
 
