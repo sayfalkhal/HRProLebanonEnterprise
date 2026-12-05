@@ -740,7 +740,7 @@ void main() {
       );
 
       test(
-        'F44 scope capabilities infer one target selector and fail closed on ambiguity',
+        'F44 capabilities require explicit matching scope selectors',
         () async {
           final goals = EmployeeGoals(runtime, cipher);
           final login = await call(
@@ -784,8 +784,8 @@ void main() {
             employee: employee,
           );
           expect(employeeScope['capabilities'], {
-            'can_read': true,
-            'can_manage': true,
+            'can_read': false,
+            'can_manage': false,
           });
           final explicitEmployeeScope = await goals.list(
             actor: id!,
@@ -824,6 +824,16 @@ void main() {
               branch: activeBranch,
             );
             expect(branchScope['capabilities'], {
+              'can_read': false,
+              'can_manage': false,
+            });
+            final explicitBranchScope = await goals.list(
+              actor: id!,
+              company: firstId!,
+              scopeKind: 'branch',
+              branch: activeBranch,
+            );
+            expect(explicitBranchScope['capabilities'], {
               'can_read': true,
               'can_manage': true,
             });
@@ -835,6 +845,16 @@ void main() {
               team: activeTeam,
             );
             expect(teamScope['capabilities'], {
+              'can_read': false,
+              'can_manage': false,
+            });
+            final explicitTeamScope = await goals.list(
+              actor: id!,
+              company: firstId!,
+              scopeKind: 'team',
+              team: activeTeam,
+            );
+            expect(explicitTeamScope['capabilities'], {
               'can_read': true,
               'can_manage': true,
             });
