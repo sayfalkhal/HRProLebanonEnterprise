@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -390,6 +391,112 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MUST_NOT_RENDER'), findsNothing);
     expect(find.byKey(ValueKey('expense-review-approve-$_claimId')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch queue sends only the explicitly selected branch', (tester) async {
+    Uri? queueUri;
+    final client = MockClient((request) async {
+      queueUri = request.url;
+      return _json({
+        'claims': [
+          {
+            'claim_id': _claimId,
+            'employee_id': _employeeId,
+            'branch_id_at_submission': _branchId,
+            'status': 'submitted',
+            'incurred_on': '2026-12-02',
+            'amount': '6.250',
+            'currency': 'XYZ',
+            'category_id': 'branch-cat',
+            'purpose': 'Exact branch claim',
+            'version': 2,
+            'revision': 1,
+            'cycle': 1,
+            'current_step': 1,
+            'step_count': 1,
+          },
+        ],
+        'capabilities': {'can_review': true},
+      }, 200);
+    });
+    await _mount(tester, ExpenseClaimReviewQueuePage(company: _company), client);
+    await tester.tap(find.byKey(const ValueKey('expense-queue-company-scope')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('expense-queue-branch-id')), _branchId);
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pumpAndSettle();
+    expect(queueUri!.path, _queuePath);
+    expect(queueUri!.queryParameters, {'branch_id': _branchId});
+    expect(find.text('Exact branch claim'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('late company queue response cannot replace a newer branch queue', (tester) async {
+    final olderCompanyResponse = Completer<http.Response>();
+    var companyReadStarted = false;
+    final client = MockClient((request) async {
+      final branch = request.url.queryParameters['branch_id'];
+      if (branch == null) {
+        companyReadStarted = true;
+        return olderCompanyResponse.future;
+      }
+      return _json({
+        'claims': [
+          {
+            'claim_id': _claimId,
+            'employee_id': _employeeId,
+            'branch_id_at_submission': branch,
+            'status': 'submitted',
+            'incurred_on': '2026-12-03',
+            'amount': '8.00',
+            'currency': 'XYZ',
+            'category_id': 'branch-cat',
+            'purpose': 'Newest branch queue row',
+            'version': 3,
+            'revision': 1,
+            'cycle': 1,
+            'current_step': 2,
+            'step_count': 3,
+          },
+        ],
+        'capabilities': {'can_review': true},
+      }, 200);
+    });
+    await _mount(tester, ExpenseClaimReviewQueuePage(company: _company), client);
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pump();
+    expect(companyReadStarted, isTrue);
+    await tester.tap(find.byKey(const ValueKey('expense-queue-company-scope')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('expense-queue-branch-id')), _branchId);
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest branch queue row'), findsOneWidget);
+    olderCompanyResponse.complete(_json({
+      'claims': [
+        {
+          'claim_id': _claimId,
+          'employee_id': _employeeId,
+          'branch_id_at_submission': null,
+          'status': 'submitted',
+          'incurred_on': '2026-12-01',
+          'amount': '999.00',
+          'currency': 'XYZ',
+          'category_id': 'company-cat',
+          'purpose': 'Stale company queue row',
+          'version': 1,
+          'revision': 1,
+          'cycle': 1,
+          'current_step': 1,
+          'step_count': 1,
+        },
+      ],
+      'capabilities': {'can_review': true},
+    }, 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest branch queue row'), findsOneWidget);
+    expect(find.text('Stale company queue row'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
