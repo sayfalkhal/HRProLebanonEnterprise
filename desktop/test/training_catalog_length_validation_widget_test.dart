@@ -237,7 +237,7 @@ void main() {
         await _openCourse(tester);
         await _setCourseFields(
           tester,
-          oneRune * 32,
+          'A' * 32,
           oneRune * 200,
           oneRune * 4000,
           locale,
@@ -256,7 +256,7 @@ void main() {
         await _openCourse(tester);
         await _setCourseFields(
           tester,
-          oneRune * 33,
+          'A' * 33,
           oneRune * 201,
           oneRune * 4001,
           locale,
