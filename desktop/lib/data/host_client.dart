@@ -82,6 +82,11 @@ typedef AttendancePunchPage = ({
   int? nextOffset,
 });
 
+typedef ReportsCatalogResult = ({
+  bool canReadAttendance,
+  bool canReadPayroll,
+});
+
 class TrainingCatalogCapabilities {
   const TrainingCatalogCapabilities({
     required this.canRead,
@@ -4870,6 +4875,58 @@ class HostClient {
           .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
       canManage: body['can_manage'] as bool,
+    );
+  }
+
+  Future<ReportsCatalogResult> reportsCatalog(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/reports/catalog',
+      token: token,
+    );
+    final rows = body['reports'];
+    if (rows is! List) {
+      throw const FormatException('Invalid report catalog response');
+    }
+    var attendanceFound = false;
+    var payrollFound = false;
+    var canReadAttendance = false;
+    var canReadPayroll = false;
+    for (final raw in rows) {
+      if (raw is! Map) {
+        throw const FormatException('Invalid report catalog row');
+      }
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['id'];
+      final rawCapabilities = row['capabilities'];
+      if (id != 'attendance' && id != 'payroll') continue;
+      if (rawCapabilities is! Map) {
+        throw const FormatException('Invalid report catalog capability');
+      }
+      final canRead = Map<String, dynamic>.from(rawCapabilities)['can_read'] == true;
+      if (id == 'attendance') {
+        if (attendanceFound) {
+          throw const FormatException('Duplicate attendance report catalog row');
+        }
+        attendanceFound = true;
+        canReadAttendance = canRead;
+      } else {
+        if (payrollFound) {
+          throw const FormatException('Duplicate payroll report catalog row');
+        }
+        payrollFound = true;
+        canReadPayroll = canRead;
+      }
+    }
+    if (!attendanceFound || !payrollFound) {
+      throw const FormatException('Incomplete report catalog response');
+    }
+    return (
+      canReadAttendance: canReadAttendance,
+      canReadPayroll: canReadPayroll,
     );
   }
 
