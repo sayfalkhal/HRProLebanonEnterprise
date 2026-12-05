@@ -175,11 +175,12 @@ final class EmployeeShiftRequests {
               company_id,id,requester_employee_id,requester_employee_no,
               requester_branch_id,requester_employee_version,peer_employee_id,
               peer_employee_no,peer_branch_id,peer_employee_version,kind,
-              effective_on,proposed_change_ciphertext,status,version,created_by)
+              effective_on,proposed_change_ciphertext,proposed_reason,status,
+              version,created_by)
             VALUES(CAST(@company AS uuid),CAST(@id AS uuid),
               CAST(@requester AS uuid),@requester_no,CAST(@requester_branch AS uuid),
               @requester_version,CAST(@peer AS uuid),@peer_no,CAST(@peer_branch AS uuid),
-              @peer_version,@kind,CAST(@date AS date),@proposal,'pending',1,
+              @peer_version,@kind,CAST(@date AS date),@proposal,@reason,'pending',1,
               CAST(@actor AS uuid))
             RETURNING id::text,kind,effective_on::text,status,version,
               created_at::text,updated_at::text
@@ -192,6 +193,7 @@ final class EmployeeShiftRequests {
             'peer': peerEmployee, 'peer_no': peer?['employee_no'],
             'peer_branch': peer?['branch_id'], 'peer_version': peer?['version'],
             'kind': kind, 'date': effectiveOn, 'proposal': encrypted,
+            'reason': change?['reason'],
             'actor': actor,
           },
         );

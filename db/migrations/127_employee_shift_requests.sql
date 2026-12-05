@@ -1,5 +1,4 @@
--- F25 requester/peer-consent slice. Final manager approval and schedule apply
--- remain blocked on the schedule-specific policy decision in #459.
+-- F25 requester/peer-consent and ordered schedule approval workflow.
 CREATE TABLE hr.employee_shift_request (
   company_id uuid NOT NULL REFERENCES hr.company(id),
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -14,6 +13,8 @@ CREATE TABLE hr.employee_shift_request (
   kind text NOT NULL CHECK (kind IN ('self_change','swap')),
   effective_on date NOT NULL,
   proposed_change_ciphertext bytea,
+  proposed_reason text CHECK (proposed_reason IS NULL OR
+    length(btrim(proposed_reason)) BETWEEN 1 AND 500),
   status text NOT NULL CHECK (status IN
     ('pending','peer_accepted','review','approved','rejected','withdrawn')),
   version integer NOT NULL CHECK (version>0),
@@ -39,10 +40,12 @@ CREATE TABLE hr.employee_shift_request (
   CHECK ((kind='self_change' AND peer_employee_id IS NULL
       AND peer_employee_no IS NULL AND peer_branch_id IS NULL
       AND peer_employee_version IS NULL AND proposed_change_ciphertext IS NOT NULL
+      AND proposed_reason IS NOT NULL
       AND octet_length(proposed_change_ciphertext) BETWEEN 30 AND 8192)
     OR (kind='swap' AND peer_employee_id IS NOT NULL
       AND peer_employee_id<>requester_employee_id AND peer_employee_no IS NOT NULL
-      AND peer_employee_version IS NOT NULL AND proposed_change_ciphertext IS NULL)),
+      AND peer_employee_version IS NOT NULL AND proposed_change_ciphertext IS NULL
+      AND proposed_reason IS NULL)),
   CHECK ((peer_decision IS NULL AND peer_reason IS NULL
       AND peer_responded_by IS NULL AND peer_responded_at IS NULL)
     OR (kind='swap' AND peer_decision='accepted' AND peer_reason IS NULL
@@ -282,6 +285,7 @@ BEGIN
       OR OLD.kind IS DISTINCT FROM NEW.kind
       OR OLD.effective_on IS DISTINCT FROM NEW.effective_on
       OR OLD.proposed_change_ciphertext IS DISTINCT FROM NEW.proposed_change_ciphertext
+      OR OLD.proposed_reason IS DISTINCT FROM NEW.proposed_reason
       OR OLD.created_by IS DISTINCT FROM NEW.created_by
       OR OLD.created_at IS DISTINCT FROM NEW.created_at
       OR NEW.version<>OLD.version+1
@@ -353,11 +357,13 @@ BEGIN
   INSERT INTO hr.employee_shift_request_event(
     company_id,request_id,actor_id,operation_id,action,version,details)
   VALUES(NEW.company_id,NEW.id,v_actor,v_operation,v_action,NEW.version,
-    jsonb_build_object('kind',NEW.kind,'effective_on',NEW.effective_on));
+    jsonb_build_object('kind',NEW.kind,'effective_on',NEW.effective_on,
+      'reason',coalesce(NEW.proposed_reason,NEW.peer_reason)));
   INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
   VALUES(NEW.company_id,v_actor,'employee.shift_request.'||v_action,NEW.id,
     jsonb_build_object('request_id',NEW.id,'kind',NEW.kind,
-      'effective_on',NEW.effective_on,'version',NEW.version));
+      'effective_on',NEW.effective_on,'version',NEW.version,
+      'reason',coalesce(NEW.proposed_reason,NEW.peer_reason)));
   RETURN NEW;
 END
 $$;

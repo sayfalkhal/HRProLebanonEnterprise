@@ -298,15 +298,16 @@ final class EmployeeWorkScheduleRequest {
     String effectiveOn,
     Map<String, dynamic> change,
   ) {
+    final reason = _text(change['reason'], required: true);
     final kind = change['override_kind'];
     if (kind == 'rest') {
       if (change.keys.toSet().difference({'override_kind', 'reason'}).isNotEmpty) {
         throw const FormatException('Invalid shift request change fields');
       }
-      return {'override_kind': 'rest', 'reason': _text(change['reason'])};
+      return {'override_kind': 'rest', 'reason': reason};
     }
     if (kind != 'work' ||
-        change.keys.toSet().difference({'override_kind', 'schedule'}).isNotEmpty ||
+        change.keys.toSet().difference({'override_kind', 'schedule', 'reason'}).isNotEmpty ||
         change['schedule'] is! Map<String, dynamic>) {
       throw const FormatException('Invalid shift request change');
     }
@@ -323,6 +324,7 @@ final class EmployeeWorkScheduleRequest {
     }
     return {
       'override_kind': 'work',
+      'reason': reason,
       'schedule': _oneDaySchedule(schedule, effectiveOn),
     };
   }
