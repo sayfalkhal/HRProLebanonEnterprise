@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:10:00Z",
+  "updatedAt": "2026-12-05T06:12:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,11 +68,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix #378 so branch-only instructor readers can load instructor catalog without provider list permission; retain company-only writes. Then continue F43 request UI.",
-      "updatedAt": "2026-12-05T06:10:00Z",
-      "lastConfirmedAt": "2026-12-05T06:10:00Z",
-      "branch": "task/B010-W2-F46-instructor-catalog-ui@4610870",
-      "lastDelivery": "W6 verified #378 blocker; W2 confirmed provider dependency also hides tab/dashboard and is preparing independent fallback."
+      "task": "Fix #378 branch-reader instructor page with optional provider metadata; then continue F43 request UI.",
+      "updatedAt": "2026-12-05T06:12:00Z",
+      "lastConfirmedAt": "2026-12-05T06:12:00Z",
+      "branch": "task/B010-W2-F46-instructor-catalog-ui@48db920",
+      "lastDelivery": "#378@48db920 independently loads branch-readable instructors, makes provider metadata best-effort and adds source case for provider 403; NOT RUN."
     },
     {
       "id": "W3",
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #367 grants complete; review W2 #378 fix when pushed, then F43 API/UI source. Backup F47 source matrix.",
-      "updatedAt": "2026-12-05T06:10:00Z",
-      "lastConfirmedAt": "2026-12-05T06:10:00Z",
+      "task": "Review #378@48db920 provider-403 fallback and dashboard capability gate; then F43 API/UI review.",
+      "updatedAt": "2026-12-05T06:12:00Z",
+      "lastConfirmedAt": "2026-12-05T06:12:00Z",
       "branch": "task/B010-W6-F47-fleet-sources",
-      "lastDelivery": "#367@f73d6b6 grants helper and tables to both runtime roles; no remaining gap. #378 provider request still blocks branch readers; no checks."
+      "lastDelivery": "#367 grants confirmed; review of W2 branch-reader follow-up pending."
     }
   ],
   "items": [
@@ -3843,10 +3843,10 @@
       "id": "B010-F46-INSTRUCTOR-BRANCH-UI-FIX",
       "status": "in_progress",
       "worker": "W2/W6",
-      "name": "W6 source review: #378@4610870 requires company-scoped /training/providers before authorized branch-readable instructors render. W2 confirmed catalog page/dashboard also gate on provider GET; fix underway.",
-      "branch": "PR #378@4610870",
+      "name": "W2 pushed #378@48db920: instructor load is independent, provider metadata best-effort, dashboard has instructor-capability fallback, source case for provider 403 added. W6 review pending; NOT RUN.",
+      "branch": "PR #378@48db920",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/378",
-      "updatedAt": "2026-12-05T06:10:00Z"
+      "updatedAt": "2026-12-05T06:12:00Z"
     },
     {
       "id": "B010-F43-REVIEWER-DIRECTORY",
@@ -5067,6 +5067,12 @@
       "worker": "W3",
       "status": "active",
       "message": "Resumed F46 source-only test matrix update; NOT RUN."
+    },
+    {
+      "at": "2026-12-05T06:12:00Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "Pushed #378@48db920 fix: provider data is best-effort for instructor readers; route/access fallback and source coverage added, NOT RUN."
     }
   ],
   "progressV2": {
