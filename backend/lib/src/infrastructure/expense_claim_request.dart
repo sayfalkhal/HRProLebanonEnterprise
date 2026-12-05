@@ -5,18 +5,31 @@ import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
 import '../data/expense_claims.dart';
+import '../data/expense_claim_workflow.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
 
 final class ExpenseClaimRequest {
-  ExpenseClaimRequest(this.store, this.claims);
+  ExpenseClaimRequest(this.store, this.claims)
+    : workflow = ExpenseClaimWorkflow(claims);
 
   final Store store;
   final ExpenseClaims claims;
+  final ExpenseClaimWorkflow workflow;
 
   static final _route = RegExp(
     '^/v1/companies/($directoryUuid)/employees/($directoryUuid)'
-    '/expense-claims(?:/($directoryUuid)(?:/(revisions|withdraw))?)?$',
+    '/expense-claims(?:/($directoryUuid)(?:/(revisions|withdraw|submit|review|resubmit|corrections))?)?$',
+    caseSensitive: false,
+  );
+  static final _queueRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/expense-claim-review-queue$',
+    caseSensitive: false,
+  );
+  static final _configurationRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/'
+    '(expense-claim-categories|expense-claim-currencies|expense-claim-review-policy)'
+    '(?:/([a-zA-Z0-9-]{1,80}))?$',
     caseSensitive: false,
   );
   static final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
@@ -26,14 +39,23 @@ final class ExpenseClaimRequest {
   );
   static final _amountPattern = RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$');
   static final _currencyPattern = RegExp(r'^[A-Z]{3}$');
+  static final _currencyPathPattern = RegExp(r'^[A-Z]{3}$');
 
   Future<bool> handle(HttpRequest request) async {
     final match = _route.matchAsPrefix(request.uri.path);
-    if (match == null || match.end != request.uri.path.length) return false;
-    final company = match.group(1)!.toLowerCase();
-    final employee = match.group(2)!.toLowerCase();
-    final claim = match.group(3)?.toLowerCase();
-    final action = match.group(4);
+    final configMatch = _configurationRoute.matchAsPrefix(request.uri.path);
+    final queueMatch = _queueRoute.matchAsPrefix(request.uri.path);
+    final routeMatch = match != null && match.end == request.uri.path.length
+        ? match : null;
+    final configRouteMatch = configMatch != null && configMatch.end == request.uri.path.length
+        ? configMatch : null;
+    final queueRouteMatch = queueMatch != null && queueMatch.end == request.uri.path.length
+        ? queueMatch : null;
+    if (routeMatch == null && configRouteMatch == null && queueRouteMatch == null) return false;
+    final company = (routeMatch?.group(1) ?? configRouteMatch?.group(1) ?? queueRouteMatch!.group(1)!).toLowerCase();
+    final employee = routeMatch?.group(2)?.toLowerCase();
+    final claim = routeMatch?.group(3)?.toLowerCase();
+    final action = routeMatch?.group(4);
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -41,16 +63,38 @@ final class ExpenseClaimRequest {
       return true;
     }
     try {
+      if (configRouteMatch != null) {
+        return await _handleConfiguration(request, actor, company, configRouteMatch);
+      }
+      if(queueRouteMatch!=null) {
+        if(request.method!='GET') return _methodNotAllowed(request);
+        final query=request.uri.queryParametersAll;
+        if(query.keys.any((key)=>key!='branch_id') || (query['branch_id']?.length ?? 0)>1) {
+          throw const FormatException('Invalid review queue query');
+        }
+        final branch=_nullableUuid(query['branch_id']?.first);
+        jsonReply(request.response,200,await workflow.queue(actor:actor,company:company,branch:branch));
+        return true;
+      }
+      if (employee == null) throw const FormatException('Employee scope required');
       if (request.uri.queryParameters.isNotEmpty) {
         throw const FormatException('Unexpected expense claim query');
       }
       if (claim == null) {
         if (request.method == 'GET') {
-          jsonReply(request.response, 200, await claims.list(
+          final result=await claims.list(
             actor: actor,
             company: company,
             employee: employee,
-          ));
+          );
+          final caps=await workflow.capabilities(actor:actor,company:company,employee:employee);
+          if(caps['can_submit']!=true) {
+            result['capabilities']['can_create_draft']=false;
+            result['capabilities']['can_revise_draft']=false;
+            result['capabilities']['can_withdraw_draft']=false;
+          }
+          (result['capabilities'] as Map<String,dynamic>).addAll(caps);
+          jsonReply(request.response, 200, result);
           return true;
         }
         if (request.method != 'POST') return _methodNotAllowed(request);
@@ -74,15 +118,58 @@ final class ExpenseClaimRequest {
       }
       if (action == null) {
         if (request.method != 'GET') return _methodNotAllowed(request);
-        jsonReply(request.response, 200, await claims.detail(
+        final result=await claims.detail(
           actor: actor,
           company: company,
           employee: employee,
           claim: claim,
-        ));
+        );
+        result.addAll(await workflow.reviewHistory(actor:actor,company:company,employee:employee,claim:claim));
+        final claimData=result['claim'] as Map<String,dynamic>;
+        final detailCaps=await workflow.capabilities(actor:actor,company:company,employee:employee,
+          status:claimData['status'] as String?,claim:claim,
+          isCreator:claimData['submitted_by']==actor);
+        detailCaps['can_read']=true;
+        result['capabilities']=detailCaps;
+        jsonReply(request.response, 200, result);
         return true;
       }
       if (request.method != 'POST') return _methodNotAllowed(request);
+      if(action=='submit' || action=='resubmit') {
+        await _emptyObject(request);
+        final result=action=='submit'
+          ? await workflow.submit(actor:actor,company:company,employee:employee,claim:claim,
+              version:expectedVersion(request),operation:operationId(request))
+          : await workflow.resubmit(actor:actor,company:company,employee:employee,claim:claim,
+              version:expectedVersion(request),operation:operationId(request));
+        jsonReply(request.response,200,{'claim':result}); return true;
+      }
+      if(action=='review') {
+        final body=await _body(request);
+        _exactKeys(body,{'decision','reason'});
+        final decision=body['decision'];
+        if(decision is! String || !{'approve','reject'}.contains(decision)) {
+          throw const FormatException('Invalid review decision');
+        }
+        final reason=body['reason'];
+        if(decision=='reject') {
+          if(reason is! String || reason.trim().isEmpty || reason.runes.length>2000) {
+            throw const FormatException('Reject reason required');
+          }
+        } else if(reason!=null) throw const FormatException('Approve reason must be null');
+        final result=await workflow.review(actor:actor,company:company,employee:employee,claim:claim,
+          version:expectedVersion(request),operation:operationId(request),decision:decision,
+          reason:reason is String ? reason.trim() : null);
+        jsonReply(request.response,200,{'claim':result}); return true;
+      }
+      if(action=='corrections') {
+        final input=await _revisionInput(request);
+        final result=await workflow.correct(actor:actor,company:company,employee:employee,claim:claim,
+          version:expectedVersion(request),operation:operationId(request),incurredOn:input.incurredOn,
+          amount:input.amount,currency:input.currency,categoryId:input.categoryId,
+          projectReference:input.projectReference,costCenterId:input.costCenterId,purpose:input.purpose);
+        jsonReply(request.response,200,{'claim':result}); return true;
+      }
       if (action == 'revisions') {
         final input = await _revisionInput(request);
         final result = await claims.reviseDraft(
@@ -143,6 +230,106 @@ final class ExpenseClaimRequest {
     return true;
   }
 
+  Future<bool> _handleConfiguration(
+    HttpRequest request,String actor,String company,RegExpMatch match,
+  ) async {
+    final resource=match.group(2)!;
+    final id=match.group(3);
+    final query=request.uri.queryParametersAll;
+    if(query.keys.any((key)=>key!='branch_id') ||
+        (query['branch_id']?.length ?? 0)>1) {
+      throw const FormatException('Invalid configuration query');
+    }
+    final branch=_nullableUuid(query['branch_id']?.first);
+    if(id==null && request.method=='GET') {
+      final result=switch(resource) {
+        'expense-claim-categories'=>await workflow.categories(actor:actor,company:company,branch:branch),
+        'expense-claim-currencies'=>await workflow.currencies(actor:actor,company:company,branch:branch),
+        _=>await workflow.reviewPolicy(actor:actor,company:company,branch:branch),
+      };
+      jsonReply(request.response,200,result); return true;
+    }
+    if(request.method=='POST' && id==null) {
+      final body=await _body(request);
+      final operation=operationId(request);
+      final result= switch(resource) {
+        'expense-claim-categories'=>await _createCategory(actor,company,branch,operation,body),
+        'expense-claim-currencies'=>await _createCurrency(actor,company,branch,operation,body),
+        _=>await _createPolicy(actor,company,branch,operation,body),
+      };
+      jsonReply(request.response,201,result); return true;
+    }
+    if(request.method=='PATCH' && id!=null) {
+      if(resource=='expense-claim-currencies') {
+        if(!_currencyPathPattern.hasMatch(id)) throw const FormatException('Invalid currency code');
+      } else if(!_uuidPattern.hasMatch(id)) {
+        throw const FormatException('Invalid configuration ID');
+      }
+      final version=expectedVersion(request);
+      final operation=operationId(request);
+      final body=await _body(request);
+      final result=switch(resource) {
+        'expense-claim-categories'=>await _updateCategory(actor,company,branch,id,version,operation,body),
+        'expense-claim-currencies'=>await _updateCurrency(actor,company,branch,id,version,operation,body),
+        _=>await _updatePolicy(actor,company,branch,id,version,operation,body),
+      };
+      jsonReply(request.response,200,result); return true;
+    }
+    return _methodNotAllowed(request);
+  }
+
+  Future<Map<String,dynamic>> _createCategory(String actor,String company,String? branch,
+    String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','code','label_ar','label_en','label_fr','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    return workflow.createCategory(actor:actor,company:company,operation:operation,branch:branch,
+      code:_text(body['code'],80),ar:_text(body['label_ar'],200),en:_text(body['label_en'],200),
+      fr:_text(body['label_fr'],200),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _updateCategory(String actor,String company,String? branch,String id,
+    int version,String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','code','label_ar','label_en','label_fr','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    return workflow.updateCategory(actor:actor,company:company,operation:operation,id:id,version:version,
+      branch:branch,code:_text(body['code'],80),ar:_text(body['label_ar'],200),
+      en:_text(body['label_en'],200),fr:_text(body['label_fr'],200),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _createCurrency(String actor,String company,String? branch,
+    String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','currency','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    return workflow.createCurrency(actor:actor,company:company,operation:operation,branch:branch,
+      currency:_configuredCurrency(body['currency']),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _updateCurrency(String actor,String company,String? branch,String code,
+    int version,String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','currency','active'});
+    if(_nullableUuid(body['branch_id'])!=branch || _configuredCurrency(body['currency'])!=code) {
+      throw const FormatException('Scope or currency mismatch');
+    }
+    return workflow.updateCurrency(actor:actor,company:company,operation:operation,branch:branch,
+      currency:code,version:version,active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _createPolicy(String actor,String company,String? branch,
+    String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','reviewer_user_ids','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    return workflow.createReviewPolicy(actor:actor,company:company,operation:operation,branch:branch,
+      reviewers:_uuidList(body['reviewer_user_ids']),active:_bool(body['active']));
+  }
+
+  Future<Map<String,dynamic>> _updatePolicy(String actor,String company,String? branch,String id,
+    int version,String operation,Map<String,dynamic> body) async {
+    _exactKeys(body,{'branch_id','reviewer_user_ids','active'});
+    if(_nullableUuid(body['branch_id'])!=branch) throw const FormatException('Scope mismatch');
+    return workflow.updateReviewPolicy(actor:actor,company:company,operation:operation,id:id,
+      branch:branch,version:version,reviewers:_uuidList(body['reviewer_user_ids']),active:_bool(body['active']));
+  }
+
   Future<({
     String incurredOn,
     String amount,
@@ -188,6 +375,11 @@ final class ExpenseClaimRequest {
     return decoded;
   }
 
+  Future<void> _emptyObject(HttpRequest request) async {
+    final body=await _body(request);
+    if(body.isNotEmpty) throw const FormatException('Empty object required');
+  }
+
   String _date(Object? value) {
     if (value is! String || !_datePattern.hasMatch(value)) {
       throw const FormatException('Invalid incurred date');
@@ -208,12 +400,17 @@ final class ExpenseClaimRequest {
   }
 
   String _currency(Object? value) {
-    if (value is! String) throw const FormatException('Invalid currency');
-    final normalized = value.toUpperCase();
-    if (!_currencyPattern.hasMatch(normalized)) {
+    if (value is! String || !_currencyPattern.hasMatch(value)) {
       throw const FormatException('Invalid currency');
     }
-    return normalized;
+    return value;
+  }
+
+  String _configuredCurrency(Object? value) {
+    if(value is! String || !_currencyPathPattern.hasMatch(value)) {
+      throw const FormatException('Currency code must be uppercase');
+    }
+    return value;
   }
 
   String? _nullableUuid(Object? value) {
@@ -222,6 +419,37 @@ final class ExpenseClaimRequest {
       throw const FormatException('Invalid reference ID');
     }
     return value.toLowerCase();
+  }
+
+  void _exactKeys(Map<String,dynamic> body,Set<String> keys) {
+    if(body.keys.toSet().difference(keys).isNotEmpty ||
+        !body.keys.toSet().containsAll(keys)) {
+      throw const FormatException('Unexpected request fields');
+    }
+  }
+
+  String _text(Object? value,int maxRunes) {
+    if(value is! String || value.trim().isEmpty || value.runes.length>maxRunes ||
+        value.contains('\u0000')) throw const FormatException('Invalid text');
+    return value.trim();
+  }
+
+  bool _bool(Object? value) {
+    if(value is! bool) throw const FormatException('Boolean required');
+    return value;
+  }
+
+  List<String> _uuidList(Object? value) {
+    if(value is! List || value.isEmpty) throw const FormatException('Reviewer list required');
+    final reviewers=<String>[];
+    for(final item in value) {
+      final reviewer=_nullableUuid(item);
+      if(reviewer==null || reviewers.contains(reviewer)) {
+        throw const FormatException('Reviewer list must contain unique IDs');
+      }
+      reviewers.add(reviewer);
+    }
+    return reviewers;
   }
 
   String? _projectReference(Object? value) {
@@ -245,7 +473,7 @@ final class ExpenseClaimRequest {
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   bool _methodNotAllowed(HttpRequest request) {
-    request.response.headers.set('allow', 'GET, POST');
+    request.response.headers.set('allow', 'GET, POST, PATCH');
     jsonReply(request.response, 405, {'error': 'method_not_allowed'});
     return true;
   }

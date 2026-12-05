@@ -30,6 +30,21 @@ String _travelHistoryStatus(BuildContext context, String status) => switch (stat
   _ => status,
 };
 
+String _expenseClaimStatusLabel(BuildContext context, String status) =>
+    switch (status) {
+      'draft' => _travelHistoryText(context, 'مسودة', 'Draft', 'Brouillon'),
+      'submitted' => _travelHistoryText(
+        context,
+        'مقدّمة للمراجعة',
+        'Submitted',
+        'Soumise',
+      ),
+      'approved' => _travelHistoryText(context, 'موافق عليها', 'Approved', 'Approuvée'),
+      'rejected' => _travelHistoryText(context, 'مرفوضة', 'Rejected', 'Rejetée'),
+      'withdrawn' => _travelHistoryText(context, 'مسحوبة', 'Withdrawn', 'Retirée'),
+      _ => status,
+    };
+
 class EmployeeTravelRequestDetailPage extends ConsumerStatefulWidget {
   const EmployeeTravelRequestDetailPage({
     super.key,
@@ -378,7 +393,7 @@ class _EmployeeTravelRequestDetailPageState
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${_travelHistoryText(context, 'الحالة', 'Status', 'Statut')}: ${link.claimStatus} · ${_travelHistoryText(context, 'الإصدار', 'Version', 'Version')} ${link.claimVersion}'),
+                      Text('${_travelHistoryText(context, 'الحالة', 'Status', 'Statut')}: ${_expenseClaimStatusLabel(context, link.claimStatus)} · ${_travelHistoryText(context, 'الإصدار', 'Version', 'Version')} ${link.claimVersion}'),
                       if (link.reviewRequired)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
