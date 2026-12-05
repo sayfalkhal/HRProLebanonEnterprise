@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:12:00Z",
+  "updatedAt": "2026-12-05T06:13:47Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate/review latest F46 slices and dispatch F43 endpoints after W4 source handoff; keep #375 decision isolated.",
-      "updatedAt": "2026-12-05T06:10:00Z",
-      "lastConfirmedAt": "2026-12-05T06:10:00Z",
+      "task": "F46 integration/review; documentation PR #379 updates six-worker operating model; then F43 dispatch after W4 handoff.",
+      "updatedAt": "2026-12-05T06:13:47Z",
+      "lastConfirmedAt": "2026-12-05T06:13:47Z",
       "branch": "task/B010-M-F46-training-catalog@e6c7657",
-      "lastDelivery": "W6 confirmed #367 grants cover hrpro_api/hr_dev_api; W2 fixing branch-reader instructor UI provider dependency; no checks."
+      "lastDelivery": "PR #379@7ac5781 updates AGENTS, manager protocol and dashboard docs for M+W1–W6; no checks."
     },
     {
       "id": "W1",
@@ -111,9 +111,9 @@
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
-      "status": "active",
-      "task": "Review #378@48db920 provider-403 fallback and dashboard capability gate; then F43 API/UI review.",
-      "updatedAt": "2026-12-05T06:12:00Z",
+      "status": "unknown",
+      "task": "Reassigned to independent #374/#378 source review and later F43 review; latest active confirmation pending.",
+      "updatedAt": "2026-12-05T06:13:47Z",
       "lastConfirmedAt": "2026-12-05T06:12:00Z",
       "branch": "task/B010-W6-F47-fleet-sources",
       "lastDelivery": "#367 grants confirmed; review of W2 branch-reader follow-up pending."
@@ -3856,6 +3856,15 @@
       "branch": "F43 branch pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
       "updatedAt": "2026-12-05T06:10:00Z"
+    },
+    {
+      "id": "B010-M-SIX-WORKER-PROTOCOL",
+      "status": "in_progress",
+      "worker": "M",
+      "name": "Manager updated AGENTS.md, MANAGER_PROTOCOL.md and dashboard protocol for owner-approved six-worker model; draft PR #379@7ac5781, documentation only, no checks.",
+      "branch": "task/B010-M-SIX-WORKER-PROTOCOL@7ac5781",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/379",
+      "updatedAt": "2026-12-05T06:13:47Z"
     }
   ],
   "blockers": [
@@ -5073,6 +5082,12 @@
       "worker": "W2",
       "status": "active",
       "message": "Pushed #378@48db920 fix: provider data is best-effort for instructor readers; route/access fallback and source coverage added, NOT RUN."
+    },
+    {
+      "at": "2026-12-05T06:13:47Z",
+      "worker": "M",
+      "status": "active",
+      "message": "Pushed documentation PR #379@7ac5781 to align AGENTS.md, manager protocol and dashboard docs with approved W1–W6 model; no tests/checks."
     }
   ],
   "progressV2": {
