@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:28:51Z",
+  "updatedAt": "2026-12-05T15:34:21Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged F42 source coverage #444 at B010@8de6a36; updated #342 with a focused owner question on opening/adjustment lots during carryover, keeping that case fail-closed. W2 is adding missing F45 client source assertions to #442. W1 starts F49 identity backend; W4 T07 script safety from #449; W5 identified unreachable F46 roster/registration UI and is scoping it. TestGate remains locked; one accidental git diff --check is disclosed, no repeat.",
-  "currentBatch": "B010@8de6a36 (#445/#446/#447/#448/#444 merged; #442 F45 UI draft; #449 T07 tracking issue)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@8de6a36 includes F42 exact-scope limits backend/UI and regression sources, plus F45 encrypted cycle setup and API dispatch/grants. #442 UI remains draft while W2 adds source assertions; no functional acceptance. F28 backend #354/#356/#409 is present; positive opening/adjustment lots in carryover reset are an explicit owner question on #342 and remain fail-closed. W1 starts approved F49 identity backend; W4 handles T07 safety source changes tracked by #449; W5 identified an unreachable F46 roster path and is scoping a client slice. #418/#421 remain held on #404; #360 remains unresolved. TestGate locked; main unchanged. W6 disclosed one accidental `git diff --check` on uncommitted F45 wiring (no output); it was not repeated.",
-  "next": "W2 add #442 detail/open-close/assignment/transition source cases and request W6 review; W3 cover F49 after W1 contract handoff; W1 implement F49 identity backend; W4 implement T07 safe-upgrade/failure-recovery source; W5 implement reachable F46 roster UI using merged APIs; W6 review these branches. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F45 cycle setup is now integrated: #442 merged with W2/W6 reviewed client/UI test sources; phase 1 remains partial against the full F45 scope. #452 adds the F46 roster entry and is under W2/W6 review. W1 F49 identity backend is being implemented; W3 owns T07 source cases; W4 T07 safety source patch; W5 logs F46 history/report gaps. #342 carryover-lot question remains fail-closed.",
+  "currentBatch": "B010@e60df04 (#445/#446/#447/#448/#444/#442 merged; #452 F46 UI draft; #449 T07 tracking issue)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@e60df04 includes F42 exact-scope limits backend/UI/source coverage and F45 encrypted cycle setup, dispatch, and manager UI/source tests. F45 still has later review/scoring/self-assessment phases and is not functionally accepted. Draft #452 connects F46 sessions to registration/outcomes, pending W2/W6 source review. W1 starts approved F49 binding #246; W4 implements T07 source safety #449 with W3 source assertions. W5 tracks remaining F46 history/report gaps under #236. #342 asks about opening/adjustment lots in F28 carryover; affected reset remains fail-closed. #418/#421 held on #404; #360 unresolved. TestGate locked; main unchanged. W6 disclosed one accidental git diff --check on uncommitted F45 wiring (no output); no further checks.",
+  "next": "W6 finish #452 review; merge F46 roster slice after source review; W5 freeze F46 reporting/history-link API contract; W1 implement F49 backend; W3 author T07 source assertions and then F49 coverage; W4 implement safe installer/update failure handling; W2 review #452 and support F46 client. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Manager F45 UI source PR; W2 is adding missing detail/open-close/assignment/transition source cases.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "PR #442@c091cfd",
+      "task": "Delivered F45 cycle setup UI and typed client with W2/W6 reviewed NOT RUN sources.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "PR #442 merged at B010@e60df04",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: B010 integration review; no main merge."
+      "backupTask": "Backup: batch integration and ongoing owner decisions."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit current B010 then implement owner-approved identity binding server foundation; preserve existing authorization.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "F49 identity binding #246",
+      "task": "Implement owner-approved account/employee binding and server-derived self-service identity, preserve lifecycle revocation.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "Issue #451 / F49 backend",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Backup: resolve only F28 #342 after owner response; affected reset stays fail-closed."
+      "backupTask": "Backup: F28 #342; affected carryover/reset stays fail-closed."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Add client/widget source assertions for detail, open/close, assignment/transitions; NOT RUN.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "PR #442@c091cfd",
+      "task": "Flutter-owner review of F46 roster/registration entry, exact scope and localized capabilities.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "PR #452 review",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "Backup: F46 roster UI gap if #442 lands."
+      "backupTask": "Backup: F46 client contract after #453 is frozen."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "#444 merged at 8de6a36; prepare source assertions for F49 once W1 freezes contract.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "F49 source coverage after W1 handoff",
+      "task": "Coordinate source assertions for supported-version guard/failure recovery with W4; NOT RUN.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "Issue #449 T07 source coverage",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "Backup: F28 source coverage for #342 edge semantics after owner reply; NOT RUN."
+      "backupTask": "Backup: F49 test matrix after W1 contract handoff."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement safe supported-version detection and failure recovery in installer scripts, preserving data/config.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "Issue #449 / T07 installer safety",
+      "task": "Update installer scripts for supported upgrades and recoverable failures while preserving user data/config.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "Issue #449 / T07 safe upgrade source",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "Backup: update/recovery matrix and docs; runtime NOT RUN."
+      "backupTask": "Backup: F46 backend history/report API after T07 handoff."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Add reachable per-session roster entry using merged capability endpoints; no backend guesses.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "F46 roster/registration UI audit (#236/#362)",
+      "task": "Document approved-result history linkage and reports (participation/hours/results/due dates); freeze contract only with M/W4.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "F46 issue #453 contract and gap tracking",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
-      "backupTask": "Backup: T07 acceptance matrix source review; NOT RUN."
+      "backupTask": "Backup: finish F46 roster page after #452 review."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Independent source-only review for client scope, upgrade safety and identity binding.",
-      "updatedAt": "2026-12-05T15:28:51Z",
-      "lastConfirmedAt": "2026-12-05T15:28:51Z",
-      "branch": "Review #442, forthcoming #449 and F49",
+      "task": "Review F46 client scope now, then T07 and F49 security/integration sources.",
+      "updatedAt": "2026-12-05T15:34:21Z",
+      "lastConfirmedAt": "2026-12-05T15:34:21Z",
+      "branch": "Review #452, #449 and F49",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Backup: final integration/security review; no checks/tests."
+      "backupTask": "Backup: current B010 security review; no checks."
     }
   ],
   "items": [
@@ -1045,7 +1045,7 @@
       "name": "تقييم الأداء",
       "baseline": "P",
       "status": "in_progress",
-      "additionalEvidence": "Owner-approved phase-one foundation #445 (encrypted title) and route/grants #448 are merged into B010; manager UI #442 remains in review with additional source coverage underway. This is not functional acceptance; tests NOT RUN."
+      "additionalEvidence": "F45 phase-one cycle setup, assignment, encrypted title and API dispatch/grants (#445/#448) plus manager UI/source tests (#442) are merged into B010@e60df04. W2/W6 source reviews clean. Further self-assessment, review decisions, publication and scoring remain separate/incomplete; not functionally accepted; tests NOT RUN."
     },
     {
       "id": "F46",
@@ -1055,7 +1055,8 @@
       "progressV2": {
         "basis": "unmeasured",
         "blocker": "F46: scope approved in #236; implement catalog/session/attendance/outcomes. Legal training requirements, renewal defaults, and funding/payroll effects remain unassumed."
-      }
+      },
+      "additionalEvidence": "Draft #452 at 63e54ea wires session rows to the existing registration/results page; W2 source review is clean and W6 review is pending. Current source audit also found approved-result linkage into legacy employee training history and participation/hours/results/due-date report flow still missing; #236/#362 follow-up contract is being prepared. Tests NOT RUN."
     },
     {
       "id": "F47",
@@ -5983,6 +5984,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@8de6a36 includes F42 limits backend/UI/source coverage (#447/#446/#444) and F45 encrypted cycle API foundation (#445/#448); #442 UI source assertions are being expanded. W1 starts F49 identity, W4 T07 source safety #449, W5 F46 roster reachability. #342 asks owner rule for opening/adjustment lots in carryover reset; only that calculation held fail-closed. 66/66 preserved; 19.6% lower bound; 11 code-ready; 0 accepted; TestGate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T15:34:21Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@e60df04 now includes complete F45 cycle setup/assignment UI, encrypted backend and API dispatch/grants (#445/#448/#442); #452 connects F46 session rows to registration/outcomes, pending W6. W1 starts F49 identity; W4/W3 implement/review T07 source safety; W5 documents remaining F46 report/history gaps. #342 specific carryover question remains fail-closed. 66/66 preserved; 19.6% lower bound; 11 code-ready; 0 accepted; TestGate locked; main unchanged."
     }
   ],
   "progressV2": {
@@ -6155,6 +6162,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@8de6a36 includes F42 limits backend/UI/source coverage (#447/#446/#444) and F45 encrypted cycle API foundation (#445/#448); #442 UI source assertions are being expanded. W1 starts F49 identity, W4 T07 source safety #449, W5 F46 roster reachability. #342 asks owner rule for opening/adjustment lots in carryover reset; only that calculation held fail-closed. 66/66 preserved; 19.6% lower bound; 11 code-ready; 0 accepted; TestGate locked; main unchanged."
+    },
+    {
+      "at": "2026-12-05T15:34:21Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@e60df04 now includes complete F45 cycle setup/assignment UI, encrypted backend and API dispatch/grants (#445/#448/#442); #452 connects F46 session rows to registration/outcomes, pending W6. W1 starts F49 identity; W4/W3 implement/review T07 source safety; W5 documents remaining F46 report/history gaps. #342 specific carryover question remains fail-closed. 66/66 preserved; 19.6% lower bound; 11 code-ready; 0 accepted; TestGate locked; main unchanged."
     }
   ]
 }
