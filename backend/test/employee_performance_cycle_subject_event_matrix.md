@@ -1,6 +1,6 @@
 # F45 subject assignment event integrity matrix
 
-**Dependency:** W4 PR #531@`3859ac98521e760b7c71fd5479271f503a7f1551`.
+**Dependency:** W4 PR #531@`75a360de1355be7dbbd4ae9762a5970c4625084d`.
 These source assertions are **NOT RUN** and do not claim functional acceptance.
 
 | Invariant | Evidence in source |
