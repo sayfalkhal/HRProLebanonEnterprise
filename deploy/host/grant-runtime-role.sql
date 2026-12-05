@@ -31,6 +31,19 @@ GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
   hr.employee_leave_balance_opening_request,
   hr.employee_leave_balance_opening_review FROM hrpro_api;
+GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
+  hr.expense_claim_event TO hrpro_api;
+GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
+  TO hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_access(uuid,uuid,text)
+  TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_snapshot(uuid,uuid,text)
+  TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.expense_claim,hr.expense_claim_revision,
+  hr.expense_claim_event FROM hrpro_api;
+GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
+  TO hrpro_api;
 GRANT SELECT ON hr.employee_leave_balance_lot TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_leave_balance_lot_allocation TO hrpro_api;
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_lot,
