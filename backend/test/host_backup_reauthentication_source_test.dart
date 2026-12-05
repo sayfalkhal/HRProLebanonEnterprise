@@ -42,13 +42,26 @@ void main() {
 
     test('credential buffers are securely cleared and not persisted or logged', () {
       expect(common, contains('RtlSecureZeroMemory'));
-      expect(common, contains('ZeroNativeBuffer(user, userBytes)'));
-      expect(common, contains('ZeroNativeBuffer(domain, domainBytes)'));
-      expect(common, contains('ZeroNativeBuffer(password, passwordBytes)'));
-      expect(common, contains('ZeroNativeBuffer(packed, packedBytes)'));
-      expect(common, contains('Marshal.FreeCoTaskMem(packed)'));
-      expect(common, contains('Marshal.FreeHGlobal(password)'));
-      expect(common, contains('CREDUIWIN_DO_NOT_PERSIST'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref user, userBytes)'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref domain, domainBytes)'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref password, passwordBytes)'));
+      expect(common, contains('TryZeroAndFreeCoTaskMem(ref packed, packedBytes)'));
+      expect(common, contains('if (!cleanupSucceeded)'));
+      expect(common, contains('try { ZeroNativeBuffer(buffer, bytes); }'));
+      expect(common, contains('try { Marshal.FreeHGlobal(buffer); }'));
+      final cleanupStart = common.indexOf('bool cleanupSucceeded = true;');
+      final cleanupEnd = common.indexOf('private static bool IsBuiltinAdministrator(', cleanupStart);
+      expect(cleanupStart, isNonNegative);
+      expect(cleanupEnd, greaterThan(cleanupStart));
+      final cleanup = common.substring(cleanupStart, cleanupEnd);
+      final lastCleanupAttempt = cleanup.lastIndexOf('TryZeroAndFreeCoTaskMem(ref packed, packedBytes)');
+      final denyOnCleanupFailure = cleanup.indexOf(
+        'throw new InvalidOperationException("Could not securely clear temporary authentication data.")',
+      );
+      expect(denyOnCleanupFailure, greaterThan(lastCleanupAttempt));
+      expect(common, contains('Marshal.FreeCoTaskMem(buffer)'));
+      expect(common, contains('Marshal.FreeHGlobal(buffer)'));
+      expect(common, isNot(contains('CREDUIWIN_DO_NOT_PERSIST')));
       expect(common, isNot(contains(r'Write-Host $password')));
       expect(common, isNot(contains(r'Write-Output $password')));
     });
