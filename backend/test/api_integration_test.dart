@@ -6,11 +6,13 @@ import 'package:crypto/crypto.dart';
 import 'package:hrpro_backend/src/application/idempotent_operations.dart';
 import 'package:hrpro_backend/src/data/employee_goals.dart';
 import 'package:hrpro_backend/src/data/employee_work_schedules.dart';
+import 'package:hrpro_backend/src/data/employee_eos_policy_sources.dart';
 import 'package:hrpro_backend/src/data/expense_claim_workflow.dart';
 import 'package:hrpro_backend/src/data/expense_claims.dart';
 import 'package:hrpro_backend/src/data/schedule_timeline.dart';
 import 'package:hrpro_backend/src/data/store.dart';
 import 'package:hrpro_backend/src/infrastructure/api.dart';
+import 'package:hrpro_backend/src/infrastructure/employee_eos_policy_sources_request.dart';
 import 'package:hrpro_backend/src/security/field_cipher.dart';
 import 'package:hrpro_backend/src/security/passwords.dart';
 import 'package:postgres/postgres.dart';
@@ -43079,6 +43081,567 @@ void main() {
           }
         },
       );
+      test(
+        'F41 EOS policy sources are sensitive, company-scoped, unverified, and append-only',
+        () async {
+          final company = firstId!;
+          final managerLogin = await call(
+            'POST', '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(managerLogin.status, 201);
+          final managerToken = managerLogin.body['token'] as String;
+          final tag = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f401${suffix.substring(0, 4)}-0000-4000-a000-${index.toString().padLeft(12, '0')}';
+          final path = '/v1/companies/$company/eos/policy-sources';
+          final handler = EmployeeEosPolicySourcesRequest(
+            Store(runtime), EmployeeEosPolicySources(runtime),
+          );
+          final sourceServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final subscription = sourceServer.listen((request) async {
+            if (!await handler.handle(request)) {
+              request.response.statusCode = 404;
+              await request.response.close();
+            }
+          });
+          String? sourceId;
+          String? dispatcherSourceId;
+
+          Future<({String id, String role, String username})> createActor(
+            String label,
+            List<String> permissions, {
+            String? branch,
+          }) async {
+            final role = 'eos_${label}_$tag';
+            final username = 'eos_${label}_$suffix';
+            final passwordHash = await Passwords().hash(secret);
+            final actor = await owner.runTx((tx) async {
+              final inserted = await tx.execute(Sql.named('''
+                INSERT INTO hr.app_user(username,password_hash)
+                VALUES(@username,@password) RETURNING id::text
+              '''), parameters: {'username': username, 'password': passwordHash});
+              final actorId = inserted.single.first as String;
+              await tx.execute(Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,@title)
+              '''), parameters: {
+                'company': company, 'role': role, 'title': 'Synthetic EOS $label',
+              });
+              for (final permission in permissions) {
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,@permission)
+                '''), parameters: {
+                  'company': company, 'role': role, 'permission': permission,
+                });
+              }
+              await tx.execute(Sql.named('''
+                INSERT INTO hr.membership(company_id,user_id)
+                VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+              '''), parameters: {'company': company, 'actor': actorId});
+              if (branch == null) {
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                '''), parameters: {
+                  'company': company, 'actor': actorId, 'role': role,
+                });
+              } else {
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''), parameters: {
+                  'company': company, 'branch': branch, 'actor': actorId,
+                  'role': role, 'creator': id,
+                });
+              }
+              return actorId;
+            });
+            extraTestActors.add((actor, role));
+            return (id: actor, role: role, username: username);
+          }
+
+          Future<String> loginActor(String username) async {
+            final response = await call(
+              'POST', '/v1/session',
+              body: {'username': username, 'password': secret},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return response.body['token'] as String;
+          }
+
+          Future<({int status, dynamic body})> sourceCall(
+            String method,
+            String requestPath, {
+            required String token,
+            Map<String, String> headers = const {},
+            Object? body,
+          }) async {
+            final request = await client.openUrl(method, Uri.parse(
+              'http://127.0.0.1:${sourceServer.port}$requestPath',
+            ));
+            request.headers.set('authorization', 'Bearer $token');
+            headers.forEach(request.headers.set);
+            if (body != null) {
+              request.headers.contentType = ContentType.json;
+              request.write(jsonEncode(body));
+            }
+            final response = await request.close();
+            final content = await response.transform(utf8.decoder).join();
+            return (
+              status: response.statusCode,
+              body: content.isEmpty ? null : jsonDecode(content),
+            );
+          }
+
+          try {
+          final branchId = (await owner.execute(Sql.named('''
+            SELECT id::text FROM hr.branch
+            WHERE company_id=CAST(@company AS uuid) AND code=@code
+          '''), parameters: {'company': company, 'code': branchCode})).single.first as String;
+          final sensitiveReader = await createActor(
+            'sensitive_reader', ['employee.read_sensitive'],
+          );
+          final branchManager = await createActor(
+            'branch_manager', ['employee.manage','employee.read_sensitive'],
+            branch: branchId,
+          );
+          final sensitiveToken = await loginActor(sensitiveReader.username);
+          final branchToken = await loginActor(branchManager.username);
+          final source = <String, Object?>{
+            'source_title': 'Synthetic EOS legal reference $tag',
+            'jurisdiction_reference': 'Synthetic jurisdiction $tag',
+            'source_reference': 'synthetic://eos/source/$tag',
+            'source_published_on': '2057-12-01',
+            'effective_from': '2058-01-01',
+            'effective_to': '2058-12-31',
+            'content_sha256':
+                'abababababababababababababababababababababababababababababababab',
+          };
+            final companyB = (await owner.execute(Sql.named(
+              "SELECT id::text FROM hr.company WHERE code='SYNTH_B'",
+            ))).single.first as String;
+            final initial = await sourceCall('GET', path, token: managerToken);
+            expect(initial.status, 200, reason: '${initial.body}');
+            expect(initial.body.keys.toSet(), {'sources'});
+            final initialRows = (initial.body['sources'] as List)
+                .cast<Map<String, dynamic>>();
+            final nextVersion = initialRows.isEmpty
+                ? 1
+                : (initialRows.last['source_version'] as int) + 1;
+
+            final sensitiveList = await sourceCall(
+              'GET', path, token: sensitiveToken,
+            );
+            expect(sensitiveList.status, 200);
+            expect(sensitiveList.body.keys.toSet(), {'sources'});
+            final branchList = await sourceCall(
+              'GET', path, token: branchToken,
+            );
+            expect(branchList.status, 403);
+            expect(branchList.body, {'error': 'forbidden'});
+            final foreignList = await sourceCall(
+              'GET', '/v1/companies/$companyB/eos/policy-sources',
+              token: managerToken,
+            );
+            expect(foreignList.status, 403);
+            expect(foreignList.body, {'error': 'forbidden'});
+            final beforeForeignWrite = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': companyB, 'actor': id, 'operation': operation(5),
+            });
+            final foreignWrite = await sourceCall(
+              'POST', '/v1/companies/$companyB/eos/policy-sources',
+              token: managerToken,
+              headers: {'x-operation-id': operation(5)},
+              body: source,
+            );
+            expect(foreignWrite.status, 403);
+            expect(foreignWrite.body, {'error': 'forbidden'});
+            final afterForeignWrite = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': companyB, 'actor': id, 'operation': operation(5),
+            });
+            expect(afterForeignWrite.single.toList(),
+                beforeForeignWrite.single.toList());
+
+            final deniedBefore = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@reader AS uuid)
+                   AND operation_id=CAST(@reader_op AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@branch_actor AS uuid)
+                   AND operation_id=CAST(@branch_op AS uuid))
+            '''), parameters: {
+              'company': company, 'reader': sensitiveReader.id,
+              'reader_op': operation(1), 'branch_actor': branchManager.id,
+              'branch_op': operation(2),
+            });
+            final readerPost = await sourceCall(
+              'POST', path, token: sensitiveToken,
+              headers: {'x-operation-id': operation(1)}, body: source,
+            );
+            expect(readerPost.status, 403);
+            expect(readerPost.body, {'error': 'forbidden'});
+            final branchPost = await sourceCall(
+              'POST', path, token: branchToken,
+              headers: {'x-operation-id': operation(2)}, body: source,
+            );
+            expect(branchPost.status, 403);
+            expect(branchPost.body, {'error': 'forbidden'});
+            final deniedAfter = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@reader AS uuid)
+                   AND operation_id=CAST(@reader_op AS uuid)),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@branch_actor AS uuid)
+                   AND operation_id=CAST(@branch_op AS uuid))
+            '''), parameters: {
+              'company': company, 'reader': sensitiveReader.id,
+              'reader_op': operation(1), 'branch_actor': branchManager.id,
+              'branch_op': operation(2),
+            });
+            expect(deniedAfter.single.toList(), deniedBefore.single.toList());
+
+            final operationId = operation(3);
+            final created = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operationId}, body: source,
+            );
+            if (created.status == 201) {
+              sourceId = created.body['source']['id'] as String;
+            }
+            expect(created.status, 201, reason: '${created.body}');
+            expect(created.body.keys.toSet(), {'source'});
+            expect(created.body['source'].keys.toSet(), {
+              'id','source_version','verification_status','created_by','created_at',
+            });
+            expect(created.body['source'], {
+              'id': sourceId, 'source_version': nextVersion,
+              'verification_status': 'unverified', 'created_by': id,
+              'created_at': created.body['source']['created_at'],
+            });
+            final replay = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operationId}, body: source,
+            );
+            expect(replay.status, 201);
+            expect(replay.body, created.body);
+
+            // Exercise the same public route through Api.handle, in addition
+            // to the isolated request-handler listener used above.
+            final dispatcherCreated = await call(
+              'POST', path,
+              token: managerToken,
+              headers: {'x-operation-id': operation(6)},
+              body: {
+                ...source,
+                'source_title': 'Dispatcher EOS reference $tag',
+              },
+            );
+            if (dispatcherCreated.status == 201) {
+              dispatcherSourceId = dispatcherCreated.body['source']['id'] as String;
+            }
+            expect(dispatcherCreated.status, 201,
+                reason: '${dispatcherCreated.body}');
+            expect(dispatcherCreated.body.keys.toSet(), {'source'});
+            expect(dispatcherCreated.body['source'].keys.toSet(), {
+              'id','source_version','verification_status','created_by','created_at',
+            });
+            final dispatcherList = await call('GET', path, token: managerToken);
+            expect(dispatcherList.status, 200,
+                reason: '${dispatcherList.body}');
+            final dispatcherRows = (dispatcherList.body['sources'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(
+              dispatcherRows.map((row) => row['id']).toSet(),
+              containsAll({sourceId, dispatcherSourceId}),
+            );
+
+            final beforeVerificationAttempt = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(4),
+            });
+            final verifiedMutation = await sourceCall(
+              'POST', path, token: managerToken,
+              headers: {'x-operation-id': operation(4)},
+              body: {...source, 'verification_status': 'verified'},
+            );
+            expect(verifiedMutation.status, 400);
+            expect(verifiedMutation.body, {'error': 'invalid_eos_policy_source'});
+            final afterVerificationAttempt = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
+                 WHERE company_id=CAST(@company AS uuid)),
+                (SELECT count(*)::int FROM hr.audit_event
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND action='employee.eos_policy_source_recorded'),
+                (SELECT count(*)::int FROM hr.operation_receipt
+                 WHERE company_id=CAST(@company AS uuid)
+                   AND user_id=CAST(@actor AS uuid)
+                   AND operation_id=CAST(@operation AS uuid))
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operation(4),
+            });
+            expect(afterVerificationAttempt.single.toList(),
+                beforeVerificationAttempt.single.toList());
+            for (final method in ['PATCH', 'DELETE']) {
+              final deniedMethod = await sourceCall(method, path, token: managerToken);
+              expect(deniedMethod.status, 405);
+              expect(deniedMethod.body, {'error': 'method_not_allowed'});
+            }
+            final detailPath = '$path/$sourceId';
+            expect((await sourceCall('PATCH', detailPath, token: managerToken)).status, 404);
+            expect((await sourceCall('DELETE', detailPath, token: managerToken)).status, 404);
+
+            final listed = await sourceCall('GET', path, token: managerToken);
+            expect(listed.status, 200);
+            final rows = (listed.body['sources'] as List)
+                .cast<Map<String, dynamic>>();
+            final stored = rows.singleWhere((row) => row['id'] == sourceId);
+            expect(stored.keys.toSet(), {
+              'id','source_version','source_title','jurisdiction_reference',
+              'source_reference','source_published_on','effective_from',
+              'effective_to','content_sha256','verification_status','created_by','created_at',
+            });
+            expect(stored['source_version'], nextVersion);
+            expect(stored['verification_status'], 'unverified');
+            expect(stored['source_title'], source['source_title']);
+            expect(stored['jurisdiction_reference'], source['jurisdiction_reference']);
+            expect(stored['source_reference'], source['source_reference']);
+            expect(stored['source_published_on'], source['source_published_on']);
+            expect(stored['effective_from'], source['effective_from']);
+            expect(stored['effective_to'], source['effective_to']);
+            expect(stored['content_sha256'], source['content_sha256']);
+            final storedBinding = await owner.execute(Sql.named('''
+              SELECT company_id::text,source_version,created_by::text,
+                operation_id::text,verification_status
+              FROM hr.employee_eos_policy_source_version
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+            '''), parameters: {'company': company, 'source': sourceId});
+            expect(storedBinding.single.toList(), [
+              company, nextVersion, id, operationId, 'unverified',
+            ]);
+
+            final audit = await owner.execute(Sql.named('''
+              SELECT user_id::text,resource_id::text,details::text
+              FROM hr.audit_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND action='employee.eos_policy_source_recorded'
+                AND resource_id=CAST(@source AS uuid)
+            '''), parameters: {'company': company, 'source': sourceId});
+            expect(audit, hasLength(1));
+            expect(audit.single[0], id);
+            expect(audit.single[1], sourceId);
+            final details = jsonDecode(audit.single[2] as String)
+                as Map<String, dynamic>;
+            expect(details.keys.toSet(), {
+              'source_id','source_version','verification_status',
+            });
+            expect(details, {
+              'source_id': sourceId, 'source_version': nextVersion,
+              'verification_status': 'unverified',
+            });
+            final receipt = await owner.execute(Sql.named('''
+              SELECT permission,operation_id::text,response::text
+              FROM hr.operation_receipt
+              WHERE company_id=CAST(@company AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND operation_id=CAST(@operation AS uuid)
+            '''), parameters: {
+              'company': company, 'actor': id, 'operation': operationId,
+            });
+            expect(receipt, hasLength(1));
+            expect(receipt.single[0], 'employee.manage');
+            expect(receipt.single[1], operationId);
+            for (final privateValue in [
+              source['source_title'], source['jurisdiction_reference'],
+              source['source_reference'], source['content_sha256'],
+            ]) {
+              expect(receipt.single[2], isNot(contains(privateValue)));
+            }
+
+            final privilegeRows = await runtime.execute(Sql.named('''
+              SELECT has_table_privilege(current_user,
+                       'hr.employee_eos_policy_source_version','SELECT'),
+                     has_table_privilege(current_user,
+                       'hr.employee_eos_policy_source_version','INSERT'),
+                     has_table_privilege(current_user,
+                       'hr.employee_eos_policy_source_version','UPDATE'),
+                     has_table_privilege(current_user,
+                       'hr.employee_eos_policy_source_version','DELETE')
+            '''));
+            expect(privilegeRows.single.toList(), [true, true, false, false]);
+            final functionPrivileges = await runtime.execute(Sql.named('''
+              SELECT has_function_privilege(current_user,
+                       'hr.guard_employee_eos_policy_source_version()','EXECUTE'),
+                     has_function_privilege(current_user,
+                       'hr.prevent_employee_eos_policy_source_version_mutation()','EXECUTE')
+            '''));
+            expect(functionPrivileges.single.toList(), [false, false]);
+            final hostRoleExists = await owner.execute(Sql.named('''
+              SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='hrpro_api')
+            '''));
+            if (hostRoleExists.single.first == true) {
+              final hostPrivileges = await owner.execute(Sql.named('''
+                SELECT has_table_privilege('hrpro_api',
+                         'hr.employee_eos_policy_source_version','SELECT'),
+                       has_table_privilege('hrpro_api',
+                         'hr.employee_eos_policy_source_version','INSERT'),
+                       has_table_privilege('hrpro_api',
+                         'hr.employee_eos_policy_source_version','UPDATE'),
+                       has_table_privilege('hrpro_api',
+                         'hr.employee_eos_policy_source_version','DELETE')
+              '''));
+              expect(hostPrivileges.single.toList(), [true, true, false, false]);
+            }
+            await expectLater(
+              runtime.execute(Sql.named('''
+                UPDATE hr.employee_eos_policy_source_version
+                SET source_title='Tampered source'
+                WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+              '''), parameters: {'company': company, 'source': sourceId}),
+              throwsA(isA<ServerException>()),
+            );
+            await expectLater(
+              runtime.execute(Sql.named('''
+                DELETE FROM hr.employee_eos_policy_source_version
+                WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+              '''), parameters: {'company': company, 'source': sourceId}),
+              throwsA(isA<ServerException>()),
+            );
+            final immutableTrigger = await owner.execute(Sql.named('''
+              SELECT tgenabled FROM pg_trigger
+              WHERE tgrelid='hr.employee_eos_policy_source_version'::regclass
+                AND tgname='employee_eos_policy_source_version_immutable'
+                AND NOT tgisinternal
+            '''));
+            expect(immutableTrigger.single.first, 'O');
+            await expectLater(
+              owner.execute(Sql.named('''
+                UPDATE hr.employee_eos_policy_source_version
+                SET source_title='Tampered source'
+                WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+              '''), parameters: {'company': company, 'source': sourceId}),
+              throwsA(isA<ServerException>()),
+            );
+            await expectLater(
+              owner.execute(Sql.named('''
+                DELETE FROM hr.employee_eos_policy_source_version
+                WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+              '''), parameters: {'company': company, 'source': sourceId}),
+              throwsA(isA<ServerException>()),
+            );
+            final unchanged = await owner.execute(Sql.named('''
+              SELECT source_title,verification_status
+              FROM hr.employee_eos_policy_source_version
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@source AS uuid)
+            '''), parameters: {'company': company, 'source': sourceId});
+            expect(unchanged.single.toList(), [source['source_title'], 'unverified']);
+          } finally {
+            await subscription.cancel();
+            await sourceServer.close(force: true);
+            if (sourceId != null || dispatcherSourceId != null) {
+              await owner.runTx((tx) async {
+                await tx.execute('SAVEPOINT eos_source_test_cleanup');
+                await tx.execute('''
+                  ALTER TABLE hr.employee_eos_policy_source_version
+                  DISABLE TRIGGER employee_eos_policy_source_version_immutable
+                ''');
+                try {
+                  for (final inserted in [
+                    if (sourceId case final value) (value, operation(3)),
+                    if (dispatcherSourceId case final value) (value, operation(6)),
+                  ]) {
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)
+                    '''), parameters: {
+                      'company': company, 'actor': id, 'operation': inserted.$2,
+                    });
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='employee.eos_policy_source_recorded'
+                        AND resource_id=CAST(@source AS uuid)
+                    '''), parameters: {
+                      'company': company, 'actor': id, 'source': inserted.$1,
+                    });
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.employee_eos_policy_source_version
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@source AS uuid)
+                    '''), parameters: {
+                      'company': company, 'source': inserted.$1,
+                    });
+                  }
+                  await tx.execute('''
+                    ALTER TABLE hr.employee_eos_policy_source_version
+                    ENABLE TRIGGER employee_eos_policy_source_version_immutable
+                  ''');
+                  await tx.execute('RELEASE SAVEPOINT eos_source_test_cleanup');
+                } catch (_) {
+                  await tx.execute('ROLLBACK TO SAVEPOINT eos_source_test_cleanup');
+                  await tx.execute('RELEASE SAVEPOINT eos_source_test_cleanup');
+                  rethrow;
+                }
+              });
+            }
+          }
+        },
+      );
+
     },
   );
 }

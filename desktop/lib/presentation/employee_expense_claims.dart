@@ -49,6 +49,7 @@ class _EmployeeExpenseClaimsViewState
   bool _activeCategoriesReady = false;
   bool _activeCategoriesUnavailable = false;
   Set<String> _activeExpenseCategoryIds = const {};
+  Set<String> _activeExpenseCurrencyCodes = const {};
   bool _withdrawBusy = false;
   int _listGeneration = 0;
   int _detailGeneration = 0;
@@ -102,6 +103,7 @@ class _EmployeeExpenseClaimsViewState
         _detail = null;
         _selectedClaimId = null;
         _activeExpenseCategoryIds = const {};
+        _activeExpenseCurrencyCodes = const {};
         _activeCategoriesReady = false;
         _loadingActiveCategories = false;
         _activeCategoriesUnavailable = false;
@@ -140,6 +142,7 @@ class _EmployeeExpenseClaimsViewState
         _detail = null;
         _loadingDetail = true;
         _activeExpenseCategoryIds = const {};
+        _activeExpenseCurrencyCodes = const {};
         _activeCategoriesReady = false;
         _loadingActiveCategories = false;
         _activeCategoriesUnavailable = false;
@@ -164,15 +167,19 @@ class _EmployeeExpenseClaimsViewState
       final canSubmit = detailCapabilities is Map &&
           detailCapabilities['can_submit'] == true &&
           claim['status'] == 'draft';
+      final canResubmit = detailCapabilities is Map &&
+          detailCapabilities['can_resubmit'] == true &&
+          claim['status'] == 'rejected';
+      final requiresChoicePreflight = canSubmit || canResubmit;
       setState(() {
         _selectedClaimId = claimId;
         _detail = detail;
         _loadingDetail = false;
-        _loadingActiveCategories = canSubmit;
+        _loadingActiveCategories = requiresChoicePreflight;
         _error = null;
       });
-      if (canSubmit) {
-        await _loadActiveCategoriesForClaim(
+      if (requiresChoicePreflight) {
+        await _loadActiveChoicesForClaim(
           claimId,
           generation,
           claim,
@@ -185,6 +192,7 @@ class _EmployeeExpenseClaimsViewState
         _detail = null;
         _loadingDetail = false;
         _activeExpenseCategoryIds = const {};
+        _activeExpenseCurrencyCodes = const {};
         _activeCategoriesReady = false;
         _loadingActiveCategories = false;
         _activeCategoriesUnavailable = false;
@@ -194,7 +202,7 @@ class _EmployeeExpenseClaimsViewState
     }
   }
 
-  Future<void> _loadActiveCategoriesForClaim(
+  Future<void> _loadActiveChoicesForClaim(
     String claimId,
     int generation,
     Map<String, dynamic> claim,
@@ -207,13 +215,21 @@ class _EmployeeExpenseClaimsViewState
       if (rawBranch != null && rawBranch is! String) {
         throw const FormatException('Invalid claim branch scope snapshot');
       }
-      final activeIds = await ref
-          .read(hostProvider)
-          .activeExpenseClaimCategoryIds(
-            await _token(),
-            widget.company.id,
-            branchId: rawBranch as String?,
-          );
+      final token = await _token();
+      final host = ref.read(hostProvider);
+      final activeIds = await host.activeExpenseClaimCategoryIds(
+        token,
+        widget.company.id,
+        branchId: rawBranch as String?,
+      );
+      final currencyChoices = await host.expenseClaimDraftCurrencies(
+        token,
+        widget.company.id,
+        branchId: rawBranch as String?,
+      );
+      if (!currencyChoices.canReadChoices) {
+        throw const HostError(ApiFailure.forbidden);
+      }
       if (!mounted ||
           generation != _detailGeneration ||
           _selectedClaimId != claimId) {
@@ -221,6 +237,7 @@ class _EmployeeExpenseClaimsViewState
       }
       setState(() {
         _activeExpenseCategoryIds = activeIds;
+        _activeExpenseCurrencyCodes = currencyChoices.choices.toSet();
         _activeCategoriesReady = true;
         _loadingActiveCategories = false;
         _activeCategoriesUnavailable = false;
@@ -233,6 +250,7 @@ class _EmployeeExpenseClaimsViewState
       }
       setState(() {
         _activeExpenseCategoryIds = const {};
+        _activeExpenseCurrencyCodes = const {};
         _activeCategoriesReady = false;
         _loadingActiveCategories = false;
         _activeCategoriesUnavailable = true;
@@ -1486,6 +1504,12 @@ class _EmployeeExpenseClaimsViewState
         (current['category_id'] as String).trim().isNotEmpty &&
         _activeCategoriesReady &&
         _activeExpenseCategoryIds.contains(current['category_id']);
+    final hasActiveCurrencyChoice = current['currency'] is String &&
+        (current['currency'] as String).trim().isNotEmpty &&
+        _activeCategoriesReady &&
+        _activeExpenseCurrencyCodes.contains(current['currency']);
+    final hasActiveSubmissionChoices =
+        hasActiveCategoryChoice && hasActiveCurrencyChoice;
     return Column(
       key: const ValueKey('expense-claim-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1526,7 +1550,7 @@ class _EmployeeExpenseClaimsViewState
             if (isDraft && caps['can_submit'] == true)
               TextButton.icon(
                 key: const ValueKey('expense-claim-submit'),
-                onPressed: _withdrawBusy || !hasActiveCategoryChoice
+                onPressed: _withdrawBusy || !hasActiveSubmissionChoices
                     ? null
                     : () => _transitionClaim('submit'),
                 icon: const Icon(Icons.send_outlined),
@@ -1535,7 +1559,9 @@ class _EmployeeExpenseClaimsViewState
             if (status == 'rejected' && caps['can_resubmit'] == true)
               TextButton.icon(
                 key: const ValueKey('expense-claim-resubmit'),
-                onPressed: _withdrawBusy ? null : () => _transitionClaim('resubmit'),
+                onPressed: _withdrawBusy || !hasActiveSubmissionChoices
+                    ? null
+                    : () => _transitionClaim('resubmit'),
                 icon: const Icon(Icons.replay_outlined),
                 label: Text(_claimText(context, 'إعادة التقديم', 'Resubmit', 'Soumettre à nouveau')),
               ),
@@ -1582,29 +1608,38 @@ class _EmployeeExpenseClaimsViewState
           _claimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
           _costCenterLabel(locale, current['cost_center_id']),
         ),
-        if (isDraft && caps['can_submit'] == true && !hasActiveCategoryChoice)
+        if (((isDraft && caps['can_submit'] == true) ||
+                (status == 'rejected' && caps['can_resubmit'] == true)) &&
+            !hasActiveSubmissionChoices)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               _loadingActiveCategories
                   ? _claimText(
                       context,
-                      'جارٍ التحقق من الفئة النشطة في نطاق المطالبة.',
-                      'Checking active categories in the claim scope.',
-                      'Vérification des catégories actives dans la portée de la demande.',
+                      'جارٍ التحقق من الفئة والعملة الفعالتين في نطاق المطالبة قبل الإرسال.',
+                      'Checking active category and currency in the claim scope before submission.',
+                      'Vérification de la catégorie et de la devise actives dans la portée de la demande avant l’envoi.',
                     )
                   : _activeCategoriesUnavailable
                   ? _claimText(
                       context,
-                      'تعذّر التحقق من الفئة النشطة في نطاق المطالبة؛ أعد تحميل التفاصيل قبل التقديم.',
-                      'Could not verify an active category in the claim scope; refresh the details before submitting.',
-                      'Impossible de vérifier une catégorie active dans la portée de la demande ; actualisez les détails avant de soumettre.',
+                      'تعذّر التحقق من الفئة والعملة الفعالتين في نطاق المطالبة؛ أعد تحميل التفاصيل قبل الإرسال.',
+                      'Could not verify active category and currency in the claim scope; refresh the details before submitting.',
+                      'Impossible de vérifier la catégorie et la devise actives dans la portée de la demande ; actualisez les détails avant l’envoi.',
+                    )
+                  : !hasActiveCategoryChoice
+                  ? _claimText(
+                      context,
+                      'يلزم اختيار فئة نشطة في النطاق الدقيق للمطالبة قبل الإرسال.',
+                      'The claim needs an active category in its exact scope before submission.',
+                      'La demande nécessite une catégorie active dans son périmètre exact avant l’envoi.',
                     )
                   : _claimText(
                       context,
-                      'يلزم اختيار فئة نشطة في النطاق الدقيق للموظف قبل التقديم.',
-                      'Choose an active category in the employee’s exact scope before submitting.',
-                      'Choisissez une catégorie active dans la portée exacte de l’employé avant la soumission.',
+                      'العملة المحفوظة غير فعالة في النطاق الدقيق؛ صحح المطالبة قبل الإرسال.',
+                      'The saved currency is no longer active in the exact scope; correct the claim before submission.',
+                      'La devise enregistrée n’est plus active dans le périmètre exact ; corrigez la demande avant l’envoi.',
                     ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
