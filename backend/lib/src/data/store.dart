@@ -79,6 +79,26 @@ class Store {
     return rows.isEmpty ? null : rows.single[0] as String;
   }
 
+  Future<bool> reauthenticate({
+    required String token,
+    required String userId,
+    required String password,
+    required Passwords passwords,
+  }) async {
+    final rows = await pool.execute(
+      Sql.named('''
+        SELECT u.password_hash FROM hr.session s
+        JOIN hr.app_user u ON u.id=s.user_id
+        WHERE s.token_digest=@digest AND s.user_id=CAST(@user AS uuid)
+          AND s.revoked_at IS NULL AND s.expires_at>now()
+          AND u.disabled_at IS NULL
+      '''),
+      parameters: {'digest': _digest(token), 'user': userId},
+    );
+    return rows.isNotEmpty &&
+        await passwords.verify(password, rows.single[0] as String);
+  }
+
   Uint8List sessionDigestForToken(String token) => _digest(token);
 
   Future<void> revoke(String token, String userId) async {
