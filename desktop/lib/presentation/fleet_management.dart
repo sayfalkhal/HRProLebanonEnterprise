@@ -24,6 +24,10 @@ bool _fleetDateIsValid(String value) {
   return parsed != null && _fleetDate(parsed.toUtc()) == trimmed;
 }
 
+bool _fleetUuidIsValid(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(value.trim());
+
 String _fleetOperationKey(
   String action,
   Map<String, Object?> fields, {
@@ -392,6 +396,17 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
         : null;
   }
 
+  String? _branchIdValidator(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty || _fleetUuidIsValid(trimmed)) return null;
+    return _fleetText(
+      context,
+      'أدخل معرّف فرع صالحاً بصيغة UUID.',
+      'Enter a valid branch UUID.',
+      'Entrez un UUID de succursale valide.',
+    );
+  }
+
   void _save() {
     if (!_form.currentState!.validate()) return;
     final nullable = (TextEditingController controller) =>
@@ -429,7 +444,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
               _field(_vin, 'VIN', direction: TextDirection.ltr),
               _field(_plate, _fleetText(context, 'لوحة التسجيل', 'Plate', 'Immatriculation'), direction: TextDirection.ltr),
               _field(_odometer, _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'), validator: (value) => _integer(value, required: true), direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-odometer')),
-              _field(_branchId, _fleetText(context, 'معرّف الفرع (فارغ للشركة)', 'Branch ID (blank for company-wide)', 'ID de succursale (vide pour toute l’entreprise)'), direction: TextDirection.ltr),
+              _field(_branchId, _fleetText(context, 'معرّف الفرع (فارغ للشركة)', 'Branch ID (blank for company-wide)', 'ID de succursale (vide pour toute l’entreprise)'), validator: _branchIdValidator, direction: TextDirection.ltr),
               _field(_acquiredOn, _fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le'), validator: _date, direction: TextDirection.ltr),
               _field(_licenseExpires, _fleetText(context, 'انتهاء الترخيص (اختياري)', 'License expiry (optional)', 'Expiration du permis (facultatif)'), validator: _date, direction: TextDirection.ltr),
               _field(_insuranceExpires, _fleetText(context, 'انتهاء التأمين (اختياري)', 'Insurance expiry (optional)', 'Expiration de l’assurance (facultatif)'), validator: _date, direction: TextDirection.ltr),
@@ -750,11 +765,9 @@ class _FleetVehicleDetailsDialogState
                 itemBuilder: (context, index) {
                   final assignment = _assignments[index];
                   final open = assignment['returned_on'] == null;
-                  // The API returns a label only when the current request has
-                  // employee.read_sensitive. Do not gate it with the cached
-                  // company-directory capability bit, which can be stale.
                   final rawEmployeeLabel = assignment['employee_label'];
-                  final employeeLabel = rawEmployeeLabel is String
+                  final employeeLabel = widget.company.canReadSensitive &&
+                          rawEmployeeLabel is String
                       ? rawEmployeeLabel
                       : null;
                   final title = employeeLabel == null || employeeLabel.isEmpty

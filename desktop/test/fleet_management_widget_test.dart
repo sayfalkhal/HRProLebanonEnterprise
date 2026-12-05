@@ -148,6 +148,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('fleet list labels are available in Arabic', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('ar'));
+    expect(find.text('أسطول المركبات'), findsOneWidget);
+    expect(find.text('إضافة مركبة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('create vehicle sends explicit fields and no If-Match', (tester) async {
     final posts = <http.Request>[];
     var listReads = 0;
