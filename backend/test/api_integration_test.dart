@@ -1008,6 +1008,8 @@ void main() {
               required String branch,
               required String destination,
               String status = 'draft',
+              String? estimateAmount,
+              String? estimateCurrency,
             }) => {
               'employee_id': employee,
               'destination': destination,
@@ -1017,8 +1019,8 @@ void main() {
               'branch_id': branch,
               'project_id': null,
               'cost_center_id': null,
-              'estimated_amount': null,
-              'estimated_currency': null,
+              'estimated_amount': estimateAmount,
+              'estimated_currency': estimateCurrency,
               'status': status,
             };
 
@@ -1027,11 +1029,15 @@ void main() {
               required String branch,
               required String destination,
               required int index,
+              String? estimateAmount,
+              String? estimateCurrency,
             }) => call(
               'POST', '$travelPath/requests',
               token: creatorToken,
               body: requestFields(
                 employee: employee, branch: branch, destination: destination,
+                estimateAmount: estimateAmount,
+                estimateCurrency: estimateCurrency,
               ),
               headers: {'x-operation-id': op(index)},
             );
@@ -1047,6 +1053,38 @@ void main() {
             );
             expect(duplicateEmployeeQuery.status, 400);
             expect(duplicateEmployeeQuery.body, {'error': 'invalid_travel_request'});
+
+            final mismatchedEstimateBody = requestFields(
+              employee: employeeA,
+              branch: branchA,
+              destination: 'Synthetic invalid estimate',
+              estimateAmount: '12.3400007',
+            );
+            final invalidEstimate = await call(
+              'POST', '$travelPath/requests',
+              token: creatorToken,
+              body: mismatchedEstimateBody,
+              headers: {'x-operation-id': op(19)},
+            );
+            expect(invalidEstimate.status, 400);
+            expect(invalidEstimate.body, {'error': 'invalid_travel_request'});
+            final invalidEstimateWrites = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.travel_request
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND destination='Synthetic invalid estimate'),
+                  (SELECT count(*)::int FROM hr.operation_receipt
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id=CAST(@actor AS uuid)
+                      AND operation_id=CAST(@operation AS uuid))
+              '''),
+              parameters: {
+                'company': company, 'actor': reviewer1,
+                'operation': op(19),
+              },
+            );
+            expect(invalidEstimateWrites.single.toList(), [0, 0]);
 
             final draftA = await makeDraft(
               employee: employeeA, branch: branchA,
@@ -1367,6 +1405,56 @@ void main() {
               beforeWrongReviewer.single.toList(),
             );
 
+            final beforeBlankRejectionReason = await owner.execute(
+              Sql.named('''
+                SELECT
+                  (SELECT count(*)::int FROM hr.travel_approval_decision
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND request_id=CAST(@request AS uuid)),
+                  (SELECT count(*)::int FROM hr.travel_event
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND request_id=CAST(@request AS uuid)),
+                  (SELECT count(*)::int FROM hr.operation_receipt
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND user_id=CAST(@actor AS uuid)
+                      AND operation_id=CAST(@operation AS uuid))
+              '''),
+              parameters: {
+                'company': company, 'request': requestAId,
+                'actor': reviewer1, 'operation': op(68),
+              },
+            );
+            final blankRejectionReason = await call(
+              'POST', '$requestAPath/decision',
+              token: creatorToken,
+              body: {'decision': 'rejected', 'reason': '   '},
+              headers: {'if-match': '2', 'x-operation-id': op(68)},
+            );
+            expect(blankRejectionReason.status, 400);
+            expect(blankRejectionReason.body, {'error': 'invalid_travel_request'});
+            expect(
+              (await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.travel_approval_decision
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND request_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND request_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''),
+                parameters: {
+                  'company': company, 'request': requestAId,
+                  'actor': reviewer1, 'operation': op(68),
+                },
+              )).single.toList(),
+              beforeBlankRejectionReason.single.toList(),
+            );
+
             final firstApproval = await call(
               'POST', '$requestAPath/decision',
               token: creatorToken,
@@ -1628,9 +1716,13 @@ void main() {
             final draftC = await makeDraft(
               employee: employeeA, branch: branchA,
               destination: 'Synthetic rejection destination', index: 61,
+              estimateAmount: '123456789.123456789',
+              estimateCurrency: 'USD',
             );
             expect(draftC.status, 201, reason: '${draftC.body}');
             final requestCId = draftC.body['request']['id'] as String;
+            expect(draftC.body['request']['estimated_amount'], '123456789.123456789');
+            expect(draftC.body['request']['estimated_currency'], 'USD');
             final submitC = await call(
               'POST', '$travelPath/requests/$requestCId/submit',
               token: submitterToken,
