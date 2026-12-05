@@ -125,8 +125,10 @@ final class ExpenseClaimRequest {
           claim: claim,
         );
         result.addAll(await workflow.reviewHistory(actor:actor,company:company,employee:employee,claim:claim));
+        final claimData=result['claim'] as Map<String,dynamic>;
         final detailCaps=await workflow.capabilities(actor:actor,company:company,employee:employee,
-          status:(result['claim'] as Map<String,dynamic>)['status'] as String?);
+          status:claimData['status'] as String?,claim:claim,
+          isCreator:claimData['submitted_by']==actor);
         detailCaps['can_read']=true;
         result['capabilities']=detailCaps;
         jsonReply(request.response, 200, result);
