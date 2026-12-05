@@ -157,6 +157,57 @@ class TravelRequestDetailResult {
   final List<TravelRequestRevisionRecord> revisions;
 }
 
+class TravelScopeBranch {
+  const TravelScopeBranch({
+    required this.id,
+    required this.code,
+    required this.names,
+  });
+
+  final String id;
+  final String code;
+  final Map<String, String> names;
+
+  factory TravelScopeBranch.fromJson(Map<String, dynamic> json) =>
+      TravelScopeBranch(
+        id: json['id'] as String,
+        code: json['code'] as String,
+        names: {
+          for (final locale in ['ar', 'en', 'fr'])
+            locale: json['name_$locale'] as String,
+        },
+      );
+}
+
+class TravelManageScopesResult {
+  const TravelManageScopesResult({
+    required this.branches,
+    required this.canManageCompany,
+    required this.canManageBranch,
+  });
+
+  final List<TravelScopeBranch> branches;
+  final bool canManageCompany;
+  final bool canManageBranch;
+
+  factory TravelManageScopesResult.fromJson(Map<String, dynamic> json) {
+    final capabilities = Map<String, dynamic>.from(
+      json['capabilities'] as Map,
+    );
+    return TravelManageScopesResult(
+      branches: (json['branches'] as List)
+          .map(
+            (row) => TravelScopeBranch.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      canManageCompany: capabilities['can_manage_company'] == true,
+      canManageBranch: capabilities['can_manage_branch'] == true,
+    );
+  }
+}
+
 class TravelRequestClient {
   const TravelRequestClient(this.host);
 
@@ -172,6 +223,17 @@ class TravelRequestClient {
       '/v1/companies/$companyId/travel/requests',
       token: token,
       queryParameters: {'employee_id': employeeId},
+    ),
+  );
+
+  Future<TravelManageScopesResult> manageableScopes(
+    String token,
+    String companyId,
+  ) async => TravelManageScopesResult.fromJson(
+    await _request(
+      'GET',
+      '/v1/companies/$companyId/travel/branches',
+      token: token,
     ),
   );
 

@@ -135,6 +135,19 @@ void main() {
       final path = request.url.path;
       methodsAndPaths.add('${request.method} $path');
       if (request.method == 'GET') {
+        if (path.endsWith('/travel/branches')) {
+          return http.Response(
+            jsonEncode({
+              'branches': [],
+              'capabilities': {
+                'can_manage_company': true,
+                'can_manage_branch': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         expect(request.url.queryParameters, {'employee_id': 'employee-id'});
         return http.Response(
           jsonEncode({
@@ -229,6 +242,19 @@ void main() {
     String? amendmentPath;
     final client = MockClient((request) async {
       if (request.method == 'GET') {
+        if (request.url.path.endsWith('/travel/branches')) {
+          return http.Response(
+            jsonEncode({
+              'branches': [],
+              'capabilities': {
+                'can_manage_company': true,
+                'can_manage_branch': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         return http.Response(
           jsonEncode({
             'requests': [current],
@@ -295,6 +321,19 @@ void main() {
     final client = MockClient((request) async {
       paths.add(request.url.path);
       if (request.method == 'GET') {
+        if (request.url.path.endsWith('/travel/branches')) {
+          return http.Response(
+            jsonEncode({
+              'branches': [],
+              'capabilities': {
+                'can_manage_company': true,
+                'can_manage_branch': false,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         return http.Response(
           jsonEncode({
             'requests': [_travelRequest(status: 'approved', version: 4)],
@@ -326,6 +365,60 @@ void main() {
 
     expect(paths.where((path) => path.endsWith('/cancel')), isEmpty);
     expect(paths.where((path) => path.endsWith('/amendments')), hasLength(1));
+  });
+
+  testWidgets('branch travel manager cannot select company-wide scope', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-id',
+                'code': 'B1',
+                'name_ar': 'فرع',
+                'name_en': 'Branch',
+                'name_fr': 'Succursale',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': false,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({
+            'requests': [],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': true,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('No mutation expected in selector visibility case');
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Company-wide (null)'), findsNothing);
+    expect(find.text('Branch'), findsOneWidget);
   });
 
   testWidgets('detail renders immutable revision provenance and estimates', (
