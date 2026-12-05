@@ -291,6 +291,7 @@ BEGIN
   END IF;
   IF NEW.review_status<>OLD.review_status THEN
     NEW.last_change_kind:='review';
+    NEW.reviewed_at:=clock_timestamp();
     IF NEW.review_status NOT IN ('approved','rejected')
       OR NEW.reviewed_by<>hr.actor_id()
       OR NEW.reviewed_by IS NOT DISTINCT FROM OLD.created_by
