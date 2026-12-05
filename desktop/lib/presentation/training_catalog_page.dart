@@ -610,9 +610,25 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
     super.dispose();
   }
 
-  String? _required(String? value) => value == null || value.trim().isEmpty
-      ? _trainingCatalogText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
-      : null;
+  String? _required(String? value) => _requiredWithin(value, 160);
+
+  String? _requiredWithin(String? value, int maxRunes) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return _trainingCatalogText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.');
+    }
+    return _maximumLength(text, maxRunes);
+  }
+
+  String? _maximumLength(String value, int maxRunes) =>
+      value.runes.length <= maxRunes
+          ? null
+          : _trainingCatalogText(
+              context,
+              'الحد الأقصى $maxRunes حرفاً.',
+              'Use at most $maxRunes characters.',
+              'Utilisez au plus $maxRunes caractères.',
+            );
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -625,9 +641,9 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _localizedField('training-provider-name-ar', _ar, 'الاسم بالعربية', 'Arabic name', 'Nom en arabe'),
-              _localizedField('training-provider-name-en', _en, 'الاسم بالإنجليزية', 'English name', 'Nom en anglais'),
-              _localizedField('training-provider-name-fr', _fr, 'الاسم بالفرنسية', 'French name', 'Nom en français'),
+              _localizedField('training-provider-name-ar', _ar, 'الاسم بالعربية', 'Arabic name', 'Nom en arabe', maxRunes: 160),
+              _localizedField('training-provider-name-en', _en, 'الاسم بالإنجليزية', 'English name', 'Nom en anglais', maxRunes: 160),
+              _localizedField('training-provider-name-fr', _fr, 'الاسم بالفرنسية', 'French name', 'Nom en français', maxRunes: 160),
               DropdownButtonFormField<TrainingProviderStatus>(
                 key: const ValueKey('training-provider-status'),
                 initialValue: _status,
@@ -657,12 +673,12 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
     ],
   );
 
-  Widget _localizedField(String key, TextEditingController controller, String ar, String en, String fr) => Padding(
+  Widget _localizedField(String key, TextEditingController controller, String ar, String en, String fr, {required int maxRunes}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       key: ValueKey(key),
       controller: controller,
-      validator: _required,
+      validator: (value) => _requiredWithin(value, maxRunes),
       decoration: InputDecoration(labelText: _trainingCatalogText(context, ar, en, fr)),
     ),
   );
@@ -734,9 +750,25 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
     super.dispose();
   }
 
-  String? _required(String? value) => value == null || value.trim().isEmpty
-      ? _trainingCatalogText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
-      : null;
+  String? _required(String? value) => _requiredWithin(value, 200);
+
+  String? _requiredWithin(String? value, int maxRunes) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return _trainingCatalogText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.');
+    }
+    return _maximumLength(text, maxRunes);
+  }
+
+  String? _maximumLength(String? value, int maxRunes) =>
+      (value ?? '').trim().runes.length <= maxRunes
+          ? null
+          : _trainingCatalogText(
+              context,
+              'الحد الأقصى $maxRunes حرفاً.',
+              'Use at most $maxRunes characters.',
+              'Utilisez au plus $maxRunes caractères.',
+            );
 
   String? _requiredTrainingType() => _trainingType == null
       ? _trainingCatalogText(
@@ -769,13 +801,13 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
                 ],
                 onChanged: (value) => setState(() => _providerId = value),
               ),
-              _field('training-course-code', _code, 'رمز الدورة (اختياري)', 'Course code (optional)', 'Code du cours (facultatif)'),
-              _field('training-course-name-ar', _ar, 'الاسم بالعربية', 'Name in Arabic', 'Nom en arabe', required: true),
-              _field('training-course-name-en', _en, 'الاسم بالإنجليزية', 'Name in English', 'Nom en anglais', required: true),
-              _field('training-course-name-fr', _fr, 'الاسم بالفرنسية', 'Name in French', 'Nom en français', required: true),
-              _field('training-course-description-ar', _descriptionAr, 'الوصف بالعربية (اختياري)', 'Description in Arabic (optional)', 'Description en arabe (facultative)'),
-              _field('training-course-description-en', _descriptionEn, 'الوصف بالإنجليزية (اختياري)', 'Description in English (optional)', 'Description en anglais (facultative)'),
-              _field('training-course-description-fr', _descriptionFr, 'الوصف بالفرنسية (اختياري)', 'Description in French (optional)', 'Description en français (facultative)'),
+              _field('training-course-code', _code, 'رمز الدورة (اختياري)', 'Course code (optional)', 'Code du cours (facultatif)', maxRunes: 32),
+              _field('training-course-name-ar', _ar, 'الاسم بالعربية', 'Name in Arabic', 'Nom en arabe', required: true, maxRunes: 200),
+              _field('training-course-name-en', _en, 'الاسم بالإنجليزية', 'Name in English', 'Nom en anglais', required: true, maxRunes: 200),
+              _field('training-course-name-fr', _fr, 'الاسم بالفرنسية', 'Name in French', 'Nom en français', required: true, maxRunes: 200),
+              _field('training-course-description-ar', _descriptionAr, 'الوصف بالعربية (اختياري)', 'Description in Arabic (optional)', 'Description en arabe (facultative)', maxRunes: 4000),
+              _field('training-course-description-en', _descriptionEn, 'الوصف بالإنجليزية (اختياري)', 'Description in English (optional)', 'Description en anglais (facultative)', maxRunes: 4000),
+              _field('training-course-description-fr', _descriptionFr, 'الوصف بالفرنسية (اختياري)', 'Description in French (optional)', 'Description en français (facultative)', maxRunes: 4000),
               DropdownButtonFormField<TrainingCourseType>(
                 key: const ValueKey('training-course-type'),
                 initialValue: _trainingType,
@@ -839,12 +871,14 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
 
   String? _optional(String value) => value.trim().isEmpty ? null : value.trim();
 
-  Widget _field(String key, TextEditingController controller, String ar, String en, String fr, {bool required = false}) => Padding(
+  Widget _field(String key, TextEditingController controller, String ar, String en, String fr, {bool required = false, required int maxRunes}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       key: ValueKey(key),
       controller: controller,
-      validator: required ? _required : null,
+      validator: required
+          ? (value) => _requiredWithin(value, maxRunes)
+          : (value) => _maximumLength(value, maxRunes),
       decoration: InputDecoration(labelText: _trainingCatalogText(context, ar, en, fr)),
     ),
   );
