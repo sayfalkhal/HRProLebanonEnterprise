@@ -318,8 +318,6 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
     final canList =
         result.capabilities.canRead ||
         result.capabilities.canReview ||
-        result.capabilities.canEnroll ||
-        result.capabilities.canRecordAttendance ||
         result.capabilities.canManage;
     if (!canList) {
       return _emptyPanel(
@@ -362,8 +360,6 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
     final canList =
         result.capabilities.canRead ||
         result.capabilities.canReview ||
-        result.capabilities.canEnroll ||
-        result.capabilities.canRecordAttendance ||
         result.capabilities.canManage;
     if (!canList) {
       return _emptyPanel(

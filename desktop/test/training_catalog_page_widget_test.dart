@@ -127,7 +127,7 @@ void main() {
     expect(requests.map((request) => request.url.path), containsAll([_providersPath, _coursesPath]));
   });
 
-  testWidgets('enroll-only capability can view provider and course catalogs', (tester) async {
+  testWidgets('enroll-only capability does not grant provider or course list access', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _providersPath) {
         return _json({
@@ -172,12 +172,13 @@ void main() {
     });
 
     await _mount(tester, client);
-    expect(find.text('Enrollment provider'), findsOneWidget);
+    expect(find.text('You cannot read the provider list.'), findsOneWidget);
+    expect(find.text('Enrollment provider'), findsNothing);
     expect(find.byKey(const ValueKey('training-add-provider')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('training-courses-tab')));
     await tester.pumpAndSettle();
-    expect(find.text('Enrollment course'), findsOneWidget);
-    expect(find.text('Enrollment provider'), findsOneWidget);
+    expect(find.text('You cannot read the course list.'), findsOneWidget);
+    expect(find.text('Enrollment course'), findsNothing);
     expect(find.byKey(const ValueKey('training-add-course')), findsNothing);
   });
 
