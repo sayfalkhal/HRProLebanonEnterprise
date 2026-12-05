@@ -942,7 +942,7 @@ class _EmployeeExpenseClaimsViewState
       _claimText(context, 'إنشاء المسودة', 'Draft created', 'Brouillon créé'),
     'draft_revised' =>
       _claimText(context, 'تعديل المسودة', 'Draft revised', 'Brouillon modifié'),
-    'draft_withdrawn' =>
+    'withdrawn' || 'draft_withdrawn' =>
       _claimText(context, 'سحب المسودة', 'Draft withdrawn', 'Brouillon retiré'),
     _ => event,
   };

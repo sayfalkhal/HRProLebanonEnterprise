@@ -313,7 +313,7 @@ void main() {
                   ? [
                       {
                         'version': 2,
-                        'event': 'draft_withdrawn',
+                        'event': 'withdrawn',
                         'actor_id': 'expense-claims-actor',
                         'created_at': '2026-12-04T12:01:00Z',
                       },
