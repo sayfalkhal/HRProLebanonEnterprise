@@ -1,6 +1,6 @@
 # F46 training type and session snapshot source cases
 
-Status: **source assertions authored against W1 #494@8e37bb87420b136b8f25c57951f8d2b018027387; NOT RUN**. This branch includes that exact implementation snapshot plus source-only regression coverage. The owner-approved contract is #490.
+Status: **source assertions authored against W1 #494@8e37bb87420b136b8f25c57951f8d2b018027387; NOT RUN**. This source-only PR targets current B010 and depends on #494 being merged before these assertions can be run. The owner-approved contract is #490.
 
 | Case | Required source evidence after W1 handoff | State |
 | --- | --- | --- |
