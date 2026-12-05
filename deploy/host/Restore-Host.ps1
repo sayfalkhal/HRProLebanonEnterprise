@@ -48,6 +48,8 @@ foreach ($required in @($context.PgDumpAll,$context.PgRestore,$context.Psql,$con
     $context.Plan.apiSettings.TlsPrivateKey,(Join-Path $context.DataRoot 'secrets\owner-password'))) {
   if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required current host file is missing: $required" }
 }
+if (!$PSCmdlet.ShouldProcess($context.DataRoot,'Restore the verified same-host HR Pro backup with rollback protection')) { return }
+Confirm-HostBackupReauthentication 'restore'
 
 $work = Join-Path $backupRoot ('.hrpro-restore-work-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -104,7 +106,6 @@ try {
   $ownerPassword = -join $ownerPasswordChars
   $env:PGPASSWORD = $ownerPassword
   Assert-HostGlobalRoleStateMatches -Context $context -ArchivedGlobals $archivedGlobals -WorkDirectory $work
-  if (!$PSCmdlet.ShouldProcess($context.DataRoot,'Restore the verified same-host HR Pro backup with rollback protection')) { return }
   Set-HostBackupAcl -Path $backupRoot -Recursive
   Set-HostBackupAcl -Path $backup
 
