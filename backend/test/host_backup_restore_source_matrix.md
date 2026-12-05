@@ -1,6 +1,6 @@
 # T07 host backup and restore source regression matrix
 
-Baseline: W4 T07 installer branch `task/B010-W4-T07-installer`, source contract supplied by W4 on 2026-12-05.
+Baseline: W4 T07 installer branch `task/B010-W4-T07-installer` at `bd32f640336b60c1cf0a5bc611f53450e13971bf`.
 Coverage file: `host_backup_restore_source_test.dart`.
 Execution status: **NOT RUN**. Owner authorization for tests remains required.
 

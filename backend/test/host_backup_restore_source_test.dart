@@ -113,6 +113,7 @@ void main() {
       expect(common, contains('CryptographicOperations]::FixedTimeEquals'));
       expect(common, contains(r"$item.length"));
       expect(common, contains(r"$item.sha256"));
+      expect(common, contains(r"$actual.Count -ne $requiredPaths.Count"));
       expect(common, contains("'database/hrpro.dump'"));
       expect(common, contains("'database/globals.sql'"));
       expect(common, contains('unsafe path'));
@@ -142,6 +143,8 @@ void main() {
       expect(source, contains('rollbackFailures.Count -eq 0'));
       expect(source, contains('stageDatabaseCreated -and $rollbackFailures.Count -gt 0'));
       expect(source, contains('candidate database'));
+      expect(source, isNot(contains('Remove-Item -LiteralPath $rollbackBackup')));
+      expect(source, contains('Set-Acl -LiteralPath $temporary -AclObject $oldAcls[$destination]'));
       expect(source, contains(r"if ($apiWasRunning) { Start-Service"));
       expect(source, contains('ExpectedVersion'));
       expect(source, contains('InstallRoot'));
