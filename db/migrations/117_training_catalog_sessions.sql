@@ -631,14 +631,10 @@ CREATE POLICY training_result_read ON hr.training_result FOR SELECT
       WHERE s.company_id=training_result.company_id
         AND s.id=training_result.session_id
         AND (s.branch_id IS NULL
-          AND (hr.can_access(s.company_id,'training.read')
-            OR hr.can_access(s.company_id,'training.manage')
-            OR hr.can_access(s.company_id,'training.attendance')
+          AND (hr.can_access(s.company_id,'training.attendance')
             OR hr.can_access(s.company_id,'training.review'))
           OR s.branch_id IS NOT NULL
-          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.read')
-            OR hr.can_access_branch(s.company_id,s.branch_id,'training.manage')
-            OR hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
+          AND (hr.can_access_branch(s.company_id,s.branch_id,'training.attendance')
             OR hr.can_access_branch(s.company_id,s.branch_id,'training.review')))));
 CREATE POLICY training_result_create ON hr.training_result FOR INSERT
   WITH CHECK (hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')
