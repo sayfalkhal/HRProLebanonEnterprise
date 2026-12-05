@@ -7,6 +7,7 @@ import '../data/attendance.dart';
 import '../data/compensation.dart';
 import '../data/employee_promotions.dart';
 import '../data/employee_work_schedules.dart';
+import '../data/employee_shift_requests.dart';
 import '../data/employee_contracts.dart';
 import '../data/employee_contract_eligibility_events.dart';
 import '../data/employee_contract_expiries.dart';
@@ -46,6 +47,7 @@ import 'attendance_request.dart';
 import 'compensation_request.dart';
 import 'employee_promotion_request.dart';
 import 'employee_work_schedule_request.dart';
+import 'employee_shift_request_request.dart';
 import 'company_request.dart';
 import 'dashboard_request.dart';
 import 'directory_input.dart';
@@ -115,6 +117,13 @@ class Api {
   late final _employeeWorkScheduleRequest = EmployeeWorkScheduleRequest(
     store,
     EmployeeWorkSchedules(store.pool, fieldCipher),
+  );
+  late final _employeeShiftRequest = EmployeeShiftRequestRequest(
+    store,
+    EmployeeShiftRequests(
+      store.pool, fieldCipher, _employeeWorkScheduleRequest.schedules,
+    ),
+    _employeeWorkScheduleRequest,
   );
   late final _attendance = Attendance(store.pool, fieldCipher);
   late final _attendanceRequest = AttendanceRequest(store, _attendance);
@@ -283,6 +292,7 @@ class Api {
               !await _attendanceRequest.handle(request) &&
               !await _compensationRequest.handle(request) &&
               !await _employeePromotionRequest.handle(request) &&
+              !await _employeeShiftRequest.handle(request) &&
               !await _employeeWorkScheduleRequest.handle(request) &&
               !await _branchRequest.handle(request) &&
               !await _companyRequest.handle(request) &&

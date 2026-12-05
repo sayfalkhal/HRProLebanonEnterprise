@@ -17,6 +17,10 @@ final class ShiftRequestTargetUnavailable implements Exception {
   const ShiftRequestTargetUnavailable();
 }
 
+final class ShiftPolicyNotFound implements Exception {
+  const ShiftPolicyNotFound();
+}
+
 final class EmployeeShiftRequests {
   EmployeeShiftRequests(this.pool, this.cipher, this.schedules)
     : operations = IdempotentOperations(pool);
@@ -25,6 +29,255 @@ final class EmployeeShiftRequests {
   final FieldCipher cipher;
   final EmployeeWorkSchedules schedules;
   final IdempotentOperations operations;
+
+  Future<Map<String, dynamic>> policies({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT p.id::text,p.branch_id::text,p.version,p.active,
+          coalesce(jsonb_agg(jsonb_build_object(
+            'step',s.step,'reviewer_user_id',s.reviewer_user_id::text)
+            ORDER BY s.step) FILTER (WHERE s.step IS NOT NULL),'[]'::jsonb)::text
+        FROM hr.employee_shift_approval_policy p
+        LEFT JOIN hr.employee_shift_approval_policy_stage s
+          ON s.company_id=p.company_id AND s.policy_id=p.id
+        WHERE p.company_id=CAST(@company AS uuid)
+        GROUP BY p.company_id,p.id
+        ORDER BY p.branch_id NULLS FIRST,p.id
+      '''),
+      parameters: {'company': company},
+    );
+    return {'policies': [
+      for (final row in rows)
+        {
+          'id': row[0], 'branch_id': row[1], 'version': row[2],
+          'active': row[3], 'stages': jsonDecode(row[4] as String),
+        },
+    ]};
+  });
+
+  Future<String?> policyBranch({
+    required String actor,
+    required String company,
+    required String id,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.employee_shift_approval_policy
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+      '''),
+      parameters: {'company': company, 'id': id},
+    );
+    if (rows.isEmpty) throw const ShiftPolicyNotFound();
+    return rows.single[0] as String?;
+  });
+
+  Future<Map<String, dynamic>> eligibleReviewers({
+    required String actor,
+    required String company,
+    required String? branch,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final requestedScope = await tx.execute(
+      Sql.named('''
+        SELECT CASE WHEN CAST(@branch AS text)='company' THEN NULL
+          ELSE CAST(@branch AS uuid) END
+      '''),
+      parameters: {'branch': branch},
+    );
+    final scope = requestedScope.single[0] as String?;
+    final authority = await tx.execute(
+      Sql.named('''
+        SELECT CASE WHEN CAST(@branch AS uuid) IS NULL
+          THEN hr.can_access(CAST(@company AS uuid),'employee.manage')
+            AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),
+              'employee.manage')
+            AND hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),
+              'employee.read_sensitive') END
+      '''),
+      parameters: {'company': company, 'branch': scope},
+    );
+    if (authority.single[0] != true) throw const OperationDenied();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT u.id::text,u.username
+        FROM hr.app_user u JOIN hr.membership m ON m.user_id=u.id
+          AND m.company_id=CAST(@company AS uuid)
+        WHERE u.disabled_at IS NULL
+          AND hr.employee_shift_user_has_scope_permission(
+            CAST(@company AS uuid),u.id,CAST(@branch AS uuid),'employee.manage')
+          AND hr.employee_shift_user_has_scope_permission(
+            CAST(@company AS uuid),u.id,CAST(@branch AS uuid),'employee.read_sensitive')
+        ORDER BY u.username,u.id
+      '''),
+      parameters: {'company': company, 'branch': scope},
+    );
+    return {'reviewers': [
+      for (final row in rows) {'user_id': row[0], 'display_name': row[1]},
+    ]};
+  });
+
+  Future<Map<String, dynamic>> savePolicy({
+    required String actor,
+    required String company,
+    required String operation,
+    required String? id,
+    required String? branch,
+    required int? version,
+    required bool active,
+    required List<String> reviewers,
+  }) {
+    final reviewerIds = reviewers.map((id) => id.toLowerCase()).toList();
+    if (reviewerIds.isEmpty || reviewerIds.length > 32 ||
+        reviewerIds.toSet().length != reviewerIds.length ||
+        reviewerIds.any((id) => !RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+        ).hasMatch(id))) {
+      throw const FormatException('Invalid shift approval stages');
+    }
+    if ((id == null) != (version == null) || (version != null && version < 1)) {
+      throw const FormatException('Invalid shift approval policy version');
+    }
+    final branchId = branch?.toLowerCase();
+    if (branchId != null && !RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    ).hasMatch(branchId)) {
+      throw const FormatException('Invalid policy branch');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopeBranches: branchId == null ? null : [branchId],
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'employee.shift_approval_policy.save',id,branchId,version,active,reviewerIds,
+      ]),
+      mutate: (tx) async {
+        final reviewerRows = await tx.execute(
+          Sql.named('''
+            SELECT reviewer.user_id FROM unnest(CAST(@reviewers AS uuid[]))
+              AS reviewer(user_id)
+            WHERE NOT hr.employee_shift_user_has_scope_permission(
+              CAST(@company AS uuid),reviewer.user_id,CAST(@branch AS uuid),
+              'employee.manage')
+              OR NOT hr.employee_shift_user_has_scope_permission(
+              CAST(@company AS uuid),reviewer.user_id,CAST(@branch AS uuid),
+              'employee.read_sensitive')
+          '''),
+          parameters: {'company': company, 'branch': branchId, 'reviewers': reviewerIds},
+        );
+        if (reviewerRows.isNotEmpty) throw const FormatException(
+          'A reviewer lacks current authority for this scope',
+        );
+        final policyId = id ?? _uuidV4();
+        if (id == null) {
+          final inserted = await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.employee_shift_approval_policy(
+                company_id,id,branch_id,version,active,created_by,updated_by)
+              VALUES(CAST(@company AS uuid),CAST(@id AS uuid),CAST(@branch AS uuid),
+                1,@active,CAST(@actor AS uuid),CAST(@actor AS uuid))
+              RETURNING version
+            '''),
+            parameters: {
+              'company': company,'id': policyId,'branch': branchId,
+              'active': active,'actor': actor,
+            },
+          );
+          if (inserted.isEmpty) throw const OperationConflict();
+        } else {
+          final updated = await tx.execute(
+            Sql.named('''
+              UPDATE hr.employee_shift_approval_policy SET version=version+1,
+                active=@active,updated_by=CAST(@actor AS uuid),updated_at=now()
+              WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+                AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+                AND version=@version
+              RETURNING version
+            '''),
+            parameters: {
+              'company': company,'id': policyId,'branch': branchId,
+              'version': version,'active': active,'actor': actor,
+            },
+          );
+          if (updated.isEmpty) throw const OperationConflict();
+          await tx.execute(
+            Sql.named('''DELETE FROM hr.employee_shift_approval_policy_stage
+              WHERE company_id=CAST(@company AS uuid)
+                AND policy_id=CAST(@id AS uuid)'''),
+            parameters: {'company': company, 'id': policyId},
+          );
+        }
+        for (var index = 0; index < reviewerIds.length; index++) {
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.employee_shift_approval_policy_stage(
+                company_id,policy_id,step,reviewer_user_id)
+              VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@step,
+                CAST(@reviewer AS uuid))
+            '''),
+            parameters: {
+              'company': company,'id': policyId,'step': index + 1,
+              'reviewer': reviewerIds[index],
+            },
+          );
+        }
+        final selected = await tx.execute(
+          Sql.named('''
+            SELECT p.id::text,p.branch_id::text,p.version,p.active,
+              coalesce(jsonb_agg(jsonb_build_object(
+                'step',s.step,'reviewer_user_id',s.reviewer_user_id::text)
+                ORDER BY s.step) FILTER (WHERE s.step IS NOT NULL),'[]'::jsonb)::text
+            FROM hr.employee_shift_approval_policy p
+            LEFT JOIN hr.employee_shift_approval_policy_stage s
+              ON s.company_id=p.company_id AND s.policy_id=p.id
+            WHERE p.company_id=CAST(@company AS uuid) AND p.id=CAST(@id AS uuid)
+            GROUP BY p.company_id,p.id
+          '''),
+          parameters: {'company': company, 'id': policyId},
+        );
+        final row = selected.single;
+        final policy = {
+          'id': row[0], 'branch_id': row[1], 'version': row[2],
+          'active': row[3], 'stages': jsonDecode(row[4] as String),
+        };
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.employee_shift_approval_policy_event(
+              company_id,policy_id,actor_id,operation_id,version,action,details)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),CAST(@actor AS uuid),
+              CAST(@operation AS uuid),@version,@action,CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,'id': policyId,'actor': actor,'operation': operation,
+            'version': row[2],'action': id == null ? 'created' : 'updated',
+            'details': jsonEncode({'active': active, 'stages': policy['stages']}),
+          },
+        );
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+              'employee.shift_approval_policy.${id == null ? 'created' : 'updated'}',
+              CAST(@id AS uuid),CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,'actor': actor,'id': policyId,
+            'details': jsonEncode({'branch_id': branchId,'version': row[2],
+              'active': active,'stage_count': reviewerIds.length}),
+          },
+        );
+        return {'policy': policy};
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> mine({
     required String actor,

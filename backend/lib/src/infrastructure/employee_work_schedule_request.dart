@@ -316,16 +316,18 @@ final class EmployeeWorkScheduleRequest {
       'name','type','start_time','end_time','ends_next_day','break_policy',
       'grace_minutes','before_shift_grace_minutes','after_shift_grace_minutes',
       'rounding_interval_minutes','rounding_mode','minimum_overtime_minutes',
-      'overtime_multipliers','reason','segments','rotation_weeks','breaks',
+      'overtime_multipliers','segments','rotation_weeks','breaks',
       'required_work_minutes',
     };
     if (schedule.keys.any((field) => !scheduleFields.contains(field))) {
       throw const FormatException('Unsupported shift request schedule field');
     }
+    final normalizedSchedule = _oneDaySchedule(schedule, effectiveOn)
+      ..remove('reason');
     return {
       'override_kind': 'work',
       'reason': reason,
-      'schedule': _oneDaySchedule(schedule, effectiveOn),
+      'schedule': normalizedSchedule,
     };
   }
 
