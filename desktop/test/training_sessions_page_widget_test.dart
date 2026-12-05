@@ -21,6 +21,8 @@ const _companyId = '97000000-0000-4000-a000-000000000001';
 const _sessionId = '97000000-0000-4000-a000-000000000002';
 const _courseId = '97000000-0000-4000-a000-000000000003';
 const _branchId = '97000000-0000-4000-a000-000000000004';
+const _codeFallbackBranchId = '97000000-0000-4000-a000-000000000009';
+const _idFallbackBranchId = '97000000-0000-4000-a000-000000000010';
 const _sessionsPath = '/v1/companies/$_companyId/training/sessions';
 const _coursesPath = '/v1/companies/$_companyId/training/courses';
 const _branchesPath = '/v1/companies/$_companyId/branches';
@@ -98,12 +100,18 @@ Map<String, dynamic> _course({
   'updated_at': '2026-12-01T00:00:00Z',
 };
 
-Map<String, dynamic> _branch() => {
-  'id': _branchId,
-  'code': 'NORTH',
-  'name_ar': 'الشمال',
-  'name_en': 'North branch',
-  'name_fr': 'Succursale nord',
+Map<String, dynamic> _branch({
+  String id = _branchId,
+  String code = 'NORTH',
+  String nameAr = 'الشمال',
+  String nameEn = 'North branch',
+  String nameFr = 'Succursale nord',
+}) => {
+  'id': id,
+  'code': code,
+  'name_ar': nameAr,
+  'name_en': nameEn,
+  'name_fr': nameFr,
   'version': 1,
   'archived': false,
 };
@@ -157,6 +165,62 @@ void main() {
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('session branch labels use localized names and safe fallbacks', (tester) async {
+    for (final (locale, branchLabel, localizedName) in [
+      (const Locale('ar'), 'الفرع', 'الشمال'),
+      (const Locale('en'), 'Branch', 'North branch'),
+      (const Locale('fr'), 'Succursale', 'Succursale nord'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [
+              _session(id: _sessionId, branchId: _branchId),
+              _session(
+                id: '97000000-0000-4000-a000-000000000011',
+                branchId: _codeFallbackBranchId,
+              ),
+              _session(
+                id: '97000000-0000-4000-a000-000000000012',
+                branchId: _idFallbackBranchId,
+              ),
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return _json({
+            'branches': [
+              _branch(),
+              _branch(
+                id: _codeFallbackBranchId,
+                code: 'EAST',
+                nameAr: '',
+                nameEn: '',
+                nameFr: '',
+              ),
+            ],
+            'can_manage': false,
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(
+        find.textContaining('$branchLabel: $localizedName'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('$branchLabel: EAST'), findsOneWidget);
+      expect(
+        find.textContaining('$branchLabel: $_idFallbackBranchId'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('empty session locations are omitted while configured locations remain visible', (tester) async {
