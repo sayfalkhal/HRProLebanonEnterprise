@@ -1,0 +1,212 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/training_registrations_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+// Source-only widget cases. NOT RUN under the current execution gate.
+
+class _TrainingRegistrationSession extends SessionController {
+  @override
+  String? build() => 'training-registration-test-session';
+}
+
+const _companyId = '97100000-0000-4000-a000-000000000001';
+const _sessionId = '97100000-0000-4000-a000-000000000002';
+const _registrationId = '97100000-0000-4000-a000-000000000003';
+const _employeeId = '97100000-0000-4000-a000-000000000004';
+const _branchId = '97100000-0000-4000-a000-000000000005';
+const _registrationsPath =
+    '/v1/companies/$_companyId/training/sessions/$_sessionId/registrations';
+
+http.Response _json(Object value, int status) => http.Response.bytes(
+  utf8.encode(jsonEncode(value)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+const _company = Company(
+  _companyId,
+  'REGISTRATION-TEST',
+  {'ar': 'شركة تدريب', 'en': 'Training company', 'fr': 'Société formation'},
+);
+
+Map<String, dynamic> _capabilities({
+  bool enroll = false,
+  bool attendance = false,
+  bool review = false,
+}) => {
+  'can_enroll': enroll,
+  'can_record_attendance': attendance,
+  'can_review': review,
+};
+
+Map<String, dynamic> _registration({
+  required String status,
+  int version = 4,
+}) => {
+  'id': _registrationId,
+  'session_id': _sessionId,
+  'employee_id': _employeeId,
+  'branch_id_at_registration': _branchId,
+  'status': status,
+  'version': version,
+  'created_at': '2026-12-05T08:00:00Z',
+  'updated_at': '2026-12-05T08:30:00Z',
+  // The client must ignore any accidental extra profile properties.
+  'employee_name': 'Synthetic Employee Name',
+};
+
+Widget _app(MockClient client, {Locale locale = const Locale('en')}) =>
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_TrainingRegistrationSession.new),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://training-registrations-test.invalid'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const TrainingRegistrationsPage(
+          company: _company,
+          sessionId: _sessionId,
+        ),
+      ),
+    );
+
+Future<void> _mount(
+  WidgetTester tester,
+  MockClient client, {
+  Locale locale = const Locale('en'),
+}) async {
+  addTearDown(client.close);
+  await tester.pumpWidget(_app(client, locale: locale));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('localized roster shows only contract fields and hides writes without can_enroll', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({
+          'registrations': [_registration(status: 'invited')],
+          'capabilities': _capabilities(attendance: true),
+        }, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('fr'));
+    expect(find.text('Inscriptions à la session'), findsOneWidget);
+    expect(find.textContaining(_employeeId), findsOneWidget);
+    expect(find.text('Synthetic Employee Name'), findsNothing);
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
+    expect(find.byKey(const ValueKey('training-registration-status-$_registrationId')), findsNothing);
+    expect(find.textContaining(_branchId), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('server 403 hides roster and write controls for missing employee scope', (tester) async {
+    final client = MockClient((request) async => _json({'error': 'forbidden'}, 403));
+    await _mount(tester, client, locale: const Locale('ar'));
+
+    expect(find.text('لا تملك صلاحية الوصول إلى سجل التسجيلات.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-registration-retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-registration-add')), findsNothing);
+    expect(find.textContaining(_employeeId), findsNothing);
+  });
+
+  testWidgets('enroll writer must choose explicit initial status and sends exact create contract', (tester) async {
+    http.Request? post;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        return _json({'registrations': [], 'capabilities': _capabilities(enroll: true)}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _registrationsPath) {
+        post = request;
+        return _json({}, 201);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('ar'));
+    await tester.tap(find.byKey(const ValueKey('training-registration-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('training-registration-employee-id')),
+      _employeeId,
+    );
+    await tester.tap(find.byKey(const ValueKey('training-registration-save')));
+    await tester.pumpAndSettle();
+    expect(post, isNull);
+    expect(find.text('هذا الحقل مطلوب.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('training-registration-create-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مسجل').last);
+    await tester.tap(find.byKey(const ValueKey('training-registration-save')));
+    await tester.pumpAndSettle();
+
+    expect(post, isNotNull);
+    expect(jsonDecode(post!.body), {
+      'employee_id': _employeeId,
+      'status': 'registered',
+    });
+    expect(post!.headers['x-operation-id'], isNotEmpty);
+    expect(post!.headers.containsKey('if-match'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('status update uses allowed transition, current version, operation id, and hides terminal actions', (tester) async {
+    http.Request? patch;
+    var reads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _registrationsPath) {
+        reads++;
+        return _json({
+          'registrations': [_registration(status: reads > 1 ? 'confirmed' : 'invited')],
+          'capabilities': _capabilities(enroll: true),
+        }, 200);
+      }
+      if (request.method == 'PATCH' && request.url.path ==
+          '/v1/companies/$_companyId/training/registrations/$_registrationId') {
+        patch = request;
+        return _json({}, 200);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Waitlisted'), findsOneWidget);
+    await tester.tap(find.text('Confirmed'));
+    await tester.pumpAndSettle();
+
+    expect(patch, isNotNull);
+    expect(jsonDecode(patch!.body), {'status': 'confirmed'});
+    expect(patch!.headers['if-match'], '4');
+    expect(patch!.headers['x-operation-id'], isNotEmpty);
+    expect(reads, 2);
+    await tester.tap(find.byKey(const ValueKey('training-registration-status-$_registrationId')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Registered'), findsNothing);
+    expect(find.text('Waitlisted'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
