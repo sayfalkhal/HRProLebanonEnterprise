@@ -40306,6 +40306,86 @@ void main() {
             expect(transfer.body['employee']['branch_id'], branchB);
             employeeVersion = transfer.body['employee']['version'] as int;
 
+            Future<List<dynamic>> createScopeSnapshot(String operationId) async =>
+                (await owner.execute(Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.travel_request
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_request_revision
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='travel.request.created'),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''), parameters: {
+                  'company': company,
+                  'employee': employeeId,
+                  'actor': travelManager.id,
+                  'operation': operationId,
+                })).single.toList();
+            final beforeMismatchCreate =
+                await createScopeSnapshot(operation(48));
+            final mismatchedScopeCreate = await call(
+              'POST', '/v1/companies/$company/travel/requests',
+              token: travelManagerToken,
+              headers: {'x-operation-id': operation(48)},
+              body: {
+                'employee_id': employeeId,
+                'destination': 'Synthetic mismatched create $tag',
+                'business_purpose': 'Synthetic branch mismatch $tag',
+                'departure_on': '2055-05-08',
+                'return_on': '2055-05-09',
+                'branch_id': branchA,
+                'project_id': null,
+                'cost_center_id': null,
+                'estimated_amount': '20.00',
+                'estimated_currency': 'USD',
+                'status': 'draft',
+              },
+            );
+            expect(mismatchedScopeCreate.status, 403,
+                reason: '${mismatchedScopeCreate.body}');
+            expect(mismatchedScopeCreate.body, {'error': 'forbidden'});
+            expect(mismatchedScopeCreate.body.toString(),
+                isNot(contains(employeeId)));
+            expect(mismatchedScopeCreate.body.toString(),
+                isNot(contains('Synthetic branch mismatch')));
+            expect(await createScopeSnapshot(operation(48)),
+                beforeMismatchCreate);
+
+            final sameBranchCreate = await call(
+              'POST', '/v1/companies/$company/travel/requests',
+              token: travelManagerToken,
+              headers: {'x-operation-id': operation(49)},
+              body: {
+                'employee_id': employeeId,
+                'destination': 'Synthetic current branch create $tag',
+                'business_purpose': 'Synthetic matching branch $tag',
+                'departure_on': '2055-05-10',
+                'return_on': '2055-05-11',
+                'branch_id': branchB,
+                'project_id': null,
+                'cost_center_id': null,
+                'estimated_amount': '21.00',
+                'estimated_currency': 'USD',
+                'status': 'draft',
+              },
+            );
+            expect(sameBranchCreate.status, 201,
+                reason: '${sameBranchCreate.body}');
+            branchMatchedTripId = sameBranchCreate.body['request']['id'] as String;
+            expect(sameBranchCreate.body['request']['employee_id'], employeeId);
+            expect(sameBranchCreate.body['request']['branch_id'], branchB);
+
             final splitQueue = await call(
               'GET',
               '/v1/companies/$company/travel/review-queue?branch_id=$branchA',
