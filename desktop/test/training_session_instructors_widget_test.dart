@@ -213,6 +213,34 @@ void main() {
     }
   });
 
+  testWidgets('unknown assigned instructor status uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'حالة غير متاحة'),
+      (const Locale('en'), 'Status unavailable'),
+      (const Locale('fr'), 'Statut indisponible'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _rosterPath) {
+          return _json({
+            'instructors': [
+              _instructor(_instructorId, 'Assigned Instructor', 'future_status'),
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(_app(client, canManage: false, locale: locale));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_status'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('ambiguous assignment retry reuses operation ID and updates parent session version', (tester) async {
     final posts = <http.Request>[];
     var rosterReads = 0;
