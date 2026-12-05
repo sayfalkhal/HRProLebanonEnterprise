@@ -1,6 +1,6 @@
 # T07 restore temporary file ACL and cleanup matrix
 
-**Dependency:** W4 PR #537@`5cd6d24ee51dab94a075e78d11bf8164b2627d2e`.
+**Dependency:** W4 PR #537@`b6176715ebe1f19e48cad82690f0bf03b9f2cd73`.
 These source assertions are **NOT RUN**; no PowerShell/runtime tests are run.
 
 | Invariant | Source coverage |
