@@ -62,13 +62,13 @@ Map<String, dynamic> _provider() => {
   'updated_at': '2026-12-05T00:00:00Z',
 };
 
-Map<String, dynamic> _instructor({int version = 4}) => {
+Map<String, dynamic> _instructor({int version = 4, String status = 'active'}) => {
   'id': _instructorId,
   'provider_id': _providerId,
   'name_ar': 'مدرب',
   'name_en': 'Instructor',
   'name_fr': 'Formateur',
-  'status': 'active',
+  'status': status,
   'version': version,
   'created_at': '2026-12-05T00:00:00Z',
   'updated_at': '2026-12-05T00:00:00Z',
@@ -142,6 +142,36 @@ void main() {
     expect(find.byKey(const ValueKey('training-instructor-edit-$_instructorId')), findsNothing);
     expect(requests.any((request) => request.url.path == _instructorsPath), isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown instructor status uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'حالة غير متاحة'),
+      (const Locale('en'), 'Status unavailable'),
+      (const Locale('fr'), 'Statut indisponible'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _providersPath) {
+          return _json({'providers': [], 'capabilities': _capabilities(read: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({'courses': [], 'capabilities': _capabilities(read: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _instructorsPath) {
+          return _json({
+            'instructors': [_instructor(status: 'future_state')],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'unexpected_route'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_state'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('review-only catalog access can read instructors but cannot edit them', (tester) async {
