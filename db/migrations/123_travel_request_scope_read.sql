@@ -17,10 +17,12 @@ CREATE POLICY travel_request_read ON hr.travel_request FOR SELECT USING (
 DROP POLICY travel_request_create ON hr.travel_request;
 CREATE POLICY travel_request_create ON hr.travel_request FOR INSERT WITH CHECK (
   created_by=hr.actor_id() AND submitted_by IS NULL
-  AND (CASE WHEN branch_id IS NULL
-      THEN hr.can_access(company_id,'employee.read_sensitive')
-      ELSE hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')
-    END)
+  AND EXISTS (
+    SELECT 1 FROM hr.lock_authorized_employee(
+      hr.travel_request.company_id,hr.travel_request.employee_id,
+      ARRAY['employee.read_sensitive']::text[]) employee_scope
+    WHERE employee_scope.branch_id IS NOT DISTINCT FROM hr.travel_request.branch_id
+  )
   AND hr.travel_scope_access(company_id,branch_id,'travel.manage')
 );
 
