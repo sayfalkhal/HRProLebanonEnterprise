@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:13:20Z",
+  "updatedAt": "2026-12-05T17:14:02Z",
   "currentPhase": 4,
   "currentSubphase": "B010@ccbe368 includes merged F49 bind receipt fix #485 after W6 source review. F25 #483@9625f7f still awaits W1 fixes for NULL override_kind, DB-enforced completed-apply proof before approved, and opposite-branch employee-number masking. W3 #484@dcdf098 tracks these pending cases; W4/W6 independent review. W2 implements #479 UI. W5 audits/proposes F46 #453 link contract under #457/#236 before dependent UI. W2 opened #486@09317d0 for the #479 UI and W6 cleared its source, but the branch is based on stale B010@817695; W2 must sync to ccbe368 before current-base review/merge.",
   "currentBatch": "B010@ccbe368 (#481/#482 F49 UI/tests and #485 bind receipt fix merged; #483 F25 final flow open; #484 source coverage; F28/F47/F46/T07 partials merged)",
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Integrate B010; review #483 blockers, merge source-reviewed fixes, publish evidence-based dashboard and apply owner decisions.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "B010@ccbe368 / #483",
       "lastDelivery": "Merged W5 #485 after W6 source review; #483 DB/security blockers remain assigned to W1.",
       "backupTask": "Backup: B010 integration and owner decisions."
@@ -59,8 +59,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Fix #483 NULL override guard, DB-enforced completed-apply proof, and cross-branch employee-number masking.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "PR #483@9625f7f (fix in progress)",
       "lastDelivery": "Reactivated for W6/W4 findings on final DB invariant and privacy; no checks/tests.",
       "backupTask": "Backup: downstream F49 self-service routes."
@@ -71,8 +71,8 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Sync reviewed #486 F25 queue UI to current B010@ccbe368, then request current-base review.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "PR #486@09317d0 (stale base 817695; sync pending)",
       "lastDelivery": "W6 source review clear: ordered policy scope/version display, company scope, branch-chain labeling, AR/EN/FR source cases. Tests NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
@@ -83,8 +83,8 @@
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
       "task": "Extend #484 source coverage for #483 null override, completed-apply invariant, and cross-branch masking.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "PR #484@dcdf098",
       "lastDelivery": "W6 reviewed matrix; new blocker cases marked pending exact W1 patch; NOT RUN.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
@@ -95,11 +95,11 @@
       "role": "Backend F47 الأساس",
       "status": "active",
       "task": "Independently review #483 transaction/locking and DB proof before approved status.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "Review #483@9625f7f",
-      "lastDelivery": "Confirmed route transaction rollback but DB status guard lacks apply proof; NULL override remains; no checks/tests.",
-      "backupTask": "Backup: F46 link after #457 mapping."
+      "lastDelivery": "#483 exact head still has DB approval-proof and NULL override blockers; waiting W1 patch while source-auditing #449/#463.",
+      "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
     },
     {
       "id": "W5",
@@ -107,8 +107,8 @@
       "role": "واجهة F47 وربط العميل",
       "status": "active",
       "task": "Draft minimal F46 #453 outcome-to-history link API/DB contract under #457/#236, including duplicate/retry guarantees.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "Source audit #453",
       "lastDelivery": "#485 merged at B010@ccbe368 after W6 review; assigned independent F46 contract audit before dependent UI.",
       "backupTask": "Backup: F25 client review after W1 handoff."
@@ -119,8 +119,8 @@
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
       "task": "Re-review #483 exact patched head for RLS, atomic-apply DB proof, scope, privacy, and grants.",
-      "updatedAt": "2026-12-05T17:13:20Z",
-      "lastConfirmedAt": "2026-12-05T17:13:20Z",
+      "updatedAt": "2026-12-05T17:14:02Z",
+      "lastConfirmedAt": "2026-12-05T17:14:02Z",
       "branch": "Review #483@9625f7f",
       "lastDelivery": "Cleared #485; #483 blocked on NULL override, DB completed-apply proof, and cross-branch number masking; no tests.",
       "backupTask": "Backup: B010 security review."
@@ -6635,6 +6635,12 @@
       "worker": "W2/M/W6",
       "status": "active",
       "message": "W2 opened #486@09317d0 for #479 queue UI; W6 source review clear. Found PR base stale at B010@817695; W2 syncing to current B010@ccbe368 before merge. Source cases NOT RUN."
+    },
+    {
+      "at": "2026-12-05T17:14:02Z",
+      "worker": "W4/M",
+      "status": "active",
+      "message": "W4 keeps #483 final review primary and is source-auditing independent Phase 6 T07 #449/#463 gaps while W1 implements the fix; no runtime/setup/checks."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
