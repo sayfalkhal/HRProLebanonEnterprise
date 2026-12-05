@@ -410,10 +410,10 @@ final class TravelRequests {
     company: company,
     operation: operation,
     permission: 'travel.manage',
-    scopePermissions: const ['travel.manage'],
+    scopePermissions: const ['travel.manage', 'employee.read_sensitive'],
     resolveScopeBranches: (tx) async {
-      await _requireSensitiveEmployee(tx, company, employee);
       final branch = fields['branch_id'] as String?;
+      await _requireSensitiveScope(tx, actor, company, branch);
       return branch == null ? null : [branch];
     },
     canonicalInput: jsonEncode(['travel.request.create', employee, fields]),
@@ -697,7 +697,7 @@ final class TravelRequests {
       company: company,
       operation: operation,
       permission: permission,
-      scopePermissions: [permission],
+      scopePermissions: [permission, 'employee.read_sensitive'],
       resolveScopeBranches: (tx) async {
         final rows = await tx.execute(
           Sql.named('''
@@ -707,9 +707,8 @@ final class TravelRequests {
           parameters: {'company': company, 'id': id},
         );
         if (rows.isEmpty) throw const OperationDenied();
-        final employee = rows.single[0] as String;
         branch = rows.single[1] as String?;
-        await _requireSensitiveEmployee(tx, company, employee);
+        await _requireSensitiveScope(tx, actor, company, branch);
         if (includeTargetBranch && (branch == null || targetBranch == null)) {
           return null;
         }
