@@ -71,6 +71,7 @@ Map<String, dynamic> _detail({int version = 4}) => {
 Map<String, dynamic> _link({
   String claimId = 'claim-linked',
   bool reviewRequired = true,
+  bool includeSyntheticPrivateFields = false,
 }) => {
   'id': 'link-id',
   'claim_id': claimId,
@@ -81,6 +82,12 @@ Map<String, dynamic> _link({
   'linked_by': 'actor-id',
   'approved_travel_revision': 1,
   'review_required': reviewRequired,
+  if (includeSyntheticPrivateFields) ...{
+    'amount': '999.99',
+    'currency': 'USD',
+    'payment_reference': 'PAYMENT_PRIVATE_SENTINEL',
+    'receipt_id': 'RECEIPT_PRIVATE_SENTINEL',
+  },
 };
 
 Map<String, dynamic> _links({
@@ -181,7 +188,14 @@ void main() {
             return _json(_detail(), 200);
           }
           if (request.method == 'GET' && request.url.path == _linksPath) {
-            return _json(_links(links: [_link()]), 200);
+            return _json(
+              _links(
+                links: [
+                  _link(includeSyntheticPrivateFields: true),
+                ],
+              ),
+              200,
+            );
           }
           fail('Unexpected request ${request.method} ${request.url.path}');
         });
@@ -196,6 +210,8 @@ void main() {
         expect(find.byKey(const ValueKey('travel-expense-claim-link-submit')), findsNothing);
         expect(find.textContaining('999.99'), findsNothing);
         expect(find.textContaining('USD'), findsNothing);
+        expect(find.textContaining('PAYMENT_PRIVATE_SENTINEL'), findsNothing);
+        expect(find.textContaining('RECEIPT_PRIVATE_SENTINEL'), findsNothing);
         expect(paths, [_detailPath, _linksPath]);
         expect(tester.takeException(), isNull);
       },
