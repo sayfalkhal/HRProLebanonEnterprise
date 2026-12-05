@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'training_session_instructors.dart';
 
 String _sessionText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -252,6 +253,74 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     );
   }
 
+  Future<void> _manageSessionInstructors(
+    TrainingSessionRecord session,
+  ) async {
+    await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            _sessionText(
+              dialogContext,
+              'مدربو الجلسة',
+              'Session instructors',
+              'Formateurs de la session',
+            ),
+          ),
+          content: SizedBox(
+            width: 620,
+            child: SingleChildScrollView(
+              child: TrainingSessionInstructorsPanel(
+                key: ValueKey('session-instructors-${session.id}'),
+                companyId: widget.company.id,
+                sessionId: session.id,
+                sessionVersion: session.version,
+                canManage: canManageForSession,
+                onSessionVersionChanged: (version) =>
+                    _updateSessionVersion(session.id, version),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(_sessionText(dialogContext, 'إغلاق', 'Close', 'Fermer')),
+            ),
+          ],
+        ),
+      );
+  }
+
+  void _updateSessionVersion(String sessionId, int version) {
+    final current = _result;
+    if (!mounted || current == null) return;
+    setState(() {
+      _result = TrainingSessionsResult(
+        sessions: [
+          for (final session in current.sessions)
+            if (session.id == sessionId)
+              TrainingSessionRecord(
+                id: session.id,
+                courseId: session.courseId,
+                branchId: session.branchId,
+                deliveryMode: session.deliveryMode,
+                location: session.location,
+                startsAt: session.startsAt,
+                endsAt: session.endsAt,
+                capacity: session.capacity,
+                status: session.status,
+                version: version > session.version ? version : session.version,
+                createdAt: session.createdAt,
+                updatedAt: session.updatedAt,
+              )
+            else
+              session,
+        ],
+        capabilities: current.capabilities,
+      );
+    });
+  }
+
   Future<List<TrainingCourseRecord>?> _loadCourses(String token) async {
     try {
       return (await ref.read(hostProvider).trainingCourses(token, widget.company.id)).courses;
@@ -451,11 +520,27 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                 ],
               ),
               trailing: canManageForSession
-                  ? IconButton(
-                      key: ValueKey('training-session-edit-${session.id}'),
-                      tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
-                      onPressed: () => _editSession(session),
-                      icon: const Icon(Icons.edit_outlined),
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: ValueKey('training-session-instructors-${session.id}'),
+                          tooltip: _sessionText(
+                            context,
+                            'إدارة مدربي الجلسة',
+                            'Manage session instructors',
+                            'Gérer les formateurs de la session',
+                          ),
+                          onPressed: () => _manageSessionInstructors(session),
+                          icon: const Icon(Icons.group_add_outlined),
+                        ),
+                        IconButton(
+                          key: ValueKey('training-session-edit-${session.id}'),
+                          tooltip: _sessionText(context, 'تعديل الجلسة', 'Edit session', 'Modifier la session'),
+                          onPressed: () => _editSession(session),
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                      ],
                     )
                   : null,
             ),
