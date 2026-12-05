@@ -30,6 +30,7 @@ import 'performance_cycles_page.dart';
 import 'employee_shift_requests_page.dart';
 import 'shift_approval_page.dart';
 import 'employee_identity_bindings_page.dart';
+import 'my_expense_claims_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -675,6 +676,30 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 metricWidth: metricWidth,
                               ),
                             ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-f42-my-expense-claims'),
+                              title: _text(
+                                context,
+                                'مطالباتي للمصاريف',
+                                'My expense claims',
+                                'Mes notes de frais',
+                              ),
+                              detail: _text(
+                                context,
+                                'عرض المطالبات الشخصية وتعديل المسودات ومتابعة قراراتها.',
+                                'View your claims, revise drafts, and follow their decisions.',
+                                'Consultez vos demandes, modifiez les brouillons et suivez les décisions.',
+                              ),
+                              icon: Icons.receipt_long_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => MyExpenseClaimsPage(company: company),
+                                ),
+                              ),
+                            ),
+                          ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
