@@ -13,6 +13,9 @@ void main() {
   final choicesStart = workflow.indexOf('Future<Map<String, dynamic>> selfChoices(');
   final choicesEnd = workflow.indexOf('Future<Map<String, dynamic>> currencies(', choicesStart);
   final choices = workflow.substring(choicesStart, choicesEnd);
+  final capabilityStart = workflow.indexOf('Future<Map<String,bool>> _choiceCapabilities(');
+  final capabilityEnd = workflow.indexOf('List<String> _uuidArray(', capabilityStart);
+  final choiceCapabilities = workflow.substring(capabilityStart, capabilityEnd);
 
   group('F42 identity-bound expense choices source invariants (NOT RUN)', () {
     test('route is company-only, GET-only, and rejects query selectors', () {
@@ -24,10 +27,15 @@ void main() {
     });
 
     test('binding and branch are resolved in the data transaction', () {
-      expect(choices, contains('hr.employee_identity_subject(CAST(@company AS uuid))'));
-      expect(choices, contains('SELECT branch_id::text FROM hr.employee'));
+      expect(choices, contains('final scope = await _lockIdentityScope(tx, company)'));
+      expect(choices, contains("final employee = scope['employee_id'] as String"));
+      expect(choices, contains("final branch = scope['branch_id'] as String?"));
+      expect(workflow, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
       expect(choices, contains("_choiceCapabilities(tx, company, branch)"));
       expect(choices, contains("capabilities['can_read_choices'] != true"));
+      expect(choiceCapabilities, contains("'expense.claim.submit'"));
+      expect(choiceCapabilities, contains("'employee.read_sensitive'"));
+      expect(choiceCapabilities, contains('hr.can_access_branch'));
     });
 
     test('only active choices at the derived exact scope are returned', () {

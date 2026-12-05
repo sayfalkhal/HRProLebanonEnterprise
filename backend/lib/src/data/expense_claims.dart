@@ -23,7 +23,8 @@ final class ExpenseClaims {
     required String company,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    return _identitySubject(tx, company);
+    final scope = await _lockIdentityScope(tx, company);
+    return scope['employee_id'] as String;
   });
 
   Future<Map<String, dynamic>> list({
@@ -33,7 +34,9 @@ final class ExpenseClaims {
     bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    if (selfService) await _requireIdentitySubject(tx, company, employee);
+    final selfScope = selfService
+        ? await _lockIdentityScope(tx, company, employee)
+        : null;
     final permissions = await tx.execute(
       Sql.named('''
         SELECT hr.expense_claim_employee_access(
@@ -78,6 +81,7 @@ final class ExpenseClaims {
     }
     return {
       'claims': claims,
+      if (selfScope != null) 'employee_version': selfScope['employee_version'],
       'capabilities': {
         'can_read': canRead,
         'can_create_draft': canCreate,
@@ -95,7 +99,7 @@ final class ExpenseClaims {
     bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    if (selfService) await _requireIdentitySubject(tx, company, employee);
+    if (selfService) await _lockIdentityScope(tx, company, employee);
     await _requireDetailEmployeeAccess(tx, company, employee);
     final claimRows = await tx.execute(
       Sql.named('''
@@ -208,7 +212,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
-      if (selfService) await _requireIdentitySubject(tx, company, employee);
+      if (selfService) await _lockIdentityScope(tx, company, employee);
       final employeeRows = await tx.execute(
         Sql.named('''
           SELECT branch_id::text,employee_version
@@ -342,7 +346,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
-      if (selfService) await _requireIdentitySubject(tx, company, employee);
+      if (selfService) await _lockIdentityScope(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT version,current_revision,status
@@ -466,7 +470,7 @@ final class ExpenseClaims {
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
-      if (selfService) await _requireIdentitySubject(tx, company, employee);
+      if (selfService) await _lockIdentityScope(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT version,current_revision,status
@@ -700,26 +704,24 @@ final class ExpenseClaims {
     );
   }
 
-  Future<String> _identitySubject(Session tx, String company) async {
+  Future<Map<String, dynamic>> _lockIdentityScope(
+    Session tx,
+    String company, [
+    String? expectedEmployee,
+  ]) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
+        SELECT employee_id::text,branch_id::text,employee_version
+        FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))
       '''),
       parameters: {'company': company},
     );
-    final subject = rows.single[0] as String?;
-    if (subject == null) throw const OperationDenied();
-    return subject;
-  }
-
-  Future<void> _requireIdentitySubject(
-    Session tx,
-    String company,
-    String employee,
-  ) async {
-    if (await _identitySubject(tx, company) != employee) {
+    if (rows.isEmpty || (expectedEmployee != null &&
+        (rows.single[0] as String?) != expectedEmployee)) {
       throw const OperationDenied();
     }
+    return {'employee_id': rows.single[0], 'branch_id': rows.single[1],
+      'employee_version': rows.single[2]};
   }
 
   Future<List<String>?> _resolveSelfScope(
@@ -727,17 +729,8 @@ final class ExpenseClaims {
     String company,
     String employee,
   ) async {
-    await _requireIdentitySubject(tx, company, employee);
-    final rows = await tx.execute(
-      Sql.named('''
-        SELECT branch_id::text FROM hr.employee
-        WHERE company_id=CAST(@company AS uuid)
-          AND id=CAST(@employee AS uuid) AND archived_at IS NULL
-      '''),
-      parameters: {'company': company, 'employee': employee},
-    );
-    if (rows.isEmpty) throw const OperationDenied();
-    final branch = rows.single[0] as String?;
+    final scope = await _lockIdentityScope(tx, company, employee);
+    final branch = scope['branch_id'] as String?;
     return branch == null ? null : [branch];
   }
 
