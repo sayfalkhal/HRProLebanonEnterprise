@@ -41,6 +41,48 @@ final class ExpenseClaimWorkflow {
     }], 'capabilities': capabilities};
   });
 
+  Future<Map<String, dynamic>> selfChoices({
+    required String actor,
+    required String company,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final subjectRows = await tx.execute(Sql.named('''
+      SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
+    '''), parameters: {'company': company});
+    final employee = subjectRows.single[0] as String?;
+    if (employee == null) throw const OperationDenied();
+    final employeeRows = await tx.execute(Sql.named('''
+      SELECT branch_id::text FROM hr.employee
+      WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+        AND archived_at IS NULL
+    '''), parameters: {'company': company, 'employee': employee});
+    if (employeeRows.isEmpty) throw const OperationDenied();
+    final branch = employeeRows.single[0] as String?;
+    final capabilities = await _choiceCapabilities(tx, company, branch);
+    if (capabilities['can_read_choices'] != true) throw const OperationDenied();
+    final categoryRows = await tx.execute(Sql.named('''
+      SELECT id::text,code,label_ar,label_en,label_fr
+      FROM hr.expense_claim_category
+      WHERE company_id=CAST(@company AS uuid)
+        AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND active
+      ORDER BY lower(code),id
+    '''), parameters: {'company': company, 'branch': branch});
+    final currencyRows = await tx.execute(Sql.named('''
+      SELECT currency FROM hr.expense_claim_currency
+      WHERE company_id=CAST(@company AS uuid)
+        AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid) AND active
+      ORDER BY currency
+    '''), parameters: {'company': company, 'branch': branch});
+    return {
+      'categories': [for (final row in categoryRows) {
+        'id': row[0], 'code': row[1], 'label_ar': row[2],
+        'label_en': row[3], 'label_fr': row[4],
+      }],
+      'currencies': [for (final row in currencyRows) row[0]],
+      'capabilities': {'can_read_choices': true},
+    };
+  });
+
   Future<Map<String, dynamic>> currencies({
     required String actor, required String company, required String? branch,
   }) => pool.runTx((tx) async {
