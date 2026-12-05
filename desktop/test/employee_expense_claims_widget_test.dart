@@ -85,6 +85,7 @@ Map<String, dynamic> _claimDetail({
   String status = 'draft',
   int version = 1,
   int currentRevision = 1,
+  String? categoryId,
   Map<String, dynamic>? capabilities,
   List<Map<String, dynamic>>? revisions,
   List<Map<String, dynamic>>? history,
@@ -102,7 +103,7 @@ Map<String, dynamic> _claimDetail({
           'incurred_on': '2026-12-01',
           'amount': '14.25',
           'currency': 'QWE',
-          'category_id': null,
+          'category_id': categoryId,
           'project_reference': null,
           'cost_center_id': null,
           'purpose': 'Synthetic original purpose',
@@ -301,6 +302,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('submit remains disabled until a category ID is available', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          canSubmit: true,
+          claims: [_claimMetadata()],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      fail('No mutation should be sent without a selected category');
+    });
+    await _openClaims(tester, client);
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    final submit = tester.widget<TextButton>(find.byKey(const ValueKey('expense-claim-submit')));
+    expect(submit.onPressed, isNull);
+    expect(find.text('Choose an active category in the employee’s exact scope before submitting.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('submit retry after ambiguous response reuses the same versioned operation', (
     tester,
   ) async {
@@ -346,6 +381,7 @@ void main() {
           _claimDetail(
             status: status,
             version: 4,
+            categoryId: '93000000-0000-4000-a000-000000000010',
             capabilities: {
               'can_read': true,
               'can_submit': status == 'draft',

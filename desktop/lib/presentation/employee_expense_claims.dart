@@ -1195,6 +1195,8 @@ class _EmployeeExpenseClaimsViewState
         : const <String, dynamic>{};
     final status = '${claim['status'] ?? ''}';
     final caps = _detailCapabilities;
+    final hasActiveCategoryChoice = current['category_id'] is String &&
+        (current['category_id'] as String).trim().isNotEmpty;
     return Column(
       key: const ValueKey('expense-claim-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1235,7 +1237,9 @@ class _EmployeeExpenseClaimsViewState
             if (isDraft && caps['can_submit'] == true)
               TextButton.icon(
                 key: const ValueKey('expense-claim-submit'),
-                onPressed: _withdrawBusy ? null : () => _transitionClaim('submit'),
+                onPressed: _withdrawBusy || !hasActiveCategoryChoice
+                    ? null
+                    : () => _transitionClaim('submit'),
                 icon: const Icon(Icons.send_outlined),
                 label: Text(_claimText(context, 'تقديم', 'Submit', 'Soumettre')),
               ),
@@ -1289,6 +1293,19 @@ class _EmployeeExpenseClaimsViewState
           _claimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
           _costCenterLabel(locale, current['cost_center_id']),
         ),
+        if (isDraft && caps['can_submit'] == true && !hasActiveCategoryChoice)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _claimText(
+                context,
+                'يلزم اختيار فئة نشطة في النطاق الدقيق للموظف قبل التقديم.',
+                'Choose an active category in the employee’s exact scope before submitting.',
+                'Choisissez une catégorie active dans la portée exacte de l’employé avant la soumission.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         if (revisions.length > 1) ...[
           const SizedBox(height: 12),
           Text(
