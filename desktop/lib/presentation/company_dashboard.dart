@@ -13,6 +13,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'travel_approval_policy_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -217,6 +218,12 @@ class CompanyDashboardPage extends ConsumerWidget {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
+                          Consumer(
+                            builder: (context, ref, _) => TravelApprovalPolicyEntry(
+                              company: company,
+                              metricWidth: metricWidth,
+                            ),
+                          ),
                           Consumer(
                             builder: (context, ref, _) {
                               final branchCanReadAttendance = summary.canReadEmployees
