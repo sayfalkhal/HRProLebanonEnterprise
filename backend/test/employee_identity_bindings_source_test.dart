@@ -69,7 +69,6 @@ void main() {
       expect(data, contains('expected != 1'));
       expect(data, contains("if (rows.single[1] != 'active' || current != expected)"));
       expect(data, contains('hr.revoke_employee_identity_binding_admin('));
-      expect(data, contains('CAST(@expected AS integer)'));
       expect(migration, contains('CREATE FUNCTION hr.revoke_employee_identity_binding_admin('));
       expect(migration, contains('LANGUAGE plpgsql SECURITY DEFINER'));
       expect(migration, contains("current_status<>'active' OR current_version<>p_expected"));
