@@ -40,40 +40,41 @@ String _fleetStatus(BuildContext context, String status) => switch (status) {
   'inactive' => _fleetText(context, 'غير نشطة', 'Inactive', 'Inactif'),
   'disposed' => _fleetText(context, 'مستبعدة', 'Disposed', 'Retiré'),
   'maintenance' => _fleetText(context, 'صيانة', 'Maintenance', 'Entretien'),
-  _ => status,
+  _ => _fleetText(context, 'حالة أخرى', 'Other status', 'Autre état'),
 };
 
 String _fleetServiceType(BuildContext context, String value) => switch (value) {
   'maintenance' => _fleetText(context, 'صيانة', 'Maintenance', 'Entretien'),
   'repair' => _fleetText(context, 'إصلاح', 'Repair', 'Réparation'),
   'inspection' => _fleetText(context, 'فحص', 'Inspection', 'Inspection'),
-  _ => value,
+  'fuel' => _fleetText(context, 'وقود', 'Fuel', 'Carburant'),
+  _ => _fleetText(context, 'نوع خدمة آخر', 'Other service type', 'Autre type de service'),
 };
 
 String _fleetServiceState(BuildContext context, String value) => switch (value) {
   'scheduled' => _fleetText(context, 'مجدولة', 'Scheduled', 'Planifié'),
   'completed' => _fleetText(context, 'مكتملة', 'Completed', 'Terminé'),
   'cancelled' => _fleetText(context, 'ملغاة', 'Cancelled', 'Annulé'),
-  _ => value,
+  _ => _fleetText(context, 'حالة خدمة أخرى', 'Other service status', 'Autre état de service'),
 };
 
 String _fleetExpenseType(BuildContext context, String value) => switch (value) {
   'fuel' => _fleetText(context, 'وقود', 'Fuel', 'Carburant'),
   'expense' => _fleetText(context, 'مصروف آخر', 'Other expense', 'Autre dépense'),
-  _ => value,
+  _ => _fleetText(context, 'نوع مصروف آخر', 'Other expense type', 'Autre type de dépense'),
 };
 
 String _fleetAssignmentStatus(BuildContext context, String value) => switch (value) {
   'active' => _fleetText(context, 'قيد الاستخدام', 'Active', 'En cours'),
   'returned' => _fleetText(context, 'مُعادة', 'Returned', 'Retourné'),
-  _ => value,
+  _ => _fleetText(context, 'حالة تعيين أخرى', 'Other assignment status', 'Autre état d’affectation'),
 };
 
 String _fleetReturnCondition(BuildContext context, String value) => switch (value) {
   'good' => _fleetText(context, 'جيدة', 'Good', 'Bon'),
   'damaged' => _fleetText(context, 'متضررة', 'Damaged', 'Endommagé'),
   'needs_service' => _fleetText(context, 'تحتاج صيانة', 'Needs service', 'À entretenir'),
-  _ => value,
+  _ => _fleetText(context, 'حالة إرجاع أخرى', 'Other return condition', 'Autre état de retour'),
 };
 
 String _fleetHistoryResource(BuildContext context, String value) => switch (value) {
