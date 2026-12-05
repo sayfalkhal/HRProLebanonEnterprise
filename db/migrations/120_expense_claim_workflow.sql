@@ -229,12 +229,12 @@ ALTER TABLE hr.expense_claim_review_decision ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY expense_claim_category_read ON hr.expense_claim_category FOR SELECT
   USING (hr.expense_claim_config_access(company_id,branch_id)
-    OR (branch_id IS NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')))
-    OR (branch_id IS NOT NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.submit')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.review'))));
+    OR (active AND ((branch_id IS NULL
+      AND hr.can_access(company_id,'expense.claim.submit')
+      AND hr.can_access(company_id,'employee.read_sensitive'))
+      OR (branch_id IS NOT NULL
+        AND hr.can_access_branch(company_id,branch_id,'expense.claim.submit')
+        AND hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')))));
 CREATE POLICY expense_claim_category_insert ON hr.expense_claim_category FOR INSERT
   WITH CHECK (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_category_update ON hr.expense_claim_category FOR UPDATE
@@ -242,25 +242,19 @@ CREATE POLICY expense_claim_category_update ON hr.expense_claim_category FOR UPD
   WITH CHECK (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_currency_read ON hr.expense_claim_currency FOR SELECT
   USING (hr.expense_claim_config_access(company_id,branch_id)
-    OR (branch_id IS NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')))
-    OR (branch_id IS NOT NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.submit')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.review'))));
+    OR (active AND ((branch_id IS NULL
+      AND hr.can_access(company_id,'expense.claim.submit')
+      AND hr.can_access(company_id,'employee.read_sensitive'))
+      OR (branch_id IS NOT NULL
+        AND hr.can_access_branch(company_id,branch_id,'expense.claim.submit')
+        AND hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')))));
 CREATE POLICY expense_claim_currency_insert ON hr.expense_claim_currency FOR INSERT
   WITH CHECK (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_currency_update ON hr.expense_claim_currency FOR UPDATE
   USING (hr.expense_claim_config_access(company_id,branch_id))
   WITH CHECK (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_policy_read ON hr.expense_claim_review_policy FOR SELECT
-  USING (hr.expense_claim_config_access(company_id,branch_id)
-    OR (branch_id IS NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')))
-    OR (branch_id IS NOT NULL AND (hr.can_access(company_id,'expense.claim.submit')
-      OR hr.can_access(company_id,'expense.claim.review')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.submit')
-      OR hr.can_access_branch(company_id,branch_id,'expense.claim.review'))));
+  USING (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_policy_insert ON hr.expense_claim_review_policy FOR INSERT
   WITH CHECK (hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_policy_update ON hr.expense_claim_review_policy FOR UPDATE
@@ -617,6 +611,59 @@ REVOKE ALL ON FUNCTION hr.guard_expense_claim_review_step() FROM PUBLIC;
 CREATE TRIGGER expense_claim_review_step_guard BEFORE INSERT ON hr.expense_claim_review_step
   FOR EACH ROW EXECUTE FUNCTION hr.guard_expense_claim_review_step();
 
+CREATE FUNCTION hr.open_expense_claim_review_cycle(
+  p_company uuid,p_employee uuid,p_claim uuid,p_revision integer,p_cycle integer,p_branch uuid
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+DECLARE
+  claim_row hr.expense_claim%ROWTYPE;
+  policy_id uuid;
+  policy_version integer;
+  reviewer_ids uuid[];
+  step_no integer;
+BEGIN
+  IF NOT hr.expense_claim_employee_access(p_company,p_employee,'expense.claim.submit') THEN
+    RAISE EXCEPTION 'expense claim submit scope denied' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO claim_row FROM hr.expense_claim c
+    WHERE c.company_id=p_company AND c.employee_id=p_employee AND c.id=p_claim FOR UPDATE;
+  IF NOT FOUND OR claim_row.current_revision<>p_revision
+      OR claim_row.current_cycle+1<>p_cycle
+      OR claim_row.branch_id_at_submission IS DISTINCT FROM p_branch
+      OR claim_row.status NOT IN ('draft','rejected') THEN
+    RAISE EXCEPTION 'expense claim review cycle conflict' USING ERRCODE='P0409';
+  END IF;
+
+  SELECT p.id,p.version,p.reviewer_user_ids
+    INTO policy_id,policy_version,reviewer_ids
+    FROM hr.expense_claim_review_policy p
+    JOIN hr.expense_claim_revision r ON r.company_id=p.company_id
+      AND r.employee_id=p_employee AND r.claim_id=p_claim AND r.revision=p_revision
+    JOIN hr.expense_claim_category cat ON cat.company_id=r.company_id
+      AND cat.id=r.category_id AND cat.branch_id IS NOT DISTINCT FROM p_branch AND cat.active
+    JOIN hr.expense_claim_currency cur ON cur.company_id=r.company_id
+      AND cur.currency=r.currency AND cur.branch_id IS NOT DISTINCT FROM p_branch AND cur.active
+    WHERE p.company_id=p_company AND p.branch_id IS NOT DISTINCT FROM p_branch AND p.active
+    FOR UPDATE OF p,cat,cur;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'expense claim category, currency, or policy unavailable' USING ERRCODE='P0409';
+  END IF;
+  IF hr.actor_id()=ANY(reviewer_ids) THEN
+    RAISE EXCEPTION 'submitter cannot review expense claim' USING ERRCODE='P0409';
+  END IF;
+
+  INSERT INTO hr.expense_claim_review_cycle(company_id,employee_id,claim_id,revision,cycle,
+      branch_id,policy_id,policy_version,reviewer_user_ids,submitted_by,status,operation_id)
+    VALUES(p_company,p_employee,p_claim,p_revision,p_cycle,p_branch,policy_id,policy_version,
+      reviewer_ids,hr.actor_id(),'pending',NULLIF(current_setting('hr.operation_id',true),'')::uuid);
+  FOR step_no IN 1..cardinality(reviewer_ids) LOOP
+    INSERT INTO hr.expense_claim_review_step(company_id,employee_id,claim_id,cycle,
+      step_number,reviewer_user_id)
+    VALUES(p_company,p_employee,p_claim,p_cycle,step_no,reviewer_ids[step_no]);
+  END LOOP;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.open_expense_claim_review_cycle(uuid,uuid,uuid,integer,integer,uuid) FROM PUBLIC;
+
 CREATE FUNCTION hr.guard_expense_claim_review_decision()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
 DECLARE current_step integer; next_reviewer uuid;
@@ -874,6 +921,7 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.open_expense_claim_review_cycle(uuid,uuid,uuid,integer,integer,uuid) TO hrpro_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
@@ -888,6 +936,7 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.open_expense_claim_review_cycle(uuid,uuid,uuid,integer,integer,uuid) TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hr_dev_api';
   END IF;
 END
