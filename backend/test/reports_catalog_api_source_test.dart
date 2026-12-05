@@ -23,8 +23,10 @@ void main() {
       late HttpClient client;
       late String companyA;
       late String companyB;
+      late String branchA;
       late Map<String, String> usernames;
       late Map<String, String> actorIds;
+      late String branchOnlyName;
       late String suffix;
 
       const password = 'synthetic F48 report catalog credential';
@@ -59,6 +61,7 @@ void main() {
           for (final key in permissionsByCase.keys)
             key: 'f48_catalog_${key}_$suffix',
         };
+        branchOnlyName = 'f48_catalog_branch_only_$suffix';
         owner = open('hr_dev_owner', env['HRPRO_DB_OWNER_PASSWORD']!);
         runtime = open('hr_dev_api', env['HRPRO_DB_PASSWORD']!);
         final hash = await passwords.hash(password);
@@ -75,6 +78,19 @@ void main() {
           if (companyAId == null || companyBId == null) {
             throw StateError('Synthetic companies are required for F48 source cases');
           }
+
+          final branchResult = await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.branch(company_id,code,name_ar,name_en,name_fr)
+              VALUES(CAST(@company AS uuid),@code,'فرع اختبار','Test branch','Succursale test')
+              RETURNING id::text
+            '''),
+            parameters: {
+              'company': companyAId,
+              'code': 'F48${suffix.substring(0, 10).toUpperCase()}',
+            },
+          );
+          final branchId = branchResult.single.first as String;
 
           final ids = <String, String>{};
           for (final entry in permissionsByCase.entries) {
@@ -135,9 +151,63 @@ void main() {
               );
             }
           }
-          return (companyAId, companyBId, ids);
+          final branchActorResult = await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.app_user(username,password_hash)
+              VALUES(@username,@hash) RETURNING id::text
+            '''),
+            parameters: {'username': branchOnlyName, 'hash': hash},
+          );
+          final branchActor = branchActorResult.single.first as String;
+          ids['branch_only_sensitive_reader'] = branchActor;
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.membership(company_id,user_id)
+              VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+            '''),
+            parameters: {'company': companyAId, 'actor': branchActor},
+          );
+          final branchRole = 'f48_branch_${suffix.substring(0, 8)}';
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.company_role(company_id,role_code,title)
+              VALUES(CAST(@company AS uuid),@role,'Synthetic F48 branch reader')
+            '''),
+            parameters: {'company': companyAId, 'role': branchRole},
+          );
+          for (final permission in ['employee.read_sensitive', 'employee.read']) {
+            await tx.execute(
+              Sql.named('''
+                INSERT INTO hr.role_permission(company_id,role_code,permission)
+                VALUES(CAST(@company AS uuid),@role,@permission)
+              '''),
+              parameters: {
+                'company': companyAId,
+                'role': branchRole,
+                'permission': permission,
+              },
+            );
+          }
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.user_branch_role(
+                company_id,branch_id,user_id,role_code,created_by
+              ) VALUES(
+                CAST(@company AS uuid),CAST(@branch AS uuid),
+                CAST(@actor AS uuid),@role,CAST(@creator AS uuid)
+              )
+            '''),
+            parameters: {
+              'company': companyAId,
+              'branch': branchId,
+              'actor': branchActor,
+              'role': branchRole,
+              'creator': branchActor,
+            },
+          );
+          return (companyAId, companyBId, branchId, ids);
         });
-        (companyA, companyB, actorIds) = fixture;
+        (companyA, companyB, branchA, actorIds) = fixture;
 
         client = HttpClient();
         server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -180,6 +250,19 @@ void main() {
             );
             await tx.execute(
               Sql.named('''
+                DELETE FROM hr.user_branch_role
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+                  AND user_id=CAST(@actor AS uuid)
+              '''),
+              parameters: {
+                'company': companyA,
+                'branch': branchA,
+                'actor': actorIds['branch_only_sensitive_reader'],
+              },
+            );
+            await tx.execute(
+              Sql.named('''
                 DELETE FROM hr.membership
                 WHERE company_id=CAST(@company AS uuid)
                   AND user_id=ANY(CAST(@actors AS uuid[]))
@@ -205,11 +288,30 @@ void main() {
                 parameters: {'company': companyA, 'role': role},
               );
             }
+            final branchRole = 'f48_branch_${suffix.substring(0, 8)}';
+            await tx.execute(
+              Sql.named('''
+                DELETE FROM hr.role_permission
+                WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              '''),
+              parameters: {'company': companyA, 'role': branchRole},
+            );
+            await tx.execute(
+              Sql.named('''
+                DELETE FROM hr.company_role
+                WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              '''),
+              parameters: {'company': companyA, 'role': branchRole},
+            );
             await tx.execute(
               Sql.named('''
                 DELETE FROM hr.app_user WHERE id=ANY(CAST(@actors AS uuid[]))
               '''),
               parameters: {'actors': actors},
+            );
+            await tx.execute(
+              Sql.named('DELETE FROM hr.branch WHERE company_id=CAST(@company AS uuid) AND id=CAST(@branch AS uuid)'),
+              parameters: {'company': companyA, 'branch': branchA},
             );
             await tx.execute('RELEASE SAVEPOINT f48_catalog_cleanup');
           } catch (_) {
@@ -246,11 +348,14 @@ void main() {
       }
 
       Future<String> login(String caseName) async {
+        final username = caseName == 'branch_only_sensitive_reader'
+            ? branchOnlyName
+            : usernames[caseName];
         final response = await call(
           'POST',
           '/v1/session',
           body: {
-            'username': usernames[caseName],
+            'username': username,
             'password': password,
           },
         );
@@ -294,6 +399,19 @@ void main() {
         );
         expect(foreign.status, 200, reason: '${foreign.body}');
         expect(foreign.body, {
+          'reports': [
+            {'id': 'attendance', 'capabilities': {'can_read': false}},
+            {'id': 'payroll', 'capabilities': {'can_read': false}},
+          ],
+        });
+
+        final branchOnly = await call(
+          'GET',
+          '/v1/companies/$companyA/reports/catalog',
+          token: await login('branch_only_sensitive_reader'),
+        );
+        expect(branchOnly.status, 200, reason: '${branchOnly.body}');
+        expect(branchOnly.body, {
           'reports': [
             {'id': 'attendance', 'capabilities': {'can_read': false}},
             {'id': 'payroll', 'capabilities': {'can_read': false}},
