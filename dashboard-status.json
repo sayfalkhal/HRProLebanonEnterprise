@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:06:00Z",
+  "updatedAt": "2026-12-05T07:02:36Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -69,8 +69,8 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "F42 stage-2 UI/client active on task/B010-W2-F42-stage2-ui; next separate #363 F47 UI permission gating from exact server capability, without #360 changes.",
-      "updatedAt": "2026-12-05T07:06:00Z",
-      "lastConfirmedAt": "2026-12-05T07:06:00Z",
+      "updatedAt": "2026-12-05T07:02:36Z",
+      "lastConfirmedAt": "2026-12-05T07:02:36Z",
       "branch": "task/B010-W2-F42-stage2-ui (batch/B010@ea28038)",
       "lastDelivery": "Started #220/7433773107 UI; now preparing #363 manage-control visibility fix as independent backup."
     },
@@ -91,8 +91,8 @@
       "role": "Backend F47 الأساس",
       "status": "active",
       "task": "Implement F42 migration120/backend on task/B010-W4-F42-workflow-foundation; add independent partial-unique correction guard to #364 migration116; do not alter #360 policy.",
-      "updatedAt": "2026-12-05T07:06:00Z",
-      "lastConfirmedAt": "2026-12-05T07:06:00Z",
+      "updatedAt": "2026-12-05T07:02:36Z",
+      "lastConfirmedAt": "2026-12-05T07:02:36Z",
       "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
       "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
     },
@@ -113,8 +113,8 @@
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
       "task": "F47 #363/#364 audit complete: report forked correction records and unconditional UI actions; assess owner-blocked #360 pieces separately.",
-      "updatedAt": "2026-12-05T07:06:00Z",
-      "lastConfirmedAt": "2026-12-05T07:06:00Z",
+      "updatedAt": "2026-12-05T07:02:36Z",
+      "lastConfirmedAt": "2026-12-05T07:02:36Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Found duplicate correction-chain risk in #364; targeted partial unique indexes. Found unconditional #363 buttons; backend authorization remains authoritative."
     }
@@ -5475,13 +5475,13 @@
       "message": "Started F42 stage-2 UI branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038; contract #220/7433773107, no checks."
     },
     {
-      "at": "2026-12-05T07:06:00Z",
+      "at": "2026-12-05T07:02:36Z",
       "worker": "W6/W4",
       "status": "active",
       "message": "F47 audit found correction-chain fork risk; W4 assigned unique indexes on unmerged migration116, unrelated to #360 policy."
     },
     {
-      "at": "2026-12-05T07:06:00Z",
+      "at": "2026-12-05T07:02:36Z",
       "worker": "W2",
       "status": "active",
       "message": "F42 stage-2 UI ongoing; separate F47 #363 manage-control gating assigned, no #360 policy changes."
