@@ -103,14 +103,20 @@ class _F44GoalHistoryPageState extends State<F44GoalHistoryPage> {
     ),
   );
 
-  Widget _entryTile(BuildContext context, F44GoalAuditEntry entry) {
+  Widget _entryTile(
+    BuildContext context,
+    F44GoalAuditEntry entry,
+    int rowIndex,
+  ) {
     final details = <String>[
       if (entry.summary != null && entry.summary!.isNotEmpty) entry.summary!,
       entry.occurredAt,
     ];
     final note = entry.note?.trim();
     return Card(
-      key: ValueKey('f44-goal-history-${entry.kind}-${entry.version ?? entry.occurredAt}'),
+      key: ValueKey(
+        'f44-goal-history-${entry.kind}-${entry.version ?? entry.occurredAt}-$rowIndex',
+      ),
       child: ListTile(
         leading: Icon(switch (entry.kind) {
           'revision' => Icons.edit_note_outlined,
@@ -130,7 +136,7 @@ class _F44GoalHistoryPageState extends State<F44GoalHistoryPage> {
                 child: Text(
                   '${_historyText(context, 'ملاحظة', 'Note', 'Note')}: $note',
                   key: ValueKey(
-                    'f44-goal-history-note-${entry.version ?? entry.occurredAt}',
+                    'f44-goal-history-note-${entry.version ?? entry.occurredAt}-$rowIndex',
                   ),
                 ),
               ),
@@ -172,7 +178,10 @@ class _F44GoalHistoryPageState extends State<F44GoalHistoryPage> {
             )
           : ListView(
               padding: const EdgeInsets.all(16),
-              children: [for (final entry in history.entries) _entryTile(context, entry)],
+              children: [
+                for (var rowIndex = 0; rowIndex < history.entries.length; rowIndex++)
+                  _entryTile(context, history.entries[rowIndex], rowIndex),
+              ],
             ),
     );
   }
