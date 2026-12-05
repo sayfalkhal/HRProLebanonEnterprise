@@ -1,6 +1,6 @@
 # F42 category-code update source matrix
 
-**Dependency:** W1 PR #530@`35c6946f870bf783656cccc32467f92faf94189b`.
+**Dependency:** W1 PR #530@`8ebcebcdbd8a71f5fe4f78dadefdb351de4cc22d`.
 These source assertions are **NOT RUN** and are not functional acceptance.
 
 | Invariant | Source coverage |
