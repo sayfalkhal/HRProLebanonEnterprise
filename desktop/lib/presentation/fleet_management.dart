@@ -17,6 +17,13 @@ String _fleetText(BuildContext context, String ar, String en, String fr) =>
 String _fleetDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
+bool _fleetDateIsValid(String value) {
+  final trimmed = value.trim();
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)) return false;
+  final parsed = DateTime.tryParse('${trimmed}T00:00:00Z');
+  return parsed != null && _fleetDate(parsed.toUtc()) == trimmed;
+}
+
 String _fleetOperationKey(
   String action,
   Map<String, Object?> fields, {
@@ -93,6 +100,7 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
   List<Map<String, dynamic>> _vehicles = [];
   bool _loading = true;
   Object? _error;
+  int _loadGeneration = 0;
   final _pendingOperations = <String, String>{};
 
   @override
@@ -102,8 +110,18 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _vehicles = [];
+          _error = const HostError(ApiFailure.unauthorized);
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -112,11 +130,20 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
       final vehicles = await ref
           .read(hostProvider)
           .fleetVehicles(token, widget.company.id);
-      if (mounted) setState(() => _vehicles = vehicles);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _vehicles = vehicles);
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _vehicles = [];
+          _error = error;
+        });
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -176,6 +203,7 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('fleet-add-vehicle'),
         onPressed: _createVehicle,
         icon: const Icon(Icons.add),
         label: Text(
@@ -279,6 +307,7 @@ class _FleetVehicleCard extends StatelessWidget {
     ].where((value) => value.isNotEmpty).join(' · ');
     return Card(
       child: ListTile(
+        key: ValueKey('fleet-vehicle-${vehicle['id']}'),
         onTap: onTap,
         leading: const CircleAvatar(child: Icon(Icons.directions_car_outlined)),
         title: Text(
@@ -315,12 +344,12 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
   final _year = TextEditingController();
   final _vin = TextEditingController();
   final _plate = TextEditingController();
-  final _odometer = TextEditingController(text: '0');
+  final _odometer = TextEditingController();
   final _branchId = TextEditingController();
   final _acquiredOn = TextEditingController();
   final _licenseExpires = TextEditingController();
   final _insuranceExpires = TextEditingController();
-  String _status = 'active';
+  String? _status;
 
   @override
   void dispose() {
@@ -347,8 +376,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
 
   String? _date(String? value) {
     if (value == null || value.trim().isEmpty) return null;
-    final parsed = DateTime.tryParse(value.trim());
-    if (parsed == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value.trim())) {
+    if (!_fleetDateIsValid(value)) {
       return _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.');
     }
     return null;
@@ -372,7 +400,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
       'vehicle_type': _type.text.trim(),
       'make': _make.text.trim(),
       'model': _model.text.trim(),
-      'status': _status,
+      'status': _status!,
       'odometer_km': int.parse(_odometer.text.trim()),
       'branch_id': nullable(_branchId),
       'year': _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
@@ -394,26 +422,30 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              _field(_type, _fleetText(context, 'نوع المركبة', 'Vehicle type', 'Type de véhicule'), validator: _required),
-              _field(_make, _fleetText(context, 'الصانع', 'Make', 'Marque'), validator: _required),
-              _field(_model, _fleetText(context, 'الطراز', 'Model', 'Modèle'), validator: _required),
+              _field(_type, _fleetText(context, 'نوع المركبة', 'Vehicle type', 'Type de véhicule'), validator: _required, key: const ValueKey('fleet-vehicle-type')),
+              _field(_make, _fleetText(context, 'الصانع', 'Make', 'Marque'), validator: _required, key: const ValueKey('fleet-vehicle-make')),
+              _field(_model, _fleetText(context, 'الطراز', 'Model', 'Modèle'), validator: _required, key: const ValueKey('fleet-vehicle-model')),
               _field(_year, _fleetText(context, 'سنة الصنع (اختياري)', 'Year (optional)', 'Année (facultatif)'), validator: _integer),
               _field(_vin, 'VIN', direction: TextDirection.ltr),
               _field(_plate, _fleetText(context, 'لوحة التسجيل', 'Plate', 'Immatriculation'), direction: TextDirection.ltr),
-              _field(_odometer, _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'), validator: (value) => _integer(value, required: true), direction: TextDirection.ltr),
+              _field(_odometer, _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'), validator: (value) => _integer(value, required: true), direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-odometer')),
               _field(_branchId, _fleetText(context, 'معرّف الفرع (فارغ للشركة)', 'Branch ID (blank for company-wide)', 'ID de succursale (vide pour toute l’entreprise)'), direction: TextDirection.ltr),
               _field(_acquiredOn, _fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le'), validator: _date, direction: TextDirection.ltr),
               _field(_licenseExpires, _fleetText(context, 'انتهاء الترخيص (اختياري)', 'License expiry (optional)', 'Expiration du permis (facultatif)'), validator: _date, direction: TextDirection.ltr),
               _field(_insuranceExpires, _fleetText(context, 'انتهاء التأمين (اختياري)', 'Insurance expiry (optional)', 'Expiration de l’assurance (facultatif)'), validator: _date, direction: TextDirection.ltr),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
+                key: const ValueKey('fleet-vehicle-status'),
                 initialValue: _status,
                 decoration: InputDecoration(labelText: _fleetText(context, 'الحالة', 'Status', 'Statut')),
                 items: [
                   for (final value in ['active', 'inactive', 'disposed', 'maintenance'])
                     DropdownMenuItem(value: value, child: Text(_fleetStatus(context, value))),
                 ],
-                onChanged: (value) => setState(() => _status = value ?? 'active'),
+                validator: (value) => value == null
+                    ? _fleetText(context, 'اختر حالة.', 'Choose a status.', 'Choisissez un statut.')
+                    : null,
+                onChanged: (value) => setState(() => _status = value),
               ),
               const SizedBox(height: 8),
               Text(
@@ -427,7 +459,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(_fleetText(context, 'إلغاء', 'Cancel', 'Annuler'))),
-      FilledButton(onPressed: _save, child: Text(_fleetText(context, 'حفظ', 'Save', 'Enregistrer'))),
+      FilledButton(key: const ValueKey('fleet-vehicle-save'), onPressed: _save, child: Text(_fleetText(context, 'حفظ', 'Save', 'Enregistrer'))),
     ],
   );
 
@@ -436,9 +468,11 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
     String label, {
     String? Function(String?)? validator,
     TextDirection? direction,
+    Key? key,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      key: key,
       controller: controller,
       validator: validator,
       textDirection: direction,
@@ -466,6 +500,7 @@ class _FleetVehicleDetailsDialogState
   bool _loading = true;
   Object? _error;
   bool _changed = false;
+  int _loadGeneration = 0;
   final _pendingOperations = <String, String>{};
 
   @override
@@ -476,11 +511,26 @@ class _FleetVehicleDetailsDialogState
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _assignments = [];
+          _serviceRecords = [];
+          _expenseRecords = [];
+          _error = const HostError(ApiFailure.unauthorized);
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
+        _assignments = [];
+        _serviceRecords = [];
+        _expenseRecords = [];
     });
     try {
       final client = ref.read(hostProvider);
@@ -505,7 +555,7 @@ class _FleetVehicleDetailsDialogState
         widget.company.id,
         vehicleId,
       );
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _vehicle = currentVehicle;
           _assignments = items;
@@ -514,9 +564,18 @@ class _FleetVehicleDetailsDialogState
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _assignments = [];
+          _serviceRecords = [];
+          _expenseRecords = [];
+          _error = error;
+        });
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -637,10 +696,7 @@ class _FleetVehicleDetailsDialogState
   Future<void> _addExpenseRecord() async {
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => _FleetExpenseFormDialog(
-        companyCurrency: widget.company.profile['currency'] ?? 'LBP',
-        records: _expenseRecords,
-      ),
+      builder: (_) => _FleetExpenseFormDialog(records: _expenseRecords),
     );
     if (fields == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -683,6 +739,7 @@ class _FleetVehicleDetailsDialogState
         _fleetText(context, 'سجل التعيينات', 'Assignment history', 'Historique des affectations'),
         _fleetText(context, 'تعيين', 'Assign', 'Affecter'),
         Icons.person_add_alt_1_outlined,
+        const ValueKey('fleet-add-assignment'),
         _assign,
       ),
       Expanded(
@@ -693,8 +750,12 @@ class _FleetVehicleDetailsDialogState
                 itemBuilder: (context, index) {
                   final assignment = _assignments[index];
                   final open = assignment['returned_on'] == null;
-                  final employeeLabel = widget.company.canReadSensitive
-                      ? assignment['employee_label'] as String?
+                  // The API returns a label only when the current request has
+                  // employee.read_sensitive. Do not gate it with the cached
+                  // company-directory capability bit, which can be stale.
+                  final rawEmployeeLabel = assignment['employee_label'];
+                  final employeeLabel = rawEmployeeLabel is String
+                      ? rawEmployeeLabel
                       : null;
                   final title = employeeLabel == null || employeeLabel.isEmpty
                       ? _fleetText(context, 'تعيين موظف', 'Employee assignment', 'Affectation employé')
@@ -733,6 +794,7 @@ class _FleetVehicleDetailsDialogState
         _fleetText(context, 'سجل الخدمة', 'Service history', 'Historique d’entretien'),
         _fleetText(context, 'إضافة سجل', 'Add record', 'Ajouter un dossier'),
         Icons.build_outlined,
+        const ValueKey('fleet-add-service'),
         _addServiceRecord,
       ),
       Expanded(
@@ -772,6 +834,7 @@ class _FleetVehicleDetailsDialogState
         _fleetText(context, 'مصروفات المركبة', 'Vehicle expenses', 'Dépenses du véhicule'),
         _fleetText(context, 'إضافة مصروف', 'Add expense', 'Ajouter une dépense'),
         Icons.receipt_long_outlined,
+        const ValueKey('fleet-add-expense'),
         _addExpenseRecord,
       ),
       Expanded(
@@ -806,6 +869,7 @@ class _FleetVehicleDetailsDialogState
     String title,
     String action,
     IconData icon,
+    Key actionKey,
     VoidCallback onPressed,
   ) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -813,6 +877,7 @@ class _FleetVehicleDetailsDialogState
       children: [
         Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
         FilledButton.icon(
+          key: actionKey,
           onPressed: onPressed,
           icon: Icon(icon),
           label: Text(action),
@@ -838,14 +903,21 @@ class _FleetVehicleDetailsDialogState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${_vehicle['make'] ?? ''} ${_vehicle['model'] ?? ''}'.trim(),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        Text(
-                          '${_vehicle['plate'] ?? ''} · ${_fleetStatus(context, _vehicle['status'] as String)}',
-                          textDirection: TextDirection.ltr,
-                        ),
+                        if (_error != null || _loading) ...[
+                          Text(
+                            _fleetText(context, 'تفاصيل المركبة', 'Vehicle details', 'Détails du véhicule'),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ] else ...[
+                          Text(
+                            '${_vehicle['make'] ?? ''} ${_vehicle['model'] ?? ''}'.trim(),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          Text(
+                            '${_vehicle['plate'] ?? ''} · ${_fleetStatus(context, _vehicle['status'] as String)}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -900,9 +972,9 @@ class _FleetAssignmentFormDialog extends StatefulWidget {
 class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> {
   final _form = GlobalKey<FormState>();
   final _employeeId = TextEditingController();
-  final _assignedOn = TextEditingController(text: _fleetDate(DateTime.now()));
+  final _assignedOn = TextEditingController();
   final _expectedReturn = TextEditingController();
-  final _odometer = TextEditingController(text: '0');
+  final _odometer = TextEditingController();
 
   @override
   void dispose() {
@@ -917,8 +989,7 @@ class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> 
     if (value == null || value.trim().isEmpty) {
       return required ? _fleetText(context, 'مطلوب', 'Required', 'Obligatoire') : null;
     }
-    final parsed = DateTime.tryParse(value.trim());
-    return parsed == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value.trim())
+    return !_fleetDateIsValid(value)
         ? _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.')
         : null;
   }
@@ -961,6 +1032,7 @@ class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> 
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(
+              key: const ValueKey('fleet-assignment-employee-id'),
               controller: _employeeId,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
@@ -970,10 +1042,11 @@ class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> 
               validator: _employeeUuid,
             ),
             const SizedBox(height: 10),
-            _dateField(_assignedOn, _fleetText(context, 'تاريخ التسليم · YYYY-MM-DD', 'Assigned on · YYYY-MM-DD', 'Affecté le · AAAA-MM-JJ'), (value) => _date(value, required: true)),
+            _dateField(_assignedOn, _fleetText(context, 'تاريخ التسليم · YYYY-MM-DD', 'Assigned on · YYYY-MM-DD', 'Affecté le · AAAA-MM-JJ'), (value) => _date(value, required: true), key: const ValueKey('fleet-assignment-date')),
             _dateField(_expectedReturn, _fleetText(context, 'الإرجاع المتوقع (اختياري)', 'Expected return (optional)', 'Retour prévu (facultatif)'), _date),
             const SizedBox(height: 10),
             TextFormField(
+              key: const ValueKey('fleet-assignment-odometer'),
               controller: _odometer,
               keyboardType: TextInputType.number,
               textDirection: TextDirection.ltr,
@@ -991,7 +1064,7 @@ class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> 
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(_fleetText(context, 'إلغاء', 'Cancel', 'Annuler'))),
-      FilledButton(onPressed: _save, child: Text(_fleetText(context, 'تعيين', 'Assign', 'Affecter'))),
+      FilledButton(key: const ValueKey('fleet-assignment-save'), onPressed: _save, child: Text(_fleetText(context, 'تعيين', 'Assign', 'Affecter'))),
     ],
   );
 
@@ -999,9 +1072,11 @@ class _FleetAssignmentFormDialogState extends State<_FleetAssignmentFormDialog> 
     TextEditingController controller,
     String label,
     String? Function(String?) validator,
+    {Key? key}
   ) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      key: key,
       controller: controller,
       validator: validator,
       textDirection: TextDirection.ltr,
@@ -1019,10 +1094,10 @@ class _FleetReturnFormDialog extends StatefulWidget {
 
 class _FleetReturnFormDialogState extends State<_FleetReturnFormDialog> {
   final _form = GlobalKey<FormState>();
-  final _date = TextEditingController(text: _fleetDate(DateTime.now()));
+  final _date = TextEditingController();
   final _odometer = TextEditingController();
   final _note = TextEditingController();
-  String _condition = 'good';
+  String? _condition;
 
   @override
   void dispose() {
@@ -1037,7 +1112,7 @@ class _FleetReturnFormDialogState extends State<_FleetReturnFormDialog> {
     Navigator.pop(context, <String, Object?>{
       'returned_on': _date.text.trim(),
       'odometer_end_km': int.parse(_odometer.text.trim()),
-      'condition_on_return': _condition,
+      'condition_on_return': _condition!,
       'note': _note.text.trim(),
     });
   }
@@ -1057,8 +1132,7 @@ class _FleetReturnFormDialogState extends State<_FleetReturnFormDialog> {
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(labelText: _fleetText(context, 'تاريخ الإرجاع · YYYY-MM-DD', 'Returned on · YYYY-MM-DD', 'Retourné le · AAAA-MM-JJ')),
               validator: (value) {
-                final parsed = DateTime.tryParse(value?.trim() ?? '');
-                return parsed == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value!.trim())
+                return value == null || !_fleetDateIsValid(value)
                     ? _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.')
                     : null;
               },
@@ -1085,7 +1159,10 @@ class _FleetReturnFormDialogState extends State<_FleetReturnFormDialog> {
                 DropdownMenuItem(value: 'damaged', child: Text(_fleetText(context, 'متضررة', 'Damaged', 'Endommagé'))),
                 DropdownMenuItem(value: 'needs_service', child: Text(_fleetText(context, 'تحتاج صيانة', 'Needs service', 'À entretenir'))),
               ],
-              onChanged: (value) => setState(() => _condition = value ?? 'good'),
+              validator: (value) => value == null
+                  ? _fleetText(context, 'اختر حالة.', 'Choose a condition.', 'Choisissez un état.')
+                  : null,
+              onChanged: (value) => setState(() => _condition = value),
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1118,7 +1195,7 @@ class _FleetServiceFormDialog extends StatefulWidget {
 
 class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
   final _form = GlobalKey<FormState>();
-  final _scheduledOn = TextEditingController(text: _fleetDate(DateTime.now()));
+  final _scheduledOn = TextEditingController();
   final _completedOn = TextEditingController();
   final _dueOn = TextEditingController();
   final _vendor = TextEditingController();
@@ -1127,7 +1204,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
   final _cost = TextEditingController();
   final _currency = TextEditingController();
   final _note = TextEditingController();
-  String _type = 'maintenance';
+  String? _type;
   String? _status;
   String? _correctsRecordId;
 
@@ -1154,8 +1231,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
       return required ? _fleetText(context, 'مطلوب', 'Required', 'Obligatoire') : null;
     }
     final trimmed = value.trim();
-    return DateTime.tryParse(trimmed) == null ||
-            !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)
+    return !_fleetDateIsValid(trimmed)
         ? _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.')
         : null;
   }
@@ -1187,7 +1263,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
     final cost = nullable(_cost);
     final currency = nullable(_currency)?.toUpperCase();
     Navigator.pop(context, <String, Object?>{
-      'service_type': _type,
+      'service_type': _type!,
       'status': _status!,
       'scheduled_on': _scheduledOn.text.trim(),
       'completed_on': nullable(_completedOn),
@@ -1222,7 +1298,10 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
                   DropdownMenuItem(value: 'inspection', child: Text(_fleetText(context, 'فحص', 'Inspection', 'Inspection'))),
                   DropdownMenuItem(value: 'fuel', child: Text(_fleetText(context, 'وقود', 'Fuel', 'Carburant'))),
                 ],
-                onChanged: (value) => setState(() => _type = value ?? 'maintenance'),
+                validator: (value) => value == null
+                    ? _fleetText(context, 'اختر نوع الخدمة.', 'Choose a service type.', 'Choisissez un type de service.')
+                    : null,
+                onChanged: (value) => setState(() => _type = value),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
@@ -1324,11 +1403,7 @@ class _FleetServiceFormDialogState extends State<_FleetServiceFormDialog> {
 }
 
 class _FleetExpenseFormDialog extends StatefulWidget {
-  const _FleetExpenseFormDialog({
-    required this.companyCurrency,
-    required this.records,
-  });
-  final String companyCurrency;
+  const _FleetExpenseFormDialog({required this.records});
   final List<Map<String, dynamic>> records;
 
   @override
@@ -1337,21 +1412,15 @@ class _FleetExpenseFormDialog extends StatefulWidget {
 
 class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
   final _form = GlobalKey<FormState>();
-  final _occurredOn = TextEditingController(text: _fleetDate(DateTime.now()));
+  final _occurredOn = TextEditingController();
   final _vendor = TextEditingController();
   final _reference = TextEditingController();
   final _odometer = TextEditingController();
   final _amount = TextEditingController();
   final _currency = TextEditingController();
   final _note = TextEditingController();
-  String _type = 'fuel';
+  String? _type;
   String? _correctsRecordId;
-
-  @override
-  void initState() {
-    super.initState();
-    _currency.text = widget.companyCurrency;
-  }
 
   @override
   void dispose() {
@@ -1371,8 +1440,7 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
 
   String? _date(String? value) {
     final trimmed = value?.trim() ?? '';
-    return DateTime.tryParse(trimmed) == null ||
-            !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)
+    return !_fleetDateIsValid(trimmed)
         ? _fleetText(context, 'استخدم YYYY-MM-DD.', 'Use YYYY-MM-DD.', 'Utilisez AAAA-MM-JJ.')
         : null;
   }
@@ -1394,7 +1462,7 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
     String? nullable(TextEditingController controller) =>
         controller.text.trim().isEmpty ? null : controller.text.trim();
     Navigator.pop(context, <String, Object?>{
-      'expense_type': _type,
+      'expense_type': _type!,
       'occurred_on': _occurredOn.text.trim(),
       'vendor': nullable(_vendor),
       'reference': nullable(_reference),
@@ -1426,7 +1494,10 @@ class _FleetExpenseFormDialogState extends State<_FleetExpenseFormDialog> {
                   DropdownMenuItem(value: 'fuel', child: Text(_fleetText(context, 'وقود', 'Fuel', 'Carburant'))),
                   DropdownMenuItem(value: 'expense', child: Text(_fleetText(context, 'مصروف آخر', 'Other expense', 'Autre dépense'))),
                 ],
-                onChanged: (value) => setState(() => _type = value ?? 'fuel'),
+                validator: (value) => value == null
+                    ? _fleetText(context, 'اختر نوع المصروف.', 'Choose an expense type.', 'Choisissez un type de dépense.')
+                    : null,
+                onChanged: (value) => setState(() => _type = value),
               ),
               _input(_occurredOn, _fleetText(context, 'تاريخ المصروف · YYYY-MM-DD', 'Occurred on · YYYY-MM-DD', 'Date · AAAA-MM-JJ'), validator: _date, textDirection: TextDirection.ltr),
               _input(_amount, _fleetText(context, 'المبلغ', 'Amount', 'Montant'), validator: _amountValue, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr),

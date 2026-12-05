@@ -1,0 +1,256 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/fleet_management.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _FleetSession extends SessionController {
+  @override
+  String? build() => 'fleet-widget-session';
+}
+
+http.Response _json(Object value, int status) => http.Response.bytes(
+  utf8.encode(jsonEncode(value)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+const _companyId = '93000000-0000-4000-a000-000000000001';
+const _vehicleId = '94000000-0000-4000-a000-000000000001';
+const _employeeId = '95000000-0000-4000-a000-000000000001';
+const _vehiclesPath = '/v1/companies/$_companyId/fleet/vehicles';
+const _vehiclePath = '$_vehiclesPath/$_vehicleId';
+const _assignmentsPath = '$_vehiclePath/assignments';
+const _serviceRecordsPath = '$_vehiclePath/service-records';
+const _expenseRecordsPath = '$_vehiclePath/expense-records';
+
+Company _company({bool canReadSensitive = false}) => Company(
+  _companyId,
+  'FLEET-TEST',
+  const {'ar': 'شركة الأسطول', 'en': 'Fleet test company', 'fr': 'Société flotte'},
+  canReadSensitive: canReadSensitive,
+);
+
+Map<String, dynamic> _vehicle({int version = 4}) => {
+  'id': _vehicleId,
+  'company_id': _companyId,
+  'branch_id': null,
+  'vehicle_type': 'sedan',
+  'make': 'Synthetic make',
+  'model': 'Synthetic model',
+  'year': null,
+  'vin': null,
+  'plate': 'SYN-001',
+  'status': 'active',
+  'odometer_km': 12,
+  'acquired_on': null,
+  'license_expires_on': null,
+  'insurance_expires_on': null,
+  'version': version,
+  'created_at': '2026-12-05T00:00:00Z',
+  'updated_at': '2026-12-05T00:00:00Z',
+};
+
+Map<String, dynamic> _assignment({String? employeeLabel}) => {
+  'id': '96000000-0000-4000-a000-000000000001',
+  'vehicle_id': _vehicleId,
+  'employee_id': _employeeId,
+  'employee_label': employeeLabel,
+  'assigned_on': '2026-12-01',
+  'expected_return_on': null,
+  'returned_on': null,
+  'odometer_start_km': 12,
+  'odometer_end_km': null,
+  'condition_on_return': null,
+  'note': null,
+  'status': 'active',
+  'version': 1,
+  'created_at': '2026-12-05T00:00:00Z',
+};
+
+Widget _app(MockClient client, {Locale locale = const Locale('en'), bool canReadSensitive = false}) =>
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_FleetSession.new),
+        hostProvider.overrideWithValue(
+          HostClient(
+            Uri.parse('https://fleet-test.invalid'),
+            client,
+            allowLoopbackHttp: false,
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: FleetManagementPage(
+          company: _company(canReadSensitive: canReadSensitive),
+        ),
+      ),
+    );
+
+Future<void> _mount(WidgetTester tester, MockClient client, {Locale locale = const Locale('en'), bool canReadSensitive = false}) async {
+  addTearDown(client.close);
+  await tester.binding.setSurfaceSize(const Size(1280, 900));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    _app(client, locale: locale, canReadSensitive: canReadSensitive),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('fleet list opens scoped vehicle detail and assignment history', (tester) async {
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [_assignment(employeeLabel: 'PRIVATE_DRIVER_SENTINEL')]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+    expect(find.text('Synthetic make Synthetic model'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+
+    expect(requests, [
+      'GET $_vehiclesPath',
+      'GET $_vehiclePath',
+      'GET $_assignmentsPath',
+      'GET $_serviceRecordsPath',
+      'GET $_expenseRecordsPath',
+    ]);
+    expect(find.text('PRIVATE_DRIVER_SENTINEL'), findsNothing);
+    expect(find.text('Employee assignment'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-add-assignment')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('create vehicle sends explicit fields and no If-Match', (tester) async {
+    final posts = <http.Request>[];
+    var listReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        listReads++;
+        return _json({'vehicles': listReads > 1 ? [_vehicle(version: 1)] : []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+        posts.add(request);
+        return _json({'vehicle': _vehicle(version: 1)}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, locale: const Locale('fr'));
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-type')), 'sedan');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-make')), 'Synthetic make');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-model')), 'Synthetic model');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-odometer')), '0');
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Actif').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+    await tester.pumpAndSettle();
+
+    expect(posts, hasLength(1));
+    expect(posts.single.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(posts.single.headers.containsKey('if-match'), isFalse);
+    expect(jsonDecode(posts.single.body), {
+      'vehicle_type': 'sedan',
+      'make': 'Synthetic make',
+      'model': 'Synthetic model',
+      'status': 'active',
+      'odometer_km': 0,
+      'branch_id': null,
+      'year': null,
+      'vin': null,
+      'plate': null,
+      'acquired_on': null,
+      'license_expires_on': null,
+      'insurance_expires_on': null,
+    });
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('assignment uses fetched vehicle version and scoped route', (tester) async {
+    http.Request? assignmentRequest;
+    var detailReads = 0;
+    var assignmentReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        detailReads++;
+        return _json({'vehicle': _vehicle(version: detailReads == 1 ? 4 : 5)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        assignmentReads++;
+        return _json(
+          {'assignments': assignmentReads == 1 ? [] : [_assignment(employeeLabel: 'Authorized driver')]},
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _assignmentsPath) {
+        assignmentRequest = request;
+        return _json({'assignment': _assignment(employeeLabel: 'Authorized driver')}, 201);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, canReadSensitive: true);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-add-assignment')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-assignment-employee-id')), _employeeId);
+    await tester.enterText(find.byKey(const ValueKey('fleet-assignment-date')), '2026-12-01');
+    await tester.enterText(find.byKey(const ValueKey('fleet-assignment-odometer')), '12');
+    await tester.tap(find.byKey(const ValueKey('fleet-assignment-save')));
+    await tester.pumpAndSettle();
+
+    expect(assignmentRequest, isNotNull);
+    expect(assignmentRequest!.headers['if-match'], '4');
+    expect(assignmentRequest!.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(jsonDecode(assignmentRequest!.body), {
+      'employee_id': _employeeId,
+      'assigned_on': '2026-12-01',
+      'expected_return_on': null,
+      'odometer_start_km': 12,
+    });
+    expect(find.text('Authorized driver'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
