@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:35:20Z",
+  "updatedAt": "2026-12-05T17:35:55Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@0abe1d8 includes #484 F25 source coverage. F46 #490/#491 exact contract: explicit legacy enum; one-time null-course type action before sessions/results; DB guard; server `can_set_type`; new session snapshot, draft-only reassignment. W1 is syncing WIP from 994 to current B010; W2 syncing UI branch from 99f to 0abe. W3 source matrix e003dd6 awaits exact API/schema. W5 opened #492 to localize F45 history event actions and is syncing from 994 to 0abe before W6 review. W4 audits #490; #457 owner input on company timezone and exact attended duration still pending. W6 reviewed W5 #492@647294d: F45 scope is clear, but French event labels have wrong grammatical gender (`cycle` is masculine). W5 is correcting labels and will request exact-head review; no merge until fixed.",
-  "currentBatch": "B010@0abe1d8 (#484 source coverage merged; #483/#488/#489/#486/#487/#485 merged; F46 tasks #490/#491 in progress)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@0abe1d8 includes merged F49 #481/#482/#485, F25 #486/#487/#483/#484, six-worker docs #488 and F47 #489; source tests NOT RUN. F46 #490/#491 implementation active under exact enum/set-once/can_set_type/DB snapshot rules; W1/W2 are syncing current branches, W3 matrix e003dd6 pending exact code. W5 opened #492 F45 localization for approved history action names with AR/EN/FR source cases; stale base sync and W6 review pending. W4 audits F46 guards. #457 owner question remains on timezone/attended duration, so history linking/report stay fail-closed. #342 residual remains scoped; T07 runtime NOT RUN; main@ec2c2dd unchanged; model per #121. W6 found one French grammar blocker in #492@647294d; W5 correcting before merge. No behavior/scope issue, tests NOT RUN.",
-  "next": "W5 fix and resubmit #492 French labels; W6 re-review. W1/W2 publish #490/#491; W3 bind F46 source matrix; W4 review. Follow #457. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F45 #492 merged after W6 French grammar review and W5 correction; B010 now 2c1e539. #484 F25 coverage and prior #483 backend are merged. F46 #490/#491 implement explicit type, set-once, DB guards, can_set_type and session snapshot; W1/W2/W3 are syncing to current B010 before PR. W4 reviews DB/RLS; W6 reviews exact PRs. #457 owner reply remains pending on timezone and exact attended-duration source.",
+  "currentBatch": "B010@2c1e539 (#492 F45 localization merged; #484 F25 coverage merged; F46 #490/#491 active)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@2c1e539 includes F49 #481/#482/#485, F25 #486/#487/#483/#484, six-worker docs #488, F47 #489 and F45 #492; all source tests NOT RUN. F46 #490/#491 work is active on course type enum, one-time null-course configuration, server `can_set_type`, DB-enforced type/session snapshots, no guessed historical backfills. W1/W2/W3 syncing current branches; W4 reviews. #457 missing timezone/attended-duration input remains owner decision; link/report calculations fail closed. #342 residual scoped to opening/adjustment lots. T07 runtime NOT RUN; main@ec2c2dd unchanged; model per #121.",
+  "next": "W1/W2/W3 sync to B010@2c1e539, publish exact #490/#491/code-coverage PRs. W4 review #490; W6 independent review. W5 audit F41 safe UI. Follow #457 owner response. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate F46 type implementation and owner #457 inputs; review/merge exact current-base PRs and publish dashboard.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "B010@0abe1d8 / #490/#491/#492",
-      "lastDelivery": "Merged #484; finalized #453 type-once/DB snapshot contract; W5 found F45 localization slice #492.",
+      "task": "Run B010; manage F46 owner-bounded implementation, review/merge exact PRs, and keep dashboard current.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "B010@2c1e539 / #490/#491",
+      "lastDelivery": "Merged #492 and #484 after W6 reviews; current base advanced to 2c1e539; coordinated all F46 branches to sync.",
       "backupTask": "Backup: B010 integration and owner decisions."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Sync WIP and implement #490 course type, one-time set, can_set_type, and DB snapshot guards.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "WIP #490 syncing 9943590→0abe1d8",
-      "lastDelivery": "Reapplying migration129 WIP onto exact latest B010; no source PR yet.",
+      "task": "Implement #490 F46 type + set-once/can_set_type + DB-enforced session snapshot on latest base.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "WIP #490 syncing to B010@2c1e539",
+      "lastDelivery": "Migration129 WIP preserved; W4 audit fed DB guard requirements; no source PR yet.",
       "backupTask": "Backup: downstream F49 self-service routes."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #491 to B010@0abe1d8 and implement course type selector + session snapshot display.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "WIP #491 syncing 99f96a1→0abe1d8",
-      "lastDelivery": "Confirmed API route `/training/courses/{id}/type` and DTO key `training_type`; no tests.",
+      "task": "Implement #491 F46 course type form and session snapshot display; use server can_set_type.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "WIP #491 syncing to B010@2c1e539",
+      "lastDelivery": "API route/body confirmed with W1; one-time action gated by server capability; source cases NOT RUN.",
       "backupTask": "Backup: F46 report UI after #457."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Bind F46 #490 source matrix to exact W1 implementation; maintain B010 source-only coverage.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "WIP matrix @e003dd6 on B010@0abe1d8",
-      "lastDelivery": "#484 merged; matrix awaits W1 schema/API exact head; NOT RUN.",
+      "task": "Sync #490 source matrix from e003dd6 to B010@2c1e539 and bind exact W1 source when available.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "WIP #490 source matrix (sync pending)",
+      "lastDelivery": "#484 merged; F46 matrix prepared but waits for exact W1 implementation.",
       "backupTask": "Backup: F25 API source coverage after W1 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Independent source review #490 DB/RLS/event/snapshot safeguards; map authorization contract.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
+      "task": "Review W1 #490 DB guards/RLS/event semantics after PR; maintain independent F46 source audit.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
       "branch": "Review #490",
-      "lastDelivery": "Confirmed existing company training.manage course gate, branch-scoped sessions, and need DB trigger around table UPDATE grants.",
+      "lastDelivery": "Mapped course company/manage and session branch scope; identified database immutability guard requirements.",
       "backupTask": "Backup: source-audit Phase 6 T07 #449 upgrade/recovery remaining scope; pause if #483 corrected head arrives."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Correct French masculine agreement in #492 and request W6 exact-head review.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "PR #492@647294d (French label fix pending)",
-      "lastDelivery": "W6 found feminine agreement for masculine `cycle`; other UI behavior is clean. NOT RUN.",
+      "task": "Audit F41 UI against #214/#216; implement one safe non-legal/financial display gap if present.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "F41 desktop source audit",
+      "lastDelivery": "#492 F45 localization merged after W6 clearance; next safe F41 audit active.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #490/#491 current heads and #492 after W5 sync; source-only.",
-      "updatedAt": "2026-12-05T17:35:20Z",
-      "lastConfirmedAt": "2026-12-05T17:35:20Z",
-      "branch": "Reviews #490/#491/#492",
-      "lastDelivery": "#492 scope clear; one French gender issue identified and logged on PR; re-review after fix. No tests.",
+      "task": "Independently source-review #490/#491 when published; preserve TestGate.",
+      "updatedAt": "2026-12-05T17:35:55Z",
+      "lastConfirmedAt": "2026-12-05T17:35:55Z",
+      "branch": "Review queue #490/#491",
+      "lastDelivery": "Cleared #492 after French correction; #484/#489/#483 reviews clear; no tests/checks.",
       "backupTask": "Backup: B010 security review."
     }
   ],
@@ -6683,6 +6683,12 @@
       "worker": "W5/W6/M",
       "status": "active",
       "message": "W6 source review of #492 found one French grammatical-gender issue (`cycle` masculine, labels feminine); logged on PR. W5 correcting and will request W6 re-review. F45 behavior/scope otherwise clear; no tests/checks."
+    },
+    {
+      "at": "2026-12-05T17:35:55Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #492 F45 localized history actions after W6 review; current B010@2c1e539. #484 F25 coverage already merged. W1/W2/W3 syncing F46 #490/#491 branches to latest base before PRs; W4/W6 review. W5 F41 UI audit. Metrics unchanged; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
