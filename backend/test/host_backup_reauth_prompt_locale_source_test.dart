@@ -34,6 +34,19 @@ void main() {
       expect(auth, contains('HR Pro host administrator authentication'));
       expect(auth, contains('create the host backup'));
       expect(auth, contains('restore the host'));
+
+      expect(
+        auth,
+        contains('string action = isBackup ? "إنشاء النسخة الاحتياطية" : "استعادة المضيف";'),
+      );
+      expect(
+        auth,
+        contains('string action = isBackup ? "créer la sauvegarde hôte" : "restaurer l’hôte";'),
+      );
+      expect(
+        auth,
+        contains('string action = isBackup ? "create the host backup" : "restore the host";'),
+      );
     });
 
     test('empty credential domain selects local SAM while explicit domain is preserved', () {
