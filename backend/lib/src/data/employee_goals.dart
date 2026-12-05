@@ -98,7 +98,7 @@ final class EmployeeGoals {
         await _targetAccess(
           tx,
           company,
-          scopeKind,
+          capabilityScopeKind,
           employee: employee,
           team: team,
           branch: branch,
