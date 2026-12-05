@@ -107,7 +107,9 @@ final class EmployeeLeaveBalanceEngine {
     required String effectiveOn,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _authorizeEmployee(tx, company, employee, manage: true);
+    await _authorizeEmployee(
+      tx, company, employee, manage: true, requireActive: true,
+    );
     await _lockLedger(tx, company, employee, leaveType);
     final policies = await _policies(tx, company, employee, leaveType);
     final policy = _policyAt(policies, effectiveOn);
@@ -735,8 +737,33 @@ final class EmployeeLeaveBalanceEngine {
     company: company,
     operation: operation,
     permission: 'employee.manage',
-    scopeEmployee: employee,
     scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+    resolveScopeBranches: (tx) async {
+      final scoped = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text
+          FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage','employee.read_sensitive']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (scoped.isEmpty) throw const OperationDenied();
+      final active = await tx.execute(
+        Sql.named('''
+          SELECT status='active'
+          FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid)
+            AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (active.isEmpty || active.single.first != true) {
+        throw const OperationConflict();
+      }
+      final branch = scoped.single[0] as String?;
+      return branch == null ? null : [branch];
+    },
     canonicalInput: jsonEncode([
       'employee.leave_balance.adjust',
       employee,
@@ -755,7 +782,9 @@ final class EmployeeLeaveBalanceEngine {
     mutate: (tx) async {
       await _actor(tx, actor);
       await _lockLedger(tx, company, employee, leaveType);
-      await _authorizeEmployee(tx, company, employee, manage: true);
+      await _authorizeEmployee(
+        tx, company, employee, manage: true, requireActive: true,
+      );
       final version = await _ledgerVersion(tx, company, employee, leaveType);
       if (version != ledgerVersion) throw const OperationConflict();
       final latestEffectiveOn = await _latestEffectiveOn(
@@ -2244,18 +2273,23 @@ final class EmployeeLeaveBalanceEngine {
     String company,
     String employee, {
     required bool manage,
+    bool requireActive = false,
   }) async {
     final rows = await tx.execute(
       Sql.named('''
         SELECT EXISTS (SELECT 1 FROM hr.employee
             WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-              AND archived_at IS NULL),
+              AND archived_at IS NULL
+              AND (NOT @require_active OR status='active')),
           (hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read')
             OR hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')),
           hr.attendance_employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive'),
           hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.manage')
       '''),
-      parameters: {'company': company, 'employee': employee},
+      parameters: {
+        'company': company, 'employee': employee,
+        'require_active': requireActive,
+      },
     );
     if (rows.single[0] != true) throw const OperationConflict();
     if (rows.single[1] != true || rows.single[2] != true ||
