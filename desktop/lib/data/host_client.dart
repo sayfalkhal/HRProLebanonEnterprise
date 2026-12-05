@@ -2582,6 +2582,25 @@ class HostClient {
     queryParameters: {'leave_type': leaveType, 'as_of': asOf},
   );
 
+  Future<Map<String, dynamic>> accrueEmployeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required int ledgerVersion,
+    required String leaveType,
+    required String throughDate,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/accruals',
+    token: token,
+    headers: {
+      'x-operation-id': operationId,
+      'if-match': '$ledgerVersion',
+    },
+    body: {'leave_type': leaveType, 'through_date': throughDate},
+  );
+
   Future<Map<String, dynamic>> prepareEmployeeLeaveBalanceOpening(
     String token,
     String company,
