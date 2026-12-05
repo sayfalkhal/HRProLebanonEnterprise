@@ -750,9 +750,13 @@ void main() {
           expect(reportVehiclesA.map((row) => row['vehicle_id']), isNot(contains(vehicleB)));
           final totalsA = (reportA.body['currencies'] as List)
               .cast<Map<String, dynamic>>();
-          expect(totalsA.map((row) => row['currency']), contains('USD'));
-          expect(reportA.body.toString(), isNot(contains('220.75')));
-          expect(reportA.body.toString(), isNot(contains('44.25')));
+          expect(totalsA, hasLength(1));
+          expect(totalsA.single, {
+            'currency': 'USD',
+            'service_cost': '120.25',
+            'expense_cost': '33.50',
+            'vehicle_count': 1,
+          });
 
           final reportB = await call(
             'GET', '$reportRoot?branch_id=$branchB', token: tokenB,
@@ -762,8 +766,15 @@ void main() {
               .cast<Map<String, dynamic>>();
           expect(reportVehiclesB.map((row) => row['vehicle_id']), contains(vehicleB));
           expect(reportVehiclesB.map((row) => row['vehicle_id']), isNot(contains(vehicleA)));
-          expect(reportB.body.toString(), isNot(contains('120.25')));
-          expect(reportB.body.toString(), isNot(contains('33.50')));
+          final totalsB = (reportB.body['currencies'] as List)
+              .cast<Map<String, dynamic>>();
+          expect(totalsB, hasLength(1));
+          expect(totalsB.single, {
+            'currency': 'USD',
+            'service_cost': '220.75',
+            'expense_cost': '44.25',
+            'vehicle_count': 1,
+          });
 
           for (final denied in [
             await call('GET', reportRoot, token: tokenA),
@@ -785,6 +796,10 @@ void main() {
             expect(denied.body.toString(), isNot(contains(foreignVehicle)));
             expect(denied.body.toString(), isNot(contains('120.25')));
             expect(denied.body.toString(), isNot(contains('220.75')));
+            expect(denied.body.toString(), isNot(contains('33.50')));
+            expect(denied.body.toString(), isNot(contains('44.25')));
+            expect(denied.body.toString(), isNot(contains('341.00')));
+            expect(denied.body.toString(), isNot(contains('77.75')));
           }
         },
       );
