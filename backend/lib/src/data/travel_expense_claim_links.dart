@@ -48,7 +48,7 @@ final class TravelExpenseClaimLinks {
     final canClaimRead = employeePermissions.single[0] == true;
     final canClaimSubmit = employeePermissions.single[1] == true;
     final canReadSensitive = employeePermissions.single[2] == true;
-    if (!canTravelRead || !canReadSensitive || (!canClaimRead && !canClaimSubmit)) {
+    if (!canTravelRead || !canReadSensitive || !canClaimRead) {
       throw const OperationDenied();
     }
     final rows = await tx.execute(
