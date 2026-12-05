@@ -20,9 +20,19 @@ final class TrainingInstructors {
       Sql.named('''
         SELECT EXISTS (SELECT 1 FROM hr.app_user u
             WHERE u.id=CAST(@actor AS uuid) AND u.disabled_at IS NULL),
-          hr.can_access(CAST(@company AS uuid),'training.read'),
+          (hr.can_access(CAST(@company AS uuid),'training.read')
+            OR hr.can_access(CAST(@company AS uuid),'training.manage')
+            OR hr.can_access(CAST(@company AS uuid),'training.review')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.read')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.manage')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.review')),
           hr.can_access(CAST(@company AS uuid),'training.manage'),
-          hr.can_access(CAST(@company AS uuid),'training.review'),
+          (hr.can_access(CAST(@company AS uuid),'training.review')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.review')),
           hr.can_access(CAST(@company AS uuid),'training.export')
       '''),
       parameters: {'actor': actor, 'company': company},
@@ -164,7 +174,13 @@ final class TrainingInstructors {
           WHERE u.id=CAST(@actor AS uuid) AND u.disabled_at IS NULL)
           AND (hr.can_access(CAST(@company AS uuid),'training.read')
             OR hr.can_access(CAST(@company AS uuid),'training.manage')
-            OR hr.can_access(CAST(@company AS uuid),'training.review'))
+            OR hr.can_access(CAST(@company AS uuid),'training.review')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.read')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.manage')
+            OR hr.training_can_access_any_branch(
+              CAST(@company AS uuid),'training.review'))
       '''),
       parameters: {'actor': actor, 'company': company},
     );
