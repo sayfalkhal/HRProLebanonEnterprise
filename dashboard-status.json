@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T18:08:00Z",
+  "updatedAt": "2026-12-05T18:11:00Z",
   "currentPhase": 4,
-  "currentSubphase": "F28 #502/#503 merged; fixed-slice score 91.5%. M #505 and W2 implement separate F42 limit messages/HostClient code preservation; W3 source coverage, W4/W6 review. W1 and W5 work disjoint F47 backend/UI audits; #504 tracks cross-company F49 session scope.",
+  "currentSubphase": "F28 #502/#503 merged; fixed-slice score 91.5%. M #505 and W2 implement separate F42 limit messages/HostClient code preservation; W3 source coverage, W4/W6 review. W1 and W5 work disjoint F47 backend/UI audits; #504 tracks cross-company F49 session scope. W6 durable review comment 7442904602 records #505 clear with W2 dependency.",
   "currentBatch": "B010@793cdb3 (#502/#503 merged after #501; next F42 changes are on separate draft branches)",
   "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. F28 91.5% evidence-based partial progress; remaining 8.5 points are unearned. Owner-approved core #342 behavior delivered; only the later positive opening/adjustment reset subcase remains fail-closed pending answer. Main unchanged and TestGate locked. M #505 owns localized F42 error messages; W2 HostClient allowlist and W3 source cases pending. New F49 session-scope question #504; F47 backend/UI audits continue.",
   "next": "Review/complete F42 #505 + W2/W3 source PRs and merge after exact-head reviews. Continue F47 independent lanes. Follow owner #504; preserve F49 session scope and F28 #342 ambiguous reset behavior until owner response. No tests/checks/build/analyze/format/setup.",
@@ -119,10 +119,10 @@
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
       "task": "Review #505 and W2/W3 F42 exact heads; source/security review only, no execution.",
-      "updatedAt": "2026-12-05T18:08:00Z",
-      "lastConfirmedAt": "2026-12-05T18:08:00Z",
-      "branch": "B010@793cdb3; task PR/issue as recorded",
-      "lastDelivery": "Cleared #502@1d0400a and #503@ee1ef53; merged. No tests/checks.",
+      "updatedAt": "2026-12-05T18:11:00Z",
+      "lastConfirmedAt": "2026-12-05T18:11:00Z",
+      "branch": "PR #505@afb4ceff review comment 7442904602",
+      "lastDelivery": "Posted durable source review on #505 exact head afb4ceff; clear within scope, W2 HostClient code retention required before merge; no approval/tests.",
       "backupTask": "B010 security review."
     }
   ],
@@ -6461,6 +6461,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "PR #505@afb4cef opened on B010@793cdb3 for distinct F42 limit errors in AR/EN/FR with source cases. W2 owns HostClient allowlist, W3 data tests, W4/W6 review. F47 backend and UI audits split W1/W5. F49 decision #504 awaits owner. Tests NOT RUN."
+    },
+    {
+      "at": "2026-12-05T18:11:00Z",
+      "worker": "W6",
+      "status": "active",
+      "message": "GitHub handoff comment 7442904602 now records exact-head #505 review and dependency. No merge approval or test execution."
     }
   ],
   "progressV2": {
@@ -6843,6 +6849,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Owner #348 acknowledged and executed. F28 score corrected 73.5→91.5% from merged checkpoints; #342 original rule delivered, later positive opening/adjustment reset remains fail-closed. PR #505 manager presentation UI started; W2 HostClient, W3 source cases, W4/W6 review. #504 records F49 cross-company session scope. W1/W5 F47 backend/UI audits. TestGate locked."
+    },
+    {
+      "at": "2026-12-05T18:11:00Z",
+      "worker": "W6/M",
+      "status": "active",
+      "message": "W6 posted durable source review on PR #505@afb4ceff, clear within the two owned files with W2 HostClient code retention required before merge; no tests or checks."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
