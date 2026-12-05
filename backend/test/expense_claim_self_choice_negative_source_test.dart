@@ -43,6 +43,11 @@ void main() {
     'Future<Map<String, dynamic>> selfChoices({',
     'Future<Map<String, dynamic>> currencies(',
   );
+  final identityLockDecoder = _between(
+    workflow,
+    'Future<Map<String,dynamic>> _lockIdentityScope(',
+    'Future<List<String>?> _resolveSelfScope(',
+  );
   final choiceCapabilities = _between(
     workflow,
     'Future<Map<String,bool>> _choiceCapabilities(',
@@ -50,12 +55,11 @@ void main() {
   );
 
   group('F42 self-choice negative-boundary source invariants (NOT RUN)', () {
-    test('missing and archived identity subjects fail closed', () {
-      expect(choices, contains('final employee = subjectRows.single[0] as String?'));
-      expect(choices, contains('if (employee == null) throw const OperationDenied()'));
-      expect(choices, contains('AND archived_at IS NULL'));
-      expect(choices, contains('if (employeeRows.isEmpty) throw const OperationDenied()'));
-      expect(choices, contains("'company': company, 'employee': employee"));
+    test('missing identity binding fails closed before choice reads', () {
+      expect(identityScopeLock, contains("b.status='active'"));
+      expect(identityLockDecoder, contains('if(rows.isEmpty'));
+      expect(identityLockDecoder, contains('throw const OperationDenied()'));
+      expect(identityLockConsumer, contains('final scope = await _lockIdentityScope(tx, company)'));
     });
 
     test('disabled, revoked, or replaced identity bindings fail closed', () {
@@ -65,11 +69,8 @@ void main() {
       expect(identityScopeLock, contains('b.employee_id=v_employee'));
       expect(identityScopeLock, contains('b.user_id=v_actor AND b.status=\'active\''));
       expect(identityScopeLock, contains('FOR SHARE;'));
-      expect(
-        workflow,
-        contains('if(rows.isEmpty || (expectedEmployee!=null && rows.single[0]!=expectedEmployee))'),
-      );
-      expect(workflow, contains('throw const OperationDenied()'));
+      expect(identityLockDecoder, contains('expectedEmployee!=null && rows.single[0]!=expectedEmployee'));
+      expect(identityLockDecoder, contains('throw const OperationDenied()'));
     });
 
     test('inactive and terminated employee bindings fail closed', () {
