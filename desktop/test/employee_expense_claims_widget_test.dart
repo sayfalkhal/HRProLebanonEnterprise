@@ -585,7 +585,7 @@ void main() {
     await tester.pumpAndSettle();
     final submit = tester.widget<TextButton>(find.byKey(const ValueKey('expense-claim-submit')));
     expect(submit.onPressed, isNull);
-    expect(find.text('Choose an active category in the employee’s exact scope before submitting.'), findsOneWidget);
+    expect(find.text('The claim needs an active category in its exact scope before submission.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -628,7 +628,7 @@ void main() {
     expect(submit.onPressed, isNull);
     expect(
       find.text(
-        'Choose an active category in the employee’s exact scope before submitting.',
+        'The claim needs an active category in its exact scope before submission.',
       ),
       findsOneWidget,
     );
@@ -694,7 +694,7 @@ void main() {
     expect(submit.onPressed, isNull);
     expect(
       find.text(
-        'The saved currency is no longer active in the exact scope; choose an active currency and save the draft before submitting.',
+        'The saved currency is no longer active in the exact scope; correct the claim before submission.',
       ),
       findsOneWidget,
     );
@@ -702,6 +702,87 @@ void main() {
       choiceReads.map((request) => request.url.queryParameters['branch_id']),
       ['claim-branch', 'claim-branch'],
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale currency blocks rejected-claim resubmission', (
+    tester,
+  ) async {
+    final choiceReads = <http.Request>[];
+    var resubmitAttempts = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          claims: [
+            _claimMetadata(
+              status: 'rejected',
+              branchIdAtSubmission: 'historical-branch',
+            ),
+          ],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          status: 'rejected',
+          branchIdAtSubmission: 'historical-branch',
+          revisions: [
+            {
+              'revision': 1,
+              'incurred_on': '2026-12-01',
+              'amount': '14.25',
+              'currency': 'OLD',
+              'category_id': '93000000-0000-4000-a000-000000000010',
+              'project_reference': null,
+              'cost_center_id': null,
+              'purpose': 'Synthetic rejected claim',
+              'created_by': 'expense-claims-actor',
+              'created_at': '2026-12-04T12:00:00Z',
+            },
+          ],
+          capabilities: {
+            'can_read': true,
+            'can_submit': false,
+            'can_review': false,
+            'can_resubmit': true,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      if (request.method == 'POST' && request.url.path == '$_detailPath/resubmit') {
+        resubmitAttempts++;
+        return _json({'error': 'unexpected_resubmit'}, 409);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(branchId: 'current-branch'),
+      choiceReads: choiceReads,
+    );
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+
+    final resubmit = tester.widget<TextButton>(
+      find.byKey(const ValueKey('expense-claim-resubmit')),
+    );
+    expect(resubmit.onPressed, isNull);
+    expect(
+      choiceReads.map((request) => request.url.queryParameters['branch_id']),
+      ['historical-branch', 'historical-branch'],
+    );
+    expect(
+      find.text(
+        'The saved currency is no longer active in the exact scope; correct the claim before submission.',
+      ),
+      findsOneWidget,
+    );
+    expect(resubmitAttempts, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -750,7 +831,7 @@ void main() {
       isNull,
     );
     expect(
-      find.text('Checking active category and currency in the claim scope.'),
+      find.text('Checking active category and currency in the claim scope before submission.'),
       findsOneWidget,
     );
     pendingCategories.complete(_json({

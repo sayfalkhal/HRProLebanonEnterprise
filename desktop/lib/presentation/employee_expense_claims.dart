@@ -167,15 +167,19 @@ class _EmployeeExpenseClaimsViewState
       final canSubmit = detailCapabilities is Map &&
           detailCapabilities['can_submit'] == true &&
           claim['status'] == 'draft';
+      final canResubmit = detailCapabilities is Map &&
+          detailCapabilities['can_resubmit'] == true &&
+          claim['status'] == 'rejected';
+      final requiresChoicePreflight = canSubmit || canResubmit;
       setState(() {
         _selectedClaimId = claimId;
         _detail = detail;
         _loadingDetail = false;
-        _loadingActiveCategories = canSubmit;
+        _loadingActiveCategories = requiresChoicePreflight;
         _error = null;
       });
-      if (canSubmit) {
-        await _loadActiveCategoriesForClaim(
+      if (requiresChoicePreflight) {
+        await _loadActiveChoicesForClaim(
           claimId,
           generation,
           claim,
@@ -198,7 +202,7 @@ class _EmployeeExpenseClaimsViewState
     }
   }
 
-  Future<void> _loadActiveCategoriesForClaim(
+  Future<void> _loadActiveChoicesForClaim(
     String claimId,
     int generation,
     Map<String, dynamic> claim,
@@ -1555,7 +1559,9 @@ class _EmployeeExpenseClaimsViewState
             if (status == 'rejected' && caps['can_resubmit'] == true)
               TextButton.icon(
                 key: const ValueKey('expense-claim-resubmit'),
-                onPressed: _withdrawBusy ? null : () => _transitionClaim('resubmit'),
+                onPressed: _withdrawBusy || !hasActiveSubmissionChoices
+                    ? null
+                    : () => _transitionClaim('resubmit'),
                 icon: const Icon(Icons.replay_outlined),
                 label: Text(_claimText(context, 'إعادة التقديم', 'Resubmit', 'Soumettre à nouveau')),
               ),
@@ -1602,8 +1608,8 @@ class _EmployeeExpenseClaimsViewState
           _claimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
           _costCenterLabel(locale, current['cost_center_id']),
         ),
-        if (isDraft &&
-            caps['can_submit'] == true &&
+        if (((isDraft && caps['can_submit'] == true) ||
+                (status == 'rejected' && caps['can_resubmit'] == true)) &&
             !hasActiveSubmissionChoices)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -1611,29 +1617,29 @@ class _EmployeeExpenseClaimsViewState
               _loadingActiveCategories
                   ? _claimText(
                       context,
-                      'جارٍ التحقق من الفئة والعملة الفعالتين في نطاق المطالبة.',
-                      'Checking active category and currency in the claim scope.',
-                      'Vérification de la catégorie et de la devise actives dans la portée de la demande.',
+                      'جارٍ التحقق من الفئة والعملة الفعالتين في نطاق المطالبة قبل الإرسال.',
+                      'Checking active category and currency in the claim scope before submission.',
+                      'Vérification de la catégorie et de la devise actives dans la portée de la demande avant l’envoi.',
                     )
                   : _activeCategoriesUnavailable
                   ? _claimText(
                       context,
-                      'تعذّر التحقق من الفئة والعملة الفعالتين في نطاق المطالبة؛ أعد تحميل التفاصيل قبل التقديم.',
+                      'تعذّر التحقق من الفئة والعملة الفعالتين في نطاق المطالبة؛ أعد تحميل التفاصيل قبل الإرسال.',
                       'Could not verify active category and currency in the claim scope; refresh the details before submitting.',
-                      'Impossible de vérifier la catégorie et la devise actives dans la portée de la demande ; actualisez les détails avant de soumettre.',
+                      'Impossible de vérifier la catégorie et la devise actives dans la portée de la demande ; actualisez les détails avant l’envoi.',
                     )
                   : !hasActiveCategoryChoice
                   ? _claimText(
                       context,
-                      'يلزم اختيار فئة نشطة في النطاق الدقيق للموظف قبل التقديم.',
-                      'Choose an active category in the employee’s exact scope before submitting.',
-                      'Choisissez une catégorie active dans la portée exacte de l’employé avant la soumission.',
+                      'يلزم اختيار فئة نشطة في النطاق الدقيق للمطالبة قبل الإرسال.',
+                      'The claim needs an active category in its exact scope before submission.',
+                      'La demande nécessite une catégorie active dans son périmètre exact avant l’envoi.',
                     )
                   : _claimText(
                       context,
-                      'العملة المحفوظة غير فعالة في النطاق الدقيق؛ اختر عملة فعالة واحفظ المسودة قبل التقديم.',
-                      'The saved currency is no longer active in the exact scope; choose an active currency and save the draft before submitting.',
-                      'La devise enregistrée n’est plus active dans le périmètre exact ; choisissez une devise active et enregistrez le brouillon avant l’envoi.',
+                      'العملة المحفوظة غير فعالة في النطاق الدقيق؛ صحح المطالبة قبل الإرسال.',
+                      'The saved currency is no longer active in the exact scope; correct the claim before submission.',
+                      'La devise enregistrée n’est plus active dans le périmètre exact ; corrigez la demande avant l’envoi.',
                     ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
