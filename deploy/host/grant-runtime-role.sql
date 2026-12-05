@@ -78,6 +78,21 @@ REVOKE UPDATE, DELETE ON hr.employee_contract_eligibility_event FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
+-- F44 employee goals (migration119): only current goal state is mutable;
+-- revisions, participants, actuals, reviews, and events are append-only.
+GRANT SELECT, INSERT, UPDATE ON hr.employee_goal TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_goal_revision,
+  hr.employee_goal_revision_participant, hr.employee_goal_actual,
+  hr.employee_goal_review, hr.employee_goal_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.employee_goal_event_id_seq TO hrpro_api;
+REVOKE DELETE ON hr.employee_goal FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_goal_revision,
+  hr.employee_goal_revision_participant, hr.employee_goal_actual,
+  hr.employee_goal_review, hr.employee_goal_event FROM hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.employee_goal_has_access(uuid,uuid,text),
+  hr.employee_goal_team_branch(uuid,uuid,text),
+  hr.employee_goal_branch_scope(uuid,uuid,text),
+  hr.employee_goal_employee_scope(uuid,uuid,text) TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_punch TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_correction TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_correction_decision TO hrpro_api;
