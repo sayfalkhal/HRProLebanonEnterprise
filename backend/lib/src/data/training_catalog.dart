@@ -166,16 +166,7 @@ final class TrainingCatalog {
       Sql.named('''
         SELECT id::text,provider_id::text,code,name_ar,name_en,name_fr,
           description_ar,description_en,description_fr,status,version,
-          created_at::text,updated_at::text,training_type,
-          (hr.can_access(company_id,'training.manage') AND training_type IS NULL
-            AND NOT EXISTS (SELECT 1 FROM hr.training_session s
-              WHERE s.company_id=training_course.company_id
-                AND s.course_id=training_course.id)
-            AND NOT EXISTS (SELECT 1 FROM hr.training_result r
-              JOIN hr.training_session s
-                ON s.company_id=r.company_id AND s.id=r.session_id
-              WHERE s.company_id=training_course.company_id
-                AND s.course_id=training_course.id)) AS can_set_type
+          created_at::text,updated_at::text
         FROM hr.training_course
         WHERE company_id=CAST(@company AS uuid)
         ORDER BY name_en,id
@@ -198,7 +189,6 @@ final class TrainingCatalog {
     required String? descriptionEn,
     required String? descriptionFr,
     required String status,
-    required String trainingType,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -206,7 +196,7 @@ final class TrainingCatalog {
     permission: 'training.manage',
     canonicalInput: jsonEncode([
       'training.course.create', provider, code, nameAr, nameEn, nameFr,
-      descriptionAr, descriptionEn, descriptionFr, status, trainingType,
+      descriptionAr, descriptionEn, descriptionFr, status,
     ]),
     mutate: (tx) async {
       final id = _uuidV4();
@@ -214,18 +204,17 @@ final class TrainingCatalog {
         Sql.named('''
           INSERT INTO hr.training_course(company_id,id,provider_id,code,
             name_ar,name_en,name_fr,description_ar,description_en,
-            description_fr,status,training_type,created_by)
+            description_fr,status,created_by)
           VALUES(CAST(@company AS uuid),CAST(@id AS uuid),
             CAST(@provider AS uuid),@code,@nameAr,@nameEn,@nameFr,
-            @descriptionAr,@descriptionEn,@descriptionFr,@status,@trainingType,
+            @descriptionAr,@descriptionEn,@descriptionFr,@status,
             CAST(@actor AS uuid))
         '''),
         parameters: {
           'company': company, 'id': id, 'provider': provider, 'code': code,
           'nameAr': nameAr, 'nameEn': nameEn, 'nameFr': nameFr,
           'descriptionAr': descriptionAr, 'descriptionEn': descriptionEn,
-          'descriptionFr': descriptionFr, 'status': status,
-          'trainingType': trainingType, 'actor': actor,
+          'descriptionFr': descriptionFr, 'status': status, 'actor': actor,
         },
       );
       await _event(tx, company, actor, 'course_id', id, 'course_created', 1);
@@ -233,74 +222,12 @@ final class TrainingCatalog {
         Sql.named('''
           SELECT id::text,provider_id::text,code,name_ar,name_en,name_fr,
             description_ar,description_en,description_fr,status,version,
-            created_at::text,updated_at::text,training_type,false AS can_set_type
+            created_at::text,updated_at::text
           FROM hr.training_course
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
         '''),
         parameters: {'company': company, 'id': id},
       );
-      return _course(rows.single);
-    },
-  );
-
-  Future<Map<String, dynamic>> setCourseTypeOnce({
-    required String actor,
-    required String company,
-    required String course,
-    required String operation,
-    required int version,
-    required String trainingType,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'training.manage',
-    canonicalInput: jsonEncode([
-      'training.course.set_type_once', course, version, trainingType,
-    ]),
-    mutate: (tx) async {
-      final locked = await tx.execute(
-        Sql.named('''
-          SELECT version,training_type FROM hr.training_course
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@course AS uuid)
-          FOR UPDATE
-        '''),
-        parameters: {'company': company,'course': course},
-      );
-      if (locked.isEmpty || locked.single[0] != version ||
-          locked.single[1] != null) throw const OperationConflict();
-      final existing = await tx.execute(
-        Sql.named('''
-          SELECT EXISTS (SELECT 1 FROM hr.training_session s
-            WHERE s.company_id=CAST(@company AS uuid)
-              AND s.course_id=CAST(@course AS uuid))
-            OR EXISTS (SELECT 1 FROM hr.training_result r
-              JOIN hr.training_session s
-                ON s.company_id=r.company_id AND s.id=r.session_id
-              WHERE s.company_id=CAST(@company AS uuid)
-                AND s.course_id=CAST(@course AS uuid))
-        '''),
-        parameters: {'company': company,'course': course},
-      );
-      if (existing.single[0] == true) throw const OperationConflict();
-      final rows = await tx.execute(
-        Sql.named('''
-          UPDATE hr.training_course SET training_type=@trainingType,
-            version=version+1,last_changed_by=CAST(@actor AS uuid),updated_at=now()
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@course AS uuid)
-            AND version=@version AND training_type IS NULL
-          RETURNING id::text,provider_id::text,code,name_ar,name_en,name_fr,
-            description_ar,description_en,description_fr,status,version,
-            created_at::text,updated_at::text,training_type,false AS can_set_type
-        '''),
-        parameters: {
-          'company': company,'course': course,'version': version,
-          'trainingType': trainingType,'actor': actor,
-        },
-      );
-      if (rows.isEmpty) throw const OperationConflict();
-      await _event(tx, company, actor, 'course_id', course, 'course_changed',
-        rows.single[10] as int);
       return _course(rows.single);
     },
   );
@@ -363,7 +290,6 @@ final class TrainingCatalog {
     'description_ar': row[6], 'description_en': row[7],
     'description_fr': row[8], 'status': row[9], 'version': row[10],
     'created_at': row[11], 'updated_at': row[12],
-    'training_type': row[13], 'can_set_type': row[14],
   };
 
   String _uuidV4() {

@@ -22,7 +22,7 @@ final class TrainingSessions {
       Sql.named('''
         SELECT id::text,course_id::text,branch_id::text,delivery_mode,location,
           starts_at::text,ends_at::text,capacity,status,version,
-          created_at::text,updated_at::text,training_type
+          created_at::text,updated_at::text
         FROM hr.training_session
         WHERE company_id=CAST(@company AS uuid)
           AND (@branch IS NULL OR branch_id=CAST(@branch AS uuid))
@@ -107,7 +107,7 @@ final class TrainingSessions {
             CAST(@actor AS uuid))
           RETURNING id::text,course_id::text,branch_id::text,delivery_mode,location,
             starts_at::text,ends_at::text,capacity,status,version,
-            created_at::text,updated_at::text,training_type
+            created_at::text,updated_at::text
         '''),
         parameters: {
           'company': company,
@@ -190,7 +190,7 @@ final class TrainingSessions {
             AND version=@version
           RETURNING id::text,course_id::text,branch_id::text,delivery_mode,location,
             starts_at::text,ends_at::text,capacity,status,version,
-            created_at::text,updated_at::text,training_type
+            created_at::text,updated_at::text
         '''),
         parameters: {
           'company': company,
@@ -321,7 +321,6 @@ final class TrainingSessions {
     'version': row[9],
     'created_at': row[10],
     'updated_at': row[11],
-    'training_type': row[12],
   };
 
   String _uuidV4() {
