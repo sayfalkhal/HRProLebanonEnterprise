@@ -211,6 +211,11 @@ void main() {
         {'id': 'attendance', 'capabilities': {'can_read': 'true'}},
         {'id': 'payroll', 'capabilities': {'can_read': false}},
       ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'payroll', 'capabilities': {'can_read': true}},
+      ],
     ]) {
       final client = MockClient((request) async {
         expect(request.method, 'GET');
