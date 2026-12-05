@@ -77,7 +77,7 @@ class EmployeeIdentityBindingClient {
         .toList();
   }
 
-  Future<EmployeeIdentityBinding> bind({
+  Future<void> bind({
     required String token,
     required String companyId,
     required String employeeId,
@@ -95,7 +95,15 @@ class EmployeeIdentityBindingClient {
       },
       body: {'user_id': userId, 'password': password},
     );
-    return EmployeeIdentityBinding.fromJson(body);
+    // The create route intentionally returns a minimal mutation receipt; the
+    // list route is the source for the full row, including created_at.
+    if (body['id'] is! String ||
+        body['employee_id'] is! String ||
+        body['user_id'] is! String ||
+        body['status'] != 'active' ||
+        body['version'] != 1) {
+      throw const FormatException('Invalid identity binding receipt.');
+    }
   }
 
   Future<void> revoke({
