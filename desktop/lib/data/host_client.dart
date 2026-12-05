@@ -3605,6 +3605,184 @@ class HostClient {
     return _expenseClaimMutationReceipt(body['claim'] as Map);
   }
 
+  Future<Map<String, dynamic>> expenseClaimCategories(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-categories',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCategory(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? categoryId,
+    int? version,
+  }) => _request(
+    categoryId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-categories${categoryId == null ? '' : '/$categoryId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimCurrencies(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-currencies',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCurrency(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? currency,
+    int? version,
+  }) => _request(
+    currency == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-currencies${currency == null ? '' : '/$currency'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewPolicy(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-policy',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimReviewPolicy(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? policyId,
+    int? version,
+  }) => _request(
+    policyId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-review-policy${policyId == null ? '' : '/$policyId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> submitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/submit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> resubmitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/resubmit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> reviewEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/review',
+    token: token,
+    body: {'decision': decision, 'reason': reason},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> correctEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/corrections',
+    token: token,
+    body: fields,
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> reviewExpenseClaim(
+    String token,
+    String company,
+    String employeeId,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/$employeeId/expense-claims/$claimId/review',
+    token: token,
+    body: {'decision': decision, 'reason': reason},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewQueue(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-queue',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
   Future<List<Map<String, dynamic>>> employeeAssets(
     String token,
     String company,

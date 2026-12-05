@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'expense_claim_workflow.dart';
 
 String _claimText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -815,6 +816,30 @@ class _EmployeeExpenseClaimsViewState
                 ),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+            ),
+            IconButton(
+              key: const ValueKey('expense-claim-configuration-open'),
+              tooltip: _claimText(context, 'تهيئة', 'Configure', 'Configurer'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ExpenseClaimConfigurationPage(
+                    company: widget.company,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            IconButton(
+              key: const ValueKey('expense-claim-review-queue-open'),
+              tooltip: _claimText(context, 'قائمة المراجعة', 'Review queue', 'File de révision'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ExpenseClaimReviewQueuePage(
+                    company: widget.company,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.fact_check_outlined),
             ),
             if (_directory.canCreateDraft)
               FilledButton.icon(
