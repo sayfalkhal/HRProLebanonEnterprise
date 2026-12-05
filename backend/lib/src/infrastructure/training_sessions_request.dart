@@ -55,7 +55,7 @@ final class TrainingSessionsRequest {
       }
       if (request.method == 'POST' && id == null) {
         _noQuery(request);
-        final fields = _parseFields(await _body(request), create: true);
+        final fields = await _parseFields(await _body(request), create: true);
         final result = await sessions.create(
           actor: actor,
           company: company,
@@ -67,7 +67,7 @@ final class TrainingSessionsRequest {
       }
       if (request.method == 'PATCH' && id != null) {
         _noQuery(request);
-        final fields = _parseFields(await _body(request), create: false);
+        final fields = await _parseFields(await _body(request), create: false);
         final result = await sessions.update(
           actor: actor,
           company: company,
@@ -101,7 +101,7 @@ final class TrainingSessionsRequest {
     return true;
   }
 
-  Map<String, dynamic> _parseFields(
+  Future<Map<String, dynamic>> _parseFields(
     Map<String, dynamic> body, {
     required bool create,
   }) async {
