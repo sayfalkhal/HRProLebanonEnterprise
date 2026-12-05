@@ -29798,6 +29798,50 @@ void main() {
           expect(employeeFallbackAccrual.status, 200,
               reason: '${employeeFallbackAccrual.body}');
           expect(employeeFallbackAccrual.body['ledger_version'], 1);
+          // The contract is explicitly eligible on its inclusive final day.
+          // After ends_on, the interval must make that rule a non-match so
+          // the company rule wins instead of reusing the last eligible event.
+          final endEligibleContractResponse = await call(
+            'POST',
+            '$employeesPath/$employee/contracts',
+            token: token,
+            headers: {
+              'If-Match': '1',
+              'x-operation-id': operation(29),
+            },
+            body: {
+              'contract_type': 'fixed_term',
+              'starts_on': '2040-01-01',
+              'ends_on': '2041-12-31',
+              'details': contractDetails,
+            },
+          );
+          expect(endEligibleContractResponse.status, 201,
+              reason: '${endEligibleContractResponse.body}');
+          final endEligibleContract =
+              endEligibleContractResponse.body['contract']['id'] as String;
+          final endEligiblePath =
+              '$employeesPath/$employee/contracts/$endEligibleContract/eligibility-events';
+          final eligibleOnContractEnd = await call(
+            'POST',
+            endEligiblePath,
+            token: branchToken,
+            headers: {
+              'If-Match': '0',
+              'x-operation-id': operation(30),
+            },
+            body: {
+              'eligibility': 'eligible',
+              'effective_on': '2041-12-31',
+            },
+          );
+          expect(eligibleOnContractEnd.status, 201,
+              reason: '${eligibleOnContractEnd.body}');
+          expect(eligibleOnContractEnd.body['event']['eligibility'], 'eligible');
+          expect(
+            eligibleOnContractEnd.body['event']['effective_on'],
+            '2041-12-31',
+          );
           const postEndCompanyRuleId =
               'f3450000-0000-4000-8000-000000000005';
           const postEndContractRuleId =
@@ -29816,7 +29860,10 @@ void main() {
                   {
                     'rule_id': postEndContractRuleId,
                     'priority': 20,
-                    'selector': {'kind': 'contract', 'id': contract},
+                    'selector': {
+                      'kind': 'contract',
+                      'id': endEligibleContract,
+                    },
                     'amount_per_period': '12',
                     'unit': 'days',
                     'eligible_service_states': ['in_service'],
