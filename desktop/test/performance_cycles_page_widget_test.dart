@@ -18,16 +18,54 @@ const _company = Company(
   {'ar': 'شركة أ', 'en': 'Company A', 'fr': 'Société A'},
 );
 
+const _cycleId = 'c840b1a5-cb71-4f04-9e13-b065899fb147';
+const _employeeId = 'af55dfcb-a5e2-4d77-8e93-98a754ca3c89';
+const _reviewerId = 'e7eb7ec3-9882-4ec2-9c85-b3446ced70b2';
+
+PerformanceCycleRecord _cycle({String status = 'draft', int version = 3}) =>
+    PerformanceCycleRecord(
+      id: _cycleId,
+      branchId: null,
+      title: 'Annual review 2026',
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      status: status,
+      version: version,
+    );
+
+PerformanceCycleDetail _detail({
+  String status = 'draft',
+  int version = 3,
+  List<PerformanceCycleSubject> subjects = const [],
+}) => PerformanceCycleDetail(
+  cycle: _cycle(status: status, version: version),
+  subjects: subjects,
+  events: const [],
+);
+
 class _FakeCycleClient implements PerformanceCycleClient {
-  _FakeCycleClient({this.canManage = true});
+  _FakeCycleClient({
+    this.canManage = true,
+    this.cycles = const [],
+    this.detailResult,
+  });
 
   final bool canManage;
+  final List<PerformanceCycleRecord> cycles;
+  final PerformanceCycleDetail? detailResult;
   final branchRequests = <String?>[];
   String? createdBranchId;
   String? createdTitle;
   String? createdStart;
   String? createdEnd;
   String? createOperationId;
+  String? assignedEmployeeId;
+  List<String>? assignedReviewers;
+  int? assignmentVersion;
+  String? assignmentOperationId;
+  final transitionActions = <String>[];
+  final transitionVersions = <int>[];
+  final transitionOperations = <String>[];
 
   @override
   Future<PerformanceCycleListResult> list(
@@ -37,7 +75,7 @@ class _FakeCycleClient implements PerformanceCycleClient {
   }) async {
     branchRequests.add(branchId);
     return PerformanceCycleListResult(
-      cycles: const [],
+      cycles: cycles,
       canRead: true,
       canManage: canManage,
     );
@@ -48,7 +86,7 @@ class _FakeCycleClient implements PerformanceCycleClient {
     String token,
     String companyId,
     String cycleId,
-  ) async => throw UnimplementedError();
+  ) async => detailResult ?? (throw UnimplementedError());
 
   @override
   Future<void> create(
@@ -76,7 +114,12 @@ class _FakeCycleClient implements PerformanceCycleClient {
     required List<String> reviewerUserIds,
     required int version,
     required String operationId,
-  }) async => throw UnimplementedError();
+  }) async {
+    assignedEmployeeId = employeeId;
+    assignedReviewers = reviewerUserIds;
+    assignmentVersion = version;
+    assignmentOperationId = operationId;
+  }
 
   @override
   Future<void> transition(
@@ -86,7 +129,11 @@ class _FakeCycleClient implements PerformanceCycleClient {
     required String action,
     required int version,
     required String operationId,
-  }) async => throw UnimplementedError();
+  }) async {
+    transitionActions.add(action);
+    transitionVersions.add(version);
+    transitionOperations.add(operationId);
+  }
 }
 
 Widget _app(Widget home) => ProviderScope(
@@ -144,6 +191,90 @@ void main() {
 
     expect(find.text('New cycle'), findsNothing);
     expect(find.text('No cycles in this scope.'), findsOneWidget);
+  });
+
+  testWidgets('assigns an employee and ordered reviewer IDs to a draft cycle', (
+    tester,
+  ) async {
+    final client = _FakeCycleClient(
+      cycles: [_cycle()],
+      detailResult: _detail(),
+    );
+    await tester.pumpWidget(
+      _app(PerformanceCyclesPage(company: _company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('performance-cycle-$_cycleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Assign employee'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('performance-cycle-employee-id')),
+      _employeeId,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('performance-cycle-reviewers')),
+      '$_reviewerId, 38a2e61f-0c74-4f63-8484-a35bfa4a7c22',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Assign'));
+    await tester.pumpAndSettle();
+
+    expect(client.assignedEmployeeId, _employeeId);
+    expect(client.assignedReviewers, [
+      _reviewerId,
+      '38a2e61f-0c74-4f63-8484-a35bfa4a7c22',
+    ]);
+    expect(client.assignmentVersion, 3);
+    expect(client.assignmentOperationId, matches(RegExp(r'^[0-9a-f-]{36}$')));
+  });
+
+  testWidgets('opens a draft cycle with assigned participants at current version', (
+    tester,
+  ) async {
+    final client = _FakeCycleClient(
+      cycles: [_cycle()],
+      detailResult: _detail(
+        subjects: const [
+          PerformanceCycleSubject(
+            employeeId: _employeeId,
+            branchIdAtAssignment: null,
+            reviewerUserIds: [_reviewerId],
+            assignmentVersion: 1,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(PerformanceCyclesPage(company: _company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('performance-cycle-$_cycleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open cycle'));
+    await tester.pumpAndSettle();
+
+    expect(client.transitionActions, ['open']);
+    expect(client.transitionVersions, [3]);
+    expect(client.transitionOperations.single, matches(RegExp(r'^[0-9a-f-]{36}$')));
+  });
+
+  testWidgets('closes an open cycle at current version', (tester) async {
+    final client = _FakeCycleClient(
+      cycles: [_cycle(status: 'open')],
+      detailResult: _detail(status: 'open'),
+    );
+    await tester.pumpWidget(
+      _app(PerformanceCyclesPage(company: _company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('performance-cycle-$_cycleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close cycle'));
+    await tester.pumpAndSettle();
+
+    expect(client.transitionActions, ['close']);
+    expect(client.transitionVersions, [3]);
+    expect(client.transitionOperations.single, matches(RegExp(r'^[0-9a-f-]{36}$')));
   });
 
   testWidgets('editing scope invalidates prior manage capability', (tester) async {
