@@ -168,6 +168,37 @@ void main() {
     expect(find.text('Approuver'), findsOneWidget);
   });
 
+  testWidgets('uppercase branch UUID normalizes to stored branch scope', (
+    tester,
+  ) async {
+    Uri? queueUri;
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, _reviewQueuePath);
+      queueUri = request.url;
+      return _json({
+        'requests': [
+          _reviewRequest(branchId: _reviewBranchId),
+        ],
+        'capabilities': {'can_review': true},
+      }, 200);
+    });
+
+    await _mount(tester, client);
+    await _selectScope(tester, 'Specific branch');
+    await tester.enterText(
+      find.byKey(const ValueKey('travel-review-queue-branch-id')),
+      _reviewBranchId.toUpperCase(),
+    );
+    await tester.tap(find.byKey(const ValueKey('travel-review-queue-load')));
+    await tester.pumpAndSettle();
+
+    expect(queueUri?.queryParameters, {'branch_id': _reviewBranchId});
+    expect(find.text('Tripoli'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-review-approve-$_reviewRequestId')),
+        findsOneWidget);
+  });
+
   testWidgets('reject requires a reason and posts exact rejection decision', (tester) async {
     http.Request? decision;
     final client = MockClient((request) async {
