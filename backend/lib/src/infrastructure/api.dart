@@ -28,6 +28,7 @@ import '../data/training_session_instructors.dart';
 import '../data/training_registrations.dart';
 import '../data/training_results.dart';
 import '../data/travel_requests.dart';
+import '../data/travel_expense_claim_links.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
 import '../data/employee_benefits.dart';
@@ -64,6 +65,7 @@ import 'training_session_instructors_request.dart';
 import 'training_registrations_request.dart';
 import 'training_results_request.dart';
 import 'travel_requests_request.dart';
+import 'travel_expense_claim_links_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
 import 'employee_benefit_request.dart';
@@ -198,6 +200,10 @@ class Api {
     store,
     TravelRequests(store.pool),
   );
+  late final _travelExpenseClaimLinksRequest = TravelExpenseClaimLinksRequest(
+    store,
+    TravelExpenseClaimLinks(store.pool),
+  );
   late final _employeeDisciplinaryRequest = EmployeeDisciplinaryRequest(
     store,
     EmployeeDisciplinary(store.pool, fieldCipher),
@@ -269,6 +275,7 @@ class Api {
               !await _trainingRegistrationsRequest.handle(request) &&
               !await _trainingResultsRequest.handle(request) &&
               !await _travelRequestsRequest.handle(request) &&
+              !await _travelExpenseClaimLinksRequest.handle(request) &&
               !await _employeeDisciplinaryRequest.handle(request) &&
               !await _employeeProfilePhotoRequest.handle(request) &&
               !await _employeeBenefitRequest.handle(request) &&
