@@ -2688,6 +2688,54 @@ class HostClient {
     body: {'leave_type': leaveType, 'through_date': throughDate},
   );
 
+  Future<Map<String, dynamic>> employeeLeaveBalanceAllocationCandidates(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String leaveType,
+    required String effectiveOn,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/allocation-candidates',
+    token: token,
+    queryParameters: {
+      'leave_type': leaveType,
+      'effective_on': effectiveOn,
+    },
+  );
+
+  Future<Map<String, dynamic>> adjustEmployeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required int ledgerVersion,
+    required String leaveType,
+    required String amount,
+    required String unit,
+    required String effectiveOn,
+    required Map<String, String> source,
+    required String reason,
+    List<Map<String, String>>? allocations,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/adjustments',
+    token: token,
+    headers: {
+      'x-operation-id': operationId,
+      'if-match': '$ledgerVersion',
+    },
+    body: {
+      'leave_type': leaveType,
+      'amount': amount,
+      'unit': unit,
+      'effective_on': effectiveOn,
+      'source': source,
+      'reason': reason,
+      if (allocations != null) 'allocations': allocations,
+    },
+  );
+
   Future<Map<String, dynamic>> prepareEmployeeLeaveBalanceOpening(
     String token,
     String company,
