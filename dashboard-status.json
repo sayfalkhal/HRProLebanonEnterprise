@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T22:56:00Z",
+  "updatedAt": "2026-12-05T23:00:00Z",
   "currentPhase": 4,
-  "currentSubphase": "F42 #579@0140fb7 and #584@a5bf174 source reviews clear. #583@55ca648 has a server-side minimization blocker: raw self detail/history returns branch_id_at_submission, submitted_by, reviewer_user_id and actor_id; W1 is removing them. #578 corrected to 82c4232, exact review pending. #580@37f2367 create UI ready for review. F43 #582 source-clear by W4; #586 coverage written.",
-  "currentBatch": "batch/B010@1dc6ad5812e631a399cf91432ce505a2903a86db",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@1dc6ad5. F42 helper #579 and choices #584 source-clear; #583 needs server-side projection of branch/actor/reviewer identifiers before merge. #578 coverage was corrected and awaits W6. #580 adds create gated by employee_version. F43 #582 W4 source-clear; W6/W3 pending. TestGate locked; no tests/checks/build/analyze/format.",
-  "next": "W1 project self detail/history responses and add coverage; exact re-review #583/#584. W3 review #578@82c4232 and add #582/#580/#581/#583/#584/#585 coverage; W2/W6 review #580@37f2367; W4 continue #582. Preserve 66 and locked TestGate.",
+  "currentSubphase": "F46 #581 blank-location fix merged to B010. F42 #583@399b6c4 now projects personal detail/history responses server-side; #584@fe96e62 includes it. Exact W4/W6 re-review pending. W2 fixed async selection race in #580@227d7dd; W6 review pending. W3 fixed #578 and added #587 coverage for #582. F44 #585 localized timestamp coverage awaits normal B010 sync/re-review.",
+  "currentBatch": "batch/B010@5b647b8a5581f073a80d444246186292122c7b1f",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@5b647b8 after #581 merge. F42 #579 helper and #584 choices source-clear; #583 server-side privacy projection and #580 async selection fix are under exact re-review. F43 #582 API source-clear with #587 coverage written. F44 #585 timestamp fix expanded to AR/EN/FR. TestGate locked; no tests/checks/build/analyze/format.",
+  "next": "W1/W4/W6 close exact #583/#584 privacy review; W2/W5/W6 close #580 race review and sync #585 normally to B010; W3/W6 review #578/#587. Continue F43/F44 independent work. Keep 66 items and locked TestGate.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "B010@1dc6ad5; merged #567, assigned server-side F42 response projection after W6 security review; dashboard/control.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "batch/B010@1dc6ad5812e631a399cf91432ce505a2903a86db; dashboard gh-pages",
-      "lastDelivery": "Merged #567; recorded F42 raw self-response minimization blocker and assigned W1 remediation.",
+      "task": "B010@5b647b8; merged #581, coordinating exact F42 security/UI reviews, F43 coverage, and F44 UI.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "batch/B010@5b647b8; dashboard gh-pages",
+      "lastDelivery": "Merged #581 after exact W6 source review; dashboard reflects B010 advance and open privacy/UI review heads.",
       "backupTask": "Direct source review/integration without tests."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Project branch_id_at_submission, submitted_by, reviewer_user_id and actor_id out of self-service responses; add source assertions without changing manager routes.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "#579@0140fb7; #583@55ca648; #584@a5bf174",
-      "lastDelivery": "W1 fixed #583 same-transaction read permission; W6 found raw self response identifiers still exposed and remediation is active.",
+      "task": "Project self API branch/actor/reviewer identifiers from #583 self detail/history; re-review #583/#584 after W6 privacy finding.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "#579@0140fb7; #583@399b6c4; #584@fe96e62",
+      "lastDelivery": "Published #583 privacy projection at 399b6c4; #584 normally incorporates it at fe96e62; no checks.",
       "backupTask": "F42 self-service API review; no client IDs."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 UI #580@37f2367 includes create gated by bound employee_version and can_create_draft; exact review/coverage pending.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "PR #580@37f2367 based on #584 dependency chain; NOT RUN",
-      "lastDelivery": "Synced #580 normally to #584 and added create with If-Match/operation ID and no employee/branch IDs; no checks.",
+      "task": "F42 UI #580@227d7dd: create requires can_create_draft + bound employee_version; async edit now captures/revalidates ID/version; W6 re-review pending.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "PR #580@227d7dd based on #584 chain; NOT RUN",
+      "lastDelivery": "Fixed async edit selection race and revalidates claim/version before dialog and mutation; no checks.",
       "backupTask": "F43 read UI review/desktop audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Correct #578 source assertions; #586 covers #573. Continue #580/#581/#582/#583/#584/#585 source coverage.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "#578@82c4232; #586@257d3b9; coverage queue in progress",
-      "lastDelivery": "Corrected #578 to 82c4232 after W6 found stale source assertions; matrix now pins current #583/#584 chain; NOT RUN.",
+      "task": "Corrected #578 denial coverage; #586 covers #573 and #587 covers #582; continue UI/API source coverage for #580/#581/#583/#584/#585.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "#578@82c4232; #586@257d3b9; #587@f025b64; coverage queue active",
+      "lastDelivery": "Synced #578 to #584 and removed stale assertions; saved #587 F43 read-scope coverage at f025b64, tests NOT RUN.",
       "backupTask": "F42/F43 source coverage."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F43 #582 read-scope API source review clear; W6 review and W3 coverage pending. #579/#584 clear; #583 privacy projection pending.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "#582@7247fb5 based on B010@1dc6ad5",
-      "lastDelivery": "#584@a5bf174 re-review clear, #582@7247fb5 source scope clear; no tests/checks.",
+      "task": "Exact re-review #583@399b6c4/#584@fe96e62 after privacy projection; #582 source-clear, #587 coverage pending W6; F46 API audit next.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "#582@7247fb5; #583/#584 re-review pending",
+      "lastDelivery": "W4 source-reviewed #582 clear; re-review #583/#584 assigned after W1 privacy projection; no checks.",
       "backupTask": "F43 backend source review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "unknown",
-      "task": "Follow-up assigned: review F44 history source on a disjoint page; awaiting resumed-session confirmation.",
+      "task": "Follow-up assigned: normal sync #585 to B010@5b647b8, AR/EN/FR timestamp widget coverage review, and exact #580 UI audit; awaiting new report.",
       "updatedAt": "2026-12-05T22:50:00Z",
       "lastConfirmedAt": "2026-12-05T22:50:00Z",
-      "branch": "Previous delivery #585@192435d; follow-up sent",
-      "lastDelivery": "Delivered #585@192435d F44 timestamp fix and audited F43 read page; no further safe UI gap.",
+      "branch": "PR #585@72d8628 awaits normal sync",
+      "lastDelivery": "#585 localized reviewed timestamp source coverage written at 72d8628; #581 merged to B010@5b647b8.",
       "backupTask": "Independent F46 source review; no overlapping files."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #580@37f2367, updated #583 after server projection, #578@82c4232, #582/#586/#585 exact heads.",
-      "updatedAt": "2026-12-05T22:56:00Z",
-      "lastConfirmedAt": "2026-12-05T22:56:00Z",
-      "branch": "Review queue #580@37f2367, #583@55ca648, #578@82c4232, #582@7247fb5, #586@257d3b9, #585@192435d",
-      "lastDelivery": "W6 found raw self response identifiers in #583 and stale assertions in #578; W1/W3 are correcting; no checks.",
+      "task": "Re-review #583@399b6c4/#584@fe96e62 privacy projection; review #580@227d7dd race fix, #578/#587 exact heads, #585 after sync.",
+      "updatedAt": "2026-12-05T23:00:00Z",
+      "lastConfirmedAt": "2026-12-05T23:00:00Z",
+      "branch": "Review queue #583@399b6c4, #584@fe96e62, #580@227d7dd, #578@82c4232, #587@f025b64, #585@72d8628",
+      "lastDelivery": "W6 found #583 raw identifiers and #580 async claim-selection race; W1/W2 fixed and exact re-review assigned.",
       "backupTask": "Review updated #574/#575 call sites after W1 pushes exact heads."
     }
   ],
@@ -5307,7 +5307,7 @@
       "status": "in_progress",
       "worker": "W2/W3/W6",
       "name": "Desktop self-service claims UI uses binding-derived routes; create waits for server-provided employee_version",
-      "branch": "#580@37f2367 includes create with bound employee_version; based on #584; W6/W3 review pending; NOT RUN",
+      "branch": "#580@227d7dd includes create with employee_version and guards async edit selection/version; exact review/coverage pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/580",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5317,7 +5317,7 @@
       "status": "in_progress",
       "worker": "W1/W3/W4/W6",
       "name": "Use reviewed employee identity lock helper across self-service claim and choices routes",
-      "branch": "#579@0140fb7 and #584@a5bf174 source-clear; #583@55ca648 needs server-side projection of branch/actor/reviewer IDs in self detail/history; NOT RUN",
+      "branch": "#579@0140fb7/#584@fe96e62 reviewed clear; #583@399b6c4 projects personal detail/history IDs; W4/W6 re-review pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/579",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5327,7 +5327,7 @@
       "status": "in_progress",
       "worker": "W3/W1/W6",
       "name": "Negative source coverage for absent binding, inactive employee, permission/query/body rejection, ID minimization and lock revalidation",
-      "branch": "#578@82c4232 fixes stale assertions and pins #583@55ca648/#584@a5bf174; exact W6 re-review pending; NOT RUN",
+      "branch": "#578@82c4232 synced on #584@fe96e62; stale assertions removed, W6 exact review pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/575",
       "testStatus": "NOT RUN",
       "backup": "Continue disjoint F42/F43/F46 work; no client identity or scope expansion."
@@ -5347,7 +5347,7 @@
       "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "Read-only travel request branches/subjects/list for travel.read + employee.read_sensitive; manager routes remain scoped",
-      "branch": "#582@7247fb5 W4 source review clear; W6 security review and W3 coverage pending; #404-linked claims excluded",
+      "branch": "#582@7247fb5 source-clear by W4; #587@f025b64 source coverage written; W6 review pending, NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/582",
       "testStatus": "NOT RUN",
       "backup": "Continue independent F42/F43/F46 work; do not weaken scope or bypass #290/#175/#404."
@@ -5367,7 +5367,7 @@
       "status": "in_progress",
       "worker": "W1/W3/W4/W6",
       "name": "Identity-bound active categories/currencies endpoint using same-transaction identity lock",
-      "branch": "#584@a5bf174 source-clear by W4/W6; blocked from merge until #583 server minimization clears; NOT RUN",
+      "branch": "#584@fe96e62 incorporates #583 and covers both submit+sensitive gates; exact privacy review pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/584",
       "testStatus": "NOT RUN",
       "backup": "Continue #575 choice-route integration and preserve the locked identity scope."
@@ -5387,10 +5387,20 @@
       "status": "in_progress",
       "worker": "W5/W3/W6",
       "name": "Render each F44 result card with its optional reviewed timestamp in loop scope",
-      "branch": "#585@192435d source fix and written widget coverage; W6 review pending; NOT RUN",
+      "branch": "#585@72d8628 adds AR/EN/FR timestamp label cases; W5 to normal-sync to B010@5b647b8; W6 review pending",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/585",
       "testStatus": "NOT RUN",
       "backup": "Independent F44 presentation audit on disjoint files."
+    },
+    {
+      "id": "B010-W3-F43-READ-SCOPE-COVERAGE",
+      "status": "in_progress",
+      "worker": "W3/W4/W6",
+      "name": "Source coverage for read-scoped travel subjects/list endpoint selectors and scope boundaries",
+      "branch": "PR #587@f025b64 stacked on #582@7247fb5; test/matrix only, NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/587",
+      "testStatus": "NOT RUN",
+      "backup": "Continue F42 denial coverage without claiming runtime test results."
     }
   ],
   "blockers": [
@@ -5495,8 +5505,8 @@
     "F43 #582 read-scoped API is synced at 7247fb5 to B010@1dc6ad5; W6 security/source review and W3 written coverage pending. #404 linked-claim history remains excluded.",
     "F42 security hold: W4 exact review found #583 reviewHistory locks identity but does not recheck scoped claim-read permission in that same transaction; permission may be revoked after separate detail authorization. W1 is fixing. #584@1527b1d inherits #583 and needs explicit source assertions for both submit and employee.read_sensitive. Do not merge until W4/W6 clear updated heads.",
     "F42 self UI #580: W2 is implementing create with `If-Match` bound employee_version from #583. Existing PR is stacked on stale #575; it must sync normally to #584 after implementation/review. No employee/branch IDs may be accepted or exposed.",
-    "F42 privacy hold: W6 exact review found #583@55ca648 returns branch_id_at_submission, submitted_by, history reviewer_user_id and actor_id directly to self API clients. UI filtering is insufficient; W1 is adding server-side projection while preserving manager routes and employee-visible decisions. Do not merge #583/#584/#580 until exact re-review clears.",
-    "F42 #578 source coverage corrected to #82c4232 on #584@a5bf174 after stale assertions were found; W6 exact review pending. No tests run."
+    "F42 privacy hold: W1 updated #583@399b6c4 to remove branch_id_at_submission/submitted_by/created_by/reviewer/actor identifiers from self responses and keeps manager payloads intact; #584@fe96e62 inherits the fix. W4/W6 exact re-review pending before merge.",
+    "F42 #580 async edit-selection race fixed at 227d7dd by capturing and rechecking claim ID/version across async choices/dialog. W6 exact re-review and W3 widget coverage pending."
   ],
   "events": [
     {
@@ -7660,6 +7670,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W4/W6 exact source review cleared #579 and #584; W4 #582 source review is clear, W6/W3 pending. W6 found #583 self detail/history responses expose branch_id_at_submission, submitted_by, reviewer_user_id and actor_id; W1 is projecting them out server-side. W3 corrected #578 to 82c4232 and saved #586 controlled-response coverage for #573. W2 #580@37f2367 adds create gated by bound employee_version; W5 #585 F44 fix and #581 F46 fix await exact coverage/review. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-05T23:00:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #581 F46 blank-location display fix into B010@5b647b8 after W6 exact review. W1 #583@399b6c4 now projects personal branch/actor/reviewer IDs from self detail/history; #584@fe96e62 inherits; W4/W6 exact re-review pending. W2 #580@227d7dd fixes async edit selection/version race, W6 re-review pending. W3 #578 corrected, #587 read-scope coverage and #586 retry coverage saved, all NOT RUN. W5 #585 localized AR/EN/FR review timestamp coverage at 72d8628; normal B010 sync pending. 66/66, 19.9% lower bound, 11 code-ready, 0 accepted; TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
