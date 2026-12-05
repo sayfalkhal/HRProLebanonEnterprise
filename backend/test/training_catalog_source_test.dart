@@ -26,10 +26,15 @@ void main() {
       late String course;
       late String sessionA;
       late String sessionB;
+      late String sessionC;
+      late String sessionD;
       late String registrationA;
       late String registrationB;
+      late String registrationC;
+      late String registrationD;
       late String resultA;
       late String resultB;
+      late String resultC;
       late String legacyTraining;
       late String manager;
       late String attendanceActor;
@@ -338,6 +343,30 @@ void main() {
               'company': company, 'course': course, 'branch': branchB, 'actor': manager,
             },
           )).single.first as String;
+          sessionC = (await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_session(company_id,course_id,branch_id,delivery_mode,
+                starts_at,ends_at,status,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@course AS uuid),CAST(@branch AS uuid),
+                'hybrid','2027-01-12T09:00:00Z','2027-01-12T10:00:00Z',
+                'scheduled',CAST(@actor AS uuid)) RETURNING id::text
+            '''),
+            parameters: {
+              'company': company, 'course': course, 'branch': branchA, 'actor': manager,
+            },
+          )).single.first as String;
+          sessionD = (await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_session(company_id,course_id,branch_id,delivery_mode,
+                starts_at,ends_at,status,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@course AS uuid),CAST(@branch AS uuid),
+                'remote','2027-01-13T09:00:00Z','2027-01-13T10:00:00Z',
+                'scheduled',CAST(@actor AS uuid)) RETURNING id::text
+            '''),
+            parameters: {
+              'company': company, 'course': course, 'branch': branchB, 'actor': manager,
+            },
+          )).single.first as String;
           registrationA = (await tx.execute(
             Sql.named('''
               INSERT INTO hr.training_registration(company_id,session_id,employee_id,
@@ -359,6 +388,30 @@ void main() {
             '''),
             parameters: {
               'company': company, 'session': sessionB, 'employee': employeeB,
+              'branch': branchB, 'actor': manager,
+            },
+          )).single.first as String;
+          registrationC = (await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_registration(company_id,session_id,employee_id,
+                branch_id_at_registration,status,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+                CAST(@branch AS uuid),'invited',CAST(@actor AS uuid)) RETURNING id::text
+            '''),
+            parameters: {
+              'company': company, 'session': sessionC, 'employee': employeeA,
+              'branch': branchA, 'actor': manager,
+            },
+          )).single.first as String;
+          registrationD = (await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_registration(company_id,session_id,employee_id,
+                branch_id_at_registration,status,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+                CAST(@branch AS uuid),'invited',CAST(@actor AS uuid)) RETURNING id::text
+            '''),
+            parameters: {
+              'company': company, 'session': sessionD, 'employee': employeeB,
               'branch': branchB, 'actor': manager,
             },
           )).single.first as String;
@@ -596,13 +649,14 @@ void main() {
 
         final review = await asActor(reviewActor, '''
           UPDATE hr.training_result SET review_status='approved',reviewed_by=CAST(@actor AS uuid),
-            reviewed_at=now(),version=version+1
+            reviewed_at=TIMESTAMPTZ '2000-01-01T00:00:00Z',version=version+1
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@result AS uuid)
-          RETURNING review_status,reviewed_by::text,version
+          RETURNING review_status,reviewed_by::text,version,reviewed_at::text
         ''', {'company': company, 'result': resultA, 'actor': reviewActor});
         expect(review.single[0], 'approved');
         expect(review.single[1], reviewActor);
         expect(review.single[2], 4);
+        expect(DateTime.parse(review.single[3] as String).year, greaterThan(2000));
         await asActor(reviewActor, '''
           INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
             resource_version)
@@ -618,6 +672,20 @@ void main() {
       });
 
       test('registration change is one-version and identity preserving', () async {
+        final invalidInitialStateCode = await sqlState(() => asActor(enrollActor, '''
+          INSERT INTO hr.training_registration(company_id,session_id,employee_id,
+            branch_id_at_registration,status,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+            CAST(@branch AS uuid),'confirmed',CAST(@actor AS uuid))
+        ''', {
+          'company': company,
+          'session': sessionC,
+          'employee': employeeA,
+          'branch': branchA,
+          'actor': enrollActor,
+        }));
+        expect(invalidInitialStateCode, '42501');
+
         final confirmed = await asActor(enrollActor, '''
           UPDATE hr.training_registration SET status='confirmed',version=version+1
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
@@ -671,6 +739,43 @@ void main() {
         expect(unchanged.single[1], 2);
         expect(unchanged.single[2], employeeA);
         expect(unchanged.single[3], sessionA);
+
+        final registrationAccepted = await asActor(enrollActor, '''
+          UPDATE hr.training_registration SET status='registered',version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
+          RETURNING status,version
+        ''', {'company': company, 'registration': registrationC});
+        expect(registrationAccepted.single[0], 'registered');
+
+        final validResultInsert = await asActor(attendanceActor, '''
+          INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
+            attendance_status,completion_status,follow_up_status,review_status,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+            CAST(@registration AS uuid),'not_recorded','pending','not_required','pending',
+            CAST(@actor AS uuid)) RETURNING id::text
+        ''', {
+          'company': company,
+          'session': sessionC,
+          'employee': employeeA,
+          'registration': registrationC,
+          'actor': attendanceActor,
+        });
+        expect(validResultInsert, hasLength(1));
+        resultC = validResultInsert.single.first as String;
+        final invitedResultCode = await sqlState(() => asActor(attendanceActor, '''
+          INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
+            attendance_status,completion_status,follow_up_status,review_status,created_by)
+          VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+            CAST(@registration AS uuid),'not_recorded','pending','not_required','pending',
+            CAST(@actor AS uuid))
+        ''', {
+          'company': company,
+          'session': sessionD,
+          'employee': employeeB,
+          'registration': registrationD,
+          'actor': attendanceActor,
+        }));
+        expect(invitedResultCode, '42501');
       });
 
       test('event actor, target type, resource version, duplicate, and immutability are guarded', () async {
@@ -694,10 +799,14 @@ void main() {
           });
         }
 
-        await appendEvent(
-          actor: manager, eventActor: manager,
-          eventType: 'provider_created', version: 1,
-        );
+        final createdEvent = await asActor(manager, '''
+          INSERT INTO hr.training_event(company_id,provider_id,actor_id,event_type,
+            resource_version,occurred_at)
+          VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),CAST(@actor AS uuid),
+            'provider_created',1,'2000-01-01T00:00:00Z')
+          RETURNING occurred_at::text
+        ''', {'company': company, 'provider': provider, 'actor': manager});
+        expect(DateTime.parse(createdEvent.single.first as String).year, greaterThan(2000));
         expect(await sqlState(() => appendEvent(
           actor: manager, eventActor: manager,
           eventType: 'provider_created', version: 1,
@@ -745,6 +854,22 @@ void main() {
         expect(before.single[1], 1);
         expect(before.single[2], isNull);
 
+        final pendingResultLinkCode = await sqlState(() => asActor(manager, '''
+          UPDATE hr.employee_training_record SET session_result_id=CAST(@result AS uuid),
+            version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@legacy AS uuid)
+        ''', {'company': company, 'legacy': legacyTraining, 'result': resultC}));
+        expect(pendingResultLinkCode, '42501');
+        final approvedLink = await asActor(manager, '''
+          UPDATE hr.employee_training_record SET session_result_id=CAST(@result AS uuid),
+            version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@legacy AS uuid)
+          RETURNING status,version,session_result_id::text
+        ''', {'company': company, 'legacy': legacyTraining, 'result': resultA});
+        expect(approvedLink.single[0], 'completed');
+        expect(approvedLink.single[1], 2);
+        expect(approvedLink.single[2], resultA);
+
         final history = await owner.execute(Sql.named('''
           SELECT action,version,encode(payload_ciphertext,'hex')
           FROM hr.employee_training_history
@@ -754,6 +879,11 @@ void main() {
         expect(history.single[0], 'recorded');
         expect(history.single[1], 1);
         expect((history.single[2] as String).length, 64);
+        final historyCount = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.employee_training_history
+          WHERE company_id=CAST(@company AS uuid) AND training_id=CAST(@legacy AS uuid)
+        '''), parameters: {'company': company, 'legacy': legacyTraining});
+        expect(historyCount.single.first, 1);
       });
     },
   );
