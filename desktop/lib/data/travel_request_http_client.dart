@@ -22,29 +22,17 @@ class HostTravelRequestClient implements TravelRequestClient {
 
   @override
   Future<List<TravelRequestSubject>> availableSubjects() async {
-    final values = await Future.wait([
-      host.employees(token, companyId),
-      _request('GET', '/v1/companies/$companyId/travel/branches'),
-    ]);
-    final directory = values[0] as EmployeeDirectoryResult;
-    final branchBody = values[1] as Map<String, dynamic>;
-    final branches = (branchBody['branches'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .map((row) => row['id'] as String)
-        .toSet();
-    final capabilities = Map<String, dynamic>.from(
-      branchBody['capabilities'] as Map,
+    final body = await _request(
+      'GET',
+      '/v1/companies/$companyId/travel/read-subjects',
     );
-    final companyManage = capabilities['can_manage_company'] == true;
     return [
-      for (final employee in directory.items)
-        if (employee.status == 'active' &&
-            employee.canReadSensitive &&
-            (companyManage ||
-                (employee.branchId == null
-                    ? false
-                    : branches.contains(employee.branchId))))
-          TravelRequestSubject(id: employee.id, employeeNo: employee.employeeNo),
+      for (final row in (body['subjects'] as List)
+          .map((value) => Map<String, dynamic>.from(value as Map)))
+        TravelRequestSubject(
+          id: row['id'] as String,
+          employeeNo: row['employee_no'] as String,
+        ),
     ];
   }
 
@@ -52,7 +40,7 @@ class HostTravelRequestClient implements TravelRequestClient {
   Future<TravelRequestListResult> requestsForEmployee(String employeeId) async {
     final body = await _request(
       'GET',
-      _collection,
+      '/v1/companies/$companyId/travel/read-requests',
       query: {'employee_id': employeeId},
     );
     return TravelRequestListResult(
