@@ -24,8 +24,10 @@ void main() {
     });
 
     test('binding and branch are resolved in the data transaction', () {
-      expect(choices, contains('hr.employee_identity_subject(CAST(@company AS uuid))'));
-      expect(choices, contains('SELECT branch_id::text FROM hr.employee'));
+      expect(choices, contains('final scope = await _lockIdentityScope(tx, company)'));
+      expect(choices, contains("final employee = scope['employee_id'] as String"));
+      expect(choices, contains("final branch = scope['branch_id'] as String?"));
+      expect(workflow, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
       expect(choices, contains("_choiceCapabilities(tx, company, branch)"));
       expect(choices, contains("capabilities['can_read_choices'] != true"));
     });

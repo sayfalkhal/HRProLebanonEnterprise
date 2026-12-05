@@ -46,18 +46,9 @@ final class ExpenseClaimWorkflow {
     required String company,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    final subjectRows = await tx.execute(Sql.named('''
-      SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
-    '''), parameters: {'company': company});
-    final employee = subjectRows.single[0] as String?;
-    if (employee == null) throw const OperationDenied();
-    final employeeRows = await tx.execute(Sql.named('''
-      SELECT branch_id::text FROM hr.employee
-      WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
-        AND archived_at IS NULL
-    '''), parameters: {'company': company, 'employee': employee});
-    if (employeeRows.isEmpty) throw const OperationDenied();
-    final branch = employeeRows.single[0] as String?;
+    final scope = await _lockIdentityScope(tx, company);
+    final employee = scope['employee_id'] as String;
+    final branch = scope['branch_id'] as String?;
     final capabilities = await _choiceCapabilities(tx, company, branch);
     if (capabilities['can_read_choices'] != true) throw const OperationDenied();
     final categoryRows = await tx.execute(Sql.named('''
