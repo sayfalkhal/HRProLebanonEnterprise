@@ -31,16 +31,22 @@ const _claimId = '92000000-0000-4000-a000-000000000001';
 const _collectionPath =
     '/v1/companies/company-id/employees/$_employeeId/expense-claims';
 const _detailPath = '$_collectionPath/$_claimId';
+const _categoryChoicesPath =
+    '/v1/companies/company-id/expense-claim-categories';
+const _currencyChoicesPath =
+    '/v1/companies/company-id/expense-claim-currencies';
 
 EmployeeRecord _employee({
   bool canManage = false,
   bool canReadSensitive = true,
+  String? branchId,
 }) => EmployeeRecord(
   id: _employeeId,
   employeeNo: 'F42-001',
   status: 'active',
   hireDate: '2025-01-01',
   version: 7,
+  branchId: branchId,
   personal: const {
     'name_ar': 'موظف مطالبات اصطناعي',
     'name_en': 'Synthetic claims employee',
@@ -212,10 +218,10 @@ Future<void> _fillRequiredDraft(
   );
   final currencyField = find.byKey(const ValueKey('expense-claim-currency'));
   await tester.ensureVisible(currencyField);
-  await tester.enterText(
-    currencyField,
-    currency,
-  );
+  await tester.tap(currencyField);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(currency).last);
+  await tester.pumpAndSettle();
   final purposeField = find.byKey(const ValueKey('expense-claim-purpose'));
   await tester.ensureVisible(purposeField);
   await tester.enterText(
@@ -395,6 +401,38 @@ void main() {
       var withdrawn = false;
       var detailReads = 0;
       final client = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path == _categoryChoicesPath) {
+          expect(request.url.queryParameters, {'branch_id': 'branch-id'});
+          return _json({
+            'categories': [
+              {
+                'id': 'category-active',
+                'code': 'OFFICE',
+                'label_ar': 'مكتب',
+                'label_en': 'Office',
+                'label_fr': 'Bureau',
+              },
+              {
+                'id': 'category-inactive',
+                'code': 'OLD',
+                'label_ar': 'قديم',
+                'label_en': 'Inactive category',
+                'label_fr': 'Catégorie inactive',
+                'active': false,
+              },
+            ],
+            'capabilities': {'can_configure': false, 'can_read_choices': true},
+          }, 200);
+        }
+        if (request.method == 'GET' &&
+            request.url.path == _currencyChoicesPath) {
+          expect(request.url.queryParameters, {'branch_id': 'branch-id'});
+          return _json({
+            'currencies': ['QWE'],
+            'capabilities': {'can_configure': false, 'can_read_choices': true},
+          }, 200);
+        }
         if (request.method == 'GET' && request.url.path == _collectionPath) {
           return _json(
             _collection(
@@ -466,7 +504,11 @@ void main() {
       await _openClaims(
         tester,
         client,
-        employee: _employee(canManage: false, canReadSensitive: true),
+        employee: _employee(
+          canManage: false,
+          canReadSensitive: true,
+          branchId: 'branch-id',
+        ),
       );
 
       expect(find.text('You cannot read the list; you can create a new draft.'),
@@ -474,6 +516,14 @@ void main() {
       expect(find.byKey(const ValueKey('expense-claim-create-draft')),
           findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+      await tester.pumpAndSettle();
+      final categoryField = find.byKey(const ValueKey('expense-claim-category'));
+      await tester.ensureVisible(categoryField);
+      await tester.tap(categoryField);
+      await tester.pumpAndSettle();
+      expect(find.text('Office'), findsOneWidget);
+      expect(find.text('Inactive category'), findsNothing);
+      await tester.tap(find.text('Office'));
       await tester.pumpAndSettle();
       await _fillRequiredDraft(tester);
       await tester.ensureVisible(
@@ -500,7 +550,7 @@ void main() {
       expect(operationIds, hasLength(2));
       expect(operationIds[0], operationIds[1]);
       expect(operationIds.first, matches(RegExp(r'^[a-f0-9-]{36}$')));
-      expect(postBodies.last['category_id'], isNull);
+      expect(postBodies.last['category_id'], 'category-active');
       expect(postBodies.last.containsKey('receipt_ids'), isFalse);
       expect(
         postBodies.last.keys.toSet(),
@@ -571,6 +621,30 @@ void main() {
             ),
             200,
           );
+        }
+        if (request.method == 'GET' &&
+            request.url.path == _categoryChoicesPath) {
+          expect(request.url.queryParameters, isEmpty);
+          return _json({
+            'categories': [
+              {
+                'id': 'category-active',
+                'code': 'OFFICE',
+                'label_ar': 'مكتب',
+                'label_en': 'Office',
+                'label_fr': 'Bureau',
+              },
+            ],
+            'capabilities': {'can_configure': false, 'can_read_choices': true},
+          }, 200);
+        }
+        if (request.method == 'GET' &&
+            request.url.path == _currencyChoicesPath) {
+          expect(request.url.queryParameters, isEmpty);
+          return _json({
+            'currencies': ['QWE'],
+            'capabilities': {'can_configure': false, 'can_read_choices': true},
+          }, 200);
         }
         if (request.method == 'GET' && request.url.path == _detailPath) {
           detailReads++;

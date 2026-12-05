@@ -556,6 +556,30 @@ typedef EmployeeExpenseClaimsDirectory = ({
   bool canWithdrawDraft,
 });
 
+class ExpenseClaimCategoryChoice {
+  const ExpenseClaimCategoryChoice({
+    required this.id,
+    required this.code,
+    required this.labels,
+  });
+
+  final String id;
+  final String code;
+  final Map<String, String> labels;
+
+  String label(String locale) => labels[locale] ?? labels['en'] ?? code;
+}
+
+typedef ExpenseClaimCategoryChoices = ({
+  List<ExpenseClaimCategoryChoice> items,
+  bool canReadChoices,
+});
+
+typedef ExpenseClaimCurrencyChoices = ({
+  List<String> items,
+  bool canReadChoices,
+});
+
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
   final row = Map<String, dynamic>.from(source);
   const fields = [
@@ -3526,6 +3550,69 @@ class HostClient {
       canCreateDraft: capabilities['can_create_draft'] == true,
       canReviseDraft: capabilities['can_revise_draft'] == true,
       canWithdrawDraft: capabilities['can_withdraw_draft'] == true,
+    );
+  }
+
+  Future<ExpenseClaimCategoryChoices> expenseClaimCategoryChoices(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? const {} : {'branch_id': branchId},
+    );
+    final capabilities = Map<String, dynamic>.from(
+      body['capabilities'] as Map,
+    );
+    final canReadChoices = capabilities['can_read_choices'] == true;
+    return (
+      items: canReadChoices
+          ? [
+              for (final raw in body['categories'] as List)
+                if (raw is Map && raw['active'] != false)
+                  ExpenseClaimCategoryChoice(
+                    id: raw['id'] as String,
+                    code: raw['code'] as String,
+                    labels: {
+                      for (final locale in ['ar', 'en', 'fr'])
+                        locale: raw['label_$locale'] as String,
+                    },
+                  ),
+            ]
+          : const <ExpenseClaimCategoryChoice>[],
+      canReadChoices: canReadChoices,
+    );
+  }
+
+  Future<ExpenseClaimCurrencyChoices> expenseClaimCurrencyChoices(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-currencies',
+      token: token,
+      queryParameters: branchId == null ? const {} : {'branch_id': branchId},
+    );
+    final capabilities = Map<String, dynamic>.from(
+      body['capabilities'] as Map,
+    );
+    final canReadChoices = capabilities['can_read_choices'] == true;
+    final currencies = body['currencies'];
+    return (
+      items: !canReadChoices || currencies is! List
+          ? const <String>[]
+          : [
+              for (final raw in currencies)
+                if (raw is String && raw.isNotEmpty) raw
+                else if (raw is Map && raw['active'] != false && raw['currency'] is String)
+                  raw['currency'] as String,
+            ],
+      canReadChoices: canReadChoices,
     );
   }
 
