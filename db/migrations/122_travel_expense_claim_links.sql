@@ -85,8 +85,7 @@ CREATE FUNCTION hr.travel_expense_claim_links_for_employee(
     AND (hr.travel_scope_access(l.company_id,l.branch_id,'travel.read')
       OR hr.travel_scope_access(l.company_id,l.branch_id,'travel.manage')
       OR hr.travel_scope_access(l.company_id,l.branch_id,'travel.review'))
-    AND (hr.expense_claim_employee_access(l.company_id,l.employee_id,'expense.claim.read')
-      OR hr.expense_claim_employee_access(l.company_id,l.employee_id,'expense.claim.submit'))
+    AND hr.expense_claim_employee_access(l.company_id,l.employee_id,'expense.claim.read')
     AND hr.employee_has_access(l.company_id,l.employee_id,'employee.read_sensitive')
 $$;
 REVOKE ALL ON FUNCTION hr.travel_expense_claim_links_for_employee(uuid,uuid) FROM PUBLIC;
