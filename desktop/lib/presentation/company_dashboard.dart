@@ -13,6 +13,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'report_center_page.dart';
 import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
 
@@ -159,7 +160,13 @@ class CompanyDashboardPage extends ConsumerWidget {
                               orElse: () => false,
                             );
                         return branchCanReadAttendance
-                            ? _attendanceQuickAccessCard(context)
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _reportCenterQuickAccessCard(context),
+                                  _attendanceQuickAccessCard(context),
+                                ],
+                              )
                             : const SizedBox.shrink();
                       },
                     ),
@@ -259,6 +266,10 @@ class CompanyDashboardPage extends ConsumerWidget {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
+                          SizedBox(
+                            width: metricWidth,
+                            child: _reportCenterQuickAccessCard(context),
+                          ),
                           Consumer(
                             builder: (context, ref, _) {
                               final branchCanReadAttendance = summary.canReadEmployees
@@ -572,6 +583,28 @@ class CompanyDashboardPage extends ConsumerWidget {
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AttendancePage(company: company),
+      ),
+    ),
+  );
+
+  Widget _reportCenterQuickAccessCard(BuildContext context) => _QuickAccessCard(
+    key: const ValueKey('dashboard-report-center-entry'),
+    title: _text(
+      context,
+      'مركز التقارير',
+      'Report center',
+      'Centre de rapports',
+    ),
+    detail: _text(
+      context,
+      'افتح التقارير الحالية ضمن نطاق صلاحياتك.',
+      'Open existing reports within your authorized scope.',
+      'Ouvrez les rapports existants dans votre périmètre autorisé.',
+    ),
+    icon: Icons.assessment_outlined,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReportCenterPage(company: company),
       ),
     ),
   );

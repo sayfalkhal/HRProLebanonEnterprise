@@ -9,6 +9,7 @@ import 'package:hrpro_desktop/data/host_client.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/company_dashboard.dart';
 import 'package:hrpro_desktop/presentation/attendance_page.dart';
+import 'package:hrpro_desktop/presentation/report_center_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -23,6 +24,358 @@ void main() {
     'en': 'Test company',
     'fr': 'Société test',
   });
+
+  http.Response reportsCatalogResponse({
+    required bool attendance,
+    required bool payroll,
+  }) => http.Response(
+    jsonEncode({
+      'reports': [
+        {'id': 'attendance', 'capabilities': {'can_read': attendance}},
+        {'id': 'payroll', 'capabilities': {'can_read': payroll}},
+      ],
+    }),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+
+  http.Response branchesResponse({bool canReadAttendance = false}) =>
+      http.Response(
+        jsonEncode({
+          'branches': [
+            if (canReadAttendance)
+              {
+                'id': 'branch-id',
+                'code': 'B1',
+                'name_ar': 'فرع',
+                'name_en': 'Branch',
+                'name_fr': 'Succursale',
+                'version': 1,
+                'archived': false,
+                'can_read_attendance': true,
+                'can_manage_attendance': false,
+              },
+          ],
+          'can_manage': false,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+
+  testWidgets('report catalog hides attendance without the report read scope', (
+    tester,
+  ) async {
+    const employeeReadOnlyCompany = Company(
+      'company-id',
+      'LB01',
+      {'ar': 'شركة اختبار', 'en': 'Test company', 'fr': 'Société test'},
+      canManageEmployees: true,
+      canReadSensitive: false,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: false);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse();
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: employeeReadOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(find.text('No reports are available for your access.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsNothing);
+  });
+
+  testWidgets('company sensitive read without employee row visibility hides attendance', (
+    tester,
+  ) async {
+    const sensitiveOnlyCompany = Company(
+      'company-id',
+      'LB01',
+      {'ar': 'شركة اختبار', 'en': 'Test company', 'fr': 'Société test'},
+      canReadSensitive: true,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: true);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse();
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: sensitiveOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsOneWidget);
+  });
+
+  testWidgets('branch-only attendance capability exposes attendance only', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        return reportsCatalogResponse(attendance: false, payroll: false);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse(canReadAttendance: true);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+  });
+
+  testWidgets('missing or malformed company catalog capabilities fail closed', (
+    tester,
+  ) async {
+    for (final malformedReports in [
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+      ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'payroll', 'capabilities': 'invalid'},
+      ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': 'true'}},
+        {'id': 'payroll', 'capabilities': {'can_read': false}},
+      ],
+      [
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'attendance', 'capabilities': {'can_read': true}},
+        {'id': 'payroll', 'capabilities': {'can_read': true}},
+      ],
+    ]) {
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+          expect(request.url.queryParameters, isEmpty);
+          return http.Response(
+            jsonEncode({'reports': malformedReports}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.url.path, '/v1/companies/company-id/branches');
+        return branchesResponse();
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionProvider.overrideWith(_DashboardSession.new),
+            hostProvider.overrideWithValue(
+              HostClient(
+                Uri.parse('https://server200:8788'),
+                client,
+                allowLoopbackHttp: false,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const ReportCenterPage(company: company),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+      expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('catalog timeout shows retry, while success uses branch capability', (
+    tester,
+  ) async {
+    var catalogReads = 0;
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+        expect(request.url.queryParameters, isEmpty);
+        catalogReads++;
+        if (catalogReads == 1) {
+          throw TimeoutException('synthetic report catalog timeout');
+        }
+        return reportsCatalogResponse(attendance: false, payroll: false);
+      }
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return branchesResponse(canReadAttendance: true);
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(catalogReads, 1);
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(
+      find.text(
+        'Could not load the report catalog. Retry; report cards stay hidden until it loads.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('report-center-catalog-retry')));
+    await tester.pumpAndSettle();
+
+    expect(catalogReads, 2);
+    expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(find.text('No reports are available for your access.'), findsNothing);
+  });
+
+  for (final localeCase in [
+    (
+      locale: const Locale('ar'),
+      error: 'تعذر تحميل قائمة التقارير. أعد المحاولة؛ تبقى البطاقات مخفية حتى نجاح التحميل.',
+    ),
+    (
+      locale: const Locale('fr'),
+      error: 'Impossible de charger le catalogue des rapports. Réessayez ; les cartes restent masquées jusque-là.',
+    ),
+  ]) {
+    testWidgets(
+      'catalog failure and retry are localized in ${localeCase.locale.languageCode}',
+      (tester) async {
+        final client = MockClient((request) async {
+          expect(request.method, 'GET');
+          if (request.url.path == '/v1/companies/company-id/reports/catalog') {
+            throw TimeoutException('synthetic report catalog timeout');
+          }
+          expect(request.url.path, '/v1/companies/company-id/branches');
+          return branchesResponse();
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_DashboardSession.new),
+              hostProvider.overrideWithValue(
+                HostClient(
+                  Uri.parse('https://server200:8788'),
+                  client,
+                  allowLoopbackHttp: false,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: localeCase.locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: const ReportCenterPage(company: company),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(localeCase.error), findsOneWidget);
+        expect(find.byKey(const ValueKey('report-center-catalog-retry')), findsOneWidget);
+        expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+        expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets(
     'shows real scoped metrics and uses Arabic RTL on a small screen',
