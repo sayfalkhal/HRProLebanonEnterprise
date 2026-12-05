@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T07:00:00Z",
+  "updatedAt": "2026-12-05T07:01:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,10 +68,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F42 stage-2 UI/client from #220/7433773107 on batch/B010@ea28038: category/currency/review config and claim submit/review workflow; no limits (#391), receipts, payment/export.",
-      "updatedAt": "2026-12-05T07:00:00Z",
-      "lastConfirmedAt": "2026-12-05T07:00:00Z",
-      "branch": "F42 UI task from batch/B010@ea28038",
+      "task": "Implement F42 stage-2 localized UI/client from #220/7433773107; current branch task/B010-W2-F42-stage2-ui on batch/B010@ea28038. No limits/receipts/payment/export.",
+      "updatedAt": "2026-12-05T07:01:00Z",
+      "lastConfirmedAt": "2026-12-05T07:01:00Z",
+      "branch": "task/B010-W2-F42-stage2-ui (batch/B010@ea28038)",
       "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
     },
     {
@@ -3969,10 +3969,10 @@
       "id": "B010-F42-REVIEW-POLICY-WORKFLOW",
       "status": "in_progress",
       "worker": "W4/W2/W3/W6",
-      "name": "W4 contract #220/7433773107: exact-scope category/currency/review policy + claim submit/review/reject/resubmit/correction, migration120, manager/proxy until #246, no receipt refs. W2 builds UI/client in parallel; amount-limit semantics await #391; settlement/export later.",
+      "name": "W4 migration120/backend and W2 localized UI/client both implementing exact #220/7433773107 category/currency/review-policy + claim submit/review workflow. W2 branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038. #391 amount limit blocked; no receipt refs or payments in this slice.",
       "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-05T07:00:00Z"
+      "updatedAt": "2026-12-05T07:01:00Z"
     },
     {
       "id": "B010-F42-UI-NEXT-SLICE",
@@ -5449,6 +5449,12 @@
       "worker": "M/W4",
       "status": "active",
       "message": "F42 stage-2 contract frozen in #220/7433773107; W4 migration120/backend and W2 UI proceed. Amount-limit semantics isolated to owner decision #391."
+    },
+    {
+      "at": "2026-12-05T07:01:00Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "Started F42 stage-2 UI branch task/B010-W2-F42-stage2-ui from batch/B010@ea28038; contract #220/7433773107, no checks."
     }
   ],
   "progressV2": {
