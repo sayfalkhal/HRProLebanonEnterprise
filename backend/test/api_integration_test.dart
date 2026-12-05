@@ -38220,6 +38220,7 @@ void main() {
           String? employeeId;
           String? tripId;
           String? policyId;
+          String? expensePolicyId;
           String? categoryAId;
           String? categoryBId;
           final currencyBranches = <String>[];
@@ -38358,10 +38359,10 @@ void main() {
               'travel.read', 'expense.claim.read',
             ], branch: branchA);
             final reviewer1 = await createActor('reviewer_one', [
-              'travel.review', 'employee.read_sensitive',
+              'travel.review', 'expense.claim.review', 'employee.read_sensitive',
             ]);
             final reviewer2 = await createActor('reviewer_two', [
-              'travel.review', 'employee.read_sensitive',
+              'travel.review', 'expense.claim.review', 'employee.read_sensitive',
             ]);
             final travelManagerToken = await tokenFor(travelManager.username);
             final linkerToken = await tokenFor(linker.username);
@@ -38416,6 +38417,21 @@ void main() {
             );
             expect(currencyA.status, 201, reason: '${currencyA.body}');
             currencyBranches.add(branchA);
+
+            final expensePolicy = await call(
+              'POST',
+              '/v1/companies/$company/expense-claim-review-policy?branch_id=$branchA',
+              token: travelManagerToken,
+              headers: {'x-operation-id': operation(32)},
+              body: {
+                'branch_id': branchA,
+                'reviewer_user_ids': [reviewer1.id, reviewer2.id],
+                'active': true,
+              },
+            );
+            expect(expensePolicy.status, 201,
+                reason: '${expensePolicy.body}');
+            expensePolicyId = expensePolicy.body['policy']['id'] as String;
 
             final policy = await call(
               'POST', '/v1/companies/$company/travel/approval-policies',
@@ -38638,6 +38654,47 @@ void main() {
             expect(linkA2.status, 201, reason: '${linkA2.body}');
             final linkA2Id = linkA2.body['link']['id'] as String;
             linkIds.add(linkA2Id);
+
+            final submittedLinkedClaim = await call(
+              'POST',
+              '/v1/companies/$company/employees/$employeeId/expense-claims/$claimA2/submit',
+              token: travelManagerToken,
+              headers: {'If-Match': '1', 'x-operation-id': operation(33)},
+              body: const <String, Object?>{},
+            );
+            expect(submittedLinkedClaim.status, 200,
+                reason: '${submittedLinkedClaim.body}');
+            expect(submittedLinkedClaim.body['claim']['status'], 'submitted');
+            var claimA2Version =
+                submittedLinkedClaim.body['claim']['version'] as int;
+            final firstClaimReview = await call(
+              'POST',
+              '/v1/companies/$company/employees/$employeeId/expense-claims/$claimA2/review',
+              token: reviewer1Token,
+              headers: {
+                'If-Match': '$claimA2Version',
+                'x-operation-id': operation(34),
+              },
+              body: const {'decision': 'approve', 'reason': null},
+            );
+            expect(firstClaimReview.status, 200,
+                reason: '${firstClaimReview.body}');
+            expect(firstClaimReview.body['claim']['status'], 'submitted');
+            claimA2Version = firstClaimReview.body['claim']['version'] as int;
+            final finalClaimReview = await call(
+              'POST',
+              '/v1/companies/$company/employees/$employeeId/expense-claims/$claimA2/review',
+              token: reviewer2Token,
+              headers: {
+                'If-Match': '$claimA2Version',
+                'x-operation-id': operation(35),
+              },
+              body: const {'decision': 'approve', 'reason': null},
+            );
+            expect(finalClaimReview.status, 200,
+                reason: '${finalClaimReview.body}');
+            expect(finalClaimReview.body['claim']['status'], 'approved');
+            claimA2Version = finalClaimReview.body['claim']['version'] as int;
 
             final staleLink = await linkClaim(
               actorToken: linkerToken, claim: claimA, op: 15,
@@ -38892,6 +38949,70 @@ void main() {
               'can_link': false,
             });
             expect((approvedTripAfterTransfer.body['links'] as List).length, 2);
+
+            Future<List<dynamic>> linkedClaimSnapshot() async =>
+                (await owner.execute(Sql.named('''
+                  SELECT
+                    (SELECT status FROM hr.expense_claim
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@claim AS uuid)),
+                    (SELECT current_revision FROM hr.expense_claim
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@claim AS uuid)),
+                    (SELECT version FROM hr.expense_claim
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.expense_claim_revision
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND claim_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.expense_claim_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND claim_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_expense_claim_link_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND link_id=CAST(@link AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''), parameters: {
+                  'company': company,
+                  'claim': claimA2,
+                  'link': linkA2Id,
+                  'actor': travelManager.id,
+                  'operation': operation(36),
+                })).single.toList();
+            final beforeTransferredCorrection = await linkedClaimSnapshot();
+            final transferredCorrection = await call(
+              'POST',
+              '/v1/companies/$company/employees/$employeeId/expense-claims/$claimA2/corrections',
+              token: travelManagerToken,
+              headers: {
+                'If-Match': '$claimA2Version',
+                'x-operation-id': operation(36),
+              },
+              body: {
+                'incurred_on': '2055-04-12',
+                'amount': '124.50',
+                'currency': 'USD',
+                'category_id': categoryAId,
+                'project_reference': null,
+                'cost_center_id': null,
+                'purpose': 'synthetic transfer-ineligible correction $tag',
+              },
+            );
+            expect(transferredCorrection.status, 409,
+                reason: '${transferredCorrection.body}');
+            expect(transferredCorrection.body, {'error': 'expense_claim_conflict'});
+            expect(transferredCorrection.body.toString(),
+                isNot(contains(claimA2)));
+            expect(transferredCorrection.body.toString(),
+                isNot(contains('transfer-ineligible')));
+            expect(await linkedClaimSnapshot(), beforeTransferredCorrection);
+
             final beforeTransferMismatchLink = await owner.execute(Sql.named('''
               SELECT
                 (SELECT count(*)::int FROM hr.travel_expense_claim_link
@@ -39088,6 +39209,11 @@ void main() {
                   'ALTER TABLE hr.expense_claim_revision DISABLE TRIGGER expense_claim_revision_immutable',
                   'ALTER TABLE hr.expense_claim_event DISABLE TRIGGER expense_claim_event_immutable',
                   'ALTER TABLE hr.expense_claim_config_event DISABLE TRIGGER expense_claim_config_event_immutable',
+                  'ALTER TABLE hr.expense_claim_review_decision DISABLE TRIGGER expense_claim_review_decision_immutable',
+                  'ALTER TABLE hr.expense_claim_review_step DISABLE TRIGGER expense_claim_review_step_immutable',
+                  'ALTER TABLE hr.expense_claim_review_cycle DISABLE TRIGGER expense_claim_review_cycle_immutable',
+                  'ALTER TABLE hr.expense_claim_review_decision DISABLE TRIGGER expense_claim_review_decision_guard',
+                  'ALTER TABLE hr.expense_claim_review_cycle DISABLE TRIGGER expense_claim_review_cycle_update_guard',
                 ]) {
                   await tx.execute(statement);
                 }
@@ -39142,6 +39268,21 @@ void main() {
                     AND claim_id=ANY(CAST(@claims AS uuid[]))
                 '''), parameters: {'company': company, 'claims': claimIds});
                 await tx.execute(Sql.named('''
+                  DELETE FROM hr.expense_claim_review_decision
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND claim_id=ANY(CAST(@claims AS uuid[]))
+                '''), parameters: {'company': company, 'claims': claimIds});
+                await tx.execute(Sql.named('''
+                  DELETE FROM hr.expense_claim_review_step
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND claim_id=ANY(CAST(@claims AS uuid[]))
+                '''), parameters: {'company': company, 'claims': claimIds});
+                await tx.execute(Sql.named('''
+                  DELETE FROM hr.expense_claim_review_cycle
+                  WHERE company_id=CAST(@company AS uuid)
+                    AND claim_id=ANY(CAST(@claims AS uuid[]))
+                '''), parameters: {'company': company, 'claims': claimIds});
+                await tx.execute(Sql.named('''
                   DELETE FROM hr.expense_claim_revision
                   WHERE company_id=CAST(@company AS uuid)
                     AND claim_id=ANY(CAST(@claims AS uuid[]))
@@ -39157,8 +39298,18 @@ void main() {
                     AND operation_id=ANY(CAST(@operations AS uuid[]))
                 '''), parameters: {
                   'company': company,
-                  'operations': [4, 5, 21, 22].map(operation).toList(),
+                  'operations': [4, 5, 21, 22, 32].map(operation).toList(),
                 });
+                if (expensePolicyId case final claimPolicy) {
+                  await tx.execute(Sql.named('''
+                    DELETE FROM hr.expense_claim_review_policy
+                    WHERE company_id=CAST(@company AS uuid)
+                      AND id=CAST(@policy AS uuid)
+                  '''), parameters: {
+                    'company': company,
+                    'policy': claimPolicy,
+                  });
+                }
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.expense_claim_category
                   WHERE company_id=CAST(@company AS uuid)
@@ -39193,6 +39344,11 @@ void main() {
                   'ALTER TABLE hr.expense_claim_revision ENABLE TRIGGER expense_claim_revision_immutable',
                   'ALTER TABLE hr.expense_claim_event ENABLE TRIGGER expense_claim_event_immutable',
                   'ALTER TABLE hr.expense_claim_config_event ENABLE TRIGGER expense_claim_config_event_immutable',
+                  'ALTER TABLE hr.expense_claim_review_decision ENABLE TRIGGER expense_claim_review_decision_immutable',
+                  'ALTER TABLE hr.expense_claim_review_step ENABLE TRIGGER expense_claim_review_step_immutable',
+                  'ALTER TABLE hr.expense_claim_review_cycle ENABLE TRIGGER expense_claim_review_cycle_immutable',
+                  'ALTER TABLE hr.expense_claim_review_decision ENABLE TRIGGER expense_claim_review_decision_guard',
+                  'ALTER TABLE hr.expense_claim_review_cycle ENABLE TRIGGER expense_claim_review_cycle_update_guard',
                 ]) {
                   await tx.execute(statement);
                 }
