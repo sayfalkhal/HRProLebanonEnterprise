@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:45:24Z",
+  "updatedAt": "2026-12-05T15:51:49Z",
   "currentPhase": 4,
-  "currentSubphase": "W1 fixed F49 review findings at #454@a5ada0e: dev grants/dev DB registration, least-privilege SECURITY DEFINER revoke with fixed reason, and DB-guarded lifecycle reasons. W6 re-review and W3 source updates pending; sync with B010@8fa11ea before merge. T07 #455 merged, still no backup/restore. W4 starts F46 approved-result/history linkage after #453 field mapping freezes.",
-  "currentBatch": "B010@8fa11ea (#445/#446/#447/#448/#444/#442/#452/#455 merged; #454 F49 fix under review, #456 tests updating; #453 F46 contract tracking)",
-  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@8fa11ea contains F42 exact-scope limits, F45 phase-one setup/assignment, F46 roster entry, and T07 safe preflight/failure recovery source increments. T07 remains incomplete: existing installs fail closed until protected backup/restore and migration path, runtime NOT RUN. W1 fixed F49 #454 findings at a5ada0e (dev grants, versioned revoke, DB guard for system reasons); W6 re-review and W3 #456 coverage update pending, then sync branch to B010. #453 tracks approved F46 outcome linkage/report contract; W4 starts linkage after field mapping freezes. #342/#404/#360 remain owner questions. TestGate locked; main unchanged. One accidental git diff --check by W6 and one by W3 (single W3 invocation); no tests/build/analyze ran.",
-  "next": "W6 re-review F49 a5ada0e and #456; W3 update F49 source cases, then W6 review; W1 sync current B010 after review and address any findings; W5 freeze history-link field mapping in #453; W4 implement duplicate-safe approved-result linkage; W2 review F46 contract; no tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "F49 backend identity binding #454 merged at B010@88356d7 after W6 cleared dev grants and revocation provenance. W3 retargets test-only #456 to B010. W4/W3 begin same-host DPAPI-protected rollback backup/restore source slice from #449; no runtime. F46 outcome/history mapping waits for owner decision #457; W5 proposes the report/history fields.",
+  "currentBatch": "B010@88356d7 (#445/#446/#447/#448/#444/#442/#452/#455/#454 merged; #456 F49 sources pending retarget; T07 backup/restore in progress; #457 owner decision)",
+  "summary": "66/66 preserved; official lower bound remains 19.6%, 11/66 code-ready, 0 accepted. B010@88356d7 includes F42 exact-scope limits, F45 phase-one cycle setup/assignment, F46 roster entry, T07 install safety, and F49 audited account/employee binding. F49 PR #454 is merged after W6 security review; source coverage #456 still to merge, no tests run. T07 #455 is partial; W4/W3 now implement same-host DPAPI-protected rollback backups in #449, runtime acceptance NOT RUN. F46 result-history mapping/report semantics await owner decision #457; tracking #453 open. #342/#404/#360 still open. TestGate locked; main unchanged. W6 and W3 each reported one accidental git diff --check invocation with no whitespace issue; no test/build/analyze commands ran.",
+  "next": "W3 retarget/review/merge #456; W6 final review current F49/test sources; W1 verify binding behavior post-merge; W4/W3 implement same-host backup/restore source; W5 coordinate #453/#457 field mapping; W2 review F46 contract. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate duplicate-safe history link contract; F45 setup is integrated.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "B010@8fa11ea / F46 #453",
+      "task": "#454 identity backend merged; coordinate F46 mapping #457 and next integration.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "B010@88356d7 / F46 #453",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
-      "backupTask": "Backup: B010 integration and owner response handling."
+      "backupTask": "Backup: B010 integration and owner decision follow-up."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Apply F49 security fixes; sync B010@8fa11ea and get W6 approval.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "PR #454@a5ada0e",
+      "task": "Review merged binding sources and prepare F49 downstream self-service route work after #246.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "B010@88356d7 / F49",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
-      "backupTask": "Backup: F28 #342 affected calculation remains fail-closed."
+      "backupTask": "Backup: F28 #342 only when owner responds."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review W5/M API contract once frozen; preserve exact company/branch and no employee self-view before #246.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "Issue #453 F46 field/UX review",
+      "task": "Review W5 and manager mapping/report contract once owner answer freezes required semantics.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "Issue #453/#457 F46 scope",
       "lastDelivery": "W6 found two client hardening issues; fix underway.",
-      "backupTask": "Backup: F46 report UI after backend route."
+      "backupTask": "Backup: F46 report UI after route."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Update source assertions for a5ada0e least-privilege revoke and DB lifecycle reasons; NOT RUN.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "PR #456 F49 coverage",
+      "task": "Retarget/merge #456 after #454, then cover T07 DPAPI backup/restore source assertions.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "PR #456 F49 sources; #449 backup tests",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
-      "backupTask": "Backup: F28 owner rule cases after #342 response."
+      "backupTask": "Backup: F28 carryover tests after #342 owner answer."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Inspect schema/API, then implement duplicate-safe approved-result history link after field mapping freeze.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "Issue #453 F46 backend linkage",
+      "task": "Implement same-host DPAPI-protected backup/restore source files; no in-place upgrade until integrated and reviewed.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "Issue #449 backup/restore",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
-      "backupTask": "Backup: T07 backup/restore continuation after linkage."
+      "backupTask": "Backup: F46 history-link backend after #457 owner mapping."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Freeze the approved-result-to-legacy-training field mapping with M/W4; report API is separate.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "Issue #453 field mapping",
+      "task": "Propose minimal history-link and report field mapping; #457 asks owner for unresolved business semantics.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "Issue #453 F46 contract",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
-      "backupTask": "Backup: implement F46 reports UI when route freezes."
+      "backupTask": "Backup: report UI after backend contract freeze."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Source-only review F49 fixed grants/provenance and coverage; support history-link contract.",
-      "updatedAt": "2026-12-05T15:45:24Z",
-      "lastConfirmedAt": "2026-12-05T15:45:24Z",
-      "branch": "Review #454/#456 and #453",
+      "task": "Source-only review F49 tests, then W4/W3 backup/restore changes.",
+      "updatedAt": "2026-12-05T15:51:49Z",
+      "lastConfirmedAt": "2026-12-05T15:51:49Z",
+      "branch": "Review #456 and T07 backup slice",
       "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
-      "backupTask": "Backup: T07 backup/restore review; no checks."
+      "backupTask": "Backup: current batch integration review; no checks."
     }
   ],
   "items": [
@@ -1083,7 +1083,7 @@
       "name": "الخدمة الذاتية",
       "baseline": "N",
       "status": "in_progress",
-      "additionalEvidence": "W1 fixed W6 blockers in draft #454@a5ada0e: removed broad direct UPDATE/DML; added versioned SECURITY DEFINER revoke with reason=revoked, private lifecycle revocation guard, hr_dev_api grants and start-dev registration. W6/W3 review pending; tests NOT RUN."
+      "additionalEvidence": "F49 backend identity binding #454 merged at B010@88356d7 after W6 source review. #456 contains separate source assertions and is being retargeted to current B010; tests NOT RUN. Self-service workflow integrations remain incomplete."
     },
     {
       "id": "F50",
@@ -1198,7 +1198,7 @@
       "name": "الترقية والإصدار والتثبيت",
       "baseline": "P",
       "status": "in_progress",
-      "additionalEvidence": "PR #455@8b501692 merged into B010@8fa11ea after W6 source review. Adds safe preflight and attempt-scoped failure recovery; existing installs remain blocked pending backup/restore. Runtime acceptance NOT RUN; T07 incomplete."
+      "additionalEvidence": "#455 safe preflight/failure cleanup merged at 8fa11ea. W4/W3 are implementing same-host DPAPI-protected rollback backup/restore per #449; no Windows/runtime acceptance; NOT RUN."
     },
     {
       "id": "T08",
@@ -4291,8 +4291,9 @@
     "F43 linked-claim GET transfer scope: W4 found list helper can combine travel permission on stored trip.branch with employee.read_sensitive/expense.claim.read evaluated on employee current branch after transfer, exposing link IDs/status/version metadata. #404 clarification asked whether to require current branch equals trip branch or preserve history through exact stored-link scope. Hold #418/#421 integration until owner resolves; independent work continues.",
     "F43 #404 transfer-read ambiguity: linked-claim list GET composes travel access at stored trip branch with employee.read_sensitive/expense.claim.read at employee current branch. Could expose link IDs/status/version after transfer. Owner clarification comment 7437736697 asks whether to fail closed on mismatch or preserve historical links using stored branch; no owner answer as of 12:14 UTC. Hold #418/#421 integration only.",
     "F28 carryover/reset behavior for positive opening/adjustment lots needs owner decision #342 (comment 7440439669). Only that affected calculation remains fail-closed; other F28 source work continues.",
-    "F49 #454 W6 findings were patched at a5ada0e (dev-role grants and DB-enforced revocation provenance); W6 re-review and W3 source update remain before merge.",
-    "T07 is only partially implemented by #455; existing upgrades remain disabled until protected backup, migration and restore/recovery path is delivered. Windows/runtime acceptance is NOT RUN."
+    "F49 backend #454 merged at 88356d7 after W6 source review; test-only #456 source coverage is being retargeted to B010 and remains NOT RUN.",
+    "T07 is only partially implemented by #455; existing upgrades remain disabled until protected backup, migration and restore/recovery path is delivered. Windows/runtime acceptance is NOT RUN.",
+    "F46 approved-result mapping into legacy training history and report-hours/access semantics await owner decision #457; only these dependent F46 backend/UI slices are held, while existing training APIs continue."
   ],
   "events": [
     {
@@ -6030,6 +6031,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 patched F49 security review findings at #454@a5ada0e: grants, least-privilege revoke function and lifecycle provenance guard; W6 re-review/W3 sources pending. #455 T07 merged at B010@8fa11ea; upgrade blocked pending backup/restore. #453 F46 linkage/report contract in progress. TestGate locked."
+    },
+    {
+      "at": "2026-12-05T15:51:49Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "F49 identity binding backend #454 merged at B010@88356d7 after W6 security review; W3 retargets #456 source coverage. W4/W3 start same-host DPAPI backup/restore source slice under #449. F46 history/report mapping waits on owner #457. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked; main unchanged."
     }
   ],
   "progressV2": {
@@ -6244,6 +6251,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 patched F49 security review findings at #454@a5ada0e: grants, least-privilege revoke function and lifecycle provenance guard; W6 re-review/W3 sources pending. #455 T07 merged at B010@8fa11ea; upgrade blocked pending backup/restore. #453 F46 linkage/report contract in progress. TestGate locked."
+    },
+    {
+      "at": "2026-12-05T15:51:49Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "F49 identity binding backend #454 merged at B010@88356d7 after W6 security review; W3 retargets #456 source coverage. W4/W3 start same-host DPAPI backup/restore source slice under #449. F46 history/report mapping waits on owner #457. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted; TestGate locked; main unchanged."
     }
   ]
 }
