@@ -185,7 +185,7 @@ class HostExpenseClaimLimitClient implements ExpenseClaimLimitClient {
       token: token,
       query: branchId == null ? null : {'branch_id': branchId},
       headers: {'x-operation-id': operationId},
-      body: {'branch_id': branchId, ...fields},
+      body: {...fields, 'branch_id': branchId},
     );
   }
 
@@ -206,7 +206,7 @@ class HostExpenseClaimLimitClient implements ExpenseClaimLimitClient {
         'if-match': '${limit.version}',
         'x-operation-id': operationId,
       },
-      body: {'branch_id': limit.branchId, ...fields},
+      body: {...fields, 'branch_id': limit.branchId},
     );
   }
 

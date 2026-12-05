@@ -92,6 +92,7 @@ void main() {
       branchId: 'branch-a',
       operationId: 'op-create-1',
       fields: {
+        'branch_id': 'branch-other',
         'category_id': 'category-a',
         'currency': 'USD',
         'job_title_id': null,
@@ -118,6 +119,7 @@ void main() {
       'maximum_amount': '100.005',
       'active': true,
     });
+    expect((jsonDecode(seen.body) as Map<String, dynamic>)['branch_id'], 'branch-a');
   });
 
   test('PATCH pins row version and cannot change target/scope fields', () async {
@@ -135,6 +137,7 @@ void main() {
       ExpenseClaimLimitRecord.fromJson(_row()),
       operationId: 'op-update-1',
       fields: {
+        'branch_id': 'branch-other',
         'effective_from': '2026-02-01',
         'effective_to': null,
         'limit_kind': 'unlimited',

@@ -25,6 +25,11 @@ bool _validJobTitleId(String value) => RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 ).hasMatch(value.trim());
 
+bool _validLimitAmount(String value) {
+  return value.length <= 100 &&
+      RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(value);
+}
+
 class ExpenseClaimLimitsPage extends ConsumerStatefulWidget {
   const ExpenseClaimLimitsPage({
     super.key,
@@ -405,7 +410,7 @@ class _LimitDialogState extends State<_LimitDialog> {
   String? _amountValidator(String? value) {
     if (_kind == 'unlimited') return null;
     final amount = value?.trim() ?? '';
-    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(amount)) {
+    if (!_validLimitAmount(amount)) {
       return _expenseLimitText(context, 'أدخل مبلغاً عشرياً نصياً صالحاً.', 'Enter a plain decimal amount.', 'Saisissez un montant décimal simple.');
     }
     return null;
@@ -584,7 +589,7 @@ class _LimitEditDialogState extends State<_LimitEditDialog> {
               enabled: _kind == 'maximum',
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: _expenseLimitText(context, 'المبلغ العشري', 'Decimal amount', 'Montant décimal')),
-              validator: (value) => _kind == 'unlimited' || RegExp(r'^\d+(?:\.\d+)?$').hasMatch(value?.trim() ?? '') ? null : _expenseLimitText(context, 'أدخل مبلغاً عشرياً صالحاً.', 'Enter a plain decimal amount.', 'Saisissez un montant décimal simple.'),
+              validator: (value) => _kind == 'unlimited' || _validLimitAmount(value?.trim() ?? '') ? null : _expenseLimitText(context, 'أدخل مبلغاً عشرياً صالحاً.', 'Enter a plain decimal amount.', 'Saisissez un montant décimal simple.'),
             ),
             SwitchListTile(
               key: const ValueKey('expense-limit-edit-active'),

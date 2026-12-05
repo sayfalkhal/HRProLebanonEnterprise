@@ -188,6 +188,47 @@ void main() {
     expect(client.fieldsUpdated.single['maximum_amount'], isNull);
   });
 
+  testWidgets('rejects noncanonical and overlong decimal amounts before submit', (
+    tester,
+  ) async {
+    final client = _FakeExpenseClaimLimitClient();
+    await tester.pumpWidget(
+      _app(
+        ExpenseClaimLimitsPage(
+          company: _company,
+          branchId: null,
+          client: client,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('expense-claim-limit-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('expense-limit-effective-from')),
+      '2026-01-01',
+    );
+
+    for (final invalidAmount in ['01', '1' + List.filled(100, '0').join()]) {
+      await tester.enterText(
+        find.byKey(const ValueKey('expense-limit-maximum-amount')),
+        invalidAmount,
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-limit-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a plain decimal amount.'), findsOneWidget);
+      expect(client.createScopes, isEmpty);
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('expense-limit-maximum-amount')),
+      '0',
+    );
+    await tester.tap(find.byKey(const ValueKey('expense-limit-save')));
+    await tester.pumpAndSettle();
+    expect(client.createScopes, [null]);
+    expect(client.fieldsCreated.single['maximum_amount'], '0');
+  });
+
   testWidgets('hides configuration when server denies exact-scope capability', (
     tester,
   ) async {
