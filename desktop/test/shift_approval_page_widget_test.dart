@@ -160,10 +160,10 @@ void main() {
   });
 
   testWidgets('review queue shows exact company and branch policy snapshots in AR/EN/FR', (tester) async {
-    for (final (locale, queueTab, companyScope, branchScope, policyLabel) in [
-      (const Locale('ar'), 'طلبات المراجعة', 'نطاق الشركة', 'نطاق الفرع', 'نسخ السياسات'),
-      (const Locale('en'), 'Review queue', 'Company scope', 'Branch scope', 'Policy snapshots'),
-      (const Locale('fr'), 'File de révision', 'Périmètre société', 'Périmètre succursale', 'Instantanés des politiques'),
+    for (final (locale, queueTab, companyScope, branchScope, policyLabel, orderPhrase, branchStepLabel) in [
+      (const Locale('ar'), 'طلبات المراجعة', 'نطاق الشركة', 'نطاق الفرع', 'نطاقات السياسات بترتيب الفروع', 'ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع', 'الخطوة ضمن سلسلة الفرع'),
+      (const Locale('en'), 'Review queue', 'Company scope', 'Branch scope', 'Policy scopes in branch order', 'branch order, then step order within each branch', 'Branch-chain step'),
+      (const Locale('fr'), 'File de révision', 'Périmètre société', 'Périmètre succursale', 'Périmètres des politiques dans l’ordre des succursales', 'l’ordre des succursales puis celui des étapes', 'Étape de la chaîne de la succursale'),
     ]) {
       final client = MockClient((request) async {
         if (request.url.path.endsWith('/branches')) {
@@ -185,12 +185,12 @@ void main() {
               'version': 3,
               'requester_employee_no': 'E-10',
               'peer_employee_no': 'E-11',
-              'branch_ids': ['branch-a', 'branch-b'],
+              'branch_ids': [null, 'branch-a'],
               'approval_step': 1,
               'approval_steps': 2,
               'policy_versions': [
+                {'branch_id': null, 'version': 2},
                 {'branch_id': 'branch-a', 'version': 5},
-                {'branch_id': 'branch-b', 'version': 3},
               ],
               'change': null,
             },
@@ -202,11 +202,11 @@ void main() {
               'version': 2,
               'requester_employee_no': 'E-12',
               'peer_employee_no': null,
-              'branch_ids': [],
+              'branch_ids': [null],
               'approval_step': 1,
               'approval_steps': 1,
               'policy_versions': [
-                {'branch_id': null, 'version': 2},
+                {'branch_id': null, 'version': 6},
               ],
               'change': {'override_kind': 'rest', 'reason': 'Synthetic reason'},
             },
@@ -222,10 +222,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining(policyLabel), findsNWidgets(2));
-      expect(find.textContaining('$companyScope · v2'), findsOneWidget);
+      expect(find.textContaining('1. $companyScope · v2 → 2. $branchScope branch-a · v5'), findsOneWidget);
+      expect(find.textContaining('$companyScope · v6'), findsOneWidget);
       expect(find.textContaining('$branchScope branch-a · v5'), findsOneWidget);
-      expect(find.textContaining('$branchScope branch-b · v3'), findsOneWidget);
       expect(find.textContaining('branch_ids'), findsNothing);
+      expect(find.textContaining(orderPhrase), findsOneWidget);
+      expect(find.textContaining('$branchStepLabel 1 / 2'), findsOneWidget);
+      expect(find.textContaining('$branchStepLabel 1 / 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
