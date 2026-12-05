@@ -46,18 +46,33 @@ final class TrainingSessions {
         SELECT EXISTS (SELECT 1 FROM hr.app_user u
           WHERE u.id=hr.actor_id() AND u.disabled_at IS NULL)
           AND (
-            hr.can_access(CAST(@company AS uuid),'training.read')
-            OR hr.can_access(CAST(@company AS uuid),'training.manage')
-            OR hr.can_access(CAST(@company AS uuid),'training.review')
-            OR hr.can_access(CAST(@company AS uuid),'training.enroll')
-            OR hr.can_access(CAST(@company AS uuid),'training.attendance')
-            OR (CAST(@branch AS uuid) IS NOT NULL AND (
-              hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.read')
-              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.manage')
-              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.review')
-              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.enroll')
-              OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.attendance')
-            ))
+            CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+              hr.can_access(CAST(@company AS uuid),'training.read')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.read')
+                OR hr.can_access(CAST(@company AS uuid),'training.manage')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.manage')
+                OR hr.can_access(CAST(@company AS uuid),'training.review')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.review')
+                OR hr.can_access(CAST(@company AS uuid),'training.enroll')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.enroll')
+                OR hr.can_access(CAST(@company AS uuid),'training.attendance')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.attendance')
+                OR hr.can_access(CAST(@company AS uuid),'training.export')
+                OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.export')
+            ELSE
+              hr.can_access(CAST(@company AS uuid),'training.read')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.read')
+                OR hr.can_access(CAST(@company AS uuid),'training.manage')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.manage')
+                OR hr.can_access(CAST(@company AS uuid),'training.review')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.review')
+                OR hr.can_access(CAST(@company AS uuid),'training.enroll')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.enroll')
+                OR hr.can_access(CAST(@company AS uuid),'training.attendance')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.attendance')
+                OR hr.can_access(CAST(@company AS uuid),'training.export')
+                OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.export')
+            END
           )
       '''),
       parameters: {'company': company, 'branch': branch},
@@ -214,35 +229,48 @@ final class TrainingSessions {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT hr.can_access(CAST(@company AS uuid),'training.read'),
-          hr.can_access(CAST(@company AS uuid),'training.manage'),
-          hr.can_access(CAST(@company AS uuid),'training.enroll'),
-          hr.can_access(CAST(@company AS uuid),'training.attendance'),
-          hr.can_access(CAST(@company AS uuid),'training.review'),
-          hr.can_access(CAST(@company AS uuid),'training.export'),
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.read') END,
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.manage') END,
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.enroll') END,
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.attendance') END,
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.review') END,
-          CASE WHEN CAST(@branch AS uuid) IS NULL THEN false
-            ELSE hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.export') END
+        SELECT
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.read')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.read')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.read')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.read') END,
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.manage')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.manage')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.manage')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.manage') END,
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.enroll')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.enroll')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.enroll')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.enroll') END,
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.attendance')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.attendance')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.attendance')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.attendance') END,
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.review')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.review')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.review')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.review') END,
+          CASE WHEN CAST(@branch AS uuid) IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'training.export')
+              OR hr.training_can_access_any_branch(CAST(@company AS uuid),'training.export')
+          ELSE hr.can_access(CAST(@company AS uuid),'training.export')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'training.export') END
       '''),
       parameters: {'company': company, 'branch': branch},
     );
     final row = rows.single;
     return {
-      'can_read': row[0] == true || row[6] == true,
-      'can_manage': row[1] == true || row[7] == true,
-      'can_enroll': row[2] == true || row[8] == true,
-      'can_record_attendance': row[3] == true || row[9] == true,
-      'can_review': row[4] == true || row[10] == true,
-      'can_export': row[5] == true || row[11] == true,
+      'can_read': row[0] == true,
+      'can_manage': row[1] == true,
+      'can_enroll': row[2] == true,
+      'can_record_attendance': row[3] == true,
+      'can_review': row[4] == true,
+      'can_export': row[5] == true,
     };
   }
 
