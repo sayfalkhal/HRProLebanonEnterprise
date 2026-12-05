@@ -146,7 +146,7 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
   }
 
   Future<void> _mutate(String signature, Future<void> Function(String operation) action) async {
-    if (_saving || _detail == null) return;
+    if (_saving) return;
     final operation = _operation(signature);
     setState(() { _saving = true; _error = null; });
     try {
@@ -224,6 +224,50 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
     });
   }
 
+  Future<void> _createDraft() async {
+    final list = _list;
+    if (_saving || list == null ||
+        list.capabilities['can_create_draft'] != true) return;
+    final employeeVersion = list.employeeVersion;
+    if (employeeVersion == null) {
+      setState(() => _error = const FormatException('Employee version unavailable'));
+      return;
+    }
+    MyExpenseClaimChoices choices;
+    try {
+      choices = await ref.read(hostProvider).myExpenseClaimChoices(
+        await _token(), widget.company.id,
+      );
+      if (!choices.canReadChoices) throw const HostError(ApiFailure.forbidden);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+      return;
+    }
+    if (!mounted) return;
+    final fields = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _MyExpenseClaimEditor(
+        initial: const {},
+        choices: choices,
+        correction: false,
+      ),
+    );
+    if (fields == null || !mounted) return;
+    final signature = jsonEncode({
+      'action': 'create',
+      'employee_version': employeeVersion,
+      'fields': fields,
+    });
+    String? createdId;
+    await _mutate(signature, (operation) async {
+      final receipt = await ref.read(hostProvider).createMyExpenseClaimDraft(
+        await _token(), widget.company.id, employeeVersion, operation, fields,
+      );
+      createdId = receipt['id'] as String?;
+    });
+    if (createdId != null && mounted) await _loadDetail(createdId!);
+  }
+
   @override
   void initState() { super.initState(); _load(); }
 
@@ -241,6 +285,14 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       appBar: AppBar(
         title: Text(_myClaimText(context, 'مطالباتي', 'My expense claims', 'Mes notes de frais')),
         actions: [
+          if (_list?.capabilities['can_create_draft'] == true &&
+              _list?.employeeVersion != null)
+            IconButton(
+              key: const ValueKey('my-expense-claim-create'),
+              tooltip: _myClaimText(context, 'مطالبة جديدة', 'New claim', 'Nouvelle demande'),
+              onPressed: _saving ? null : _createDraft,
+              icon: const Icon(Icons.add),
+            ),
           IconButton(
             tooltip: _myClaimText(context, 'تحديث', 'Refresh', 'Actualiser'),
             onPressed: _loading || _saving ? null : () => _load(retry: true),

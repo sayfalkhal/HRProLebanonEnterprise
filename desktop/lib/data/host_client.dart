@@ -4324,6 +4324,26 @@ class HostClient {
     );
   }
 
+  Future<Map<String, dynamic>> createMyExpenseClaimDraft(
+    String token,
+    String company,
+    int employeeVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$employeeVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
   Future<Map<String, dynamic>> myExpenseClaimDetail(
     String token,
     String company,
