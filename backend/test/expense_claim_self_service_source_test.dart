@@ -28,7 +28,7 @@ void main() {
 
     test('handler derives its employee from the authenticated company binding', () {
       expect(mineHandler, contains('claims.identitySubject(actor: actor, company: company)'));
-      expect(claims, contains('hr.employee_identity_subject(CAST(@company AS uuid))'));
+      expect(claims, contains('hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
       expect(mineHandler, contains('selfService: true'));
       expect(mineHandler, isNot(contains("body['employee_id']")));
       expect(mineHandler, isNot(contains("body['branch_id']")));
@@ -43,11 +43,18 @@ void main() {
     });
 
     test('subject is rechecked before self reads and mutations with existing scopes', () {
-      expect(claims, contains('if (selfService) await _requireIdentitySubject(tx, company, employee)'));
+      expect(claims, contains('if (selfService) await _lockIdentityScope(tx, company, employee)'));
       expect(claims, contains("'expense.claim.submit', 'employee.read_sensitive'"));
       expect(claims, contains('_resolveSelfScope(tx, company, employee)'));
-      expect(workflow, contains('if(selfService) await _requireIdentitySubject(tx,company,employee)'));
+      expect(workflow, contains('if(selfService) await _lockIdentityScope(tx,company,employee)'));
       expect(workflow, contains("scopePermissions:[permission,'employee.read_sensitive']"));
+    });
+
+    test('same-transaction helper pins the active binding and employee scope', () {
+      expect(claims, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
+      expect(workflow, contains('FROM hr.lock_employee_identity_scope(CAST(@company AS uuid))'));
+      expect(claims, contains('final scope = await _lockIdentityScope(tx, company, employee)'));
+      expect(workflow, contains('final scope=await _lockIdentityScope(tx,company,employee)'));
     });
 
     test('manager employee-scoped route remains present', () {
