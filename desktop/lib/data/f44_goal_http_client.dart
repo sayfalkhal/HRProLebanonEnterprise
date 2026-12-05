@@ -37,13 +37,7 @@ class HostF44GoalClient implements F44GoalClient {
   Future<F44GoalListResult> list(F44GoalListFilter filter) async {
     final scope = filter.scope;
     final query = <String, String>{
-      if (scope != null) 'scope_kind': _scopeKey(scope.type),
-      if (scope?.type == F44GoalScopeType.employee && scope?.id != null)
-        'employee_id': scope!.id!,
-      if (scope?.type == F44GoalScopeType.team && scope?.id != null)
-        'team_id': scope!.id!,
-      if (scope?.type == F44GoalScopeType.branch && scope?.id != null)
-        'branch_id': scope!.id!,
+      ..._scopeQuery(scope),
       if (filter.periodStart != null) 'period_start': filter.periodStart!,
       if (filter.periodEnd != null) 'period_end': filter.periodEnd!,
       'limit': '100',
@@ -474,6 +468,27 @@ class HostF44GoalClient implements F44GoalClient {
     final review = body['review'];
     if (review is Map) return review['actual_id'] as String?;
     return null;
+  }
+
+  Map<String, String> _scopeQuery(F44GoalScope? scope) {
+    if (scope == null) return const {};
+    if (scope.type == F44GoalScopeType.company) {
+      if (scope.id != null) {
+        throw const FormatException('Company goal scope cannot have a target ID');
+      }
+      return const {'scope_kind': 'company'};
+    }
+    final id = scope.id;
+    if (id == null || id.trim().isEmpty) {
+      throw const FormatException('A target ID is required for this goal scope');
+    }
+    final targetKey = switch (scope.type) {
+      F44GoalScopeType.employee => 'employee_id',
+      F44GoalScopeType.team => 'team_id',
+      F44GoalScopeType.branch => 'branch_id',
+      F44GoalScopeType.company => throw StateError('Handled above'),
+    };
+    return {'scope_kind': _scopeKey(scope.type), targetKey: id};
   }
 
   F44GoalScope _findScope(

@@ -57,7 +57,7 @@ class _FakeF44GoalClient implements F44GoalClient {
   F44GoalScopeType? choicesScope;
   String? choicesTargetId;
   F44GoalScope? lastFilterScope;
-  List<F44GoalScope> scopes = const [_scope, _branchScope];
+  List<F44GoalScope> scopes = const [_scope, _branchScope, _teamScope];
   final List<Future<F44GoalListResult> Function(F44GoalListFilter)>
       listOverrides = [];
   final List<Future<F44GoalRecord> Function()> detailOverrides = [];
@@ -73,6 +73,12 @@ class _FakeF44GoalClient implements F44GoalClient {
     type: F44GoalScopeType.branch,
     id: 'branch-b',
     label: 'Branch B',
+  );
+
+  static const _teamScope = F44GoalScope(
+    type: F44GoalScopeType.team,
+    id: 'team-c',
+    label: 'Team C',
   );
 
   @override
@@ -312,6 +318,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('unfiltered capability cannot enable a scoped goal action', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..listOverrides.add((_) async => F44GoalListResult(
+            goals: [_goal()],
+            canRead: true,
+            // The list is unfiltered; #426 requires an explicit matching
+            // scope tuple before the UI can expose scoped management.
+            canManage: true,
+            scopes: const [_FakeF44GoalClient._scope],
+          ));
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(client.lastFilterScope, isNull);
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('company management uses the explicit company scope capability', (
     tester,
   ) async {
@@ -515,6 +544,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('f44-goal-create-scope-type')));
     await tester.pumpAndSettle();
+    expect(find.text('Team'), findsNothing);
     await tester.tap(find.text('Employee').last);
     await tester.pumpAndSettle();
     expect(client.choicesScope, F44GoalScopeType.employee);

@@ -133,6 +133,9 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   ) {
     final result = <F44GoalScope>[...first];
     for (final scope in second) {
+      // Team-target choices stay closed until the owner resolves #228; a
+      // directory row alone does not establish an F44 target capability.
+      if (scope.type == F44GoalScopeType.team) continue;
       if (!result.contains(scope)) result.add(scope);
     }
     return result;
@@ -425,6 +428,17 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       _loading = false;
     });
     if (type == null) return;
+    if (type == F44GoalScopeType.team) {
+      setState(() {
+        _error = _goalText(
+          context,
+          'خيارات أهداف الفرق تنتظر اعتماد مصدر النطاق.',
+          'Team goal choices are unavailable pending an approved scope source.',
+          'Les choix d’objectifs d’équipe attendent une source de périmètre approuvée.',
+        );
+      });
+      return;
+    }
     setState(() => _loading = true);
     try {
       final choices = await widget.client.choices(type);
@@ -617,7 +631,10 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
               initialValue: _scopeType,
               decoration: InputDecoration(labelText: _goalText(context, 'مستوى الهدف', 'Goal level', 'Niveau de l’objectif')),
               items: [
-                for (final type in F44GoalScopeType.values)
+                // #426 requires the matching target with scope_kind. Team
+                // targets remain unavailable pending the owner decision #228.
+                for (final type in F44GoalScopeType.values
+                    .where((type) => type != F44GoalScopeType.team))
                   DropdownMenuItem(value: type, child: Text(_scopeLabel(context, type))),
               ],
               validator: (value) => value == null ? _required(null) : null,
@@ -1074,7 +1091,8 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (goal.capabilities.canRevise &&
+                    if (goal.scope.type != F44GoalScopeType.team &&
+                        goal.capabilities.canRevise &&
                         (goal.status == 'draft' || goal.status == 'assigned'))
                       OutlinedButton.icon(
                         key: const ValueKey('f44-goal-revise'),

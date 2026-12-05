@@ -60,6 +60,59 @@ class _UnavailableReferences implements F44GoalReferenceSource {
 }
 
 void main() {
+  test('company scope is sent as an explicit scope kind without target ID', () async {
+    late http.Request captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return _json({
+        'goals': [],
+        'capabilities': {'can_read': true, 'can_manage': true},
+      });
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+    await goals.list(const F44GoalListFilter(
+      scope: F44GoalScope(type: F44GoalScopeType.company, id: null, label: 'Company'),
+    ));
+
+    expect(captured.url.queryParameters, {
+      'scope_kind': 'company',
+      'limit': '100',
+      'offset': '0',
+    });
+    expect(captured.url.queryParameters.keys, isNot(contains('employee_id')));
+    expect(captured.url.queryParameters.keys, isNot(contains('team_id')));
+    expect(captured.url.queryParameters.keys, isNot(contains('branch_id')));
+  });
+
+  test('a target scope without its required target ID sends no capability query', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return _json({'goals': [], 'capabilities': {'can_read': true, 'can_manage': true}});
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+
+    await expectLater(
+      goals.list(const F44GoalListFilter(
+        scope: F44GoalScope(type: F44GoalScopeType.branch, id: null, label: 'Branch'),
+      )),
+      throwsA(isA<FormatException>()),
+    );
+    expect(requests, 0);
+  });
+
   test('exact branch goal list uses server capabilities without company directory access', () async {
     late http.Request captured;
     final client = MockClient((request) async {
