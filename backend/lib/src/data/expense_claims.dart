@@ -34,7 +34,9 @@ final class ExpenseClaims {
     bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    if (selfService) await _lockIdentityScope(tx, company, employee);
+    final selfScope = selfService
+        ? await _lockIdentityScope(tx, company, employee)
+        : null;
     final permissions = await tx.execute(
       Sql.named('''
         SELECT hr.expense_claim_employee_access(
@@ -79,6 +81,7 @@ final class ExpenseClaims {
     }
     return {
       'claims': claims,
+      if (selfScope != null) 'employee_version': selfScope['employee_version'],
       'capabilities': {
         'can_read': canRead,
         'can_create_draft': canCreate,
