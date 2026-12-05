@@ -65,14 +65,19 @@ Map<String, dynamic> _event(
   'created_by': 'service-history-actor',
 };
 
-Widget _app(HostClient host, EmployeeRecord employee, {bool canReadSensitive = true}) =>
+Widget _app(
+  HostClient host,
+  EmployeeRecord employee, {
+  bool canReadSensitive = true,
+  Locale locale = const Locale('en'),
+}) =>
     ProviderScope(
       overrides: [
         sessionProvider.overrideWith(_SignedIn.new),
         hostProvider.overrideWithValue(host),
       ],
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Scaffold(
@@ -92,6 +97,7 @@ Future<void> _openServiceHistory(
   MockClient client, {
   EmployeeRecord? employee,
   bool canReadSensitive = true,
+  Locale locale = const Locale('en'),
 }) async {
   addTearDown(client.close);
   await tester.binding.setSurfaceSize(const Size(1500, 1000));
@@ -105,10 +111,16 @@ Future<void> _openServiceHistory(
       ),
       employee ?? _employee(),
       canReadSensitive: canReadSensitive,
+      locale: locale,
     ),
   );
   await tester.pumpAndSettle();
-  final tab = find.text('Service History').last;
+  final tabText = switch (locale.languageCode) {
+    'ar' => 'سجل الخدمة',
+    'fr' => 'Historique de service',
+    _ => 'Service History',
+  };
+  final tab = find.text(tabText).last;
   await tester.ensureVisible(tab);
   await tester.tap(tab);
   await tester.pumpAndSettle();
@@ -480,4 +492,59 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final localeCase in [
+    (
+      locale: const Locale('ar'),
+      unknownLabel: 'حدث خدمة غير معروف',
+      terminationLabel: 'إنهاء الخدمة',
+      rehireLabel: 'إعادة التوظيف',
+    ),
+    (
+      locale: const Locale('en'),
+      unknownLabel: 'Unknown service event',
+      terminationLabel: 'Service termination',
+      rehireLabel: 'Rehire',
+    ),
+    (
+      locale: const Locale('fr'),
+      unknownLabel: 'Événement de service inconnu',
+      terminationLabel: 'Fin de service',
+      rehireLabel: 'Réembauche',
+    ),
+  ]) {
+    testWidgets(
+      'localizes unknown service event type and preserves known labels in ${localeCase.locale.languageCode}',
+      (tester) async {
+        const rawUnknownType = 'future_service_event_v9';
+        final events = [
+          _event(1, 'service_started', '2020-01-01'),
+          _event(2, 'terminated', '2020-01-02'),
+          _event(3, 'rehired', '2020-01-03'),
+          _event(4, rawUnknownType, '2020-01-04'),
+        ];
+        final client = MockClient((request) async {
+          expect(request.method, 'GET');
+          return _json({'version': events.length, 'events': events}, 200);
+        });
+
+        await _openServiceHistory(tester, client, locale: localeCase.locale);
+
+        expect(find.text(localeCase.unknownLabel), findsOneWidget);
+        expect(find.text(localeCase.terminationLabel), findsOneWidget);
+        expect(find.text(localeCase.rehireLabel), findsOneWidget);
+        expect(find.text(rawUnknownType), findsNothing);
+        expect(
+          find.textContaining('service-history-actor'),
+          findsWidgets,
+        );
+        expect(find.textContaining('SYNTH-SERVICE-REF'), findsWidgets);
+        expect(
+          find.byKey(const ValueKey('employee-service-history-add-event')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }
