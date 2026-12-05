@@ -68,9 +68,12 @@ Map<String, dynamic> _detail({int version = 4}) => {
   },
 };
 
-Map<String, dynamic> _link({bool reviewRequired = true}) => {
+Map<String, dynamic> _link({
+  String claimId = 'claim-linked',
+  bool reviewRequired = true,
+}) => {
   'id': 'link-id',
-  'claim_id': 'claim-linked',
+  'claim_id': claimId,
   'claim_status': 'draft',
   'claim_version': 3,
   'claim_revision': 1,
@@ -228,6 +231,7 @@ void main() {
   ) async {
     var detailReads = 0;
     var claimReads = 0;
+    var linkReads = 0;
     var postCount = 0;
     final postedVersions = <String?>[];
     final postedClaimVersions = <int>[];
@@ -238,7 +242,16 @@ void main() {
         return _json(_detail(version: detailReads == 1 ? 4 : 5), 200);
       }
       if (request.method == 'GET' && request.url.path == _linksPath) {
-        return _json(_links(), 200);
+        linkReads++;
+        return _json(
+          _links(
+            canLink: true,
+            links: linkReads == 3
+                ? [_link(claimId: 'claim-draft', reviewRequired: false)]
+                : const [],
+          ),
+          200,
+        );
       }
       if (request.method == 'GET' && request.url.path == _claimsPath) {
         claimReads++;
@@ -255,7 +268,15 @@ void main() {
         if (postCount == 1) {
           return _json({'error': 'travel_request_conflict'}, 409);
         }
-        return _json({'link': _link(reviewRequired: false)}, 201);
+        return _json({
+          'link': {
+            'id': 'link-id',
+            'travel_request_id': 'request-id',
+            'claim_id': 'claim-draft',
+            'claim_version': 8,
+            'travel_version': 5,
+          },
+        }, 201);
       }
       fail('Unexpected request ${request.method} ${request.url.path}');
     });
@@ -292,8 +313,15 @@ void main() {
     expect(operationIds.last, matches(RegExp(r'^[a-f0-9-]{36}$')));
     expect(operationIds.last, isNot(operationIds.first));
     expect(detailReads, 3);
-    expect(claimReads, 2);
+    expect(linkReads, 3);
+    expect(claimReads, 3);
+    expect(
+      find.byKey(const ValueKey('travel-expense-link-claim-draft')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('claim-draft'), findsOneWidget);
     expect(find.byKey(const ValueKey('travel-expense-claim-link-submit')), findsNothing);
+    expect(find.text('No eligible drafts exist in this request scope.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
