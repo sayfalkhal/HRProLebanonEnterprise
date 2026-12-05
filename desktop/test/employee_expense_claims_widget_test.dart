@@ -72,12 +72,13 @@ Map<String, dynamic> _claimMetadata({
   String status = 'draft',
   int version = 1,
   int revision = 1,
+  String? branchIdAtSubmission,
 }) => {
   'id': _claimId,
   'status': status,
   'version': version,
   'current_revision': revision,
-  'branch_id_at_submission': null,
+  'branch_id_at_submission': branchIdAtSubmission,
   'submitted_by': 'expense-claims-actor',
   'created_at': '2026-12-04T12:00:00Z',
   'updated_at': '2026-12-04T12:00:00Z',
@@ -87,6 +88,7 @@ Map<String, dynamic> _claimDetail({
   String status = 'draft',
   int version = 1,
   int currentRevision = 1,
+  String? branchIdAtSubmission,
   List<Map<String, dynamic>>? revisions,
   List<Map<String, dynamic>>? history,
 }) => {
@@ -94,6 +96,7 @@ Map<String, dynamic> _claimDetail({
     status: status,
     version: version,
     revision: currentRevision,
+    branchIdAtSubmission: branchIdAtSubmission,
   ),
   'revisions': revisions ??
       [
@@ -616,6 +619,7 @@ void main() {
                 _claimMetadata(
                   version: currentVersion,
                   revision: currentRevision,
+                  branchIdAtSubmission: 'historical-branch',
                 ),
               ],
             ),
@@ -624,7 +628,10 @@ void main() {
         }
         if (request.method == 'GET' &&
             request.url.path == _categoryChoicesPath) {
-          expect(request.url.queryParameters, isEmpty);
+          expect(
+            request.url.queryParameters,
+            {'branch_id': 'historical-branch'},
+          );
           return _json({
             'categories': [
               {
@@ -640,7 +647,10 @@ void main() {
         }
         if (request.method == 'GET' &&
             request.url.path == _currencyChoicesPath) {
-          expect(request.url.queryParameters, isEmpty);
+          expect(
+            request.url.queryParameters,
+            {'branch_id': 'historical-branch'},
+          );
           return _json({
             'currencies': ['QWE'],
             'capabilities': {'can_configure': false, 'can_read_choices': true},
@@ -659,6 +669,7 @@ void main() {
             _claimDetail(
               version: version,
               currentRevision: revision,
+              branchIdAtSubmission: 'historical-branch',
               revisions: [
                 {
                   'revision': revision,
@@ -709,7 +720,11 @@ void main() {
         return _json({'error': 'not_found'}, 404);
       });
 
-      await _openClaims(tester, client);
+      await _openClaims(
+        tester,
+        client,
+        employee: _employee(branchId: 'current-branch'),
+      );
       await tester.tap(find.byKey(const ValueKey('expense-claim-row-$_claimId')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));

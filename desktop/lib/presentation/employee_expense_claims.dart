@@ -274,22 +274,22 @@ class _EmployeeExpenseClaimsViewState
   Future<Map<String, Object?>?> _openDraftEditor({
     Map<String, dynamic>? revision,
     required bool creating,
+    required String? scopeBranchId,
   }) async {
     late final List<ExpenseClaimCategoryChoice> categories;
     late final List<String> currencies;
     try {
       final token = await _token();
       final host = ref.read(hostProvider);
-      final branchId = widget.employee.branchId;
       final categoryResult = await host.expenseClaimCategoryChoices(
         token,
         widget.company.id,
-        branchId: branchId,
+        branchId: scopeBranchId,
       );
       final currencyResult = await host.expenseClaimCurrencyChoices(
         token,
         widget.company.id,
-        branchId: branchId,
+        branchId: scopeBranchId,
       );
       if (!categoryResult.canReadChoices || !currencyResult.canReadChoices) {
         throw const HostError(ApiFailure.forbidden);
@@ -852,13 +852,48 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _createDraft() async {
-    await _openDraftEditor(creating: true);
+    await _openDraftEditor(
+      creating: true,
+      scopeBranchId: widget.employee.branchId,
+    );
   }
 
   Future<void> _reviseDraft() async {
     final revisions = _revisions;
     if (revisions.isEmpty) return;
-    await _openDraftEditor(revision: revisions.last, creating: false);
+    final claim = _detail?['claim'];
+    if (claim is! Map || !claim.containsKey('branch_id_at_submission')) {
+      if (mounted) {
+        setState(
+          () => _error = _claimText(
+            context,
+            'تعذر تحديد نطاق المطالبة الأصلي؛ لم تُحمّل الخيارات.',
+            'The claim’s original scope is unavailable; choices were not loaded.',
+            'Le périmètre d’origine de la demande est indisponible ; les choix ne sont pas chargés.',
+          ),
+        );
+      }
+      return;
+    }
+    final branchValue = claim['branch_id_at_submission'];
+    if (branchValue != null && branchValue is! String) {
+      if (mounted) {
+        setState(
+          () => _error = _claimText(
+            context,
+            'نطاق المطالبة الأصلي غير صالح؛ لم تُحمّل الخيارات.',
+            'The claim’s original scope is invalid; choices were not loaded.',
+            'Le périmètre d’origine de la demande est invalide ; les choix ne sont pas chargés.',
+          ),
+        );
+      }
+      return;
+    }
+    await _openDraftEditor(
+      revision: revisions.last,
+      creating: false,
+      scopeBranchId: branchValue as String?,
+    );
   }
 
   List<Map<String, dynamic>> get _revisions {
