@@ -24,7 +24,10 @@ final class TravelExpenseClaimLinks {
           hr.travel_scope_access(company_id,branch_id,'travel.read'),
           hr.travel_scope_access(company_id,branch_id,'travel.manage'),
           hr.travel_scope_access(company_id,branch_id,'travel.review'),
-          (branch_id IS NULL OR hr.attendance_branch_is_active(company_id,branch_id))
+          (branch_id IS NULL OR hr.attendance_branch_is_active(company_id,branch_id)),
+          EXISTS (SELECT 1 FROM hr.expense_claim_employee_snapshot(
+            company_id,employee_id,'expense.claim.submit') snapshot
+            WHERE snapshot.branch_id IS NOT DISTINCT FROM hr.travel_request.branch_id)
         FROM hr.travel_request WHERE company_id=CAST(@company AS uuid)
           AND id=CAST(@travel AS uuid)
       '''),
@@ -66,6 +69,7 @@ final class TravelExpenseClaimLinks {
         && const {'submission', 'amendment'}.contains(trip[5])
         && trip[7] == true
         && trip[9] == true
+        && trip[10] == true
         && canReadSensitive
         && canClaimSubmit;
     return {
