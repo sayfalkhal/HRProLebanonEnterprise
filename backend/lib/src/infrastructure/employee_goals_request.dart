@@ -296,11 +296,29 @@ final class EmployeeGoalsRequest {
 
   Map<String, dynamic> _revisionFields(Map<String, dynamic> body) {
     const keys = {
+      'scope_kind','employee_id','team_id','branch_id',
       'owner_employee_id','participant_employee_ids','title','description',
       'period_start','period_end','effective_from','baseline','target','unit',
       'direction','weight_percent',
     };
     _onlyKeys(body, keys);
+    final scopeKind = body['scope_kind'];
+    if (scopeKind is! String || !_scopes.contains(scopeKind)) {
+      throw const FormatException('Invalid goal scope.');
+    }
+    final employee = _optionalUuid(body['employee_id'], 'employee_id');
+    final team = _optionalUuid(body['team_id'], 'team_id');
+    final branch = _optionalUuid(body['branch_id'], 'branch_id');
+    if ((scopeKind == 'employee' &&
+            (employee == null || team != null || branch != null)) ||
+        (scopeKind == 'team' &&
+            (team == null || employee != null || branch != null)) ||
+        (scopeKind == 'branch' &&
+            (branch == null || employee != null || team != null)) ||
+        (scopeKind == 'company' &&
+            (employee != null || team != null || branch != null))) {
+      throw const FormatException('Goal scope target mismatch.');
+    }
     final owner = _uuid(body['owner_employee_id'], 'owner_employee_id');
     final participants = _participants(body['participant_employee_ids']);
     final title = _text(body['title'], 'title', 200, required: true);
@@ -322,6 +340,10 @@ final class EmployeeGoalsRequest {
       throw const FormatException('Invalid goal direction.');
     }
     return {
+      'scope_kind': scopeKind,
+      'employee_id': employee,
+      'team_id': team,
+      'branch_id': branch,
       'owner_employee_id': owner,
       'participant_employee_ids': participants,
       'title': title,
