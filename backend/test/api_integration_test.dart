@@ -30706,6 +30706,29 @@ void main() {
           expect(login.status, 201);
           final token = login.body['token'] as String;
           final company = firstId!;
+          final lotTablePrivileges = await owner.execute('''
+            SELECT
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot','SELECT'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot','INSERT'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot','UPDATE'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot','DELETE'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot_allocation','SELECT'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot_allocation','INSERT'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot_allocation','UPDATE'),
+              has_table_privilege('hr_dev_api',
+                'hr.employee_leave_balance_lot_allocation','DELETE')
+          ''');
+          expect(
+            lotTablePrivileges.single.toList(),
+            [true, false, false, false, true, true, false, false],
+          );
           final prefix = suffix.substring(0, 7).toUpperCase();
           String operation(int index) =>
               'f2850000-0000-4000-a000-${suffix.substring(0, 4)}${index.toString().padLeft(8, '0')}';

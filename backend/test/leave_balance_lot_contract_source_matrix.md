@@ -81,6 +81,15 @@ these financial/security cases.
 | Concurrent reduction | Two synthetic operations competing for the same remaining lot serialize under the ledger lock/version checks. At most one uses the same available amount; final lot remainder is nonnegative and ledger/allocation totals reconcile. | Use deterministic `Future.wait` source fixture; no test execution. |
 | No double spend / F29 boundary | Read/accrual/expiry/reset/cap/adjustment operations do not create reservation/consume/release events or alter leave requests/payroll. | Keep F29 consumption entirely out of this test slice. |
 
+### Migration and storage security trace
+
+| Invariant | #354 migration source | #353 source assertion |
+|---|---|---|
+| Runtime role privilege boundary | `db/migrations/113_employee_leave_balance_lots.sql` grants lot read and allocation read/append, then revokes UPDATE/DELETE; `tools/start-dev-db.ps1` and `deploy/host/grant-runtime-role.sql` repeat the post-role grants. | The lot integration source now pins `hr_dev_api` privileges to lot SELECT only and allocation SELECT/INSERT, with INSERT on lots and UPDATE/DELETE on both tables denied (`api_integration_test.dart` in the lot case). NOT RUN. |
+| Append-only source records | Migration 113 installs immutable UPDATE/DELETE triggers for lots and allocations, plus allocation and deferred ledger-total guards. | The lot case attempts UPDATE and DELETE on both lot tables and expects each statement to fail; allocation and ledger totals are queried around rejected API operations. NOT RUN. |
+| Safe upgrade / no invented history | Migration 113 backfills positive opening/accrual/adjustment source rows, requires exact accrual policy/expiry provenance, and aborts if unallocated historical reductions exist. It does not guess which lot a previous reduction consumed. | This is traced to migration source only. The API integration fixture runs against an already-migrated schema and does not execute/replay migrations; migration-upgrade behavior has no executable source assertion in #353. NOT RUN. |
+| Row scope and no lot disclosure | Both lot tables use employee row-scope RLS with sensitive-read requirements; allocation insert additionally requires row-scoped manage, authenticated actor, and current operation ID. Balance GET does not project lot metadata. | Successful scoped API accrual/adjustment cases exercise the runtime path; balance GET asserts `lots`, `allocations`, and `lot_id` are absent. The direct storage RLS predicate is evidenced by migration source rather than a role-switched direct-query case. NOT RUN. |
+
 ## Contract-selector effective-history cases
 
 The owner-approved contract in #345 comment 7423833560 is an additive,
