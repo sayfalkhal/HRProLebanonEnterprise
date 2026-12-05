@@ -1,9 +1,12 @@
-# F47 fleet read scope isolation source matrix
+# F47 vehicle list, detail, and history isolation matrix
 
 Synthetic API/DB regression source for approved #238 and #360 read boundaries.
 The cases are source-only and **NOT RUN**; they are not functional acceptance.
 This suite intentionally exercises only `fleet.read` scoped readers. It does
-not encode the unresolved `fleet.manage` direct-SELECT semantics.
+not encode the unresolved `fleet.manage` direct-SELECT semantics. Its scope is
+limited to vehicle list, detail, and history routes; it does not claim coverage
+for assignment, service, expense, report, or summary reads, or for history's
+same-scope-read versus cross-branch-review capability split.
 
 | Scope | Source case | Expected result |
 |---|---|---|
