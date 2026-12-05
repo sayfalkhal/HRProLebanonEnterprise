@@ -88,6 +88,11 @@ final class ExpenseClaimRequest {
             employee: employee,
           );
           final caps=await workflow.capabilities(actor:actor,company:company,employee:employee);
+          if(caps['can_submit']!=true) {
+            result['capabilities']['can_create_draft']=false;
+            result['capabilities']['can_revise_draft']=false;
+            result['capabilities']['can_withdraw_draft']=false;
+          }
           (result['capabilities'] as Map<String,dynamic>).addAll(caps);
           jsonReply(request.response, 200, result);
           return true;
@@ -120,8 +125,10 @@ final class ExpenseClaimRequest {
           claim: claim,
         );
         result.addAll(await workflow.reviewHistory(actor:actor,company:company,employee:employee,claim:claim));
-        result['capabilities']=await workflow.capabilities(actor:actor,company:company,employee:employee,
+        final detailCaps=await workflow.capabilities(actor:actor,company:company,employee:employee,
           status:(result['claim'] as Map<String,dynamic>)['status'] as String?);
+        detailCaps['can_read']=true;
+        result['capabilities']=detailCaps;
         jsonReply(request.response, 200, result);
         return true;
       }

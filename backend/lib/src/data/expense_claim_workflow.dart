@@ -423,9 +423,12 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final allowed=await tx.execute(Sql.named('''
-      SELECT CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+      SELECT (CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
         ELSE hr.can_access(CAST(@company AS uuid),'expense.claim.review')
-          OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.review') END
+          OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.review') END)
+        AND (CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.read_sensitive') END)
     '''),parameters:{'company':company,'branch':branch});
     if(allowed.single[0]!=true) throw const OperationDenied();
     final rows=await tx.execute(Sql.named('''
@@ -443,7 +446,7 @@ final class ExpenseClaimWorkflow {
         AND r.revision=c.current_revision
       WHERE c.company_id=CAST(@company AS uuid) AND c.status='submitted'
         AND c.branch_id_at_submission IS NOT DISTINCT FROM CAST(@branch AS uuid)
-        AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'employee.read_sensitive')
+        AND hr.expense_claim_workflow_employee_access(c.company_id,c.employee_id,'expense.claim.review')
         AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
           WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
             AND d.step_number=s.step_number)
@@ -499,15 +502,32 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final rows=await tx.execute(Sql.named('''
-      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
-        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit'),
-        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review'),
-        hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit') e
+      UNION ALL
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read') e
+      LIMIT 1
     '''),parameters:{'company':company,'employee':employee});
-    final canRead=rows.single[0]==true;
-    final sensitive=rows.single[3]==true;
-    final canSubmit=rows.single[1]==true && sensitive;
-    final canReview=rows.single[2]==true && sensitive;
+    if(rows.isEmpty) throw const OperationDenied();
+    final canRead=rows.single[1]==true;
+    final sensitive=rows.single[4]==true;
+    final canSubmit=rows.single[2]==true && sensitive;
+    final canReview=rows.single[3]==true && sensitive;
     return {'can_read':canRead,'can_submit':canSubmit,'can_review':canReview,
       'can_resubmit':canSubmit && status=='rejected',
       'can_correct':canSubmit && (status=='approved' || status=='rejected')};

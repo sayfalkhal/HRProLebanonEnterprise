@@ -163,6 +163,15 @@ SET search_path=pg_catalog,hr AS $$
 $$;
 REVOKE ALL ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text) FROM PUBLIC;
 
+CREATE FUNCTION hr.expense_claim_workflow_employee_access(
+  p_company uuid,p_employee uuid,p_permission text
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
+  SELECT p_permission IN ('expense.claim.submit','expense.claim.review','expense.claim.read')
+    AND hr.employee_has_access(p_company,p_employee,p_permission)
+    AND hr.employee_has_access(p_company,p_employee,'employee.read_sensitive')
+$$;
+REVOKE ALL ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text) FROM PUBLIC;
+
 CREATE FUNCTION hr.expense_claim_actor_on_cycle(p_company uuid,p_claim uuid,p_cycle integer)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
   SELECT EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
@@ -234,33 +243,33 @@ CREATE POLICY expense_claim_config_event_insert ON hr.expense_claim_config_event
   WITH CHECK (actor_id=hr.actor_id()
     AND hr.expense_claim_config_access(company_id,branch_id));
 CREATE POLICY expense_claim_review_cycle_read ON hr.expense_claim_review_cycle FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.read')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.read')
     OR (submitted_by=hr.actor_id() AND hr.expense_claim_employee_access(
       company_id,employee_id,'expense.claim.submit')));
 CREATE POLICY expense_claim_review_cycle_reviewer_read ON hr.expense_claim_review_cycle FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
     AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle));
 CREATE POLICY expense_claim_review_cycle_insert ON hr.expense_claim_review_cycle FOR INSERT
   WITH CHECK (submitted_by=hr.actor_id()
-    AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.submit'));
+    AND hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.submit'));
 CREATE POLICY expense_claim_review_cycle_update ON hr.expense_claim_review_cycle FOR UPDATE
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
     AND EXISTS (SELECT 1 FROM hr.expense_claim_review_decision d
       WHERE d.company_id=expense_claim_review_cycle.company_id
         AND d.claim_id=expense_claim_review_cycle.claim_id
         AND d.cycle=expense_claim_review_cycle.cycle
         AND d.actor_id=hr.actor_id()
         AND d.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid))
-  WITH CHECK (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
+  WITH CHECK (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review'));
 CREATE POLICY expense_claim_review_step_read ON hr.expense_claim_review_step FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.read')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.read')
     OR EXISTS (SELECT 1 FROM hr.expense_claim_review_cycle c
       WHERE c.company_id=expense_claim_review_step.company_id
         AND c.claim_id=expense_claim_review_step.claim_id
         AND c.cycle=expense_claim_review_step.cycle
         AND c.submitted_by=hr.actor_id()
         AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'expense.claim.submit'))
-    OR (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+    OR (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
       AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle)));
 CREATE POLICY expense_claim_review_step_insert ON hr.expense_claim_review_step FOR INSERT
   WITH CHECK (EXISTS (SELECT 1 FROM hr.expense_claim_review_cycle c
@@ -269,38 +278,38 @@ CREATE POLICY expense_claim_review_step_insert ON hr.expense_claim_review_step F
       AND c.cycle=expense_claim_review_step.cycle
       AND c.submitted_by=hr.actor_id()));
 CREATE POLICY expense_claim_review_decision_read ON hr.expense_claim_review_decision FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.read')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.read')
     OR actor_id=hr.actor_id()
-    OR (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+    OR (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
       AND hr.expense_claim_actor_on_cycle(company_id,claim_id,cycle)));
 CREATE POLICY expense_claim_review_decision_insert ON hr.expense_claim_review_decision FOR INSERT
   WITH CHECK (actor_id=hr.actor_id()
-    AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
+    AND hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review'));
 
 CREATE POLICY expense_claim_reviewer_read ON hr.expense_claim FOR SELECT USING (
-  hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
   AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
     WHERE s.company_id=expense_claim.company_id AND s.claim_id=expense_claim.id
       AND s.reviewer_user_id=hr.actor_id()));
 CREATE POLICY expense_claim_reviewer_update ON hr.expense_claim FOR UPDATE
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
     AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
       WHERE s.company_id=expense_claim.company_id AND s.claim_id=expense_claim.id
         AND s.cycle=expense_claim.current_cycle AND s.reviewer_user_id=hr.actor_id()))
-  WITH CHECK (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
+  WITH CHECK (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review'));
 CREATE POLICY expense_claim_reviewer_revision_read ON hr.expense_claim_revision FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
     AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
       WHERE s.company_id=expense_claim_revision.company_id AND s.claim_id=expense_claim_revision.claim_id
         AND s.revision=expense_claim_revision.revision AND s.reviewer_user_id=hr.actor_id()));
 CREATE POLICY expense_claim_reviewer_event_read ON hr.expense_claim_event FOR SELECT
-  USING (hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review')
+  USING (hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review')
     AND EXISTS (SELECT 1 FROM hr.expense_claim_review_step s
       WHERE s.company_id=expense_claim_event.company_id AND s.claim_id=expense_claim_event.claim_id
         AND s.reviewer_user_id=hr.actor_id()));
 CREATE POLICY expense_claim_review_event_insert ON hr.expense_claim_event FOR INSERT
   WITH CHECK (actor_id=hr.actor_id()
-    AND hr.expense_claim_employee_access(company_id,employee_id,'expense.claim.review'));
+    AND hr.expense_claim_workflow_employee_access(company_id,employee_id,'expense.claim.review'));
 
 CREATE FUNCTION hr.guard_expense_claim_category()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$
@@ -835,6 +844,7 @@ BEGIN
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hrpro_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text) TO hrpro_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
@@ -848,6 +858,7 @@ BEGIN
     EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),hr.expense_claim_config_access(uuid,uuid) TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer) TO hr_dev_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text) TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hr_dev_api';
   END IF;
 END

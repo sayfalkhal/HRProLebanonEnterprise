@@ -53,6 +53,8 @@ GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,te
   hr.expense_claim_config_access(uuid,uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer)
   TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text)
+  TO hrpro_api;
 REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,
   hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
