@@ -700,7 +700,6 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          ),
                           SizedBox(
                             width: metricWidth,
                             child: _QuickAccessCard(
@@ -751,27 +750,29 @@ class CompanyDashboardPage extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          SizedBox(
-                            width: metricWidth,
-                            child: _QuickAccessCard(
-                              key: const ValueKey('dashboard-employee-identity-bindings'),
-                              title: _text(
-                                context,
-                                'روابط حسابات الموظفين',
-                                'Employee identity bindings',
-                                'Liens d’identité des employés',
-                              ),
-                              detail: _text(
-                                context,
-                                'إدارة الربط المدقق بين حساب عضو الشركة وهوية موظف فعّال.',
-                                'Manage audited links between company member accounts and active employee identities.',
-                                'Gérez les liens audités entre les comptes membres de l’entreprise et les identités d’employés actives.',
-                              ),
-                              icon: Icons.link_outlined,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => EmployeeIdentityBindingsPage(
-                                    company: company,
+                          if (company.canManage)
+                            SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-employee-identity-bindings'),
+                                title: _text(
+                                  context,
+                                  'روابط حسابات الموظفين',
+                                  'Employee identity bindings',
+                                  'Liens d’identité des employés',
+                                ),
+                                detail: _text(
+                                  context,
+                                  'إدارة الربط المدقق بين حساب عضو الشركة وهوية موظف فعّال.',
+                                  'Manage audited links between company member accounts and active employee identities.',
+                                  'Gérez les liens audités entre les comptes membres de l’entreprise et les identités d’employés actives.',
+                                ),
+                                icon: Icons.link_outlined,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => EmployeeIdentityBindingsPage(
+                                      company: company,
+                                    ),
                                   ),
                                 ),
                               ),
