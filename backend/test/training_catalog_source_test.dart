@@ -33,6 +33,7 @@ void main() {
       late String legacyTraining;
       late String manager;
       late String attendanceActor;
+      late String dualActor;
       late String enrollActor;
       late String reviewActor;
       late String readerActor;
@@ -132,6 +133,7 @@ void main() {
         );
         if (role == 'train_test_manager_$suffix') manager = user;
         if (role == 'train_test_attendance_$suffix') attendanceActor = user;
+        if (role == 'train_test_dual_$suffix') dualActor = user;
         if (role == 'train_test_enroll_$suffix') enrollActor = user;
         if (role == 'train_test_review_$suffix') reviewActor = user;
         if (role == 'train_test_reader_$suffix') readerActor = user;
@@ -159,6 +161,14 @@ void main() {
             role: 'train_test_attendance_$suffix',
             permissions: const [
               'training.attendance', 'employee.manage', 'employee.read_sensitive',
+            ],
+          );
+          await addActor(tx,
+            username: 'train_dual_$suffix',
+            role: 'train_test_dual_$suffix',
+            permissions: const [
+              'training.attendance', 'training.review', 'employee.manage',
+              'employee.read_sensitive',
             ],
           );
           await addActor(tx,
@@ -559,6 +569,31 @@ void main() {
             'follow_up_changed',2)
         ''', {'company': company, 'result': resultA, 'actor': attendanceActor})), '23514');
 
+        final secondAttendanceEdit = await asActor(dualActor, '''
+          UPDATE hr.training_result SET completion_status='completed',version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@result AS uuid)
+          RETURNING version
+        ''', {'company': company, 'result': resultA});
+        expect(secondAttendanceEdit.single.first, 3);
+        await asActor(dualActor, '''
+          INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
+            resource_version)
+          VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
+            'attendance_recorded',3)
+        ''', {'company': company, 'result': resultA, 'actor': dualActor});
+        final latestEditorSelfReviewCode = await sqlState(() => asActor(dualActor, '''
+          UPDATE hr.training_result SET review_status='approved',reviewed_by=CAST(@actor AS uuid),
+            reviewed_at=now(),version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@result AS uuid)
+        ''', {'company': company, 'result': resultA, 'actor': dualActor}));
+        expect(latestEditorSelfReviewCode, '42501');
+        final originalCreatorAfterEditCode = await sqlState(() => asActor(manager, '''
+          UPDATE hr.training_result SET review_status='approved',reviewed_by=CAST(@actor AS uuid),
+            reviewed_at=now(),version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@result AS uuid)
+        ''', {'company': company, 'result': resultA, 'actor': manager}));
+        expect(originalCreatorAfterEditCode, '42501');
+
         final review = await asActor(reviewActor, '''
           UPDATE hr.training_result SET review_status='approved',reviewed_by=CAST(@actor AS uuid),
             reviewed_at=now(),version=version+1
@@ -567,18 +602,18 @@ void main() {
         ''', {'company': company, 'result': resultA, 'actor': reviewActor});
         expect(review.single[0], 'approved');
         expect(review.single[1], reviewActor);
-        expect(review.single[2], 3);
+        expect(review.single[2], 4);
         await asActor(reviewActor, '''
           INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
             resource_version)
           VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
-            'result_reviewed',3)
+            'result_reviewed',4)
         ''', {'company': company, 'result': resultA, 'actor': reviewActor});
         expect(await sqlState(() => asActor(reviewActor, '''
           INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
             resource_version)
           VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
-            'attendance_recorded',3)
+            'attendance_recorded',4)
         ''', {'company': company, 'result': resultA, 'actor': reviewActor})), '23514');
       });
 
