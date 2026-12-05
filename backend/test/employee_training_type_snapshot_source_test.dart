@@ -66,8 +66,10 @@ void main() {
         "if (request.method == 'PATCH' && resource == 'providers'",
       );
       expect(request, contains('(\$directoryUuid)(?:/(type))?)?'));
+      expect(request, contains('match.end != request.uri.path.length'));
       expect(route, contains("_keys(body, const {'training_type'})"));
       expect(route, contains("action == 'type'"));
+      expect(route, contains('if (request.uri.hasQuery)'));
       expect(route, contains('operation: operationId(request)'));
       expect(route, contains('version: expectedVersion(request)'));
       expect(route, contains('catalog.setCourseTypeOnce('));
