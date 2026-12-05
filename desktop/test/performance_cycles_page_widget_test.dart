@@ -145,4 +145,23 @@ void main() {
     expect(find.text('New cycle'), findsNothing);
     expect(find.text('No cycles in this scope.'), findsOneWidget);
   });
+
+  testWidgets('editing scope invalidates prior manage capability', (tester) async {
+    final client = _FakeCycleClient();
+    await tester.pumpWidget(
+      _app(PerformanceCyclesPage(company: _company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('New cycle'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('performance-cycle-branch-scope')),
+      'af55dfcb-a5e2-4d77-8e93-98a754ca3c89',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('New cycle'), findsNothing);
+    expect(client.branchRequests, [null]);
+    expect(client.createdTitle, isNull);
+  });
 }

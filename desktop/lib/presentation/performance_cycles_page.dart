@@ -61,6 +61,7 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
   PerformanceCycleListResult? _result;
   PerformanceCycleDetail? _detail;
   Object? _error;
+  String? _loadedScope;
   bool _loading = true;
   bool _detailLoading = false;
   bool _saving = false;
@@ -84,6 +85,7 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
   Future<void> _load() async {
     final generation = ++_generation;
     final scope = _branch.text.trim();
+    _loadedScope = null;
     if (scope.isNotEmpty && !_cycleUuid(scope)) {
       setState(() {
         _result = null;
@@ -121,6 +123,7 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _result = result.canRead ? result : null;
+        _loadedScope = result.canRead ? scope : null;
         _error = result.canRead ? null : const HostError(ApiFailure.forbidden);
       });
     } catch (error) {
@@ -181,6 +184,22 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
 
   void _clearOperation(String signature) => _pendingOperations.remove(signature);
 
+  bool get _scopeIsCurrent =>
+      _loadedScope != null && _loadedScope == _branch.text.trim();
+
+  void _invalidateLoadedScope(String value) {
+    if (_loadedScope == value.trim()) return;
+    setState(() {
+      ++_generation;
+      _loadedScope = null;
+      _result = null;
+      _detail = null;
+      _error = null;
+      _loading = false;
+      _detailLoading = false;
+    });
+  }
+
   String _errorText(Object error) => switch (error) {
     HostError(reason: ApiFailure.unauthorized) => _cycleText(context, 'انتهت الجلسة. سجّل الدخول مجدداً.', 'Your session ended. Sign in again.', 'Votre session a expiré. Reconnectez-vous.'),
     HostError(reason: ApiFailure.forbidden) => _cycleText(context, 'لا تملك صلاحية الوصول إلى هذه الدورة أو نطاقها.', 'You cannot access this cycle or its scope.', 'Vous ne pouvez pas accéder à ce cycle ou à son périmètre.'),
@@ -192,14 +211,14 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
   };
 
   Future<void> _createCycle() async {
-    if (_result?.canManage != true || _saving) return;
+    if (!_scopeIsCurrent || _result?.canManage != true || _saving) return;
     final draft = await showDialog<_CycleDraft>(
       context: context,
       builder: (context) => _CreateCycleDialog(
         branchId: _branch.text.trim().isEmpty ? null : _branch.text.trim(),
       ),
     );
-    if (draft == null || !mounted) return;
+    if (draft == null || !mounted || !_scopeIsCurrent) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     final body = {
@@ -238,6 +257,7 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
   Future<void> _assignSubject() async {
     final detail = _detail;
     if (detail == null ||
+        !_scopeIsCurrent ||
         _result?.canManage != true ||
         detail.cycle.status != 'draft' ||
         _saving) {
@@ -294,7 +314,12 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
 
   Future<void> _transition(String action) async {
     final detail = _detail;
-    if (detail == null || _result?.canManage != true || _saving) return;
+    if (detail == null ||
+        !_scopeIsCurrent ||
+        _result?.canManage != true ||
+        _saving) {
+      return;
+    }
     if (action == 'open' &&
         (detail.cycle.status != 'draft' || detail.subjects.isEmpty)) {
       return;
@@ -359,11 +384,13 @@ class _PerformanceCyclesPageState extends ConsumerState<PerformanceCyclesPage> {
               children: [
                 Expanded(
                   child: TextField(
+                    key: const ValueKey('performance-cycle-branch-scope'),
                     controller: _branch,
                     decoration: InputDecoration(
                       labelText: _cycleText(context, 'معرّف الفرع (اتركه فارغاً لنطاق الشركة)', 'Branch UUID (leave empty for company scope)', 'UUID de succursale (laisser vide pour l’entreprise)'),
                       border: const OutlineInputBorder(),
                     ),
+                    onChanged: _invalidateLoadedScope,
                     onSubmitted: (_) => _load(),
                   ),
                 ),
