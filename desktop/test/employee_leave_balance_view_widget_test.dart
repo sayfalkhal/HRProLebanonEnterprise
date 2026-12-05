@@ -116,7 +116,12 @@ Map<String, dynamic> _accrualResponse({
       'policy_id': 'policy-id',
       'policy_version': 2,
       'allocations': [
-        {'lot_id': 'source-lot-id', 'amount': '0.12500'},
+        {
+          'lot_id': 'source-lot-id',
+          'amount': '0.12500',
+          'effective_on': '2025-01-01',
+          'expires_on': '2026-04-01',
+        },
       ],
       'balance': '8.25000',
     },
@@ -132,7 +137,12 @@ Map<String, dynamic> _accrualResponse({
       'policy_id': 'policy-id',
       'policy_version': 2,
       'allocations': [
-        {'lot_id': 'carryover-source-lot-id', 'amount': '0.25'},
+        {
+          'lot_id': 'carryover-source-lot-id',
+          'amount': '0.25',
+          'effective_on': '2024-01-01',
+          'expires_on': null,
+        },
       ],
       'balance': '8.0',
     },
@@ -148,7 +158,12 @@ Map<String, dynamic> _accrualResponse({
       'policy_id': 'policy-id',
       'policy_version': 2,
       'allocations': [
-        {'lot_id': 'cap-source-lot-id', 'amount': '0.5'},
+        {
+          'lot_id': 'cap-source-lot-id',
+          'amount': '0.5',
+          'effective_on': '2026-01-01',
+          'expires_on': '2028-01-01',
+        },
       ],
       'balance': '7.5',
     },
@@ -545,6 +560,24 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('cap-source-lot-id · 0.5 $days'), findsOneWidget);
+        final effectiveLabel = switch (locale.languageCode) {
+          'ar' => 'تاريخ السريان',
+          'fr' => 'Date d’effet',
+          _ => 'Effective date',
+        };
+        final expiryLabel = switch (locale.languageCode) {
+          'ar' => 'تاريخ الانتهاء',
+          'fr' => 'Date d’expiration',
+          _ => 'Expiry date',
+        };
+        final noExpiry = switch (locale.languageCode) {
+          'ar' => 'بلا تاريخ انتهاء',
+          'fr' => 'Sans date d’expiration',
+          _ => 'No expiry date',
+        };
+        expect(find.text('$effectiveLabel: 2025-01-01'), findsOneWidget);
+        expect(find.text('$expiryLabel: 2026-04-01'), findsOneWidget);
+        expect(find.text('$expiryLabel: $noExpiry'), findsOneWidget);
         expect(find.textContaining('8.37500'), findsOneWidget);
         expect(
           find.text(
