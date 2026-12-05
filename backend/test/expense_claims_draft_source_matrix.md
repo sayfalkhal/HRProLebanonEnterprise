@@ -44,6 +44,19 @@ It is not functional acceptance.
 | Out-of-scope lifecycle | `submit`, `review`, `payments`, `reversals`, and `export` paths are not exposed; requests return route-not-found. Draft stays draft, with no payment or export record/audit. | Assert absence only; later F42 stages require separately frozen contracts. |
 | Cross-company isolation | Foreign company/employee IDs cannot list, detail, mutate, replay, or infer a claim. Use generic denied/not-found behavior per route contract and assert no receipt/audit/mutation. | Synthetic second company and mismatched employee path; exact expected 403/404 follows frozen contract. |
 
+## Stage 2 exact-scope configuration source cases
+
+| Area | Synthetic source case and expected assertions | Status/dependency |
+|---|---|---|
+| No invented configuration | Initial authorized company and branch reads return no categories, currencies, or review policy; an authorized empty policy is `{policy:null,...}`. Company settings do not populate a branch result. | Added to `api_integration_test.dart`; based on #397@e810bab; NOT RUN. |
+| Exact scope and capabilities | Company `expense.claim.configure` can read company and branch configuration. A branch-only configurator can read/write only its selected branch; company scope and a different branch return generic 403 without rows, config events, or operation receipts. | No branch aggregation or company-to-branch fallback. |
+| Category config | Exact POST response `{category:{id,active,version}}` omits labels/code; same operation/body replays unchanged, changed same-key input conflicts, PATCH increments once, stale PATCH conflicts, and DELETE is unavailable. Invalid labels create no row/receipt. | No category defaults or physical delete. |
+| Currency config | Exact POST/PATCH responses omit currency code; only explicit uppercase three-letter codes are accepted. Same-key replay is stable; changed-key input and stale version conflict; inactive values remain an explicit config state. | Currency PATCH uses the configured code path; lowercase input is a 400. |
+| Review policy config | Missing policy is explicit null. Create validates a nonempty unique reviewer list and returns only ID/scope/state/version; GET returns the configured ordered IDs. Replays are stable, changed same-key input conflicts, and stale versions cannot overwrite. Deactivating the policy returns to explicit null. | Exact company/branch scope only; no inserted reviewer or default policy. |
+| Sensitive capability gate | A branch actor with submit/review permission but no employee sensitive-read permission has `can_submit:false` and `can_review:false` in the capability projection; collection and review-queue routes deny with generic 403 before returning rows or capability data. | Source uses a synthetic employee and actor; NOT RUN. |
+| Config event integrity | Exactly one config event exists for each successful create/update, with the authenticated actor, matching operation ID, event type, and incremented version. Invalid, denied, stale, or replayed attempts add no event. | Synthetic operation IDs are queried directly; NOT RUN. |
+| Teardown | Synthetic config events are deleted before their policy/category/currency parents with the append-only trigger disabled inside the existing cleanup savepoint and restored in `finally`. | Company and branch fixtures are synthetic; the whole integration suite remains NOT RUN. |
+
 ## Execution record
 
 - Submit-only creator/noncreator detail boundary and read-authorized detail are
