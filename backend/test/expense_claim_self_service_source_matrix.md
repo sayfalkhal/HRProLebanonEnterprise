@@ -1,0 +1,18 @@
+# F42 identity-bound self-service API source matrix
+
+**Source base:** B010 `8135edb20e2a76435a659bd40216eec8544984b1`.
+**Contract:** owner approval #220 and employee binding #246 / migration 126.
+Coverage is source-only and **NOT RUN**.
+
+| Invariant | Source assertion | Status |
+|---|---|---|
+| No client identity | The `/my-expense-claims` route accepts company and claim IDs only; it has no employee or branch path/query input. | NOT RUN |
+| Binding-derived subject | The handler derives employee through `hr.employee_identity_subject(company)` and data methods recheck it inside reads and mutations. | NOT RUN |
+| Active branch permission | Self mutations resolve the branch from the bound employee inside the idempotent transaction and keep existing submit/read/sensitive-read permissions. | NOT RUN |
+| Read scope | Self list/detail and review-history reads recheck the bound subject and use existing claim-read authorization. | NOT RUN |
+| Draft payload parity | Self draft create/revision/correction delegates to existing exact revision parser; no receipt, employee, branch, or submitter fields are added. | NOT RUN |
+| Mutation parity | Submit/resubmit use exact empty-object bodies; withdraw uses the existing bodyless contract; all mutations retain If-Match and x-operation-id. | NOT RUN |
+| Self actions | The self route supports list, detail, create, revise, withdraw, submit, resubmit, and correction; it does not expose review. | NOT RUN |
+| Manager route isolation | Existing `/employees/{employee}/expense-claims` route and authorization flow remain available without self-service changes. | NOT RUN |
+
+No tests, checks, builds, analysis, formatting, setup, or runtime execution were performed.

@@ -222,8 +222,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,dynamic>> submit({
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.submit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='draft' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
@@ -247,8 +249,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,dynamic>> resubmit({
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.resubmit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='rejected' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
@@ -331,8 +335,10 @@ final class ExpenseClaimWorkflow {
     required String incurredOn,required String amount,required String currency,
     required String? categoryId,required String? projectReference,
     required String? costCenterId,required String purpose,
+    bool selfService = false,
   }) => _claimMutation(actor:actor,company:company,employee:employee,claim:claim,
     version:version,operation:operation,permission:'expense.claim.submit',
+    selfService:selfService,
     canonical:['expense.claim.correct',employee,claim,version,incurredOn,amount,currency,
       categoryId,projectReference,costCenterId,cipher.fingerprint(purpose)],mutate:(tx,row) async {
       if(!{'approved','rejected'}.contains(row['status']) || row['version']!=version) {
@@ -382,12 +388,16 @@ final class ExpenseClaimWorkflow {
     required String actor,required String company,required String employee,
     required String claim,required int version,required String operation,
     required String permission,required List<dynamic> canonical,
+    bool selfService = false,
     required Future<Map<String,dynamic>> Function(Session,Map<String,dynamic>) mutate,
   }) => operations.apply(actor:actor,company:company,operation:operation,
-    permission:permission,scopeEmployee:employee,
+    permission:permission,scopeEmployee:selfService ? null : employee,
     scopePermissions:[permission,'employee.read_sensitive'],requireActiveBranches:true,
+    resolveScopeBranches:selfService
+      ? (tx) => _resolveSelfScope(tx,company,employee) : null,
     canonicalInput:jsonEncode(canonical),mutate:(tx) async {
       await _actor(tx,actor);
+      if(selfService) await _requireIdentitySubject(tx,company,employee);
       final rows=await tx.execute(Sql.named('''
         SELECT c.id::text,c.status,c.version,c.current_revision,c.current_cycle,
           c.branch_id_at_submission::text,c.submitted_by::text
@@ -455,8 +465,10 @@ final class ExpenseClaimWorkflow {
 
   Future<Map<String,dynamic>> reviewHistory({
     required String actor,required String company,required String employee,required String claim,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
+    if(selfService) await _requireIdentitySubject(tx,company,employee);
     final cycles=await tx.execute(Sql.named('''
       SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
         limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
@@ -490,8 +502,10 @@ final class ExpenseClaimWorkflow {
   Future<Map<String,bool>> capabilities({
     required String actor,required String company,required String employee,String? status,
     String? claim,bool isCreator=false,
+    bool selfService = false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
+    if(selfService) await _requireIdentitySubject(tx,company,employee);
     final rows=await tx.execute(Sql.named('''
       SELECT e.branch_id::text,
         hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
@@ -601,6 +615,29 @@ final class ExpenseClaimWorkflow {
 
   Future<void> _actor(Session tx,String actor) async {
     await tx.execute(Sql.named("SELECT set_config('hr.actor_id',@actor,true)"),parameters:{'actor':actor});
+  }
+
+  Future<void> _requireIdentitySubject(
+    Session tx,String company,String employee,
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.employee_identity_subject(CAST(@company AS uuid))::text
+    '''),parameters:{'company':company});
+    if(rows.single[0] != employee) throw const OperationDenied();
+  }
+
+  Future<List<String>?> _resolveSelfScope(
+    Session tx,String company,String employee,
+  ) async {
+    await _requireIdentitySubject(tx,company,employee);
+    final rows=await tx.execute(Sql.named('''
+      SELECT branch_id::text FROM hr.employee
+      WHERE company_id=CAST(@company AS uuid) AND id=CAST(@employee AS uuid)
+        AND archived_at IS NULL
+    '''),parameters:{'company':company,'employee':employee});
+    if(rows.isEmpty) throw const OperationDenied();
+    final branch=rows.single[0] as String?;
+    return branch == null ? null : [branch];
   }
 
   Future<void> _requireConfig(Session tx,String company,String? branch) async {

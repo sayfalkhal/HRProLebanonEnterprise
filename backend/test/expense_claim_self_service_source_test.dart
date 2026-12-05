@@ -1,0 +1,61 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+void main() {
+  final request = File('lib/src/infrastructure/expense_claim_request.dart')
+      .readAsStringSync();
+  final claims = File('lib/src/data/expense_claims.dart').readAsStringSync();
+  final workflow = File('lib/src/data/expense_claim_workflow.dart')
+      .readAsStringSync();
+  final routeStart = request.indexOf('static final _mineRoute');
+  final routeEnd = request.indexOf('static final _route', routeStart);
+  final mineRoute = request.substring(routeStart, routeEnd);
+  final handlerStart = request.indexOf('Future<bool> _handleMine(');
+  final handlerEnd = request.indexOf('Future<bool> _handleConfiguration(', handlerStart);
+  final mineHandler = request.substring(handlerStart, handlerEnd);
+
+  group('F42 identity-bound self-service source invariants (NOT RUN)', () {
+    test('mine route contains no employee or branch selector', () {
+      expect(
+        mineRoute,
+        contains(r"'^/v1/companies/($directoryUuid)/my-expense-claims'"),
+      );
+      expect(mineRoute, contains(r'($directoryUuid)(?:/(revisions|withdraw|submit|resubmit|corrections))?'));
+      expect(mineRoute, isNot(contains('branch_id')));
+      expect(mineRoute, isNot(contains('employee')));
+    });
+
+    test('handler derives its employee from the authenticated company binding', () {
+      expect(mineHandler, contains('claims.identitySubject(actor: actor, company: company)'));
+      expect(claims, contains('hr.employee_identity_subject(CAST(@company AS uuid))'));
+      expect(mineHandler, contains('selfService: true'));
+      expect(mineHandler, isNot(contains("body['employee_id']")));
+      expect(mineHandler, isNot(contains("body['branch_id']")));
+    });
+
+    test('self actions reuse the existing payload and version contracts', () {
+      expect(mineHandler, contains('_revisionInput(request)'));
+      expect(mineHandler, contains('await _emptyObject(request)'));
+      expect(mineHandler, contains('expectedVersion(request)'));
+      expect(mineHandler, contains('operationId(request)'));
+      expect(mineHandler, isNot(contains("action == 'review'")));
+    });
+
+    test('subject is rechecked before self reads and mutations with existing scopes', () {
+      expect(claims, contains('if (selfService) await _requireIdentitySubject(tx, company, employee)'));
+      expect(claims, contains("'expense.claim.submit', 'employee.read_sensitive'"));
+      expect(claims, contains('_resolveSelfScope(tx, company, employee)'));
+      expect(workflow, contains('if(selfService) await _requireIdentitySubject(tx,company,employee)'));
+      expect(workflow, contains("scopePermissions:[permission,'employee.read_sensitive']"));
+    });
+
+    test('manager employee-scoped route remains present', () {
+      expect(
+        request,
+        contains(r"'^/v1/companies/($directoryUuid)/employees/($directoryUuid)'"),
+      );
+      expect(request, contains("if (mineRouteMatch != null)"));
+    });
+  });
+}
