@@ -307,6 +307,12 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   Widget build(BuildContext context) {
     final result = _result;
     final capabilities = result?.capabilities;
+    final canOpenRegistrations = capabilities != null &&
+        (capabilities.canRead ||
+            capabilities.canManage ||
+            capabilities.canEnroll ||
+            capabilities.canRecordAttendance ||
+            capabilities.canReview);
     final canEnroll = capabilities?.canEnroll == true;
     // The backend aggregates branch access in this response. Require an
     // explicit branch filter before exposing mutation controls so the target
@@ -467,11 +473,11 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                   ),
                 ],
               ),
-              trailing: canEnroll || canManageForSession
+              trailing: canOpenRegistrations || canManageForSession
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (canEnroll)
+                        if (canOpenRegistrations)
                           IconButton(
                             key: ValueKey('training-session-registrations-${session.id}'),
                             tooltip: _sessionText(context, 'المشاركون والتسجيلات', 'Participants and registrations', 'Participants et inscriptions'),

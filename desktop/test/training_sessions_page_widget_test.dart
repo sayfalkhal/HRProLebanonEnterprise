@@ -148,7 +148,7 @@ void main() {
     expect(find.text('Planifiée'), findsOneWidget);
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
-    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsNothing);
+    expect(find.byKey(const ValueKey('training-session-registrations-$_sessionId')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -261,6 +261,7 @@ void main() {
       _capabilities(enroll: true),
       _capabilities(recordAttendance: true),
       _capabilities(review: true),
+      _capabilities(),
     ];
     for (final capabilities in roles) {
       final requests = <http.Request>[];
@@ -270,7 +271,10 @@ void main() {
         }
         if (request.method == 'GET' && request.url.path == _sessionsPath) {
           requests.add(request);
-          return _json({'sessions': [], 'capabilities': capabilities}, 200);
+          return _json({
+            'sessions': [_session(branchId: _branchId)],
+            'capabilities': capabilities,
+          }, 200);
         }
         return _json({'error': 'not_found'}, 404);
       });
@@ -287,6 +291,15 @@ void main() {
       expect(
         find.byKey(const ValueKey('training-session-add')),
         capabilities['can_manage'] == true ? findsOneWidget : findsNothing,
+      );
+      final canReadRegistrations = capabilities['can_read'] == true ||
+          capabilities['can_manage'] == true ||
+          capabilities['can_enroll'] == true ||
+          capabilities['can_record_attendance'] == true ||
+          capabilities['can_review'] == true;
+      expect(
+        find.byKey(const ValueKey('training-session-registrations-$_sessionId')),
+        canReadRegistrations ? findsOneWidget : findsNothing,
       );
       expect(requests.first.url.queryParameters, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
