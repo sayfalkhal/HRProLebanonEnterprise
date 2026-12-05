@@ -60,6 +60,7 @@ Map<String, dynamic> _session({
   int version = 3,
   String status = 'scheduled',
   String? branchId,
+  TrainingCourseType? trainingType,
 }) => {
   'id': id,
   'course_id': _courseId,
@@ -69,13 +70,16 @@ Map<String, dynamic> _session({
   'starts_at': '2026-12-05T09:00:00Z',
   'ends_at': '2026-12-05T11:00:00Z',
   'capacity': null,
+  'training_type': trainingType?.name,
   'status': status,
   'version': version,
   'created_at': '2026-12-01T00:00:00Z',
   'updated_at': '2026-12-01T00:00:00Z',
 };
 
-Map<String, dynamic> _course() => {
+Map<String, dynamic> _course({
+  TrainingCourseType? trainingType = TrainingCourseType.internal,
+}) => {
   'id': _courseId,
   'provider_id': null,
   'code': null,
@@ -85,6 +89,7 @@ Map<String, dynamic> _course() => {
   'description_ar': null,
   'description_en': null,
   'description_fr': null,
+  'training_type': trainingType?.name,
   'status': 'active',
   'version': 1,
   'created_at': '2026-12-01T00:00:00Z',
@@ -150,6 +155,41 @@ void main() {
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('session list shows only the returned type snapshot and preserves null as unconfigured', (tester) async {
+    for (final (locale, typed, unconfigured) in [
+      (const Locale('ar'), 'لقطة نوع التدريب: خارجي', 'لقطة نوع التدريب: غير محدد'),
+      (const Locale('en'), 'Training type snapshot: External', 'Training type snapshot: Not configured'),
+      (const Locale('fr'), 'Instantané du type de formation: Externe', 'Instantané du type de formation: Non configuré'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [
+              _session(trainingType: TrainingCourseType.external),
+              _session(
+                id: '97000000-0000-4000-a000-000000000005',
+                trainingType: null,
+              ),
+            ],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(typed), findsOneWidget);
+      expect(find.textContaining(unconfigured), findsOneWidget);
+      expect(
+        find.byType(DropdownButtonFormField<TrainingCourseType>),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('branch filter sends only the explicit branch query', (tester) async {

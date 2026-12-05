@@ -28,6 +28,13 @@ String _courseStatusLabel(BuildContext context, String status) => switch (status
   _ => status,
 };
 
+String _trainingTypeLabel(BuildContext context, TrainingCourseType? type) => switch (type) {
+  TrainingCourseType.internal => _trainingCatalogText(context, 'داخلي', 'Internal', 'Interne'),
+  TrainingCourseType.external => _trainingCatalogText(context, 'خارجي', 'External', 'Externe'),
+  TrainingCourseType.other => _trainingCatalogText(context, 'أخرى', 'Other', 'Autre'),
+  null => _trainingCatalogText(context, 'غير محدد', 'Not configured', 'Non configuré'),
+};
+
 String _trainingCatalogError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _trainingCatalogText(
     context,
@@ -242,7 +249,30 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
         descriptionAr: fields.descriptionAr,
         descriptionEn: fields.descriptionEn,
         descriptionFr: fields.descriptionFr,
+        trainingType: fields.trainingType,
         status: fields.status,
+      ),
+    );
+  }
+
+  Future<void> _setCourseType(TrainingCourseRecord course) async {
+    if (!course.canSetType || course.trainingType != null) {
+      return;
+    }
+    final trainingType = await showDialog<TrainingCourseType>(
+      context: context,
+      builder: (_) => const _CourseTypeOnceDialog(),
+    );
+    if (trainingType == null || !mounted) return;
+    final signature = 'course:type:${course.id}:${course.version}:${trainingType.name}';
+    await _mutate(
+      signature,
+      (token, operation) => ref.read(hostProvider).setTrainingCourseType(
+        token,
+        widget.company.id,
+        course,
+        operation,
+        trainingType: trainingType,
       ),
     );
   }
@@ -451,12 +481,26 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
                   key: ValueKey('training-course-${course.id}'),
                   leading: const Icon(Icons.school_outlined),
                   title: Text(course.name(locale)),
+                  trailing: course.canSetType && course.trainingType == null
+                      ? IconButton(
+                          key: ValueKey('training-course-set-type-${course.id}'),
+                          tooltip: _trainingCatalogText(
+                            context,
+                            'تحديد نوع التدريب لمرة واحدة',
+                            'Set training type once',
+                            'Définir le type de formation une seule fois',
+                          ),
+                          onPressed: () => _setCourseType(course),
+                          icon: const Icon(Icons.category_outlined),
+                        )
+                      : null,
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text([
                         if (course.code?.isNotEmpty == true) course.code!,
                         _courseStatusLabel(context, course.status),
+                        _trainingTypeLabel(context, course.trainingType),
                         if (provider != null) provider.name(locale),
                       ].join(' · ')),
                       if (description?.isNotEmpty == true) Text(description!),
@@ -628,11 +672,13 @@ class _CourseDraft {
     required this.descriptionAr,
     required this.descriptionEn,
     required this.descriptionFr,
+    required this.trainingType,
     required this.status,
   });
 
   final String? providerId, code, descriptionAr, descriptionEn, descriptionFr;
   final String nameAr, nameEn, nameFr;
+  final TrainingCourseType trainingType;
   final TrainingCourseStatus status;
 
   Map<String, Object?> get body => {
@@ -644,6 +690,7 @@ class _CourseDraft {
     'description_ar': descriptionAr,
     'description_en': descriptionEn,
     'description_fr': descriptionFr,
+    'training_type': trainingType.name,
     'status': status.name,
   };
 }
@@ -666,6 +713,7 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
   final _descriptionEn = TextEditingController();
   final _descriptionFr = TextEditingController();
   String? _providerId;
+  TrainingCourseType? _trainingType;
   TrainingCourseStatus? _status;
 
   @override
@@ -682,6 +730,15 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
 
   String? _required(String? value) => value == null || value.trim().isEmpty
       ? _trainingCatalogText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
+      : null;
+
+  String? _requiredTrainingType() => _trainingType == null
+      ? _trainingCatalogText(
+          context,
+          'نوع التدريب مطلوب.',
+          'A training type is required.',
+          'Le type de formation est obligatoire.',
+        )
       : null;
 
   @override
@@ -713,6 +770,27 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
               _field('training-course-description-ar', _descriptionAr, 'الوصف بالعربية (اختياري)', 'Description in Arabic (optional)', 'Description en arabe (facultative)'),
               _field('training-course-description-en', _descriptionEn, 'الوصف بالإنجليزية (اختياري)', 'Description in English (optional)', 'Description en anglais (facultative)'),
               _field('training-course-description-fr', _descriptionFr, 'الوصف بالفرنسية (اختياري)', 'Description in French (optional)', 'Description en français (facultative)'),
+              DropdownButtonFormField<TrainingCourseType>(
+                key: const ValueKey('training-course-type'),
+                initialValue: _trainingType,
+                validator: (_) => _requiredTrainingType(),
+                decoration: InputDecoration(
+                  labelText: _trainingCatalogText(
+                    context,
+                    'نوع التدريب المطلوب',
+                    'Required training type',
+                    'Type de formation obligatoire',
+                  ),
+                ),
+                items: [
+                  for (final type in TrainingCourseType.values)
+                    DropdownMenuItem(
+                      value: type,
+                      child: Text(_trainingTypeLabel(context, type)),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _trainingType = value),
+              ),
               DropdownButtonFormField<TrainingCourseStatus>(
                 key: const ValueKey('training-course-status'),
                 initialValue: _status,
@@ -744,6 +822,7 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
             descriptionAr: _optional(_descriptionAr.text),
             descriptionEn: _optional(_descriptionEn.text),
             descriptionFr: _optional(_descriptionFr.text),
+            trainingType: _trainingType!,
             status: _status!,
           ));
         },
@@ -762,5 +841,72 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
       validator: required ? _required : null,
       decoration: InputDecoration(labelText: _trainingCatalogText(context, ar, en, fr)),
     ),
+  );
+}
+
+class _CourseTypeOnceDialog extends StatefulWidget {
+  const _CourseTypeOnceDialog();
+
+  @override
+  State<_CourseTypeOnceDialog> createState() => _CourseTypeOnceDialogState();
+}
+
+class _CourseTypeOnceDialogState extends State<_CourseTypeOnceDialog> {
+  final _form = GlobalKey<FormState>();
+  TrainingCourseType? _trainingType;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_trainingCatalogText(
+      context,
+      'تحديد نوع التدريب لمرة واحدة',
+      'Set training type once',
+      'Définir le type de formation une seule fois',
+    )),
+    content: Form(
+      key: _form,
+      child: DropdownButtonFormField<TrainingCourseType>(
+        key: const ValueKey('training-course-set-type-value'),
+        initialValue: _trainingType,
+        validator: (_) => _trainingType == null
+            ? _trainingCatalogText(
+                context,
+                'نوع التدريب مطلوب.',
+                'A training type is required.',
+                'Le type de formation est obligatoire.',
+              )
+            : null,
+        decoration: InputDecoration(
+          labelText: _trainingCatalogText(
+            context,
+            'نوع التدريب المطلوب',
+            'Required training type',
+            'Type de formation obligatoire',
+          ),
+        ),
+        items: [
+          for (final type in TrainingCourseType.values)
+            DropdownMenuItem(
+              value: type,
+              child: Text(_trainingTypeLabel(context, type)),
+            ),
+        ],
+        onChanged: (value) => setState(() => _trainingType = value),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(_trainingCatalogText(context, 'إلغاء', 'Cancel', 'Annuler')),
+      ),
+      FilledButton(
+        key: const ValueKey('training-course-set-type-save'),
+        onPressed: () {
+          if (!_form.currentState!.validate()) return;
+          Navigator.pop(context, _trainingType);
+        },
+        child: Text(_trainingCatalogText(context, 'حفظ النوع', 'Save type', 'Enregistrer le type')),
+      ),
+    ],
   );
 }
