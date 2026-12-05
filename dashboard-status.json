@@ -6,7 +6,7 @@
   "currentSubphase": "Merged W2 F28 receipt #476 at 5f0f954 after W6 review; it retains only explicit successful allocations and leaves reset rule untouched. #477 F28 #345 source fix is correct but W6 requested an assertion for absent employee contract key. W1 #474 foundation is reviewed; manager queue/decisions/atomic apply are still being coded. W3 #478 source PR waits with W1 foundation. W2 looking for next independent approved UI task; W5 continues F47 audit; W4 fixing #477; W6 review resumes on next heads.",
   "currentBatch": "B010@5f0f954 (#476 explicit F28 lot receipt merged; #474 F25 backend foundation draft, #478 source tests draft; #477 F28 #345 scope fix needs one assertion; #471 F25 UI/#475 F47 facts/#469/#470/#468/#463 merged)",
   "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@5f0f954 includes F28 explicit lot receipt UI #476; F25 UI #471 and backend foundation #474 (reviewed, incomplete); F25 source test draft #478; F28 #345 exact-scope fix #477 (test assertion follow-up); F28 lot sources #470; F46 #466/#468/#469; F47 #461/#464/#473/#475; T07 #463. All tests NOT RUN. W1 is coding manager queue/decision/atomic apply. #342 positive opening/adjustment reset remains fail-closed; #457 fraction/report access remains fail-closed. T07 Windows/runtime NOT RUN; in-place upgrades fail-closed; main@ec2c2dd unchanged. Three accidental `git diff --check` invocations (W3/W6 earlier, and W6 #475) returned no diagnostics; no tests/build/analyze.",
-  "next": "W1 finish F25 manager decision/apply and hand exact head to W3/W6; W3 keep #478 foundation tests scoped and prepare final-flow cases. W4 add missing-key assertion to #477, then W6 review/merge. W2 choose next independent UI slice with a frozen contract. W5 continue F47 safe DTO audit. W6 review W1/W4 exact heads. No tests/checks/build/analyze/format/setup.",
+  "next": "W1 finish F25 manager decision/apply and hand exact head to W3/W6; W3 keep #478 foundation tests scoped and prepare final-flow cases after W1 head. W4 add missing-key assertion to #477, then W6 review/merge. W2 choose next independent UI slice with a frozen contract. W5 continue F47 safe DTO audit. W6 review W1/W4 exact heads. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Continue F47 UI audit for safe server-returned vehicle/fleet facts.",
+      "task": "Expose returned branch-policy version pairs in F25 review UI, no extra lookup/permission.",
       "updatedAt": "2026-12-05T16:42:43Z",
       "lastConfirmedAt": "2026-12-05T16:42:43Z",
-      "branch": "F47 branch after #475",
-      "lastDelivery": "Vehicle date/year/VIN already merged; further safe scope audit active.",
+      "branch": "F25 UI follow-up after #471",
+      "lastDelivery": "New safe detail gap identified; source/widget changes in progress; NOT RUN.",
       "backupTask": "Backup: F25 client review after W1 handoff."
     },
     {
@@ -6271,6 +6271,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged F28 explicit adjustment lot receipt UI #476 at B010@5f0f954 after W6 review. W4 #477 needs one added missing-key assertion; W1 continues F25 final queue/decision/apply; W3 #478 source tests draft. 66/66, 19.6%, 11 code-ready, 0 accepted; tests locked/NOT RUN."
+    },
+    {
+      "at": "2026-12-05T16:42:43Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged F28 explicit adjustment lot receipt UI #476 at B010@5f0f954 after W6 review. W4 #477 needs one added missing-key assertion; W1 continues F25 final queue/decision/apply; W3 #478 source tests draft. W5 found F25 queue should expose exact versioned branch policy pairs; working on safe UI detail. 66/66, 19.6%, 11 code-ready, 0 accepted; tests locked/NOT RUN."
     }
   ],
   "progressV2": {
