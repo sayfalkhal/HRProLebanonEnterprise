@@ -37,10 +37,11 @@ PerformanceCycleDetail _detail({
   String status = 'draft',
   int version = 3,
   List<PerformanceCycleSubject> subjects = const [],
+  List<PerformanceCycleEvent> events = const [],
 }) => PerformanceCycleDetail(
   cycle: _cycle(status: status, version: version),
   subjects: subjects,
-  events: const [],
+  events: events,
 );
 
 class _FakeCycleClient implements PerformanceCycleClient {
@@ -136,10 +137,10 @@ class _FakeCycleClient implements PerformanceCycleClient {
   }
 }
 
-Widget _app(Widget home) => ProviderScope(
+Widget _app(Widget home, {Locale locale = const Locale('en')}) => ProviderScope(
   overrides: [sessionProvider.overrideWith(_CycleSession.new)],
   child: MaterialApp(
-    locale: const Locale('en'),
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: home,
@@ -147,6 +148,55 @@ Widget _app(Widget home) => ProviderScope(
 );
 
 void main() {
+  for (final localeCase in [
+    (
+      locale: const Locale('ar'),
+      actions: ['إنشاء الدورة', 'تعيين مشارك', 'فتح الدورة', 'إغلاق الدورة'],
+    ),
+    (
+      locale: const Locale('en'),
+      actions: ['Cycle created', 'Participant assigned', 'Cycle opened', 'Cycle closed'],
+    ),
+    (
+      locale: const Locale('fr'),
+      actions: ['Cycle créée', 'Participant attribué', 'Cycle ouverte', 'Cycle fermée'],
+    ),
+  ]) {
+    testWidgets('localizes cycle event actions in ${localeCase.locale.languageCode}', (
+      tester,
+    ) async {
+      final client = _FakeCycleClient(
+        cycles: [_cycle(status: 'closed')],
+        detailResult: _detail(
+          status: 'closed',
+          events: const [
+            PerformanceCycleEvent(version: 1, action: 'created', recordedAt: '2026-01-01T10:00:00Z'),
+            PerformanceCycleEvent(version: 2, action: 'subject_assigned', recordedAt: '2026-01-02T10:00:00Z'),
+            PerformanceCycleEvent(version: 3, action: 'opened', recordedAt: '2026-01-03T10:00:00Z'),
+            PerformanceCycleEvent(version: 4, action: 'closed', recordedAt: '2026-01-04T10:00:00Z'),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        _app(
+          PerformanceCyclesPage(company: _company, client: client),
+          locale: localeCase.locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('performance-cycle-$_cycleId')));
+      await tester.pumpAndSettle();
+
+      for (final action in localeCase.actions) {
+        expect(find.text(action), findsOneWidget);
+      }
+      expect(find.text('created'), findsNothing);
+      expect(find.text('subject_assigned'), findsNothing);
+      expect(find.text('opened'), findsNothing);
+      expect(find.text('closed'), findsNothing);
+    });
+  }
+
   testWidgets('creates a company-scope cycle with the exact date fields', (
     tester,
   ) async {
