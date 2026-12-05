@@ -28,6 +28,10 @@ final class EmployeeShiftRequestRequest {
     '/v1/companies/($directoryUuid)/shift-requests(?:/($directoryUuid)/(peer-response|approval-decision))?$',
     caseSensitive: false,
   );
+  static final _reviewQueue = RegExp(
+    '/v1/companies/($directoryUuid)/shift-requests/review-queue$',
+    caseSensitive: false,
+  );
   static final _policies = RegExp(
     '/v1/companies/($directoryUuid)/shift-approval-policies(?:/($directoryUuid))?(?:/eligible-reviewers)?$',
     caseSensitive: false,
@@ -41,9 +45,10 @@ final class EmployeeShiftRequestRequest {
     final mine = _mine.matchAsPrefix(request.uri.path);
     final invitations = _invitations.matchAsPrefix(request.uri.path);
     final requests = _requests.matchAsPrefix(request.uri.path);
+    final reviewQueue = _reviewQueue.matchAsPrefix(request.uri.path);
     final eligible = _eligible.matchAsPrefix(request.uri.path);
     final policies = _policies.matchAsPrefix(request.uri.path);
-    final match = mine ?? invitations ?? requests ?? eligible ?? policies;
+    final match = mine ?? invitations ?? requests ?? reviewQueue ?? eligible ?? policies;
     if (match == null || match.end != request.uri.path.length) return false;
     final company = match.group(1)!.toLowerCase();
     final token = bearerToken(request);
@@ -76,6 +81,12 @@ final class EmployeeShiftRequestRequest {
         _noQuery(request);
         jsonReply(request.response, 200,
           await shifts.invitations(actor: actor, company: company));
+        return true;
+      }
+      if (reviewQueue != null && request.method == 'GET') {
+        _noQuery(request);
+        jsonReply(request.response, 200,
+          await shifts.reviewQueue(actor: actor, company: company));
         return true;
       }
       if (requests != null) {
@@ -129,6 +140,27 @@ final class EmployeeShiftRequestRequest {
               ? _text(body['reason'], required: true)
               : null;
           jsonReply(request.response, 200, await shifts.respondToSwap(
+            actor: actor, company: company, request: id,
+            operation: operationId(request), version: expectedVersion(request),
+            decision: decision as String, reason: reason,
+          ));
+          return true;
+        }
+        if (id != null && action == 'approval-decision' && request.method == 'POST') {
+          _noQuery(request);
+          final body = await _body(request);
+          final decision = body['decision'];
+          if (decision == 'approved') {
+            _keys(body, {'decision'});
+          } else if (decision == 'rejected') {
+            _keys(body, {'decision','reason'});
+          } else {
+            throw const FormatException('Invalid approval decision');
+          }
+          final reason = decision == 'rejected'
+              ? _text(body['reason'], required: true)
+              : null;
+          jsonReply(request.response, 200, await shifts.decide(
             actor: actor, company: company, request: id,
             operation: operationId(request), version: expectedVersion(request),
             decision: decision as String, reason: reason,

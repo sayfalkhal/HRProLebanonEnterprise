@@ -703,6 +703,43 @@ final class EmployeeWorkSchedules {
     return applyScheduleOverride(regular, override);
   }
 
+  Future<Map<String, dynamic>> applyApprovedShiftRequestChange({
+    required Session transaction,
+    required String actor,
+    required String company,
+    required String employee,
+    required int version,
+    required String effectiveOn,
+    required Map<String, Object?> schedule,
+    required String overrideKind,
+  }) async {
+    final rows = await transaction.execute(
+      Sql.named('''
+        SELECT version,status,hire_date::text
+        FROM hr.employee WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@employee AS uuid) AND version=@version
+          AND archived_at IS NULL FOR UPDATE
+      '''),
+      parameters: {
+        'company': company,'employee': employee,'version': version,
+      },
+    );
+    if (rows.isEmpty || rows.single[1] != 'active') {
+      throw const OperationConflict();
+    }
+    return _appendChange(
+      transaction,
+      actor: actor,
+      company: company,
+      employee: employee,
+      version: rows.single[0] as int,
+      hireDate: rows.single[2] as String,
+      effectiveFrom: effectiveOn,
+      schedule: schedule,
+      overrideKind: overrideKind,
+    );
+  }
+
   Future<Map<String, dynamic>> _appendChange(
     Session tx, {
     required String actor,

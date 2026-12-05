@@ -160,10 +160,10 @@ void main() {
   });
 
   testWidgets('review queue shows exact company and branch policy snapshots in AR/EN/FR', (tester) async {
-    for (final (locale, queueTab, companyScope, branchScope, policyLabel, orderPhrase, branchStepLabel) in [
-      (const Locale('ar'), 'طلبات المراجعة', 'نطاق الشركة', 'نطاق الفرع', 'نطاقات السياسات بترتيب الفروع', 'ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع', 'الخطوة ضمن سلسلة الفرع'),
-      (const Locale('en'), 'Review queue', 'Company scope', 'Branch scope', 'Policy scopes in branch order', 'branch order, then step order within each branch', 'Branch-chain step'),
-      (const Locale('fr'), 'File de révision', 'Périmètre société', 'Périmètre succursale', 'Périmètres des politiques dans l’ordre des succursales', 'l’ordre des succursales puis celui des étapes', 'Étape de la chaîne de la succursale'),
+    for (final (locale, queueTab, companyScope, branchScope, policyLabel, orderPhrase, branchStepLabel, maskedIdentity) in [
+      (const Locale('ar'), 'طلبات المراجعة', 'نطاق الشركة', 'نطاق الفرع', 'نطاقات السياسات بترتيب الفروع', 'ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع', 'الخطوة ضمن سلسلة الفرع', 'مخفي حسب صلاحيات النطاق'),
+      (const Locale('en'), 'Review queue', 'Company scope', 'Branch scope', 'Policy scopes in branch order', 'branch order, then step order within each branch', 'Branch-chain step', 'Hidden by scope permissions'),
+      (const Locale('fr'), 'File de révision', 'Périmètre société', 'Périmètre succursale', 'Périmètres des politiques dans l’ordre des succursales', 'l’ordre des succursales puis celui des étapes', 'Étape de la chaîne de la succursale', 'Masqué selon les autorisations du périmètre'),
     ]) {
       final client = MockClient((request) async {
         if (request.url.path.endsWith('/branches')) {
@@ -183,8 +183,8 @@ void main() {
               'effective_on': '2026-12-15',
               'status': 'review',
               'version': 3,
-              'requester_employee_no': 'E-10',
-              'peer_employee_no': 'E-11',
+              'requester_employee_no': null,
+              'peer_employee_no': null,
               'branch_ids': [null, 'branch-a'],
               'approval_step': 1,
               'approval_steps': 2,
@@ -229,6 +229,9 @@ void main() {
       expect(find.textContaining(orderPhrase), findsOneWidget);
       expect(find.textContaining('$branchStepLabel 1 / 2'), findsOneWidget);
       expect(find.textContaining('$branchStepLabel 1 / 1'), findsOneWidget);
+      expect(find.textContaining(maskedIdentity), findsNWidgets(2));
+      expect(find.textContaining('E-12'), findsOneWidget);
+      expect(find.textContaining('null'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
