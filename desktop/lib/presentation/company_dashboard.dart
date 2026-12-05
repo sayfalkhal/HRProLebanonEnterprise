@@ -16,6 +16,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'employee_eos_policy_sources_page.dart';
 import 'travel_approval_policy_page.dart';
 import 'fleet_management.dart';
 import 'travel_request_read_page.dart';
@@ -192,13 +193,23 @@ class CompanyDashboardPage extends ConsumerWidget {
                     ),
                     Consumer(
                       builder: (context, ref, _) => LayoutBuilder(
-                        builder: (context, constraints) => _organizationEntry(
-                          context,
-                          company,
-                          ref.watch(
-                            _organizationDirectoryAccessProvider(company),
-                          ),
-                          metricWidth: constraints.maxWidth,
+                        builder: (context, constraints) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _organizationEntry(
+                              context,
+                              company,
+                              ref.watch(
+                                _organizationDirectoryAccessProvider(company),
+                              ),
+                              metricWidth: constraints.maxWidth,
+                            ),
+                            if (company.canReadSensitive)
+                              EmployeeEosPolicySourcesEntry(
+                                company: company,
+                                width: constraints.maxWidth,
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -290,6 +301,11 @@ class CompanyDashboardPage extends ConsumerWidget {
                             width: metricWidth,
                             child: _reportCenterQuickAccessCard(context),
                           ),
+                          if (company.canReadSensitive)
+                            EmployeeEosPolicySourcesEntry(
+                              company: company,
+                              width: metricWidth,
+                            ),
                           Consumer(
                             builder: (context, ref, _) => TravelApprovalPolicyEntry(
                               company: company,
