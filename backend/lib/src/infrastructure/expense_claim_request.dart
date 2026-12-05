@@ -88,6 +88,11 @@ final class ExpenseClaimRequest {
             employee: employee,
           );
           final caps=await workflow.capabilities(actor:actor,company:company,employee:employee);
+          if(caps['can_submit']!=true) {
+            result['capabilities']['can_create_draft']=false;
+            result['capabilities']['can_revise_draft']=false;
+            result['capabilities']['can_withdraw_draft']=false;
+          }
           (result['capabilities'] as Map<String,dynamic>).addAll(caps);
           jsonReply(request.response, 200, result);
           return true;
@@ -120,8 +125,12 @@ final class ExpenseClaimRequest {
           claim: claim,
         );
         result.addAll(await workflow.reviewHistory(actor:actor,company:company,employee:employee,claim:claim));
-        result['capabilities']=await workflow.capabilities(actor:actor,company:company,employee:employee,
-          status:(result['claim'] as Map<String,dynamic>)['status'] as String?);
+        final claimData=result['claim'] as Map<String,dynamic>;
+        final detailCaps=await workflow.capabilities(actor:actor,company:company,employee:employee,
+          status:claimData['status'] as String?,claim:claim,
+          isCreator:claimData['submitted_by']==actor);
+        detailCaps['can_read']=true;
+        result['capabilities']=detailCaps;
         jsonReply(request.response, 200, result);
         return true;
       }
@@ -391,12 +400,10 @@ final class ExpenseClaimRequest {
   }
 
   String _currency(Object? value) {
-    if (value is! String) throw const FormatException('Invalid currency');
-    final normalized = value.toUpperCase();
-    if (!_currencyPattern.hasMatch(normalized)) {
+    if (value is! String || !_currencyPattern.hasMatch(value)) {
       throw const FormatException('Invalid currency');
     }
-    return normalized;
+    return value;
   }
 
   String _configuredCurrency(Object? value) {

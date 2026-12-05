@@ -21,33 +21,45 @@ final class ExpenseClaimWorkflow {
     required String actor, required String company, required String? branch,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireConfig(tx, company, branch);
+    final capabilities=await _choiceCapabilities(tx,company,branch);
+    if(capabilities['can_configure']!=true && capabilities['can_read_choices']!=true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(Sql.named('''
       SELECT id::text,branch_id::text,code,label_ar,label_en,label_fr,active,version
       FROM hr.expense_claim_category WHERE company_id=CAST(@company AS uuid)
         AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+        AND (active OR @includeInactive)
       ORDER BY lower(code),id
-    '''), parameters: {'company': company, 'branch': branch});
-    return {'categories': [for (final r in rows) {
+    '''), parameters: {'company': company, 'branch': branch,
+      'includeInactive':capabilities['can_configure']});
+    return {'categories': [for (final r in rows) capabilities['can_configure']==true ? {
       'id':r[0],'branch_id':r[1],'code':r[2],'label_ar':r[3],
       'label_en':r[4],'label_fr':r[5],'active':r[6],'version':r[7],
-    }], 'capabilities': {'can_configure': true}};
+    } : {
+      'id':r[0],'code':r[2],'label_ar':r[3],'label_en':r[4],'label_fr':r[5],
+    }], 'capabilities': capabilities};
   });
 
   Future<Map<String, dynamic>> currencies({
     required String actor, required String company, required String? branch,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireConfig(tx, company, branch);
+    final capabilities=await _choiceCapabilities(tx,company,branch);
+    if(capabilities['can_configure']!=true && capabilities['can_read_choices']!=true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(Sql.named('''
       SELECT branch_id::text,currency,active,version FROM hr.expense_claim_currency
       WHERE company_id=CAST(@company AS uuid)
         AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+        AND (active OR @includeInactive)
       ORDER BY currency
-    '''), parameters: {'company': company, 'branch': branch});
-    return {'currencies': [for (final r in rows) {
+    '''), parameters: {'company': company, 'branch': branch,
+      'includeInactive':capabilities['can_configure']});
+    return {'currencies': [for (final r in rows) capabilities['can_configure']==true ? {
       'branch_id':r[0],'currency':r[1],'active':r[2],'version':r[3],
-    }], 'capabilities': {'can_configure': true}};
+    } : r[1]], 'capabilities': capabilities};
   });
 
   Future<Map<String, dynamic>> reviewPolicy({
@@ -215,9 +227,9 @@ final class ExpenseClaimWorkflow {
     canonical:['expense.claim.submit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='draft' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
-      await _openCycle(tx,actor:actor,company:company,employee:employee,claim:claim,
-        revision:row['current_revision'] as int,cycle:cycle,branch:row['branch_id_at_submission'] as String?,
-        operation:operation);
+      await _openCycle(tx,company:company,employee:employee,claim:claim,
+        revision:row['current_revision'] as int,cycle:cycle,
+        branch:row['branch_id_at_submission'] as String?);
       final next=version+1;
       await tx.execute(Sql.named('''
         UPDATE hr.expense_claim SET status='submitted',current_cycle=@cycle,
@@ -240,9 +252,9 @@ final class ExpenseClaimWorkflow {
     canonical:['expense.claim.resubmit',employee,claim,version],mutate:(tx,row) async {
       if(row['status']!='rejected' || row['version']!=version) throw const OperationConflict();
       final cycle=(row['current_cycle'] as int)+1;
-      await _openCycle(tx,actor:actor,company:company,employee:employee,claim:claim,
-        revision:row['current_revision'] as int,cycle:cycle,branch:row['branch_id_at_submission'] as String?,
-        operation:operation);
+      await _openCycle(tx,company:company,employee:employee,claim:claim,
+        revision:row['current_revision'] as int,cycle:cycle,
+        branch:row['branch_id_at_submission'] as String?);
       final next=version+1;
       await tx.execute(Sql.named('''
         UPDATE hr.expense_claim SET status='submitted',current_cycle=@cycle,
@@ -353,45 +365,17 @@ final class ExpenseClaimWorkflow {
     });
 
   Future<void> _openCycle(Session tx,{
-    required String actor,required String company,required String employee,
+    required String company,required String employee,
     required String claim,required int revision,required int cycle,
-    required String? branch,required String operation,
+    required String? branch,
   }) async {
-    final cfg=await tx.execute(Sql.named('''
-      SELECT p.id::text,p.version,p.reviewer_user_ids::text,r.category_id::text,r.currency
-      FROM hr.expense_claim_review_policy p
-      JOIN hr.expense_claim_revision r ON r.company_id=p.company_id
-        AND r.employee_id=CAST(@employee AS uuid) AND r.claim_id=CAST(@claim AS uuid)
-        AND r.revision=@revision
-      JOIN hr.expense_claim_category cat ON cat.company_id=r.company_id
-        AND cat.id=r.category_id AND cat.branch_id IS NOT DISTINCT FROM p.branch_id AND cat.active
-      JOIN hr.expense_claim_currency cur ON cur.company_id=r.company_id
-        AND cur.currency=r.currency AND cur.branch_id IS NOT DISTINCT FROM p.branch_id AND cur.active
-      WHERE p.company_id=CAST(@company AS uuid) AND p.branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
-        AND p.active
-      FOR UPDATE OF p
+    final opened=await tx.execute(Sql.named('''
+      SELECT hr.open_expense_claim_review_cycle(
+        CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),
+        @revision,@cycle,CAST(@branch AS uuid))
     '''),parameters:{'company':company,'employee':employee,'claim':claim,
-      'revision':revision,'branch':branch});
-    if(cfg.length!=1) throw const OperationConflict();
-    final policy=cfg.single;
-    final reviewers=_uuidArray(policy[2] as String);
-    if(reviewers.contains(actor)) throw const OperationConflict();
-    await tx.execute(Sql.named('''
-      INSERT INTO hr.expense_claim_review_cycle(company_id,employee_id,claim_id,revision,cycle,
-        branch_id,policy_id,policy_version,reviewer_user_ids,submitted_by,status,operation_id)
-      VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@revision,@cycle,
-        CAST(@branch AS uuid),CAST(@policy AS uuid),@policyVersion,CAST(@reviewers AS uuid[]),
-        CAST(@actor AS uuid),'pending',CAST(@operation AS uuid))
-    '''),parameters:{'company':company,'employee':employee,'claim':claim,'revision':revision,
-      'cycle':cycle,'branch':branch,'policy':policy[0],'policyVersion':policy[1],
-      'reviewers':reviewers,'actor':actor,'operation':operation});
-    for(var i=0;i<reviewers.length;i++) {
-      await tx.execute(Sql.named('''
-        INSERT INTO hr.expense_claim_review_step(company_id,employee_id,claim_id,cycle,step_number,reviewer_user_id)
-        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@claim AS uuid),@cycle,@step,CAST(@reviewer AS uuid))
-      '''),parameters:{'company':company,'employee':employee,'claim':claim,'cycle':cycle,
-        'step':i+1,'reviewer':reviewers[i]});
-    }
+      'revision':revision,'cycle':cycle,'branch':branch});
+    if(opened.isEmpty) throw const OperationConflict();
   }
 
   Future<Map<String,dynamic>> _claimMutation({
@@ -423,9 +407,12 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final allowed=await tx.execute(Sql.named('''
-      SELECT CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+      SELECT (CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
         ELSE hr.can_access(CAST(@company AS uuid),'expense.claim.review')
-          OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.review') END
+          OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.review') END)
+        AND (CASE WHEN CAST(@branch AS uuid) IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+            OR hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.read_sensitive') END)
     '''),parameters:{'company':company,'branch':branch});
     if(allowed.single[0]!=true) throw const OperationDenied();
     final rows=await tx.execute(Sql.named('''
@@ -443,7 +430,7 @@ final class ExpenseClaimWorkflow {
         AND r.revision=c.current_revision
       WHERE c.company_id=CAST(@company AS uuid) AND c.status='submitted'
         AND c.branch_id_at_submission IS NOT DISTINCT FROM CAST(@branch AS uuid)
-        AND hr.expense_claim_employee_access(c.company_id,c.employee_id,'employee.read_sensitive')
+        AND hr.expense_claim_workflow_employee_access(c.company_id,c.employee_id,'expense.claim.review')
         AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
           WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id AND d.cycle=s.cycle
             AND d.step_number=s.step_number)
@@ -496,21 +483,76 @@ final class ExpenseClaimWorkflow {
 
   Future<Map<String,bool>> capabilities({
     required String actor,required String company,required String employee,String? status,
+    String? claim,bool isCreator=false,
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final rows=await tx.execute(Sql.named('''
-      SELECT hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
-        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit'),
-        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review'),
-        hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit') e
+      UNION ALL
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read') e
+      UNION ALL
+      SELECT e.branch_id::text,
+        hr.expense_claim_employee_access(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.read'),
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.submit') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'expense.claim.review')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'expense.claim.review') END,
+        CASE WHEN e.branch_id IS NULL THEN hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+          ELSE hr.can_access_branch(CAST(@company AS uuid),e.branch_id,'employee.read_sensitive') END
+      FROM hr.expense_claim_employee_snapshot(CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review') e
+      LIMIT 1
     '''),parameters:{'company':company,'employee':employee});
-    final canRead=rows.single[0]==true;
-    final sensitive=rows.single[3]==true;
-    final canSubmit=rows.single[1]==true && sensitive;
-    final canReview=rows.single[2]==true && sensitive;
+    if(rows.isEmpty) throw const OperationDenied();
+    final canRead=rows.single[1]==true;
+    final sensitive=rows.single[4]==true;
+    final canSubmitScope=rows.single[2]==true && sensitive;
+    final rowAccessible=claim==null || canRead || isCreator;
+    final canSubmit=claim==null
+      ? canSubmitScope
+      : canSubmitScope && rowAccessible && status=='draft';
+    var canReview=rows.single[3]==true && sensitive;
+    if(canReview && claim!=null && status=='submitted') {
+      final assigned=await tx.execute(Sql.named('''
+        SELECT EXISTS(SELECT 1 FROM hr.expense_claim c
+          JOIN hr.expense_claim_review_step s ON s.company_id=c.company_id
+            AND s.claim_id=c.id AND s.cycle=c.current_cycle
+          WHERE c.company_id=CAST(@company AS uuid) AND c.employee_id=CAST(@employee AS uuid)
+            AND c.id=CAST(@claim AS uuid) AND c.status='submitted'
+            AND s.reviewer_user_id=CAST(@actor AS uuid)
+            AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+              WHERE d.company_id=s.company_id AND d.claim_id=s.claim_id
+                AND d.cycle=s.cycle AND d.step_number=s.step_number)
+            AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_step prior
+              WHERE prior.company_id=s.company_id AND prior.claim_id=s.claim_id
+                AND prior.cycle=s.cycle AND prior.step_number<s.step_number
+                AND NOT EXISTS(SELECT 1 FROM hr.expense_claim_review_decision d
+                  WHERE d.company_id=prior.company_id AND d.claim_id=prior.claim_id
+                    AND d.cycle=prior.cycle AND d.step_number=prior.step_number)))
+      '''),parameters:{'company':company,'employee':employee,'claim':claim,'actor':actor});
+      canReview=assigned.single[0]==true;
+    } else if(claim!=null) {
+      canReview=false;
+    }
     return {'can_read':canRead,'can_submit':canSubmit,'can_review':canReview,
-      'can_resubmit':canSubmit && status=='rejected',
-      'can_correct':canSubmit && (status=='approved' || status=='rejected')};
+      'can_resubmit':canSubmitScope && rowAccessible && status=='rejected',
+      'can_correct':canSubmitScope && rowAccessible
+        && (status=='approved' || status=='rejected')};
   });
 
   Future<void> _event(Session tx,{
@@ -560,6 +602,22 @@ final class ExpenseClaimWorkflow {
       SELECT hr.expense_claim_config_access(CAST(@company AS uuid),CAST(@branch AS uuid))
     '''),parameters:{'company':company,'branch':branch});
     if(rows.single[0]!=true) throw const OperationDenied();
+  }
+
+  Future<Map<String,bool>> _choiceCapabilities(
+    Session tx,String company,String? branch,
+  ) async {
+    final rows=await tx.execute(Sql.named('''
+      SELECT hr.expense_claim_config_access(CAST(@company AS uuid),CAST(@branch AS uuid)),
+        CASE WHEN @branch IS NULL THEN
+          hr.can_access(CAST(@company AS uuid),'expense.claim.submit')
+            AND hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')
+        ELSE
+          hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'expense.claim.submit')
+            AND hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),'employee.read_sensitive')
+        END
+    '''),parameters:{'company':company,'branch':branch});
+    return {'can_configure':rows.single[0]==true,'can_read_choices':rows.single[1]==true};
   }
 
   List<String> _uuidArray(String encoded) => encoded
