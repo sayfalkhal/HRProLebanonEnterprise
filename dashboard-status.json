@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:46:00Z",
+  "updatedAt": "2026-12-05T06:49:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -79,9 +79,9 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Write F43 NOT RUN source cases for #389 request list/privacy, create/submit, actor-bound review queue, ordered policy, replay/stale conflicts.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
+      "task": "Add NOT RUN source regression for draft creator vs actual submitter, amendment/resubmit provenance and reviewer-self-denial in #389.",
+      "updatedAt": "2026-12-05T06:49:00Z",
+      "lastConfirmedAt": "2026-12-05T06:49:00Z",
       "branch": "task/B010-W3-F43-travel-tests (starting from batch/B010)",
       "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
     },
@@ -90,11 +90,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "#389 migration118/F43 API plus actor-bound current-review queue per #224/#7433590617; #380 employee-subject separation remains owner-blocked.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
+      "task": "F43 backend #389@d70bbb4 fixes submitter provenance: draft creator separate, authenticated submit actor captured on each submission/amendment, DB guard and steps bound to active submitter. W6 re-review/W3 sources pending.",
+      "updatedAt": "2026-12-05T06:49:00Z",
+      "lastConfirmedAt": "2026-12-05T06:49:00Z",
       "branch": "task/B010-W4-F43-travel-request-api@d035f27",
-      "lastDelivery": "Accepted scoped review-queue contract: exact branch/company scope, current pending step assigned to authenticated actor, sensitive employee fields limited."
+      "lastDelivery": "Published correction of W6 provenance finding; all checks/tests NOT RUN."
     },
     {
       "id": "W5",
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #388 F46 UI+NOT RUN suite and #389 F43 backend/reviewer queue; validate #383/#385 frontend contracts.",
-      "updatedAt": "2026-12-05T06:46:00Z",
-      "lastConfirmedAt": "2026-12-05T06:46:00Z",
+      "task": "Re-review #389 latest @d70bbb4 submitter/DB guard fix and finish #388 review; report remaining F43 security risks.",
+      "updatedAt": "2026-12-05T06:49:00Z",
+      "lastConfirmedAt": "2026-12-05T06:49:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Reviewed F43 UI route/scopes clean; #384 localized status confirmed; active review on refreshed F46 PR #388 and #389."
     }
@@ -3933,10 +3933,10 @@
       "id": "B010-F43-TRAVEL-REQUEST-API",
       "status": "in_progress",
       "worker": "W4/W6/W3",
-      "name": "#389@d035f27 draft rebased onto batch/B010@459d601; migration118 and travel request/policy/reviewer/branch APIs. W6 review and W3 source cases pending; no checks. #380 subject identity separation remains blocked.",
-      "branch": "task/B010-W4-F43-travel-request-api@d035f27",
+      "name": "#389@d70bbb4 fixes actual submitter provenance: draft `submitted_by` unset; authenticated actor set on versioned submit/amendment, revision snapshot and DB guard/approval steps use current submitter. W6 re-review + W3 source coverage pending.",
+      "branch": "task/B010-W4-F43-travel-request-api@d70bbb4",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
-      "updatedAt": "2026-12-05T06:40:01Z"
+      "updatedAt": "2026-12-05T06:49:00Z"
     },
     {
       "id": "B010-F46-COMPANY-SESSION-SCOPE",
@@ -5372,6 +5372,18 @@
       "worker": "W2/W3",
       "status": "active",
       "message": "Assigned actor-bound F43 review queue UI and NOT RUN source regression coverage in parallel with W4 API."
+    },
+    {
+      "at": "2026-12-05T06:49:00Z",
+      "worker": "W4",
+      "status": "active",
+      "message": "Pushed #389@d70bbb4 fix: actual authenticated submitter captured on each submit/amendment; guard and review steps use that actor."
+    },
+    {
+      "at": "2026-12-05T06:49:00Z",
+      "worker": "W6/W3",
+      "status": "active",
+      "message": "Re-review and NOT RUN regression source assigned for F43 submitter provenance correction."
     }
   ],
   "progressV2": {
