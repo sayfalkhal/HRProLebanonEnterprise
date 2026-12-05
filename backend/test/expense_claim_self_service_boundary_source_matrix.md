@@ -15,4 +15,10 @@ Assertions are source-only and **NOT RUN**.
 | Mutation contracts | Create/revise/correct use the existing revision parser; submit/resubmit require an empty object; withdrawal rejects a body; versions and operation IDs remain required. | NOT RUN |
 | Manager compatibility | The explicit employee-scoped manager route and its dispatch remain available. | NOT RUN |
 
+**Blocked invariant:** W6 identified a race where identity revocation or branch
+transfer may commit between binding/branch resolution and a later self-service
+operation. Coverage must be amended after W1 adds same-transaction locking and
+revalidation of the active binding and employee branch; these assertions do not
+establish race safety.
+
 No tests, checks, builds, analysis, formatting, or runtime execution were performed.
