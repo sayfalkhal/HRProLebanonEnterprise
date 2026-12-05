@@ -7,6 +7,8 @@ Owner-approved scope: #236 owner decision (approved 2026-12-03). Implementation 
 | Area | Source scenario | Expected assertion | State |
 |---|---|---|---|
 | Catalog | Company A provider/course/instructor | Company B cannot list, read, create against, or mutate A records | NOT RUN |
+| Instructor API | Company- and branch-scoped catalog GET, nullable same-company provider, exact create/update fields, If-Match and operation replay | Exact `{instructors,capabilities}` and `{instructor}` envelopes; read/manage/review capabilities do not grant mutation; branch-scoped read may fetch the company-wide instructor reference list; stale versions and changed-input replay conflict; no DELETE route | NOT RUN |
+| Session instructor assignment API | GET session instructors and POST an active same-company instructor reference | Exact `{instructors,capabilities}` and minimal `{assignment}` receipts; branch session read is scoped; POST requires branch/company manage, locks and advances the session version once, emits one session event, duplicate/inactive target conflicts without a receipt, same-operation replay is stable, no DELETE route | NOT RUN |
 | Branch scope | Branch reader/manager vs another branch | Session and participant rows stay within authorized branch | NOT RUN |
 | Roles | training.read/manage/enroll/attendance/review/export are distinct | Catalog GET requires read/manage/review; enrollment/attendance flags expose no catalog access; read cannot write; enrollment cannot alter catalog; attendance cannot approve; review cannot change outcomes; export needs explicit permission | NOT RUN |
 | Session | Explicit mode, dates, branch, capacity | Invalid time range/mode/capacity rejected; no hidden mode/date/capacity defaults | NOT RUN |
@@ -37,4 +39,5 @@ Owner-approved scope: #236 owner decision (approved 2026-12-03). Implementation 
 - No legal training requirement, eligibility, automatic certificate renewal, funding, payroll effect, or currency default is inferred.
 - Migration 117 and session route dispatch are present on the stacked F46 source branch. Least-privilege runtime/dev grants for the capacity and any-branch boolean helpers remain a separate F47 integration dependency. All session/database source cases above remain NOT RUN.
 - Session, registration, and result HTTP route cases use synthetic users and data through the `Api` dispatcher. All such cases remain NOT RUN.
+- Instructor catalog HTTP cases use integrated #374 sources and synthetic users/provider; branch read/manage/review aggregation follows #362/7433055060. Session instructor assignment HTTP cases use #377 plus manager dispatch #366/e6c7657. These cases remain NOT RUN.
 - No test, build, analyze, format, codegen, or setup command was run for this source update. One accidental `git diff --check` was run during source inspection.

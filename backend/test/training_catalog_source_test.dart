@@ -9,6 +9,7 @@ import 'package:hrpro_backend/src/security/passwords.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 import 'package:hrpro_backend/src/data/training_sessions.dart';
+import 'package:hrpro_backend/src/data/training_session_instructors.dart';
 import 'package:hrpro_backend/src/application/idempotent_operations.dart';
 
 /// Source-only regression coverage for migration 117's training boundaries.
@@ -1765,6 +1766,415 @@ void main() {
           token: managerToken,
         );
         expect(repeatedQuery.status, 400);
+      });
+
+      test('instructor catalog HTTP contract is company-scoped, versioned, and append-only', () async {
+        final basePath = '/v1/companies/$company/training/instructors';
+        final instructorBody = <String, dynamic>{
+          'provider_id': provider,
+          'name_ar': 'مدرب اصطناعي',
+          'name_en': 'Synthetic Instructor',
+          'name_fr': 'Formateur synthétique',
+          'status': 'active',
+        };
+
+        final initial = await callSessionApi(
+          'GET', basePath, token: managerToken,
+        );
+        expect(initial.status, 200);
+        expect((initial.body as Map<String, dynamic>).keys.toSet(), {
+          'instructors', 'capabilities',
+        });
+        expect(initial.body['instructors'], isEmpty);
+        expect(initial.body['capabilities'], {
+          'can_read': true, 'can_manage': true,
+          'can_review': false, 'can_export': false,
+        });
+
+        final malformed = await callSessionApi(
+          'POST', basePath,
+          token: managerToken,
+          body: {...instructorBody, 'code': 'must-not-be-accepted'},
+          headers: {'x-operation-id': operationId(60)},
+        );
+        expect(malformed.status, 400);
+        expect(malformed.body, {'error': 'invalid_training_request'});
+
+        final createOperation = operationId(61);
+        final created = await callSessionApi(
+          'POST', basePath,
+          token: managerToken,
+          body: instructorBody,
+          headers: {'x-operation-id': createOperation},
+        );
+        expect(created.status, 201);
+        expect((created.body as Map<String, dynamic>).keys.toSet(), {'instructor'});
+        final instructor = created.body['instructor'] as Map<String, dynamic>;
+        expect(instructor.keys.toSet(), {
+          'id', 'provider_id', 'name_ar', 'name_en', 'name_fr', 'status',
+          'version', 'created_at', 'updated_at',
+        });
+        expect(instructor['provider_id'], provider);
+        expect(instructor['name_ar'], 'مدرب اصطناعي');
+        expect(instructor['name_en'], 'Synthetic Instructor');
+        expect(instructor['name_fr'], 'Formateur synthétique');
+        expect(instructor['status'], 'active');
+        expect(instructor['version'], 1);
+
+        final replay = await callSessionApi(
+          'POST', basePath,
+          token: managerToken,
+          body: instructorBody,
+          headers: {'x-operation-id': createOperation},
+        );
+        expect(replay.status, 201);
+        expect(replay.body, created.body);
+
+        final instructorId = instructor['id'] as String;
+        final listed = await callSessionApi(
+          'GET', '$basePath?provider_id=$provider', token: reviewToken,
+        );
+        expect(listed.status, 200);
+        expect((listed.body as Map<String, dynamic>).keys.toSet(), {
+          'instructors', 'capabilities',
+        });
+        expect(listed.body['capabilities'], {
+          'can_read': false, 'can_manage': false,
+          'can_review': true, 'can_export': false,
+        });
+        final listedRows = listed.body['instructors'] as List<dynamic>;
+        expect(listedRows, hasLength(1));
+        expect(listedRows.single, instructor);
+
+        // The branch role may read the company-wide reference catalog once it
+        // has training.read in any branch; the list still contains no branch
+        // identifiers or employee data.
+        try {
+          for (final permission in const [
+            'training.read', 'training.manage', 'training.review',
+          ]) {
+            await owner.execute(Sql.named('''
+              INSERT INTO hr.role_permission(company_id,role_code,permission)
+              VALUES(CAST(@company AS uuid),@role,@permission)
+              ON CONFLICT DO NOTHING
+            '''), parameters: {
+              'company': company, 'role': branchRole, 'permission': permission,
+            });
+            final branchScopedList = await callSessionApi(
+              'GET', basePath, token: branchToken,
+            );
+            expect(branchScopedList.status, 200);
+            expect((branchScopedList.body as Map<String, dynamic>).keys.toSet(), {
+              'instructors', 'capabilities',
+            });
+            expect((branchScopedList.body['capabilities'] as Map<String, dynamic>)
+                .keys.toSet(), {
+              'can_read', 'can_manage', 'can_review', 'can_export',
+            });
+            expect(branchScopedList.body['instructors'], [instructor]);
+            expect(branchScopedList.body['capabilities'], {
+              'can_read': true,
+              'can_manage': false,
+              'can_review': permission == 'training.review',
+              'can_export': false,
+            });
+            await owner.execute(Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                AND permission=@permission
+            '''), parameters: {
+              'company': company, 'role': branchRole, 'permission': permission,
+            });
+          }
+        } finally {
+          await owner.execute(Sql.named('''
+            DELETE FROM hr.role_permission
+            WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              AND permission IN ('training.read','training.manage','training.review')
+          '''), parameters: {'company': company, 'role': branchRole});
+        }
+
+        final badQuery = await callSessionApi(
+          'GET', '$basePath?provider_id=$provider&provider_id=$provider',
+          token: managerToken,
+        );
+        expect(badQuery.status, 400);
+
+        final changedBody = <String, dynamic>{
+          ...instructorBody,
+          'provider_id': null,
+          'name_en': 'Updated Synthetic Instructor',
+          'status': 'archived',
+        };
+        final updateOperation = operationId(62);
+        final changed = await callSessionApi(
+          'PATCH', '$basePath/$instructorId',
+          token: managerToken,
+          body: changedBody,
+          headers: {'if-match': '1', 'x-operation-id': updateOperation},
+        );
+        expect(changed.status, 200);
+        expect((changed.body as Map<String, dynamic>).keys.toSet(), {'instructor'});
+        final changedInstructor = changed.body['instructor'] as Map<String, dynamic>;
+        expect(changedInstructor.keys.toSet(), instructor.keys.toSet());
+        expect(changedInstructor['provider_id'], isNull);
+        expect(changedInstructor['name_en'], 'Updated Synthetic Instructor');
+        expect(changedInstructor['status'], 'archived');
+        expect(changedInstructor['version'], 2);
+
+        final updateReplay = await callSessionApi(
+          'PATCH', '$basePath/$instructorId',
+          token: managerToken,
+          body: changedBody,
+          headers: {'if-match': '1', 'x-operation-id': updateOperation},
+        );
+        expect(updateReplay.status, 200);
+        expect(updateReplay.body, changed.body);
+
+        final stale = await callSessionApi(
+          'PATCH', '$basePath/$instructorId',
+          token: managerToken,
+          body: {...changedBody, 'name_fr': 'Formateur mis à jour'},
+          headers: {'if-match': '1', 'x-operation-id': operationId(63)},
+        );
+        expect(stale.status, 409);
+        expect(stale.body, {'error': 'training_conflict'});
+
+        final changedPayloadReplay = await callSessionApi(
+          'PATCH', '$basePath/$instructorId',
+          token: managerToken,
+          body: {...changedBody, 'name_en': 'Different payload'},
+          headers: {'if-match': '1', 'x-operation-id': updateOperation},
+        );
+        expect(changedPayloadReplay.status, 409);
+        expect(changedPayloadReplay.body, {'error': 'training_conflict'});
+
+        final deniedBefore = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.training_instructor
+          WHERE company_id=CAST(@company AS uuid)
+        '''), parameters: {'company': company});
+        final deniedOperation = operationId(64);
+        final deniedWrite = await callSessionApi(
+          'POST', basePath,
+          token: attendanceToken,
+          body: {...instructorBody, 'name_en': 'Denied Synthetic Instructor'},
+          headers: {'x-operation-id': deniedOperation},
+        );
+        expect(deniedWrite.status, 403);
+        expect(deniedWrite.body, {'error': 'forbidden'});
+        final deniedAfter = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.training_instructor
+          WHERE company_id=CAST(@company AS uuid)
+        '''), parameters: {'company': company});
+        expect(deniedAfter.single.first, deniedBefore.single.first);
+        final deniedReceipt = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.operation_receipt
+          WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+            AND operation_id=CAST(@operation AS uuid)
+        '''), parameters: {
+          'company': company, 'actor': attendanceActor,
+          'operation': deniedOperation,
+        });
+        expect(deniedReceipt.single.first, 0);
+
+        final noDelete = await callSessionApi(
+          'DELETE', '$basePath/$instructorId', token: managerToken,
+        );
+        expect(noDelete.status, 405);
+        expect(noDelete.body, {'error': 'method_not_allowed'});
+      });
+
+      test('session instructor assignment HTTP contract locks, versions, and rejects duplicates', () async {
+        final catalogPath = '/v1/companies/$company/training/instructors';
+        final sessionPath =
+            '/v1/companies/$company/training/sessions/$sessionA/instructors';
+        final activeInstructorBody = <String, dynamic>{
+          'provider_id': provider,
+          'name_ar': 'مدرب للجلسة',
+          'name_en': 'Session Instructor',
+          'name_fr': 'Formateur de session',
+          'status': 'active',
+        };
+        final createdInstructor = await callSessionApi(
+          'POST', catalogPath,
+          token: managerToken,
+          body: activeInstructorBody,
+          headers: {'x-operation-id': operationId(70)},
+        );
+        expect(createdInstructor.status, 201);
+        final instructor = createdInstructor.body['instructor']
+            as Map<String, dynamic>;
+        final instructorId = instructor['id'] as String;
+
+        final initial = await callSessionApi(
+          'GET', sessionPath, token: managerToken,
+        );
+        expect(initial.status, 200);
+        expect((initial.body as Map<String, dynamic>).keys.toSet(), {
+          'instructors', 'capabilities',
+        });
+        expect(initial.body['instructors'], isEmpty);
+        expect(initial.body['capabilities'], {
+          'can_read': true, 'can_manage': true, 'can_review': false,
+        });
+        final sessionBeforeAssignment = await owner.execute(Sql.named('''
+          SELECT version FROM hr.training_session
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@session AS uuid)
+        '''), parameters: {'company': company, 'session': sessionA});
+        final eventCountBeforeAssignment = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.training_event
+          WHERE company_id=CAST(@company AS uuid)
+            AND session_id=CAST(@session AS uuid)
+        '''), parameters: {'company': company, 'session': sessionA});
+        final nextSessionVersion = (sessionBeforeAssignment.single.first as int) + 1;
+        final nextSessionEventCount =
+            (eventCountBeforeAssignment.single.first as int) + 1;
+
+        final invalidBody = await callSessionApi(
+          'POST', sessionPath,
+          token: managerToken,
+          body: {'instructor_id': instructorId, 'session_id': sessionA},
+          headers: {'x-operation-id': operationId(71)},
+        );
+        expect(invalidBody.status, 400);
+        expect(invalidBody.body, {'error': 'invalid_training_request'});
+
+        final assignmentOperation = operationId(72);
+        final assigned = await callSessionApi(
+          'POST', sessionPath,
+          token: managerToken,
+          body: {'instructor_id': instructorId},
+          headers: {'x-operation-id': assignmentOperation},
+        );
+        expect(assigned.status, 201);
+        expect((assigned.body as Map<String, dynamic>).keys.toSet(), {'assignment'});
+        expect(assigned.body['assignment'], {
+          'session_id': sessionA,
+          'instructor_id': instructorId,
+          'session_version': nextSessionVersion,
+        });
+
+        final replay = await callSessionApi(
+          'POST', sessionPath,
+          token: managerToken,
+          body: {'instructor_id': instructorId},
+          headers: {'x-operation-id': assignmentOperation},
+        );
+        expect(replay.status, 201);
+        expect(replay.body, assigned.body);
+
+        final eventRows = await owner.execute(Sql.named('''
+          SELECT event_type,resource_version FROM hr.training_event
+          WHERE company_id=CAST(@company AS uuid)
+            AND session_id=CAST(@session AS uuid)
+          ORDER BY resource_version
+        '''), parameters: {'company': company, 'session': sessionA});
+        expect(eventRows, hasLength(nextSessionEventCount));
+        expect(eventRows.last[0], 'session_changed');
+        expect(eventRows.last[1], nextSessionVersion);
+
+        final assignedList = await callSessionApi(
+          'GET', sessionPath, token: managerToken,
+        );
+        expect(assignedList.body['instructors'], [
+          {
+            'id': instructorId,
+            'provider_id': provider,
+            'name_ar': 'مدرب للجلسة',
+            'name_en': 'Session Instructor',
+            'name_fr': 'Formateur de session',
+            'status': 'active',
+            'version': 1,
+          },
+        ]);
+
+        await owner.execute(Sql.named('''
+          INSERT INTO hr.role_permission(company_id,role_code,permission)
+          VALUES(CAST(@company AS uuid),@role,'training.read')
+          ON CONFLICT DO NOTHING
+        '''), parameters: {'company': company, 'role': branchRole});
+        try {
+          final branchList = await callSessionApi(
+            'GET', sessionPath, token: branchToken,
+          );
+          expect(branchList.status, 200);
+          expect(branchList.body['instructors'], assignedList.body['instructors']);
+          expect(branchList.body['capabilities'], {
+            'can_read': true, 'can_manage': false, 'can_review': false,
+          });
+          final otherBranch = await callSessionApi(
+            'GET',
+            '/v1/companies/$company/training/sessions/$sessionB/instructors',
+            token: branchToken,
+          );
+          expect(otherBranch.status, 403);
+          expect(otherBranch.body, {'error': 'forbidden'});
+        } finally {
+          await owner.execute(Sql.named('''
+            DELETE FROM hr.role_permission
+            WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+              AND permission='training.read'
+          '''), parameters: {'company': company, 'role': branchRole});
+        }
+
+        final duplicateOperation = operationId(73);
+        final duplicate = await callSessionApi(
+          'POST', sessionPath,
+          token: managerToken,
+          body: {'instructor_id': instructorId},
+          headers: {'x-operation-id': duplicateOperation},
+        );
+        expect(duplicate.status, 409);
+        expect(duplicate.body, {'error': 'training_conflict'});
+        final duplicateReceipt = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.operation_receipt
+          WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+            AND operation_id=CAST(@operation AS uuid)
+        '''), parameters: {
+          'company': company, 'actor': manager, 'operation': duplicateOperation,
+        });
+        expect(duplicateReceipt.single.first, 0);
+
+        final archived = await callSessionApi(
+          'POST', catalogPath,
+          token: managerToken,
+          body: {...activeInstructorBody, 'name_en': 'Archived Session Instructor',
+            'status': 'archived'},
+          headers: {'x-operation-id': operationId(74)},
+        );
+        expect(archived.status, 201);
+        final inactiveTarget = await callSessionApi(
+          'POST', sessionPath,
+          token: managerToken,
+          body: {'instructor_id': archived.body['instructor']['id']},
+          headers: {'x-operation-id': operationId(75)},
+        );
+        expect(inactiveTarget.status, 409);
+        expect(inactiveTarget.body, {'error': 'training_conflict'});
+
+        final deniedOperation = operationId(76);
+        final deniedWrite = await callSessionApi(
+          'POST', sessionPath,
+          token: branchToken,
+          body: {'instructor_id': instructorId},
+          headers: {'x-operation-id': deniedOperation},
+        );
+        expect(deniedWrite.status, 403);
+        expect(deniedWrite.body, {'error': 'forbidden'});
+        final deniedReceipt = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.operation_receipt
+          WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+            AND operation_id=CAST(@operation AS uuid)
+        '''), parameters: {
+          'company': company, 'actor': branchActor, 'operation': deniedOperation,
+        });
+        expect(deniedReceipt.single.first, 0);
+
+        final noDelete = await callSessionApi(
+          'DELETE', sessionPath, token: managerToken,
+        );
+        expect(noDelete.status, 405);
+        expect(noDelete.body, {'error': 'method_not_allowed'});
       });
 
       test('read, enroll, attendance, review, and manage remain separate', () async {
