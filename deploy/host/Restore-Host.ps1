@@ -9,6 +9,24 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'HostBackup.Common.ps1')
 
+function Write-HostRestoreTempFile {
+  param(
+    [Parameter(Mandatory)][string]$Path,
+    [Parameter(Mandatory)][byte[]]$Bytes,
+    [Parameter(Mandatory)][object]$Acl,
+    [Parameter(Mandatory)][System.Collections.Generic.List[string]]$AttemptFiles
+  )
+  $created = [IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  $created.Dispose()
+  [void]$AttemptFiles.Add($Path)
+  Set-Acl -LiteralPath $Path -AclObject $Acl -ErrorAction Stop
+  $stream = [IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try {
+    $stream.Write($Bytes,0,$Bytes.Length)
+    $stream.Flush($true)
+  } finally { $stream.Dispose() }
+}
+
 Assert-HostBackupAdmin
 $context = Get-HostBackupContext -InstallRoot $InstallRoot -DataRoot $DataRoot
 $backup = Get-PhysicalHostPath $BackupFile
@@ -45,6 +63,7 @@ $filesChanged = $false
 $apiWasRunning = $apiService.Status -eq 'Running'
 $oldFiles = @{}
 $oldAcls = @{}
+$attemptTemporaryFiles = [System.Collections.Generic.List[string]]::new()
 $ownerPassword = $null
 $ownerPasswordChars = $null
 $targetFiles = [ordered]@{
@@ -123,8 +142,8 @@ try {
     $source = Join-Path $verified.Payload $archivePath
     $destination = [string]$targetFiles[$archivePath]
     $temporary = "$destination.restore-$suffix"
-    [IO.File]::WriteAllBytes($temporary,[IO.File]::ReadAllBytes($source))
-    Set-Acl -LiteralPath $temporary -AclObject $oldAcls[$destination]
+    Write-HostRestoreTempFile -Path $temporary -Bytes ([IO.File]::ReadAllBytes($source)) `
+      -Acl $oldAcls[$destination] -AttemptFiles $attemptTemporaryFiles
     [IO.File]::Replace($temporary,$destination,$null)
     $filesChanged = $true
   }
@@ -155,8 +174,8 @@ try {
     foreach ($destination in $oldFiles.Keys) {
       try {
         $temporary = "$destination.rollback-$([Guid]::NewGuid().ToString('N'))"
-        [IO.File]::WriteAllBytes($temporary,[byte[]]$oldFiles[$destination])
-        Set-Acl -LiteralPath $temporary -AclObject $oldAcls[$destination]
+        Write-HostRestoreTempFile -Path $temporary -Bytes ([byte[]]$oldFiles[$destination]) `
+          -Acl $oldAcls[$destination] -AttemptFiles $attemptTemporaryFiles
         [IO.File]::Replace($temporary,$destination,$null)
       } catch { $rollbackFailures += "A previous host file could not be restored: $destination" }
     }
@@ -188,6 +207,12 @@ try {
   if ($null -ne $ownerPasswordChars) { [Array]::Clear($ownerPasswordChars,0,$ownerPasswordChars.Length) }
   if ($null -ne $ownerPassword) {
     Remove-Variable ownerPassword -ErrorAction SilentlyContinue
+  }
+  foreach ($temporary in $attemptTemporaryFiles) {
+    if (Test-Path -LiteralPath $temporary -PathType Leaf) {
+      try { Remove-Item -LiteralPath $temporary -Force -ErrorAction Stop }
+      catch { Write-Warning "Attempt-created restore temporary file remains at '$temporary'; restrict access and preserve it for administrator cleanup." }
+    }
   }
   if (Test-Path -LiteralPath $work -PathType Container) {
     try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop }
