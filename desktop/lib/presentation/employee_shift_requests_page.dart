@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
-import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/shift_request_client.dart';
 
@@ -138,6 +137,7 @@ class _EmployeeShiftRequestsPageState
           }
         : <String, Object?>{
             'override_kind': 'work',
+            'reason': draft.reason,
             'schedule': draft.schedule!,
           };
     final signature = jsonEncode({
@@ -269,6 +269,7 @@ class _EmployeeShiftRequestsPageState
       }
     } else if (request.kind == 'self_change' && request.change != null) {
       final kind = request.change!['override_kind'];
+      final reason = request.change!['reason'];
       if (kind == 'rest') {
         parts.add(_shiftRequestText(context, 'طلب يوم راحة', 'Rest-day proposal', 'Proposition de jour de repos'));
       } else if (kind == 'work' && request.change!['schedule'] is Map) {
@@ -278,6 +279,9 @@ class _EmployeeShiftRequestsPageState
         final end = schedule['end_time'];
         if (name is String) parts.add(name);
         if (start is String && end is String) parts.add('$start–$end');
+      }
+      if (reason is String && reason.trim().isNotEmpty) {
+        parts.add('${_shiftRequestText(context, 'السبب', 'Reason', 'Motif')}: $reason');
       }
     }
     return parts.join(' · ');
@@ -385,7 +389,7 @@ class _EmployeeShiftRequestsPageState
               ),
             ),
           const SizedBox(height: 12),
-          Text(_shiftRequestText(context, 'يمكنك سحب طلبك المعلّق فقط. قبول الزميل لا يغيّر الجدول؛ قرار الموافقة الإدارية غير متاح في هذه المرحلة.', 'You may withdraw only your pending request. Peer acceptance does not change the schedule; final manager approval is not available in this slice.', 'Vous ne pouvez retirer que votre demande en attente. L’acceptation du collègue ne modifie pas le planning ; l’approbation finale du responsable n’est pas disponible dans cette phase.'), style: Theme.of(context).textTheme.bodySmall),
+          Text(_shiftRequestText(context, 'يمكنك سحب طلبك المعلّق فقط. قبول الزميل لا يغيّر الجدول؛ يجري بعدها تسلسل الموافقات للنطاقات المتأثرة، ولا يطبق التغيير قبل اكتماله.', 'You may withdraw only your pending request. Peer acceptance does not change the schedule; the affected scopes then follow their approval chains, and the change is applied only after all stages pass.', 'Vous ne pouvez retirer que votre demande en attente. L’acceptation du collègue ne modifie pas le planning ; les périmètres concernés suivent ensuite leurs chaînes d’approbation, et le changement ne s’applique qu’après toutes les étapes.'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
     ),
@@ -396,14 +400,14 @@ class _SelfChangeDraft {
   const _SelfChangeDraft({
     required this.effectiveOn,
     required this.overrideKind,
+    required this.reason,
     this.schedule,
-    this.reason,
   });
 
   final String effectiveOn;
   final String overrideKind;
   final Map<String, Object?>? schedule;
-  final String? reason;
+  final String reason;
 }
 
 class _SelfChangeDialog extends StatefulWidget {
@@ -515,10 +519,10 @@ class _SelfChangeDialogState extends State<_SelfChangeDialog> {
                 key: const ValueKey('shift-request-reason'),
                 controller: _reason,
                 maxLines: 2,
-                decoration: InputDecoration(labelText: _shiftRequestText(context, 'السبب (مطلوب ليوم الراحة)', 'Reason (required for rest day)', 'Motif (obligatoire pour un jour de repos)')),
-                validator: (value) => _kind == 'rest' && (value?.trim().isEmpty ?? true)
-                    ? _shiftRequestText(context, 'السبب مطلوب.', 'A reason is required.', 'Un motif est obligatoire.')
-                    : null,
+                decoration: InputDecoration(labelText: _shiftRequestText(context, 'سبب التعديل (مطلوب)', 'Reason for the change (required)', 'Motif du changement (obligatoire)')),
+                validator: (value) => value?.trim().isNotEmpty == true
+                    ? null
+                    : _shiftRequestText(context, 'السبب مطلوب.', 'A reason is required.', 'Un motif est obligatoire.'),
               ),
             ],
           ),
@@ -547,7 +551,6 @@ class _SelfChangeDialogState extends State<_SelfChangeDialog> {
                   'rounding_mode': 'nearest',
                   'minimum_overtime_minutes': 0,
                   'overtime_multipliers': const <String, Object?>{},
-                  'reason': _reason.text.trim(),
                 }
               : null;
           Navigator.pop(
@@ -556,7 +559,7 @@ class _SelfChangeDialogState extends State<_SelfChangeDialog> {
               effectiveOn: _date.text.trim(),
               overrideKind: _kind,
               schedule: schedule,
-              reason: _kind == 'rest' ? _reason.text.trim() : null,
+              reason: _reason.text.trim(),
             ),
           );
         },
