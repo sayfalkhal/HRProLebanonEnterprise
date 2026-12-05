@@ -10,6 +10,28 @@ String _section(String source, String start, String end) {
   return source.substring(startAt, endAt);
 }
 
+String _advisoryLock(String source) {
+  final start = source.indexOf('PERFORM pg_advisory_xact_lock(');
+  expect(start, greaterThanOrEqualTo(0), reason: 'missing scope advisory lock');
+  final end = source.indexOf(';', start);
+  expect(end, greaterThan(start), reason: 'unterminated scope advisory lock');
+  return source.substring(start, end).replaceAll(RegExp(r'\s+'), '');
+}
+
+String _canonicalLock(String lock) => lock
+    .replaceAll('NEW.company_id', 'COMPANY')
+    .replaceAll('p_company', 'COMPANY')
+    .replaceAll('NEW.branch_id', 'BRANCH')
+    .replaceAll('p_branch', 'BRANCH')
+    .replaceAll('NEW.category_id', 'CATEGORY')
+    .replaceAll('rule_category', 'CATEGORY')
+    .replaceAll('claim_category', 'CATEGORY')
+    .replaceAll('category_id', 'CATEGORY')
+    .replaceAll('NEW.currency', 'CURRENCY')
+    .replaceAll('rule_currency', 'CURRENCY')
+    .replaceAll('claim_currency', 'CURRENCY')
+    .replaceAll('currency_code', 'CURRENCY');
+
 void main() {
   final migration = File('../db/migrations/124_expense_claim_limits.sql')
       .readAsStringSync();
@@ -153,6 +175,9 @@ void main() {
       final configGuard = _section(migration,
           'CREATE FUNCTION hr.guard_expense_claim_limit_policy()',
           'CREATE FUNCTION hr.update_expense_claim_limit_policy(');
+      final updateFunction = _section(migration,
+          'CREATE FUNCTION hr.update_expense_claim_limit_policy(',
+          'REVOKE ALL ON FUNCTION hr.update_expense_claim_limit_policy(');
       expect(opener, contains('FOR UPDATE'));
       expect(opener, contains('claim_row.branch_id_at_submission IS DISTINCT FROM p_branch'));
       expect(opener, contains('pg_advisory_xact_lock'));
@@ -163,6 +188,21 @@ void main() {
       expect(resolver, contains('FROM hr.employee_job_title_assignment'));
       expect(resolver, contains('FOR UPDATE'));
       expect(migration, contains('expense_claim_review_cycle_limit_guard'));
+
+      final configLock = _canonicalLock(_advisoryLock(configGuard));
+      expect(_canonicalLock(_advisoryLock(updateFunction)), configLock);
+      expect(_canonicalLock(_advisoryLock(resolver)), configLock);
+      expect(_canonicalLock(_advisoryLock(opener)), configLock);
+      expect(configGuard.indexOf('PERFORM pg_advisory_xact_lock('),
+          lessThan(configGuard.indexOf('SELECT branch_id INTO category_branch')));
+      expect(updateFunction.indexOf('PERFORM pg_advisory_xact_lock('),
+          lessThan(updateFunction.indexOf('RETURN QUERY UPDATE')));
+      expect(opener.indexOf('PERFORM pg_advisory_xact_lock('),
+          lessThan(opener.indexOf('SELECT p.id,p.version,p.reviewer_user_ids')));
+      expect(opener.indexOf('PERFORM pg_advisory_xact_lock('),
+          lessThan(opener.indexOf('INSERT INTO hr.expense_claim_review_cycle(')));
+      expect(resolver.indexOf('PERFORM pg_advisory_xact_lock('),
+          lessThan(resolver.indexOf('SELECT count(*) INTO selected_count')));
     });
 
     test('cycle limit snapshot is immutable and retains rule/version/match basis', () {
