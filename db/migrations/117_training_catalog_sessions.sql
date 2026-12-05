@@ -287,6 +287,7 @@ BEGIN
     NEW.last_change_kind:='review';
     IF NEW.review_status NOT IN ('approved','rejected')
       OR NEW.reviewed_by<>hr.actor_id()
+      OR NEW.reviewed_by IS NOT DISTINCT FROM OLD.created_by
       OR NEW.reviewed_by IS NOT DISTINCT FROM OLD.last_changed_by
       OR NEW.reviewed_at IS NULL
       OR to_jsonb(NEW)-ARRAY['review_status','reviewed_by','reviewed_at','version','updated_at',
