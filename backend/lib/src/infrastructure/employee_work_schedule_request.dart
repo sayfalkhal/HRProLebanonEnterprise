@@ -294,6 +294,39 @@ final class EmployeeWorkScheduleRequest {
     return value;
   }
 
+  Map<String, Object?> parseShiftRequestChange(
+    String effectiveOn,
+    Map<String, dynamic> change,
+  ) {
+    final kind = change['override_kind'];
+    if (kind == 'rest') {
+      if (change.keys.toSet().difference({'override_kind', 'reason'}).isNotEmpty) {
+        throw const FormatException('Invalid shift request change fields');
+      }
+      return {'override_kind': 'rest', 'reason': _text(change['reason'])};
+    }
+    if (kind != 'work' ||
+        change.keys.toSet().difference({'override_kind', 'schedule'}).isNotEmpty ||
+        change['schedule'] is! Map<String, dynamic>) {
+      throw const FormatException('Invalid shift request change');
+    }
+    final schedule = change['schedule'] as Map<String, dynamic>;
+    const scheduleFields = {
+      'name','type','start_time','end_time','ends_next_day','break_policy',
+      'grace_minutes','before_shift_grace_minutes','after_shift_grace_minutes',
+      'rounding_interval_minutes','rounding_mode','minimum_overtime_minutes',
+      'overtime_multipliers','reason','segments','rotation_weeks','breaks',
+      'required_work_minutes',
+    };
+    if (schedule.keys.any((field) => !scheduleFields.contains(field))) {
+      throw const FormatException('Unsupported shift request schedule field');
+    }
+    return {
+      'override_kind': 'work',
+      'schedule': _oneDaySchedule(schedule, effectiveOn),
+    };
+  }
+
   Map<String, Object?> _oneDaySchedule(Map<String, dynamic> body, String date) {
     if (body['type'] == 'rotating') {
       throw const FormatException('One-day schedules cannot rotate');
