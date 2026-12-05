@@ -59,13 +59,14 @@ Map<String, dynamic> _session({
   String id = _sessionId,
   int version = 3,
   String status = 'scheduled',
+  String deliveryMode = 'in_person',
   String? branchId,
   TrainingCourseType? trainingType,
 }) => {
   'id': id,
   'course_id': _courseId,
   'branch_id': branchId,
-  'delivery_mode': 'in_person',
+  'delivery_mode': deliveryMode,
   'location': null,
   'starts_at': '2026-12-05T09:00:00Z',
   'ends_at': '2026-12-05T11:00:00Z',
@@ -155,6 +156,30 @@ void main() {
     expect(find.byKey(const ValueKey('training-session-add')), findsNothing);
     expect(find.byKey(const ValueKey('training-session-edit-$_sessionId')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown session delivery mode uses a localized fallback', (tester) async {
+    for (final (locale, label) in [
+      (const Locale('ar'), 'نمط غير متاح'),
+      (const Locale('en'), 'Mode unavailable'),
+      (const Locale('fr'), 'Mode indisponible'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({
+            'sessions': [_session(deliveryMode: 'future_mode')],
+            'capabilities': _capabilities(read: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('future_mode'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('unknown session status uses a localized fallback', (tester) async {
