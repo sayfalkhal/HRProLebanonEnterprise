@@ -25,6 +25,7 @@ const _unknownServiceId = '95000000-0000-4000-a000-000000000201';
 const _knownServiceId = '95000000-0000-4000-a000-000000000202';
 const _unknownExpenseId = '95000000-0000-4000-a000-000000000203';
 const _knownExpenseId = '95000000-0000-4000-a000-000000000204';
+const _fuelExpenseId = '95000000-0000-4000-a000-000000000205';
 const _vehiclesPath = '/v1/companies/$_companyId/fleet/vehicles';
 const _unknownVehiclePath = '$_vehiclesPath/$_unknownVehicleId';
 const _assignmentsPath = '$_unknownVehiclePath/assignments';
@@ -181,7 +182,11 @@ MockClient _client() => MockClient((request) async {
           type: 'future_service_type',
           status: 'future_service_state',
         ),
-        _serviceRecord(id: _knownServiceId, type: 'fuel', status: 'scheduled'),
+        _serviceRecord(
+          id: _knownServiceId,
+          type: 'inspection',
+          status: 'scheduled',
+        ),
       ],
     }, 200);
   }
@@ -190,6 +195,7 @@ MockClient _client() => MockClient((request) async {
       'expense_records': [
         _expenseRecord(id: _unknownExpenseId, type: 'future_expense_kind'),
         _expenseRecord(id: _knownExpenseId, type: 'expense'),
+        _expenseRecord(id: _fuelExpenseId, type: 'fuel'),
       ],
     }, 200);
   }
@@ -205,11 +211,12 @@ void main() {
       'vehicle': 'Other status',
       'vehicleKnown': 'Active',
       'serviceType': 'Other service type',
-      'serviceTypeKnown': 'Fuel',
+      'serviceTypeKnown': 'Inspection',
       'serviceState': 'Other service status',
       'serviceStateKnown': 'Scheduled',
       'expense': 'Other expense type',
       'expenseKnown': 'Other expense',
+      'expenseFuel': 'Fuel',
       'assignment': 'Other assignment status',
       'assignmentKnown': 'Returned',
       'returnCondition': 'Other return condition',
@@ -221,11 +228,12 @@ void main() {
       'vehicle': 'حالة أخرى',
       'vehicleKnown': 'نشطة',
       'serviceType': 'نوع خدمة آخر',
-      'serviceTypeKnown': 'وقود',
+      'serviceTypeKnown': 'فحص',
       'serviceState': 'حالة خدمة أخرى',
       'serviceStateKnown': 'مجدولة',
       'expense': 'نوع مصروف آخر',
       'expenseKnown': 'مصروف آخر',
+      'expenseFuel': 'وقود',
       'assignment': 'حالة تعيين أخرى',
       'assignmentKnown': 'مُعادة',
       'returnCondition': 'حالة إرجاع أخرى',
@@ -237,11 +245,12 @@ void main() {
       'vehicle': 'Autre état',
       'vehicleKnown': 'Actif',
       'serviceType': 'Autre type de service',
-      'serviceTypeKnown': 'Carburant',
+      'serviceTypeKnown': 'Inspection',
       'serviceState': 'Autre état de service',
       'serviceStateKnown': 'Planifié',
       'expense': 'Autre type de dépense',
       'expenseKnown': 'Autre dépense',
+      'expenseFuel': 'Carburant',
       'assignment': 'Autre état d’affectation',
       'assignmentKnown': 'Retourné',
       'returnCondition': 'Autre état de retour',
@@ -295,6 +304,10 @@ void main() {
         expect(find.textContaining(labels['expense']!), findsOneWidget);
         expect(
           find.textContaining('${labels['expenseKnown']} ·'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('${labels['expenseFuel']} ·'),
           findsOneWidget,
         );
         expect(find.textContaining('future_expense_kind'), findsNothing);
