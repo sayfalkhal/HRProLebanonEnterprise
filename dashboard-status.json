@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:41:05Z",
+  "updatedAt": "2026-12-05T12:41:31Z",
   "currentPhase": 4,
-  "currentSubphase": "W6 found #439@81a519c has 8-file batch delta, not 4; W2 must normal-sync to B010@8fda20a and request fresh review. W3 starts F29 leave API source coverage. W1 F45, W4 F42, W5 F44 remain active; #418/#421 held.",
+  "currentSubphase": "W3 opened #440@2bbd622 for F29 leave-scope source coverage; W6 review pending. #439 F41 UI requires normal-sync due extra compare files. W1 F45, W4 F42, W5 F44 ongoing. #418/#421 held on #404.",
   "currentBatch": "B010@8fda20a (#436/#437/#438 merged; #383/#434/#423 merged; #418/#421 held)",
-  "summary": "66/66 scope preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@8fda20a includes #436/#437/#438. #439 F41 UI has correct permission/payload semantics but its compare includes 8 files rather than claimed 4; sync/review required before merge. W3 opens F29 backend scope source coverage. #418/#421 held pending #404. TestGate locked; main unchanged.",
-  "next": "W2 normal-sync #439 and get W6 review. W3 implement F29 scope/status source coverage. W1 F45 migration125. W4 F42 migration124/grants/dispatcher. W5 F44 UI. W6 review refreshed heads. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 scope preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@8fda20a includes #436/#437/#438. Draft #440 pins F29 scope/status/version and migration093 RLS, awaiting W6 review, NOT RUN. #439 F41 UI correct behavior but needs current-base sync because compare contains extra prior files. #418/#421 held pending #404; TestGate locked.",
+  "next": "W6 review #440 and #439 after sync. W2 normal-sync #439. W3 scan next source gap. W1 F45 migration125. W4 F42 migration124/grants/dispatcher. W5 F44 UI. No checks/tests/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Integrate reviewed B010 and coordinate active F41/F42/F44/F45 lanes.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
       "branch": "B010@8fda20a",
       "lastDelivery": "Merged #438 after W6 review; TestGate locked; main unchanged.",
       "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
@@ -59,8 +59,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Implement F45 backend cycle foundation per #232 on B010@e25f4c8",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
       "branch": "task/B010-W1-F45-cycle-foundation; migration125",
       "lastDelivery": "Contract posted; cycle setup/assignment only; self-review postponed pending #246.",
       "backupTask": "Independent review of #436/F48 or another approved backend contract."
@@ -71,8 +71,8 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Normal-sync #439 to current B010; verify only four F41 UI files and request fresh W6 review.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
       "branch": "PR #439@81a519c pending sync",
       "lastDelivery": "W6 confirmed correct UI semantics but found extra four files from prior B010 stack.",
       "backupTask": "F42 settings UI once W4 publishes endpoint contract."
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Implement F29 source regression matrix for leave request/list/decision scope and status/version guards.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
-      "branch": "F29 source coverage",
-      "lastDelivery": "Merged #438; found concrete F29 source gap; NOT RUN.",
+      "task": "Opened #440 F29 leave-scope source coverage; then scan next unowned source gap.",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
+      "branch": "PR #440@2bbd622",
+      "lastDelivery": "Two source files pin scope/status/version/RLS; NOT RUN.",
       "backupTask": "F41 #401 API source coverage after #437 handoff."
     },
     {
@@ -95,8 +95,8 @@
       "role": "Backend F47 الأساس",
       "status": "active",
       "task": "Implement F42 #391 backend and grants: migration124, service/routes, dev DB and host grant surfaces.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
       "branch": "task/B010-W4-F42-limits",
       "lastDelivery": "Confirmed migration124; owns exact dev/host grant files; API contract to W5.",
       "backupTask": "F43 #404 after owner decision."
@@ -107,8 +107,8 @@
       "role": "واجهة F47 وربط العميل",
       "status": "active",
       "task": "Implement F44 goal-history reader UI per #228/#394 in isolated client/page files.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
       "branch": "F44 history UI",
       "lastDelivery": "Current #418/#421 reviews complete; integration held on #404.",
       "backupTask": "F42 settings UI after W4 API contract."
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #439 after normal-sync; ensure F41 UI-only compare.",
-      "updatedAt": "2026-12-05T12:41:05Z",
-      "lastConfirmedAt": "2026-12-05T12:41:05Z",
-      "branch": "PR #439 review",
-      "lastDelivery": "Reviewed UI/security clean; reported 8-file diff scope issue.",
+      "task": "Review #440 F29 current head, then refreshed #439 F41 compare.",
+      "updatedAt": "2026-12-05T12:41:31Z",
+      "lastConfirmedAt": "2026-12-05T12:41:31Z",
+      "branch": "PR #440/#439 review",
+      "lastDelivery": "Reported #439 base sync needed; UI semantics reviewed clean.",
       "backupTask": "Review source matrix gaps after current PR queue."
     }
   ],
@@ -6081,6 +6081,12 @@
       "worker": "M/W2/W3/W6",
       "status": "active",
       "message": "W6 found #439 compare has 8 files vs reported 4; W2 syncing to B010@8fda20a and will request fresh review. W3 starts F29 scope source coverage. #418/#421 held on #404; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-05T12:41:31Z",
+      "worker": "M/W3/W6",
+      "status": "active",
+      "message": "W3 opened #440@2bbd622 for F29 source coverage; W6 review assigned. #439 requires current-base sync before review/merge. B010@8fda20a, all tests NOT RUN."
     }
   ]
 }
