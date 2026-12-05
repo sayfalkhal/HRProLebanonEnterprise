@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/host_client.dart';
-import '../data/travel_request_client.dart';
+import '../data/travel_request_read_model.dart';
 
 String _travelText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {

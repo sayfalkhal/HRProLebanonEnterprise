@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'host_client.dart';
-import 'travel_request_client.dart';
+import 'travel_request_read_model.dart';
 
 /// Read-only binding to the approved F43 travel request routes.
 class HostTravelRequestClient implements TravelRequestClient {

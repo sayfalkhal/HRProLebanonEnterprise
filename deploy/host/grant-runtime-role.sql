@@ -35,6 +35,30 @@ GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
   hr.expense_claim_event TO hrpro_api;
 GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
   TO hrpro_api;
+GRANT SELECT,INSERT ON hr.expense_claim_category,hr.expense_claim_currency,
+  hr.expense_claim_review_policy,hr.expense_claim_config_event,
+  hr.expense_claim_review_cycle,hr.expense_claim_review_step,
+  hr.expense_claim_review_decision TO hrpro_api;
+GRANT UPDATE(status,version,current_revision,current_cycle,updated_at)
+  ON hr.expense_claim TO hrpro_api;
+GRANT UPDATE(code,label_ar,label_en,label_fr,active,version,updated_by,updated_at)
+  ON hr.expense_claim_category TO hrpro_api;
+GRANT UPDATE(active,version,updated_by,updated_at)
+  ON hr.expense_claim_currency TO hrpro_api;
+GRANT UPDATE(reviewer_user_ids,active,version,updated_by,updated_at)
+  ON hr.expense_claim_review_policy TO hrpro_api;
+GRANT UPDATE(status) ON hr.expense_claim_review_cycle TO hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_config_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_user_has_permission(uuid,uuid,uuid,text),
+  hr.expense_claim_config_access(uuid,uuid) TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_actor_on_cycle(uuid,uuid,integer)
+  TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.expense_claim_workflow_employee_access(uuid,uuid,text)
+  TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.open_expense_claim_review_cycle(uuid,uuid,uuid,integer,integer,uuid)
+  TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.expense_claim_config_event,
+  hr.expense_claim_review_step,hr.expense_claim_review_decision FROM hrpro_api;
 GRANT USAGE,SELECT ON SEQUENCE hr.expense_claim_event_id_seq TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.expense_claim_employee_access(uuid,uuid,text)
   TO hrpro_api;
@@ -54,6 +78,21 @@ REVOKE UPDATE, DELETE ON hr.employee_contract_eligibility_event FROM hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_compensation TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_promotion TO hrpro_api;
 GRANT SELECT, INSERT ON hr.employee_work_schedule_change TO hrpro_api;
+-- F44 employee goals (migration119): only current goal state is mutable;
+-- revisions, participants, actuals, reviews, and events are append-only.
+GRANT SELECT, INSERT, UPDATE ON hr.employee_goal TO hrpro_api;
+GRANT SELECT, INSERT ON hr.employee_goal_revision,
+  hr.employee_goal_revision_participant, hr.employee_goal_actual,
+  hr.employee_goal_review, hr.employee_goal_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE hr.employee_goal_event_id_seq TO hrpro_api;
+REVOKE DELETE ON hr.employee_goal FROM hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_goal_revision,
+  hr.employee_goal_revision_participant, hr.employee_goal_actual,
+  hr.employee_goal_review, hr.employee_goal_event FROM hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.employee_goal_has_access(uuid,uuid,text),
+  hr.employee_goal_team_branch(uuid,uuid,text),
+  hr.employee_goal_branch_scope(uuid,uuid,text),
+  hr.employee_goal_employee_scope(uuid,uuid,text) TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_punch TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_correction TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_correction_decision TO hrpro_api;
@@ -211,6 +250,17 @@ REVOKE DELETE ON hr.travel_approval_policy, hr.travel_request,
   hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
 REVOKE UPDATE, DELETE ON hr.travel_policy_event, hr.travel_request_revision,
   hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
+-- F43 actual expense links to F42 claims (migration 122).
+GRANT SELECT, INSERT ON hr.travel_expense_claim_link TO hrpro_api;
+GRANT SELECT ON hr.travel_expense_claim_link_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE
+  hr.travel_expense_claim_link_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION
+  hr.travel_expense_claim_links_for_employee(uuid,uuid),
+  hr.travel_expense_claim_link_context(uuid,uuid,uuid),
+  hr.lock_travel_expense_claim_link_context(uuid,uuid,uuid) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.travel_expense_claim_link,
+  hr.travel_expense_claim_link_event FROM hrpro_api;
 -- F38 benefits: catalog writes are company-scoped; enrollment state is
 -- versioned, while revisions, dependent payloads, links, and history append.
 GRANT SELECT, INSERT ON hr.benefit_provider,
@@ -230,3 +280,6 @@ GRANT USAGE, SELECT ON SEQUENCE
 GRANT EXECUTE ON FUNCTION hr.benefit_employee_has_access(uuid,uuid,text),
   hr.benefit_catalog_access(uuid) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.guard_employee_benefit_enrollment() TO hrpro_api;
+-- F41 non-calculating EOS source registry (migration 121).
+GRANT SELECT, INSERT ON hr.employee_eos_policy_source_version TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_eos_policy_source_version FROM hrpro_api;

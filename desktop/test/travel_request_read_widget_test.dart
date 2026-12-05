@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
-import 'package:hrpro_desktop/data/travel_request_client.dart';
+import 'package:hrpro_desktop/data/travel_request_read_model.dart';
 import 'package:hrpro_desktop/presentation/travel_request_read_page.dart';
 
 const _request = TravelRequestRecord(
