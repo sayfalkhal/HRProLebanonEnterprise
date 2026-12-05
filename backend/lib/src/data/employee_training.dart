@@ -24,7 +24,8 @@ final class EmployeeTraining {
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,training_type,status,starts_on::text,ends_on::text,
-          duration_hours,version,created_at::text,payload_ciphertext
+          duration_hours,version,created_at::text,payload_ciphertext,
+          session_result_id::text
         FROM hr.employee_training_record
         WHERE company_id=CAST(@company AS uuid)
           AND employee_id=CAST(@employee AS uuid)
@@ -43,6 +44,7 @@ final class EmployeeTraining {
           'duration_hours': row[5],
           'version': row[6],
           'created_at': row[7],
+          'session_result_id': row[9],
           'details': await cipher.decrypt(
             row[8] as List<int>,
             company: company,
