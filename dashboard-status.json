@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T05:02:00Z",
+  "updatedAt": "2026-12-05T05:07:00Z",
   "currentPhase": 4,
   "currentSubphase": "F46 · تدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · PR #353/#358 merged; batch/B010@7939a70cd3d133273c855bc2f8f02caab733c3a8; development@bbc0f05ea9f8f36dc8751571a0b56240035b9193; main@9caaf80d12be184c28570d90a63f29fc88868d96",
-  "summary": "PR #353 and #358 are merged into B010 at 97f1dd1 and 7939a70. F28 contract sources and selector UI are integrated. F46 migration117/API source is being hardened for scoped enrollment, attendance/review, registration transitions and event facts; W2 PR #365 is active. F47 PR #364 is at 965f17c and PR #363 at 2afbf3d; W4/W5/W6 source work and reviews continue. All six workers have active assignments and backups. Tests/build/check commands remain prohibited.",
-  "next": "Review and complete F46 backend source gates and API wiring; integrate reviewed F47 backend/UI and then continue remaining approved feature scopes without blocking independent tasks.",
+  "summary": "Six-worker delivery continues on all 66 requirements. F28 checkpoints include #353/#358 merged at B010@7939a70 (73.5%; tests NOT RUN). F46 migration117/data/request source is on draft PR #366@8b297bf; W1/W6 review it, W3 added a separate NOT RUN source suite, and W2 UI is #365@c21ada2. F47 #364@965f17c and #363@2afbf3d are open; event/source, history UI, and grant follow-ups continue. Test gate remains locked.",
+  "next": "Finish F46 route registration and least-privilege runtime grants after shared F47 API files reconcile; continue review/repair on #363/#364 and proceed with the next owner-approved feature slices.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F46 #362 backend implementation on manager branch: migration117, training_catalog data/request; strengthening registration/result guards and event integrity. Backup: B010 integration/dashboard. Branch task/B010-M-F46-training-catalog.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "F46 migration117/data/request implementation on #366; API dispatcher and grants remain follow-on dependencies. Backup: batch integration/dashboard. Branch task/B010-M-F46-training-catalog@8b297bf.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-M-F46-training-catalog",
-      "lastDelivery": "Permission and event guard fixes in local uncommitted files; W1/W3 review findings addressed in progress; no tests/checks."
+      "lastDelivery": "Pushed #366 draft backend foundation at 229d597; added reviewer-vs-creator guard at 8b297bf. No tests/checks."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Independent source review of manager F46 migration117/event/registration changes; backup review #365 UI/API contract.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "Final independent review of #366@8b297bf event/registration/result guards; backup API contract review.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W1-F28-contract-eligibility",
-      "lastDelivery": "Confirmed and reviewed fixes for actor context and initial event guard; reviewing transition-bound event integrity changes. No tests/checks."
+      "lastDelivery": "Reviewed #366 earlier; re-reviewing exact latest commit after symmetric comparison and follow-up fixes."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F46 catalog form/UI follow-up and source regression coverage on PR #365; backup final source review after M route wiring.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "Fix F46 dashboard tile capability gate and source cases; backup review F47 #363.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W2-F46-training-catalog-ui",
-      "lastDelivery": "PR #365 at d752857 adds provider/course UI, retry ID and localization source coverage; NOT RUN."
+      "lastDelivery": "PR #365 at c21ada2 includes enroll/attendance catalog list visibility and source case; adding dashboard tile gate."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F46 backend source/security tests on isolated task/B010-W3-F46-training-tests at B010@7939a70; backup review F47 event integrity.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "F46 backend source suite on task/B010-W3-F46-training-tests; backup review F47 event integrity.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W3-F28-lot-source-tests",
-      "lastDelivery": "Reported concrete registration transition, last-editor self-review, result event and grant gaps; test-source implementation started, NOT RUN."
+      "lastDelivery": "Committed F46 source tests at 23a3800; company/branch, role, event, registration, reviewer and legacy cases NOT RUN."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F47 PR #364 fleet event integrity fixes and owner clarifications; backup integrate F46 least-privilege runtime/dev grants after M publishes branch.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "Prepare stacked least-privilege F46 production/dev grants on top of #366; continue F47 #364 owner clarifications. Backup: source integration.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W4-F47-fleet-foundation",
-      "lastDelivery": "PR #364 at 965f17c adds DB timestamp/event details protection and source cases; no tests/checks."
+      "lastDelivery": "PR #364@965f17c includes fleet event guard/source cases; source reviewed, no tests run."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F47 PR #363 audit history UI + request source coverage; backup independent UI/API contract review.",
-      "updatedAt": "2026-12-05T04:59:52Z",
-      "lastConfirmedAt": "2026-12-05T04:59:52Z",
+      "task": "Independent review of #365@c21ada2 capability and dashboard tile changes; backup review W3 F46 source suite.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W5-F47-fleet-ui",
-      "lastDelivery": "PR #363 at 2afbf3d adds localized History tab, HostClient call and empty/populated source coverage; NOT RUN."
+      "lastDelivery": "PR #363@2afbf3d includes localized fleet history and service/expense source coverage; no tests run."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review W4 PR #364 exact 965f17c for remaining fleet event/RLS/currency findings; backup W4 regression-matrix review.",
-      "updatedAt": "2026-12-05T05:02:00Z",
-      "lastConfirmedAt": "2026-12-05T05:02:00Z",
+      "task": "Independent final review of #366@8b297bf event/registration/result guards; backup recheck F47 #364 after owner #360 reply.",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "lastConfirmedAt": "2026-12-05T05:07:00Z",
       "branch": "task/B010-W6-F47-fleet-sources",
-      "lastDelivery": "F47 source matrix updated to W4 #364@965f17c at commit 568e441; all source checks NOT RUN."
+      "lastDelivery": "W6 F47 matrix tracks #364@965f17c at 568e441; NOT RUN."
     }
   ],
   "items": [
@@ -3595,6 +3595,24 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/364",
       "updatedAt": "2026-12-05T04:47:00Z",
       "branch": "task/B010-W6-F47-fleet-sources@2a7c784"
+    },
+    {
+      "id": "B010-F46-SOURCE-TESTS",
+      "status": "in_progress",
+      "name": "F46 backend synthetic source suite committed at 23a3800; independent review pending; NOT RUN.",
+      "worker": "W3",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/362",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "branch": "task/B010-W3-F46-training-tests@23a3800"
+    },
+    {
+      "id": "B010-F46-RUNTIME-GRANTS",
+      "status": "in_progress",
+      "name": "Least-privilege production/development training grants prepared as a stacked change to #366; no checks.",
+      "worker": "W4",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
+      "updatedAt": "2026-12-05T05:07:00Z",
+      "branch": "task/B010-W4-F46-training-grants"
     }
   ],
   "blockers": [
@@ -4453,12 +4471,17 @@
       "date": "2026-12-05T05:02:00Z",
       "title": "Updated W6 F47 evidence and recorded one accidental source check",
       "body": "W6 updated the source matrix to match W4 #364@965f17c at 568e441. W5 disclosed an accidental git diff --check during review (no output); dashboard records this. No tests or application checks/builds ran; scope remains 66/66 and test gate stays locked."
+    },
+    {
+      "date": "2026-12-05T05:07:00Z",
+      "title": "Published F46 backend checkpoint and six-worker F46/F47 assignments",
+      "body": "Draft PR #366@8b297bf now carries the F46 backend foundation; W3 committed a separate F46 NOT RUN source suite at 23a3800. W2 #365 is at c21ada2 and adds enroll/attendance list visibility; tile capability fix is active. W4 is preparing stacked grants; W5/W6 continue F47 work. Test/build gate remains locked."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T05:02:00Z",
+    "asOf": "2026-12-05T05:07:00Z",
     "baselineNote": "16/66 items have explicit measurements; 11/66 are code-ready, 0/66 functionally accepted. F42 draft-only partial delivery is 45% under #336; F28 is 73.5% after #353 contract sources and #358 selector UI merged (tests NOT RUN); F26 45%, F41 22.5%. Remaining 50 items await detailed mapping; this is a documented lower bound, not a claim of absent code.",
     "history": [
       {
