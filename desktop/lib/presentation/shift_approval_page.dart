@@ -504,6 +504,14 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
     return '$order. $scope · v${snapshot.version}';
   }
 
+  String _employeeNumberLabel(String? employeeNumber) => employeeNumber ??
+      _shiftApprovalText(
+        context,
+        'مخفي حسب صلاحيات النطاق',
+        'Hidden by scope permissions',
+        'Masqué selon les autorisations du périmètre',
+      );
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
@@ -545,9 +553,9 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 6),
-                  Text('${_shiftApprovalText(context, 'التاريخ', 'Date', 'Date')}: ${request.effectiveOn} · ${_shiftApprovalText(context, 'الموظف', 'Employee', 'Employé')} ${request.requesterEmployeeNo}'),
-                  if (request.peerEmployeeNo != null)
-                    Text('${_shiftApprovalText(context, 'الزميل', 'Peer', 'Collègue')} ${request.peerEmployeeNo}'),
+                  Text('${_shiftApprovalText(context, 'التاريخ', 'Date', 'Date')}: ${request.effectiveOn} · ${_shiftApprovalText(context, 'الموظف', 'Employee', 'Employé')} ${_employeeNumberLabel(request.requesterEmployeeNo)}'),
+                  if (request.kind == 'swap')
+                    Text('${_shiftApprovalText(context, 'الزميل', 'Peer', 'Collègue')} ${_employeeNumberLabel(request.peerEmployeeNo)}'),
                   Text('${_shiftApprovalText(context, 'الخطوة ضمن سلسلة الفرع', 'Branch-chain step', 'Étape de la chaîne de la succursale')} ${request.approvalStep} / ${request.approvalSteps}'),
                   Text(
                     '${_shiftApprovalText(context, 'نطاقات السياسات بترتيب الفروع', 'Policy scopes in branch order', 'Périmètres des politiques dans l’ordre des succursales')}: ${_policySnapshotSummary(request)}',

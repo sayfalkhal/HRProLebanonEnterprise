@@ -82,7 +82,7 @@ class ShiftReviewRequest {
   final String effectiveOn;
   final String status;
   final int version;
-  final String requesterEmployeeNo;
+  final String? requesterEmployeeNo;
   final String? peerEmployeeNo;
   final List<String?> branchIds;
   final int approvalStep;
@@ -97,7 +97,7 @@ class ShiftReviewRequest {
         effectiveOn: json['effective_on'] as String,
         status: json['status'] as String,
         version: json['version'] as int,
-        requesterEmployeeNo: json['requester_employee_no'] as String,
+        requesterEmployeeNo: json['requester_employee_no'] as String?,
         peerEmployeeNo: json['peer_employee_no'] as String?,
         branchIds: (json['branch_ids'] as List).cast<String?>(),
         approvalStep: json['approval_step'] as int,
