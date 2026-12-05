@@ -39,6 +39,7 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   TravelRequestListResult? _result;
   bool _loading = true;
   String? _error;
+  int _requestLoadGeneration = 0;
 
   @override
   void initState() {
@@ -68,6 +69,7 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
   }
 
   Future<void> _loadRequests(TravelRequestSubject? subject) async {
+    final generation = ++_requestLoadGeneration;
     setState(() {
       _subject = subject;
       _result = null;
@@ -77,13 +79,13 @@ class _TravelRequestReadPageState extends State<TravelRequestReadPage> {
     if (subject == null) return;
     try {
       final result = await widget.client.requestsForEmployee(subject.id);
-      if (!mounted) return;
+      if (!mounted || generation != _requestLoadGeneration) return;
       setState(() {
         _result = result;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _requestLoadGeneration) return;
       setState(() {
         _error = _travelText(context, 'تعذر تحميل طلبات السفر لهذا الموظف. تحقق من صلاحيات السفر وحاول مجدداً.', 'Could not load this employee’s travel requests. Check travel access and retry.', 'Impossible de charger les demandes de ce salarié. Vérifiez les droits de voyage et réessayez.');
         _loading = false;
