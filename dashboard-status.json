@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T17:54:00Z",
+  "updatedAt": "2026-12-05T18:03:00Z",
   "currentPhase": 4,
-  "currentSubphase": "F46 course-type backend/UI/source coverage (#494/#498/#493) and F49 retry-source (#497) are merged on B010@644d899; F28 backend immutable lot provenance #501 merged. W5 syncs dependent #502 UI; W3 publishes #499 source coverage. W1/W2 audit independent F42/F43 gaps; #342 and #404 transfer-read remain fail-closed.",
-  "currentBatch": "B010@644d899 (#494/#498/#493/#497/#501 merged; #502 UI and F28 coverage pending)",
-  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@644d899 includes F46 backend/UI/source coverage, F49 retry source, F28 immutable lot date response, and previous merged work. #502 consumes #501 date fields. W3 source coverage remains pending. #342 carryover and #404 historical transfer authorization remain fail-closed. Main unchanged; TestGate locked; all test source files remain NOT RUN.",
-  "next": "Sync/review/merge dependent F28 #502 and its source coverage; continue W1/W2 independent F42/F43 audit and implementation. Follow new owner instructions in #348; keep #342/#404 blocked slices fail-closed. No tests/checks/build/analyze/format/setup.",
+  "currentSubphase": "B010@644d899: F28 allocation backend/UI/source dates #501/#502/#503 merged; F28 evidence slices now 91.5%, with only the 0.5-point positive opening/adjustment reset subcase pending owner response. W2 and M implement bounded F42 error distinctions; W1 audits F49/T07; W3 source cases; W4/W6 review; W5 audits F47.",
+  "currentBatch": "B010@644d899 (#502/#503 merged; latest B010 includes #501 and prior F46/F49/F28 work)",
+  "summary": "66/66 preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. F28 partial score is 91.5% on evidence: #354/#353 lot tables and sources; #409/#412 scoped candidate reads; #413/#476 adjustment UI/receipt; #470 lot cases; #501/#502/#503 immutable lot dates and source/widget coverage. Only the 0.5-point opening/adjustment reset interpretation in #342 comment 7440439669 remains owner-pending; other incomplete integration points are unearned. Main unchanged; TestGate locked; all tests NOT RUN.",
+  "next": "Finish bounded F42 limit-error messaging and source coverage; continue F49/T07 and F47 independent lanes. Keep #342 positive opening/adjustment reset fail-closed; follow owner response. No tests/build/analyze/format/check/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,83 +46,83 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate B010@644d899 (#494/#498/#493/#497/#501); coordinate and review F28 #502/coverage, continue F42/F43 manager implementation, follow #348 and publish evidence.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "Merged #493/#497/#501 after current-base review; B010@644d899. TestGate locked.",
-      "backupTask": "B010 integration, owner decisions, dashboard every five minutes."
+      "task": "Implement F42 localized limit-error presentation on assigned branch; integrate W2 allowlist mapping; update dashboard and F28 evidence.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "Merged #502/#503; F28 evidence now 91.5%; #342 original scope delivered, narrow follow-up remains pending.",
+      "backupTask": "F28 remaining #342 subcase stays fail-closed; continue integration/owner instruction monitoring."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit F42/F43 backend for the next owner-authorized bounded gap, excluding blocked #404 transfer-history access; start a PR only for a clear safe contract.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "F28 #501 merged at B010@644d899; no checks run.",
-      "backupTask": "F28 source coverage review after W3 handoff."
+      "task": "Audit F49 post-#246 session revocation scope; file/update the narrow owner question if needed, then continue T07 security/source audit.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "F42/F43 backend audit found no safe missing code; #342 subcase left fail-closed.",
+      "backupTask": "F43 travel API audit excluding #224/#404 owner-blocked choices."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Audit F42 expense claim UI against owner decisions and merged API contract; identify or implement one safe bounded UI gap.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "Synced/review-cleared #493@e0fed69 and #497@0a89ff5; both merged to B010.",
-      "backupTask": "F46 UI follow-up only if #457 is answered; otherwise continue independent F42 inventory."
+      "task": "Implement F42 HostClient allowlist retention for three approved expense-claim limit error codes only.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "Found the F42 UI gap: HostClient loses 422/limit codes and UI conflates distinct 409s; contract frozen, no arithmetic.",
+      "backupTask": "F47/F49 desktop source audit on disjoint files."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Publish standalone source coverage PR for merged F28 #499 backend and #500 UI contract; no execution.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "F46 source coverage #498 merged; preparing F28 allocation/date coverage.",
-      "backupTask": "F42 source coverage after W1 handoff."
+      "task": "Write NOT RUN source coverage for F42 allowlisted limit-error retention in the HostClient test/matrix files after handoff.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "Merged #503 F28 source coverage at B010; W6 clear.",
+      "backupTask": "F41/F46 source coverage independent of owner-blocked policy."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review synced F28 #502 exact head and audit a separate safe F42/F43 backend slice.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "Reviewed #501 clean; merged at B010@644d899.",
-      "backupTask": "Source audit Phase 6 T07 remaining scope."
+      "task": "Review M/W2 F42 limit-message PRs exact heads; continue independent backend audit after review.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "#502 and #503 were source-cleared and merged; no tests run.",
+      "backupTask": "F28 #342 implementation review only when owner answers 7440439669."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Sync #502 UI normally to B010@644d899, preserve assigned files, then request W4/W6 review.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "#502 adds AR/EN/FR immutable lot dates and explicit null-expiry label; awaiting base sync.",
-      "backupTask": "F25 client source review after #502 handoff."
+      "task": "Audit F47 company vehicle UI for one safe owner-approved display gap and implement if evidence supports it.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "Synced #502 to current base; merged PR #502 UI and #503 source cases.",
+      "backupTask": "F25 UI review on files not owned by W2/M."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #502 after sync and review W3 F28 source coverage; keep TestGate locked.",
-      "updatedAt": "2026-12-05T17:54:00Z",
-      "lastConfirmedAt": "2026-12-05T17:54:00Z",
-      "branch": "batch/B010@644d899; PR details in task/lastDelivery",
-      "lastDelivery": "Cleared #501 and #502 old head; #493/#497 current heads and #494/#498 reviewed; no tests run.",
+      "task": "Review F42 implementation and source coverage against exact contract; no execution.",
+      "updatedAt": "2026-12-05T18:03:00Z",
+      "lastConfirmedAt": "2026-12-05T18:03:00Z",
+      "branch": "batch/B010@644d899; current task tracked in GitHub handoff",
+      "lastDelivery": "Cleared #502@1d0400a and #503@ee1ef53; merged at 416f8e2/793cdb3; no tests run.",
       "backupTask": "B010 security review."
     }
   ],
@@ -508,7 +508,7 @@
       "baseline": "N",
       "status": "in_progress",
       "progressV2": {
-        "basis": "initial_conservative_allocation",
+        "basis": "owner_348_evidence_weighted_fixed_slices",
         "checkpoints": [
           {
             "id": "requirements",
@@ -541,7 +541,12 @@
             "id": "database-lot-allocation",
             "label": "جداول دفعات الاستحقاق وتخصيص الخصم/الانتهاء",
             "weight": 5,
-            "status": "pending"
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/354",
+            "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/commit/ffb0fd4f688bf5088f36b15af7d7af14a4e26391",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/353",
+            "at": "2026-12-05T03:36:16Z",
+            "note": "migration113 lot rows and append-only allocations; source matrix merged, NOT RUN"
           },
           {
             "id": "database-contract-events",
@@ -580,10 +585,56 @@
             "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/commit/2dc6e23f3edfa4309ca83b8d25ef39f885149345"
           },
           {
-            "id": "backend-lot-reductions",
-            "label": "انتهاء/ترحيل/سقف وتخصيص التسويات السلبية",
-            "weight": 5,
-            "status": "pending"
+            "id": "backend-own-lot-expiry",
+            "label": "الخادم: انتهاء الدفعة من متبقي الدفعة نفسها",
+            "weight": 1.0,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/354",
+            "at": "2026-12-05T03:36:16Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/470"
+          },
+          {
+            "id": "backend-reset-cap-fifo",
+            "label": "الخادم: خصومات reset/cap من أقدم دفعات الاستحقاق المؤهلة",
+            "weight": 1.25,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/354",
+            "at": "2026-12-05T03:36:16Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/470"
+          },
+          {
+            "id": "backend-explicit-negative-allocation",
+            "label": "الخادم: تخصيص صريح للتسويات السلبية مع expiry وتحديث ذري",
+            "weight": 1.0,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/354",
+            "at": "2026-12-05T03:36:16Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/470"
+          },
+          {
+            "id": "backend-scoped-lot-candidate-read",
+            "label": "الخادم: قراءة مرشحي الدفعات بنطاق الموظف والتاريخ المحدد",
+            "weight": 0.75,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/409",
+            "at": "2026-12-05T11:39:38Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/412"
+          },
+          {
+            "id": "backend-allocation-source-dates",
+            "label": "الخادم: إرجاع تاريخ الدفعة المصدر دون تغيير المبلغ أو الترتيب",
+            "weight": 0.5,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/501",
+            "at": "2026-12-05T17:53:30Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/503"
+          },
+          {
+            "id": "backend-positive-opening-reset-rule",
+            "label": "الخادم: قاعدة دفعات opening/adjustment الموجبة عند reset",
+            "weight": 0.5,
+            "status": "pending",
+            "blocker": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/342#issuecomment-7440439669"
           },
           {
             "id": "backend-contract-events",
@@ -632,13 +683,36 @@
             "id": "ui-accrual-adjustment",
             "label": "واجهات التراكم والتسويات اليدوية",
             "weight": 4,
-            "status": "pending"
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/413",
+            "at": "2026-12-05T11:41:54Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/476",
+            "note": "accrual event display and explicit manual adjustment flow; source cases NOT RUN"
           },
           {
-            "id": "ui-lot-allocation",
-            "label": "واجهات الانتهاء والترحيل وتخصيص الدفعات",
-            "weight": 3,
-            "status": "pending"
+            "id": "ui-scoped-lot-candidates",
+            "label": "الواجهة: عرض المرشحين واختيار دفعات التسوية السلبية الصريحة",
+            "weight": 1.5,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/413",
+            "at": "2026-12-05T11:41:54Z"
+          },
+          {
+            "id": "ui-preserved-adjustment-receipt",
+            "label": "الواجهة: إيصال يثبت التخصيص الصريح المقبول من الخادم",
+            "weight": 0.75,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/476",
+            "at": "2026-12-05T16:41:45Z"
+          },
+          {
+            "id": "ui-history-source-lot-dates",
+            "label": "الواجهة: تواريخ دفعة السجل التاريخي وانتهاء null الصريح",
+            "weight": 0.75,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/502",
+            "at": "2026-12-05T18:00:15Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/503"
           },
           {
             "id": "ui-contract-eligibility",
@@ -686,7 +760,11 @@
             "id": "sources-lot-allocation",
             "label": "مصادر تخصيص الدفعات والانتهاء والسقف (NOT RUN)",
             "weight": 1.5,
-            "status": "pending"
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/353",
+            "at": "2026-12-05T04:40:28Z",
+            "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/470 https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/503",
+            "note": "lot decision and immutable allocation-date source cases written; NOT RUN"
           },
           {
             "id": "sources-contract-events",
@@ -704,11 +782,11 @@
             "status": "pending"
           }
         ],
-        "blocker": "موافق عليه — قيد التنفيذ: #342 تخصيص دفعات الاستحقاق والانتهاء/الخصم؛ #345 مصدر أهلية عقد effective-dated. W1 يبدأ #342، و#345 متتابع دون انتظار المالك. F29 consumption #181 وتسوية EOS القانونية #216 منفصلان.",
-        "blockerUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/342",
+        "blocker": "موافق عليه — قيد التنفيذ: القواعد الأصلية #342 نُفذت (#354/#353/#470)؛ سؤال دفعات opening/adjustment الموجبة عند carryover reset في #342 comment 7440439669 وحده ما زال بانتظار المالك، ويظل الحساب المعني fail-closed. قرار #345 ومصدره وواجهة المحدد نُفذت (#356/#358/#477). F29 consumption #181 منفصل.",
+        "blockerUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/342#issuecomment-7440439669",
         "firstRecordedAt": "2026-12-04T09:53:22Z",
-        "lastRecordedAt": "2026-12-05T04:47:00Z",
-        "additionalEvidence": "PR #353 contract-event source cases merged into batch/B010 at 97f1dd1; PR #358 selector UI merged at 7939a70. Tests remain NOT RUN."
+        "lastRecordedAt": "2026-12-05T18:03:00Z",
+        "additionalEvidence": "F28 partial score updated from 73.5% to 91.5% using fixed slices; category totals unchanged (requirements 5, database 20, backend 30, UI 30, sources 10, integration 5). Evidence is merged to batch/B010; test sources remain NOT RUN. Remaining 8.5 points: the 0.5-point opening/adjustment-reset policy subcase, backend final integration 1, UI final integration 2, overall final integration 5."
       }
     },
     {
@@ -6373,6 +6451,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@644d899 now includes #494/#498/#493/#497/#501. W5 synchronizes dependent #502 UI; W3 publishes F28 source cases. W1/W2 moved to independent F42/F43 gap audits. #342/#404 remain fail-closed pending owner authority. No tests or checks."
+    },
+    {
+      "at": "2026-12-05T18:03:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#502/#503 merged; B010 remains 644d899. F28 partial progress is 91.5% on evidence-based fixed slices; category totals remain 100%, 8.5 points unearned. #342 only the later positive opening/adjustment reset case awaits the owner. F42 scoped error UX proceeds; all tests NOT RUN."
     }
   ],
   "progressV2": {
@@ -6743,6 +6827,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #493 F46 UI and #497 F49 source coverage after W6 review, then merged #501 F28 immutable lot dates after W4/W6 review. B010@644d899. W5 syncs dependent #502; W3 publishes source coverage; W1/W2 audit independent F42/F43 gaps. All source tests NOT RUN; TestGate locked; 66/66 preserved."
+    },
+    {
+      "at": "2026-12-05T18:03:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged F28 history date UI #502 and source coverage #503 after normal sync and W6 review. B010@644d899 includes #501/#502/#503. F28 evidence-weighted progress corrected from 73.5% to 91.5% by earning only merged/reviewed checkpoint slices; 66/66, 11/66 code-ready and 0 accepted unchanged. #342 original rules delivered; newer positive opening/adjustment reset question remains fail-closed. W2/M begin F42 error distinctions; W1 F49/T07, W3 source tests, W4/W6 reviews, W5 F47 audit. TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
