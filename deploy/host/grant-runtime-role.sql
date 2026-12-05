@@ -189,6 +189,7 @@ GRANT SELECT, INSERT, UPDATE ON hr.training_provider, hr.training_instructor,
   hr.training_result TO hrpro_api;
 GRANT SELECT, INSERT ON hr.training_session_instructor, hr.training_event TO hrpro_api;
 GRANT USAGE, SELECT ON SEQUENCE hr.training_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.training_registration_capacity_count(uuid,uuid) TO hrpro_api;
 REVOKE DELETE ON hr.training_provider, hr.training_instructor, hr.training_course,
   hr.training_session, hr.training_registration, hr.training_result,
   hr.training_session_instructor FROM hrpro_api;
