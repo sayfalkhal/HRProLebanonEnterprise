@@ -1,8 +1,9 @@
 # F43 authorized-subject refresh generation coverage
 
-**Source dependency and test base:** PR #563 at
-`0a92b245813f492611aabe7708e86ba786a37d90` (based on
-`batch/B010@77f690399cbdacdd1d7e6f068ce60c079a7fd89f`).
+**Source dependency:** PR #563 merged as
+`a1f1d083b1d15c82732756e04216215a98b3f40b` (source head
+`4dd7a87f482a1425d34137f16294d947d206cc7a`).
+**Test base:** `batch/B010@d67f9a39fa7dad30ecc468f157da6c9fccc43622`.
 The controlled-response widget case is **NOT RUN**.
 
 | Invariant | Scenario | Status |
