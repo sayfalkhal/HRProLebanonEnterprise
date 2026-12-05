@@ -39403,6 +39403,7 @@ void main() {
             }
           });
           String? sourceId;
+          String? dispatcherSourceId;
 
           Future<({String id, String role, String username})> createActor(
             String label,
@@ -39662,6 +39663,36 @@ void main() {
             expect(replay.status, 201);
             expect(replay.body, created.body);
 
+            // Exercise the same public route through Api.handle, in addition
+            // to the isolated request-handler listener used above.
+            final dispatcherCreated = await call(
+              'POST', path,
+              token: managerToken,
+              headers: {'x-operation-id': operation(6)},
+              body: {
+                ...source,
+                'source_title': 'Dispatcher EOS reference $tag',
+              },
+            );
+            if (dispatcherCreated.status == 201) {
+              dispatcherSourceId = dispatcherCreated.body['source']['id'] as String;
+            }
+            expect(dispatcherCreated.status, 201,
+                reason: '${dispatcherCreated.body}');
+            expect(dispatcherCreated.body.keys.toSet(), {'source'});
+            expect(dispatcherCreated.body['source'].keys.toSet(), {
+              'id','source_version','verification_status','created_by','created_at',
+            });
+            final dispatcherList = await call('GET', path, token: managerToken);
+            expect(dispatcherList.status, 200,
+                reason: '${dispatcherList.body}');
+            final dispatcherRows = (dispatcherList.body['sources'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(
+              dispatcherRows.map((row) => row['id']).toSet(),
+              containsAll({sourceId, dispatcherSourceId}),
+            );
+
             final beforeVerificationAttempt = await owner.execute(Sql.named('''
               SELECT
                 (SELECT count(*)::int FROM hr.employee_eos_policy_source_version
@@ -39855,7 +39886,7 @@ void main() {
           } finally {
             await subscription.cancel();
             await sourceServer.close(force: true);
-            if (sourceId case final insertedSource) {
+            if (sourceId != null || dispatcherSourceId != null) {
               await owner.runTx((tx) async {
                 await tx.execute('SAVEPOINT eos_source_test_cleanup');
                 await tx.execute('''
@@ -39863,28 +39894,35 @@ void main() {
                   DISABLE TRIGGER employee_eos_policy_source_version_immutable
                 ''');
                 try {
-                  await tx.execute(Sql.named('''
-                    DELETE FROM hr.operation_receipt
-                    WHERE company_id=CAST(@company AS uuid)
-                      AND user_id=CAST(@actor AS uuid)
-                      AND operation_id=CAST(@operation AS uuid)
-                  '''), parameters: {
-                    'company': company, 'actor': id, 'operation': operation(3),
-                  });
-                  await tx.execute(Sql.named('''
-                    DELETE FROM hr.audit_event
-                    WHERE company_id=CAST(@company AS uuid)
-                      AND user_id=CAST(@actor AS uuid)
-                      AND action='employee.eos_policy_source_recorded'
-                      AND resource_id=CAST(@source AS uuid)
-                  '''), parameters: {
-                    'company': company, 'actor': id, 'source': insertedSource,
-                  });
-                  await tx.execute(Sql.named('''
-                    DELETE FROM hr.employee_eos_policy_source_version
-                    WHERE company_id=CAST(@company AS uuid)
-                      AND id=CAST(@source AS uuid)
-                  '''), parameters: {'company': company, 'source': insertedSource});
+                  for (final inserted in [
+                    if (sourceId case final value) (value, operation(3)),
+                    if (dispatcherSourceId case final value) (value, operation(6)),
+                  ]) {
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid)
+                    '''), parameters: {
+                      'company': company, 'actor': id, 'operation': inserted.$2,
+                    });
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='employee.eos_policy_source_recorded'
+                        AND resource_id=CAST(@source AS uuid)
+                    '''), parameters: {
+                      'company': company, 'actor': id, 'source': inserted.$1,
+                    });
+                    await tx.execute(Sql.named('''
+                      DELETE FROM hr.employee_eos_policy_source_version
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@source AS uuid)
+                    '''), parameters: {
+                      'company': company, 'source': inserted.$1,
+                    });
+                  }
                   await tx.execute('''
                     ALTER TABLE hr.employee_eos_policy_source_version
                     ENABLE TRIGGER employee_eos_policy_source_version_immutable
