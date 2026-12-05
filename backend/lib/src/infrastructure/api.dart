@@ -24,6 +24,7 @@ import '../data/employee_training.dart';
 import '../data/training_catalog.dart';
 import '../data/training_instructors.dart';
 import '../data/training_sessions.dart';
+import '../data/training_session_instructors.dart';
 import '../data/training_registrations.dart';
 import '../data/training_results.dart';
 import '../data/employee_disciplinary.dart';
@@ -58,6 +59,7 @@ import 'employee_training_request.dart';
 import 'training_catalog_request.dart';
 import 'training_instructors_request.dart';
 import 'training_sessions_request.dart';
+import 'training_session_instructors_request.dart';
 import 'training_registrations_request.dart';
 import 'training_results_request.dart';
 import 'employee_disciplinary_request.dart';
@@ -177,6 +179,11 @@ class Api {
     store,
     TrainingSessions(store.pool),
   );
+  late final _trainingSessionInstructorsRequest =
+      TrainingSessionInstructorsRequest(
+        store,
+        TrainingSessionInstructors(store.pool),
+      );
   late final _trainingRegistrationsRequest = TrainingRegistrationsRequest(
     store,
     TrainingRegistrations(store.pool),
@@ -252,6 +259,7 @@ class Api {
               !await _trainingCatalogRequest.handle(request) &&
               !await _trainingInstructorsRequest.handle(request) &&
               !await _trainingSessionsRequest.handle(request) &&
+              !await _trainingSessionInstructorsRequest.handle(request) &&
               !await _trainingRegistrationsRequest.handle(request) &&
               !await _trainingResultsRequest.handle(request) &&
               !await _employeeDisciplinaryRequest.handle(request) &&
