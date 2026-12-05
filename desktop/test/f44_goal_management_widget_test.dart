@@ -41,6 +41,9 @@ F44GoalRecord _goal({
 class _FakeF44GoalClient implements F44GoalClient {
   F44GoalRecord record = _goal();
   F44GoalRevisionInput? created;
+  F44GoalRevisionInput? revised;
+  int? revisionVersion;
+  String? revisionOperationId;
   String? createOperationId;
   F44GoalManualActualInput? actualInput;
   int? actualVersion;
@@ -120,7 +123,17 @@ class _FakeF44GoalClient implements F44GoalClient {
     F44GoalRevisionInput input, {
     required int version,
     required String operationId,
-  }) async => F44GoalMutationResult(goalId: goalId, status: record.status, version: version + 1);
+  }) async {
+    revised = input;
+    revisionVersion = version;
+    revisionOperationId = operationId;
+    record = _goal(
+      capabilities: const F44GoalCapabilities(canRevise: true),
+      status: record.status,
+      version: version + 1,
+    );
+    return F44GoalMutationResult(goalId: goalId, status: record.status, version: version + 1);
+  }
 
   @override
   Future<F44GoalMutationResult> assign(
@@ -309,6 +322,36 @@ void main() {
     expect(client.reviewVersion, 4);
     expect(client.reviewOperationId, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(find.text('Assigned'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('revision editor preserves fields and uses current version', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..record = _goal(
+        capabilities: const F44GoalCapabilities(canRevise: true),
+        status: 'assigned',
+        version: 7,
+      );
+    await tester.pumpWidget(
+      _app(F44GoalDetailPage(goalId: 'goal-a', client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-revise')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('f44-goal-revise')));
+    await tester.pumpAndSettle();
+    expect(find.text('Revise goal details'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('f44-goal-effective-from')),
+      '2026-06-01',
+    );
+    await tester.tap(find.byKey(const ValueKey('f44-goal-create-save')));
+    await tester.pumpAndSettle();
+    expect(client.revised?.title, 'Reduce response time');
+    expect(client.revised?.effectiveFrom, '2026-06-01');
+    expect(client.revisionVersion, 7);
+    expect(client.revisionOperationId, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(tester.takeException(), isNull);
   });
 }

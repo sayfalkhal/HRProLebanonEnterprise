@@ -270,10 +270,16 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
 }
 
 class F44GoalCreateDialog extends StatefulWidget {
-  const F44GoalCreateDialog({super.key, required this.client, this.scope});
+  const F44GoalCreateDialog({
+    super.key,
+    required this.client,
+    this.scope,
+    this.initialGoal,
+  });
 
   final F44GoalClient client;
   final F44GoalScope? scope;
+  final F44GoalRecord? initialGoal;
 
   @override
   State<F44GoalCreateDialog> createState() => _F44GoalCreateDialogState();
@@ -304,6 +310,19 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialGoal;
+    if (initial != null) {
+      _title.text = initial.title;
+      _description.text = initial.description;
+      _start.text = initial.periodStart;
+      _end.text = initial.periodEnd;
+      _effectiveFrom.text = initial.effectiveFrom;
+      _baseline.text = initial.baseline;
+      _target.text = initial.target;
+      _weight.text = initial.weightPercent ?? '';
+      _unit.text = initial.unit;
+      _direction = initial.direction;
+    }
     final scope = widget.scope;
     if (scope != null) _selectScope(scope.type);
   }
@@ -330,8 +349,10 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       _selectedTarget = null;
       _owner = null;
       _participantIds.clear();
-      _unit.clear();
-      _direction = null;
+      if (widget.initialGoal == null) {
+        _unit.clear();
+        _direction = null;
+      }
       _error = null;
       _loading = false;
     });
@@ -352,6 +373,8 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
           return;
         }
         await _selectTarget(target.first);
+      } else {
+        setState(() => _restoreInitialPeople(choices));
       }
     } catch (_) {
       if (!mounted || generation != _choicesGeneration) return;
@@ -385,6 +408,7 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       if (!mounted || generation != _choicesGeneration) return;
       setState(() {
         _choices = choices;
+        _restoreInitialPeople(choices);
         _loading = false;
       });
     } catch (_) {
@@ -394,6 +418,18 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
         _loading = false;
       });
     }
+  }
+
+  void _restoreInitialPeople(F44GoalChoices choices) {
+    final initial = widget.initialGoal;
+    if (initial == null) return;
+    _owner = null;
+    for (final person in choices.people) {
+      if (person.id == initial.ownerEmployeeId) _owner = person;
+    }
+    _participantIds
+      ..clear()
+      ..addAll(initial.participantEmployeeIds);
   }
 
   String? _required(String? value) => value == null || value.trim().isEmpty
@@ -443,6 +479,14 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       setState(() => _error = _goalText(context, 'يجب أن يكون تاريخ النهاية في أو بعد تاريخ البداية.', 'The end date must be on or after the start date.', 'La date de fin doit être égale ou postérieure à la date de début.'));
       return;
     }
+    final initial = widget.initialGoal;
+    final previousEffective = initial == null
+        ? null
+        : _parseGoalDate(initial.effectiveFrom);
+    if (previousEffective != null && !effectiveFrom.isAfter(previousEffective)) {
+      setState(() => _error = _goalText(context, 'يجب أن يبدأ سريان النسخة الجديدة بعد تاريخ النسخة السابقة.', 'The new revision must take effect after the previous revision.', 'La nouvelle révision doit prendre effet après la révision précédente.'));
+      return;
+    }
     final scope = F44GoalScope(
       type: type,
       id: type == F44GoalScopeType.company ? null : _selectedTarget!.id,
@@ -490,7 +534,9 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(_goalText(context, 'إنشاء هدف قابل للقياس', 'Create measurable goal', 'Créer un objectif mesurable')),
+    title: Text(widget.initialGoal == null
+        ? _goalText(context, 'إنشاء هدف قابل للقياس', 'Create measurable goal', 'Créer un objectif mesurable')
+        : _goalText(context, 'مراجعة بيانات الهدف', 'Revise goal details', 'Réviser les détails de l’objectif')),
     content: SizedBox(
       width: 560,
       child: Form(
@@ -671,7 +717,11 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       FilledButton(
         key: const ValueKey('f44-goal-create-save'),
         onPressed: _loading || _saving ? null : _save,
-        child: Text(_saving ? _goalText(context, 'جارٍ الحفظ…', 'Saving…', 'Enregistrement…') : _goalText(context, 'إنشاء', 'Create', 'Créer')),
+        child: Text(_saving
+            ? _goalText(context, 'جارٍ الحفظ…', 'Saving…', 'Enregistrement…')
+            : widget.initialGoal == null
+            ? _goalText(context, 'إنشاء', 'Create', 'Créer')
+            : _goalText(context, 'حفظ النسخة', 'Save revision', 'Enregistrer la révision')),
       ),
     ],
   );
@@ -780,6 +830,43 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
     'assign',
     (goal, opId) => widget.client.assign(goal.id, version: goal.version, operationId: opId),
   );
+
+  Future<void> _revise() async {
+    final goal = _goal;
+    if (goal == null || !goal.capabilities.canRevise || _saving) return;
+    final input = await showDialog<F44GoalRevisionInput>(
+      context: context,
+      builder: (_) => F44GoalCreateDialog(
+        client: widget.client,
+        scope: goal.scope,
+        initialGoal: goal,
+      ),
+    );
+    if (input == null || !mounted) return;
+    final signature = 'revise:${_goalOperationSignature({
+      'owner_employee_id': input.ownerEmployeeId,
+      'participant_employee_ids': input.participantEmployeeIds,
+      'title': input.title,
+      'description': input.description,
+      'period_start': input.periodStart,
+      'period_end': input.periodEnd,
+      'effective_from': input.effectiveFrom,
+      'baseline': input.baseline,
+      'target': input.target,
+      'unit': input.unit,
+      'direction': input.direction,
+      'weight_percent': input.weight,
+    })}';
+    await _runMutation(
+      signature,
+      (current, opId) => widget.client.revise(
+        current.id,
+        input,
+        version: current.version,
+        operationId: opId,
+      ),
+    );
+  }
 
   Future<void> _recordActual() async {
     final goal = _goal;
@@ -913,6 +1000,14 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    if (goal.capabilities.canRevise &&
+                        (goal.status == 'draft' || goal.status == 'assigned'))
+                      OutlinedButton.icon(
+                        key: const ValueKey('f44-goal-revise'),
+                        onPressed: _saving ? null : _revise,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(_goalText(context, 'مراجعة النسخة', 'Revise goal', 'Réviser l’objectif')),
+                      ),
                     if (goal.capabilities.canAssign && goal.status == 'draft')
                       OutlinedButton.icon(
                         key: const ValueKey('f44-goal-assign'),
