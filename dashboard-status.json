@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:44:10Z",
+  "updatedAt": "2026-12-05T06:46:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,20 +57,20 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F44 backend contract amended for actual/revision IDs, reviewer target and append-only rejection; implementing migration119 + new request/data files from batch/B010@459d601.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
+      "task": "Implement F44 backend on `task/B010-W1-F44-goals@459d601`; migration119 drafted locally, refine scope/actual/review identity constraints then add data/request files.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
       "branch": "task/B010-W1-F44-goals@459d601",
-      "lastDelivery": "Published proposed contract #228; manager froze with record-link amendments at comment 7433527278; source work starting."
+      "lastDelivery": "F44 contract amended in #228 comments 7433559900/7433576282/7433604807; W5 has route/envelope; no source pushed yet."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 employee-profile request UI #385 delivered; adding separate actor-bound F43 reviewer queue UI per #224/7433590617. #387 company scope is incorporated into #388.",
-      "updatedAt": "2026-12-05T06:44:10Z",
-      "lastConfirmedAt": "2026-12-05T06:44:10Z",
+      "task": "F43 reviewer queue UI follow-up to #385 using actor-bound current-step contract #224/#7433590617; F42 claim UI/payment audit as backup.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
       "branch": "PR #385@d0b6655; PR #387@5633bd8",
       "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
     },
@@ -79,10 +79,10 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "#388@7e284a1 clean draft consolidates F46 UI + NOT RUN source coverage; W6 integration review pending; continue F43 source cases after #389 queue API.",
-      "updatedAt": "2026-12-05T06:44:10Z",
-      "lastConfirmedAt": "2026-12-05T06:44:10Z",
-      "branch": "task/B010-W3-F46-training-tests@7e284a1",
+      "task": "Write F43 NOT RUN source cases for #389 request list/privacy, create/submit, actor-bound review queue, ordered policy, replay/stale conflicts.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
+      "branch": "task/B010-W3-F43-travel-tests (starting from batch/B010)",
       "lastDelivery": "Latest #388 head is clean against batch/B010; includes #387 scope controls, #384 assignment UI, #386 capability and source matrix/widget cases."
     },
     {
@@ -90,9 +90,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "#389@d035f27 migration118 and F43 API; adding actor-bound review queue per #224/7433590617. #380 subject identity exception remains.",
-      "updatedAt": "2026-12-05T06:44:10Z",
-      "lastConfirmedAt": "2026-12-05T06:44:10Z",
+      "task": "#389 migration118/F43 API plus actor-bound current-review queue per #224/#7433590617; #380 employee-subject separation remains owner-blocked.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
       "branch": "task/B010-W4-F43-travel-request-api@d035f27",
       "lastDelivery": "Accepted scoped review-queue contract: exact branch/company scope, current pending step assigned to authenticated actor, sensitive employee fields limited."
     },
@@ -101,10 +101,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F44 localized UI/client implementing #228/#7433527272 routes/DTOs; no score aggregation/compensation; #383 review pending.",
-      "updatedAt": "2026-12-05T06:40:01Z",
-      "lastConfirmedAt": "2026-12-05T06:40:01Z",
-      "branch": "task/B010-W5-F44-goals-ui from batch/B010@459d601",
+      "task": "Implement F44 localized UI/client against manager-frozen #228 contract, including exact-scope can_manage and actual/revision IDs; no aggregation/compensation.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
+      "branch": "task/B010-W5-F44-goals-ui@459d601",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review clean #388@7e284a1 F46 aggregate and #389 F43 API/queue; review #383/#385 UI and #386 capability.",
-      "updatedAt": "2026-12-05T06:44:10Z",
-      "lastConfirmedAt": "2026-12-05T06:44:10Z",
+      "task": "Review #388 F46 UI+NOT RUN suite and #389 F43 backend/reviewer queue; validate #383/#385 frontend contracts.",
+      "updatedAt": "2026-12-05T06:46:00Z",
+      "lastConfirmedAt": "2026-12-05T06:46:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Reviewed F43 UI route/scopes clean; #384 localized status confirmed; active review on refreshed F46 PR #388 and #389."
     }
@@ -3950,20 +3950,20 @@
     {
       "id": "B010-F44-GOALS-UI",
       "status": "in_progress",
-      "worker": "W5",
-      "name": "W5 started F44 UI/client per approved #228 from batch/B010@459d601; typed contract remains isolated while backend owner prepares API. No weighted aggregation or compensation formula invented.",
+      "worker": "W1/W5",
+      "name": "W1 migration119 + backend, W5 UI/client on batch/B010@459d601. Manager-frozen #228 contract: exact-scope capability; actual references revision_version and stable actual_id; review by exact actual; rejected actual append-only; no revisions after any actual.",
       "branch": "F44 task branch (W5)",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
-      "updatedAt": "2026-12-05T06:33:30Z"
+      "updatedAt": "2026-12-05T06:46:00Z"
     },
     {
       "id": "B010-F43-REVIEW-QUEUE",
       "status": "in_progress",
-      "worker": "W2/W4/W3/W6",
-      "name": "Actor-bound `GET /travel/review-queue` frozen in #224/#7433590617. Exact branch `travel.review` or explicit company scope; only current pending step assigned to authenticated actor; employee.read_sensitive; minimal decision fields. W4 adding API; W2 reviewer UI; W3 NOT RUN cases.",
+      "worker": "W2/W3/W4/W6",
+      "name": "Actor-bound review queue contract #224/#7433590617: exact company or branch scope, only current pending step assigned to authenticated actor, employee.read_sensitive; W4 API, W2 UI, W3 NOT RUN coverage, W6 review.",
       "branch": "PR #389@d035f27",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/389",
-      "updatedAt": "2026-12-05T06:44:10Z"
+      "updatedAt": "2026-12-05T06:46:00Z"
     }
   ],
   "blockers": [
@@ -5360,6 +5360,18 @@
       "worker": "W3",
       "status": "active",
       "message": "#388@7e284a1 now clean on batch/B010, includes updated F46 UI+NOT RUN coverage; W6 reviewing."
+    },
+    {
+      "at": "2026-12-05T06:46:00Z",
+      "worker": "W1",
+      "status": "active",
+      "message": "F44 contract updated with exact scope capability and actual/revision identity rules; migration119 drafted locally, implementation ongoing."
+    },
+    {
+      "at": "2026-12-05T06:46:00Z",
+      "worker": "W2/W3",
+      "status": "active",
+      "message": "Assigned actor-bound F43 review queue UI and NOT RUN source regression coverage in parallel with W4 API."
     }
   ],
   "progressV2": {
