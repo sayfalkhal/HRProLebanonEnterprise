@@ -1099,8 +1099,7 @@ final class EmployeeLeaveBalanceEngine {
         SELECT c.id::text,
           -- Contract interval semantics match existing compensation queries.
           CASE
-            WHEN c.employee_id<>CAST(@employee AS uuid)
-              OR c.starts_on>CAST(@date AS date)
+            WHEN c.starts_on>CAST(@date AS date)
               OR (c.ends_on IS NOT NULL AND c.ends_on<CAST(@date AS date))
               THEN 'ineligible'
             ELSE event.eligibility
@@ -1115,6 +1114,7 @@ final class EmployeeLeaveBalanceEngine {
           LIMIT 1
         ) event ON true
         WHERE c.company_id=CAST(@company AS uuid)
+          AND c.employee_id=CAST(@employee AS uuid)
           AND c.id=ANY(CAST(@contracts AS uuid[]))
       '''),
       parameters: {
