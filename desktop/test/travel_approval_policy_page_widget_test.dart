@@ -94,6 +94,38 @@ void main() {
     expect(requests, isNot(contains('/members')));
   });
 
+  testWidgets('branch directory retry clears prior error and restores scope selection', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final client = MockClient((request) async {
+      expect(request.url.path, '/v1/companies/company-a/travel/branches');
+      attempts++;
+      if (attempts == 1) return _json({'error': 'temporarily_unavailable'}, 503);
+      return _json(_branchDirectory(company: true));
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      _app(client, const TravelApprovalPolicyPage(company: _company)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The travel policy could not be loaded or saved.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('travel-policy-retry')));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(
+      find.text('The travel policy could not be loaded or saved.'),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('travel-policy-scope')), findsOneWidget);
+  });
+
   testWidgets('branch travel manager can open the localized policy page', (
     tester,
   ) async {
