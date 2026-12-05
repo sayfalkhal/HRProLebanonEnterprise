@@ -20,6 +20,16 @@ BEGIN
   END IF;
 
   IF TG_OP='INSERT' THEN
+    -- Detect the existing unique employee/session row with a plain MVCC read
+    -- before the unique index check can wait on a concurrent row update. All
+    -- creates serialize on the parent session lock above.
+    IF EXISTS (SELECT 1 FROM hr.training_registration r
+      WHERE r.company_id=NEW.company_id
+        AND r.session_id=NEW.session_id
+        AND r.employee_id=NEW.employee_id) THEN
+      RAISE EXCEPTION 'employee is already registered for this session'
+        USING ERRCODE='23505';
+    END IF;
     IF (session_status='draft' AND NEW.status='invited')
       OR (session_status='scheduled'
         AND NEW.status IN ('invited','registered')) THEN
