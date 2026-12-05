@@ -255,6 +255,58 @@ Future<void> _openClaims(
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectUnknownClaimLabels(
+  WidgetTester tester, {
+  required Locale locale,
+  required String statusLabel,
+  required String eventLabel,
+}) async {
+  const unknownStatus = 'internal_future_status_code';
+  const unknownEvent = 'internal_future_event_code';
+  final client = MockClient((request) async {
+    if (request.method == 'GET' && request.url.path == _collectionPath) {
+      return _json(_collection(
+        canRead: true,
+        canCreateDraft: false,
+        canReviseDraft: false,
+        canWithdrawDraft: false,
+        claims: [_claimMetadata(status: unknownStatus)],
+      ), 200);
+    }
+    if (request.method == 'GET' && request.url.path == _detailPath) {
+      return _json(_claimDetail(
+        status: unknownStatus,
+        history: [
+          {
+            'version': 2,
+            'event': unknownEvent,
+            'actor_id': 'expense-claims-actor',
+            'created_at': '2026-12-04T12:30:00Z',
+          },
+        ],
+        capabilities: {
+          'can_read': true,
+          'can_submit': false,
+          'can_review': false,
+          'can_resubmit': false,
+          'can_correct': false,
+        },
+      ), 200);
+    }
+    return _json({'error': 'unexpected request'}, 404);
+  });
+
+  await _openClaims(tester, client, locale: locale);
+  await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text(eventLabel));
+  expect(find.text(statusLabel), findsOneWidget);
+  expect(find.text(eventLabel), findsOneWidget);
+  expect(find.text(unknownStatus), findsNothing);
+  expect(find.text(unknownEvent), findsNothing);
+  expect(tester.takeException(), isNull);
+}
+
 Future<void> _fillRequiredDraft(
   WidgetTester tester, {
   String amount = '14.250',
@@ -289,6 +341,39 @@ Future<void> _fillRequiredDraft(
 }
 
 void main() {
+  testWidgets('unknown claim status and history event are localized in English', (
+    tester,
+  ) async {
+    await _expectUnknownClaimLabels(
+      tester,
+      locale: const Locale('en'),
+      statusLabel: 'Other status',
+      eventLabel: 'Other status change',
+    );
+  });
+
+  testWidgets('unknown claim status and history event are localized in Arabic', (
+    tester,
+  ) async {
+    await _expectUnknownClaimLabels(
+      tester,
+      locale: const Locale('ar'),
+      statusLabel: 'حالة أخرى',
+      eventLabel: 'تغيير حالة آخر',
+    );
+  });
+
+  testWidgets('unknown claim status and history event are localized in French', (
+    tester,
+  ) async {
+    await _expectUnknownClaimLabels(
+      tester,
+      locale: const Locale('fr'),
+      statusLabel: 'Autre état',
+      eventLabel: 'Autre changement d’état',
+    );
+  });
+
   testWidgets('company-scope choice reads omit branch_id', (tester) async {
     final choiceReads = <http.Request>[];
     final client = MockClient((request) async {
