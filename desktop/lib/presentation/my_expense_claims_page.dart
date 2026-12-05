@@ -187,6 +187,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
     final capabilities = _detail?['capabilities'];
     if (claim is! Map || revisions is! List || revisions.isEmpty ||
         capabilities is! Map || _selectedId == null) return;
+    final claimId = _selectedId!;
+    final claimVersion = claim['version'];
+    if (claimVersion is! int) return;
     final current = Map<String, dynamic>.from(revisions.last as Map);
     MyExpenseClaimChoices choices;
     try {
@@ -198,7 +201,7 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       if (mounted) setState(() => _error = error);
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !_stillSelected(claimId, claimVersion)) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _MyExpenseClaimEditor(
@@ -207,10 +210,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
         correction: correction,
       ),
     );
-    if (fields == null || !mounted) return;
-    final id = _selectedId!;
-    final version = claim['version'];
-    if (version is! int) return;
+    if (fields == null || !mounted || !_stillSelected(claimId, claimVersion)) return;
+    final id = claimId;
+    final version = claimVersion;
     final action = correction ? 'corrections' : 'revisions';
     final signature = jsonEncode({'action': action, 'claim': id, 'version': version, 'fields': fields});
     await _mutate(signature, (operation) async {
@@ -222,6 +224,12 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
         await host.reviseMyExpenseClaim(token, widget.company.id, id, version, operation, fields);
       }
     });
+  }
+
+  bool _stillSelected(String claimId, int version) {
+    final currentClaim = _detail?['claim'];
+    return _selectedId == claimId && currentClaim is Map &&
+        currentClaim['id'] == claimId && currentClaim['version'] == version;
   }
 
   Future<void> _createDraft() async {
@@ -243,7 +251,10 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       if (mounted) setState(() => _error = error);
       return;
     }
-    if (!mounted) return;
+    if (!mounted || _list?.employeeVersion != employeeVersion) {
+      if (mounted) setState(() => _error = const HostError(ApiFailure.conflict));
+      return;
+    }
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _MyExpenseClaimEditor(
@@ -253,6 +264,10 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       ),
     );
     if (fields == null || !mounted) return;
+    if (_list?.employeeVersion != employeeVersion) {
+      setState(() => _error = const HostError(ApiFailure.conflict));
+      return;
+    }
     final signature = jsonEncode({
       'action': 'create',
       'employee_version': employeeVersion,
