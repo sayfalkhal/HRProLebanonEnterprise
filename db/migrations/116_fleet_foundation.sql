@@ -192,6 +192,9 @@ CREATE TABLE hr.fleet_service_record (
   CHECK ((cost IS NULL)=(currency IS NULL))
 );
 CREATE INDEX fleet_service_vehicle_date_idx ON hr.fleet_service_record(company_id,vehicle_id,scheduled_on DESC);
+CREATE UNIQUE INDEX fleet_service_single_correction_idx
+  ON hr.fleet_service_record(company_id,vehicle_id,corrects_record_id)
+  WHERE corrects_record_id IS NOT NULL;
 
 CREATE TABLE hr.fleet_expense_record (
   id uuid PRIMARY KEY,
@@ -221,6 +224,9 @@ CREATE TABLE hr.fleet_expense_record (
   CHECK (cardinality(attachment_refs) <= 10)
 );
 CREATE INDEX fleet_expense_vehicle_date_idx ON hr.fleet_expense_record(company_id,vehicle_id,occurred_on DESC);
+CREATE UNIQUE INDEX fleet_expense_single_correction_idx
+  ON hr.fleet_expense_record(company_id,vehicle_id,corrects_record_id)
+  WHERE corrects_record_id IS NOT NULL;
 
 CREATE TABLE hr.fleet_event (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
