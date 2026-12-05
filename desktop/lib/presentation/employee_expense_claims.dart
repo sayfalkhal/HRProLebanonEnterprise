@@ -92,6 +92,8 @@ class _EmployeeExpenseClaimsViewState
           canCreateDraft: false,
           canReviseDraft: false,
           canWithdrawDraft: false,
+          canSubmit: false,
+          canReview: false,
         );
         _detail = null;
         _selectedClaimId = null;
@@ -272,9 +274,91 @@ class _EmployeeExpenseClaimsViewState
     _pendingOperations.remove(signature);
   }
 
+  Map<String, dynamic> get _detailCapabilities {
+    final raw = _detail?['capabilities'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : const {};
+  }
+
+  Future<void> _transitionClaim(String action) async {
+    final claimValue = _detail?['claim'];
+    final claim = claimValue is Map ? Map<String, dynamic>.from(claimValue) : null;
+    final claimId = _selectedClaimId;
+    final version = claim?['version'];
+    if (claimId == null || version is! int) return;
+    final signature = jsonEncode({
+      'action': action,
+      'employee': widget.employee.id,
+      'claim': claimId,
+      'version': version,
+      'body': const {},
+    });
+    setState(() {
+      _withdrawBusy = true;
+      _error = null;
+    });
+    try {
+      final host = ref.read(hostProvider);
+      final token = await _token();
+      if (action == 'submit') {
+        await host.submitEmployeeExpenseClaim(
+          token,
+          widget.company.id,
+          widget.employee,
+          claimId,
+          version,
+          _operationId(signature),
+        );
+      } else {
+        await host.resubmitEmployeeExpenseClaim(
+          token,
+          widget.company.id,
+          widget.employee,
+          claimId,
+          version,
+          _operationId(signature),
+        );
+      }
+      _clearOperation(signature);
+      await _loadDetail(claimId);
+      await _loadList();
+    } catch (error) {
+      if (error is HostError && error.reason == ApiFailure.conflict) {
+        _clearOperation(signature);
+        try {
+          await _loadDetail(claimId);
+          await _loadList();
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() => _error = _failureText(
+          context,
+          error,
+          loadingList: false,
+          savingDraft: true,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _withdrawBusy = false);
+    }
+  }
+
+  Future<void> _correctClaim() async {
+    final revisions = _revisions;
+    if (revisions.isEmpty) return;
+    final fields = await _openDraftEditor(
+      revision: revisions.last,
+      creating: false,
+      correcting: true,
+    );
+    if (fields != null && mounted) {
+      // The editor performs the immutable correction write before returning.
+    }
+  }
+
   Future<Map<String, Object?>?> _openDraftEditor({
     Map<String, dynamic>? revision,
     required bool creating,
+    bool correcting = false,
   }) async {
     final locale = Localizations.localeOf(context).languageCode;
     final amount = TextEditingController(text: '${revision?['amount'] ?? ''}');
@@ -309,9 +393,21 @@ class _EmployeeExpenseClaimsViewState
             title: Text(
               _claimText(
                 dialogContext,
-                creating ? 'مسودة مطالبة مصروف' : 'تعديل مسودة المطالبة',
-                creating ? 'Expense claim draft' : 'Revise claim draft',
-                creating ? 'Brouillon de note de frais' : 'Modifier le brouillon',
+                creating
+                    ? 'مسودة مطالبة مصروف'
+                    : correcting
+                    ? 'تصحيح المطالبة'
+                    : 'تعديل مسودة المطالبة',
+                creating
+                    ? 'Expense claim draft'
+                    : correcting
+                    ? 'Correct claim'
+                    : 'Revise claim draft',
+                creating
+                    ? 'Brouillon de note de frais'
+                    : correcting
+                    ? 'Corriger la demande'
+                    : 'Modifier le brouillon',
               ),
             ),
             content: SizedBox(
@@ -451,9 +547,15 @@ class _EmployeeExpenseClaimsViewState
                     Text(
                       _claimText(
                         dialogContext,
-                        'الفئة اختيارية حتى إعداد فئات الشركة. المسودة لا تُرسل للمراجعة.',
-                        'Category is optional until company categories are configured. Drafts cannot be submitted.',
-                        'La catégorie est facultative jusqu’à la configuration de l’entreprise. Le brouillon ne peut pas être soumis.',
+                            correcting
+                                ? 'يُحفظ التصحيح كإصدار جديد في حالة مسودة؛ قدّم الإصدار لاحقاً للمراجعة.'
+                                : 'الفئة اختيارية في المسودة. لا تُقدم المسودة تلقائياً.',
+                            correcting
+                                ? 'A correction appends a new revision as a draft; submit it separately.'
+                                : 'Category is optional on a draft. Drafts are never submitted automatically.',
+                            correcting
+                                ? 'La correction ajoute une révision au brouillon ; soumettez-la séparément.'
+                                : 'La catégorie est facultative dans un brouillon. Il n’est jamais soumis automatiquement.',
                       ),
                       style: Theme.of(dialogContext).textTheme.bodySmall,
                     ),
@@ -566,10 +668,11 @@ class _EmployeeExpenseClaimsViewState
                           formError = null;
                         });
                         try {
-                          await _saveDraft(
-                            fields,
-                            creating: creating,
-                          );
+                          if (correcting) {
+                            await _saveCorrection(fields);
+                          } else {
+                            await _saveDraft(fields, creating: creating);
+                          }
                           if (dialogContext.mounted) {
                             Navigator.pop(dialogContext, fields);
                           }
@@ -599,9 +702,9 @@ class _EmployeeExpenseClaimsViewState
                     : Text(
                         _claimText(
                           dialogContext,
-                          'حفظ المسودة',
-                          'Save draft',
-                          'Enregistrer le brouillon',
+                          correcting ? 'حفظ التصحيح كمسودة' : 'حفظ المسودة',
+                          correcting ? 'Save correction as draft' : 'Save draft',
+                          correcting ? 'Enregistrer la correction en brouillon' : 'Enregistrer le brouillon',
                         ),
                       ),
               ),
@@ -669,6 +772,46 @@ class _EmployeeExpenseClaimsViewState
             await _loadDetail(claimId);
           } catch (_) {}
         }
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _saveCorrection(Map<String, Object?> fields) async {
+    final claimValue = _detail?['claim'];
+    final claim = claimValue is Map ? Map<String, dynamic>.from(claimValue) : null;
+    final claimId = _selectedClaimId;
+    final version = claim?['version'];
+    if (claimId == null || version is! int) return;
+    final signature = jsonEncode({
+      'action': 'correction',
+      'employee_id': widget.employee.id,
+      'claim_id': claimId,
+      'claim_version': version,
+      'fields': fields,
+    });
+    try {
+      final response = await ref.read(hostProvider).correctEmployeeExpenseClaim(
+        await _token(),
+        widget.company.id,
+        widget.employee,
+        claimId,
+        version,
+        _operationId(signature),
+        fields,
+      );
+      final receipt = response['claim'];
+      final id = receipt is Map ? receipt['id'] : null;
+      _clearOperation(signature);
+      await _loadDetail(id is String ? id : claimId);
+      await _loadList();
+    } catch (error) {
+      if (error is HostError && error.reason == ApiFailure.conflict) {
+        _clearOperation(signature);
+        try {
+          await _loadDetail(claimId);
+          await _loadList();
+        } catch (_) {}
       }
       rethrow;
     }
@@ -829,18 +972,24 @@ class _EmployeeExpenseClaimsViewState
               ),
               icon: const Icon(Icons.settings_outlined),
             ),
-            IconButton(
-              key: const ValueKey('expense-claim-review-queue-open'),
-              tooltip: _claimText(context, 'قائمة المراجعة', 'Review queue', 'File de révision'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ExpenseClaimReviewQueuePage(
-                    company: widget.company,
+            if (_directory.canReview)
+              IconButton(
+                key: const ValueKey('expense-claim-review-queue-open'),
+                tooltip: _claimText(
+                  context,
+                  'قائمة المراجعة',
+                  'Review queue',
+                  'File de révision',
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExpenseClaimReviewQueuePage(
+                      company: widget.company,
+                    ),
                   ),
                 ),
+                icon: const Icon(Icons.fact_check_outlined),
               ),
-              icon: const Icon(Icons.fact_check_outlined),
-            ),
             if (_directory.canCreateDraft)
               FilledButton.icon(
                 key: const ValueKey('expense-claim-create-draft'),
@@ -969,6 +1118,9 @@ class _EmployeeExpenseClaimsViewState
   String _statusLabel(String status) => switch (status) {
     'draft' => _claimText(context, 'مسودة', 'Draft', 'Brouillon'),
     'withdrawn' => _claimText(context, 'مسحوبة', 'Withdrawn', 'Retirée'),
+    'submitted' => _claimText(context, 'مقدمة', 'Submitted', 'Soumise'),
+    'approved' => _claimText(context, 'موافق عليها', 'Approved', 'Approuvée'),
+    'rejected' => _claimText(context, 'مرفوضة', 'Rejected', 'Rejetée'),
     _ => status,
   };
 
@@ -979,8 +1131,22 @@ class _EmployeeExpenseClaimsViewState
       _claimText(context, 'تعديل المسودة', 'Draft revised', 'Brouillon modifié'),
     'withdrawn' || 'draft_withdrawn' =>
       _claimText(context, 'سحب المسودة', 'Draft withdrawn', 'Brouillon retiré'),
+    'submitted' => _claimText(context, 'تقديم للمراجعة', 'Submitted for review', 'Soumise à révision'),
+    'approved' => _claimText(context, 'موافقة', 'Approved', 'Approuvée'),
+    'rejected' => _claimText(context, 'رفض', 'Rejected', 'Rejetée'),
+    'resubmitted' => _claimText(context, 'إعادة تقديم', 'Resubmitted', 'Resoumise'),
+    'corrected' => _claimText(context, 'تصحيح', 'Corrected', 'Corrigée'),
     _ => event,
   };
+
+  List<Map<String, dynamic>> get _reviewCycles {
+    final raw = _detail?['review_cycles'];
+    if (raw is! List) return const [];
+    return [
+      for (final value in raw)
+        if (value is Map) Map<String, dynamic>.from(value),
+    ];
+  }
 
   Widget _detailPanel(
     BuildContext context,
@@ -1101,15 +1267,55 @@ class _EmployeeExpenseClaimsViewState
               ),
             ),
         ],
+        if (_reviewCycles.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            _claimText(context, 'دورات المراجعة', 'Review cycles', 'Cycles de révision'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          for (final cycle in _reviewCycles) ...[
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.rule_outlined),
+              title: Text(
+                '${_claimText(context, 'الدورة', 'Cycle', 'Cycle')} ${cycle['cycle'] ?? ''} · ${_claimText(context, 'الإصدار', 'Revision', 'Révision')} ${cycle['revision'] ?? ''}',
+              ),
+              subtitle: Text(
+                '${_statusLabel('${cycle['status'] ?? ''}')} · ${_claimText(context, 'السياسة', 'Policy', 'Politique')} ${cycle['policy_version'] ?? ''}',
+              ),
+            ),
+            for (final rawStep in (cycle['steps'] is List ? cycle['steps'] as List : const []))
+              if (rawStep is Map)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 24),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(
+                      '${_claimText(context, 'الخطوة', 'Step', 'Étape')} ${rawStep['step_number'] ?? ''} · ${rawStep['reviewer_user_id'] ?? ''}',
+                      textDirection: TextDirection.ltr,
+                    ),
+                    subtitle: Text(
+                      [
+                        if (rawStep['decision'] is String) '${rawStep['decision']}',
+                        if (rawStep['reason'] is String && (rawStep['reason'] as String).isNotEmpty) rawStep['reason'] as String,
+                        if (rawStep['decided_at'] is String) rawStep['decided_at'] as String,
+                      ].join(' · '),
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ),
+                ),
+          ],
+        ],
         if (isDraft)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
               _claimText(
                 context,
-                'هذه مسودة فقط. التقديم والمراجعة والدفع والتصدير غير متاحة بعد.',
-                'This is a draft only. Submission, review, payment, and export are not available yet.',
-                'Ce brouillon n’est pas soumis. La soumission, l’examen, le paiement et l’export ne sont pas encore disponibles.',
+                'هذه مسودة فقط. لا تُرسل للمراجعة حتى تتوفر إعدادات هذا النطاق.',
+                'This remains a draft until exact-scope configuration is available and it is explicitly submitted.',
+                'Ce brouillon reste en attente jusqu’à la configuration de sa portée et à sa soumission explicite.',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),

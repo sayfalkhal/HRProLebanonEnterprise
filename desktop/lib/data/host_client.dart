@@ -554,6 +554,8 @@ typedef EmployeeExpenseClaimsDirectory = ({
   bool canCreateDraft,
   bool canReviseDraft,
   bool canWithdrawDraft,
+  bool canSubmit,
+  bool canReview,
 });
 
 Map<String, dynamic> _expenseClaimMetadata(Map source) {
@@ -3526,6 +3528,8 @@ class HostClient {
       canCreateDraft: capabilities['can_create_draft'] == true,
       canReviseDraft: capabilities['can_revise_draft'] == true,
       canWithdrawDraft: capabilities['can_withdraw_draft'] == true,
+      canSubmit: capabilities['can_submit'] == true,
+      canReview: capabilities['can_review'] == true,
     );
   }
 
@@ -3669,7 +3673,7 @@ class HostClient {
     String? branchId,
   }) => _request(
     'GET',
-    '/v1/companies/$company/expense-claim-review-policy',
+    '/v1/companies/$company/expense-claim-review-policies',
     token: token,
     queryParameters: {if (branchId != null) 'branch_id': branchId},
   );
@@ -3683,7 +3687,7 @@ class HostClient {
     int? version,
   }) => _request(
     policyId == null ? 'POST' : 'PATCH',
-    '/v1/companies/$company/expense-claim-review-policy${policyId == null ? '' : '/$policyId'}',
+    '/v1/companies/$company/expense-claim-review-policies${policyId == null ? '' : '/$policyId'}',
     token: token,
     body: fields,
     headers: {
