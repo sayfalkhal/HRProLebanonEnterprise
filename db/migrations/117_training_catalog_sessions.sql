@@ -452,8 +452,6 @@ ALTER TABLE hr.training_event ENABLE ROW LEVEL SECURITY;
 CREATE POLICY training_provider_read ON hr.training_provider FOR SELECT
   USING (hr.can_access(company_id,'training.read')
     OR hr.can_access(company_id,'training.manage')
-    OR hr.can_access(company_id,'training.enroll')
-    OR hr.can_access(company_id,'training.attendance')
     OR hr.can_access(company_id,'training.review'));
 CREATE POLICY training_provider_create ON hr.training_provider FOR INSERT
   WITH CHECK (hr.can_access(company_id,'training.manage')
@@ -464,8 +462,6 @@ CREATE POLICY training_provider_update ON hr.training_provider FOR UPDATE
 CREATE POLICY training_instructor_read ON hr.training_instructor FOR SELECT
   USING (hr.can_access(company_id,'training.read')
     OR hr.can_access(company_id,'training.manage')
-    OR hr.can_access(company_id,'training.enroll')
-    OR hr.can_access(company_id,'training.attendance')
     OR hr.can_access(company_id,'training.review'));
 CREATE POLICY training_instructor_create ON hr.training_instructor FOR INSERT
   WITH CHECK (hr.can_access(company_id,'training.manage')
@@ -476,8 +472,6 @@ CREATE POLICY training_instructor_update ON hr.training_instructor FOR UPDATE
 CREATE POLICY training_course_read ON hr.training_course FOR SELECT
   USING (hr.can_access(company_id,'training.read')
     OR hr.can_access(company_id,'training.manage')
-    OR hr.can_access(company_id,'training.enroll')
-    OR hr.can_access(company_id,'training.attendance')
     OR hr.can_access(company_id,'training.review'));
 CREATE POLICY training_course_create ON hr.training_course FOR INSERT
   WITH CHECK (hr.can_access(company_id,'training.manage')
