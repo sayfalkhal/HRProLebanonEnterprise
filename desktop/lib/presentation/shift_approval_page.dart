@@ -488,12 +488,20 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
         'Aucune version de politique n’a été renvoyée.',
       );
     }
-    return request.policyVersions.map((snapshot) {
-      final scope = snapshot.branchId == null
-          ? _shiftApprovalText(context, 'نطاق الشركة', 'Company scope', 'Périmètre société')
-          : '${_shiftApprovalText(context, 'نطاق الفرع', 'Branch scope', 'Périmètre succursale')} ${snapshot.branchId}';
-      return '$scope · v${snapshot.version}';
-    }).join(' · ');
+    return [
+      for (var index = 0; index < request.policyVersions.length; index++)
+        _formatPolicySnapshot(index + 1, request.policyVersions[index]),
+    ].join(' → ');
+  }
+
+  String _formatPolicySnapshot(
+    int order,
+    ({String? branchId, int version}) snapshot,
+  ) {
+    final scope = snapshot.branchId == null
+        ? _shiftApprovalText(context, 'نطاق الشركة', 'Company scope', 'Périmètre société')
+        : '${_shiftApprovalText(context, 'نطاق الفرع', 'Branch scope', 'Périmètre succursale')} ${snapshot.branchId}';
+    return '$order. $scope · v${snapshot.version}';
   }
 
   @override
@@ -501,9 +509,9 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
     padding: const EdgeInsets.all(16),
     children: [
       Text(_shiftApprovalText(context,
-        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط. كل نطاق فرع يتبع سلسلة مستقلة؛ لا يطبق الجدول قبل اكتمال جميع الموافقات.',
-        'This queue shows only your next assigned step. Each affected branch follows its own ordered chain; schedules apply only after every required approval.',
-        'Cette file affiche uniquement votre prochaine étape. Chaque succursale concernée suit sa propre chaîne ; le planning ne s’applique qu’après toutes les approbations requises.',
+        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط. تتبع الموافقات ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع؛ لا يطبق الجدول قبل اكتمالها جميعاً.',
+        'This queue shows only your next assigned step. Reviews follow branch order, then step order within each branch; schedules apply only after every required approval.',
+        'Cette file affiche uniquement votre prochaine étape. Les révisions suivent l’ordre des succursales puis celui des étapes dans chaque succursale ; le planning ne s’applique qu’après toutes les approbations.',
       )),
       const SizedBox(height: 12),
       Align(
@@ -540,9 +548,9 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
                   Text('${_shiftApprovalText(context, 'التاريخ', 'Date', 'Date')}: ${request.effectiveOn} · ${_shiftApprovalText(context, 'الموظف', 'Employee', 'Employé')} ${request.requesterEmployeeNo}'),
                   if (request.peerEmployeeNo != null)
                     Text('${_shiftApprovalText(context, 'الزميل', 'Peer', 'Collègue')} ${request.peerEmployeeNo}'),
-                  Text('${_shiftApprovalText(context, 'الخطوة', 'Step', 'Étape')} ${request.approvalStep} / ${request.approvalSteps}'),
+                  Text('${_shiftApprovalText(context, 'الخطوة ضمن سلسلة الفرع', 'Branch-chain step', 'Étape de la chaîne de la succursale')} ${request.approvalStep} / ${request.approvalSteps}'),
                   Text(
-                    '${_shiftApprovalText(context, 'نسخ السياسات', 'Policy snapshots', 'Instantanés des politiques')}: ${_policySnapshotSummary(request)}',
+                    '${_shiftApprovalText(context, 'نطاقات السياسات بترتيب الفروع', 'Policy scopes in branch order', 'Périmètres des politiques dans l’ordre des succursales')}: ${_policySnapshotSummary(request)}',
                     textDirection: TextDirection.ltr,
                   ),
                   if (request.change != null || request.kind == 'self_change') ...[
