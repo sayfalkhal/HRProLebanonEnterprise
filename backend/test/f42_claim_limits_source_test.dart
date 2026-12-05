@@ -67,6 +67,7 @@ void main() {
       expect(limits, contains('_event(tx, actor: actor'));
       expect(limits, contains("'limit_policy'"));
       expect(limits, contains('hr.expense_claim_config_access(CAST(@company AS uuid),CAST(@branch AS uuid))'));
+      expect(limits, contains('FROM hr.update_expense_claim_limit_policy('));
     });
 
     test('policy validation binds category, currency and fixed job title to the same scope', () {
@@ -203,6 +204,20 @@ void main() {
     });
 
     test('RLS and host/development grants remain least privilege', () {
+      final updateFunction = _section(migration,
+          'CREATE FUNCTION hr.update_expense_claim_limit_policy(',
+          'REVOKE ALL ON FUNCTION hr.update_expense_claim_limit_policy(');
+      final policyGuard = _section(migration,
+          'CREATE FUNCTION hr.guard_expense_claim_limit_policy()',
+          'CREATE FUNCTION hr.update_expense_claim_limit_policy(');
+      expect(updateFunction, contains('LANGUAGE plpgsql SECURITY DEFINER'));
+      expect(updateFunction, contains('hr.actor_id() IS NULL OR NOT hr.expense_claim_config_access(p_company,p_branch)'));
+      expect(updateFunction, contains('p.company_id=p_company AND p.id=p_id'));
+      expect(updateFunction, contains('p.branch_id IS NOT DISTINCT FROM p_branch AND p.version=p_version'));
+      expect(policyGuard, contains('NEW.version IS DISTINCT FROM OLD.version+1'));
+      expect(policyGuard, contains('NEW.company_id IS DISTINCT FROM OLD.company_id'));
+      expect(policyGuard, contains('NEW.id IS DISTINCT FROM OLD.id'));
+      expect(policyGuard, contains('NEW.branch_id IS DISTINCT FROM OLD.branch_id'));
       expect(migration, contains('CREATE POLICY expense_claim_limit_policy_read'));
       expect(migration, contains('CREATE POLICY expense_claim_limit_policy_insert'));
       expect(migration, contains('CREATE POLICY expense_claim_limit_policy_update'));
@@ -213,11 +228,11 @@ void main() {
       expect(migration, contains('GRANT SELECT,INSERT ON hr.expense_claim_limit_policy TO hr_dev_api'));
       expect(migration, contains('REVOKE UPDATE,DELETE ON hr.expense_claim_limit_policy FROM hr_dev_api'));
       expect(hostGrants, contains('expense_claim_limit_policy'));
-      expect(hostGrants, contains('update_expense_claim_limit_policy'));
+      expect(hostGrants, contains('GRANT EXECUTE ON FUNCTION hr.update_expense_claim_limit_policy('));
       expect(hostGrants, isNot(contains('GRANT UPDATE(effective_from')),
           reason: 'runtime role must use the versioned update function');
       expect(devDb, contains('expense_claim_limit_policy'));
-      expect(devDb, contains('update_expense_claim_limit_policy'));
+      expect(devDb, contains('GRANT EXECUTE ON FUNCTION hr.update_expense_claim_limit_policy('));
       expect(devDb, isNot(contains('GRANT UPDATE(effective_from')),
           reason: 'development role must use the versioned update function');
     });
