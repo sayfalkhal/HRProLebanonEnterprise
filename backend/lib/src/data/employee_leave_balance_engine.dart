@@ -938,7 +938,15 @@ final class EmployeeLeaveBalanceEngine {
         // known non-match; an in-interval date without an explicit event is
         // unknown and follows the same priority fail-closed rule as other
         // historical selectors.
-        'contract' => contractEligibility[rule.selectorId],
+        // Policy writes validate that a contract selector is a real,
+        // same-company contract. employee_contract RLS may hide a valid
+        // selector owned by another employee; an absent map key is therefore
+        // a known non-match. A present key with null still means this
+        // employee's visible contract has no effective eligibility event,
+        // which remains unresolved.
+        'contract' => contractEligibility.containsKey(rule.selectorId)
+            ? contractEligibility[rule.selectorId]
+            : false,
         _ => null,
       };
       if (match == true) {
