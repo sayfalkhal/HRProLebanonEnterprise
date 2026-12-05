@@ -1,8 +1,9 @@
 # Host installer safety source matrix
 
-Source review only at B010@373e051. No Windows installer, PowerShell provisioning,
+Source review only at B010@8fa11ea. No Windows installer, PowerShell provisioning,
 database setup, build, test, or check was executed. All runtime acceptance remains
-**NOT RUN**.
+**NOT RUN**. See [host backup and restore matrix](host-backup-restore-source-matrix.md)
+for the new source-only same-host backup/restore coverage.
 
 | Acceptance item | Source behavior | Runtime acceptance |
 | --- | --- | --- |
@@ -11,5 +12,5 @@ database setup, build, test, or check was executed. All runtime acceptance remai
 | Preserve data, configuration, and secrets on failure | Failure handling stops and removes only services registered by this attempt and removes the Event Log source only if this attempt created it. It does not delete the database, TLS, generated credentials, encryption key, API settings, or data directory. | NOT RUN |
 | Recoverable failure instructions | The provisioner writes `HRProLebanon-install-recovery.txt` into a data directory created by this attempt and reports the preserved paths, cleanup status, backup requirement, and recovery caution. Setup failure points to the note and log. | NOT RUN |
 | Marker records a completed setup | The version marker is written only after migrations, first administrator enrollment, API service startup, and startup policy succeed. | NOT RUN |
-| Backup, database rollback, and supported in-place upgrade | Not implemented in this bounded change. Existing releases remain blocked until a reviewed backup/migration/restore workflow is available. | NOT RUN |
+| Same-host encrypted backup and restore | New `Backup-Host.ps1` and `Restore-Host.ps1` utilities create authenticated, DPAPI-wrapped backups and use a current-state checkpoint plus staged database/file rollback. They do not enable automatic or in-place installer upgrades. | NOT RUN |
 | Host/Standalone Windows install, interruption, and recovery | No Windows runtime evidence was collected. | NOT RUN |
