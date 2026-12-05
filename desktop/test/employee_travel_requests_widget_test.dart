@@ -26,12 +26,14 @@ const _travelEmployee = EmployeeRecord(
   status: 'active',
   hireDate: '2024-01-01',
   version: 8,
+  branchId: 'branch-authorized',
 );
 
 Map<String, dynamic> _travelRequest({
   String id = 'request-id',
   String status = 'draft',
   int version = 1,
+  String? branchId,
 }) => {
   'id': id,
   'employee_id': 'employee-id',
@@ -39,7 +41,7 @@ Map<String, dynamic> _travelRequest({
   'business_purpose': 'Customer meeting',
   'departure_on': '2032-06-01',
   'return_on': '2032-06-02',
-  'branch_id': null,
+  'branch_id': branchId,
   'project_id': null,
   'cost_center_id': null,
   'estimated_amount': null,
@@ -134,6 +136,27 @@ void main() {
       final path = request.url.path;
       methodsAndPaths.add('${request.method} $path');
       if (request.method == 'GET') {
+        if (path.endsWith('/travel/branches')) {
+          return http.Response(
+            jsonEncode({
+              'branches': [
+                {
+                  'id': 'branch-authorized',
+                  'code': 'AUTH',
+                  'name_ar': 'فرع مصرح',
+                  'name_en': 'Authorized branch',
+                  'name_fr': 'Succursale autorisée',
+                },
+              ],
+              'capabilities': {
+                'can_manage_company': false,
+                'can_manage_branch': true,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         expect(request.url.queryParameters, {'employee_id': 'employee-id'});
         return http.Response(
           jsonEncode({
@@ -157,14 +180,14 @@ void main() {
           'business_purpose': 'Customer meeting',
           'departure_on': '2032-06-01',
           'return_on': '2032-06-02',
-          'branch_id': null,
+          'branch_id': 'branch-authorized',
           'project_id': null,
           'cost_center_id': null,
           'estimated_amount': null,
           'estimated_currency': null,
           'status': 'draft',
         });
-        current = _travelRequest();
+        current = _travelRequest(branchId: 'branch-authorized');
         return http.Response(
           jsonEncode({'request': current}),
           201,
@@ -175,7 +198,7 @@ void main() {
       expect(path, '/v1/companies/company-id/travel/requests/request-id/submit');
       expect(request.headers['if-match'], '1');
       expect(jsonDecode(request.body), <String, Object?>{});
-      current = _travelRequest(status: 'submitted', version: 2);
+      current = _travelRequest(status: 'pending_approval', version: 2);
       return http.Response(
         jsonEncode({'request': current}),
         200,
@@ -198,7 +221,9 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Company-wide (null)').last);
+    expect(find.text('Company-wide (null)'), findsNothing);
+    expect(find.text('Authorized branch'), findsOneWidget);
+    await tester.tap(find.text('Authorized branch').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('travel-request-save')));
     await tester.pumpAndSettle();
@@ -209,6 +234,169 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(methodsAndPaths, contains('POST /v1/companies/company-id/travel/requests/request-id/submit'));
-    expect(find.textContaining('Submitted'), findsOneWidget);
+    expect(find.textContaining('Pending approval'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+  });
+
+  testWidgets('branch manager actions stay within server-authorized targets', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-authorized',
+                'code': 'AUTH',
+                'name_ar': 'فرع مصرح',
+                'name_en': 'Authorized branch',
+                'name_fr': 'Succursale autorisée',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': false,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [
+            _travelRequest(
+              id: 'authorized-request',
+              branchId: 'branch-authorized',
+            ),
+            _travelRequest(id: 'out-of-scope-request', branchId: 'branch-other'),
+          ],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+
+    expect(find.byKey(const ValueKey('travel-request-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-edit-authorized-request')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-submit-authorized-request')), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-edit-out-of-scope-request')), findsNothing);
+    expect(find.byKey(const ValueKey('travel-request-submit-out-of-scope-request')), findsNothing);
+    expect(find.byKey(const ValueKey('travel-request-cancel-out-of-scope-request')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company manager create targets stay on employee stored branch', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-authorized',
+                'code': 'AUTH',
+                'name_ar': 'فرع الموظف',
+                'name_en': 'Employee branch',
+                'name_fr': 'Succursale de l’employé',
+              },
+              {
+                'id': 'branch-other',
+                'code': 'OTHER',
+                'name_ar': 'فرع آخر',
+                'name_en': 'Other managed branch',
+                'name_fr': 'Autre succursale gérée',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Company-wide (null)'), findsNothing);
+    expect(find.text('Employee branch'), findsOneWidget);
+    expect(find.text('Other managed branch'), findsNothing);
+  });
+
+  testWidgets('localizes pending approval status in Arabic and French', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [_travelRequest(status: 'pending_approval', version: 2)],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('ar'));
+    expect(find.textContaining('بانتظار الموافقة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('fr'));
+    expect(find.textContaining('En attente d’approbation'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
   });
 }

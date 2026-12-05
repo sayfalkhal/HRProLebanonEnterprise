@@ -89,10 +89,69 @@ class TravelRequestsResult {
       );
 }
 
+class TravelManagedBranch {
+  const TravelManagedBranch({
+    required this.id,
+    required this.code,
+    required this.names,
+  });
+
+  final String id;
+  final String code;
+  final Map<String, String> names;
+
+  factory TravelManagedBranch.fromJson(Map<String, dynamic> json) =>
+      TravelManagedBranch(
+        id: json['id'] as String,
+        code: json['code'] as String,
+        names: {
+          'ar': json['name_ar'] as String,
+          'en': json['name_en'] as String,
+          'fr': json['name_fr'] as String,
+        },
+      );
+}
+
+class TravelManagedBranchesResult {
+  const TravelManagedBranchesResult({
+    required this.branches,
+    required this.canManageCompany,
+    required this.canManageBranch,
+  });
+
+  final List<TravelManagedBranch> branches;
+  final bool canManageCompany;
+  final bool canManageBranch;
+
+  factory TravelManagedBranchesResult.fromJson(Map<String, dynamic> json) {
+    final capabilities = Map<String, dynamic>.from(json['capabilities'] as Map);
+    return TravelManagedBranchesResult(
+      branches: (json['branches'] as List)
+          .map((row) => TravelManagedBranch.fromJson(
+                Map<String, dynamic>.from(row as Map),
+              ))
+          .toList(growable: false),
+      canManageCompany: capabilities['can_manage_company'] == true,
+      canManageBranch: capabilities['can_manage_branch'] == true,
+    );
+  }
+}
+
 class TravelRequestClient {
   const TravelRequestClient(this.host);
 
   final HostClient host;
+
+  Future<TravelManagedBranchesResult> managedBranches(
+    String token,
+    String companyId,
+  ) async => TravelManagedBranchesResult.fromJson(
+    await _request(
+      'GET',
+      '/v1/companies/$companyId/travel/branches',
+      token: token,
+    ),
+  );
 
   Future<TravelRequestsResult> list(
     String token,
