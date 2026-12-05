@@ -64,6 +64,16 @@ void main() {
       expect(branchRls, contains("hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')"));
       expect(branchRls, contains('ALTER POLICY employee_leave_create ON hr.employee_leave WITH CHECK ('));
       expect(branchRls, contains("hr.employee_has_access(company_id,employee_id,'employee.manage')"));
+      final decisionStart = branchRls.indexOf(
+        'ALTER POLICY employee_leave_decide ON hr.employee_leave',
+      );
+      expect(decisionStart, isNonNegative);
+      final decisionEnd = branchRls.indexOf(';', decisionStart);
+      final decisionPolicy = branchRls.substring(decisionStart, decisionEnd);
+      expect(decisionPolicy, contains('USING ('));
+      expect(decisionPolicy, contains('WITH CHECK ('));
+      expect(decisionPolicy, contains("hr.employee_has_access(company_id,employee_id,'employee.manage')"));
+      expect(decisionPolicy, contains("hr.employee_has_access(company_id,employee_id,'employee.read_sensitive')"));
       expect(branchRls, contains('ALTER POLICY employee_leave_history_read ON hr.employee_leave_history USING ('));
       expect(branchRls, contains('ALTER POLICY employee_leave_history_append ON hr.employee_leave_history WITH CHECK ('));
       expect(branchRls, contains('AND user_id=hr.actor_id()'));
