@@ -287,3 +287,19 @@ GRANT EXECUTE ON FUNCTION hr.guard_employee_benefit_enrollment() TO hrpro_api;
 -- F41 non-calculating EOS source registry (migration 121).
 GRANT SELECT, INSERT ON hr.employee_eos_policy_source_version TO hrpro_api;
 REVOKE UPDATE, DELETE ON hr.employee_eos_policy_source_version FROM hrpro_api;
+-- F45 employee performance cycles (migration 125).
+GRANT SELECT, INSERT ON hr.employee_performance_cycle,
+  hr.employee_performance_cycle_subject, hr.employee_performance_cycle_event
+  TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.employee_performance_cycle,
+  hr.employee_performance_cycle_subject, hr.employee_performance_cycle_event
+  FROM hrpro_api;
+GRANT UPDATE(status,version,updated_at,updated_by)
+  ON hr.employee_performance_cycle TO hrpro_api;
+GRANT USAGE,SELECT ON SEQUENCE
+  hr.employee_performance_cycle_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.employee_performance_cycle_scope_access(uuid,uuid,text)
+  TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.employee_performance_cycle_subject,
+  hr.employee_performance_cycle_event FROM hrpro_api;
+REVOKE DELETE ON hr.employee_performance_cycle FROM hrpro_api;
