@@ -9,6 +9,7 @@ import 'package:hrpro_desktop/data/host_client.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/company_dashboard.dart';
 import 'package:hrpro_desktop/presentation/attendance_page.dart';
+import 'package:hrpro_desktop/presentation/report_center_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -22,6 +23,69 @@ void main() {
     'ar': 'شركة اختبار',
     'en': 'Test company',
     'fr': 'Société test',
+  });
+
+  testWidgets('report catalog hides attendance without the report read scope', (
+    tester,
+  ) async {
+    const employeeReadOnlyCompany = Company(
+      'company-id',
+      'LB01',
+      {'ar': 'شركة اختبار', 'en': 'Test company', 'fr': 'Société test'},
+      canManageEmployees: true,
+      canReadSensitive: false,
+    );
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/v1/companies/company-id/branches');
+      return http.Response(
+        jsonEncode({
+          'branches': [
+            {
+              'id': 'branch-id',
+              'code': 'B1',
+              'name_ar': 'فرع',
+              'name_en': 'Branch',
+              'name_fr': 'Succursale',
+              'version': 1,
+              'archived': false,
+              'can_read_attendance': false,
+              'can_manage_attendance': false,
+            },
+          ],
+          'can_manage': false,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_DashboardSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const ReportCenterPage(company: employeeReadOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('report-center-attendance')), findsNothing);
+    expect(find.byKey(const ValueKey('report-center-payroll')), findsNothing);
+    expect(find.text('No reports are available for your access.'), findsOneWidget);
   });
 
   testWidgets(
