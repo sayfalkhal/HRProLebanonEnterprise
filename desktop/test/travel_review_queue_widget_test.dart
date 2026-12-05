@@ -88,7 +88,74 @@ Future<void> _selectScope(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectOverlongRuneReasonBlocked(
+  WidgetTester tester, {
+  required Locale locale,
+  required String scopeLabel,
+  required String expectedMessage,
+}) async {
+  http.Request? decision;
+  final client = MockClient((request) async {
+    if (request.method == 'GET' && request.url.path == _reviewQueuePath) {
+      return _json({
+        'requests': [_reviewRequest()],
+        'capabilities': {'can_review': true},
+      }, 200);
+    }
+    decision = request;
+    return _json({'request': {'id': _reviewRequestId}}, 200);
+  });
+
+  await _mount(tester, client, locale: locale);
+  await _selectScope(tester, scopeLabel);
+  await tester.tap(find.byKey(const ValueKey('travel-review-queue-load')));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.byKey(const ValueKey('travel-review-reject-$_reviewRequestId')),
+  );
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('travel-review-reject-reason')),
+    List.filled(300, '👨‍👩‍👧‍👦').join(),
+  );
+  await tester.tap(find.byKey(const ValueKey('travel-review-reject-confirm')));
+  await tester.pumpAndSettle();
+
+  expect(List.filled(300, '👨‍👩‍👧‍👦').join().runes.length, greaterThan(2000));
+  expect(decision, isNull);
+  expect(find.text(expectedMessage), findsOneWidget);
+  expect(find.byKey(const ValueKey('travel-review-reject-reason')), findsOneWidget);
+  expect(tester.takeException(), isNull);
+}
+
 void main() {
+  testWidgets('reject reason rune limit is localized in English', (tester) async {
+    await _expectOverlongRuneReasonBlocked(
+      tester,
+      locale: const Locale('en'),
+      scopeLabel: 'Company-wide requests only',
+      expectedMessage: 'The rejection reason must be at most 2000 Unicode code points.',
+    );
+  });
+
+  testWidgets('reject reason rune limit is localized in Arabic', (tester) async {
+    await _expectOverlongRuneReasonBlocked(
+      tester,
+      locale: const Locale('ar'),
+      scopeLabel: 'طلبات الشركة فقط',
+      expectedMessage: 'يجب ألا يتجاوز سبب الرفض 2000 رمز Unicode.',
+    );
+  });
+
+  testWidgets('reject reason rune limit is localized in French', (tester) async {
+    await _expectOverlongRuneReasonBlocked(
+      tester,
+      locale: const Locale('fr'),
+      scopeLabel: 'Demandes entreprise uniquement',
+      expectedMessage: 'Le motif de rejet ne peut pas dépasser 2 000 points de code Unicode.',
+    );
+  });
+
   testWidgets('company scope is explicit and approve uses request version', (tester) async {
     final queueUris = <Uri>[];
     http.Request? decision;
