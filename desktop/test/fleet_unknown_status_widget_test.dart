@@ -24,6 +24,7 @@ const _knownAssignmentId = '96000000-0000-4000-a000-000000000202';
 const _unknownServiceId = '95000000-0000-4000-a000-000000000201';
 const _knownServiceId = '95000000-0000-4000-a000-000000000202';
 const _unknownExpenseId = '95000000-0000-4000-a000-000000000203';
+const _knownExpenseId = '95000000-0000-4000-a000-000000000204';
 const _vehiclesPath = '/v1/companies/$_companyId/fleet/vehicles';
 const _unknownVehiclePath = '$_vehiclesPath/$_unknownVehicleId';
 const _assignmentsPath = '$_unknownVehiclePath/assignments';
@@ -109,10 +110,10 @@ Map<String, dynamic> _serviceRecord({
   'created_at': '2026-12-03T00:00:00Z',
 };
 
-Map<String, dynamic> _expenseRecord() => {
-  'id': _unknownExpenseId,
+Map<String, dynamic> _expenseRecord({required String id, required String type}) => {
+  'id': id,
   'vehicle_id': _unknownVehicleId,
-  'expense_type': 'future_expense_kind',
+  'expense_type': type,
   'occurred_on': '2026-12-04',
   'vendor': null,
   'reference': null,
@@ -185,7 +186,12 @@ MockClient _client() => MockClient((request) async {
     }, 200);
   }
   if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
-    return _json({'expense_records': [_expenseRecord()]}, 200);
+    return _json({
+      'expense_records': [
+        _expenseRecord(id: _unknownExpenseId, type: 'future_expense_kind'),
+        _expenseRecord(id: _knownExpenseId, type: 'expense'),
+      ],
+    }, 200);
   }
   if (request.method == 'GET' && request.url.path == _historyPath) {
     return _json({'history': []}, 200);
@@ -203,6 +209,7 @@ void main() {
       'serviceState': 'Other service status',
       'serviceStateKnown': 'Scheduled',
       'expense': 'Other expense type',
+      'expenseKnown': 'Other expense',
       'assignment': 'Other assignment status',
       'assignmentKnown': 'Returned',
       'returnCondition': 'Other return condition',
@@ -218,6 +225,7 @@ void main() {
       'serviceState': 'حالة خدمة أخرى',
       'serviceStateKnown': 'مجدولة',
       'expense': 'نوع مصروف آخر',
+      'expenseKnown': 'مصروف آخر',
       'assignment': 'حالة تعيين أخرى',
       'assignmentKnown': 'مُعادة',
       'returnCondition': 'حالة إرجاع أخرى',
@@ -233,6 +241,7 @@ void main() {
       'serviceState': 'Autre état de service',
       'serviceStateKnown': 'Planifié',
       'expense': 'Autre type de dépense',
+      'expenseKnown': 'Autre dépense',
       'assignment': 'Autre état d’affectation',
       'assignmentKnown': 'Retourné',
       'returnCondition': 'Autre état de retour',
@@ -284,6 +293,10 @@ void main() {
         await tester.tap(find.text(labels['expenseTab']!));
         await tester.pumpAndSettle();
         expect(find.textContaining(labels['expense']!), findsOneWidget);
+        expect(
+          find.textContaining('${labels['expenseKnown']} ·'),
+          findsOneWidget,
+        );
         expect(find.textContaining('future_expense_kind'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
