@@ -73,6 +73,7 @@ class _TravelReviewQueuePageState extends ConsumerState<TravelReviewQueuePage> {
 
   bool get _companyScope => _scope == 'company';
   bool get _branchScope => _scope == 'branch';
+  String get _canonicalBranchId => _branchId.text.trim().toLowerCase();
 
   void _clearQueueForScopeChange() {
     _generation++;
@@ -83,7 +84,7 @@ class _TravelReviewQueuePageState extends ConsumerState<TravelReviewQueuePage> {
   }
 
   Future<void> _loadQueue() async {
-    final branch = _branchId.text.trim();
+    final branch = _canonicalBranchId;
     if (_scope == null) {
       setState(() {
         _clearQueueForScopeChange();
