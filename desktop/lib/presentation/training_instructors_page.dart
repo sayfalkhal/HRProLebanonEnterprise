@@ -18,7 +18,7 @@ String _instructorText(BuildContext context, String ar, String en, String fr) =>
 String _instructorStatusLabel(BuildContext context, String status) => switch (status) {
   'active' => _instructorText(context, 'نشط', 'Active', 'Actif'),
   'archived' => _instructorText(context, 'مؤرشف', 'Archived', 'Archivé'),
-  _ => status,
+  _ => _instructorText(context, 'حالة غير متاحة', 'Status unavailable', 'Statut indisponible'),
 };
 
 String _instructorError(BuildContext context, Object error) => switch (error) {

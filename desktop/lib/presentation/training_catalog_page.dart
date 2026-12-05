@@ -35,6 +35,9 @@ String _trainingTypeLabel(BuildContext context, TrainingCourseType? type) => swi
   null => _trainingCatalogText(context, 'غير محدد', 'Not configured', 'Non configuré'),
 };
 
+String _linkedProviderLabel(BuildContext context) =>
+    _trainingCatalogText(context, 'مزوّد مرتبط', 'Linked provider', 'Prestataire associé');
+
 String _trainingCatalogError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _trainingCatalogText(
     context,
@@ -501,7 +504,10 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
                         if (course.code?.isNotEmpty == true) course.code!,
                         _courseStatusLabel(context, course.status),
                         _trainingTypeLabel(context, course.trainingType),
-                        if (provider != null) provider.name(locale),
+                        if (provider != null)
+                          provider.name(locale)
+                        else if (course.providerId != null)
+                          _linkedProviderLabel(context),
                       ].join(' · ')),
                       if (description?.isNotEmpty == true) Text(description!),
                     ],
