@@ -27,8 +27,11 @@ void main() {
     test('GET route allows only an optional branch_id filter', () {
       expect(request, contains('/fleet(?:/capabilities'));
       expect(request, contains("request.uri.path.endsWith('/fleet/capabilities')"));
+      expect(request, contains('request.uri.queryParametersAll'));
       expect(request, contains("query.keys.any((key)=>key!='branch_id')"));
-      expect(request, contains("query['branch_id']==null?null:_uuid(query['branch_id'],'branch_id')"));
+      expect(request, contains("(query['branch_id']?.length ?? 0)>1"));
+      expect(request, contains("query['branch_id']?.single"));
+      expect(request, contains("_uuid(rawBranch,'branch_id')"));
       expect(request, contains('actor:actor,company:company,branch:branch'));
     });
 
