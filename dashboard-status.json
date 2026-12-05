@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T18:26:00Z",
+  "updatedAt": "2026-12-05T18:37:09Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@8cb70df: F42 limit/error code PRs #505/#506/#508 and F47 #507/#509 merged. F42 now 54.75%; #511/#513 preserve inactive category labels; #512 localizes unknown claim statuses. W1 executes F46 registration/session-state guard under #514 with migration130 reserved; W3 owns source cases; W4 reviews.",
-  "currentBatch": "B010@8cb70df (#505/#506/#507/#508/#509 merged; #510/#511/#512/#513 open; #514 in progress)",
-  "summary": "66/66 preserved; 19.9% evidence-based lower bound (1313.75/66); 11/66 code-ready, 0 accepted. F28=91.5% on merged evidence; F42=54.75% on fixed slices (#447/#446/#444/#505/#506). The F42 inactive-category label slice remains unearned until #511/#513; submission/review/payment/export incomplete. F47 #507/#509 merged; source #510 open. F46 #514 guards registrations against closed/draft sessions; migration130 reserved. #342 and #504 remain narrow owner blockers. Main unchanged; TestGate locked; tests NOT RUN.",
-  "next": "Review/merge F42 #511/#513 only after W3/W6 exact-head source coverage; review #512 and #510. Implement #514 migration130/session-registration guard; continue F47/F46 independent lanes. Preserve #342/#504 narrow fail-closed behavior; no tests/checks.",
+  "currentSubphase": "B010@30dcbc4: merged F42 #511/#513 and F47 #510; F42 score 55.5%. #512 synced, W6 clear. #515 synced; W4/W6 clear after lock-order fix; W3 source coverage in progress. #516 F42 Unicode length parity opened; W6 review pending.",
+  "currentBatch": "batch/B010@30dcbc4 (#505/#506/#507/#508/#509/#510/#511/#513 merged; #512/#515/#516 open)",
+  "summary": "66/66 preserved; 19.9% evidence-based lower bound (1314.5/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=55.5% on merged fixed slices (#447/#446/#444/#505/#506/#508/#511/#513). F47 #507/#509/#510 merged; no complete F47 score asserted. F46 #515 registration/session lifecycle enforcement is reviewed clear by W4/W6; source coverage remains in progress. F42 #516 targets 2,000 Unicode-rune rejection-reason parity. #342 and #504 remain narrow owner blockers. Main unchanged; TestGate locked; tests NOT RUN.",
+  "next": "Finish W3 source coverage for #515 and submit exact-head for review; review #516; continue W2 F46 registration UI and W1/W4 independent backend audits. Preserve #342/#504 fail-closed behavior. No tests/checks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate F42 #511/#513/#512 and own F46 #514 contract, score updates, and owner blockers.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "Merged #505/#506/#507/#508/#509 into B010; F42 measured 54.75%, #514 opened with migration130 reserved.",
-      "backupTask": "F28 #342 and F49 #504 follow-up; do not guess."
+      "task": "Integrate reviewed B010 work; maintain progress/dashboard; coordinate W3 #515 sources and W6 #516 review.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "batch/B010@30dcbc4; dashboard gh-pages",
+      "lastDelivery": "Published #511/#513/#510 and F42 55.5%; acknowledged #515 lock-order finding and re-review evidence. Test gate remains locked.",
+      "backupTask": "F28 #342 and F49 #504 follow-up; no assumed policy."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement #514 F46 registration/session-state API check and additive migration130; exact scope in issue.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "F46 audit found lifecycle gap; no code until #514 contract/reservation; no tests.",
-      "backupTask": "F47 backend scalar query follow-up or F42 source audit after handoff."
+      "task": "F46 #515 implementation complete; take separate approved F43 API/backend gap audit excluding #404 transfer ambiguity.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "PR #515@f365e419; base batch/B010@30dcbc4",
+      "lastDelivery": "Exact-key duplicate precheck implemented; W4/W6 clear. W3 source coverage pending. No tests/checks.",
+      "backupTask": "F42 backend audit on disjoint files."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
-      "status": "active",
-      "task": "Complete #511 inactive category metadata UI after W3 source tests and W6 review.",
+      "status": "unknown",
+      "task": "Assigned F46 employee registration UI: draft/scheduled/closed create choices and stale-session 409 guidance; send exact source head to W3.",
       "updatedAt": "2026-12-05T18:26:00Z",
       "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
+      "branch": "task/B010-W2-F46-registration-state-ui based on B010@30dcbc4 (head unreported)",
       "lastDelivery": "#511@eef334e synced to B010; preserve inactive labels, active-only create options, no raw UUID.",
-      "backupTask": "F46/F47 desktop audit on disjoint files."
+      "backupTask": "F42/F43 desktop audit in disjoint files."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Merge-ready source coverage #510/#513 and write #514 API/DB registration state cases after W1 head.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "#513 coverage W6-clear; #510 synced, W6-clear; NOT RUN.",
-      "backupTask": "F41/F46 source coverage independent of #457/#375."
+      "task": "Prepare #515 F46 lifecycle source coverage, including W6 concurrency assertions; coordinate after W2 supplies exact UI source head.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "task/B010-W3-F46-session-lifecycle-source; source alignment for PR #515@f365e41",
+      "lastDelivery": "Confirmed lifecycle source coverage in progress; no tests/checks.",
+      "backupTask": "F42 #512/#516 source review once #515 coverage handoff is ready."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
-      "status": "active",
-      "task": "Review W1 #514 registration/migration PR exact head after W1 handoff; source audit F42 backend correction/review complete.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "No additional F42 backend gap on B010@8cb70df; reviewHistory actor fix already merged.",
-      "backupTask": "F47 backend review only for new contract-backed PR."
+      "status": "unknown",
+      "task": "New independent F47 backend/database audit assigned; report only contract-backed scope outside #507/#509/#510 and unresolved #360.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "PR #515 review complete at comment 7443251607; new audit branch/head unreported",
+      "lastDelivery": "Posted durable clear review on #515 exact head f365e419; no checks/tests.",
+      "backupTask": "F43 backend review excluding #404 transfer ambiguity."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "PR #512 localized fallback for unknown F42 claim status/history events; request W6 review.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "#507 merged; #512@c9ab67e opened with AR/EN/FR generic fallbacks and widget cases, NOT RUN.",
-      "backupTask": "F42 UI audit on files disjoint from #511; preserve owner scope."
+      "task": "F42 #516 Unicode-rune rejection-reason parity UI/source cases; await W6 exact-head review, then continue disjoint UI audit.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "PR #516@98e09f2; base batch/B010@30dcbc4",
+      "lastDelivery": "Opened draft #516 matching backend 2,000-rune rejection limit; AR/EN/FR source cases NOT RUN. #512 synced and W6 clear.",
+      "backupTask": "F43/F42 UI audit on files disjoint from #511/#512/#516."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #510/#513 and #511/#512 exact heads; review #514 when ready.",
-      "updatedAt": "2026-12-05T18:26:00Z",
-      "lastConfirmedAt": "2026-12-05T18:26:00Z",
-      "branch": "batch/B010@8cb70df; exact PR/issue listed in tasks",
-      "lastDelivery": "Clear #510/#513 sources; #511 exact-head review clear but waits on W3 coverage; #507 merged.",
-      "backupTask": "B010 security review."
+      "task": "Review F42 #516 exact head for Unicode-rune parity; then F43/F47 source security audit.",
+      "updatedAt": "2026-12-05T18:37:09Z",
+      "lastConfirmedAt": "2026-12-05T18:37:09Z",
+      "branch": "PR #516@98e09f2; base batch/B010@30dcbc4",
+      "lastDelivery": "W6 exact-head reviews clear for #512@0637dd6 and #515@f365e41; durable #515 review comment 7443266929 and #512 review posted; no tests/checks.",
+      "backupTask": "F47 security/source review on a distinct scope."
     }
   ],
   "items": [
@@ -1084,8 +1084,10 @@
             "id": "ui-inactive-limit-category-labels",
             "label": "UI: إظهار اسم الفئة غير النشطة في القواعد التاريخية دون كشف UUID",
             "weight": 0.25,
-            "status": "pending",
-            "blocker": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/511"
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/511",
+            "at": "2026-12-05T18:34:00Z",
+            "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/511"
           },
           {
             "id": "ui-claim-submit-review-lifecycle",
@@ -1133,9 +1135,18 @@
             "additionalEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/505"
           },
           {
+            "id": "limit-inactive-category-source",
+            "label": "مصادر UI للفئة غير النشطة ومعرّف مجهول (NOT RUN)",
+            "weight": 0.5,
+            "status": "earned",
+            "evidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/513",
+            "at": "2026-12-05T18:34:00Z",
+            "integrationEvidence": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/513"
+          },
+          {
             "id": "claim-lifecycle-payment-export-sources",
             "label": "مصادر اختبار دورة الإرسال/المراجعة والتسوية والتصدير المتبقية (NOT RUN)",
-            "weight": 3.5,
+            "weight": 3.0,
             "status": "pending"
           },
           {
@@ -3805,10 +3816,10 @@
     {
       "id": "B010-F46-REGISTRATION-UI",
       "status": "in_progress",
-      "worker": "W5",
-      "name": "#370@eb021270 localized registration page/client; navigation entry point being added by W2 in #368; source cases NOT RUN.",
-      "branch": "task/B010-W5-F46-registration-ui@eb021270",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/370",
+      "worker": "W2/W3",
+      "name": "F46 registration state UI choices and 409 guidance",
+      "branch": "task/B010-W2-F46-registration-state-ui; head unreported",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/514",
       "updatedAt": "2026-12-05T05:43:45Z"
     },
     {
@@ -4056,11 +4067,11 @@
     },
     {
       "id": "B010-F46-SOURCE-WIDGET-SUITE",
-      "status": "blocked",
+      "status": "in_progress",
       "worker": "W3/W6",
-      "name": "W3 #382 includes #386 assertions but remote head 1b10923 is DIRTY against manager integration and stale #368; rebase/refresh needed before continuing source cases. No tests run.",
-      "branch": "task/B010-W3-F46-training-tests@1b10923",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
+      "name": "F46 registration lifecycle source coverage (NOT RUN)",
+      "branch": "task/B010-W3-F46-session-lifecycle-source (source alignment for #515@f365e41)",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/515",
       "updatedAt": "2026-12-05T06:37:00Z"
     },
     {
@@ -4553,65 +4564,75 @@
     {
       "id": "B010-F47-VEHICLE-SCOPE-UI",
       "status": "code_ready",
-      "name": "Company-wide/branch scope display; malformed values omitted; source cases NOT RUN.",
+      "name": "F47 company vehicle scope UI",
       "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/507",
-      "branch": "B010@8cb70df",
+      "branch": "batch/B010@30dcbc4 (PR #507 merged)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F47-SCALAR-QUERY",
       "status": "code_ready",
-      "name": "Repeated/unknown scalar query keys rejected without changing valid filter/auth behavior; W4 reviewed, NOT RUN.",
+      "name": "F47 scalar query filter",
       "worker": "W1/W3/W4",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/509",
-      "branch": "B010@8d38814",
+      "branch": "batch/B010@30dcbc4 (PR #509 merged)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F47-SCALAR-QUERY-SOURCE",
-      "status": "in_progress",
-      "name": "W3 route-level source/matrix PR synced to current B010; W6 clear, pending merge; NOT RUN.",
-      "worker": "M/W1-W6",
+      "status": "code_ready",
+      "name": "F47 scalar query source coverage",
+      "worker": "W3/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/510",
-      "branch": "B010@8cb70df",
+      "branch": "batch/B010@30dcbc4 (PR #510 merged; NOT RUN)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F42-INACTIVE-CATEGORY-UI",
-      "status": "in_progress",
-      "name": "W2 PR #511 synced to B010@8cb70df; W6 clear, W3 coverage PR #513 pending merge; NOT RUN.",
-      "worker": "M/W1-W6",
+      "status": "code_ready",
+      "name": "F42 inactive category labels",
+      "worker": "W2/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/511",
-      "branch": "B010@8cb70df",
+      "branch": "batch/B010@30dcbc4 (PR #511 merged)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F42-INACTIVE-CATEGORY-SOURCE",
-      "status": "in_progress",
-      "name": "W3 PR #513 source/widget coverage; W6 clear; pending integration; NOT RUN.",
-      "worker": "M/W1-W6",
+      "status": "code_ready",
+      "name": "F42 inactive category source coverage",
+      "worker": "W3/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/513",
-      "branch": "B010@8cb70df",
+      "branch": "batch/B010@30dcbc4 (PR #513 merged; NOT RUN)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F42-LIFECYCLE-FALLBACKS",
-      "status": "in_progress",
-      "name": "W5 PR #512 localizes unknown status/event labels; W6 review pending; widget cases NOT RUN.",
-      "worker": "M/W1-W6",
+      "status": "code_ready",
+      "name": "F42 localized fallback for unknown claim status/history",
+      "worker": "W5/W6",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/512",
-      "branch": "B010@8cb70df",
+      "branch": "batch/B010@30dcbc4 (PR #512 synced; W6 clear; NOT RUN)",
       "updatedAt": "2026-12-05T18:26:00Z"
     },
     {
       "id": "B010-F46-REGISTRATION-SESSION-STATE",
       "status": "in_progress",
-      "name": "#514 freezes lifecycle guard and reserves migration130; W1 implementation/W3 source cases pending.",
-      "worker": "M/W1-W6",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/514",
-      "branch": "batch/B010@8cb70df",
+      "name": "F46 registration/session lifecycle + migration130",
+      "worker": "W1/W3/W4/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/515",
+      "branch": "PR #515@f365e41; W4/W6 clear, W3 sources pending",
       "updatedAt": "2026-12-05T18:26:00Z"
+    },
+    {
+      "id": "B010-F42-REJECTION-RUNE-LIMIT",
+      "status": "in_progress",
+      "worker": "W5/W6",
+      "name": "F42 rejection-reason Unicode-rune 2,000 limit parity",
+      "branch": "PR #516@98e09f2; base batch/B010@30dcbc4",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/516",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F42/F43 UI audit"
     }
   ],
   "blockers": [
@@ -4695,7 +4716,9 @@
     "F42 #506 source coverage currently calls signIn instead of submit/resubmit and does not exercise route-scoped allowlisting; W3 is correcting this before #508/#505 integration. NOT RUN.",
     "F28 #342 original lot/expiry/FIFO/negative-allocation contract is delivered; only positive opening/adjustment lots during carryover reset (#342 comment 7440439669) remain fail-closed pending owner clarification.",
     "F49 identity binding is delivered; termination/archive session invalidation across multiple companies awaits owner decision #504.",
-    "F46 #514 registration lifecycle guard is in implementation; migration130 is reserved, source coverage and review pending. No new registrations/live-state transitions on draft/closed sessions will be accepted after integration."
+    "F46 #514 registration lifecycle guard is in implementation; migration130 is reserved, source coverage and review pending. No new registrations/live-state transitions on draft/closed sessions will be accepted after integration.",
+    "F46 #515@f365e419: W1 added exact-key duplicate precheck under parent-session lock. W4 and W6 source reviews are clear (#515 comments 7443251607 and 7443266929); W3 source coverage is in progress. PR remains open pending coverage and integration; tests NOT RUN.",
+    "Process integrity: W4 disclosed one accidental `git diff --check` during prior #515 review; it produced no output and was reported in #337 comment 7443201688. No tests/build/analyze/format/codegen ran. No further checks; TestGate remains locked."
   ],
   "events": [
     {
@@ -6631,13 +6654,25 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@8cb70df. New #514 reserves migration130 for F46 registration/session-state enforcement. F42 #511/#513 and #512 continue; F47 #510 source coverage remains open. All checks NOT RUN."
+    },
+    {
+      "at": "2026-12-05T18:34:00Z",
+      "worker": "M/W1/W4/W6",
+      "status": "active",
+      "message": "B010@30dcbc4 confirmed. PRs #510/#511/#513 merged; F42 measured 55.5% (+0.75 evidence points), lower-bound numerator 1314.5/66 (19.9%). #515@f365e41 synced and W4 clear after W1 duplicate precheck; W6 re-review/W3 source coverage pending. #512 open; tests NOT RUN. W2/W5 have independent assignments; fresh worker reports pending."
+    },
+    {
+      "at": "2026-12-05T18:37:09Z",
+      "worker": "M/W1/W3/W4/W5/W6",
+      "status": "active",
+      "message": "B010@30dcbc4. W6 cleared #512@0637dd6 and #515@f365e41; W4 also clear on #515. W3 lifecycle source coverage underway. W5 opened #516 for backend-matching 2,000 Unicode-rune rejection limit; W6 review pending. W1 and W4 assigned independent backend audits; W2 registration UI lane assigned. F42 remains 55.5%; tests NOT RUN."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T06:05:30Z",
-    "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1313.75/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=54.75% from merged fixed slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
+    "asOf": "2026-12-05T18:37:09Z",
+    "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1314.5/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=55.5% from merged fixed slices including inactive-category UI/source (#511/#513); F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
         "at": "2026-12-04T15:06:27Z",
