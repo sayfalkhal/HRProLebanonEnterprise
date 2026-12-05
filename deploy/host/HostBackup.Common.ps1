@@ -89,6 +89,7 @@ function Initialize-HostBackupNativeAuthentication {
   Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
@@ -167,7 +168,10 @@ public static class HRProHostAuthenticationNative
 
     public static bool ReauthenticateSameAdministrator(string expectedSid, string operation)
     {
-        if (String.IsNullOrWhiteSpace(expectedSid) || !Environment.UserInteractive)
+        bool isBackup = String.Equals(operation, "backup", StringComparison.Ordinal);
+        bool isRestore = String.Equals(operation, "restore", StringComparison.Ordinal);
+        if (String.IsNullOrWhiteSpace(expectedSid) || (!isBackup && !isRestore) ||
+            !Environment.UserInteractive)
             return false;
 
         IntPtr packed = IntPtr.Zero, user = IntPtr.Zero, domain = IntPtr.Zero, password = IntPtr.Zero;
@@ -179,8 +183,25 @@ public static class HRProHostAuthenticationNative
         {
             CREDUI_INFO info = new CREDUI_INFO();
             info.cbSize = (uint)Marshal.SizeOf(typeof(CREDUI_INFO));
-            info.pszCaptionText = "HR Pro host administrator authentication";
-            info.pszMessageText = "Enter the signed-in Windows administrator password to continue with host " + operation + ". Other accounts, passwordless sign-in, and recovery codes are not accepted.";
+            string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            if (language == "ar")
+            {
+                string action = isBackup ? "إنشاء النسخة الاحتياطية" : "استعادة المضيف";
+                info.pszCaptionText = "مصادقة مسؤول مضيف HR Pro";
+                info.pszMessageText = "أدخل كلمة مرور مسؤول Windows المسجّل دخوله للمتابعة من أجل " + action + ". لا تُقبل الحسابات دون كلمة مرور أو التي تعتمد البطاقة الذكية فقط أو رموز الاسترداد أو حسابات أخرى.";
+            }
+            else if (language == "fr")
+            {
+                string action = isBackup ? "créer la sauvegarde hôte" : "restaurer l’hôte";
+                info.pszCaptionText = "Authentification administrateur de l’hôte HR Pro";
+                info.pszMessageText = "Entrez le mot de passe de l’administrateur Windows connecté pour " + action + ". Les comptes sans mot de passe, à carte à puce uniquement, les codes de récupération et les autres comptes ne sont pas acceptés.";
+            }
+            else
+            {
+                string action = isBackup ? "create the host backup" : "restore the host";
+                info.pszCaptionText = "HR Pro host administrator authentication";
+                info.pszMessageText = "Enter the signed-in Windows Administrator password to " + action + ". Passwordless, smart-card-only, recovery-code, and other accounts are not accepted.";
+            }
             uint authPackage = 0;
             bool save = false;
             uint promptResult = CredUIPromptForWindowsCredentialsW(

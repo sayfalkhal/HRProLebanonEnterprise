@@ -11,6 +11,10 @@ void main() {
     test('native prompt performs nonpersistent interactive password logon', () {
       expect(common, contains('CredUIPromptForWindowsCredentialsW'));
       expect(common, contains('CREDUIWIN_GENERIC | CREDUIWIN_DO_NOT_PERSIST'));
+      expect(common, contains('CultureInfo.CurrentUICulture.TwoLetterISOLanguageName'));
+      expect(common, contains('مصادقة مسؤول مضيف HR Pro'));
+      expect(common, contains('Authentification administrateur de l’hôte HR Pro'));
+      expect(common, contains('HR Pro host administrator authentication'));
       expect(common, contains('CredUnPackAuthenticationBufferW'));
       expect(common, contains('LOGON32_LOGON_INTERACTIVE = 2'));
       expect(common, contains('LOGON32_PROVIDER_DEFAULT = 0'));

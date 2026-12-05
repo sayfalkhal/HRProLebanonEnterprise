@@ -10,6 +10,7 @@ Windows/runtime acceptance is **NOT RUN**.
 |---|---|---|
 | Current operator session | Existing Administrators membership is preserved and the current process token must be elevated. | NOT RUN |
 | Fresh interactive login | Nonpersistent generic credential prompt, `LogonUserW` interactive mode, no passwordless or recovery-code fallback. | NOT RUN |
+| Localized prompt | Credential prompt caption and guidance follow the current UI culture in Arabic, English, or French. | NOT RUN |
 | Same identity | Authenticated token SID must exactly match the elevated current user's SID and remain a member of built-in Administrators. | NOT RUN |
 | Fail closed | Cancel, noninteractive session, prompt/unpack/logon failure, SID mismatch, or API failure returns denial before host operation. | NOT RUN |
 | Secret handling | Native username/domain/password and packed credential buffers are securely zeroed and freed; no credential output/logging. | NOT RUN |
