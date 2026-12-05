@@ -14,6 +14,7 @@ Windows/runtime acceptance is **NOT RUN**.
 | Same identity | Authenticated token SID must exactly match the elevated current user's SID and remain a member of built-in Administrators. | NOT RUN |
 | Fail closed | Cancel, noninteractive session, prompt/unpack/logon failure, SID mismatch, or API failure returns denial before host operation. | NOT RUN |
 | Secret handling | Native username/domain/password and packed credential buffers are securely zeroed and freed; no credential output/logging. | NOT RUN |
+| Cleanup failure | Each buffer is independently zero-attempted and freed; a cleanup error is accumulated and rejects authorization after all buffers are attempted. | NOT RUN |
 | Backup/restore gate | Each entry point calls the same-SID prompt after `ShouldProcess` and before writing backup data, decrypting a restore, or mutating host state. | NOT RUN |
 
 The restore's internal pre-restore checkpoint invokes the backup entry point and

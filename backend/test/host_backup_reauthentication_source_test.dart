@@ -46,9 +46,16 @@ void main() {
       expect(common, contains('ZeroNativeBuffer(domain, domainBytes)'));
       expect(common, contains('ZeroNativeBuffer(password, passwordBytes)'));
       expect(common, contains('ZeroNativeBuffer(packed, packedBytes)'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref user, userBytes)'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref domain, domainBytes)'));
+      expect(common, contains('TryZeroAndFreeHGlobal(ref password, passwordBytes)'));
+      expect(common, contains('TryZeroAndFreeCoTaskMem(ref packed, packedBytes)'));
+      expect(common, contains('if (!cleanupSucceeded)'));
+      expect(common, contains('try { ZeroNativeBuffer(buffer, bytes); }'));
+      expect(common, contains('try { Marshal.FreeHGlobal(buffer); }'));
       expect(common, contains('Marshal.FreeCoTaskMem(packed)'));
       expect(common, contains('Marshal.FreeHGlobal(password)'));
-      expect(common, contains('CREDUIWIN_DO_NOT_PERSIST'));
+      expect(common, isNot(contains('CREDUIWIN_DO_NOT_PERSIST')));
       expect(common, isNot(contains(r'Write-Host $password')));
       expect(common, isNot(contains(r'Write-Output $password')));
     });

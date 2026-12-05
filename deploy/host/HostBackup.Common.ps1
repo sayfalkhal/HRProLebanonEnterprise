@@ -254,15 +254,18 @@ public static class HRProHostAuthenticationNative
         }
         finally
         {
-            if (token != null) token.Dispose();
-            ZeroNativeBuffer(user, userBytes);
-            ZeroNativeBuffer(domain, domainBytes);
-            ZeroNativeBuffer(password, passwordBytes);
-            ZeroNativeBuffer(packed, packedBytes);
-            if (user != IntPtr.Zero) Marshal.FreeHGlobal(user);
-            if (domain != IntPtr.Zero) Marshal.FreeHGlobal(domain);
-            if (password != IntPtr.Zero) Marshal.FreeHGlobal(password);
-            if (packed != IntPtr.Zero) Marshal.FreeCoTaskMem(packed);
+            bool cleanupSucceeded = true;
+            if (token != null)
+            {
+                try { token.Dispose(); }
+                catch { cleanupSucceeded = false; }
+            }
+            if (!TryZeroAndFreeHGlobal(ref user, userBytes)) cleanupSucceeded = false;
+            if (!TryZeroAndFreeHGlobal(ref domain, domainBytes)) cleanupSucceeded = false;
+            if (!TryZeroAndFreeHGlobal(ref password, passwordBytes)) cleanupSucceeded = false;
+            if (!TryZeroAndFreeCoTaskMem(ref packed, packedBytes)) cleanupSucceeded = false;
+            if (!cleanupSucceeded)
+                throw new InvalidOperationException("Could not securely clear temporary authentication data.");
         }
     }
 
@@ -322,6 +325,30 @@ public static class HRProHostAuthenticationNative
     {
         if (buffer == IntPtr.Zero || bytes == 0) return;
         RtlSecureZeroMemory(buffer, new UIntPtr(bytes));
+    }
+
+    private static bool TryZeroAndFreeHGlobal(ref IntPtr buffer, int bytes)
+    {
+        if (buffer == IntPtr.Zero) return true;
+        bool success = true;
+        try { ZeroNativeBuffer(buffer, bytes); }
+        catch { success = false; }
+        try { Marshal.FreeHGlobal(buffer); }
+        catch { success = false; }
+        buffer = IntPtr.Zero;
+        return success;
+    }
+
+    private static bool TryZeroAndFreeCoTaskMem(ref IntPtr buffer, uint bytes)
+    {
+        if (buffer == IntPtr.Zero) return true;
+        bool success = true;
+        try { ZeroNativeBuffer(buffer, bytes); }
+        catch { success = false; }
+        try { Marshal.FreeCoTaskMem(buffer); }
+        catch { success = false; }
+        buffer = IntPtr.Zero;
+        return success;
     }
 }
 '@ -ErrorAction Stop
