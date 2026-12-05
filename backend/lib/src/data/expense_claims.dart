@@ -72,8 +72,8 @@ final class ExpenseClaims {
             'status': row[1],
             'version': row[2],
             'current_revision': row[3],
-            'branch_id_at_submission': row[4],
-            'submitted_by': row[5],
+            if (!selfService) 'branch_id_at_submission': row[4],
+            if (!selfService) 'submitted_by': row[5],
             'created_at': row[6],
             'updated_at': row[7],
           },
@@ -113,6 +113,12 @@ final class ExpenseClaims {
       parameters: {'company': company, 'employee': employee, 'claim': claim},
     );
     if (claimRows.isEmpty) throw const ExpenseClaimNotFound();
+    final claimHeader = _claimHeader(claimRows.single);
+    final isCreator = claimRows.single[5] == actor;
+    if (selfService) {
+      claimHeader.remove('branch_id_at_submission');
+      claimHeader.remove('submitted_by');
+    }
     final revisionRows = await tx.execute(
       Sql.named('''
         SELECT revision,incurred_on::text,amount::text,currency,
@@ -143,7 +149,7 @@ final class ExpenseClaims {
         'project_reference': row[5],
         'cost_center_id': row[6],
         'purpose': text,
-        'created_by': row[8],
+        if (!selfService) 'created_by': row[8],
         'created_at': row[9],
       });
     }
@@ -158,14 +164,15 @@ final class ExpenseClaims {
       parameters: {'company': company, 'employee': employee, 'claim': claim},
     );
     return {
-      'claim': _claimHeader(claimRows.single),
+      'claim': claimHeader,
       'revisions': revisions,
+      if (selfService) '_self_is_creator': isCreator,
       'history': [
         for (final row in eventRows)
           {
             'version': row[0],
             'event': row[1],
-            'actor_id': row[2],
+            if (!selfService) 'actor_id': row[2],
             'created_at': row[3],
           },
       ],

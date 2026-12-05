@@ -11,6 +11,8 @@ void main() {
   final listStart = claims.indexOf('Future<Map<String, dynamic>> list(');
   final listEnd = claims.indexOf('Future<Map<String, dynamic>> detail(', listStart);
   final claimsList = claims.substring(listStart, listEnd);
+  final detailEnd = claims.indexOf('Future<Map<String, dynamic>> createDraft(', listEnd);
+  final claimsDetail = claims.substring(listEnd, detailEnd);
   final routeStart = request.indexOf('static final _mineRoute');
   final routeEnd = request.indexOf('static final _route', routeStart);
   final mineRoute = request.substring(routeStart, routeEnd);
@@ -78,8 +80,23 @@ void main() {
     test('self list returns the locked employee version without identity selectors', () {
       expect(claimsList, contains("final selfScope = selfService"));
       expect(claimsList, contains("if (selfScope != null) 'employee_version': selfScope['employee_version']"));
-      expect(claimsList, isNot(contains("'employee_id':")));
-      expect(claimsList, isNot(contains("'branch_id':")));
+      expect(claimsList, contains("if (!selfService) 'branch_id_at_submission'"));
+      expect(claimsList, contains("if (!selfService) 'submitted_by'"));
+    });
+
+    test('self detail and history omit other actor and scope identifiers', () {
+      expect(claimsDetail, contains("if (!selfService) 'created_by'"));
+      expect(claimsDetail, contains("if (!selfService) 'actor_id'"));
+      expect(claimsDetail, contains("claimHeader.remove('branch_id_at_submission')"));
+      expect(claimsDetail, contains("claimHeader.remove('submitted_by')"));
+      expect(claimsDetail, contains("if (selfService) '_self_is_creator': isCreator"));
+      expect(mineHandler, contains("result.remove('_self_is_creator')"));
+      expect(mineHandler, contains('jsonReply(request.response, 200, result)'));
+      expect(reviewHistory, contains("if(!selfService) 'reviewer_user_id'"));
+      expect(reviewHistory, contains("if(!selfService) 'actor_id'"));
+      expect(reviewHistory, contains("if(!selfService) 'submitted_by'"));
+      expect(reviewHistory, contains("if(!selfService) 'policy_id'"));
+      expect(reviewHistory, contains("if(!selfService) 'job_title_id'"));
     });
 
     test('manager employee-scoped route remains present', () {
