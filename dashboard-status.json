@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:53:30Z",
+  "updatedAt": "2026-12-05T21:56:30Z",
   "currentPhase": 4,
   "currentSubphase": "Draft #547@5a2280b remains pending W6 independent security review. Native reauth keeps exact SID/elevation checks, local/domain handling, localized CredUI and secure native buffer zeroing; the coverage matrix labels Windows behavior NOT RUN.",
   "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 scope preserved; lower-bound evidence 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. B010@686cc2a. #550 cleanup patch at a2c2cc9 awaits exact-head W6 review; #549/#551 and #553/#552 are open drafts; #548 awaits #550 merge. F26 #175 and T07 #290 have narrow owner questions. TestGate locked; all checks NOT RUN.",
-  "next": "Complete exact-head reviews and coverages, merge only reviewed source changes into batch/B010 in dependency order, continue independent F43/F46/F47/F26 work; maintain owner checkpoint #348. No tests until six main phases finish and owner authorizes.",
+  "summary": "66/66 scope preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. B010@77f6903 after reviewed #550 merge. #548 is being synced; #549/#551 and #552/#553 and #554/#555/#556/#557 remain open drafts. F26 #175 and T07 #290 have narrow owner questions. No tests/build/analyze/format run; TestGate locked. W3 and W5 disclosed accidental whitespace-only git diff --check; no tests ran.",
+  "next": "Finish exact-head reviews, sync coverage branches after implementation merges, merge only reviewed source changes into batch/B010 in dependency order, and continue independent F42/F43/F46/F47 work. Keep #290/#175 decisions narrow and pending.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Exact-head #550 cleanup follow-up at a2c2cc9; coordinate reviews/merges, dashboard and #348 checkpoint. TestGate locked.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "task/B010-M-T07-reauth-cleanup@a2c2cc9; dashboard gh-pages",
-      "lastDelivery": "Exact-head #550 cleanup follow-up at a2c2cc9; coordinate reviews/merges, dashboard and #348 checkpoint. TestGate locked.",
-      "backupTask": "Review #549/#553 after coverage; continue separate B010 source gap."
+      "task": "Merged reviewed #550@a2c2cc9 at B010 merge 77f6903; coordinate review/sync and owner checkpoint. TestGate locked.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "task/B010-M-T07-reauth-cleanup@a2c2cc9 → B010@77f6903; gh-pages dashboard",
+      "lastDelivery": "Merged reviewed #550@a2c2cc9 at B010 merge 77f6903; coordinate review/sync and owner checkpoint. TestGate locked.",
+      "backupTask": "Continue direct source implementation and exact-head integration review."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F26 #175 contract_id/effective eligibility evidence audit; #290 cached-domain research posted with source citations. No code until contracts and behavior are safe.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "audit/current B010@686cc2a",
-      "lastDelivery": "F26 #175 contract_id/effective eligibility evidence audit; #290 cached-domain research posted with source citations. No code until contracts and behavior are safe.",
-      "backupTask": "Independent F42 source audit not coupled to #175."
+      "task": "Audit F42 #505/#508 against owner #391, seeking a concrete gap independent of payment terms #220. F26 #175 contract event semantics remain unsafe to infer.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "audit current B010@77f6903",
+      "lastDelivery": "Audit F42 #505/#508 against owner #391, seeking a concrete gap independent of payment terms #220. F26 #175 contract event semantics remain unsafe to infer.",
+      "backupTask": "Independent F42 backend source review."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 expense-link UI audit found #418 held by owner decision #404; pivoting to independent F43 detail/read-flow source audit.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "audit/current B010@686cc2a; prior PR #553@83390f9",
-      "lastDelivery": "F43 expense-link UI audit found #418 held by owner decision #404; pivoting to independent F43 detail/read-flow source audit.",
-      "backupTask": "F43 localized detail status fix #553 with coverage #552."
+      "task": "Review #554 exact head; #555 saved as localized unknown travel event fallback, coverage #557 in progress.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "PR #555@14976eb; #554 review @66ed63a; base B010@686cc2a",
+      "lastDelivery": "Review #554 exact head; #555 saved as localized unknown travel event fallback, coverage #557 in progress.",
+      "backupTask": "Independent F43 read-flow audit outside #553/#554/#555."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Exact-head source coverage pass on #549/#551 and #553/#552; keep #548 ready to sync after #550 merge.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "PR #548@3aa10db; #551@5b6fc03; #552@d063430",
-      "lastDelivery": "Exact-head source coverage pass on #549/#551 and #553/#552; keep #548 ready to sync after #550 merge.",
-      "backupTask": "Independent source coverage in a disjoint F43/F47 file."
+      "task": "Coverage PR #557@b94b568 for #555; #551@681f300, #552@d063430. Sync #548@3aa10db after #550 merge.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "PRs #548/#551/#552/#557; base now B010@77f6903",
+      "lastDelivery": "Coverage PR #557@b94b568 for #555; #551@681f300, #552@d063430. Sync #548@3aa10db after #550 merge.",
+      "backupTask": "Exact-head source coverage pass on #549/#553/#554/#556."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #553 exact head and independently audit F43 for a safe, contract-supported source gap.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "PR #553@83390f9; base B010@686cc2a",
-      "lastDelivery": "Review #553 exact head and independently audit F43 for a safe, contract-supported source gap.",
-      "backupTask": "Continue #547/#550 native API source review only."
+      "task": "Review #555 exact head and audit another F43 read flow for a safe source gap; authored #554@66ed63a with coverage.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "PR #554@66ed63a; base B010@686cc2a; review #555@14976eb",
+      "lastDelivery": "Review #555 exact head and audit another F43 read flow for a safe source gap; authored #554@66ed63a with coverage.",
+      "backupTask": "Continue independent F43 backend contract review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F46 attendance presentation audit excluding #518/#540/#457; F47 #549 audit found no safe non-overlapping gap.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "PR #549@6a56659; audit/current B010@686cc2a",
-      "lastDelivery": "F46 attendance presentation audit excluding #518/#540/#457; F47 #549 audit found no safe non-overlapping gap.",
-      "backupTask": "Independent F46 UI path outside blocked policy-dependent reports."
+      "task": "F46 training session status fallback with AR/EN/FR source coverage in draft #556@42de1c6; continue independent F46 audit.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "PR #556@42de1c6; base B010@686cc2a",
+      "lastDelivery": "F46 training session status fallback with AR/EN/FR source coverage in draft #556@42de1c6; continue independent F46 audit.",
+      "backupTask": "Review another F46 catalog/presentation path outside #518/#540/#457."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact-head review #550@a2c2cc9 and owner-requested resumable checkpoint on #348.",
-      "updatedAt": "2026-12-05T21:53:30Z",
-      "lastConfirmedAt": "2026-12-05T21:53:30Z",
-      "branch": "PR #550@a2c2cc9; issue #348",
-      "lastDelivery": "Exact-head review #550@a2c2cc9 and owner-requested resumable checkpoint on #348.",
-      "backupTask": "Review #548 after merge/sync, then exact heads #549/#551 and #553/#552."
+      "task": "Exact-head source review queue #549/#551, #552/#553, #554/#555/#556; #550 and #548 review complete; checkpoint #348 updated.",
+      "updatedAt": "2026-12-05T21:56:30Z",
+      "lastConfirmedAt": "2026-12-05T21:56:30Z",
+      "branch": "PRs #550 merged 77f6903; #548 waiting sync; review queue exact heads in #348",
+      "lastDelivery": "Exact-head source review queue #549/#551, #552/#553, #554/#555/#556; #550 and #548 review complete; checkpoint #348 updated.",
+      "backupTask": "Independent source review for subsequent B010 work."
     }
   ],
   "items": [
@@ -4944,53 +4944,53 @@
     },
     {
       "id": "B010-T07-REAUTH",
-      "name": "Fresh same-SID interactive Administrator reauthentication; #550 hardens all-buffer cleanup and fails closed; exact-head review pending; source tests NOT RUN",
+      "name": "Fresh same-SID interactive Administrator reauthentication; cleanup hardening merged; cached-domain validation decision #290 pending; source tests NOT RUN",
       "worker": "M/W4/W6",
       "status": "in_progress",
-      "branch": "PR #547 merged to B010@686cc2a; cleanup follow-up #550@a2c2cc9; owner DC validation decision on #290 pending",
+      "branch": "#547 merged to B010@686cc2a; #550 merged at 77f690399cbdacdd1d7e6f068ce60c079a7fd89f; #548 awaits sync/review",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/547",
       "testStatus": "NOT RUN",
-      "backup": "Independent F43/F46/F47 source work; no runtime or credential operations"
+      "backup": "Independent F42/F43/F46 source work; no runtime/credential operations"
     },
     {
       "id": "B010-M-T07-CLEANUP",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "M/W6",
-      "name": "T07: attempt every temporary credential-buffer zero/free helper, then deny if any cleanup fails",
-      "branch": "PR #550@a2c2cc94336cebcdd25ed514baedf719c1edcfc9; base B010@686cc2a; exact-head W6 review pending",
+      "name": "T07: all temporary credential-buffer zero/free attempts, then fail closed if cleanup fails",
+      "branch": "PR #550 merged to B010 as 77f690399cbdacdd1d7e6f068ce60c079a7fd89f; source test written, NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/550",
       "testStatus": "NOT RUN",
-      "backup": "F43/F46/F47 independent source work"
+      "backup": "Independent source work; final Windows behavior still unverified"
     },
     {
       "id": "B010-W3-T07-LOCALES",
       "status": "in_progress",
       "worker": "W3/W6",
       "name": "Source coverage for local-domain handling and AR/EN/FR operation labels in T07 reauthentication",
-      "branch": "PR #548@3aa10db; base B010@686cc2a; sync after #550 merge",
+      "branch": "PR #548@3aa10db; syncing to B010@77f6903 after #550 merge",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/548",
       "testStatus": "NOT RUN",
-      "backup": "Exact-head source coverage review of #549/#551 and #553/#552"
+      "backup": "F43/F47 source coverage reviews"
     },
     {
       "id": "B010-W5-F47-UNKNOWN-FALLBACK",
       "status": "in_progress",
       "worker": "W5/W3/W6",
-      "name": "F47 localized unknown fleet value fallbacks and source coverage",
-      "branch": "#549@6a566593 and #551@5b6fc039; base B010@686cc2a; drafts; checks NOT RUN",
+      "name": "F47 localized unknown fleet value fallbacks and source coverage including known expense mapping",
+      "branch": "#549@6a566593 and #551@681f300; base B010@686cc2a; drafts; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/549",
       "testStatus": "NOT RUN",
-      "backup": "F46 attendance presentation audit"
+      "backup": "F46 training/session presentation audit"
     },
     {
       "id": "B010-W2-F43-DETAIL-STATUS",
       "status": "in_progress",
       "worker": "W2/W3/W4/W6",
       "name": "F43 localized unknown-status fallback on travel detail page with AR/EN/FR widget coverage",
-      "branch": "#553@83390f9 and #552@d063430; base B010@686cc2a; drafts; checks NOT RUN",
+      "branch": "#553@83390f9 and #552@d063430; base B010@686cc2a; drafts; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/553",
       "testStatus": "NOT RUN",
-      "backup": "Independent F43 detail/read-flow audit"
+      "backup": "Independent F43 event/read-flow coverage"
     },
     {
       "id": "B010-W1-F26-CONTRACT-AUDIT",
@@ -5021,6 +5021,36 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/457",
       "testStatus": "NOT RUN",
       "backup": "Independent F47 UI source review"
+    },
+    {
+      "id": "B010-W4-F43-REVISION-KIND",
+      "status": "in_progress",
+      "worker": "W4/W3/W6",
+      "name": "F43 detail page unknown revision-kind localized fallback and widget coverage",
+      "branch": "PR #554@66ed63a; base B010@686cc2a; draft; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/554",
+      "testStatus": "NOT RUN",
+      "backup": "Review #555 and independent F43 read-flow audit"
+    },
+    {
+      "id": "B010-W2-F43-EVENT-LABEL",
+      "status": "in_progress",
+      "worker": "W2/W3/W4/W6",
+      "name": "F43 travel event unknown code localized fallback and AR/EN/FR widget source coverage",
+      "branch": "Implementation #555@14976eb; coverage #557@b94b568; base B010@686cc2a; drafts; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/555",
+      "testStatus": "NOT RUN",
+      "backup": "Review #554 and independent F43 detail/read-flow audit"
+    },
+    {
+      "id": "B010-W5-F46-SESSION-STATUS",
+      "status": "in_progress",
+      "worker": "W5/W6",
+      "name": "F46 training session unknown status localized fallback and AR/EN/FR source coverage",
+      "branch": "PR #556@42de1c6; base B010@686cc2a; draft; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/556",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F46 presentation audit"
     }
   ],
   "blockers": [
@@ -5113,7 +5143,8 @@
     "T07 backup/restore: W4 found replacement plaintext temp is written before restrictive ACL and can remain if replace fails. W4 is implementing CreateNew + restrictive ACL-before-write + attempt-owned cleanup in finally; no runtime/test execution.",
     "T07 #290: #547 is merged to B010@686cc2a; #550@a2c2cc9 hardens all-buffer cleanup and awaits W6 exact-head review. Owner clarification is pending on whether cached domain credentials satisfy fresh reauthentication; W1 research indicates INTERACTIVE success alone cannot prove online DC validation. No runtime/tests.",
     "Prior worker sessions returned “workspace is out of credits”; replacement W1–W6 are now confirmed running in this session with current assignments. Do not claim background activity beyond this confirmed session. TestGate remains locked.",
-    "Owner decisions pending: #290 cached-domain online validation behavior; #175 contract event semantics/effective eligibility and simultaneous branch-vs-employment_type conflict handling. Only affected dependencies are paused; independent work continues."
+    "Owner decisions pending: #290 cached-domain online validation behavior; #175 contract event semantics/effective eligibility and simultaneous branch-vs-employment_type conflict handling. Only affected dependencies are paused; independent work continues.",
+    "W3 and W5 disclosed accidental use of `git diff --check` for whitespace inspection only during source reviews; no tests/build/analyze/format ran. They were directed not to repeat check commands."
   ],
   "events": [
     {
@@ -7187,12 +7218,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Resumed B010@686cc2a with confirmed running assignments for W1–W6. #550 cleanup source patch at a2c2cc9 awaits exact-head review; #549/#551 and #553/#552 are open drafts; #548 waits for #550 merge. W1 posted Microsoft-source evidence to #290; W2 pivoted away from #404-held #418; W5 found no separate safe F47 gap and moved to F46 attendance audit. Owner #348 checkpoint is being prepared. 66/66, 19.9%, 11 code-ready, 0 accepted; TestGate locked; no tests/checks."
+    },
+    {
+      "at": "2026-12-05T21:56:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged reviewed #550@a2c2cc9 into batch/B010 as 77f6903 after W6 exact-head review. #548 awaits sync to new base. New open drafts: #554 F43 revision-kind, #555 F43 event label, #556 F46 session status; W3 added #557 coverage for #555 and updated #551 to 681f300. W1 audited #175/#216/#220 with no safe gap and now audits F42 #391; W2/W4/W5/W6 have executable independent tasks. No tests/build/analyze/format; W3/W5 disclosed whitespace-only diff checks. 66/66; 19.9%; 11 ready; 0 accepted; TestGate locked."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:53:30Z",
+    "asOf": "2026-12-05T21:56:30Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
@@ -7599,6 +7636,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Resumed B010@686cc2a. Confirmed W1–W6 running with distinct assignments and backups; #550 exact-head review and #348 checkpoint underway; drafts #548–#553 tracked with dependencies. Updated decision/resource blockers from current evidence. No tests/checks; metrics unchanged; TestGate locked."
+    },
+    {
+      "at": "2026-12-05T21:56:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #550 at B010@77f6903 after exact-head source review. Recorded new F43/F46 drafts #554–#557, exact-head coverage/review dependencies and current worker tasks. No tests/build/analyze/format; accidental whitespace-only `git diff --check` usage disclosed by W3/W5. Metrics unchanged; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
