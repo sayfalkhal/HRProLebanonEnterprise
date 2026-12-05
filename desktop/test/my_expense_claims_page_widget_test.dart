@@ -1,0 +1,340 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/my_expense_claims_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+final class _MyExpenseSession extends SessionController {
+  @override
+  String? build() => 'my-expense-session';
+}
+
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+const _company = Company('company-a', 'A', {
+  'ar': 'شركة أ',
+  'en': 'Company A',
+  'fr': 'Société A',
+});
+
+Map<String, Object?> _claimRow(String id, String status, int version) => {
+  'id': id,
+  'status': status,
+  'version': version,
+  'current_revision': 1,
+  'created_at': '2026-12-01T00:00:00Z',
+  'updated_at': '2026-12-01T00:00:00Z',
+};
+
+Map<String, Object?> _collection(
+  List<Map<String, Object?>> claims, {
+  bool canCreate = false,
+  int? employeeVersion,
+}) => {
+  'claims': claims,
+  'capabilities': {'can_create_draft': canCreate},
+  if (employeeVersion != null) 'employee_version': employeeVersion,
+};
+
+Map<String, Object?> _detail({
+  required String id,
+  required String status,
+  required int version,
+  bool canSubmit = false,
+  bool canResubmit = false,
+  bool canCorrect = false,
+}) => {
+  'claim': {
+    'id': id,
+    'status': status,
+    'version': version,
+    'current_revision': 1,
+    'created_at': '2026-12-01T00:00:00Z',
+    'updated_at': '2026-12-01T00:00:00Z',
+  },
+  'revisions': [
+    {
+      'revision': 1,
+      'incurred_on': '2026-12-01',
+      'amount': '12.50',
+      'currency': 'USD',
+      'category_id': 'category-a',
+      'project_reference': null,
+      'cost_center_id': null,
+      'purpose': 'Travel expense',
+      'created_at': '2026-12-01T00:00:00Z',
+    },
+  ],
+  'history': [
+    {
+      'version': version,
+      'event': 'draft_created',
+      'created_at': '2026-12-01T00:00:00Z',
+    },
+  ],
+  'review_cycles': const [],
+  'capabilities': {
+    'can_submit': canSubmit,
+    'can_resubmit': canResubmit,
+    'can_correct': canCorrect,
+  },
+};
+
+Map<String, Object?> _choices() => {
+  'categories': [
+    {
+      'id': 'category-a',
+      'code': 'MEALS',
+      'label_ar': 'وجبات',
+      'label_en': 'Meals',
+      'label_fr': 'Repas',
+    },
+  ],
+  'currencies': ['USD'],
+  'capabilities': {'can_read_choices': true},
+};
+
+Widget _app(http.Client client, Locale locale) => ProviderScope(
+  overrides: [
+    sessionProvider.overrideWith(_MyExpenseSession.new),
+    hostProvider.overrideWithValue(
+      HostClient(
+        Uri.parse('https://server200:8788'),
+        client,
+        allowLoopbackHttp: false,
+      ),
+    ),
+  ],
+  child: MaterialApp(
+    locale: locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: const MyExpenseClaimsPage(company: _company),
+  ),
+);
+
+String _between(String source, String start, String end) {
+  final startAt = source.indexOf(start);
+  expect(startAt, isNonNegative, reason: 'missing source section: $start');
+  final endAt = source.indexOf(end, startAt + start.length);
+  expect(endAt, greaterThan(startAt), reason: 'missing source boundary: $end');
+  return source.substring(startAt, endAt);
+}
+
+void main() {
+  for (final locale in [
+    (Locale('ar'), 'مسودة', 'إرسال', 'سحب', 'إنشاء المسودة', 'مطالبة جديدة'),
+    (Locale('en'), 'Draft', 'Submit', 'Withdraw', 'Draft created', 'New claim'),
+    (Locale('fr'), 'Brouillon', 'Soumettre', 'Retirer', 'Brouillon créé', 'Nouvelle demande'),
+  ]) {
+    testWidgets('self claim status and actions are localized for ${locale.$1.languageCode}', (
+      tester,
+    ) async {
+      final requests = <http.Request>[];
+      final statuses = ['draft', 'withdrawn', 'submitted', 'pending', 'approved', 'rejected'];
+      final rows = [
+        for (var index = 0; index < statuses.length; index++)
+          _claimRow('claim-$index', statuses[index], index + 1),
+      ];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+          return _json(_collection(rows));
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-0')) {
+          return _json(_detail(id: 'claim-0', status: 'draft', version: 1, canSubmit: true));
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+          return _json(_choices());
+        }
+        fail('Unexpected self-service request ${request.method} ${request.url}');
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(_app(client, locale.$1));
+      await tester.pumpAndSettle();
+
+      final expectedStatuses = switch (locale.$1.languageCode) {
+        'ar' => ['مسودة', 'مسحوبة', 'مرسلة', 'قيد المراجعة', 'موافق عليها', 'مرفوضة'],
+        'fr' => ['Brouillon', 'Retirée', 'Soumise', 'En attente', 'Approuvée', 'Rejetée'],
+        _ => ['Draft', 'Withdrawn', 'Submitted', 'Pending', 'Approved', 'Rejected'],
+      };
+      for (final expected in expectedStatuses) {
+        expect(find.text(expected), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('my-expense-claim-create')), findsNothing);
+
+      await tester.tap(find.text(locale.$2).first);
+      await tester.pumpAndSettle();
+      expect(find.text(locale.$3), findsOneWidget);
+      expect(find.text(locale.$4), findsOneWidget);
+      expect(find.text(locale.$5), findsOneWidget);
+
+      for (final request in requests) {
+        expect(request.method, 'GET');
+        expect(request.url.queryParameters, isEmpty);
+        expect(request.url.path, startsWith('/v1/companies/company-a/my-expense-'));
+        expect(request.url.path, isNot(contains('/employees/')));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('draft submit uses own route, claim version, and operation ID', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    var submitted = false;
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+        return _json(_collection([_claimRow('claim-a', submitted ? 'submitted' : 'draft', submitted ? 8 : 7)]));
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+        return _json(_detail(id: 'claim-a', status: submitted ? 'submitted' : 'draft', version: submitted ? 8 : 7, canSubmit: !submitted));
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+        return _json(_choices());
+      }
+      if (request.method == 'POST' && request.url.path.endsWith('/my-expense-claims/claim-a/submit')) {
+        expect(request.headers['if-match'], '7');
+        expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+        expect(jsonDecode(request.body), isEmpty);
+        expect(request.url.queryParameters, isEmpty);
+        submitted = true;
+        return _json({'claim': {'id': 'claim-a', 'status': 'submitted', 'version': 8, 'revision': 1}});
+      }
+      fail('Unexpected self-service request ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(_app(client, const Locale('en')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Draft').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('my-expense-claim-action-submit')));
+    await tester.pumpAndSettle();
+
+    final mutation = requests.singleWhere((request) => request.method == 'POST');
+    expect(mutation.url.path, '/v1/companies/company-a/my-expense-claims/claim-a/submit');
+    expect(mutation.url.path, isNot(contains('/employees/')));
+    expect(mutation.headers['if-match'], '7');
+    expect(mutation.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('create draft is server gated and uses employee version and operation ID', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    var created = false;
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+        return _json(_collection(
+          created ? [_claimRow('claim-new', 'draft', 1)] : const [],
+          canCreate: true,
+          employeeVersion: 23,
+        ));
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+        return _json(_choices());
+      }
+      if (request.method == 'POST' && request.url.path == '/v1/companies/company-a/my-expense-claims') {
+        expect(request.headers['if-match'], '23');
+        expect(request.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body.keys.toSet(), {
+          'incurred_on', 'amount', 'currency', 'category_id', 'purpose',
+          'project_reference', 'cost_center_id',
+        });
+        expect(body, isNot(contains('employee_id')));
+        expect(body, isNot(contains('branch_id')));
+        created = true;
+        return _json({'claim': {'id': 'claim-new', 'status': 'draft', 'version': 1, 'revision': 1}}, 201);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-new')) {
+        return _json(_detail(id: 'claim-new', status: 'draft', version: 1));
+      }
+      fail('Unexpected self-service request ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(_app(client, const Locale('en')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('my-expense-claim-create')));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '2026-12-01');
+    await tester.enterText(fields.at(1), '12.50');
+    await tester.enterText(fields.at(2), 'Travel expense');
+    final selectors = find.byType(DropdownButtonFormField<String>);
+    await tester.tap(selectors.at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Meals').last);
+    await tester.pumpAndSettle();
+    await tester.tap(selectors.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('USD').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    final creation = requests.singleWhere(
+      (request) => request.method == 'POST' && request.url.path.endsWith('/my-expense-claims'),
+    );
+    expect(creation.url.queryParameters, isEmpty);
+    expect(creation.headers['if-match'], '23');
+    expect(creation.headers['x-operation-id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(creation.url.path, isNot(contains('/employees/')));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('self-service claim client keeps every mutation on own routes with concurrency headers', () {
+    final source = File('lib/data/host_client.dart').readAsStringSync();
+    final page = File('lib/presentation/my_expense_claims_page.dart').readAsStringSync();
+    final create = _between(
+      source,
+      'Future<Map<String, dynamic>> createMyExpenseClaimDraft(',
+      'Future<Map<String, dynamic>> myExpenseClaimDetail(',
+    );
+    final withdraw = _between(
+      source,
+      'Future<Map<String, dynamic>> withdrawMyExpenseClaim(',
+      'Future<Map<String, dynamic>> _myExpenseClaimMutation(',
+    );
+    final mutation = _between(
+      source,
+      'Future<Map<String, dynamic>> _myExpenseClaimMutation(',
+      'Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(',
+    );
+
+    expect(create, contains(r"'/v1/companies/$company/my-expense-claims'"));
+    expect(create, contains(r"'if-match': '$employeeVersion'"));
+    expect(create, contains("'x-operation-id': operation"));
+    expect(withdraw, contains(r"'/v1/companies/$company/my-expense-claims/$claimId/withdraw'"));
+    expect(withdraw, contains(r"'if-match': '$claimVersion'"));
+    expect(withdraw, contains("'x-operation-id': operation"));
+    expect(mutation, contains(r"'/v1/companies/$company/my-expense-claims/$claimId/$action'"));
+    expect(mutation, contains(r"'if-match': '$claimVersion'"));
+    expect(mutation, contains("'x-operation-id': operation"));
+    expect(source, contains("resubmit ? 'resubmit' : 'submit'"));
+    expect(page, contains("list.capabilities['can_create_draft'] != true"));
+    expect(page, contains('final employeeVersion = list.employeeVersion'));
+    expect(page, isNot(contains("'/employees/")));
+    expect(page, isNot(contains('branch_id')));
+    expect(page, isNot(contains('employee_id')));
+  });
+}
