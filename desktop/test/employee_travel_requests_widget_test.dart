@@ -130,6 +130,9 @@ void main() {
 
     final methodsAndPaths = <String>[];
     Map<String, dynamic>? savedBody;
+    String? cancelPath;
+    String? cancelIfMatch;
+    String? cancelOperationId;
     var current = <String, dynamic>{};
     final client = MockClient((request) async {
       final path = request.url.path;
@@ -186,6 +189,18 @@ void main() {
         );
       }
       expect(request.method, 'POST');
+      if (path.endsWith('/cancel')) {
+        cancelPath = path;
+        cancelIfMatch = request.headers['if-match'];
+        cancelOperationId = request.headers['x-operation-id'];
+        expect(jsonDecode(request.body), <String, Object?>{});
+        current = _travelRequest(status: 'cancelled', version: 3);
+        return http.Response(
+          jsonEncode({'request': current}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       expect(path, '/v1/companies/company-id/travel/requests/request-id/submit');
       expect(request.headers['if-match'], '1');
       expect(jsonDecode(request.body), <String, Object?>{});
@@ -224,6 +239,20 @@ void main() {
 
     expect(methodsAndPaths, contains('POST /v1/companies/company-id/travel/requests/request-id/submit'));
     expect(find.textContaining('Pending approval'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('travel-request-cancel-request-id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel request').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      cancelPath,
+      '/v1/companies/company-id/travel/requests/request-id/cancel',
+    );
+    expect(cancelIfMatch, '2');
+    expect(cancelOperationId, matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(find.textContaining('Cancelled'), findsOneWidget);
   });
 
   testWidgets('approved amendment preserves branch and uses the versioned amendment route', (
@@ -488,5 +517,149 @@ void main() {
     expect(find.text('Recorded by ID: creator-original'), findsOneWidget);
     expect(find.text('125.50 USD'), findsOneWidget);
     expect(find.textContaining('no actual costs, claims, or payments'), findsOneWidget);
+  });
+
+  testWidgets('detail renders empty history for a rejected request', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/travel/requests')) {
+        return http.Response(
+          jsonEncode({
+            'requests': [_travelRequest(status: 'rejected', version: 3)],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': false,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(
+        request.url.path,
+        '/v1/companies/company-id/travel/requests/request-id',
+      );
+      return http.Response(
+        jsonEncode({
+          'request': _travelRequest(status: 'rejected', version: 3),
+          'revisions': [],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-request-id')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Rejected'), findsOneWidget);
+    expect(find.text('No revisions are recorded.'), findsOneWidget);
+  });
+
+  testWidgets('retains amendment estimates after decision without rewriting history', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/travel/requests')) {
+        return http.Response(
+          jsonEncode({
+            'requests': [_travelRequest(status: 'approved', version: 4)],
+            'capabilities': {
+              'can_read': true,
+              'can_manage': false,
+              'can_review': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      return http.Response(
+        jsonEncode({
+          'request': _travelRequest(status: 'approved', version: 4),
+          'revisions': [
+            {
+              'revision': 2,
+              'revision_kind': 'amendment',
+              'branch_id': 'branch-original',
+              'destination': 'Tripoli',
+              'business_purpose': 'Supplier visit',
+              'departure_on': '2032-06-03',
+              'return_on': '2032-06-04',
+              'project_id': null,
+              'cost_center_id': null,
+              'estimated_amount': '125.50',
+              'estimated_currency': 'USD',
+              'approval_policy_id': 'policy-original',
+              'approval_policy_version': 2,
+              'submitted_by': 'submitter-original',
+              'created_by': 'creator-original',
+              'created_at': '2032-02-03T12:00:00Z',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-request-id')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Approved'), findsOneWidget);
+    expect(find.textContaining('Amendment'), findsOneWidget);
+    expect(find.text('125.50 USD'), findsOneWidget);
+    expect(find.text('Destination: Tripoli'), findsOneWidget);
+  });
+
+  testWidgets('localizes pending approval and exposes cancellation in Arabic and French', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': false,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [_travelRequest(status: 'pending_approval', version: 2)],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('ar'));
+    expect(find.textContaining('بانتظار الموافقة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
+
+    await _pumpTravelPage(tester, client, locale: const Locale('fr'));
+    expect(find.textContaining('En attente d’approbation'), findsOneWidget);
+    expect(find.byKey(const ValueKey('travel-request-cancel-request-id')), findsOneWidget);
   });
 }
