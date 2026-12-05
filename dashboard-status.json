@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:58:00Z",
+  "updatedAt": "2026-12-05T07:00:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,10 +68,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 reviewer queue UI delivered as #390@7b4ce32; now audit approved F42 claims UI/payment workflow gaps and prepare next client slice.",
-      "updatedAt": "2026-12-05T06:58:00Z",
-      "lastConfirmedAt": "2026-12-05T06:58:00Z",
-      "branch": "task/B010-W2-F43-review-queue-ui@7b4ce32",
+      "task": "F42 stage-2 UI/client from #220/7433773107 on batch/B010@ea28038: category/currency/review config and claim submit/review workflow; no limits (#391), receipts, payment/export.",
+      "updatedAt": "2026-12-05T07:00:00Z",
+      "lastConfirmedAt": "2026-12-05T07:00:00Z",
+      "branch": "F42 UI task from batch/B010@ea28038",
       "lastDelivery": "W2 opened #385 and #387; reviewer queue UI is the next additive scoped page, no global list."
     },
     {
@@ -90,10 +90,10 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Begin F42 stage-2 backend from batch/B010@459d601, migration120 after reserved F44 #119; exact #220 contract then configurable policy+claim workflow.",
-      "updatedAt": "2026-12-05T06:55:00Z",
-      "lastConfirmedAt": "2026-12-05T06:55:00Z",
-      "branch": "F42 branch from batch/B010@459d601; #389@ccaf327",
+      "task": "F42 stage-2 backend migration120 + categories/currencies/review policy and claim submit/review/reject/resubmit/correction per #220/7433773107; limit semantics separately await #391.",
+      "updatedAt": "2026-12-05T07:00:00Z",
+      "lastConfirmedAt": "2026-12-05T07:00:00Z",
+      "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
       "lastDelivery": "#389@d70bbb4 captured actual authenticated submitter; W6 identified two follow-on trigger/history invariants; W4 source fix pending."
     },
     {
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "F47 source audit #363/#364 vs #238/#360, separating safe fixes from unresolved owner policy; then review #390/F42 branch.",
-      "updatedAt": "2026-12-05T06:58:00Z",
-      "lastConfirmedAt": "2026-12-05T06:58:00Z",
+      "task": "Read-only F47 #363/#364 audit versus owner #238/#360; then review W4 F42 #220 stage-2 backend and W2 UI.",
+      "updatedAt": "2026-12-05T07:00:00Z",
+      "lastConfirmedAt": "2026-12-05T07:00:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "Verified #388 scope controls and #389 latest grant coverage; F43 queue contract is manager execution detail; no checks."
     }
@@ -3969,10 +3969,10 @@
       "id": "B010-F42-REVIEW-POLICY-WORKFLOW",
       "status": "in_progress",
       "worker": "W4/W2/W3/W6",
-      "name": "W4 assigned F42 backend stage 2 under #220: configurable category/currency/ordered review policy, submit/review/reject/resubmit/correction; manager/proxy until #246, no defaults/FX, no byte uploads. Migration120 follows W1 reserved #119. W2 plans UI, W3 tests NOT RUN.",
-      "branch": "F42 task branch from batch/B010@459d601",
+      "name": "W4 contract #220/7433773107: exact-scope category/currency/review policy + claim submit/review/reject/resubmit/correction, migration120, manager/proxy until #246, no receipt refs. W2 builds UI/client in parallel; amount-limit semantics await #391; settlement/export later.",
+      "branch": "task/B010-W4-F42-workflow-foundation from batch/B010@459d601",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
-      "updatedAt": "2026-12-05T06:55:00Z"
+      "updatedAt": "2026-12-05T07:00:00Z"
     },
     {
       "id": "B010-F42-UI-NEXT-SLICE",
@@ -3982,6 +3982,15 @@
       "branch": "F42 UI follow-up after PR #390",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
       "updatedAt": "2026-12-05T06:58:00Z"
+    },
+    {
+      "id": "B010-F42-LIMIT-POLICY",
+      "status": "blocked",
+      "worker": "M/OWNER",
+      "name": "Owner decision #391: #220 approved configurable limits but did not define per-claim vs period aggregation or overage behavior. No cap assumed; only limit enforcement blocked.",
+      "branch": "issue #391",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/391",
+      "updatedAt": "2026-12-05T07:00:00Z"
     }
   ],
   "blockers": [
@@ -4025,7 +4034,8 @@
     "Process integrity: W5 reported accidental `git diff --check` during F43 UI source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. Record disclosed; avoid further checks.",
     "Process integrity: W5 disclosed accidental git diff --check while doing F43 source review at 06:21 UTC; no tests/build/analyze/format/codegen/setup were run. No further checks.",
     "RESOLVED: #382 closed with deleted base; replacement PR #388 is open on batch/B010 at #388@7e284a1, mergeability awaiting GitHub refresh and W6 review.",
-    "F43 #389@d70bbb4 remains blocked from integration on W6 findings: rejected amendment/cancellation must restore prior submitted_by, and event guards must bind actor/operation to current revision/decision. W4 fixing; W3 adds NOT RUN cases; independent work continues."
+    "F43 #389@d70bbb4 remains blocked from integration on W6 findings: rejected amendment/cancellation must restore prior submitted_by, and event guards must bind actor/operation to current revision/decision. W4 fixing; W3 adds NOT RUN cases; independent work continues.",
+    "F42 configurable amount-limit semantics await owner decision #391; no cap or overage rule is invented. Categories/currencies/review/claim workflow proceed. F37 legal/FX policy stays isolated where applicable."
   ],
   "events": [
     {
@@ -5433,6 +5443,12 @@
       "worker": "W6",
       "status": "active",
       "message": "Started F47 source audit against #238/#360, distinguishing policy-blocked access from independent implementation."
+    },
+    {
+      "at": "2026-12-05T07:00:00Z",
+      "worker": "M/W4",
+      "status": "active",
+      "message": "F42 stage-2 contract frozen in #220/7433773107; W4 migration120/backend and W2 UI proceed. Amount-limit semantics isolated to owner decision #391."
     }
   ],
   "progressV2": {
