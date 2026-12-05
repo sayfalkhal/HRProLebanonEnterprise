@@ -184,6 +184,43 @@ class TrainingCourseRecord {
   };
 }
 
+class TrainingInstructorRecord {
+  const TrainingInstructorRecord({
+    required this.id,
+    required this.providerId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId;
+  final int version;
+
+  factory TrainingInstructorRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingInstructorRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
 class TrainingProvidersResult {
   const TrainingProvidersResult({
     required this.providers,
@@ -257,9 +294,21 @@ enum TrainingDeliveryMode { in_person, remote, hybrid }
 
 enum TrainingSessionStatus { draft, scheduled, cancelled, completed }
 
+class TrainingInstructorsResult {
+  const TrainingInstructorsResult({
+    required this.instructors,
+    required this.capabilities,
+  });
+
+  final List<TrainingInstructorRecord> instructors;
+  final TrainingCatalogCapabilities capabilities;
+}
+
 enum TrainingProviderStatus { active, archived }
 
 enum TrainingCourseStatus { draft, active, archived }
+
+enum TrainingInstructorStatus { active, archived }
 
 class CompanyRoleDefinition {
   const CompanyRoleDefinition({
@@ -4047,6 +4096,88 @@ class HostClient {
           )
           .toList(),
       capabilities: capabilities,
+    );
+  }
+
+  Future<TrainingInstructorsResult> trainingInstructors(
+    String token,
+    String company, {
+    String? providerId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      queryParameters: {
+        if (providerId != null) 'provider_id': providerId,
+      },
+    );
+    return TrainingInstructorsResult(
+      instructors: (body['instructors'] as List)
+          .map(
+            (row) => TrainingInstructorRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingInstructor(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingInstructor(
+    String token,
+    String company,
+    String instructorId,
+    int version,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/instructors/$instructorId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
     );
   }
 

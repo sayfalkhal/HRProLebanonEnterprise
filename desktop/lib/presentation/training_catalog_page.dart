@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
+import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'training_instructors_page.dart';
 
 String _trainingCatalogText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -75,7 +77,7 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _load();
   }
 
@@ -256,22 +258,28 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
               key: const ValueKey('training-courses-tab'),
               text: _trainingCatalogText(context, 'الدورات', 'Courses', 'Cours'),
             ),
+            Tab(
+              key: const ValueKey('training-instructors-tab'),
+              text: _trainingCatalogText(context, 'المدربون', 'Instructors', 'Formateurs'),
+            ),
           ],
         ),
       ),
       floatingActionButton: !_loading && _error == null && canManage
           ? AnimatedBuilder(
               animation: _tabs,
-              builder: (context, _) => FloatingActionButton.extended(
-                key: ValueKey(_tabs.index == 0 ? 'training-add-provider' : 'training-add-course'),
-                onPressed: _tabs.index == 0 ? _createProvider : _createCourse,
-                icon: const Icon(Icons.add),
-                label: Text(
-                  _tabs.index == 0
-                      ? _trainingCatalogText(context, 'إضافة مزوّد', 'Add provider', 'Ajouter un prestataire')
-                      : _trainingCatalogText(context, 'إضافة دورة', 'Add course', 'Ajouter un cours'),
-                ),
-              ),
+              builder: (context, _) => _tabs.index == 2
+                  ? const SizedBox.shrink()
+                  : FloatingActionButton.extended(
+                      key: ValueKey(_tabs.index == 0 ? 'training-add-provider' : 'training-add-course'),
+                      onPressed: _tabs.index == 0 ? _createProvider : _createCourse,
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        _tabs.index == 0
+                            ? _trainingCatalogText(context, 'إضافة مزوّد', 'Add provider', 'Ajouter un prestataire')
+                            : _trainingCatalogText(context, 'إضافة دورة', 'Add course', 'Ajouter un cours'),
+                      ),
+                    ),
             )
           : null,
       body: _loading
@@ -283,6 +291,7 @@ class _TrainingCatalogPageState extends ConsumerState<TrainingCatalogPage>
               children: [
                 _providersPanel(context, locale),
                 _coursesPanel(context, locale),
+                TrainingInstructorsPage(company: widget.company),
               ],
             ),
     );
