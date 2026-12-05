@@ -188,6 +188,7 @@ class TravelExpenseClaimLink {
     required this.linkedAt,
     required this.linkedBy,
     required this.approvedTravelRevision,
+    required this.reviewRequired,
   });
 
   final String id;
@@ -198,6 +199,7 @@ class TravelExpenseClaimLink {
   final String linkedAt;
   final String linkedBy;
   final int approvedTravelRevision;
+  final bool reviewRequired;
 
   factory TravelExpenseClaimLink.fromJson(Map<String, dynamic> json) =>
       TravelExpenseClaimLink(
@@ -209,6 +211,7 @@ class TravelExpenseClaimLink {
         linkedAt: json['linked_at'] as String,
         linkedBy: json['linked_by'] as String,
         approvedTravelRevision: json['approved_travel_revision'] as int,
+        reviewRequired: json['review_required'] as bool,
       );
 }
 

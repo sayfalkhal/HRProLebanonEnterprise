@@ -375,7 +375,29 @@ class _EmployeeTravelRequestDetailPageState
                   key: ValueKey('travel-expense-link-${link.claimId}'),
                   contentPadding: EdgeInsets.zero,
                   title: Text('${_travelHistoryText(context, 'معرّف المطالبة', 'Claim ID', 'ID de la note')}: ${link.claimId}', textDirection: TextDirection.ltr),
-                  subtitle: Text('${_travelHistoryText(context, 'الحالة', 'Status', 'Statut')}: ${link.claimStatus} · ${_travelHistoryText(context, 'الإصدار', 'Version', 'Version')} ${link.claimVersion}'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${_travelHistoryText(context, 'الحالة', 'Status', 'Statut')}: ${link.claimStatus} · ${_travelHistoryText(context, 'الإصدار', 'Version', 'Version')} ${link.claimVersion}'),
+                      if (link.reviewRequired)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            _travelHistoryText(
+                              context,
+                              'تتطلب هذه المطالبة مراجعة يدوية بسبب تغيير في أهلية الرحلة أو إلغائها. لم يتم عكس الربط تلقائياً.',
+                              'This claim needs manual review because the trip eligibility changed or the trip was cancelled. The link was not reversed automatically.',
+                              'Cette note nécessite une vérification manuelle, car l’admissibilité du voyage a changé ou le voyage a été annulé. Le lien n’a pas été annulé automatiquement.',
+                            ),
+                            key: ValueKey('travel-expense-link-review-${link.claimId}'),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
             if (canOfferLink) ...[
               const SizedBox(height: 8),
