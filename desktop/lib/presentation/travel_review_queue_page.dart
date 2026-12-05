@@ -476,9 +476,26 @@ class _ReviewReasonDialogState extends State<_ReviewReasonDialog> {
         controller: _reason,
         maxLength: 2000,
         maxLines: 4,
-        validator: (value) => value == null || value.trim().isEmpty
-            ? _reviewQueueText(context, 'سبب الرفض مطلوب.', 'A rejection reason is required.', 'Un motif de rejet est obligatoire.')
-            : null,
+        validator: (value) {
+          final reason = value?.trim();
+          if (reason == null || reason.isEmpty) {
+            return _reviewQueueText(
+              context,
+              'سبب الرفض مطلوب.',
+              'A rejection reason is required.',
+              'Un motif de rejet est obligatoire.',
+            );
+          }
+          if (reason.runes.length > 2000) {
+            return _reviewQueueText(
+              context,
+              'يجب ألا يتجاوز سبب الرفض 2000 رمز Unicode.',
+              'The rejection reason must be at most 2000 Unicode code points.',
+              'Le motif de rejet ne peut pas dépasser 2 000 points de code Unicode.',
+            );
+          }
+          return null;
+        },
         decoration: InputDecoration(
           labelText: _reviewQueueText(context, 'السبب *', 'Reason *', 'Motif *'),
         ),
