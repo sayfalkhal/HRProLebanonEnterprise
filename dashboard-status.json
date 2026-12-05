@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T21:14:53Z",
+  "updatedAt": "2026-12-05T21:18:33Z",
   "currentPhase": 4,
-  "currentSubphase": "Manager source-coverage fallback in progress: #543 merged; #544 exact-route fix and #545 F43 localized fallback await exact-head independent review; #546 source-only coverage open. W3/W4/W6 sessions stopped by credit exhaustion; #290 reauth not yet delivered. TestGate locked.",
-  "currentBatch": "batch/B010@5edbf83388508ea6319c16bcd6cfaa780c9d60d1",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. #543 F45 conflict sources merged to B010@5edbf83. #544 F28 route fix synced at 0f4f51b; #545 F43 unknown-status fallback synced at f515011; manager source-only #546 covers both lanes. W1/W2/W3/W4/W5/W6 sessions hit workspace credit limit and are blocked pending resumed resources; manager continues. #290 remains unimplemented. No tests/checks/runtime; TestGate locked.",
-  "next": "Continue independent manager implementation and issue follow-up. When sessions resume, obtain exact-head W6 review for #544/#545/#546 and resume W4 #290 same-SID reauthentication; integrate only after source review. Keep tests NOT RUN until six phases finish and owner authorizes.",
+  "currentSubphase": "Merged #544 F28 exact-route fix, #545 F43 unknown-status localization, and manager source-only #546 coverage. All code remains NOT RUN and unaccepted. W1–W6 sessions are blocked by workspace credit exhaustion; #290 reauth remains unimplemented; manager continues independent work.",
+  "currentBatch": "batch/B010@7de93ad5c2aa6f86ab74b583dc919c5214567bb7",
+  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. Merged #543/#544/#545/#546 into B010@7de93ad; #546 covers F28 exact base/child/review routes and F43 unknown status localization in AR/EN/FR list/detail. Tests NOT RUN; no functional acceptance. W1–W6 session credit blocker remains; #290 reauth not delivered. TestGate locked.",
+  "next": "Continue independent work in B010. When worker resources return, resume W4 #290, run exact-head source/security review for next task heads, and continue the remaining phases; only request final testing after all six phases and explicit owner authorization.",
   "testGate": "locked",
   "phases": [
     {
@@ -4914,10 +4914,10 @@
     },
     {
       "id": "B010-F28-ROUTE-ANCHORS",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W1/W3/W6",
       "name": "Anchor leave-balance base/child/review routes to reject unexpected path prefixes/suffixes",
-      "branch": "PR #544@0f4f51b; base B010@5edbf83; source coverage PR #546@5f3d53c; review pending; NOT RUN",
+      "branch": "PR #544 merged as 789c0ef; source coverage #546 merged as 7de93ad; B010@7de93ad; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/544",
       "testStatus": "NOT RUN",
       "backup": "Keep positive opening/adjustment reset fail-closed until owner decision"
@@ -4926,8 +4926,8 @@
       "id": "B010-F43-UNKNOWN-STATUS",
       "name": "F43 unknown server status uses localized generic label on read page; no workflow inference",
       "worker": "W2/M",
-      "status": "in_progress",
-      "branch": "PR #545@f515011; base B010@5edbf83; manager source coverage PR #546@5f3d53c; exact-head review pending",
+      "status": "code_ready",
+      "branch": "PR #545 merged as 5408005; AR/EN/FR coverage #546 merged as 7de93ad; B010@7de93ad; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/545",
       "testStatus": "NOT RUN",
       "backup": "F46 roster/attendance UI audit; do not touch #518/#540"
@@ -4936,8 +4936,8 @@
       "id": "B010-M-F28-F43-SOURCE-COVERAGE",
       "name": "Write F28 exact-route and F43 localized unknown-status source/widget coverage",
       "worker": "M (QA fallback)",
-      "status": "in_progress",
-      "branch": "PR #546@5f3d53c; base B010@5edbf833; tests written, NOT RUN; W6 review pending",
+      "status": "code_ready",
+      "branch": "PR #546 merged as 7de93ad; coverage written, NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/546",
       "testStatus": "NOT RUN",
       "backup": "Review #544/#545 changes while tests remain locked"
@@ -7064,12 +7064,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@5edbf83 after merge #543. W1 synced #544@0f4f51b and W2 synced #545@f515011; manager authored test-only #546@5f3d53c for F28 exact route cases and F43 AR/EN/FR unknown status in list/detail. W3/W4/W6 (and subsequently W1/W2/W5) sessions returned workspace-credit errors; current exact-head review pending and #290 has no delivered PR. Six phases/66 requirements preserved, metrics unchanged at 19.9% lower bound, 11 code-ready, 0 accepted. TestGate locked; no tests/checks/runtime."
+    },
+    {
+      "at": "2026-12-05T21:18:33Z",
+      "worker": "M",
+      "status": "active",
+      "message": "B010@7de93ad. Merged #544 F28 route anchors (#544 code commit 789c0ef), #545 F43 localized unknown status (5408005), and manager source-only coverage #546 (7de93ad). Coverage checks prefix/suffix rejection and AR/EN/FR list/detail label/raw-code behavior. Tests NOT RUN, no functional acceptance; 66/66, 19.9% lower bound, 11 code-ready/0 accepted unchanged. All W1–W6 remain blocked by session credit limitation; #290 reauth is still pending."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T21:14:53Z",
+    "asOf": "2026-12-05T21:18:33Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
