@@ -472,6 +472,11 @@ class HostF44GoalClient implements F44GoalClient {
 
   Map<String, String> _scopeQuery(F44GoalScope? scope) {
     if (scope == null) return const {};
+    if (scope.type == F44GoalScopeType.team) {
+      throw const FormatException(
+        'Team goal scope is unavailable pending an approved choice source',
+      );
+    }
     if (scope.type == F44GoalScopeType.company) {
       if (scope.id != null) {
         throw const FormatException('Company goal scope cannot have a target ID');
@@ -484,8 +489,8 @@ class HostF44GoalClient implements F44GoalClient {
     }
     final targetKey = switch (scope.type) {
       F44GoalScopeType.employee => 'employee_id',
-      F44GoalScopeType.team => 'team_id',
       F44GoalScopeType.branch => 'branch_id',
+      F44GoalScopeType.team => throw StateError('Handled above'),
       F44GoalScopeType.company => throw StateError('Handled above'),
     };
     return {'scope_kind': _scopeKey(scope.type), targetKey: id};

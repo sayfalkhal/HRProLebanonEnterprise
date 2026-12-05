@@ -113,6 +113,29 @@ void main() {
     expect(requests, 0);
   });
 
+  test('an explicit team tuple remains blocked pending the owner decision', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return _json({'goals': [], 'capabilities': {'can_read': true, 'can_manage': true}});
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _UnavailableReferences(),
+    );
+
+    await expectLater(
+      goals.list(const F44GoalListFilter(
+        scope: F44GoalScope(type: F44GoalScopeType.team, id: 'team-c', label: 'Team C'),
+      )),
+      throwsA(isA<FormatException>()),
+    );
+    expect(requests, 0);
+  });
+
   test('exact branch goal list uses server capabilities without company directory access', () async {
     late http.Request captured;
     final client = MockClient((request) async {
