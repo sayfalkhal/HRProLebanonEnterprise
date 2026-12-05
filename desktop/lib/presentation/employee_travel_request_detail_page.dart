@@ -27,7 +27,7 @@ String _travelHistoryStatus(BuildContext context, String status) => switch (stat
   'approved' => _travelHistoryText(context, 'موافق عليه', 'Approved', 'Approuvé'),
   'rejected' => _travelHistoryText(context, 'مرفوض', 'Rejected', 'Rejeté'),
   'cancelled' => _travelHistoryText(context, 'ملغى', 'Cancelled', 'Annulé'),
-  _ => status,
+  _ => _travelHistoryText(context, 'حالة أخرى', 'Other status', 'Autre état'),
 };
 
 class EmployeeTravelRequestDetailPage extends ConsumerStatefulWidget {
