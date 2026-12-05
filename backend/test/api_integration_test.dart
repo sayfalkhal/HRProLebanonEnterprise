@@ -37994,6 +37994,7 @@ void main() {
             ON CONFLICT DO NOTHING
           '''), parameters: {'company': company});
           String? createdPolicyId;
+          String? createdBranchPolicyId;
           try {
             final branchCreated = await call(
               'POST', '/v1/companies/$company/branches',
@@ -38024,6 +38025,65 @@ void main() {
                 reason: '${otherBranchCreated.body}');
             final otherBranch = otherBranchCreated.body['branch']['id'] as String;
             extraBranchIds.add(otherBranch);
+
+            Future<(String actor, String role, String username)> createBranchScopedActor(
+              String label,
+              List<String> permissions,
+            ) async {
+              final role = 'f42_${label}_$codeSuffix';
+              final username = 'f42_${label}_$suffix';
+              final passwordHash = await Passwords().hash(secret);
+              final actor = await owner.runTx((tx) async {
+                final userRows = await tx.execute(Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@username,@password) RETURNING id::text
+                '''), parameters: {'username': username, 'password': passwordHash});
+                final actorId = userRows.single.first as String;
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,@title)
+                '''), parameters: {
+                  'company': company, 'role': role,
+                  'title': 'Synthetic F42 $label actor',
+                });
+                for (final permission in permissions) {
+                  await tx.execute(Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,@permission)
+                  '''), parameters: {
+                    'company': company, 'role': role, 'permission': permission,
+                  });
+                }
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''), parameters: {'company': company, 'actor': actorId});
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.user_branch_role(company_id,branch_id,user_id,role_code,created_by)
+                  VALUES(CAST(@company AS uuid),CAST(@branch AS uuid),
+                    CAST(@actor AS uuid),@role,CAST(@creator AS uuid))
+                '''), parameters: {
+                  'company': company, 'branch': branch,
+                  'actor': actorId, 'role': role, 'creator': configManagerId,
+                });
+                return actorId;
+              });
+              extraTestActors.add((actor, role));
+              return (actor: actor, role: role, username: username);
+            }
+
+            final choiceReader = await createBranchScopedActor(
+              'claim_choice_reader',
+              ['expense.claim.submit', 'employee.read_sensitive'],
+            );
+            final submitterWithoutSensitive = await createBranchScopedActor(
+              'claim_submit_no_sensitive',
+              ['expense.claim.submit'],
+            );
+            final branchPolicyReviewer = await createBranchScopedActor(
+              'claim_policy_reviewer',
+              ['expense.claim.review', 'employee.read_sensitive'],
+            );
 
             final role = 'f42_config_branch_$codeSuffix';
             final username = 'f42_config_branch_$codeSuffix';
@@ -38072,6 +38132,24 @@ void main() {
             );
             expect(branchLogin.status, 201, reason: '${branchLogin.body}');
             final branchToken = branchLogin.body['token'] as String;
+            final choiceReaderLogin = await call(
+              'POST', '/v1/session',
+              body: {'username': choiceReader.username, 'password': secret},
+            );
+            expect(choiceReaderLogin.status, 201,
+                reason: '${choiceReaderLogin.body}');
+            final choiceReaderToken = choiceReaderLogin.body['token'] as String;
+            final submitNoSensitiveLogin = await call(
+              'POST', '/v1/session',
+              body: {
+                'username': submitterWithoutSensitive.username,
+                'password': secret,
+              },
+            );
+            expect(submitNoSensitiveLogin.status, 201,
+                reason: '${submitNoSensitiveLogin.body}');
+            final submitNoSensitiveToken =
+                submitNoSensitiveLogin.body['token'] as String;
             final companyPath = '/v1/companies/$company';
             final employeeCreated = await call(
               'POST', '$companyPath/employees',
@@ -38111,6 +38189,11 @@ void main() {
             );
             expect(noSensitiveQueue.status, 403);
             expect(noSensitiveQueue.body, {'error': 'forbidden'});
+            await owner.execute(Sql.named('''
+              DELETE FROM hr.role_permission
+              WHERE company_id=CAST(@company AS uuid) AND role_code=@role
+                AND permission IN ('expense.claim.submit','expense.claim.review')
+            '''), parameters: {'company': company, 'role': role});
 
             final initialCategories = await call(
               'GET', '$companyPath$categoryPath', token: managerToken,
@@ -38224,13 +38307,19 @@ void main() {
             );
             expect(branchInitialCategories.status, 200);
             expect(branchInitialCategories.body['categories'], isEmpty);
-            expect(branchInitialCategories.body['capabilities']['can_configure'], isTrue);
+            expect(branchInitialCategories.body['capabilities'], {
+              'can_configure': true, 'can_read_choices': false,
+            });
             expect(branchInitialCurrencies.status, 200);
             expect(branchInitialCurrencies.body['currencies'], isEmpty);
-            expect(branchInitialCurrencies.body['capabilities']['can_configure'], isTrue);
+            expect(branchInitialCurrencies.body['capabilities'], {
+              'can_configure': true, 'can_read_choices': false,
+            });
             expect(branchInitialPolicy.status, 200);
             expect(branchInitialPolicy.body['policy'], isNull);
-            expect(branchInitialPolicy.body['capabilities']['can_configure'], isTrue);
+            expect(branchInitialPolicy.body['capabilities'], {
+              'can_configure': true,
+            });
             final companyReadFromBranchActor = await call(
               'GET', '$companyPath$categoryPath', token: branchToken,
             );
@@ -38370,6 +38459,42 @@ void main() {
             expect(branchCategory.body['category'].keys.toSet(),
                 {'id', 'active', 'version'});
             final branchCategoryId = branchCategory.body['category']['id'] as String;
+            final inactiveBranchCategory = await call(
+              'POST', '$companyPath$categoryPath$branchQuery',
+              token: managerToken,
+              headers: {'x-operation-id': operation(22)},
+              body: {
+                ...branchCategoryBody,
+                'code': 'I$categoryCode',
+                'active': false,
+              },
+            );
+            expect(inactiveBranchCategory.status, 201,
+                reason: '${inactiveBranchCategory.body}');
+            final otherScopeCategory = await call(
+              'POST', '$companyPath$categoryPath?branch_id=$otherBranch',
+              token: managerToken,
+              headers: {'x-operation-id': operation(23)},
+              body: {
+                ...branchCategoryBody,
+                'branch_id': otherBranch,
+                'code': 'O$categoryCode',
+              },
+            );
+            expect(otherScopeCategory.status, 201,
+                reason: '${otherScopeCategory.body}');
+            final companyActiveCategory = await call(
+              'POST', '$companyPath$categoryPath',
+              token: managerToken,
+              headers: {'x-operation-id': operation(24)},
+              body: {
+                ...companyCategoryBody,
+                'code': 'C$categoryCode',
+                'active': true,
+              },
+            );
+            expect(companyActiveCategory.status, 201,
+                reason: '${companyActiveCategory.body}');
             final deniedBranchWrite = await call(
               'POST', '$companyPath$categoryPath?branch_id=$otherBranch',
               token: branchToken,
@@ -38386,16 +38511,60 @@ void main() {
               'GET', '$companyPath$categoryPath$branchQuery', token: branchToken,
             );
             expect(branchCategories.status, 200);
-            expect(branchCategories.body['categories'], hasLength(1));
-            expect(branchCategories.body['categories'].single['id'], branchCategoryId);
-            expect(branchCategories.body['categories'].single['branch_id'], branch);
+            expect(branchCategories.body['categories'], hasLength(2));
+            expect(branchCategories.body['capabilities'], {
+              'can_configure': true, 'can_read_choices': false,
+            });
+            final configuredCategoryRows =
+                (branchCategories.body['categories'] as List).cast<Map<String,dynamic>>();
+            expect(configuredCategoryRows.map((row) => row['id']),
+                containsAll([branchCategoryId, inactiveBranchCategory.body['category']['id']]));
+            expect(configuredCategoryRows.map((row) => row['active']).toSet(),
+                {true, false});
+            expect(configuredCategoryRows.every((row) => row.keys.toSet().containsAll({
+              'id','branch_id','code','label_ar','label_en','label_fr','active','version',
+            })), isTrue);
             final companyManagerBranchRead = await call(
               'GET', '$companyPath$categoryPath$branchQuery', token: managerToken,
             );
             expect(companyManagerBranchRead.status, 200);
-            expect(companyManagerBranchRead.body['categories'], hasLength(1));
-            expect(companyManagerBranchRead.body['categories'].single['id'],
-                branchCategoryId);
+            expect(companyManagerBranchRead.body['categories'], hasLength(2));
+            final submitterChoices = await call(
+              'GET', '$companyPath$categoryPath$branchQuery',
+              token: choiceReaderToken,
+            );
+            expect(submitterChoices.status, 200,
+                reason: '${submitterChoices.body}');
+            expect(submitterChoices.body.keys.toSet(), {'categories','capabilities'});
+            expect(submitterChoices.body['capabilities'], {
+              'can_configure': false, 'can_read_choices': true,
+            });
+            expect(submitterChoices.body['categories'], [
+              {
+                'id': branchCategoryId,
+                'code': 'B$categoryCode',
+                'label_ar': 'فئة فرع اصطناعية',
+                'label_en': 'Synthetic branch category',
+                'label_fr': 'Catégorie de succursale synthétique',
+              },
+            ]);
+            final submitterCompanyChoices = await call(
+              'GET', '$companyPath$categoryPath', token: choiceReaderToken,
+            );
+            expect(submitterCompanyChoices.status, 403);
+            expect(submitterCompanyChoices.body, {'error': 'forbidden'});
+            final submitterOtherBranchChoices = await call(
+              'GET', '$companyPath$categoryPath?branch_id=$otherBranch',
+              token: choiceReaderToken,
+            );
+            expect(submitterOtherBranchChoices.status, 403);
+            expect(submitterOtherBranchChoices.body, {'error': 'forbidden'});
+            final noSensitiveSubmitterChoices = await call(
+              'GET', '$companyPath$categoryPath$branchQuery',
+              token: submitNoSensitiveToken,
+            );
+            expect(noSensitiveSubmitterChoices.status, 403);
+            expect(noSensitiveSubmitterChoices.body, {'error': 'forbidden'});
             final noBranchFallback = await call(
               'GET', '$companyPath$currencyPath$branchQuery', token: branchToken,
             );
@@ -38443,6 +38612,123 @@ void main() {
             expect(createdCurrency.body['currency'], {
               'branch_id': null, 'active': true, 'version': 1,
             });
+            final branchCurrency = await call(
+              'POST', '$companyPath$currencyPath$branchQuery',
+              token: managerToken,
+              headers: {'x-operation-id': operation(34)},
+              body: {'branch_id': branch, 'currency': 'USD', 'active': true},
+            );
+            expect(branchCurrency.status, 201,
+                reason: '${branchCurrency.body}');
+            final inactiveBranchCurrency = await call(
+              'POST', '$companyPath$currencyPath$branchQuery',
+              token: managerToken,
+              headers: {'x-operation-id': operation(35)},
+              body: {'branch_id': branch, 'currency': 'CAD', 'active': false},
+            );
+            expect(inactiveBranchCurrency.status, 201,
+                reason: '${inactiveBranchCurrency.body}');
+            final otherBranchCurrency = await call(
+              'POST', '$companyPath$currencyPath?branch_id=$otherBranch',
+              token: managerToken,
+              headers: {'x-operation-id': operation(36)},
+              body: {
+                'branch_id': otherBranch, 'currency': 'EUR', 'active': true,
+              },
+            );
+            expect(otherBranchCurrency.status, 201,
+                reason: '${otherBranchCurrency.body}');
+            final configuredBranchCurrencies = await call(
+              'GET', '$companyPath$currencyPath$branchQuery', token: branchToken,
+            );
+            expect(configuredBranchCurrencies.status, 200);
+            expect(configuredBranchCurrencies.body['capabilities'], {
+              'can_configure': true, 'can_read_choices': false,
+            });
+            final configuredCurrencies =
+                (configuredBranchCurrencies.body['currencies'] as List)
+                    .cast<Map<String,dynamic>>();
+            expect(configuredCurrencies, hasLength(2));
+            expect(configuredCurrencies.map((row) => row['currency']),
+                containsAll(['USD','CAD']));
+            expect(configuredCurrencies.map((row) => row['active']).toSet(),
+                {true,false});
+            final submitterCurrencyChoices = await call(
+              'GET', '$companyPath$currencyPath$branchQuery',
+              token: choiceReaderToken,
+            );
+            expect(submitterCurrencyChoices.status, 200,
+                reason: '${submitterCurrencyChoices.body}');
+            expect(submitterCurrencyChoices.body.keys.toSet(),
+                {'currencies','capabilities'});
+            expect(submitterCurrencyChoices.body['capabilities'], {
+              'can_configure': false, 'can_read_choices': true,
+            });
+            expect(submitterCurrencyChoices.body['currencies'], ['USD']);
+            final noSensitiveCurrencyChoices = await call(
+              'GET', '$companyPath$currencyPath$branchQuery',
+              token: submitNoSensitiveToken,
+            );
+            expect(noSensitiveCurrencyChoices.status, 403);
+            expect(noSensitiveCurrencyChoices.body, {'error': 'forbidden'});
+            final submitterOtherCurrencyChoices = await call(
+              'GET', '$companyPath$currencyPath?branch_id=$otherBranch',
+              token: choiceReaderToken,
+            );
+            expect(submitterOtherCurrencyChoices.status, 403);
+            expect(submitterOtherCurrencyChoices.body, {'error': 'forbidden'});
+            final choiceRlsRows = await runtime.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                SELECT set_config('hr.actor_id',@actor,true),
+                  set_config('hr.operation_id',@operation,true)
+              '''), parameters: {
+                'actor': choiceReader.actor, 'operation': operation(37),
+              });
+              final categoryRows = await tx.execute(Sql.named('''
+                SELECT code,active FROM hr.expense_claim_category
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+                ORDER BY code
+              '''), parameters: {'company': company, 'branch': branch});
+              final companyCategoryRows = await tx.execute(Sql.named('''
+                SELECT code FROM hr.expense_claim_category
+                WHERE company_id=CAST(@company AS uuid) AND branch_id IS NULL
+              '''), parameters: {'company': company});
+              final otherBranchCategoryRows = await tx.execute(Sql.named('''
+                SELECT code FROM hr.expense_claim_category
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+              '''), parameters: {'company': company, 'branch': otherBranch});
+              final currencyRows = await tx.execute(Sql.named('''
+                SELECT currency,active FROM hr.expense_claim_currency
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id IS NOT DISTINCT FROM CAST(@branch AS uuid)
+                ORDER BY currency
+              '''), parameters: {'company': company, 'branch': branch});
+              final companyCurrencyRows = await tx.execute(Sql.named('''
+                SELECT currency FROM hr.expense_claim_currency
+                WHERE company_id=CAST(@company AS uuid) AND branch_id IS NULL
+              '''), parameters: {'company': company});
+              final otherBranchCurrencyRows = await tx.execute(Sql.named('''
+                SELECT currency FROM hr.expense_claim_currency
+                WHERE company_id=CAST(@company AS uuid)
+                  AND branch_id=CAST(@branch AS uuid)
+              '''), parameters: {'company': company, 'branch': otherBranch});
+              return (
+                categoryRows.map((row) => row.toList()).toList(),
+                companyCategoryRows.length,
+                otherBranchCategoryRows.length,
+                currencyRows.map((row) => row.toList()).toList(),
+                companyCurrencyRows.length,
+                otherBranchCurrencyRows.length,
+              );
+            });
+            expect(choiceRlsRows.$1, [['B$categoryCode', true]]);
+            expect(choiceRlsRows.$2, 0);
+            expect(choiceRlsRows.$3, 0);
+            expect(choiceRlsRows.$4, [['USD', true]]);
+            expect(choiceRlsRows.$5, 0);
+            expect(choiceRlsRows.$6, 0);
             final currencyReplay = await call(
               'POST', '$companyPath$currencyPath',
               token: managerToken,
@@ -38605,11 +38891,103 @@ void main() {
                 [reviewerId, managerReviewerId]);
             expect(companyPolicy.body['policy']['active'], isTrue);
             expect(companyPolicy.body['policy']['version'], 1);
+            final reviewOnlyPolicyRead = await call(
+              'GET', '$companyPath$policyPath', token: reviewerToken,
+            );
+            expect(reviewOnlyPolicyRead.status, 403);
+            expect(reviewOnlyPolicyRead.body, {'error': 'forbidden'});
+            expect(reviewOnlyPolicyRead.body.toString(),
+                isNot(contains(reviewerId)));
+            final branchPolicyBody = {
+              'branch_id': branch,
+              'reviewer_user_ids': [branchPolicyReviewer.actor],
+              'active': true,
+            };
+            final createdBranchPolicy = await call(
+              'POST', '$companyPath$policyPath$branchQuery',
+              token: branchToken,
+              headers: {'x-operation-id': operation(44)},
+              body: branchPolicyBody,
+            );
+            expect(createdBranchPolicy.status, 201,
+                reason: '${createdBranchPolicy.body}');
+            expect(createdBranchPolicy.body['policy'].keys.toSet(),
+                {'id', 'branch_id', 'active', 'version'});
+            expect(createdBranchPolicy.body['policy']['branch_id'], branch);
+            expect(createdBranchPolicy.body['policy']['version'], 1);
+            createdBranchPolicyId =
+                createdBranchPolicy.body['policy']['id'] as String;
+            final branchPolicyConfigRlsRows = await runtime.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                SELECT set_config('hr.actor_id',@actor,true),
+                  set_config('hr.operation_id',@operation,true)
+              '''), parameters: {
+                'actor': branchActor, 'operation': operation(47),
+              });
+              return tx.execute(Sql.named('''
+                SELECT reviewer_user_ids::text FROM hr.expense_claim_review_policy
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@policy AS uuid)
+              '''), parameters: {
+                'company': company, 'policy': createdBranchPolicyId,
+              });
+            });
+            expect(branchPolicyConfigRlsRows, hasLength(1));
+            expect(branchPolicyConfigRlsRows.single.first,
+                contains(branchPolicyReviewer.actor));
+            final choiceReaderPolicy = await call(
+              'GET', '$companyPath$policyPath$branchQuery',
+              token: choiceReaderToken,
+            );
+            expect(choiceReaderPolicy.status, 403);
+            expect(choiceReaderPolicy.body, {'error': 'forbidden'});
+            expect(choiceReaderPolicy.body.toString(),
+                isNot(contains(branchPolicyReviewer.actor)));
+            final choiceReaderPolicyRows = await runtime.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                SELECT set_config('hr.actor_id',@actor,true),
+                  set_config('hr.operation_id',@operation,true)
+              '''), parameters: {
+                'actor': choiceReader.actor, 'operation': operation(45),
+              });
+              return tx.execute(Sql.named('''
+                SELECT reviewer_user_ids::text FROM hr.expense_claim_review_policy
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@policy AS uuid)
+              '''), parameters: {
+                'company': company, 'policy': createdBranchPolicyId,
+              });
+            });
+            expect(choiceReaderPolicyRows, isEmpty);
+            final choiceReaderCompanyPolicyRows = await runtime.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                SELECT set_config('hr.actor_id',@actor,true),
+                  set_config('hr.operation_id',@operation,true)
+              '''), parameters: {
+                'actor': choiceReader.actor, 'operation': operation(46),
+              });
+              return tx.execute(Sql.named('''
+                SELECT reviewer_user_ids::text FROM hr.expense_claim_review_policy
+                WHERE company_id=CAST(@company AS uuid)
+                  AND id=CAST(@policy AS uuid)
+              '''), parameters: {
+                'company': company, 'policy': createdPolicyId,
+              });
+            });
+            expect(choiceReaderCompanyPolicyRows, isEmpty);
             final branchPolicyAfterCompanyConfig = await call(
               'GET', '$companyPath$policyPath$branchQuery', token: branchToken,
             );
             expect(branchPolicyAfterCompanyConfig.status, 200);
-            expect(branchPolicyAfterCompanyConfig.body['policy'], isNull);
+            expect(branchPolicyAfterCompanyConfig.body['policy']['id'],
+                createdBranchPolicyId);
+            expect(branchPolicyAfterCompanyConfig.body['policy']['reviewer_user_ids'],
+                [branchPolicyReviewer.actor]);
+            final branchPolicyNoCompanyFallback = await call(
+              'GET', '$companyPath$policyPath', token: branchToken,
+            );
+            expect(branchPolicyNoCompanyFallback.status, 403);
+            expect(branchPolicyNoCompanyFallback.body, {'error': 'forbidden'});
             final deactivatePolicy = await call(
               'PATCH', '$companyPath$policyPath/$policyId',
               token: managerToken,
@@ -38643,16 +39021,23 @@ void main() {
               ORDER BY id
             '''), parameters: {
               'company': company,
-              'operations': [10, 11, 20, 30, 31, 40, 42]
+              'operations': [10, 11, 20, 22, 23, 24, 30, 31, 34, 35, 36, 40, 42, 44]
                   .map(operation).toList(),
             });
             expect(configEvents.map((row) => row.toList()), [
               ['category', 1, 'created', configManagerId, operation(10)],
               ['category', 2, 'updated', configManagerId, operation(11)],
               ['category', 1, 'created', branchActor, operation(20)],
+              ['category', 1, 'created', configManagerId, operation(22)],
+              ['category', 1, 'created', configManagerId, operation(23)],
+              ['category', 1, 'created', configManagerId, operation(24)],
               ['currency', 1, 'created', configManagerId, operation(30)],
               ['currency', 2, 'updated', configManagerId, operation(31)],
+              ['currency', 1, 'created', configManagerId, operation(34)],
+              ['currency', 1, 'created', configManagerId, operation(35)],
+              ['currency', 1, 'created', configManagerId, operation(36)],
               ['review_policy', 1, 'created', configManagerId, operation(40)],
+              ['review_policy', 1, 'created', branchActor, operation(44)],
               ['review_policy', 2, 'updated', configManagerId, operation(42)],
             ]);
 
@@ -38686,27 +39071,39 @@ void main() {
                     AND operation_id=ANY(CAST(@operations AS uuid[]))
                 '''), parameters: {
                   'company': company,
-                  'operations': [10, 11, 20, 30, 31, 40, 42]
+                  'operations': [10, 11, 20, 22, 23, 24, 30, 31, 34, 35, 36, 40, 42, 44]
                       .map(operation).toList(),
                 });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.expense_claim_review_policy
                   WHERE company_id=CAST(@company AS uuid)
-                    AND id=CAST(@policy AS uuid)
-                '''), parameters: {'company': company, 'policy': createdPolicyId});
+                    AND id=ANY(CAST(@policies AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'policies': [createdPolicyId, createdBranchPolicyId],
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.expense_claim_category
                   WHERE company_id=CAST(@company AS uuid)
-                    AND code IN (@company_code,@branch_code)
+                    AND code=ANY(CAST(@codes AS text[]))
                 '''), parameters: {
-                  'company': company, 'company_code': categoryCode,
-                  'branch_code': 'B$categoryCode',
+                  'company': company,
+                  'codes': [
+                    categoryCode, 'B$categoryCode', 'I$categoryCode',
+                    'O$categoryCode', 'C$categoryCode',
+                  ],
                 });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.expense_claim_currency
                   WHERE company_id=CAST(@company AS uuid)
-                    AND branch_id IS NULL AND currency=@currency
-                '''), parameters: {'company': company, 'currency': currencyCode});
+                    AND currency=ANY(CAST(@currencies AS text[]))
+                    AND (branch_id IS NULL
+                      OR branch_id=ANY(CAST(@branches AS uuid[])))
+                '''), parameters: {
+                  'company': company,
+                  'currencies': [currencyCode, 'USD', 'CAD', 'EUR'],
+                  'branches': [branch, otherBranch],
+                });
               } catch (_) {
                 await tx.execute('ROLLBACK TO SAVEPOINT f42_config_source_cleanup');
                 rethrow;
@@ -39097,7 +39494,7 @@ void main() {
               body: const <String, Object?>{},
             );
             submissionWaiting = await waitForLock(
-              '%SELECT p.id::text,p.version,p.reviewer_user_ids::text%',
+              '%SELECT hr.open_expense_claim_review_cycle%',
             );
           } finally {
             if (!releaseLock.isCompleted) releaseLock.complete();
