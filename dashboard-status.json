@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:32:00Z",
+  "updatedAt": "2026-12-05T06:33:30Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -57,20 +57,20 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement `can_manage_company` session capability source in backend; coordinate exact envelope with W2. #384 panel integration already pushed.",
-      "updatedAt": "2026-12-05T06:28:00Z",
-      "lastConfirmedAt": "2026-12-05T06:28:00Z",
-      "branch": "task/B010-W1-F46-session-capability-fix (starting from batch/B010)",
-      "lastDelivery": "#381@2ae5b31 standalone component/client delivered; embedding follow-up assigned."
+      "task": "Review/coordinate #384@718e927 localized session-instructor status labels and #386@79f7e5f can_manage_company backend API; W2 UI follow-up depends on capability.",
+      "updatedAt": "2026-12-05T06:33:30Z",
+      "lastConfirmedAt": "2026-12-05T06:33:30Z",
+      "branch": "PR #384@718e927; PR #386@79f7e5f",
+      "lastDelivery": "Pushed localized assigned-instructor active/archived labels and company-only manage capability source; no checks."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "#385 employee-scoped F43 request UI pushed; now separate #368 company-session scope fix with W1 can_manage_company capability.",
-      "updatedAt": "2026-12-05T06:30:00Z",
-      "lastConfirmedAt": "2026-12-05T06:30:00Z",
+      "task": "#385 F43 request UI delivered; implement #368 explicit company-wide scope UI using W1 can_manage_company, with branch writes requiring selected branch capability.",
+      "updatedAt": "2026-12-05T06:33:30Z",
+      "lastConfirmedAt": "2026-12-05T06:33:30Z",
       "branch": "task/B010-W2-F46-company-session-scope; #385@d0b6655",
       "lastDelivery": "W6 found company-wide session action visibility gap; follow-up fix assigned in parallel with F43."
     },
@@ -79,9 +79,9 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Extend #382 NOT RUN source tests for #384 panel and explicit company-scope/can_manage_company behavior; F43 coverage after W2/W4 heads.",
-      "updatedAt": "2026-12-05T06:30:00Z",
-      "lastConfirmedAt": "2026-12-05T06:30:00Z",
+      "task": "Extend #382 NOT RUN sources for #384 localized status/parent version and #386 can_manage_company company-vs-branch behavior.",
+      "updatedAt": "2026-12-05T06:33:30Z",
+      "lastConfirmedAt": "2026-12-05T06:33:30Z",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
     },
@@ -101,10 +101,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Start F44 localized goal UI/client under #228; coordinate typed API contract with W1, avoid formula/compensation assumptions; #383 remains in review.",
-      "updatedAt": "2026-12-05T06:30:00Z",
-      "lastConfirmedAt": "2026-12-05T06:30:00Z",
-      "branch": "F44 branch from batch/B010@459d601; #383@d9d2a00",
+      "task": "Build F44 localized goal UI/client from #228 scope on batch/B010@459d601, route-less typed interface until W1 backend contract; no formulas/compensation.",
+      "updatedAt": "2026-12-05T06:33:30Z",
+      "lastConfirmedAt": "2026-12-05T06:33:30Z",
+      "branch": "F44 task branch from batch/B010@459d601; #383@d9d2a00",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #383 F43 policy UI, #385 employee-scoped request UI, #384 session assignment integration, and #382 aggregate F46 source coverage.",
-      "updatedAt": "2026-12-05T06:30:00Z",
-      "lastConfirmedAt": "2026-12-05T06:30:00Z",
+      "task": "Read-only reviews of #383/#385/#384/#386 and #382 integration; F43 API review when W4 PR arrives.",
+      "updatedAt": "2026-12-05T06:33:30Z",
+      "lastConfirmedAt": "2026-12-05T06:33:30Z",
       "branch": "PR review #382/#368/#370/#373",
-      "lastDelivery": "W3 opened #382@1b10923 with source/test suite and UI dependency commits; W6 reviewing stack safety."
+      "lastDelivery": "Confirmed active reviewing latest travel/session UI and capability source heads; no checks."
     }
   ],
   "items": [
@@ -3937,6 +3937,24 @@
       "branch": "task/B010-W4-F43-travel-request-api",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
       "updatedAt": "2026-12-05T06:32:00Z"
+    },
+    {
+      "id": "B010-F46-COMPANY-SESSION-SCOPE",
+      "status": "in_progress",
+      "worker": "W1/W2/W3/W6",
+      "name": "W1 pushed #386@79f7e5f: `can_manage_company` is company `training.manage` only; #384@718e927 localizes assigned instructor status. W2 UI follow-up and W3 source cases pending; W6 review pending.",
+      "branch": "PR #386@79f7e5f + PR #384@718e927",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/386",
+      "updatedAt": "2026-12-05T06:33:30Z"
+    },
+    {
+      "id": "B010-F44-GOALS-UI",
+      "status": "in_progress",
+      "worker": "W5",
+      "name": "W5 started F44 UI/client per approved #228 from batch/B010@459d601; typed contract remains isolated while backend owner prepares API. No weighted aggregation or compensation formula invented.",
+      "branch": "F44 task branch (W5)",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/228",
+      "updatedAt": "2026-12-05T06:33:30Z"
     }
   ],
   "blockers": [
@@ -5272,6 +5290,18 @@
       "worker": "W4",
       "status": "active",
       "message": "F43 API source checkpoint received: migration118, employee-scoped request GET, draft-only create, explicit submit and versioned workflow; commit/rebase pending. No checks."
+    },
+    {
+      "at": "2026-12-05T06:33:30Z",
+      "worker": "W1",
+      "status": "active",
+      "message": "Pushed #384@718e927 localized instructor status and #386@79f7e5f company-only session manage capability; no checks."
+    },
+    {
+      "at": "2026-12-05T06:33:30Z",
+      "worker": "W5",
+      "status": "active",
+      "message": "Started independent F44 localized UI/client from approved #228 while backend contract is prepared; no unapproved formulas."
     }
   ],
   "progressV2": {
