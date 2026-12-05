@@ -746,6 +746,12 @@ void main() {
           RETURNING status,version
         ''', {'company': company, 'registration': registrationC});
         expect(registrationAccepted.single[0], 'registered');
+        final registrationConfirmed = await asActor(enrollActor, '''
+          UPDATE hr.training_registration SET status='confirmed',version=version+1
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
+          RETURNING status,version
+        ''', {'company': company, 'registration': registrationC});
+        expect(registrationConfirmed.single[0], 'confirmed');
 
         final validResultInsert = await asActor(attendanceActor, '''
           INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
