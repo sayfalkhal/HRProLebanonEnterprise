@@ -6291,6 +6291,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W1 continues F25 branch-local decision + atomic-apply routes under clarified #458 contract; W3 #478 foundation coverage is draft; W4 updated #477 exact-scope assertion; W5 #480 version-pairs UI. W2 F28 #476 merged; W6 reviews #477/#480. Metrics unchanged; tests NOT RUN."
+    },
+    {
+      "at": "2026-12-05T16:45:36Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W1 continues F25 branch-local decision + atomic-apply routes under clarified #458 contract; W3 #478 foundation coverage is draft; W4 updated #477 exact-scope assertion; W5 #480 version-pairs UI. W2 F28 #476 merged; W6 reviews #477/#480. Metrics unchanged; tests NOT RUN."
     }
   ],
   "progressV2": {
