@@ -188,6 +188,103 @@ void main() {
     });
   });
 
+  test('detail and history parse #394 current revision and review metadata', () async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/history')) {
+        return _json({
+          'history': [
+            {
+              'kind': 'revision',
+              'version': 2,
+              'recorded_at': '2026-06-01T00:00:00Z',
+              'revision': {'title': 'Revised title'},
+            },
+            {
+              'kind': 'event',
+              'version': 6,
+              'event_type': 'review_rejected',
+              'actor_id': 'reviewer-a',
+              'details': {'decision': 'reject'},
+              'occurred_at': '2026-08-02T00:00:00Z',
+            },
+            {
+              'kind': 'actual',
+              'actual_id': 'actual-a',
+              'revision_version': 2,
+              'effective_on': '2026-08-01',
+              'actual': '15',
+              'source': 'manual',
+              'submitted_by': 'employee-a',
+              'submitted_at': '2026-08-01T00:00:00Z',
+              'decision': 'reject',
+              'review_note': 'Add evidence',
+            },
+          ],
+        });
+      }
+      return _json({
+        'goal': {
+          'id': 'goal-a',
+          'scope_kind': 'employee',
+          'scope_id': 'employee-a',
+          'owner_employee_id': 'owner-a',
+          'participant_employee_ids': ['participant-a'],
+          'status': 'assigned',
+          'version': 6,
+          'current_revision': {
+            'revision': 2,
+            'title': 'Revised title',
+            'description': 'Description',
+            'period_start': '2026-01-01',
+            'period_end': '2026-12-31',
+            'effective_from': '2026-06-01',
+            'baseline': '20',
+            'target': '12',
+            'unit': 'minutes',
+            'direction': 'lower_is_better',
+            'source_kind': 'manual',
+            'weight_percent': '25.50',
+          },
+          'actuals': [
+            {
+              'actual_id': 'actual-a',
+              'revision_version': 2,
+              'effective_on': '2026-08-01',
+              'actual': '15',
+              'source': 'manual',
+              'submitted_by': 'employee-a',
+              'submitted_at': '2026-08-01T00:00:00Z',
+              'decision': 'reject',
+              'reviewer_id': 'reviewer-a',
+              'reviewed_at': '2026-08-02T00:00:00Z',
+              'note': 'Evidence',
+              'review_note': 'Add evidence',
+            },
+          ],
+        },
+        'capabilities': {'can_submit_actual': true},
+      });
+    });
+    addTearDown(client.close);
+    final goals = HostF44GoalClient(
+      host: HostClient(Uri.parse('https://server200:8788'), client, allowLoopbackHttp: false),
+      token: 'synthetic-session',
+      companyId: 'company-a',
+      references: _References(),
+    );
+    final detail = await goals.detail('goal-a');
+    expect(detail.currentRevisionVersion, 2);
+    expect(detail.weightPercent, '25.50');
+    expect(detail.actuals.single.id, 'actual-a');
+    expect(detail.actuals.single.reviewedAt, '2026-08-02T00:00:00Z');
+    expect(detail.actuals.single.reviewNote, 'Add evidence');
+    final history = await goals.history('goal-a');
+    expect(history.entries.map((entry) => entry.kind), ['revision', 'event', 'actual']);
+    expect(history.entries[1].action, 'review_rejected');
+    expect(history.entries[2].version, 2);
+    expect(history.entries[2].occurredAt, '2026-08-01T00:00:00Z');
+  });
+
   test('actual submission and review use the version and stable actual ID', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {

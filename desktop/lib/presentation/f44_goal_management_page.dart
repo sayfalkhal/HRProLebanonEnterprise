@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../data/branch_record.dart';
 import '../data/f44_goal_client.dart';
 import '../data/host_client.dart';
 
@@ -401,6 +400,12 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       ? _goalText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
       : null;
 
+  String? _maxRunes(String? value, int maximum) =>
+      value != null &&
+              (value.contains('\u0000') || value.trim().runes.length > maximum)
+          ? _goalText(context, 'النص يحتوي محرفاً غير صالح أو يتجاوز الحد المسموح.', 'Text contains an invalid character or exceeds the allowed length.', 'Le texte contient un caractère invalide ou dépasse la longueur autorisée.')
+          : null;
+
   String? _numericRequired(String? value) {
     final required = _required(value);
     if (required != null) return required;
@@ -553,6 +558,10 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
                           ? null
                           : (selected) => setState(() {
                               if (selected) {
+                                if (_participantIds.length >= 50) {
+                                  _error = _goalText(context, 'الحد الأقصى 50 مشاركاً.', 'A goal can have at most 50 participants.', 'Un objectif peut avoir au maximum 50 participants.');
+                                  return;
+                                }
                                 _participantIds.add(person.id);
                               } else {
                                 _participantIds.remove(person.id);
@@ -566,13 +575,14 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
               key: const ValueKey('f44-goal-title'),
               controller: _title,
               decoration: InputDecoration(labelText: _goalText(context, 'عنوان الهدف', 'Goal title', 'Titre de l’objectif')),
-              validator: _required,
+              validator: (value) => _required(value) ?? _maxRunes(value, 200),
             ),
             TextFormField(
               key: const ValueKey('f44-goal-description'),
               controller: _description,
               maxLines: 2,
               decoration: InputDecoration(labelText: _goalText(context, 'الوصف (اختياري)', 'Description (optional)', 'Description (facultative)')),
+              validator: (value) => _maxRunes(value, 2000),
             ),
             TextFormField(
               key: const ValueKey('f44-goal-period-start'),
@@ -1111,12 +1121,21 @@ class _F44ManualActualDialogState extends State<F44ManualActualDialog> {
             key: const ValueKey('f44-goal-manual-actual-source-reference'),
             controller: _sourceReference,
             decoration: InputDecoration(labelText: _goalText(context, 'مرجع المصدر (اختياري)', 'Source reference (optional)', 'Référence source (facultatif)')),
+            validator: (value) => value != null &&
+                    (value.trim().runes.length > 240 ||
+                        RegExp(r'[\x00-\x1F\x7F]').hasMatch(value))
+                ? _goalText(context, 'المرجع أقصى 240 حرفاً ولا يقبل محارف التحكم.', 'Reference must be at most 240 characters and contain no control characters.', 'La référence doit contenir au maximum 240 caractères et aucun caractère de contrôle.')
+                : null,
           ),
           TextFormField(
             key: const ValueKey('f44-goal-manual-actual-note'),
             controller: _note,
             maxLines: 3,
             decoration: InputDecoration(labelText: _goalText(context, 'ملاحظة توثيقية', 'Evidence note', 'Note justificative')),
+            validator: (value) => value != null &&
+                    (value.contains('\u0000') || value.trim().runes.length > 2000)
+                ? _goalText(context, 'الملاحظة تتجاوز 2000 حرف.', 'Note exceeds 2,000 characters.', 'La note dépasse 2 000 caractères.')
+                : null,
           ),
         ],
       ),
@@ -1187,6 +1206,10 @@ class _F44ReviewDialogState extends State<F44ReviewDialog> {
             controller: _note,
             maxLines: 4,
             decoration: InputDecoration(labelText: _goalText(context, 'ملاحظة المراجع (اختيارية)', 'Reviewer note (optional)', 'Note du réviseur (facultative)')),
+            validator: (value) => value != null &&
+                    (value.contains('\u0000') || value.trim().runes.length > 2000)
+                ? _goalText(context, 'الملاحظة تتجاوز 2000 حرف.', 'Note exceeds 2,000 characters.', 'La note dépasse 2 000 caractères.')
+                : null,
           ),
         ],
       ),
