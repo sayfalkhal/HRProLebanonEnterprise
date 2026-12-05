@@ -38130,6 +38130,82 @@ void main() {
             expect(initialPolicy.status, 200);
             expect(initialPolicy.body['policy'], isNull);
             expect(initialPolicy.body['capabilities']['can_configure'], isTrue);
+
+            // Pin the tenant/employee/claim/cycle chain in the schema. These
+            // composite keys prevent a step or decision from being attached
+            // to a different employee's claim or review cycle.
+            final reviewRelationshipKeys = await owner.execute(Sql.named('''
+              WITH constraints AS (
+                SELECT c.*,
+                  ARRAY(SELECT a.attname::text
+                    FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum,ordinal)
+                    JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum
+                    ORDER BY k.ordinal) AS local_columns,
+                  CASE WHEN c.confkey IS NULL THEN NULL::text[] ELSE
+                    ARRAY(SELECT a.attname::text
+                      FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum,ordinal)
+                      JOIN pg_attribute a ON a.attrelid=c.confrelid AND a.attnum=k.attnum
+                      ORDER BY k.ordinal) END AS referenced_columns
+                FROM pg_constraint c
+              )
+              SELECT
+                EXISTS (SELECT 1 FROM constraints c
+                  WHERE c.conrelid='hr.expense_claim_review_cycle'::regclass
+                    AND c.contype='u'
+                    AND c.local_columns=ARRAY['company_id','employee_id','claim_id','cycle']),
+                EXISTS (SELECT 1 FROM constraints c
+                  WHERE c.conrelid='hr.expense_claim_review_step'::regclass
+                    AND c.contype='f'
+                    AND c.confrelid='hr.expense_claim_review_cycle'::regclass
+                    AND c.local_columns=ARRAY['company_id','employee_id','claim_id','cycle']
+                    AND c.referenced_columns=ARRAY['company_id','employee_id','claim_id','cycle']),
+                EXISTS (SELECT 1 FROM constraints c
+                  WHERE c.conrelid='hr.expense_claim_review_step'::regclass
+                    AND c.contype='u'
+                    AND c.local_columns=ARRAY['company_id','employee_id','claim_id','cycle','step_number']),
+                EXISTS (SELECT 1 FROM constraints c
+                  WHERE c.conrelid='hr.expense_claim_review_decision'::regclass
+                    AND c.contype='f'
+                    AND c.confrelid='hr.expense_claim_review_step'::regclass
+                    AND c.local_columns=ARRAY['company_id','employee_id','claim_id','cycle','step_number']
+                    AND c.referenced_columns=ARRAY['company_id','employee_id','claim_id','cycle','step_number'])
+            '''));
+            expect(reviewRelationshipKeys.single.toList(), [true, true, true, true]);
+
+            final configIndexes = await owner.execute(Sql.named('''
+              SELECT
+                (SELECT pg_get_indexdef(indexrelid) FROM pg_index
+                  WHERE indexrelid='hr.expense_claim_category_code_scope_idx'::regclass),
+                (SELECT pg_get_indexdef(indexrelid) FROM pg_index
+                  WHERE indexrelid='hr.expense_claim_currency_company_scope_idx'::regclass),
+                (SELECT pg_get_indexdef(indexrelid) FROM pg_index
+                  WHERE indexrelid='hr.expense_claim_one_active_review_policy_scope_idx'::regclass)
+            '''));
+            final configIndexDefinitions = configIndexes.single.toList();
+            expect(configIndexDefinitions[0], contains('COALESCE(branch_id'));
+            expect(configIndexDefinitions[0], contains('lower(code)'));
+            expect(configIndexDefinitions[1], contains('WHERE (branch_id IS NULL)'));
+            expect(configIndexDefinitions[2], contains('COALESCE(branch_id'));
+            expect(configIndexDefinitions[2], contains('WHERE active'));
+
+            final noSensitiveHelper = await owner.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                SELECT set_config('hr.actor_id',@actor,true),
+                  set_config('hr.operation_id',@operation,true)
+              '''), parameters: {
+                'actor': branchActor,
+                'operation': operation(44),
+              });
+              return tx.execute(Sql.named('''
+                SELECT
+                  hr.expense_claim_workflow_employee_access(
+                    CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.submit'),
+                  hr.expense_claim_workflow_employee_access(
+                    CAST(@company AS uuid),CAST(@employee AS uuid),'expense.claim.review')
+              '''), parameters: {'company': company, 'employee': employee});
+            });
+            expect(noSensitiveHelper.single.toList(), [false, false]);
+
             final reviewerDeniedConfig = await call(
               'GET', '$companyPath$categoryPath', token: reviewerToken,
             );
