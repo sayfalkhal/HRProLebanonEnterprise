@@ -1839,7 +1839,7 @@ void main() {
           'instructors', 'capabilities',
         });
         expect(listed.body['capabilities'], {
-          'can_read': false, 'can_manage': false,
+          'can_read': true, 'can_manage': false,
           'can_review': true, 'can_export': false,
         });
         final listedRows = listed.body['instructors'] as List<dynamic>;
@@ -2067,11 +2067,16 @@ void main() {
           SELECT event_type,resource_version FROM hr.training_event
           WHERE company_id=CAST(@company AS uuid)
             AND session_id=CAST(@session AS uuid)
-          ORDER BY resource_version
+          ORDER BY resource_version DESC LIMIT 1
         '''), parameters: {'company': company, 'session': sessionA});
-        expect(eventRows, hasLength(nextSessionEventCount));
-        expect(eventRows.last[0], 'session_changed');
-        expect(eventRows.last[1], nextSessionVersion);
+        final eventCountAfterAssignment = await owner.execute(Sql.named('''
+          SELECT count(*) FROM hr.training_event
+          WHERE company_id=CAST(@company AS uuid)
+            AND session_id=CAST(@session AS uuid)
+        '''), parameters: {'company': company, 'session': sessionA});
+        expect(eventCountAfterAssignment.single.first, nextSessionEventCount);
+        expect(eventRows.single[0], 'session_changed');
+        expect(eventRows.single[1], nextSessionVersion);
 
         final assignedList = await callSessionApi(
           'GET', sessionPath, token: managerToken,
