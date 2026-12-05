@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
 import '../data/host_client.dart';
+import '../data/f44_goal_reference_source.dart';
+import '../data/f44_goal_http_client.dart';
 import 'branch_directory.dart';
 import 'employee_directory.dart';
 import 'employee_contracts.dart';
@@ -16,6 +18,7 @@ import 'company_access.dart';
 import 'report_center_page.dart';
 import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
+import 'f44_goal_management_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -84,7 +87,6 @@ final _trainingSessionsAccessProvider = FutureProvider.autoDispose
           capabilities.canRecordAttendance ||
           capabilities.canReview;
     });
-
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -340,6 +342,40 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          Consumer(
+                            builder: (context, ref, _) => SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-f44-goals-entry'),
+                                title: _text(context, 'الأهداف ومؤشرات الأداء', 'Goals and KPIs', 'Objectifs et indicateurs'),
+                                detail: _text(context, 'إدارة الأهداف والنتائج اليدوية ضمن النطاق المصرح به.', 'Manage goals and manual results within your authorized scope.', 'Gérer les objectifs et résultats manuels dans votre périmètre autorisé.'),
+                                icon: Icons.track_changes_outlined,
+                                onTap: () {
+                                  final token = ref.read(sessionProvider);
+                                  if (token == null) return;
+                                  final host = ref.read(hostProvider);
+                                  final references = F44AuthorizedDirectoryReferences(
+                                    host: host,
+                                    token: token,
+                                    company: company,
+                                  );
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => F44GoalManagementPage(
+                                        company: company,
+                                        client: HostF44GoalClient(
+                                          host: host,
+                                          token: token,
+                                          companyId: company.id,
+                                          references: references,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
                           Consumer(
                             builder: (context, ref, _) => _trainingCatalogEntry(
                               context,
