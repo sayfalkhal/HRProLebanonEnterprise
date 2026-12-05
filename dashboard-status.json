@@ -6303,6 +6303,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged W1 #474 F25 backend foundation + W3 #478 source coverage; B010@817695. W1 continues final branch-local decision/atomic apply in additive migration128. W2 F49 UI + W5 tests, W4 server audit, W3 source tests, W6 security review active. TestGate locked. Model: owner-confirmed/runtime-unverified per #121."
+    },
+    {
+      "at": "2026-12-05T16:51:40Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged W1 #474 F25 backend foundation + W3 #478 source coverage; B010@817695. W1 continues final branch-local decision/atomic apply in additive migration128. W2 F49 UI + W5 tests, W4 server audit, W3 source tests, W6 security review active. TestGate locked. Model: owner-confirmed/runtime-unverified per #121."
     }
   ],
   "progressV2": {
