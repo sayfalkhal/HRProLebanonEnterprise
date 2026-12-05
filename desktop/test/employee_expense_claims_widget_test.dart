@@ -339,6 +339,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('failed collection refresh clears cached claims and capabilities', (
+    tester,
+  ) async {
+    var collectionReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        collectionReads++;
+        if (collectionReads > 1) {
+          return _json({'error': 'forbidden'}, 403);
+        }
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: true,
+            canReviseDraft: true,
+            canWithdrawDraft: true,
+            claims: [_claimMetadata()],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(tester, client);
+    final row = find.byKey(const ValueKey('expense-claim-row-$_claimId'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('expense-claim-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expense-claim-row-$_claimId')), findsNothing);
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsNothing);
+    expect(collectionReads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'submit-only actor creates draft, retries ambiguous response identically, then loads own detail',
     (tester) async {

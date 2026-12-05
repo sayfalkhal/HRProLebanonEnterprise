@@ -84,7 +84,18 @@ class _EmployeeExpenseClaimsViewState
       });
     } catch (error) {
       if (!mounted || generation != _listGeneration) return;
-      setState(() => _error = _failureText(context, error, loadingList: true));
+      setState(() {
+        _directory = (
+          claims: const [],
+          canRead: false,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+        );
+        _detail = null;
+        _selectedClaimId = null;
+        _error = _failureText(context, error, loadingList: true);
+      });
     } finally {
       if (mounted && generation == _listGeneration) {
         setState(() => _loadingList = false);
