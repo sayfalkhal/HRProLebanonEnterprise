@@ -28,7 +28,7 @@ String _sessionStatusLabel(BuildContext context, String status) => switch (statu
   'scheduled' => _sessionText(context, 'مجدولة', 'Scheduled', 'Planifiée'),
   'cancelled' => _sessionText(context, 'ملغاة', 'Cancelled', 'Annulée'),
   'completed' => _sessionText(context, 'مكتملة', 'Completed', 'Terminée'),
-  _ => status,
+  _ => _sessionText(context, 'حالة غير معروفة', 'Unknown status', 'Statut inconnu'),
 };
 
 String _sessionTrainingTypeLabel(
