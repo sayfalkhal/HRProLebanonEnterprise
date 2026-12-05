@@ -40814,6 +40814,9 @@ void main() {
 
           String? employeeId;
           String? tripId;
+          String? splitScopeTripId;
+          String? storedScopeTripId;
+          String? branchMatchedTripId;
           String? policyId;
           String? expensePolicyId;
           String? categoryAId;
@@ -40889,6 +40892,51 @@ void main() {
             return response.body['token'] as String;
           }
 
+          Future<String> addBranchRole({
+            required String actor,
+            required String label,
+            required String branch,
+            required List<String> permissions,
+          }) async {
+            final role = 'f43_${label}_$tag';
+            await owner.runTx((tx) async {
+              await tx.execute(Sql.named('''
+                INSERT INTO hr.company_role(company_id,role_code,title)
+                VALUES(CAST(@company AS uuid),@role,@title)
+              '''), parameters: {
+                'company': company,
+                'role': role,
+                'title': 'Synthetic F43 $label scope actor',
+              });
+              for (final permission in permissions) {
+                await tx.execute(Sql.named('''
+                  INSERT INTO hr.role_permission(company_id,role_code,permission)
+                  VALUES(CAST(@company AS uuid),@role,@permission)
+                '''), parameters: {
+                  'company': company,
+                  'role': role,
+                  'permission': permission,
+                });
+              }
+              await tx.execute(Sql.named('''
+                INSERT INTO hr.user_branch_role(
+                  company_id,branch_id,user_id,role_code,created_by
+                ) VALUES(
+                  CAST(@company AS uuid),CAST(@branch AS uuid),
+                  CAST(@actor AS uuid),@role,CAST(@creator AS uuid)
+                )
+              '''), parameters: {
+                'company': company,
+                'branch': branch,
+                'actor': actor,
+                'role': role,
+                'creator': id,
+              });
+            });
+            extraTestActors.add((actor, role));
+            return role;
+          }
+
           Future<int> decideTravel({
             required String token,
             required int version,
@@ -40959,6 +41007,24 @@ void main() {
             final reviewer2 = await createActor('reviewer_two', [
               'travel.review', 'expense.claim.review', 'employee.read_sensitive',
             ]);
+            final splitScopeReviewer = await createActor('split_scope', [
+              'travel.read', 'travel.manage', 'travel.review',
+            ], branch: branchA);
+            final splitScopeSensitiveA = await addBranchRole(
+              actor: splitScopeReviewer.id,
+              label: 'split_sensitive_a',
+              branch: branchA,
+              permissions: ['employee.read_sensitive'],
+            );
+            await addBranchRole(
+              actor: splitScopeReviewer.id,
+              label: 'split_sensitive_b',
+              branch: branchB,
+              permissions: ['employee.read_sensitive'],
+            );
+            final storedScopeReviewer = await createActor('stored_scope', [
+              'travel.read', 'travel.review', 'employee.read_sensitive',
+            ], branch: branchA);
             final travelManagerToken = await tokenFor(travelManager.username);
             final linkerToken = await tokenFor(linker.username);
             final readerToken = await tokenFor(reader.username);
@@ -40966,6 +41032,8 @@ void main() {
             final noSensitiveReaderToken = await tokenFor(noSensitiveReader.username);
             final reviewer1Token = await tokenFor(reviewer1.username);
             final reviewer2Token = await tokenFor(reviewer2.username);
+            final splitScopeReviewerToken = await tokenFor(splitScopeReviewer.username);
+            final storedScopeReviewerToken = await tokenFor(storedScopeReviewer.username);
 
             final employeeCreated = await call(
               'POST', '/v1/companies/$company/employees',
@@ -41520,6 +41588,110 @@ void main() {
               ['travel_amendment_approved', false],
             ]);
 
+            Future<(String, int)> createPendingScopeTrip({
+              required String label,
+              required String departureOn,
+              required String returnOn,
+              required int createOperation,
+              required int submitOperation,
+            }) async {
+              final created = await call(
+                'POST', '/v1/companies/$company/travel/requests',
+                token: travelManagerToken,
+                headers: {'x-operation-id': operation(createOperation)},
+                body: {
+                  'employee_id': employeeId,
+                  'destination': 'Synthetic scope $label $tag',
+                  'business_purpose': 'Synthetic scope privacy $label $tag',
+                  'departure_on': departureOn,
+                  'return_on': returnOn,
+                  'branch_id': branchA,
+                  'project_id': null,
+                  'cost_center_id': null,
+                  'estimated_amount': '20.00',
+                  'estimated_currency': 'USD',
+                  'status': 'draft',
+                },
+              );
+              expect(created.status, 201, reason: '${created.body}');
+              final requestId = created.body['request']['id'] as String;
+              final submitted = await call(
+                'POST', '/v1/companies/$company/travel/requests/$requestId/submit',
+                token: travelManagerToken,
+                headers: {
+                  'If-Match': '${created.body['request']['version']}',
+                  'x-operation-id': operation(submitOperation),
+                },
+                body: const <String, Object?>{},
+              );
+              expect(submitted.status, 200, reason: '${submitted.body}');
+              return (
+                requestId,
+                submitted.body['request']['version'] as int,
+              );
+            }
+
+            final policyForSplitScope = await call(
+              'PATCH',
+              '/v1/companies/$company/travel/approval-policies/$policyId',
+              token: travelManagerToken,
+              headers: {
+                'If-Match': '1',
+                'x-operation-id': operation(40),
+              },
+              body: {
+                'branch_id': branchA,
+                'reviewer_user_ids': [splitScopeReviewer.id, reviewer2.id],
+              },
+            );
+            expect(policyForSplitScope.status, 200,
+                reason: '${policyForSplitScope.body}');
+            final splitRequest = await createPendingScopeTrip(
+              label: 'split-reviewer',
+              departureOn: '2055-05-01',
+              returnOn: '2055-05-02',
+              createOperation: 41,
+              submitOperation: 42,
+            );
+            splitScopeTripId = splitRequest.$1;
+
+            final policyForStoredScope = await call(
+              'PATCH',
+              '/v1/companies/$company/travel/approval-policies/$policyId',
+              token: travelManagerToken,
+              headers: {
+                'If-Match': '2',
+                'x-operation-id': operation(43),
+              },
+              body: {
+                'branch_id': branchA,
+                'reviewer_user_ids': [storedScopeReviewer.id, reviewer2.id],
+              },
+            );
+            expect(policyForStoredScope.status, 200,
+                reason: '${policyForStoredScope.body}');
+            final storedRequest = await createPendingScopeTrip(
+              label: 'stored-reviewer',
+              departureOn: '2055-05-04',
+              returnOn: '2055-05-05',
+              createOperation: 44,
+              submitOperation: 45,
+            );
+            storedScopeTripId = storedRequest.$1;
+
+            await owner.execute(Sql.named('''
+              DELETE FROM hr.user_branch_role
+              WHERE company_id=CAST(@company AS uuid)
+                AND branch_id=CAST(@branch AS uuid)
+                AND user_id=CAST(@actor AS uuid)
+                AND role_code=@role
+            '''), parameters: {
+              'company': company,
+              'branch': branchA,
+              'actor': splitScopeReviewer.id,
+              'role': splitScopeSensitiveA,
+            });
+
             final transfer = await call(
               'PATCH', '/v1/companies/$company/employees/$employeeId/transfer',
               token: travelManagerToken,
@@ -41535,6 +41707,280 @@ void main() {
             expect(transfer.status, 200, reason: '${transfer.body}');
             expect(transfer.body['employee']['branch_id'], branchB);
             employeeVersion = transfer.body['employee']['version'] as int;
+
+            Future<List<dynamic>> createScopeSnapshot(String operationId) async =>
+                (await owner.execute(Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.travel_request
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_request_revision
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND employee_id=CAST(@employee AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND action='travel.request.created'),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''), parameters: {
+                  'company': company,
+                  'employee': employeeId,
+                  'actor': travelManager.id,
+                  'operation': operationId,
+                })).single.toList();
+            final beforeMismatchCreate =
+                await createScopeSnapshot(operation(48));
+            final mismatchedScopeCreate = await call(
+              'POST', '/v1/companies/$company/travel/requests',
+              token: travelManagerToken,
+              headers: {'x-operation-id': operation(48)},
+              body: {
+                'employee_id': employeeId,
+                'destination': 'Synthetic mismatched create $tag',
+                'business_purpose': 'Synthetic branch mismatch $tag',
+                'departure_on': '2055-05-08',
+                'return_on': '2055-05-09',
+                'branch_id': branchA,
+                'project_id': null,
+                'cost_center_id': null,
+                'estimated_amount': '20.00',
+                'estimated_currency': 'USD',
+                'status': 'draft',
+              },
+            );
+            expect(mismatchedScopeCreate.status, 403,
+                reason: '${mismatchedScopeCreate.body}');
+            expect(mismatchedScopeCreate.body, {'error': 'forbidden'});
+            expect(mismatchedScopeCreate.body.toString(),
+                isNot(contains(employeeId)));
+            expect(mismatchedScopeCreate.body.toString(),
+                isNot(contains('Synthetic branch mismatch')));
+            expect(await createScopeSnapshot(operation(48)),
+                beforeMismatchCreate);
+
+            final sameBranchCreate = await call(
+              'POST', '/v1/companies/$company/travel/requests',
+              token: travelManagerToken,
+              headers: {'x-operation-id': operation(49)},
+              body: {
+                'employee_id': employeeId,
+                'destination': 'Synthetic current branch create $tag',
+                'business_purpose': 'Synthetic matching branch $tag',
+                'departure_on': '2055-05-10',
+                'return_on': '2055-05-11',
+                'branch_id': branchB,
+                'project_id': null,
+                'cost_center_id': null,
+                'estimated_amount': '21.00',
+                'estimated_currency': 'USD',
+                'status': 'draft',
+              },
+            );
+            expect(sameBranchCreate.status, 201,
+                reason: '${sameBranchCreate.body}');
+            branchMatchedTripId = sameBranchCreate.body['request']['id'] as String;
+            expect(sameBranchCreate.body['request']['employee_id'], employeeId);
+            expect(sameBranchCreate.body['request']['branch_id'], branchB);
+
+            final splitQueue = await call(
+              'GET',
+              '/v1/companies/$company/travel/review-queue?branch_id=$branchA',
+              token: splitScopeReviewerToken,
+            );
+            expect(splitQueue.status, 403,
+                reason: '${splitQueue.body}');
+            expect(splitQueue.body, {'error': 'forbidden'});
+            expect(splitQueue.body.toString(), isNot(contains(splitScopeTripId)));
+            expect(splitQueue.body.toString(), isNot(contains(storedScopeTripId)));
+            expect(splitQueue.body.toString(), isNot(contains(employeeId)));
+            expect(splitQueue.body.toString(), isNot(contains('Synthetic scope')));
+
+            final splitRequestPath =
+                '/v1/companies/$company/travel/requests/$splitScopeTripId';
+            final splitDetail = await call(
+              'GET', splitRequestPath, token: splitScopeReviewerToken,
+            );
+            expect(splitDetail.status, 403,
+                reason: '${splitDetail.body}');
+            expect(splitDetail.body, {'error': 'forbidden'});
+            expect(splitDetail.body.toString(), isNot(contains(splitScopeTripId)));
+            expect(splitDetail.body.toString(), isNot(contains(employeeId)));
+            expect(splitDetail.body.toString(), isNot(contains('Synthetic scope')));
+            final storedScopeViewOfSameRequest = await call(
+              'GET', splitRequestPath, token: storedScopeReviewerToken,
+            );
+            expect(storedScopeViewOfSameRequest.status, 200,
+                reason: '${storedScopeViewOfSameRequest.body}');
+            expect(
+              storedScopeViewOfSameRequest.body['request']['id'],
+              splitScopeTripId,
+            );
+            expect(
+              storedScopeViewOfSameRequest.body['request']['branch_id'],
+              branchA,
+            );
+
+            Future<List<dynamic>> splitRequestSnapshot(String operationId) async =>
+                (await owner.execute(Sql.named('''
+                  SELECT
+                    (SELECT status FROM hr.travel_request
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@request AS uuid)),
+                    (SELECT version FROM hr.travel_request
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_approval_decision
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND request_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.travel_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND request_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND resource_id=CAST(@request AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                      WHERE company_id=CAST(@company AS uuid)
+                        AND user_id=CAST(@actor AS uuid)
+                        AND operation_id=CAST(@operation AS uuid))
+                '''), parameters: {
+                  'company': company,
+                  'request': splitScopeTripId,
+                  'actor': splitScopeReviewer.id,
+                  'operation': operationId,
+                })).single.toList();
+            final beforeDeniedDecision =
+                await splitRequestSnapshot(operation(46));
+            final deniedDecision = await call(
+              'POST', '$splitRequestPath/decision',
+              token: splitScopeReviewerToken,
+              headers: {
+                'If-Match': '${splitRequest.$2}',
+                'x-operation-id': operation(46),
+              },
+              body: const {'decision': 'approved', 'reason': null},
+            );
+            expect(deniedDecision.status, 403,
+                reason: '${deniedDecision.body}');
+            expect(deniedDecision.body, {'error': 'forbidden'});
+            expect(deniedDecision.body.toString(),
+                isNot(contains(splitScopeTripId)));
+            expect(deniedDecision.body.toString(), isNot(contains('Synthetic scope')));
+            expect(
+              await splitRequestSnapshot(operation(46)),
+              beforeDeniedDecision,
+            );
+
+            final storedQueue = await call(
+              'GET',
+              '/v1/companies/$company/travel/review-queue?branch_id=$branchA',
+              token: storedScopeReviewerToken,
+            );
+            expect(storedQueue.status, 200,
+                reason: '${storedQueue.body}');
+            expect(storedQueue.body['capabilities'], {'can_review': true});
+            final storedQueueRows = (storedQueue.body['requests'] as List)
+                .cast<Map<String, dynamic>>();
+            expect(storedQueueRows.map((row) => row['id']),
+                contains(storedScopeTripId));
+            expect(storedQueueRows.map((row) => row['id']),
+                isNot(contains(splitScopeTripId)));
+
+            final storedDetail = await call(
+              'GET',
+              '/v1/companies/$company/travel/requests/$storedScopeTripId',
+              token: storedScopeReviewerToken,
+            );
+            expect(storedDetail.status, 200,
+                reason: '${storedDetail.body}');
+            expect(storedDetail.body['request']['id'], storedScopeTripId);
+            expect(storedDetail.body['request']['branch_id'], branchA);
+            expect(storedDetail.body['revisions'], isNotEmpty);
+            final firstStoredScopeApproval = await call(
+              'POST',
+              '/v1/companies/$company/travel/requests/$storedScopeTripId/decision',
+              token: storedScopeReviewerToken,
+              headers: {
+                'If-Match': '${storedRequest.$2}',
+                'x-operation-id': operation(47),
+              },
+              body: const {'decision': 'approved', 'reason': null},
+            );
+            expect(firstStoredScopeApproval.status, 200,
+                reason: '${firstStoredScopeApproval.body}');
+            expect(firstStoredScopeApproval.body['request']['status'],
+                'pending_approval');
+            expect(firstStoredScopeApproval.body['request']['version'],
+                greaterThan(storedRequest.$2));
+            final storedFirstDecisionFact = await owner.execute(Sql.named('''
+              SELECT d.actor_id::text,d.decision,d.operation_id::text,
+                e.actor_id::text,e.event,e.operation_id::text
+              FROM hr.travel_approval_decision d
+              JOIN hr.travel_event e ON e.company_id=d.company_id
+                AND e.request_id=d.request_id AND e.actor_id=d.actor_id
+                AND e.operation_id=d.operation_id
+              WHERE d.company_id=CAST(@company AS uuid)
+                AND d.request_id=CAST(@request AS uuid)
+                AND d.operation_id=CAST(@operation AS uuid)
+            '''), parameters: {
+              'company': company,
+              'request': storedScopeTripId,
+              'operation': operation(47),
+            });
+            expect(storedFirstDecisionFact, hasLength(1));
+            expect(storedFirstDecisionFact.single.toList(), [
+              storedScopeReviewer.id,
+              'approved',
+              operation(47),
+              storedScopeReviewer.id,
+              'approval_approved',
+              operation(47),
+            ]);
+            final secondStoredScopeApproval = await call(
+              'POST',
+              '/v1/companies/$company/travel/requests/$storedScopeTripId/decision',
+              token: reviewer2Token,
+              headers: {
+                'If-Match': '${firstStoredScopeApproval.body['request']['version']}',
+                'x-operation-id': operation(50),
+              },
+              body: const {'decision': 'approved', 'reason': null},
+            );
+            expect(secondStoredScopeApproval.status, 200,
+                reason: '${secondStoredScopeApproval.body}');
+            expect(secondStoredScopeApproval.body['request']['status'], 'approved');
+            expect(secondStoredScopeApproval.body['request']['version'],
+                greaterThan(firstStoredScopeApproval.body['request']['version'] as int));
+            final storedDecisionFact = await owner.execute(Sql.named('''
+              SELECT d.actor_id::text,d.decision,d.operation_id::text,
+                e.actor_id::text,e.event,e.operation_id::text
+              FROM hr.travel_approval_decision d
+              JOIN hr.travel_event e ON e.company_id=d.company_id
+                AND e.request_id=d.request_id AND e.actor_id=d.actor_id
+                AND e.operation_id=d.operation_id
+              WHERE d.company_id=CAST(@company AS uuid)
+                AND d.request_id=CAST(@request AS uuid)
+                AND d.operation_id=CAST(@operation AS uuid)
+            '''), parameters: {
+              'company': company,
+              'request': storedScopeTripId,
+              'operation': operation(50),
+            });
+            expect(storedDecisionFact, hasLength(1));
+            expect(storedDecisionFact.single.toList(), [
+              reviewer2.id,
+              'approved',
+              operation(50),
+              reviewer2.id,
+              'request_approved',
+              operation(50),
+            ]);
+
             final approvedTripAfterTransfer = await call(
               'GET', linkPath, token: travelManagerToken,
             );
@@ -41825,28 +42271,48 @@ void main() {
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_event
                   WHERE company_id=CAST(@company AS uuid)
-                    AND request_id=CAST(@trip AS uuid)
-                '''), parameters: {'company': company, 'trip': tripId});
+                    AND request_id=ANY(CAST(@requests AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'requests': [tripId, splitScopeTripId, storedScopeTripId,
+                    branchMatchedTripId].whereType<String>().toList(),
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_approval_decision
                   WHERE company_id=CAST(@company AS uuid)
-                    AND request_id=CAST(@trip AS uuid)
-                '''), parameters: {'company': company, 'trip': tripId});
+                    AND request_id=ANY(CAST(@requests AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'requests': [tripId, splitScopeTripId, storedScopeTripId,
+                    branchMatchedTripId].whereType<String>().toList(),
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_approval_step
                   WHERE company_id=CAST(@company AS uuid)
-                    AND request_id=CAST(@trip AS uuid)
-                '''), parameters: {'company': company, 'trip': tripId});
+                    AND request_id=ANY(CAST(@requests AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'requests': [tripId, splitScopeTripId, storedScopeTripId,
+                    branchMatchedTripId].whereType<String>().toList(),
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_request_revision
                   WHERE company_id=CAST(@company AS uuid)
-                    AND request_id=CAST(@trip AS uuid)
-                '''), parameters: {'company': company, 'trip': tripId});
+                    AND request_id=ANY(CAST(@requests AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'requests': [tripId, splitScopeTripId, storedScopeTripId,
+                    branchMatchedTripId].whereType<String>().toList(),
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_request
                   WHERE company_id=CAST(@company AS uuid)
-                    AND id=CAST(@trip AS uuid)
-                '''), parameters: {'company': company, 'trip': tripId});
+                    AND id=ANY(CAST(@requests AS uuid[]))
+                '''), parameters: {
+                  'company': company,
+                  'requests': [tripId, splitScopeTripId, storedScopeTripId,
+                    branchMatchedTripId].whereType<String>().toList(),
+                });
                 await tx.execute(Sql.named('''
                   DELETE FROM hr.travel_policy_event
                   WHERE company_id=CAST(@company AS uuid)
