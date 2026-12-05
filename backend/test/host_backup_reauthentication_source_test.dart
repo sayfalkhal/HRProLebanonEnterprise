@@ -28,6 +28,7 @@ void main() {
       expect(common, contains('String.Equals(authenticatedSid, expectedSid'));
       expect(common, contains('IsBuiltinAdministrator(token.DangerousGetHandle())'));
       expect(common, contains('CheckTokenMembership(token, sid, out isMember)'));
+      expect(common, contains('administrators.GetBinaryForm(sidBytes, 0)'));
       expect(common, contains(r'IsCurrentProcessElevatedAdministrator($identity.Token)'));
       expect(common, contains('GetTokenInformation(currentToken, TokenElevation'));
     });

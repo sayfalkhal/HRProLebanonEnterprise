@@ -249,7 +249,10 @@ public static class HRProHostAuthenticationNative
     {
         try
         {
-            byte[] sidBytes = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).GetBinaryForm();
+            SecurityIdentifier administrators = new SecurityIdentifier(
+                WellKnownSidType.BuiltinAdministratorsSid, null);
+            byte[] sidBytes = new byte[administrators.BinaryLength];
+            administrators.GetBinaryForm(sidBytes, 0);
             IntPtr sid = Marshal.AllocHGlobal(sidBytes.Length);
             try
             {
