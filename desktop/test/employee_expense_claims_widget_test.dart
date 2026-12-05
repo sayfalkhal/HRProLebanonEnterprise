@@ -301,11 +301,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('detail capabilities gate submit and submit uses claim version', (
+  testWidgets('submit retry after ambiguous response reuses the same versioned operation', (
     tester,
   ) async {
     final calls = <http.Request>[];
     var status = 'draft';
+    var submitAttempts = 0;
     final cycles = [
       {
         'cycle': 1,
@@ -361,6 +362,10 @@ void main() {
       expect(request.method, 'POST');
       expect(request.url.path, '$_detailPath/submit');
       status = 'submitted';
+      submitAttempts++;
+      if (submitAttempts == 1) {
+        throw http.ClientException('Synthetic response lost after commit');
+      }
       return _json({
         'claim': {'id': _claimId, 'status': status, 'version': 5, 'revision': 1},
       }, 200);
@@ -372,17 +377,146 @@ void main() {
     expect(find.byKey(const ValueKey('expense-claim-submit')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('expense-claim-submit')));
     await tester.pumpAndSettle();
+    final firstOperation = calls.single.headers['x-operation-id'];
+    expect(find.text('Could not submit the claim. Retry with the same values after confirming scope configuration.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense-claim-submit')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('expense-claim-submit')));
+    await tester.pumpAndSettle();
 
-    expect(calls, hasLength(1));
-    expect(calls.single.headers['if-match'], '4');
-    expect(calls.single.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
-    expect(jsonDecode(calls.single.body), isEmpty);
+    expect(calls, hasLength(2));
+    expect(firstOperation, matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(calls[0].headers['if-match'], '4');
+    expect(calls[1].headers['if-match'], '4');
+    expect(calls[0].headers['x-operation-id'], firstOperation);
+    expect(calls[1].headers['x-operation-id'], firstOperation);
+    expect(jsonDecode(calls[0].body), isEmpty);
+    expect(jsonDecode(calls[1].body), isEmpty);
     expect(find.text('Submitted'), findsOneWidget);
     expect(find.text('Review cycles'), findsOneWidget);
     expect(find.text('Pending decision'), findsOneWidget);
     expect(find.byKey(const ValueKey('expense-claim-submit')), findsNothing);
     expect(find.text('Record payment'), findsNothing);
     expect(find.text('Export claims'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejected claim resubmission uses a fresh cycle and exact version', (
+    tester,
+  ) async {
+    var status = 'rejected';
+    http.Request? resubmit;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          claims: [_claimMetadata(status: status, version: 8)],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          status: status,
+          version: status == 'rejected' ? 8 : 9,
+          capabilities: {
+            'can_read': true,
+            'can_submit': false,
+            'can_review': false,
+            'can_resubmit': status == 'rejected',
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      resubmit = request;
+      expect(request.url.path, '$_detailPath/resubmit');
+      status = 'submitted';
+      return _json({'claim': {'id': _claimId, 'status': status, 'version': 9, 'revision': 1}}, 200);
+    });
+
+    await _openClaims(tester, client);
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expense-claim-resubmit')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('expense-claim-resubmit')));
+    await tester.pumpAndSettle();
+    expect(resubmit!.method, 'POST');
+    expect(resubmit!.headers['if-match'], '8');
+    expect(resubmit!.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(jsonDecode(resubmit!.body), isEmpty);
+    expect(find.byKey(const ValueKey('expense-claim-resubmit')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('approved claim correction posts complete revision as draft', (
+    tester,
+  ) async {
+    var status = 'approved';
+    var revision = 1;
+    http.Request? correction;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          claims: [_claimMetadata(status: status, version: revision + 4, revision: revision)],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          status: status,
+          version: revision + 4,
+          currentRevision: revision,
+          capabilities: {
+            'can_read': true,
+            'can_submit': false,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': status == 'approved',
+          },
+        ), 200);
+      }
+      correction = request;
+      expect(request.url.path, '$_detailPath/corrections');
+      status = 'draft';
+      revision = 2;
+      return _json({'claim': {'id': _claimId, 'status': status, 'version': 6, 'revision': revision}}, 200);
+    });
+
+    await _openClaims(tester, client);
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('expense-claim-correct')));
+    await tester.pumpAndSettle();
+    await _fillRequiredDraft(tester, amount: '18.75', purpose: 'Synthetic corrected purpose');
+    await tester.ensureVisible(find.byKey(const ValueKey('expense-claim-save-draft')));
+    await tester.tap(find.byKey(const ValueKey('expense-claim-save-draft')));
+    await tester.pumpAndSettle();
+
+    expect(correction, isNotNull);
+    expect(correction!.headers['if-match'], '5');
+    expect(correction!.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    final correctionBody = Map<String, dynamic>.from(jsonDecode(correction!.body) as Map);
+    expect(correctionBody.keys.toSet(), {
+      'incurred_on',
+      'amount',
+      'currency',
+      'category_id',
+      'purpose',
+      'project_reference',
+      'cost_center_id',
+    });
+    expect(correctionBody['incurred_on'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+    expect(correctionBody['amount'], '18.75');
+    expect(correctionBody['currency'], 'QWE');
+    expect(correctionBody['category_id'], isNull);
+    expect(correctionBody['purpose'], 'Synthetic corrected purpose');
+    expect(correctionBody['project_reference'], isNull);
+    expect(correctionBody['cost_center_id'], isNull);
+    expect(find.text('Draft'), findsOneWidget);
+    expect(find.text('Synthetic corrected purpose'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -514,6 +648,13 @@ void main() {
           return _json(
             _claimDetail(
               status: withdrawn ? 'withdrawn' : 'draft',
+            capabilities: {
+              'can_read': false,
+              'can_submit': true,
+              'can_review': false,
+              'can_resubmit': false,
+              'can_correct': false,
+            },
               history: withdrawn
                   ? [
                       {

@@ -127,7 +127,60 @@ void main() {
     });
     expect(write.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
     expect(categoryReads, 2);
-    expect(find.text('TRAVEL · Travel'), findsOneWidget);
+    expect(find.text('TRAVEL · Voyage'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('configuration branch queries do not fall back and reviewer order is explicit', (tester) async {
+    final reads = <Uri>[];
+    http.Request? policyWrite;
+    var policyReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        reads.add(request.url);
+        if (request.url.path == _categoryPath) {
+          return _json({'categories': [], 'capabilities': {'can_configure': true}}, 200);
+        }
+        if (request.url.path == _currencyPath) {
+          return _json({'currencies': [], 'capabilities': {'can_configure': true}}, 200);
+        }
+        policyReads++;
+        return _json({'policy': null, 'capabilities': {'can_configure': true}}, 200);
+      }
+      policyWrite = request;
+      return _json({'policy': {'id': 'policy-2', 'branch_id': _branchId, 'active': true, 'version': 1}}, 201);
+    });
+    await _mount(tester, ExpenseClaimConfigurationPage(company: _company), client, locale: const Locale('ar'));
+    await tester.tap(find.byKey(const ValueKey('expense-config-company-scope')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('expense-config-branch-id')), 'not-a-uuid');
+    await tester.tap(find.byKey(const ValueKey('expense-config-load')));
+    await tester.pumpAndSettle();
+    expect(reads.length, 3);
+    expect(find.text('Saisissez un UUID valide pour choisir la portée exacte de la succursale.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('expense-config-branch-id')), _branchId);
+    await tester.tap(find.byKey(const ValueKey('expense-config-load')));
+    await tester.pumpAndSettle();
+    expect(reads.length, 6);
+    expect(reads.skip(3).every((uri) => uri.queryParameters['branch_id'] == _branchId), isTrue);
+    expect(reads.skip(3).every((uri) => uri.queryParameters.length == 1), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('expense-review-policy-edit')));
+    await tester.pumpAndSettle();
+    final reviewerA = '93000000-0000-4000-a000-000000000011';
+    final reviewerB = '93000000-0000-4000-a000-000000000012';
+    await tester.enterText(find.byType(TextField).last, '$reviewerB\n$reviewerA');
+    await tester.tap(find.byKey(const ValueKey('expense-review-policy-save')));
+    await tester.pumpAndSettle();
+    expect(policyWrite!.method, 'POST');
+    expect(policyWrite!.url.path, _policyPath);
+    expect(jsonDecode(policyWrite!.body), {
+      'branch_id': _branchId,
+      'reviewer_user_ids': [reviewerB, reviewerA],
+      'active': true,
+    });
+    expect(policyWrite!.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(policyReads, 2);
     expect(tester.takeException(), isNull);
   });
 
@@ -176,6 +229,152 @@ void main() {
     expect(decision!.headers['if-match'], '7');
     expect(decision!.headers['x-operation-id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
     expect(jsonDecode(decision!.body), {'decision': 'approve', 'reason': null});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('review rejection requires reason and posts exact decision', (tester) async {
+    http.Request? decision;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return _json({
+          'claims': [
+            {
+              'claim_id': _claimId,
+              'employee_id': _employeeId,
+              'branch_id_at_submission': _branchId,
+              'status': 'submitted',
+              'incurred_on': '2026-12-02',
+              'amount': '17.5000',
+              'currency': 'XYZ',
+              'category_id': 'category-1',
+              'purpose': 'Synthetic rejection purpose',
+              'version': 9,
+              'revision': 2,
+              'cycle': 2,
+              'current_step': 1,
+              'step_count': 2,
+            },
+          ],
+          'capabilities': {'can_review': true},
+        }, 200);
+      }
+      decision = request;
+      return _json({'claim': {'id': _claimId, 'status': 'rejected', 'version': 10, 'revision': 2}}, 200);
+    });
+    await _mount(tester, ExpenseClaimReviewQueuePage(company: _company), client, locale: const Locale('fr'));
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('expense-review-reject-$_claimId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('expense-review-confirm-reject')));
+    await tester.pumpAndSettle();
+    expect(decision, isNull);
+    expect(find.text('Le motif du rejet est obligatoire.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('expense-review-rejection-reason')), 'Le montant ne correspond pas à l’objet.');
+    await tester.tap(find.byKey(const ValueKey('expense-review-confirm-reject')));
+    await tester.pumpAndSettle();
+    expect(decision!.url.path, _reviewPath);
+    expect(decision!.headers['if-match'], '9');
+    expect(jsonDecode(decision!.body), {
+      'decision': 'reject',
+      'reason': 'Le montant ne correspond pas à l’objet.',
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ambiguous review retry reuses the operation ID', (tester) async {
+    final operationIds = <String?>[];
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return _json({
+          'claims': [
+            {
+              'claim_id': _claimId,
+              'employee_id': _employeeId,
+              'branch_id_at_submission': null,
+              'status': 'submitted',
+              'incurred_on': '2026-12-02',
+              'amount': '17.5000',
+              'currency': 'XYZ',
+              'category_id': 'category-1',
+              'purpose': 'Synthetic retry purpose',
+              'version': 11,
+              'revision': 2,
+              'cycle': 3,
+              'current_step': 1,
+              'step_count': 1,
+            },
+          ],
+          'capabilities': {'can_review': true},
+        }, 200);
+      }
+      postCount++;
+      operationIds.add(request.headers['x-operation-id']);
+      if (postCount == 1) throw http.ClientException('Synthetic response lost');
+      return _json({'claim': {'id': _claimId, 'status': 'approved', 'version': 12, 'revision': 2}}, 200);
+    });
+    await _mount(tester, ExpenseClaimReviewQueuePage(company: _company), client);
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('expense-review-approve-$_claimId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('expense-review-approve-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(operationIds, hasLength(2));
+    expect(operationIds.first, matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(operationIds[1], operationIds.first);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale review clears the old operation after refreshing version', (tester) async {
+    final versions = <String?>[];
+    final operations = <String?>[];
+    var version = 13;
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') {
+        return _json({
+          'claims': [
+            {
+              'claim_id': _claimId,
+              'employee_id': _employeeId,
+              'branch_id_at_submission': null,
+              'status': 'submitted',
+              'incurred_on': '2026-12-02',
+              'amount': '17.5000',
+              'currency': 'XYZ',
+              'category_id': 'category-1',
+              'purpose': 'Synthetic stale review purpose',
+              'version': version,
+              'revision': 2,
+              'cycle': 3,
+              'current_step': 1,
+              'step_count': 1,
+            },
+          ],
+          'capabilities': {'can_review': true},
+        }, 200);
+      }
+      versions.add(request.headers['if-match']);
+      operations.add(request.headers['x-operation-id']);
+      postCount++;
+      if (postCount == 1) {
+        version = 14;
+        return _json({'error': 'expense_claim_conflict'}, 409);
+      }
+      return _json({'claim': {'id': _claimId, 'status': 'approved', 'version': 15, 'revision': 2}}, 200);
+    });
+    await _mount(tester, ExpenseClaimReviewQueuePage(company: _company), client);
+    await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('expense-review-approve-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(find.text('The claim changed after you loaded the queue. The queue was refreshed; review the current step before deciding.'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('expense-review-approve-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(versions, ['13', '14']);
+    expect(operations[0], isNot(operations[1]));
     expect(tester.takeException(), isNull);
   });
 

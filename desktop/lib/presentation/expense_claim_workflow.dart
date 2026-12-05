@@ -13,9 +13,6 @@ String _expenseWorkflowText(BuildContext context, String ar, String en, String f
       _ => en,
     };
 
-String _expenseScopeQuery(String? branchId) =>
-    branchId == null ? 'Company' : 'Branch $branchId';
-
 bool _isExpenseUuid(String value) => RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 ).hasMatch(value.trim());
@@ -39,7 +36,6 @@ class _ExpenseClaimConfigurationPageState
   final _currency = TextEditingController();
   final _reviewers = TextEditingController();
   bool _companyScope = true;
-  bool _active = true;
   bool _loading = false;
   bool _busy = false;
   bool _canConfigure = false;
@@ -95,13 +91,13 @@ class _ExpenseClaimConfigurationPageState
     final branchId = _branchId;
     if (!_companyScope && !_isExpenseUuid(branchId!)) {
       setState(() {
+        _clearScopeData();
         _error = _expenseWorkflowText(
           context,
           'أدخل UUID صالحاً لاختيار نطاق الفرع المحدد.',
           'Enter a valid UUID to select the exact branch scope.',
           'Saisissez un UUID valide pour choisir la portée exacte de la succursale.',
         );
-        _clearScopeData();
       });
       return;
     }
@@ -126,12 +122,19 @@ class _ExpenseClaimConfigurationPageState
       final currencies = responses[1];
       final policy = responses[2];
       final capabilities = categories['capabilities'];
+      final currencyCapabilities = currencies['capabilities'];
+      final policyCapabilities = policy['capabilities'];
       setState(() {
         _categories = _rows(categories['categories']);
         _currencies = _rows(currencies['currencies']);
         final value = policy['policy'];
         _policy = value is Map ? Map<String, dynamic>.from(value) : null;
-        _canConfigure = capabilities is Map && capabilities['can_configure'] == true;
+        _canConfigure = capabilities is Map &&
+            capabilities['can_configure'] == true &&
+            currencyCapabilities is Map &&
+            currencyCapabilities['can_configure'] == true &&
+            policyCapabilities is Map &&
+            policyCapabilities['can_configure'] == true;
       });
     } catch (error) {
       if (mounted && generation == _loadGeneration) setState(() => _error = _failure(error));
@@ -299,7 +302,7 @@ class _ExpenseClaimConfigurationPageState
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_expenseWorkflowText(dialogContext, 'ترتيب المراجعين', 'Ordered reviewers', 'Ordre des réviseurs')),
-        content: SizedBox(width: 460, child: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: _reviewers, minLines: 3, maxLines: 8, decoration: InputDecoration(labelText: _expenseWorkflowText(dialogContext, 'معرّف مستخدم في كل سطر', 'One reviewer user UUID per line', 'Un UUID de réviseur par ligne'))), const SizedBox(height: 8), Text(_expenseWorkflowText(dialogContext, 'يُحفظ الترتيب كما أُدخل. يجب إدخال المراجعين صراحةً؛ لا يوجد مراجع افتراضي.', 'Order is preserved exactly. Reviewers must be entered explicitly; there is no default reviewer.', 'L’ordre saisi est conservé. Les réviseurs doivent être explicites ; aucun réviseur par défaut.'))])),
+        content: SizedBox(width: 460, child: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: _reviewers, minLines: 3, maxLines: 8, decoration: InputDecoration(labelText: _expenseWorkflowText(dialogContext, 'معرّف مستخدم في كل سطر', 'One reviewer user UUID per line', 'Un UUID de réviseur par ligne'))), const SizedBox(height: 8), Text(_expenseWorkflowText(dialogContext, 'يُحفظ الترتيب كما أُدخل. يجب إدخال المراجعين صراحةً؛ لا يوجد مراجع افتراضي. لا يمكن لمقدم المطالبة مراجعتها.', 'Order is preserved exactly. Reviewers are explicit; no reviewer is defaulted. A claim submitter cannot review their own claim.', 'L’ordre saisi est conservé. Les réviseurs sont explicites ; aucun n’est prédéfini. Le demandeur ne peut pas examiner sa propre demande.'))])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_expenseWorkflowText(dialogContext, 'إلغاء', 'Cancel', 'Annuler'))),
           FilledButton(key: const ValueKey('expense-review-policy-save'), onPressed: () { final values = _reviewers.text.split(RegExp(r'[\s,]+')).where((e) => e.isNotEmpty).toList(); if (values.isEmpty || values.any((e) => !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(e)) || values.toSet().length != values.length) return; Navigator.pop(dialogContext, values); }, child: Text(_expenseWorkflowText(dialogContext, 'حفظ الترتيب', 'Save order', 'Enregistrer l’ordre'))),
@@ -322,14 +325,21 @@ class _ExpenseClaimConfigurationPageState
         onChanged: _busy ? null : (value) => setState(() { _companyScope = value; _clearScopeData(); }),
       ),
       if (!_companyScope) TextField(key: const ValueKey('expense-config-branch-id'), controller: _branch, onChanged: (_) => setState(_clearScopeData), decoration: InputDecoration(labelText: _expenseWorkflowText(context, 'معرّف الفرع', 'Branch UUID', 'UUID de succursale'))),
-      Row(children: [Expanded(child: Text(_expenseScopeQuery(_branchId))), FilledButton.icon(key: const ValueKey('expense-config-load'), onPressed: _loading || _busy ? null : _load, icon: const Icon(Icons.refresh), label: Text(_expenseWorkflowText(context, 'تحميل النطاق', 'Load scope', 'Charger la portée')))]),
+      Row(children: [Expanded(child: Text(_branchId == null ? _expenseWorkflowText(context, 'نطاق الشركة', 'Company scope', 'Portée de l’entreprise') : _expenseWorkflowText(context, 'الفرع', 'Branch', 'Succursale') + ' $_branchId')), FilledButton.icon(key: const ValueKey('expense-config-load'), onPressed: _loading || _busy ? null : _load, icon: const Icon(Icons.refresh), label: Text(_expenseWorkflowText(context, 'تحميل النطاق', 'Load scope', 'Charger la portée')))]),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(_expenseWorkflowText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')))]),
       if (!_loading && _error == null && !_canConfigure) Padding(padding: const EdgeInsets.all(12), child: Text(_expenseWorkflowText(context, 'يمكن قراءة الحالة فقط إذا سمح الخادم؛ لا تتوفر صلاحية التهيئة في هذا النطاق.', 'Configuration is unavailable in this scope. The server remains authoritative.', 'La configuration est indisponible dans cette portée. Le serveur reste autoritaire.'))),
       if (_canConfigure) ...[
         _section(context, 'expense-categories-section', _expenseWorkflowText(context, 'الفئات', 'Categories', 'Catégories'), [
           FilledButton.icon(key: const ValueKey('expense-category-create'), onPressed: _busy ? null : () => _category(), icon: const Icon(Icons.add), label: Text(_expenseWorkflowText(context, 'إضافة فئة', 'Add category', 'Ajouter une catégorie'))),
-          for (final row in _categories) ListTile(title: Text('${row['code']} · ${row['label_en']}'), subtitle: Text('${row['label_ar']} · ${row['label_fr']}'), trailing: IconButton(key: ValueKey('expense-category-toggle-${row['id']}'), onPressed: _busy ? null : () => _save(action: 'category', id: row['id'] as String?, version: row['version'] as int?, fields: {'branch_id': _branchId, 'code': row['code'], 'label_ar': row['label_ar'], 'label_en': row['label_en'], 'label_fr': row['label_fr'], 'active': row['active'] != true}), icon: Icon(row['active'] == true ? Icons.archive_outlined : Icons.restore), tooltip: _expenseWorkflowText(context, 'تفعيل/إيقاف', 'Activate/deactivate', 'Activer/désactiver'))),
+          for (final row in _categories) ListTile(
+            title: Text('${row['code']} · ${_categoryName(context, row)}'),
+            subtitle: Text('${row['label_ar']} · ${row['label_en']} · ${row['label_fr']}'),
+            trailing: Wrap(children: [
+              IconButton(key: ValueKey('expense-category-edit-${row['id']}'), onPressed: _busy ? null : () => _category(row: row, active: row['active'] == true), icon: const Icon(Icons.edit_outlined), tooltip: _expenseWorkflowText(context, 'تعديل', 'Edit', 'Modifier')),
+              IconButton(key: ValueKey('expense-category-toggle-${row['id']}'), onPressed: _busy ? null : () => _save(action: 'category', id: row['id'] as String?, version: row['version'] as int?, fields: {'branch_id': _branchId, 'code': row['code'], 'label_ar': row['label_ar'], 'label_en': row['label_en'], 'label_fr': row['label_fr'], 'active': row['active'] != true}), icon: Icon(row['active'] == true ? Icons.archive_outlined : Icons.restore), tooltip: _expenseWorkflowText(context, 'تفعيل/إيقاف', 'Activate/deactivate', 'Activer/désactiver')),
+            ]),
+          ),
         ]),
         _section(context, 'expense-currencies-section', _expenseWorkflowText(context, 'العملات', 'Currencies', 'Devises'), [
           FilledButton.icon(key: const ValueKey('expense-currency-create'), onPressed: _busy ? null : () => _currency(), icon: const Icon(Icons.add), label: Text(_expenseWorkflowText(context, 'إضافة رمز', 'Add code', 'Ajouter un code'))),
@@ -338,13 +348,23 @@ class _ExpenseClaimConfigurationPageState
         _section(context, 'expense-review-policy-section', _expenseWorkflowText(context, 'سياسة المراجعة المرتبة', 'Ordered review policy', 'Politique de révision ordonnée'), [
           FilledButton.icon(key: const ValueKey('expense-review-policy-edit'), onPressed: _busy ? null : _reviewPolicy, icon: const Icon(Icons.people_alt_outlined), label: Text(_expenseWorkflowText(context, _policy == null ? 'إعداد مراجعين صراحةً' : 'تعديل ترتيب المراجعين', _policy == null ? 'Set reviewers explicitly' : 'Edit reviewer order', _policy == null ? 'Définir explicitement les réviseurs' : 'Modifier l’ordre des réviseurs'))),
           if (_policy != null) ListTile(title: Text(_expenseWorkflowText(context, 'ترتيب المراجعين', 'Reviewer order', 'Ordre des réviseurs')), subtitle: Text((( _policy!['reviewer_user_ids'] as List?) ?? const []).join(' → ')), trailing: IconButton(key: const ValueKey('expense-review-policy-toggle'), onPressed: _busy ? null : () => _save(action: 'policy', id: _policy!['id'] as String?, version: _policy!['version'] as int?, fields: {'branch_id': _branchId, 'reviewer_user_ids': _policy!['reviewer_user_ids'], 'active': _policy!['active'] != true}), icon: Icon(_policy!['active'] == true ? Icons.archive_outlined : Icons.restore))),
-          Text(_expenseWorkflowText(context, 'لا تُنشأ فئة أو عملة أو سلسلة مراجعين تلقائياً. يجب أن يطابق النطاق المحدد الموظف.', 'No category, currency, or reviewer chain is seeded. The selected scope must exactly match the employee.', 'Aucune catégorie, devise ou chaîne de révision n’est prédéfinie. La portée doit correspondre exactement à l’employé.')),
+          Text(_expenseWorkflowText(context, 'لا تُنشأ فئة أو عملة أو سلسلة مراجعين تلقائياً. يجب أن يطابق النطاق المحدد الموظف، ولا يجوز لمقدم المطالبة مراجعتها.', 'No category, currency, or reviewer chain is seeded. Scope must exactly match the employee, and submitters cannot review their own claim.', 'Aucune catégorie, devise ou chaîne de révision n’est prédéfinie. La portée doit correspondre à l’employé et le demandeur ne peut pas examiner sa propre demande.')),
         ]),
       ],
     ]),
   );
 
   Widget _section(BuildContext context, String key, String title, List<Widget> children) => Card(key: ValueKey(key), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(title, style: Theme.of(context).textTheme.titleMedium), ...children])));
+
+  String _categoryName(BuildContext context, Map<String, dynamic> row) {
+    final language = Localizations.localeOf(context).languageCode;
+    final key = switch (language) {
+      'ar' => 'label_ar',
+      'fr' => 'label_fr',
+      _ => 'label_en',
+    };
+    return '${row[key] ?? row['label_en'] ?? ''}';
+  }
 }
 
 class ExpenseClaimReviewQueuePage extends ConsumerStatefulWidget {
@@ -416,7 +436,46 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
     String? reason;
     if (decision == 'reject') {
       final controller = TextEditingController();
-      reason = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(title: Text(_expenseWorkflowText(dialogContext, 'سبب الرفض', 'Reason for rejection', 'Motif du rejet')), content: TextField(controller: controller, minLines: 2, maxLines: 5), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_expenseWorkflowText(dialogContext, 'إلغاء', 'Cancel', 'Annuler'))), FilledButton(key: const ValueKey('expense-review-confirm-reject'), onPressed: () { if (controller.text.trim().isNotEmpty) Navigator.pop(dialogContext, controller.text.trim()); }, child: Text(_expenseWorkflowText(dialogContext, 'رفض', 'Reject', 'Rejeter')))]));
+      String? reasonError;
+      reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text(_expenseWorkflowText(dialogContext, 'سبب الرفض', 'Reason for rejection', 'Motif du rejet')),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                key: const ValueKey('expense-review-rejection-reason'),
+                controller: controller,
+                minLines: 2,
+                maxLines: 5,
+                onChanged: (_) => setDialogState(() => reasonError = null),
+              ),
+              if (reasonError != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(reasonError!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                ),
+              ],
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(_expenseWorkflowText(dialogContext, 'إلغاء', 'Cancel', 'Annuler'))),
+              FilledButton(
+                key: const ValueKey('expense-review-confirm-reject'),
+                onPressed: () {
+                  final value = controller.text.trim();
+                  if (value.isEmpty) {
+                    setDialogState(() => reasonError = _expenseWorkflowText(dialogContext, 'سبب الرفض مطلوب.', 'A rejection reason is required.', 'Le motif du rejet est obligatoire.'));
+                    return;
+                  }
+                  Navigator.pop(dialogContext, value);
+                },
+                child: Text(_expenseWorkflowText(dialogContext, 'رفض', 'Reject', 'Rejeter')),
+              ),
+            ],
+          ),
+        ),
+      );
       controller.dispose();
       if (reason == null || reason.trim().isEmpty) return;
     }
@@ -432,6 +491,15 @@ class _ExpenseClaimReviewQueuePageState extends ConsumerState<ExpenseClaimReview
       if (error is HostError && error.reason == ApiFailure.conflict) {
         _pending.remove(signature);
         await _load();
+        if (mounted) {
+          setState(() => _error = _expenseWorkflowText(
+            context,
+            'تغيرت المطالبة بعد تحميل القائمة. حُدثت القائمة؛ راجع الخطوة قبل القرار.',
+            'The claim changed after you loaded the queue. The queue was refreshed; review the current step before deciding.',
+            'La demande a changé depuis le chargement de la file. Elle a été actualisée ; vérifiez l’étape avant de décider.',
+          ));
+        }
+        return;
       }
       if (mounted) setState(() => _error = error is HostError && error.reason == ApiFailure.forbidden ? _expenseWorkflowText(context, 'لا تملك صلاحية تنفيذ هذا القرار.', 'You cannot make this decision.', 'Vous ne pouvez pas prendre cette décision.') : _expenseWorkflowText(context, 'تعذّر تسجيل القرار. أعد المحاولة بالقيم نفسها.', 'Could not record the decision. Retry with the same values.', 'Impossible d’enregistrer la décision. Réessayez avec les mêmes valeurs.'));
     } finally { if (mounted) setState(() => _busy.remove(id)); }

@@ -168,29 +168,42 @@ class _EmployeeExpenseClaimsViewState
     required bool loadingList,
     bool savingDraft = false,
     bool withdrawing = false,
+    bool transitioning = false,
   }) {
     final strings = _claimText;
     if (error is HostError) {
       return switch (error.reason) {
         ApiFailure.forbidden => strings(
           context,
-          'لا تملك صلاحية الوصول إلى مطالبات المصاريف لهذا الموظف.',
-          'You are not authorized to access this employee’s expense claims.',
-          'Vous n’êtes pas autorisé à consulter les notes de frais de cet employé.',
+          transitioning
+              ? 'لا تملك صلاحية تقديم المطالبة في هذا النطاق.'
+              : 'لا تملك صلاحية الوصول إلى مطالبات المصاريف لهذا الموظف.',
+          transitioning
+              ? 'You are not authorized to submit this claim in its scope.'
+              : 'You are not authorized to access this employee’s expense claims.',
+          transitioning
+              ? 'Vous n’êtes pas autorisé à soumettre cette demande dans sa portée.'
+              : 'Vous n’êtes pas autorisé à consulter les notes de frais de cet employé.',
         ),
         ApiFailure.conflict => strings(
           context,
-          savingDraft
+          transitioning
+              ? 'تغيرت المطالبة أو إعدادات نطاقها. أعد تحميلها قبل التقديم.'
+              : savingDraft
               ? 'تغير الإصدار. بقيت المدخلات محفوظة؛ أعد تحميل السجل قبل المتابعة.'
               : withdrawing
               ? 'تغيرت المسودة. أعد تحميلها قبل السحب.'
               : 'تغيرت المطالبة. أعد تحميلها قبل المتابعة.',
-          savingDraft
+          transitioning
+              ? 'The claim or scope configuration changed. Reload before submitting.'
+              : savingDraft
               ? 'The version changed. Your inputs are preserved; reload the record before continuing.'
               : withdrawing
               ? 'The draft changed. Reload it before withdrawing.'
               : 'The claim changed. Reload it before continuing.',
-          savingDraft
+          transitioning
+              ? 'La demande ou la configuration de la portée a changé. Rechargez avant de soumettre.'
+              : savingDraft
               ? 'La version a changé. Vos données sont conservées ; rechargez le dossier avant de continuer.'
               : withdrawing
               ? 'Le brouillon a changé. Rechargez-le avant de le retirer.'
@@ -210,7 +223,9 @@ class _EmployeeExpenseClaimsViewState
         ),
         ApiFailure.unavailable => strings(
           context,
-          savingDraft && error.code == 'invalid_expense_claim'
+          transitioning
+              ? 'تأكد من وجود فئة وعملة وسياسة مراجعة نشطة في النطاق الدقيق.'
+              : savingDraft && error.code == 'invalid_expense_claim'
               ? 'تحقق من التاريخ والمبلغ والعملة والغرض والمراجع المحددة.'
               : savingDraft
               ? 'تعذّر حفظ المسودة. يمكنك إعادة المحاولة بالقيم نفسها.'
@@ -219,7 +234,9 @@ class _EmployeeExpenseClaimsViewState
               : loadingList
               ? 'تعذّر تحميل مطالبات المصاريف.'
               : 'تعذّر تحميل تفاصيل المطالبة.',
-          savingDraft && error.code == 'invalid_expense_claim'
+          transitioning
+              ? 'Confirm an active category, currency, and review policy exist in the exact scope.'
+              : savingDraft && error.code == 'invalid_expense_claim'
               ? 'Check the date, amount, currency, purpose, and selected references.'
               : savingDraft
               ? 'Could not save the draft. You can retry with the same values.'
@@ -228,7 +245,9 @@ class _EmployeeExpenseClaimsViewState
               : loadingList
               ? 'Could not load expense claims.'
               : 'Could not load claim details.',
-          savingDraft && error.code == 'invalid_expense_claim'
+          transitioning
+              ? 'Vérifiez qu’une catégorie, une devise et une politique actives existent dans la portée exacte.'
+              : savingDraft && error.code == 'invalid_expense_claim'
               ? 'Vérifiez la date, le montant, la devise, l’objet et les références sélectionnées.'
               : savingDraft
               ? 'Impossible d’enregistrer le brouillon. Vous pouvez réessayer avec les mêmes valeurs.'
@@ -242,21 +261,27 @@ class _EmployeeExpenseClaimsViewState
     }
     return strings(
       context,
-      savingDraft
+          transitioning
+              ? 'تعذّر التقديم. أعد المحاولة بالقيم نفسها بعد التحقق من إعدادات النطاق.'
+              : savingDraft
           ? 'تعذّر حفظ المسودة. يمكنك إعادة المحاولة بالقيم نفسها.'
           : withdrawing
           ? 'تعذّر سحب المسودة. يمكنك إعادة المحاولة.'
           : loadingList
           ? 'تعذّر تحميل مطالبات المصاريف.'
           : 'تعذّر تحميل تفاصيل المطالبة.',
-      savingDraft
+          transitioning
+              ? 'Could not submit the claim. Retry with the same values after confirming scope configuration.'
+              : savingDraft
           ? 'Could not save the draft. You can retry with the same values.'
           : withdrawing
           ? 'Could not withdraw the draft. You can retry.'
           : loadingList
           ? 'Could not load expense claims.'
           : 'Could not load claim details.',
-      savingDraft
+          transitioning
+              ? 'Impossible de soumettre la demande. Réessayez avec les mêmes valeurs après vérification de la configuration.'
+              : savingDraft
           ? 'Impossible d’enregistrer le brouillon. Vous pouvez réessayer avec les mêmes valeurs.'
           : withdrawing
           ? 'Impossible de retirer le brouillon. Vous pouvez réessayer.'
@@ -335,6 +360,7 @@ class _EmployeeExpenseClaimsViewState
           error,
           loadingList: false,
           savingDraft: true,
+          transitioning: true,
         ));
       }
     } finally {
@@ -1315,7 +1341,7 @@ class _EmployeeExpenseClaimsViewState
                 '${_claimText(context, 'الدورة', 'Cycle', 'Cycle')} ${cycle['cycle'] ?? ''} · ${_claimText(context, 'الإصدار', 'Revision', 'Révision')} ${cycle['revision'] ?? ''}',
               ),
               subtitle: Text(
-                '${_statusLabel('${cycle['status'] ?? ''}')} · ${_claimText(context, 'السياسة', 'Policy', 'Politique')} ${cycle['policy_version'] ?? ''}',
+                '${_statusLabel('${cycle['status'] ?? ''}')} · ${_claimText(context, 'السياسة', 'Policy', 'Politique')} ${cycle['policy_version'] ?? ''} · ${_claimText(context, 'مقدم الطلب', 'Submitted by', 'Soumise par')} ${cycle['submitted_by'] ?? ''}',
               ),
             ),
             for (final rawStep in (cycle['steps'] is List ? cycle['steps'] as List : const []))
@@ -1332,6 +1358,7 @@ class _EmployeeExpenseClaimsViewState
                     subtitle: Text(
                       [
                         _decisionLabel(rawStep['decision']),
+                        if (rawStep['actor_id'] is String && (rawStep['actor_id'] as String).isNotEmpty) '${_claimText(context, 'المنفذ', 'Actor', 'Acteur')} ${rawStep['actor_id']}',
                         if (rawStep['reason'] is String && (rawStep['reason'] as String).isNotEmpty) rawStep['reason'] as String,
                         if (rawStep['decided_at'] is String) rawStep['decided_at'] as String,
                       ].join(' · '),
