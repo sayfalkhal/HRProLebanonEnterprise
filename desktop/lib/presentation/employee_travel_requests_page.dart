@@ -164,15 +164,25 @@ class _EmployeeTravelRequestsPageState
   bool get _canCreateAtAuthorizedScope =>
       _capabilities?.canManage == true &&
       _scopeTargetsAvailable &&
-      (_canManageCompanyScope || _managedBranches.isNotEmpty);
+      (widget.employee.branchId == null
+          ? _canManageCompanyScope
+          : _managedBranches.any(
+              (branch) => branch.id == widget.employee.branchId,
+            ));
+
+  List<TravelManagedBranch> _branchesForStoredScope(String? branchId) =>
+      branchId == null
+          ? const []
+          : _managedBranches.where((branch) => branch.id == branchId).toList();
 
   Future<void> _create() async {
     if (!_canCreateAtAuthorizedScope) return;
     final draft = await showDialog<_TravelDraft>(
       context: context,
       builder: (_) => _TravelRequestFormDialog(
-        branches: _managedBranches,
-        canManageCompanyScope: _canManageCompanyScope,
+        branches: _branchesForStoredScope(widget.employee.branchId),
+        canManageCompanyScope:
+            widget.employee.branchId == null && _canManageCompanyScope,
       ),
     );
     if (draft == null || !mounted) return;
@@ -207,8 +217,9 @@ class _EmployeeTravelRequestsPageState
       context: context,
       builder: (_) => _TravelRequestFormDialog(
         request: request,
-        branches: _managedBranches,
-        canManageCompanyScope: _canManageCompanyScope,
+        branches: _branchesForStoredScope(request.branchId),
+        canManageCompanyScope:
+            request.branchId == null && _canManageCompanyScope,
       ),
     );
     if (draft == null || !mounted) return;

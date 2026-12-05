@@ -297,6 +297,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('company manager create targets stay on employee stored branch', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path.endsWith('/travel/branches')) {
+        return http.Response(
+          jsonEncode({
+            'branches': [
+              {
+                'id': 'branch-authorized',
+                'code': 'AUTH',
+                'name_ar': 'فرع الموظف',
+                'name_en': 'Employee branch',
+                'name_fr': 'Succursale de l’employé',
+              },
+              {
+                'id': 'branch-other',
+                'code': 'OTHER',
+                'name_ar': 'فرع آخر',
+                'name_en': 'Other managed branch',
+                'name_fr': 'Autre succursale gérée',
+              },
+            ],
+            'capabilities': {
+              'can_manage_company': true,
+              'can_manage_branch': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters, {'employee_id': 'employee-id'});
+      return http.Response(
+        jsonEncode({
+          'requests': [],
+          'capabilities': {
+            'can_read': true,
+            'can_manage': true,
+            'can_review': false,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await _pumpTravelPage(tester, client);
+    await tester.tap(find.byKey(const ValueKey('travel-request-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('travel-request-branch')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Company-wide (null)'), findsNothing);
+    expect(find.text('Employee branch'), findsOneWidget);
+    expect(find.text('Other managed branch'), findsNothing);
+  });
+
   testWidgets('localizes pending approval status in Arabic and French', (
     tester,
   ) async {
