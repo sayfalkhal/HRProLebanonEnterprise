@@ -642,6 +642,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hrpro_api') THEN
     EXECUTE 'GRANT SELECT,INSERT,UPDATE ON hr.employee_goal TO hrpro_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.employee_goal_revision,hr.employee_goal_revision_participant,hr.employee_goal_actual,hr.employee_goal_review,hr.employee_goal_event TO hrpro_api';
+    EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.employee_goal_event_id_seq TO hrpro_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.employee_goal_revision,hr.employee_goal_revision_participant,hr.employee_goal_actual,hr.employee_goal_review,hr.employee_goal_event FROM hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_goal_has_access(uuid,uuid,text) TO hrpro_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_goal_team_branch(uuid,uuid,text) TO hrpro_api';
@@ -651,6 +652,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hr_dev_api') THEN
     EXECUTE 'GRANT SELECT,INSERT,UPDATE ON hr.employee_goal TO hr_dev_api';
     EXECUTE 'GRANT SELECT,INSERT ON hr.employee_goal_revision,hr.employee_goal_revision_participant,hr.employee_goal_actual,hr.employee_goal_review,hr.employee_goal_event TO hr_dev_api';
+    EXECUTE 'GRANT USAGE,SELECT ON SEQUENCE hr.employee_goal_event_id_seq TO hr_dev_api';
     EXECUTE 'REVOKE UPDATE,DELETE ON hr.employee_goal_revision,hr.employee_goal_revision_participant,hr.employee_goal_actual,hr.employee_goal_review,hr.employee_goal_event FROM hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_goal_has_access(uuid,uuid,text) TO hr_dev_api';
     EXECUTE 'GRANT EXECUTE ON FUNCTION hr.employee_goal_team_branch(uuid,uuid,text) TO hr_dev_api';

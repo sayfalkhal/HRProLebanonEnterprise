@@ -834,6 +834,19 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
   Future<void> _revise() async {
     final goal = _goal;
     if (goal == null || !goal.capabilities.canRevise || _saving) return;
+    if (goal.scope.type == F44GoalScopeType.team) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_goalText(
+            context,
+            'لا تتوفر خيارات تعديل أهداف الفرق حتى اعتماد مصدر النطاق.',
+            'Team goal revision is unavailable pending an approved scope source.',
+            'La révision des objectifs d’équipe attend une source de périmètre approuvée.',
+          )),
+        ),
+      );
+      return;
+    }
     final input = await showDialog<F44GoalRevisionInput>(
       context: context,
       builder: (_) => F44GoalCreateDialog(
@@ -1000,7 +1013,8 @@ class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (goal.capabilities.canRevise &&
+                    if (goal.scope.type != F44GoalScopeType.team &&
+                        goal.capabilities.canRevise &&
                         (goal.status == 'draft' || goal.status == 'assigned'))
                       OutlinedButton.icon(
                         key: const ValueKey('f44-goal-revise'),
