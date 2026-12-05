@@ -23,6 +23,9 @@ void main() {
       .readAsStringSync();
   final migration = File('../db/migrations/128_employee_shift_approval_atomic_apply.sql')
       .readAsStringSync();
+  final hostGrants = File('../deploy/host/grant-runtime-role.sql')
+      .readAsStringSync();
+  final devDbGrants = File('../tools/start-dev-db.ps1').readAsStringSync();
 
   group('F25 approval queue and atomic apply source regressions (NOT RUN)', () {
     test('review queue is scoped to the globally next branch-local stage', () {
@@ -49,6 +52,12 @@ void main() {
       expect(where, contains("hr.can_access_branch(r.company_id,d.branch_id,'employee.read_sensitive')"));
       expect(where, isNot(contains("hr.can_access_branch(r.company_id,r.requester_branch_id,'employee.manage')")));
       expect(where, isNot(contains("hr.can_access_branch(r.company_id,r.peer_branch_id,'employee.manage')")));
+      expect(queue, contains('AS can_read_requester'));
+      expect(queue, contains('AS can_read_peer'));
+      expect(queue, contains("CASE WHEN r.requester_branch_id IS NULL"));
+      expect(queue, contains("CASE WHEN r.peer_employee_id IS NULL THEN true"));
+      expect(queue, contains('requester_employee_no\': row[17] == true ? row[6] : null'));
+      expect(queue, contains("'peer_employee_no': row[18] == true ? row[7] : null"));
       expect(where, contains('prior.branch_order<d.branch_order OR'));
       expect(where, contains('(prior.branch_order=d.branch_order AND prior.step<d.step)'));
       expect(where, contains("prior.decision IS DISTINCT FROM 'approved'"));
@@ -223,10 +232,15 @@ void main() {
       expect(validation, contains("e.status='active' AND e.archived_at IS NULL"));
       expect(validation, contains('e.branch_id IS NOT DISTINCT FROM r.requester_branch_id'));
       expect(migration, contains('REVOKE ALL ON FUNCTION hr.begin_employee_shift_request_apply(uuid,uuid) FROM PUBLIC'));
+      expect(migration, contains('GRANT EXECUTE ON FUNCTION hr.complete_employee_shift_request_apply(uuid,uuid)'));
       expect(foundationMigration, contains('GRANT EXECUTE ON FUNCTION hr.employee_shift_request_employee'));
       expect(migration, contains('REVOKE ALL ON hr.employee_shift_request_apply_context FROM hrpro_api'));
+      expect(migration, contains('REVOKE ALL ON hr.employee_shift_request_apply_item FROM hrpro_api'));
+      expect(migration, contains('REVOKE ALL ON hr.employee_shift_request_apply_item FROM hr_dev_api'));
       expect(migration, contains('GRANT EXECUTE ON FUNCTION hr.employee_shift_actor_on_request'));
       expect(migration, contains('begin_employee_shift_request_apply(uuid,uuid),hr.employee_shift_request_apply_allowed'));
+      expect(hostGrants, contains('REVOKE ALL ON hr.employee_shift_request_apply_item FROM hrpro_api'));
+      expect(devDbGrants, contains('REVOKE ALL ON hr.employee_shift_request_apply_context, hr.employee_shift_request_apply_item FROM hr_dev_api'));
     });
 
     test('schedule writes share the request transaction and remain protected by apply context', () {
@@ -264,6 +278,7 @@ void main() {
       expect(requestApply, contains('c.backend_pid=pg_backend_pid()'));
       expect(decide, contains('SELECT hr.end_employee_shift_request_apply('));
       expect(scheduleGuard, contains('NEW.effective_from IS DISTINCT FROM request_date'));
+      expect(scheduleGuard, contains('NEW.override_kind IS NULL OR NEW.override_kind NOT IN'));
       expect(scheduleGuard, contains('NEW.created_by IS DISTINCT FROM hr.actor_id()'));
       final append = sourceSection(
         schedules,
@@ -273,6 +288,71 @@ void main() {
       expect(append, contains('requireNoNewScheduleConflicts('));
       expect(append, contains("'employee_schedule_changed'"));
       expect(append, contains("'employee.work_schedule_changed'"));
+    });
+
+    test('database approval requires complete employee, schedule, and history evidence before cleanup', () {
+      final itemsComplete = sourceSection(
+        migration,
+        'CREATE FUNCTION hr.employee_shift_request_apply_items_complete(',
+        'REVOKE ALL ON FUNCTION hr.employee_shift_request_apply_items_complete(uuid,uuid)',
+      );
+      final completed = sourceSection(
+        migration,
+        'CREATE FUNCTION hr.employee_shift_request_apply_completed(',
+        'REVOKE ALL ON FUNCTION hr.employee_shift_request_apply_completed(uuid,uuid)',
+      );
+      final markComplete = sourceSection(
+        migration,
+        'CREATE FUNCTION hr.complete_employee_shift_request_apply(',
+        'REVOKE ALL ON FUNCTION hr.complete_employee_shift_request_apply(uuid,uuid)',
+      );
+      final requestGuard = sourceSection(
+        migration,
+        'CREATE OR REPLACE FUNCTION hr.guard_employee_shift_request()',
+        'REVOKE ALL ON FUNCTION hr.guard_employee_shift_request()',
+      );
+      final consumedGuard = sourceSection(
+        migration,
+        'CREATE FUNCTION hr.guard_employee_shift_request_apply_context_consumed()',
+        'REVOKE ALL ON FUNCTION hr.guard_employee_shift_request_apply_context_consumed()',
+      );
+      final endApply = sourceSection(
+        migration,
+        'CREATE FUNCTION hr.end_employee_shift_request_apply(',
+        'REVOKE ALL ON FUNCTION hr.end_employee_shift_request_apply(uuid,uuid)',
+      );
+      final decide = sourceSection(
+        requests,
+        'Future<Map<String, dynamic>> decide({',
+        'Future<Map<String, dynamic>> _updateApprovalStatus(',
+      );
+
+      expect(itemsComplete, contains('employee_updated'));
+      expect(itemsComplete, contains('schedule_inserted'));
+      expect(itemsComplete, contains('history_inserted'));
+      expect(itemsComplete, contains('CASE WHEN r.peer_employee_id IS NULL THEN 1 ELSE 2 END'));
+      expect(migration, contains('SET employee_updated=true'));
+      expect(migration, contains('SET schedule_inserted=true'));
+      expect(migration, contains('SET history_inserted=true'));
+      expect(completed, contains('c.completed_at IS NOT NULL'));
+      expect(completed, contains('c.transaction_id=txid_current()'));
+      expect(completed, contains('c.backend_pid=pg_backend_pid()'));
+      expect(markComplete, contains('SET completed_at=clock_timestamp()'));
+      expect(markComplete, contains('hr.employee_shift_request_apply_items_complete(p_company,p_request)'));
+      expect(requestGuard, contains("NEW.status<>'approved' OR"));
+      expect(requestGuard, contains('hr.employee_shift_request_apply_completed(NEW.company_id,NEW.id)'));
+      expect(consumedGuard, contains('shift request apply context not consumed'));
+      expect(migration, contains('DEFERRABLE INITIALLY DEFERRED'));
+      expect(endApply, contains("r.status='approved'"));
+      expect(endApply, contains('c.completed_at IS NOT NULL'));
+      final markAt = decide.indexOf('SELECT hr.complete_employee_shift_request_apply(');
+      final approvedAt = decide.indexOf("'approved', completedCount");
+      final endAt = decide.indexOf('SELECT hr.end_employee_shift_request_apply(');
+      expect(markAt, greaterThanOrEqualTo(0));
+      expect(approvedAt, greaterThan(markAt));
+      expect(endAt, greaterThan(approvedAt));
+      expect(markComplete, contains('RETURN FOUND'));
+      expect(migration, contains("AND r.status='approved'"));
     });
 
     test('successful final approval writes request event and audit with receipt in transaction', () {
