@@ -48,7 +48,7 @@ It is not functional acceptance.
 
 | Area | Synthetic source case and expected assertions | Status/dependency |
 |---|---|---|
-| No invented configuration | Initial authorized company and branch reads return no categories, currencies, or review policy; an authorized empty policy is `{policy:null,...}`. Company settings do not populate a branch result. | Added to `api_integration_test.dart`; based on #397@29ca92f; NOT RUN. |
+| No invented configuration | Initial authorized company and branch reads return no categories, currencies, or review policy; an authorized empty policy is `{policy:null,...}`. Company settings do not populate a branch result. | Added to `api_integration_test.dart`; based on #397@c36b44f; NOT RUN. |
 | Exact scope and capabilities | Company `expense.claim.configure` can read company and branch configuration. A branch-only configurator can read/write only its selected branch; company scope and a different branch return generic 403 without rows, config events, or operation receipts. | No branch aggregation or company-to-branch fallback. |
 | Category config | Exact POST response `{category:{id,active,version}}` omits labels/code; same operation/body replays unchanged, changed same-key input conflicts, PATCH increments once, stale PATCH conflicts, and DELETE is unavailable. Invalid labels create no row/receipt. | No category defaults or physical delete. |
 | Currency config | Exact POST/PATCH responses omit currency code; only explicit uppercase three-letter codes are accepted. Same-key replay is stable; changed-key input and stale version conflict; inactive values remain an explicit config state. | Currency PATCH uses the configured code path; lowercase input is a 400. |
