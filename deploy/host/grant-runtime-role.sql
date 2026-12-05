@@ -250,6 +250,17 @@ REVOKE DELETE ON hr.travel_approval_policy, hr.travel_request,
   hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
 REVOKE UPDATE, DELETE ON hr.travel_policy_event, hr.travel_request_revision,
   hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hrpro_api;
+-- F43 actual expense links to F42 claims (migration 122).
+GRANT SELECT, INSERT ON hr.travel_expense_claim_link TO hrpro_api;
+GRANT SELECT ON hr.travel_expense_claim_link_event TO hrpro_api;
+GRANT USAGE, SELECT ON SEQUENCE
+  hr.travel_expense_claim_link_event_id_seq TO hrpro_api;
+GRANT EXECUTE ON FUNCTION
+  hr.travel_expense_claim_links_for_employee(uuid,uuid),
+  hr.travel_expense_claim_link_context(uuid,uuid,uuid),
+  hr.lock_travel_expense_claim_link_context(uuid,uuid,uuid) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.travel_expense_claim_link,
+  hr.travel_expense_claim_link_event FROM hrpro_api;
 -- F38 benefits: catalog writes are company-scoped; enrollment state is
 -- versioned, while revisions, dependent payloads, links, and history append.
 GRANT SELECT, INSERT ON hr.benefit_provider,
