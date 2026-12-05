@@ -152,9 +152,10 @@ void main() {
     expect(find.text('Vous n’avez pas accès à la liste des sessions.'), findsOneWidget);
   });
 
-  testWidgets('roster entry tooltip is localized in Arabic and French', (tester) async {
+  testWidgets('roster entry tooltip is localized in Arabic, English, and French', (tester) async {
     for (final (locale, tooltip) in [
       (const Locale('ar'), 'التسجيلات والحضور والنتائج'),
+      (const Locale('en'), 'Registrations and outcomes'),
       (const Locale('fr'), 'Inscriptions et résultats'),
     ]) {
       final client = MockClient((request) async {
