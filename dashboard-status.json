@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T15:12:01Z",
+  "updatedAt": "2026-12-05T15:13:20Z",
   "currentPhase": 4,
-  "currentSubphase": "W2 opened #446@247281f F42 limit policy UI; exact contract aligned, W6 review pending; UI held for W4 backend. W1 fixes #445 encrypted title; W4 adds F45 dispatch/grants and finalizes F42; W3 #444 source tests align. #442 held for F45 backend.",
+  "currentSubphase": "W6 reviewed #446 and found two fixable client-input issues: POST/PATCH map spread can override exact branch_id; amount accepts noncanonical/overlong decimal. W2 patches, then W6 re-reviews. #445 encryption/dispatch/grants pending; W4 F42 backend and W3 tests continue.",
   "currentBatch": "B010@185a1c5 (#438-441/#443 merged; #442 draft; F45/F42 backend PRs pending)",
-  "summary": "66/66 scope preserved; 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@185a1c5 includes #438-#443. Draft #446 F42 UI has five files, exact GET/POST/PATCH/If-Match/unlimited decimal payloads and capability/scope fail-closed; awaits W6 review and W4 backend. Draft #445 F45 backend awaits encrypted title + W4 dispatch/grants. #444 tests aligned, reviewed; F42 backend unmerged. #442 F45 UI waits on backend. Main@ec2c2dd unchanged; TestGate locked.",
-  "next": "W6 review #446 and final #444/#445. W1 encrypt F45 title. W4 finish F42 lock strategy and add F45 dispatch/grants. W3 ensure #444 final source assertions. W2 scan next unowned desktop gap. W5 scan F26/other UI requirements. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 preserved; 19.6% official lower bound, 11/66 code-ready, 0 accepted. B010@185a1c5 includes #438-#443. Draft #446 F42 UI has W6-identified hardening gaps: branch_id body precedence and amount canonical syntax/100-char bound. W2 assigned fix; NOT RUN. #445 F45 backend still needs encrypted title plus W4 dispatcher/grants. #444 source tests aligned; #442 depends on F45 backend. #418/#421 held; #360 open. TestGate locked; main unchanged.",
+  "next": "W2 fix #446 payload scope precedence/amount validation, then W6 review. W1 fix #445 title encryption; W4 dispatch/grants/F42 backend; W3 source test review; W5 F48 audit. No tests/checks/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Implement F45 UI and coordinate F45/F42 integration; hold client merge until backend.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "PR #442@c091cfd",
       "lastDelivery": "W6 confirmed scope guard; backend dependency remains.",
       "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
@@ -59,8 +59,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Fix #445 cycle-title encryption per #232 and update source assertions.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "PR #445@e1d131e",
       "lastDelivery": "W6 found plaintext-title mismatch; fix assigned.",
       "backupTask": "Independent review of #436/F48 or another approved backend contract."
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Opened #446 F42 config UI; after W6 review scan for next independent desktop gap.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "task": "Fix #446 branch_id payload override and canonical decimal input validation, then request W6 review.",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "PR #446@247281f",
-      "lastDelivery": "Five-file client/page/workflow/widget source; NOT RUN.",
+      "lastDelivery": "W6 found two client hardening issues; fix underway.",
       "backupTask": "F42 settings UI once W4 publishes endpoint contract."
     },
     {
@@ -83,8 +83,8 @@
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
       "task": "Finalize #444 F42 source coverage to W4 versioned-function/grant strategy.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "PR #444@5340f30",
       "lastDelivery": "Service/grant assertions aligned; awaiting W6 review; NOT RUN.",
       "backupTask": "F41 #401 API source coverage after #437 handoff."
@@ -95,8 +95,8 @@
       "role": "Backend F47 الأساس",
       "status": "active",
       "task": "Finish F42 lock order and add F45 request dispatch plus dev/host grants after W1 fix.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "task/B010-W4-F42-limits",
       "lastDelivery": "Synced to B010@185a1c5; F42 route/grants and F45 registration assigned.",
       "backupTask": "F43 #404 after owner decision."
@@ -107,8 +107,8 @@
       "role": "واجهة F47 وربط العميل",
       "status": "active",
       "task": "Scan 66-item plan for next approved unblocked desktop gap; then review W2 F42 UI.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "W5 UI scan",
       "lastDelivery": "Closed #329 as superseded by #330; #175/#345 remains pending.",
       "backupTask": "F42 settings UI after W4 API contract."
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #446 F42 UI and then W4 final backend/#445 integration.",
-      "updatedAt": "2026-12-05T15:12:01Z",
-      "lastConfirmedAt": "2026-12-05T15:12:01Z",
+      "task": "Re-review #446 after input hardening; then review W4 final backend and #445.",
+      "updatedAt": "2026-12-05T15:13:20Z",
+      "lastConfirmedAt": "2026-12-05T15:13:20Z",
       "branch": "PR #446 review",
-      "lastDelivery": "Reviewed #444; #445 blockers documented, W1/W4 fixing.",
+      "lastDelivery": "Found branch_id override and decimal syntax/length gaps; W2 patching.",
       "backupTask": "Review source matrix gaps after current PR queue."
     }
   ],
@@ -6135,6 +6135,12 @@
       "worker": "M/W2/W6",
       "status": "active",
       "message": "W2 opened draft #446@247281f for F42 config UI; exact contract aligned, W6 review assigned; backend dependency remains. W1/W4 fixing #445 and F42 backend. B010@185a1c5 unchanged; testgate locked; main@ec2c2dd unchanged."
+    },
+    {
+      "at": "2026-12-05T15:13:20Z",
+      "worker": "M/W2/W6",
+      "status": "active",
+      "message": "W6 found two #446 client hardening gaps (branch_id override and decimal format/length); W2 is correcting and W6 will re-review. #445 F45 contract fix and W4 integration pending. No tests/checks."
     }
   ]
 }
