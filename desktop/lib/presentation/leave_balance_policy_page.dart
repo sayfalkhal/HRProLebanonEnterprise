@@ -469,6 +469,7 @@ class _LeaveBalancePolicyPageState
   Widget _ruleEditor(BuildContext context, _LeaveBalanceRuleDraft rule) {
     final ruleNumber = _rules.indexOf(rule) + 1;
     final selectorKind = rule.selectorKind;
+    final contractTarget = selectorKind == 'contract';
     final cadenceKind = rule.cadenceKind;
     final carryoverMode = rule.carryoverMode;
     final carryoverNeedsAnchor =
@@ -561,17 +562,23 @@ class _LeaveBalancePolicyPageState
                 key: 'leave-balance-rule-selector-id-${rule.ruleId}',
                 label: _balancePolicyText(
                   context,
-                  'معرّف الهدف UUID *',
-                  'Target UUID *',
-                  'UUID de la cible *',
+                  contractTarget ? 'معرّف العقد UUID *' : 'معرّف الهدف UUID *',
+                  contractTarget ? 'Contract UUID *' : 'Target UUID *',
+                  contractTarget ? 'UUID du contrat *' : 'UUID de la cible *',
                 ),
                 controller: rule.selectorIdController,
                 maxLength: 36,
                 helperText: _balancePolicyText(
                   context,
-                  'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
-                  'The ID must belong to this company.',
-                  'L’identifiant doit appartenir à cette entreprise.',
+                  contractTarget
+                      ? 'أدخل UUID لعقد موجود. تُحسم الأهلية من أحداث صريحة مؤرخة؛ ولا تُستنتج من حالة العقد.'
+                      : 'يجب أن يكون المعرّف تابعاً للشركة نفسها.',
+                  contractTarget
+                      ? 'Enter an existing contract UUID. Eligibility uses explicit dated events; contract status is not inferred.'
+                      : 'The ID must belong to this company.',
+                  contractTarget
+                      ? 'Saisissez l’UUID d’un contrat existant. L’admissibilité repose sur des événements datés explicites ; le statut du contrat n’est pas déduit.'
+                      : 'L’identifiant doit appartenir à cette entreprise.',
                 ),
                 validator: (value) => _uuidValidation(context, value),
               ),
