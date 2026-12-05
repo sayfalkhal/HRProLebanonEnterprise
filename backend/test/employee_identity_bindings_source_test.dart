@@ -68,8 +68,14 @@ void main() {
       expect(data, contains("'employee.identity_binding.revoke', binding, expected"));
       expect(data, contains('expected != 1'));
       expect(data, contains("if (rows.single[1] != 'active' || current != expected)"));
-      expect(data, contains("SET status='revoked'"));
-      expect(data, contains('version=version+1'));
+      expect(data, contains('hr.revoke_employee_identity_binding_admin('));
+      expect(data, contains('CAST(@expected AS integer)'));
+      expect(migration, contains('CREATE FUNCTION hr.revoke_employee_identity_binding_admin('));
+      expect(migration, contains('LANGUAGE plpgsql SECURITY DEFINER'));
+      expect(migration, contains("current_status<>'active' OR current_version<>p_expected"));
+      expect(migration, contains("revocation_reason='revoked'"));
+      expect(migration, contains('version=b.version+1'));
+      expect(migration, contains('REVOKE ALL ON FUNCTION hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid)'));
       expect(data, isNot(contains('password')));
       expect(request, contains('replayed ? 200 : 201'));
       expect(request, contains('operation: operationId(request)'));
@@ -100,14 +106,28 @@ void main() {
       expect(migration, contains('employee_identity_binding_user_lifecycle'));
       expect(migration, contains("NEW.status<>'revoked'"));
       expect(migration, contains('NEW.version<>OLD.version+1'));
+      expect(migration, contains("NEW.revocation_reason='employee_ended'"));
+      expect(migration, contains("NEW.revocation_reason='user_disabled'"));
+      expect(migration, contains("NEW.revocation_reason='revoked'"));
+      expect(migration, contains("employee_status IS DISTINCT FROM 'terminated'"));
+      expect(migration, contains('employee_archived IS NULL'));
+      expect(migration, contains('account_disabled IS NULL'));
     });
 
     test('database roles and row policies limit reads and mutations to authorized API access', () {
       expect(migration, contains('ALTER TABLE hr.employee_identity_binding ENABLE ROW LEVEL SECURITY'));
       expect(migration, contains("hr.can_access(company_id,'company.manage')"));
       expect(migration, contains('ALTER TABLE hr.employee_identity_binding_event ENABLE ROW LEVEL SECURITY'));
-      expect(migration, contains("GRANT SELECT,INSERT,UPDATE ON hr.employee_identity_binding TO hrpro_api"));
+      expect(migration, contains("GRANT SELECT,INSERT ON hr.employee_identity_binding TO hrpro_api"));
+      expect(migration, contains('REVOKE UPDATE,DELETE ON hr.employee_identity_binding FROM hrpro_api'));
+      expect(migration, contains('REVOKE INSERT,UPDATE,DELETE ON hr.employee_identity_binding_event FROM hrpro_api'));
       expect(migration, contains('GRANT SELECT ON hr.employee_identity_binding_event TO hrpro_api'));
+      expect(migration, contains("GRANT SELECT,INSERT ON hr.employee_identity_binding TO hr_dev_api"));
+      expect(migration, contains('REVOKE UPDATE,DELETE ON hr.employee_identity_binding FROM hr_dev_api'));
+      expect(migration, contains('REVOKE INSERT,UPDATE,DELETE ON hr.employee_identity_binding_event FROM hr_dev_api'));
+      expect(migration, contains('GRANT SELECT ON hr.employee_identity_binding_event TO hr_dev_api'));
+      expect(migration, contains('GRANT EXECUTE ON FUNCTION hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid) TO hr_dev_api'));
+      expect(File('../tools/start-dev-db.ps1').readAsStringSync(), contains('hr.revoke_employee_identity_binding_admin(uuid,uuid,integer,uuid) TO hr_dev_api'));
       expect(migration, contains('REVOKE ALL ON FUNCTION hr.guard_employee_identity_binding() FROM PUBLIC'));
       expect(migration, contains('REVOKE ALL ON FUNCTION hr.revoke_employee_identity_binding(uuid,uuid,text,uuid) FROM PUBLIC'));
     });
