@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:28:00Z",
+  "updatedAt": "2026-12-05T06:30:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -68,10 +68,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F43 employee-scoped request UI; also fix #368 explicit company-wide session scope gated by W1 can_manage_company, branch edits only on selected branch.",
-      "updatedAt": "2026-12-05T06:28:00Z",
-      "lastConfirmedAt": "2026-12-05T06:28:00Z",
-      "branch": "task/B010-W2-F46-instructor-catalog-ui@48db920",
+      "task": "#385 employee-scoped F43 request UI pushed; now separate #368 company-session scope fix with W1 can_manage_company capability.",
+      "updatedAt": "2026-12-05T06:30:00Z",
+      "lastConfirmedAt": "2026-12-05T06:30:00Z",
+      "branch": "task/B010-W2-F46-company-session-scope; #385@d0b6655",
       "lastDelivery": "W6 found company-wide session action visibility gap; follow-up fix assigned in parallel with F43."
     },
     {
@@ -79,9 +79,9 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Extend NOT RUN F46 source coverage for #384 panel/version/localization and W1/W2 company-scope capability fix; continue PR #382.",
-      "updatedAt": "2026-12-05T06:28:00Z",
-      "lastConfirmedAt": "2026-12-05T06:28:00Z",
+      "task": "Extend #382 NOT RUN source tests for #384 panel and explicit company-scope/can_manage_company behavior; F43 coverage after W2/W4 heads.",
+      "updatedAt": "2026-12-05T06:30:00Z",
+      "lastConfirmedAt": "2026-12-05T06:30:00Z",
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "lastDelivery": "#382 draft includes 27 files including dependencies + NOT RUN tests; manager must review integration scope before merge."
     },
@@ -101,10 +101,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Draft PR #383 F43 approval policy UI/client; reviewed source, no checks, accidental diff-check disclosed; next independent approved UI slice.",
-      "updatedAt": "2026-12-05T06:28:00Z",
-      "lastConfirmedAt": "2026-12-05T06:28:00Z",
-      "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
+      "task": "Start F44 localized goal UI/client under #228; coordinate typed API contract with W1, avoid formula/compensation assumptions; #383 remains in review.",
+      "updatedAt": "2026-12-05T06:30:00Z",
+      "lastConfirmedAt": "2026-12-05T06:30:00Z",
+      "branch": "F44 branch from batch/B010@459d601; #383@d9d2a00",
       "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
@@ -112,9 +112,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #384 embedded assignment UI and #383 F43 policy UI; review company-scope capability correction and #382 integration.",
-      "updatedAt": "2026-12-05T06:28:00Z",
-      "lastConfirmedAt": "2026-12-05T06:28:00Z",
+      "task": "Review #383 F43 policy UI, #385 employee-scoped request UI, #384 session assignment integration, and #382 aggregate F46 source coverage.",
+      "updatedAt": "2026-12-05T06:30:00Z",
+      "lastConfirmedAt": "2026-12-05T06:30:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "W3 opened #382@1b10923 with source/test suite and UI dependency commits; W6 reviewing stack safety."
     }
@@ -3919,6 +3919,15 @@
       "branch": "batch/B010@459d601",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
       "updatedAt": "2026-12-05T06:25:00Z"
+    },
+    {
+      "id": "B010-F43-TRAVEL-REQUEST-UI",
+      "status": "in_progress",
+      "worker": "W2/W6",
+      "name": "#385@d0b6655 draft: employee profile admin-proxy travel UI; mandatory employee_id server-side list filter, draft-only create, separate explicit submit, typed client and NOT RUN widget source.",
+      "branch": "task/B010-W2-F43-travel-request-ui@d0b6655",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/385",
+      "updatedAt": "2026-12-05T06:30:00Z"
     }
   ],
   "blockers": [
@@ -5236,6 +5245,18 @@
       "worker": "M/W1/W2",
       "status": "active",
       "message": "Company-wide session management capability/UI fix assigned: separate can_manage_company and explicit company-scope controls; branch controls require selected branch."
+    },
+    {
+      "at": "2026-12-05T06:30:00Z",
+      "worker": "W2",
+      "status": "active",
+      "message": "Published #385@d0b6655 employee-scoped F43 travel UI with required query/draft/submit contract and source widget; NOT RUN."
+    },
+    {
+      "at": "2026-12-05T06:30:00Z",
+      "worker": "W5",
+      "status": "active",
+      "message": "Assigned independent F44 localized goal UI/client under approved #228, no unapproved formula or compensation effect."
     }
   ],
   "progressV2": {
