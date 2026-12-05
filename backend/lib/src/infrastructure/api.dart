@@ -22,6 +22,13 @@ import '../data/fleet.dart';
 import '../data/employee_performance.dart';
 import '../data/employee_service_history.dart';
 import '../data/employee_training.dart';
+import '../data/training_catalog.dart';
+import '../data/training_instructors.dart';
+import '../data/training_sessions.dart';
+import '../data/training_session_instructors.dart';
+import '../data/training_registrations.dart';
+import '../data/training_results.dart';
+import '../data/reports_catalog.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
 import '../data/employee_benefits.dart';
@@ -52,6 +59,13 @@ import 'fleet_request.dart';
 import 'employee_performance_request.dart';
 import 'employee_service_history_request.dart';
 import 'employee_training_request.dart';
+import 'training_catalog_request.dart';
+import 'training_instructors_request.dart';
+import 'training_sessions_request.dart';
+import 'training_session_instructors_request.dart';
+import 'training_registrations_request.dart';
+import 'training_results_request.dart';
+import 'reports_catalog_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
 import 'employee_benefit_request.dart';
@@ -129,6 +143,10 @@ class Api {
     store,
     ExpenseClaims(store.pool, fieldCipher),
   );
+  late final _reportsCatalogRequest = ReportsCatalogRequest(
+    store,
+    ReportsCatalog(store.pool),
+  );
   late final _employeeLeaveBalanceRequest = EmployeeLeaveBalanceRequest(
     store,
     EmployeeLeaveBalanceEngine(store.pool, fieldCipher),
@@ -157,6 +175,31 @@ class Api {
   late final _employeeTrainingRequest = EmployeeTrainingRequest(
     store,
     EmployeeTraining(store.pool, fieldCipher),
+  );
+  late final _trainingCatalogRequest = TrainingCatalogRequest(
+    store,
+    TrainingCatalog(store.pool),
+  );
+  late final _trainingInstructorsRequest = TrainingInstructorsRequest(
+    store,
+    TrainingInstructors(store.pool),
+  );
+  late final _trainingSessionsRequest = TrainingSessionsRequest(
+    store,
+    TrainingSessions(store.pool),
+  );
+  late final _trainingSessionInstructorsRequest =
+      TrainingSessionInstructorsRequest(
+        store,
+        TrainingSessionInstructors(store.pool),
+      );
+  late final _trainingRegistrationsRequest = TrainingRegistrationsRequest(
+    store,
+    TrainingRegistrations(store.pool),
+  );
+  late final _trainingResultsRequest = TrainingResultsRequest(
+    store,
+    TrainingResults(store.pool, fieldCipher),
   );
   late final _employeeDisciplinaryRequest = EmployeeDisciplinaryRequest(
     store,
@@ -215,6 +258,7 @@ class Api {
               !await _employeeDocumentRequest.handle(request) &&
               !await _payrollRequest.handle(request) &&
               !await _expenseClaimRequest.handle(request) &&
+              !await _reportsCatalogRequest.handle(request) &&
               !await _employeeLeaveBalanceRequest.handle(request) &&
               !await _employeeLeaveRequest.handle(request) &&
               !await _employeeLoanRequest.handle(request) &&
@@ -223,6 +267,12 @@ class Api {
               !await _employeePerformanceRequest.handle(request) &&
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
+              !await _trainingCatalogRequest.handle(request) &&
+              !await _trainingInstructorsRequest.handle(request) &&
+              !await _trainingSessionsRequest.handle(request) &&
+              !await _trainingSessionInstructorsRequest.handle(request) &&
+              !await _trainingRegistrationsRequest.handle(request) &&
+              !await _trainingResultsRequest.handle(request) &&
               !await _employeeDisciplinaryRequest.handle(request) &&
               !await _employeeProfilePhotoRequest.handle(request) &&
               !await _employeeBenefitRequest.handle(request) &&
