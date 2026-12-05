@@ -399,6 +399,7 @@ class _TrainingRecordCard extends StatelessWidget {
     final details = Map<String, dynamic>.from(record['details'] as Map);
     final status = record['status'] as String;
     final statusText = switch (status) {
+      'planned' => _trainingText(context, 'مخطط', 'Planned', 'Planifiée'),
       'in_progress' => _trainingText(
         context,
         'قيد التنفيذ',
@@ -407,12 +408,23 @@ class _TrainingRecordCard extends StatelessWidget {
       ),
       'completed' => _trainingText(context, 'مكتمل', 'Completed', 'Terminée'),
       'cancelled' => _trainingText(context, 'ملغى', 'Cancelled', 'Annulée'),
-      _ => _trainingText(context, 'مخطط', 'Planned', 'Planifiée'),
+      _ => _trainingText(
+        context,
+        'حالة غير متاحة',
+        'Status unavailable',
+        'Statut indisponible',
+      ),
     };
     final typeText = switch (record['training_type']) {
       'internal' => _trainingText(context, 'داخلي', 'Internal', 'Interne'),
       'external' => _trainingText(context, 'خارجي', 'External', 'Externe'),
-      _ => _trainingText(context, 'أخرى', 'Other', 'Autre'),
+      'other' => _trainingText(context, 'أخرى', 'Other', 'Autre'),
+      _ => _trainingText(
+        context,
+        'نوع التدريب غير متاح',
+        'Training type unavailable',
+        'Type de formation indisponible',
+      ),
     };
     final linkedSessionResult = record['status'] == 'completed' &&
         record['session_result_id'] is String &&
