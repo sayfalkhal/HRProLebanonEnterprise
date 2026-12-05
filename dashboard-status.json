@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T05:15:13Z",
+  "updatedAt": "2026-12-05T05:18:15Z",
   "currentPhase": 4,
   "currentSubphase": "F46 · تدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · PR #353/#358 merged; batch/B010@7939a70cd3d133273c855bc2f8f02caab733c3a8; development@bbc0f05ea9f8f36dc8751571a0b56240035b9193; main@9caaf80d12be184c28570d90a63f29fc88868d96",
-  "summary": "All 66 items remain in scope. Evidence lower-bound stays 19.6% (11/66 code-ready; 0 accepted); F28 73.5% after #353/#358 merged at B010@7939a70. F46 #366@7944de4 now has scoped catalog reads, guarded registration/results, approved legacy links and database review/event timestamps. W1/W2 begin session schedule data/UI against contract #362/7432475464; W3 adds matching NOT RUN source cases. W4 stacked grants #367@68cb79d9; W4 #364@b14b89b fixes event actor provenance. F47 UI #363@2afbf3d.",
-  "next": "Deliver and review F46 session schedule API/UI, complete runtime grant and API-dispatch integration after migration116 is integrated, and continue F47 policy decisions/source fixes in parallel.",
+  "summary": "All 66 items remain in scope; evidence scores stay 19.6% overall, F28 73.5%, 11/66 code-ready and 0 accepted. F46 backend #366 advanced to 35b6e39 with a company/branch-scoped capacity count helper that returns only registered/confirmed totals, plus reviewed-at/event timestamp and status guards. W1 continues the session API, W2 the session UI, W3 source cases, W4 stacked host/dev grants and F47 history RLS, W5 a separate review-history UI, W6 integration review. F47 #364@b14b89b and #363@2afbf3d remain active.",
+  "next": "Finish the F46 session scheduler API/UI/source slices and route/grant integration; narrow F47 history access to owner #360’s exact read vs cross-branch review scopes, then continue other approved feature phases.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,77 +46,77 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F46 #366@7944de4 catalog backend guards and integration; API dispatcher awaits #364 shared route reconciliation. Backup batch/dashboard.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "F46 #366 backend guards plus capacity aggregate helper; API route integration follows #364 reconciliation. Backup dashboard/B010.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-M-F46-training-catalog",
-      "lastDelivery": "Added registration/result/legacy-link and DB timestamp guards; no checks/tests."
+      "lastDelivery": "Pushed scoped `training_registration_capacity_count` at #366@35b6e39; no checks."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F46 session schedule data/request classes on branch based #366@7944de4; API dispatcher excluded. Backup final review of #366 guards.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "F46 session schedule data/request classes using scoped capacity helper on branch from #366@35b6e39. Backup final backend guard review.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W1-F28-contract-eligibility",
-      "lastDelivery": "Accepted session API contract #362/7432475464 and started backend session slice."
+      "lastDelivery": "Started session API contract #362/7432475464; capacity-read blocker resolved with aggregate-only SECURITY DEFINER helper."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "F46 session schedule list/create/edit UI on branch based #365@63ea961, using #362/7432475464. Backup F47 UI review.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "F46 session schedule list/create/edit UI/source based on #365@63ea961; no registration/outcome UI. Backup F47 review.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W2-F46-training-catalog-ui",
-      "lastDelivery": "Completed catalog capability/tile correction at #365@63ea961; new session scheduler UI active."
+      "lastDelivery": "Catalog capability/tile gates at #365@63ea961; localized session scheduler slice started."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "F46 backend source suite additions for registration/result/legacy-link/event timestamps; backup #367 grants security review.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "F46 source tests for current registration/result/link/event/capacity-helper guards; backup #367 grant review.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W3-F28-lot-source-tests",
-      "lastDelivery": "F46 test source at a9ac109 covers role/RLS/event/transition/review cases; adding new guards, NOT RUN."
+      "lastDelivery": "F46 backend suite at a9ac109; additional NOT RUN cases for latest guards assigned."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "F46 stacked grant PR #367@68cb79d9; F47 #364 event actor provenance at b14b89b. Backup combined integration review.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "Rebase PR #367 onto #366@35b6e39 and grant capacity helper EXECUTE; narrow F47 history to exact #360 scope. Backup source integration.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W4-F47-fleet-foundation",
-      "lastDelivery": "#367 rebased to #366@7944de4; #364 actor provenance fix pushed; no tests."
+      "lastDelivery": "PR #367@68cb79d grant review clean on prior base; new function requires execute grant update."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Review #367@68cb79d9 least-privilege grant diff; backup review W1 session API once branch appears.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "Add separate review-only branch summary/history UI in #363 without detail/child reads; backup review W1 session API.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W5-F47-fleet-ui",
-      "lastDelivery": "Independent #363/#365 UI source review completed; no checks."
+      "lastDelivery": "PR #363@2afbf3d has reader detail history; review-only path being added under #360."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Combined F47 #363/#364 history/event actor and branch-scope review; backup final #366 timestamp review.",
-      "updatedAt": "2026-12-05T05:15:13Z",
-      "lastConfirmedAt": "2026-12-05T05:15:13Z",
+      "task": "Review #364 history read/review authorization fix and #363 review-only view integration; backup #366 capacity helper review.",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "lastConfirmedAt": "2026-12-05T05:18:15Z",
       "branch": "task/B010-W6-F47-fleet-sources",
-      "lastDelivery": "Confirmed #366 reviewed_at DB timestamp guard; updated W6 F47 matrix to #364 actor-provenance head b14b89b."
+      "lastDelivery": "Found #360 same-scope history access mismatch; backend/UI fixes assigned."
     }
   ],
   "items": [
@@ -3631,6 +3631,15 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/362",
       "updatedAt": "2026-12-05T05:15:13Z",
       "branch": "task/B010-W2-F46-training-sessions-ui"
+    },
+    {
+      "id": "B010-F47-HISTORY-SCOPE",
+      "status": "in_progress",
+      "name": "Narrow history/summary read vs cross-branch review exactly per #360/7431598873; add review-only UI route without detail reads; NOT RUN.",
+      "worker": "W4/W5/W6",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/364",
+      "updatedAt": "2026-12-05T05:18:15Z",
+      "branch": "task/B010-W4-F47-fleet-foundation@b14b89b"
     }
   ],
   "blockers": [
@@ -4504,12 +4513,17 @@
       "date": "2026-12-05T05:15:13Z",
       "title": "Started parallel F46 session API and UI slices",
       "body": "Manager published the explicit session UI/API contract in #362/7432475464. W1 starts session data/request classes from #366; W2 starts localized schedule UI from #365; W3 extends source tests. W4 updated #367 grants and fixed F47 event actor provenance in #364. Tests/build remain NOT RUN."
+    },
+    {
+      "date": "2026-12-05T05:18:15Z",
+      "title": "Resolved F46 capacity-count permission dependency and advanced history scope work",
+      "body": "Added `hr.training_registration_capacity_count(uuid,uuid)` to #366@35b6e39: it rechecks session manager scope and returns only active-seat count, allowing capacity edits without employee-sensitive row reads. W1 can continue session API. W4 is rebasing #367 and narrowing history permissions; W5 adds a review-only history path without detail routes. No tests/checks run."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T05:15:13Z",
+    "asOf": "2026-12-05T05:18:15Z",
     "baselineNote": "16/66 items have explicit measurements; 11/66 are code-ready, 0/66 functionally accepted. F42 draft-only partial delivery is 45% under #336; F28 is 73.5% after #353 contract sources and #358 selector UI merged (tests NOT RUN); F26 45%, F41 22.5%. Remaining 50 items await detailed mapping; this is a documented lower bound, not a claim of absent code.",
     "history": [
       {
