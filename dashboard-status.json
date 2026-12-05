@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T12:32:47Z",
+  "updatedAt": "2026-12-05T12:33:20Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@e25f4c8: W4 owns migration124 for #391 F42 limits; W1 owns migration125 for #232 F45 cycle foundation. W5 starts F44 history UI (#228/#394). W3 addressing W6 RLS coverage gap in #437. #418/#421 reviewed, held on #404.",
+  "currentSubphase": "B010@e25f4c8: W3 pushed #437@e3af43c with requested migration119 RLS/helper source assertions; W6 re-review pending. W4 owns migration124 and exact dev/host grant surfaces for F42 #391; W1 migration125 F45; W5 F44 UI.",
   "currentBatch": "B010@e25f4c8 (#436 merged; #383/#434/#423 merged; #418/#421 held)",
-  "summary": "66/66 scope preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. B010@e25f4c8 includes #436. #437 F44 history source test awaits added assertions for migration119 RLS/helper; NOT RUN. W1 F45 migration125, W4 F42 limits migration124, W2 F41 metadata UI, W5 F44 history UI. #418/#421 source reviewed but integration held pending #404 owner decision; #360 export/RLS open. TestGate locked; main unchanged.",
-  "next": "W3 address #437 RLS test gap, request W6 re-review. W4 implement migration124 per #391; W1 implement migration125 per #232; W2 F41 metadata UI; W5 F44 history UI; W6 review #437 after update then new PRs. No tests/checks/build/analyze/format/setup.",
+  "summary": "66/66 preserved; official 19.6% lower bound, 11/66 code-ready, 0 accepted. #437@e3af43c adds the requested migration119 RLS/helper source coverage and awaits W6 review; NOT RUN. W4 confirmed migration124 and owns dev/host grant files for F42; W1 migration125 for F45. W2 F41 UI; W5 F44 history UI. #418/#421 held pending #404; #360 export/RLS open. TestGate locked, main unchanged.",
+  "next": "W6 re-review #437@e3af43c. W4 implement F42 backend and document API contract, including migration124 and dev grants. W1 implement F45 cycle foundation with migration125. W2 F41 metadata UI. W5 F44 history UI. W3 F41 API source coverage after #437 handoff. No checks/tests/build/analyze/format/setup.",
   "testGate": "locked",
   "phases": [
     {
@@ -47,8 +47,8 @@
       "role": "إدارة المشروع والدمج",
       "status": "active",
       "task": "Coordinate B010 and implement manager contract #391; integrate reviewed work.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
       "branch": "B010@e25f4c8",
       "lastDelivery": "Merged #436; #437 opened for W6 review; TestGate locked.",
       "backupTask": "Backup: review/integrate source-reviewed B010 PRs only; no main merge."
@@ -59,8 +59,8 @@
       "role": "API وقاعدة البيانات",
       "status": "active",
       "task": "Implement F45 backend cycle foundation per #232 on B010@e25f4c8",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
       "branch": "task/B010-W1-F45-cycle-foundation; migration125",
       "lastDelivery": "Contract posted; cycle setup/assignment only; self-review postponed pending #246.",
       "backupTask": "Independent review of #436/F48 or another approved backend contract."
@@ -71,8 +71,8 @@
       "role": "التطبيق والواجهات",
       "status": "active",
       "task": "Implement F41 legal-source metadata page/client and company_dashboard entry gated by canReadSensitive.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
       "branch": "F41 source metadata UI",
       "lastDelivery": "Metadata-only screen contract frozen.",
       "backupTask": "F42 limit configuration UI after W4 posts the API contract."
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Address W6 RLS/helper coverage gap in #437 (migration119), then request re-review.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
-      "branch": "PR #437",
-      "lastDelivery": "W6 found coverage gap; source assertions needed, NOT RUN.",
+      "task": "Request W6 review of #437@e3af43c; then scan F41 #401 API for a concrete source gap.",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
+      "branch": "PR #437@e3af43c",
+      "lastDelivery": "Added focused RLS/helper/policy source assertions to #437; NOT RUN.",
       "backupTask": "F41 #401 API source coverage after #437 handoff."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Implement F42 per-claim limits per #391 on B010; migration124 reserved.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
-      "branch": "task/B010-W4-F42-limits; migration124",
-      "lastDelivery": "Owner rules frozen; exact-scope match and submit/resubmit snapshots.",
+      "task": "Implement F42 #391 backend and grants: migration124, service/routes, dev DB and host grant surfaces.",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
+      "branch": "task/B010-W4-F42-limits",
+      "lastDelivery": "Confirmed migration124; owns exact dev/host grant files; API contract to W5.",
       "backupTask": "F43 #404 after owner decision."
     },
     {
@@ -107,8 +107,8 @@
       "role": "واجهة F47 وربط العميل",
       "status": "active",
       "task": "Implement F44 goal-history reader UI per #228/#394 in isolated client/page files.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
       "branch": "F44 history UI",
       "lastDelivery": "Current #418/#421 reviews complete; integration held on #404.",
       "backupTask": "F42 settings UI after W4 API contract."
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #437 after W3 RLS source assertions; then review new PR heads.",
-      "updatedAt": "2026-12-05T12:32:47Z",
-      "lastConfirmedAt": "2026-12-05T12:32:47Z",
-      "branch": "PR #437 review",
-      "lastDelivery": "Posted current-head #418/#421 reviews; both held on #404.",
+      "task": "Re-review #437@e3af43c current head after RLS coverage addition.",
+      "updatedAt": "2026-12-05T12:33:20Z",
+      "lastConfirmedAt": "2026-12-05T12:33:20Z",
+      "branch": "PR #437",
+      "lastDelivery": "Reviewed #418/#421; both remain held on #404.",
       "backupTask": "Review source matrix gaps after current PR queue."
     }
   ],
@@ -6045,6 +6045,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Allocated migration124 to W4 #391 F42 limits and migration125 to W1 #232 F45 backend foundation at B010@e25f4c8. W5 starts F44 history UI; W3 addressing #437 RLS coverage gap. #418/#421 reviewed, remain held on #404. No tests/checks."
+    },
+    {
+      "at": "2026-12-05T12:33:20Z",
+      "worker": "M/W3/W4/W6",
+      "status": "active",
+      "message": "W3 pushed #437@e3af43c with RLS/helper source coverage; W6 re-review assigned. W4 reserved migration124 and grant files for F42; W1 migration125 for F45. B010@e25f4c8; no tests/checks."
     }
   ]
 }
