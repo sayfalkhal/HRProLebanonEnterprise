@@ -31,6 +31,16 @@ String _sessionStatusLabel(BuildContext context, String status) => switch (statu
   _ => status,
 };
 
+String _sessionTrainingTypeLabel(
+  BuildContext context,
+  TrainingCourseType? type,
+) => switch (type) {
+  TrainingCourseType.internal => _sessionText(context, 'داخلي', 'Internal', 'Interne'),
+  TrainingCourseType.external => _sessionText(context, 'خارجي', 'External', 'Externe'),
+  TrainingCourseType.other => _sessionText(context, 'أخرى', 'Other', 'Autre'),
+  null => _sessionText(context, 'غير محدد', 'Not configured', 'Non configuré'),
+};
+
 String _sessionError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _sessionText(
     context,
@@ -343,6 +353,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                 startsAt: session.startsAt,
                 endsAt: session.endsAt,
                 capacity: session.capacity,
+                trainingType: session.trainingType,
                 status: session.status,
                 version: version > session.version ? version : session.version,
                 createdAt: session.createdAt,
@@ -656,6 +667,10 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                     Text(
                       '${_sessionModeLabel(context, session.deliveryMode)} · ${_sessionStatusLabel(context, session.status)} · ${_sessionText(context, 'الدورة', 'Course', 'Cours')} ${session.courseId} · ${_sessionText(context, 'الإصدار', 'Version', 'Version')} ${session.version}',
                       textDirection: TextDirection.ltr,
+                    ),
+                    Text(
+                      '${_sessionText(context, 'لقطة نوع التدريب', 'Training type snapshot', 'Instantané du type de formation')}: ${_sessionTrainingTypeLabel(context, session.trainingType)}',
+                      key: ValueKey('training-session-type-${session.id}'),
                     ),
                     Text(
                       session.branchId == null

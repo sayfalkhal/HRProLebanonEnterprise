@@ -217,15 +217,19 @@ class TrainingCourseRecord {
     required this.descriptionAr,
     required this.descriptionEn,
     required this.descriptionFr,
+    this.trainingType,
     required this.status,
     required this.version,
     required this.createdAt,
     required this.updatedAt,
+    this.canSetType = false,
   });
 
   final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
   final String? providerId, code, descriptionAr, descriptionEn, descriptionFr;
+  final TrainingCourseType? trainingType;
   final int version;
+  final bool canSetType;
 
   factory TrainingCourseRecord.fromJson(Map<String, dynamic> json) =>
       TrainingCourseRecord(
@@ -238,6 +242,10 @@ class TrainingCourseRecord {
         descriptionAr: json['description_ar'] as String?,
         descriptionEn: json['description_en'] as String?,
         descriptionFr: json['description_fr'] as String?,
+        trainingType: json['training_type'] == null
+            ? null
+            : TrainingCourseType.values.byName(json['training_type'] as String),
+        canSetType: json['can_set_type'] == true,
         status: json['status'] as String,
         version: json['version'] as int,
         createdAt: json['created_at'] as String,
@@ -318,6 +326,7 @@ class TrainingSessionRecord {
     required this.startsAt,
     required this.endsAt,
     required this.capacity,
+    this.trainingType,
     required this.status,
     required this.version,
     required this.createdAt,
@@ -326,6 +335,7 @@ class TrainingSessionRecord {
 
   final String id, courseId, deliveryMode, startsAt, endsAt, status;
   final String? branchId, location;
+  final TrainingCourseType? trainingType;
   final int? capacity;
   final int version;
   final String createdAt, updatedAt;
@@ -340,6 +350,9 @@ class TrainingSessionRecord {
         startsAt: json['starts_at'] as String,
         endsAt: json['ends_at'] as String,
         capacity: json['capacity'] as int?,
+        trainingType: json['training_type'] == null
+            ? null
+            : TrainingCourseType.values.byName(json['training_type'] as String),
         status: json['status'] as String,
         version: json['version'] as int,
         createdAt: json['created_at'] as String,
@@ -374,6 +387,8 @@ class TrainingInstructorsResult {
 enum TrainingProviderStatus { active, archived }
 
 enum TrainingCourseStatus { draft, active, archived }
+
+enum TrainingCourseType { internal, external, other }
 
 enum TrainingInstructorStatus { active, archived }
 
@@ -4890,6 +4905,7 @@ class HostClient {
     required String? descriptionAr,
     required String? descriptionEn,
     required String? descriptionFr,
+    required TrainingCourseType trainingType,
     required TrainingCourseStatus status,
   }) async {
     await _request(
@@ -4906,8 +4922,28 @@ class HostClient {
         'description_ar': descriptionAr,
         'description_en': descriptionEn,
         'description_fr': descriptionFr,
+        'training_type': trainingType.name,
         'status': status.name,
       },
+    );
+  }
+
+  Future<void> setTrainingCourseType(
+    String token,
+    String company,
+    TrainingCourseRecord course,
+    String operation, {
+    required TrainingCourseType trainingType,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/courses/${course.id}/type',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${course.version}',
+      },
+      body: {'training_type': trainingType.name},
     );
   }
 
