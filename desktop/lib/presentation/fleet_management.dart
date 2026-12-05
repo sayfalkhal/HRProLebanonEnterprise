@@ -1285,11 +1285,14 @@ class _FleetVehicleDetailsDialogState
     final acquiredOn = dateValue('acquired_on');
     final licenseExpiry = dateValue('license_expires_on');
     final insuranceExpiry = dateValue('insurance_expires_on');
+    final rawType = _vehicle['vehicle_type'];
+    final vehicleType = rawType is String && rawType.isNotEmpty ? rawType : null;
     final rawYear = _vehicle['year'];
     final year = rawYear is int ? rawYear : null;
     final rawVin = _vehicle['vin'];
     final vin = rawVin is String && rawVin.isNotEmpty ? rawVin : null;
-    final hasFacts = year != null ||
+    final hasFacts = vehicleType != null ||
+        year != null ||
         vin != null ||
         acquiredOn != null ||
         licenseExpiry != null ||
@@ -1309,6 +1312,12 @@ class _FleetVehicleDetailsDialogState
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (vehicleType != null)
+          ListTile(
+            key: const ValueKey('fleet-vehicle-type-fact'),
+            title: Text(_fleetText(context, 'نوع المركبة', 'Vehicle type', 'Type de véhicule')),
+            subtitle: Text(vehicleType, textDirection: TextDirection.ltr),
+          ),
         if (year != null)
           ListTile(
             key: const ValueKey('fleet-vehicle-year'),
