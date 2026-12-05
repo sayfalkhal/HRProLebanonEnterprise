@@ -83,11 +83,11 @@ final class Fleet {
         Sql.named('''
           INSERT INTO hr.fleet_vehicle(id,company_id,branch_id,vehicle_type,make,model,
             year,vin,plate,status,odometer_km,acquired_on,license_expires_on,
-            insurance_expires_on,created_by)
+            insurance_expires_on,created_by,last_changed_by)
           VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@branch AS uuid),
             @type,@make,@model,CAST(@year AS integer),@vin,@plate,@status,
             CAST(@odometer AS bigint),CAST(@acquired AS date),CAST(@license AS date),
-            CAST(@insurance AS date),CAST(@actor AS uuid))
+            CAST(@insurance AS date),CAST(@actor AS uuid),CAST(@actor AS uuid))
           RETURNING id::text,company_id::text,branch_id::text,vehicle_type,make,model,
             year,vin,plate,status,odometer_km,acquired_on::text,license_expires_on::text,
             insurance_expires_on::text,version,created_at::text,updated_at::text
@@ -140,6 +140,8 @@ final class Fleet {
         }
         assignments.add('version=version+1');
         assignments.add('updated_at=now()');
+        assignments.add('last_changed_by=CAST(@actor AS uuid)');
+        params['actor'] = actor;
         final rows = await tx.execute(
           Sql.named('''
             UPDATE hr.fleet_vehicle SET ${assignments.join(',')}
@@ -184,10 +186,10 @@ final class Fleet {
         final id = _uuid();
         final rows = await tx.execute(Sql.named('''
           INSERT INTO hr.fleet_assignment(id,company_id,branch_id,vehicle_id,employee_id,
-            assigned_on,expected_return_on,odometer_start_km,created_by)
+            assigned_on,expected_return_on,odometer_start_km,created_by,last_changed_by)
           VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@branch AS uuid),
             CAST(@vehicle AS uuid),CAST(@employee AS uuid),CAST(@assigned AS date),
-            CAST(@expected AS date),CAST(@odometer AS bigint),CAST(@actor AS uuid))
+            CAST(@expected AS date),CAST(@odometer AS bigint),CAST(@actor AS uuid),CAST(@actor AS uuid))
           RETURNING id::text,vehicle_id::text,employee_id::text,assigned_on::text,
             expected_return_on::text,returned_on::text,odometer_start_km,odometer_end_km,
             condition_on_return,note,status,version,created_at::text
@@ -214,7 +216,7 @@ final class Fleet {
         final rows=await tx.execute(Sql.named('''
           UPDATE hr.fleet_assignment SET status='returned',returned_on=CAST(@returned AS date),
             odometer_end_km=CAST(@odometer AS bigint),condition_on_return=@condition,note=@note,
-            version=version+1
+            version=version+1,last_changed_by=CAST(@actor AS uuid)
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
             AND version=@version AND status='active'
           RETURNING id::text,vehicle_id::text,employee_id::text,assigned_on::text,
@@ -222,7 +224,7 @@ final class Fleet {
             condition_on_return,note,status,version,created_at::text
         '''),parameters:{'returned':input['returned_on'],'odometer':input['odometer_end_km'],
           'condition':input['condition_on_return'],'note':input['note'],'company':company,
-          'id':assignment,'version':version});
+          'id':assignment,'version':version,'actor':actor});
         if(rows.isEmpty) throw const FleetConflict();
         await _event(tx,actor,company,scope,'assignment',assignment,'returned',version+1,{
           'returned_on':input['returned_on'],'odometer_end_km':input['odometer_end_km'],

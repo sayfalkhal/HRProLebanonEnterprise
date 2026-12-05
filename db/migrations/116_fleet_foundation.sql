@@ -44,10 +44,12 @@ CREATE TABLE hr.fleet_vehicle (
   insurance_expires_on date,
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
   created_by uuid NOT NULL REFERENCES hr.app_user(id),
+  last_changed_by uuid NOT NULL REFERENCES hr.app_user(id) DEFAULT hr.actor_id(),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(company_id,id),
   UNIQUE(company_id,id,branch_scope_id),
+  CHECK (version<>1 OR last_changed_by=created_by),
   CHECK (branch_id IS NULL OR branch_id<>'00000000-0000-0000-0000-000000000000'::uuid),
   FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id)
 );
@@ -63,7 +65,8 @@ BEGIN
   IF TG_OP='DELETE' OR NEW.version<>OLD.version+1 OR NEW.id<>OLD.id
     OR NEW.company_id<>OLD.company_id OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
     OR NEW.odometer_km<OLD.odometer_km
-    OR NEW.created_by<>OLD.created_by OR NEW.created_at<>OLD.created_at THEN
+    OR NEW.created_by<>OLD.created_by OR NEW.last_changed_by IS DISTINCT FROM hr.actor_id()
+    OR NEW.created_at<>OLD.created_at THEN
     RAISE EXCEPTION 'invalid fleet vehicle mutation' USING ERRCODE='55000';
   END IF;
   RETURN NEW;
@@ -90,6 +93,7 @@ CREATE TABLE hr.fleet_assignment (
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','returned')),
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
   created_by uuid NOT NULL REFERENCES hr.app_user(id),
+  last_changed_by uuid NOT NULL REFERENCES hr.app_user(id) DEFAULT hr.actor_id(),
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY(company_id,vehicle_id,branch_scope_id) REFERENCES hr.fleet_vehicle(company_id,id,branch_scope_id),
   FOREIGN KEY(company_id,employee_id) REFERENCES hr.employee(company_id,id),
@@ -99,6 +103,7 @@ CREATE TABLE hr.fleet_assignment (
   CHECK (expected_return_on IS NULL OR expected_return_on>=assigned_on),
   CHECK (returned_on IS NULL OR returned_on>=assigned_on),
   UNIQUE(company_id,id),
+  CHECK (version<>1 OR last_changed_by=created_by),
   CHECK (branch_id IS NULL OR branch_id<>'00000000-0000-0000-0000-000000000000'::uuid)
 );
 CREATE UNIQUE INDEX fleet_assignment_one_open_vehicle ON hr.fleet_assignment(company_id,vehicle_id) WHERE status='active';
@@ -142,9 +147,10 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP='DELETE' OR OLD.status<>'active' OR NEW.status<>'returned'
     OR NEW.version<>OLD.version+1
-    OR (to_jsonb(NEW)-ARRAY['status','returned_on','odometer_end_km','condition_on_return','note','version'])
+    OR NEW.last_changed_by IS DISTINCT FROM hr.actor_id()
+    OR (to_jsonb(NEW)-ARRAY['status','returned_on','odometer_end_km','condition_on_return','note','version','last_changed_by'])
       IS DISTINCT FROM
-       (to_jsonb(OLD)-ARRAY['status','returned_on','odometer_end_km','condition_on_return','note','version']) THEN
+       (to_jsonb(OLD)-ARRAY['status','returned_on','odometer_end_km','condition_on_return','note','version','last_changed_by']) THEN
     RAISE EXCEPTION 'fleet assignments may only be returned' USING ERRCODE='55000';
   END IF;
   RETURN NEW;
@@ -240,6 +246,7 @@ DECLARE
   target_version integer;
   target_action text;
   target_details jsonb;
+  target_actor uuid;
 BEGIN
   IF NEW.user_id IS DISTINCT FROM hr.actor_id() OR jsonb_typeof(NEW.details)<>'object' THEN
     RAISE EXCEPTION 'invalid fleet event actor or details' USING ERRCODE='55000';
@@ -268,8 +275,9 @@ BEGIN
       SELECT branch_id,version,
         CASE WHEN version=1 THEN 'created' ELSE 'updated' END,
         CASE WHEN version=1 THEN jsonb_build_object('vehicle_type',vehicle_type)
-          ELSE '{}'::jsonb END
-      INTO target_branch,target_version,target_action,target_details
+          ELSE '{}'::jsonb END,
+        CASE WHEN version=1 THEN created_by ELSE last_changed_by END
+      INTO target_branch,target_version,target_action,target_details,target_actor
       FROM hr.fleet_vehicle WHERE company_id=NEW.company_id AND id=NEW.resource_id;
     WHEN 'assignment' THEN
       SELECT branch_id,version,
@@ -280,16 +288,17 @@ BEGIN
           WHEN version=2 THEN jsonb_build_object(
             'returned_on',returned_on::text,'odometer_end_km',odometer_end_km,
             'condition_on_return',condition_on_return)
-          ELSE NULL END
-      INTO target_branch,target_version,target_action,target_details
+          ELSE NULL END,
+        CASE WHEN version=1 THEN created_by ELSE last_changed_by END
+      INTO target_branch,target_version,target_action,target_details,target_actor
       FROM hr.fleet_assignment WHERE company_id=NEW.company_id AND id=NEW.resource_id;
     WHEN 'service_record' THEN
-      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb
-      INTO target_branch,target_version,target_action,target_details
+      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb,created_by
+      INTO target_branch,target_version,target_action,target_details,target_actor
       FROM hr.fleet_service_record WHERE company_id=NEW.company_id AND id=NEW.resource_id;
     WHEN 'expense_record' THEN
-      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb
-      INTO target_branch,target_version,target_action,target_details
+      SELECT branch_id,version,CASE WHEN version=1 THEN 'created' ELSE NULL END,'{}'::jsonb,created_by
+      INTO target_branch,target_version,target_action,target_details,target_actor
       FROM hr.fleet_expense_record WHERE company_id=NEW.company_id AND id=NEW.resource_id;
     ELSE
       RAISE EXCEPTION 'invalid fleet event resource type' USING ERRCODE='23514';
@@ -297,7 +306,8 @@ BEGIN
 
   IF target_version IS DISTINCT FROM NEW.version
     OR target_branch IS DISTINCT FROM NEW.branch_id
-    OR target_action IS DISTINCT FROM NEW.action THEN
+    OR target_action IS DISTINCT FROM NEW.action
+    OR target_actor IS DISTINCT FROM NEW.user_id THEN
     RAISE EXCEPTION 'fleet event does not match target fact' USING ERRCODE='23514';
   END IF;
   IF target_details IS DISTINCT FROM NEW.details THEN
