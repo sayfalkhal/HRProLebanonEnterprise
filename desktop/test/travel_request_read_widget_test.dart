@@ -24,9 +24,11 @@ const _request = TravelRequestRecord(
 );
 
 class _TravelClient implements TravelRequestClient {
-  _TravelClient({TravelRequestRecord request = _request}) : _request = request;
+  _TravelClient({TravelRequestRecord request = _request, this.decision = 'approved'})
+    : _request = request;
 
   final TravelRequestRecord _request;
+  final String decision;
   String? requestedEmployeeId;
   String? openedRequestId;
   List<TravelRequestRevision> revisions = const [];
@@ -56,7 +58,7 @@ class _TravelClient implements TravelRequestClient {
         TravelRequestApprovalStep(
           revision: 1,
           stepNumber: 1,
-          decision: 'approved',
+          decision: decision,
           reason: null,
           decidedAt: '2026-07-03T10:00:00Z',
         ),
@@ -99,6 +101,39 @@ TravelRequestRecord _requestWithStatus(String status) => TravelRequestRecord(
 );
 
 void main() {
+  testWidgets('unknown approval decision uses a localized generic label', (
+    tester,
+  ) async {
+    const rawDecision = 'future_decision_from_server';
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    const labels = {
+      'en': 'Other decision',
+      'ar': 'قرار آخر',
+      'fr': 'Autre décision',
+    };
+
+    for (final entry in labels.entries) {
+      final client = _TravelClient(decision: rawDecision);
+      await tester.pumpWidget(
+        _app(
+          TravelRequestReadPage(company: company, client: client),
+          locale: entry.key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('EMP-001').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(entry.value), findsOneWidget);
+      expect(find.textContaining(rawDecision), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('unknown request status uses a localized generic label in list and detail', (
     tester,
   ) async {

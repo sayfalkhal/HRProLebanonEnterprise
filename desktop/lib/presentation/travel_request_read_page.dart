@@ -394,7 +394,7 @@ Widget _estimateLine(BuildContext context, TravelRequestRecord request) {
 String _travelDecisionLabel(BuildContext context, String decision) => switch (decision) {
   'approved' => _travelText(context, 'موافقة', 'Approved', 'Approuvé'),
   'rejected' => _travelText(context, 'رفض', 'Rejected', 'Rejeté'),
-  _ => decision,
+  _ => _travelText(context, 'قرار آخر', 'Other decision', 'Autre décision'),
 };
 
 String _travelRevisionKindLabel(BuildContext context, String kind) => switch (kind) {
