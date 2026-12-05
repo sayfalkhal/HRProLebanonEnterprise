@@ -484,4 +484,35 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets('draft status exposes only same-state, schedule, and cancel transitions', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        return _json({
+          'sessions': [_session(status: 'draft')],
+          'capabilities': _capabilities(manage: true),
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({'courses': [_course()], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-edit-$_sessionId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-status')));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft'), findsWidgets);
+    expect(find.text('Scheduled'), findsWidgets);
+    expect(find.text('Cancelled'), findsWidgets);
+    expect(find.text('Completed'), findsNothing);
+  });
 }
