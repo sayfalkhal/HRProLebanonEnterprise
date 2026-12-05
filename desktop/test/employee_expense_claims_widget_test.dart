@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -182,7 +183,33 @@ Future<void> _openClaims(
   EmployeeRecord? employee,
   Locale locale = const Locale('en'),
   bool canReadSensitive = true,
+  List<String> activeCategoryIds = const [
+    '93000000-0000-4000-a000-000000000010',
+  ],
+  Future<http.Response> Function()? categoryResponse,
 }) async {
+  final scopedClient = MockClient((request) async {
+    if (request.method == 'GET' &&
+        request.url.path ==
+            '/v1/companies/company-id/expense-claim-categories') {
+      if (categoryResponse != null) return categoryResponse();
+      return _json({
+        'categories': [
+          for (final id in activeCategoryIds)
+            {
+              'id': id,
+              'code': 'TRAVEL',
+              'label_ar': 'سفر',
+              'label_en': 'Travel',
+              'label_fr': 'Voyage',
+            },
+        ],
+        'capabilities': {'can_read_choices': true, 'can_configure': false},
+      }, 200);
+    }
+    return client.send(request);
+  });
+  addTearDown(scopedClient.close);
   addTearDown(client.close);
   await tester.binding.setSurfaceSize(const Size(1500, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -190,7 +217,7 @@ Future<void> _openClaims(
     _app(
       HostClient(
         Uri.parse('https://server200:8788'),
-        client,
+        scopedClient,
         allowLoopbackHttp: false,
       ),
       employee: employee,
@@ -333,6 +360,171 @@ void main() {
     final submit = tester.widget<TextButton>(find.byKey(const ValueKey('expense-claim-submit')));
     expect(submit.onPressed, isNull);
     expect(find.text('Choose an active category in the employee’s exact scope before submitting.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('submit stays disabled when saved category is no longer active', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          canSubmit: true,
+          claims: [_claimMetadata()],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          categoryId: '93000000-0000-4000-a000-000000000099',
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      fail('No mutation should be sent for an unavailable category');
+    });
+
+    await _openClaims(tester, client);
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+
+    final submit = tester.widget<TextButton>(
+      find.byKey(const ValueKey('expense-claim-submit')),
+    );
+    expect(submit.onPressed, isNull);
+    expect(
+      find.text(
+        'Choose an active category in the employee’s exact scope before submitting.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('submit stays disabled while active categories are loading', (
+    tester,
+  ) async {
+    final pendingCategories = Completer<http.Response>();
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          canSubmit: true,
+          claims: [_claimMetadata()],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          categoryId: '93000000-0000-4000-a000-000000000010',
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      fail('No mutation should be sent while categories are loading');
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      categoryResponse: () => pendingCategories.future,
+    );
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextButton>(
+        find.byKey(const ValueKey('expense-claim-submit')),
+      ).onPressed,
+      isNull,
+    );
+    expect(find.text('Checking active categories in the claim scope.'), findsOneWidget);
+    pendingCategories.complete(_json({
+      'categories': [
+        {
+          'id': '93000000-0000-4000-a000-000000000010',
+          'code': 'TRAVEL',
+          'label_ar': 'سفر',
+          'label_en': 'Travel',
+          'label_fr': 'Voyage',
+        },
+      ],
+      'capabilities': {'can_read_choices': true, 'can_configure': false},
+    }, 200));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextButton>(
+        find.byKey(const ValueKey('expense-claim-submit')),
+      ).onPressed,
+      isNotNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('submit stays disabled when exact-scope category lookup fails', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(_collection(
+          canRead: true,
+          canCreateDraft: false,
+          canReviseDraft: false,
+          canWithdrawDraft: false,
+          canSubmit: true,
+          claims: [_claimMetadata()],
+        ), 200);
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(
+          categoryId: '93000000-0000-4000-a000-000000000010',
+          capabilities: {
+            'can_read': true,
+            'can_submit': true,
+            'can_review': false,
+            'can_resubmit': false,
+            'can_correct': false,
+          },
+        ), 200);
+      }
+      fail('No mutation should be sent when category lookup fails');
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      categoryResponse: () async => _json({'error': 'forbidden'}, 403),
+    );
+    await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextButton>(
+        find.byKey(const ValueKey('expense-claim-submit')),
+      ).onPressed,
+      isNull,
+    );
+    expect(
+      find.text(
+        'Could not verify an active category in the claim scope; refresh the details before submitting.',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
