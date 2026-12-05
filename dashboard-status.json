@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T19:18:04Z",
+  "updatedAt": "2026-12-05T19:19:50Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@af0e474: #536/#539/#542 T07 installer and backup-key hardening merged; #540 F46 registration-status UI merged. #537 restore ACL fix has track-before-dispose update at 5cd6d24; W6 re-review and #541 sources pending. #290 same-SID reauth follow-up assigned.",
-  "currentBatch": "batch/B010@af0e474 (#505-540 plus #542 integrated; #537/#541 and new F45 source PR pending)",
-  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. F46 status display #540 merged; F44 #535/#538 merged; F43/F45 reviewed slices remain integrated. T07 #536 installer validation, #539 backup key zeroization, and #542 source coverage are merged. T07 #537 restore temp ACL/cleanup and #541 source cases await final exact review. W1/W4 are addressing #290 same-SID reauthentication design/source. TestGate locked; no runtime/tests/installers/checks.",
-  "next": "Complete #537/#541 final review and merge; implement/validate #290 fresh same-SID reauthentication source path; finish W5 F45 transition-conflict source, W2 F50 UI audit, W1 #290 helper design, W3 source coverage. Continue owner blockers and preserve all 66 items.",
+  "currentSubphase": "B010@af0e474: #536/#539/#542/#540 merged; #537 temp ACL edge fix clear but #541 matrix needs exact-head refresh. W1 has F28 prefix-route match fix assigned from W6. W4 implements #290 fresh same-SID backup/restore auth. W5 opened F45 conflict source PR #543.",
+  "currentBatch": "batch/B010@af0e474 (reviewed F42/F43/F44/F45/F46/T07 slices merged; #537/#541, #543 and #290 reauth follow-up open)",
+  "summary": "66/66 preserved; evidence lower bound 19.9% (1315.25/66); 11/66 code-ready, 0 accepted. F28=91.5%; F42=56.25%. F44 #535/#538, F46 #540, T07 #536/#539/#542 and F43/F45 prior slices are merged. F28 W6 audit found only a prefixed-route acceptance issue (no cross-company bypass); exact-path fix/source cases are now assigned. T07 #537 restore temp ACL/cleanup pending #541 exact matrix refresh. W1/W4 address #290 same-SID auth; W5 opened #543 F45 409 source coverage. TestGate locked; no tests/runtime/installers/checks.",
+  "next": "Integrate #537/#541 after exact-head source refresh; fix F28 route anchoring and add source cases; implement #290 same-SID reauth in backup/restore; review #543 F45 source; keep all owner-blocked scopes isolated.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate reviewed T07/F46 work, coordinate same-SID auth under #290, update dashboard and 66-item evidence.",
-      "updatedAt": "2026-12-05T19:18:04Z",
-      "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "batch/B010@af0e474; gh-pages dashboard-status.json",
-      "lastDelivery": "Merged #536/#539/#542/#540. F42=56.25%; all tests and runtime remain NOT RUN.",
-      "backupTask": "Keep F42 #220 and F28 #342 owner blockers isolated."
+      "task": "Integrate reviewed B010 work, coordinate #290 auth and F28 route fix, keep dashboard/test gate accurate.",
+      "updatedAt": "2026-12-05T19:19:50Z",
+      "lastConfirmedAt": "2026-12-05T19:19:50Z",
+      "branch": "batch/B010@af0e474; dashboard gh-pages",
+      "lastDelivery": "Merged #536/#539/#542/#540; W6 found F28 path-prefix routing issue and W5 opened #543. No tests.",
+      "backupTask": "F42 settlement contract remains on #220; owner blockers stay narrow."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
-      "status": "active",
-      "task": "T07 same-SID reauthentication method/design audit for #290; coordinate W4, no W4 script edits.",
+      "status": "unknown",
+      "task": "Fix F28 exact route matching for leave-balance base/child/review paths; preserve #342 allocation behavior; source cases via W3.",
       "updatedAt": "2026-12-05T19:18:04Z",
       "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "audit/design only; B010@af0e474; F42 settlement proposal at #220",
-      "lastDelivery": "F42 settlement proposal posted; T07 API audit found missing fresh same-SID reauth; no code.",
-      "backupTask": "Continue #220 contract follow-up while owner response pending."
+      "branch": "new W1 PR based on B010@af0e474; head pending",
+      "lastDelivery": "T07 API audit found no code change; sent same-SID design to W4. F42 payment proposal is posted.",
+      "backupTask": "F42 #220 contract follow-up while waiting for owner decisions."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "unknown",
-      "task": "F50 authenticated in-app notification UI audit under #248; no push/email/self-service recipient assumptions.",
+      "task": "F46 session roster attendance UI audit under #236, exact scope/capability checks; exclude result hours/history #457.",
       "updatedAt": "2026-12-05T19:10:46Z",
       "lastConfirmedAt": "2026-12-05T19:10:46Z",
-      "branch": "audit only; B010@af0e474; #535/#538 merged",
-      "lastDelivery": "F44 #535/#538 conflict refresh integrated after review; next UI audit assigned.",
-      "backupTask": "F44 team-target discovery remains owner-deferred in #228."
+      "branch": "audit only; current B010@af0e474; F44 #535/#538 merged",
+      "lastDelivery": "F50 and F44 employee/branch UI audits found no safe gap; no code.",
+      "backupTask": "F44 team-target discovery remains owner-deferred."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Complete #541 source PR review handoff; add F45 cycle transition-conflict source cases for W5 audit; support #290 auth tests only after W4 code.",
-      "updatedAt": "2026-12-05T19:18:04Z",
-      "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "PR #541@15f8bf4; current B010@af0e474",
-      "lastDelivery": "Merged #538/#542 source coverage; #541 restore-temp tests pending final review. NOT RUN.",
-      "backupTask": "F44/F46 source matrix on disjoint files."
+      "task": "Refresh #541 source matrix to #537@5cd6d24; add W1 F28 prefix-route source cases; support #290 reauth only after production head.",
+      "updatedAt": "2026-12-05T19:19:50Z",
+      "lastConfirmedAt": "2026-12-05T19:19:50Z",
+      "branch": "PR #541@15f8bf4; new F28 source PR pending; B010@af0e474",
+      "lastDelivery": "Published #541/#542 and #538 source PRs; #538/#542 merged. #541 metadata refresh pending.",
+      "backupTask": "F45/F46 source coverage on separate files."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "#537 restore temp ACL/cleanup exact head 5cd6d24; follow with #290 same-SID reauth source implementation across backup/restore.",
-      "updatedAt": "2026-12-05T19:18:04Z",
-      "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "PR #537@5cd6d24; base B010@5f88a9d",
-      "lastDelivery": "Moved temp path registration immediately after CreateNew, before Dispose; W6 exact re-review requested. No runtime/checks.",
-      "backupTask": "T07 DB audit found no safe data-model change; F47 policy gaps remain owner-bound."
+      "task": "Implement #290 fresh same-SID interactive reauth for backup and restore; finalize #537 and protect native secrets.",
+      "updatedAt": "2026-12-05T19:19:50Z",
+      "lastConfirmedAt": "2026-12-05T19:19:50Z",
+      "branch": "PR #537@5cd6d24; B010@af0e474; reauth PR pending",
+      "lastDelivery": "W6 cleared #537 at latest temp-order head; W1 confirmed current helpers lack same-SID interactive reauth; manager applies #290 to backup+restore.",
+      "backupTask": "W4 #539 backup-key zeroization already merged."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Add test-only F45 cycle transition conflict widget case; no product change or role/identity expansion.",
-      "updatedAt": "2026-12-05T19:18:04Z",
-      "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "new source PR pending; B010@af0e474; #540 merged",
-      "lastDelivery": "F46 #540 localized registration status merged; F45 #442 audit found transition-conflict widget coverage gap only.",
-      "backupTask": "T07 #536 installer UX merged."
+      "task": "F45 transition-conflict test-only PR #543; no product change, no automatic duplicate mutation.",
+      "updatedAt": "2026-12-05T19:19:50Z",
+      "lastConfirmedAt": "2026-12-05T19:19:50Z",
+      "branch": "PR #543@6e2c748; base B010@af0e474",
+      "lastDelivery": "F46 #540 merged; F45 #442 audit identified missing source case and #543 now covers 409/412 stale state/retry semantics. NOT RUN.",
+      "backupTask": "T07 #536/#539 merged; F46 attendance UI audit."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #537@5cd6d24 + #541 source, then new #290 reauth and F45 transition source heads.",
-      "updatedAt": "2026-12-05T19:18:04Z",
-      "lastConfirmedAt": "2026-12-05T19:18:04Z",
-      "branch": "PR #537@5cd6d24; #541@15f8bf4; B010@af0e474",
-      "lastDelivery": "Clear #536/#539/#540/#542 exact heads; flagged #537 register-before-dispose edge, now fixed and pending review.",
-      "backupTask": "F28/F47/F49 source security audit outside owner blockers."
+      "task": "Review #543 F45 conflict sources, then W1 F28 route fix and W4 #290 reauth source heads.",
+      "updatedAt": "2026-12-05T19:19:50Z",
+      "lastConfirmedAt": "2026-12-05T19:19:50Z",
+      "branch": "PR #543@6e2c748; #537@5cd6d24; #541@15f8bf4",
+      "lastDelivery": "Cleared #537 latest code; #541 source needs SHA refresh. F28 audit found prefix route mismatch; no cross-company bypass.",
+      "backupTask": "Continue F28/F47/F49 security review outside pending owner policy."
     }
   ],
   "items": [
@@ -4817,7 +4817,7 @@
       "status": "in_progress",
       "worker": "W4/W3/W6",
       "name": "T07 restore replacement temp ACL-before-write and attempt-owned cleanup",
-      "branch": "PR #537@5cd6d24; track-before-dispose fix; W6 re-review/#541 pending",
+      "branch": "PR #537@5cd6d24 clear; #541@15f8bf4 source matrix must refresh dependency",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/537",
       "testStatus": "NOT RUN",
       "backup": "Audit Backup-Host.ps1 separately"
@@ -4911,6 +4911,16 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/442",
       "testStatus": "NOT RUN",
       "backup": "T07 #536/#540 are integrated"
+    },
+    {
+      "id": "B010-F28-ROUTE-ANCHORS",
+      "status": "in_progress",
+      "worker": "W1/W3/W6",
+      "name": "Anchor leave-balance base/child/review routes to reject unexpected path prefixes/suffixes",
+      "branch": "new W1 fix + W3 source PR pending; B010@af0e474",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/342",
+      "testStatus": "NOT RUN",
+      "backup": "Keep positive opening/adjustment reset fail-closed until owner decision"
     }
   ],
   "blockers": [
@@ -7021,12 +7031,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010@af0e474. Merged #536 installer UX, #539 backup key cleanup + #542 source, and #540 F46 status display. #537 updated to register attempt temp before Dispose; W6 re-review and #541 source remain. W1 found #290 same-SID reauth requirement; W4 preparing safe source fix. F42=56.25%, 66/66 preserved, 0 accepted. No runtime/tests/checks."
+    },
+    {
+      "at": "2026-12-05T19:19:50Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@af0e474. W5 opened #543 F45 transition-conflict source cases. W6 found F28 route regex accepts unexpected prefixes (authorization still enforced); W1 will anchor routes and W3 will add source cases. W4 applies #290 same-SID auth to backup/restore; #537 exact code is clear, source matrix refresh pending. No tests/runtime."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T19:18:04Z",
+    "asOf": "2026-12-05T19:19:50Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
