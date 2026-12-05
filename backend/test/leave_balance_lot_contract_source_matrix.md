@@ -1,10 +1,9 @@
 # F28 lot-allocation and contract-eligibility source matrix
 
 **Scope:** approved owner decisions #342 comment 7421765628 and #345 comment
-7421766500, applied to the F28 v1 contract in #338. The lot section reflects
-W1's draft migration113 schema/API; the #345 event schema and API contract are
-published in comment 7423833560, with implementation in the unmerged W1 branch
-`task/B010-W1-F28-contract-eligibility`.
+7421766500, applied to the F28 v1 contract in #338. W1 migration113 and
+migration115 schema/API are integrated into batch/B010 and synced to
+`d4e18f6`.
 Fixtures must be synthetic. Tests are **NOT RUN**; this is not functional
 acceptance.
 
@@ -67,7 +66,7 @@ these financial/security cases.
 | Case | Source-level assertion | Contract detail to freeze before executable DB assertions |
 |---|---|---|
 | Lot provenance | A successful positive accrual produces a distinct immutable `employee_leave_balance_lot` tied through `source_ledger_id` to its employee, company, policy version/rule, period, unit, and accepted operation. Its `original_amount` begins at the posted accrual amount. | W1 has shared the migration113 fields/trigger names; use only trigger-created lots. |
-| Expiry ownership | Seed two synthetic accrual lots. Expire the first on `expires_on`; only that lot’s remaining amount is allocated. Assert `allocation_target_lot_id` and the allocation row point to the positive source lot, not the negative expiry ledger row. | W1 PR #354 at `db98b32` includes the source-target guard and is merged into batch/B010 by `ffb0fd4`. |
+| Expiry ownership | Seed two synthetic accrual lots. Expire the first on `expires_on`; only that lot’s remaining amount is allocated. Assert `allocation_target_lot_id` and the allocation row point to the positive source lot, not the negative expiry ledger row. | W1 PR #354 at `db98b32` includes the source-target guard; merge `ffb0fd4` is included in current batch/B010@`d4e18f6`. |
 | Expiry after earlier reduction | Apply an explicit adjustment allocation to an expiring lot, then process its expiry. Expiry is bounded by that lot’s remaining availability; total allocations never exceed its original amount. | `expiry` effective date is the lot `expires_on`; zero-remainder event emission awaits final source behavior. |
 | Oldest-first reset | With distinct dated lots and `carryover.mode=none`, reset allocates remaining accrual lots from oldest to newer lots. A separate mixed-source fixture leaves a positive-adjustment lot and asserts reset failure has no writes. | Exact `carryover_expiry` event effective date is the reset boundary; reset source is accrual-only under v1. |
 | Recurring policy-year reset | An accrual-only policy with `reset_anchor=policy_year` produces resets on later annual anniversaries of `effective_from`, not only on the initial version date. | Effective date is frozen; source case covers two later anniversaries. |
@@ -163,21 +162,21 @@ including their values across create and subsequent GET.
 ## Source status
 
 - Approved lot semantics: #342 owner decision; W1 migration113 source is in
-  PR #354 at `db98b32`, merged into batch/B010 by `ffb0fd4`.
+  PR #354 at `db98b32`, merged by `ffb0fd4` and included in current
+  batch/B010@`d4e18f6`.
 - Approved effective-dated contract source: #345 owner decision; W1's corrected
-  migration115/API source is PR #356 at `56059f5` and remains unmerged. #353's
-  response-shape and source cases are at the latest branch head; they remain dependent on
-  #356 being integrated. All sources are NOT RUN.
+  migration115/API source is PR #356 at `56059f5`, integrated into batch/B010
+  at `d4e18f6`. #353's response-shape and source cases are present in the test
+  branch. All sources are NOT RUN.
 - Executable lot-allocation integration coverage is in
   `api_integration_test.dart`, including source-lot expiry, explicit negative
   allocation, same-key replay/input change, stale version, competing
   reductions, FIFO carryover `none`/`capped`, recurring `policy_year`,
   leap-day fail-closed behavior, mixed-source reset failure, server FIFO for
   non-expiring negative adjustments, allocation invalid cases, as-of cutoff,
-  and FIFO balance cap. It is
-  aligned to W1's migration113 names/guards. The migration is integrated into
-  batch/B010, while this test branch predates that merge; the source remains
-  NOT RUN. The #345 source uses the named event table and migration115 cleanup
-  trigger in the owner savepoint; it remains dependent on #356 integration.
+  and FIFO balance cap. It is aligned to W1's migration113 names/guards, which
+  are integrated into batch/B010. The #345 source uses the named event table
+  and migration115 cleanup trigger in the owner savepoint; both migrations are
+  present in the current base. Sources remain NOT RUN.
 - Tests/build/analyze/format/check/codegen/setup: **NOT RUN**.
 - Functional acceptance: **NOT CLAIMED**.
