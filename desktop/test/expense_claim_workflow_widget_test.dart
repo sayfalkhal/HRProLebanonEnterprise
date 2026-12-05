@@ -67,7 +67,88 @@ Future<void> _mount(WidgetTester tester, Widget page, MockClient client,
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectLongRejectionReasonBlocked(
+  WidgetTester tester, {
+  required Locale locale,
+  required String expectedMessage,
+}) async {
+  http.Request? mutation;
+  final client = MockClient((request) async {
+    if (request.method == 'GET' && request.url.path == _queuePath) {
+      return _json({
+        'claims': [
+          {
+            'claim_id': _claimId,
+            'employee_id': _employeeId,
+            'branch_id_at_submission': _branchId,
+            'status': 'submitted',
+            'incurred_on': '2026-12-02',
+            'amount': '17.5000',
+            'currency': 'XYZ',
+            'category_id': 'category-1',
+            'purpose': 'Synthetic rejection purpose',
+            'version': 9,
+            'revision': 2,
+            'cycle': 1,
+            'current_step': 1,
+            'step_count': 2,
+          },
+        ],
+        'capabilities': {'can_review': true},
+      }, 200);
+    }
+    mutation = request;
+    return _json({'claim': {'id': _claimId, 'status': 'rejected', 'version': 10}}, 200);
+  });
+
+  await _mount(
+    tester,
+    ExpenseClaimReviewQueuePage(company: _company),
+    client,
+    locale: locale,
+  );
+  await tester.tap(find.byKey(const ValueKey('expense-review-queue-load')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('expense-review-reject-$_claimId')));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('expense-review-rejection-reason')),
+    List.filled(2001, 'x').join(),
+  );
+  await tester.tap(find.byKey(const ValueKey('expense-review-confirm-reject')));
+  await tester.pumpAndSettle();
+
+  expect(mutation, isNull);
+  expect(find.text(expectedMessage), findsOneWidget);
+  expect(find.byKey(const ValueKey('expense-review-rejection-reason')), findsOneWidget);
+  expect(tester.takeException(), isNull);
+}
+
 void main() {
+  testWidgets('overlong rejection reason is blocked in English', (tester) async {
+    await _expectLongRejectionReasonBlocked(
+      tester,
+      locale: const Locale('en'),
+      expectedMessage: 'The rejection reason must be at most 2000 Unicode code points.',
+    );
+  });
+
+  testWidgets('overlong rejection reason is blocked in Arabic', (tester) async {
+    await _expectLongRejectionReasonBlocked(
+      tester,
+      locale: const Locale('ar'),
+      expectedMessage: 'يجب ألا يتجاوز سبب الرفض 2000 رمز Unicode.',
+    );
+  });
+
+  testWidgets('overlong rejection reason is blocked in French', (tester) async {
+    await _expectLongRejectionReasonBlocked(
+      tester,
+      locale: const Locale('fr'),
+      expectedMessage: 'Le motif de rejet ne peut pas dépasser 2 000 points de code Unicode.',
+    );
+  });
+
   testWidgets('configuration loads exact company scope and creates category with receipt-safe reload', (tester) async {
     final requests = <http.Request>[];
     var categoryReads = 0;
