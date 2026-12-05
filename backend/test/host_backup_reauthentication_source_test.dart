@@ -49,6 +49,16 @@ void main() {
       expect(common, contains('if (!cleanupSucceeded)'));
       expect(common, contains('try { ZeroNativeBuffer(buffer, bytes); }'));
       expect(common, contains('try { Marshal.FreeHGlobal(buffer); }'));
+      final cleanupStart = common.indexOf('bool cleanupSucceeded = true;');
+      final cleanupEnd = common.indexOf('private static bool IsBuiltinAdministrator(', cleanupStart);
+      expect(cleanupStart, isNonNegative);
+      expect(cleanupEnd, greaterThan(cleanupStart));
+      final cleanup = common.substring(cleanupStart, cleanupEnd);
+      final lastCleanupAttempt = cleanup.lastIndexOf('TryZeroAndFreeCoTaskMem(ref packed, packedBytes)');
+      final denyOnCleanupFailure = cleanup.indexOf(
+        'throw new InvalidOperationException("Could not securely clear temporary authentication data.")',
+      );
+      expect(denyOnCleanupFailure, greaterThan(lastCleanupAttempt));
       expect(common, contains('Marshal.FreeCoTaskMem(buffer)'));
       expect(common, contains('Marshal.FreeHGlobal(buffer)'));
       expect(common, isNot(contains('CREDUIWIN_DO_NOT_PERSIST')));
