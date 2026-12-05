@@ -152,12 +152,15 @@ void main() {
               'ALTER TABLE hr.employee_service_history_event DISABLE TRIGGER employee_service_history_event_immutable',
             );
             // Append-only triggers are disabled only while deleting the
-            // synthetic contract-eligibility, balance, and service-history
-            // fixtures. Transaction rollback restores them if cleanup fails.
+            // synthetic contract-eligibility, balance, service-history, and
+            // claim fixtures. Transaction rollback restores them if cleanup fails.
             await tx.execute('SAVEPOINT f28_ledger_test_cleanup');
             await tx.execute('SET CONSTRAINTS ALL DEFERRED');
             for (final statement in [
               'ALTER TABLE hr.employee_contract_eligibility_event DISABLE TRIGGER employee_contract_eligibility_event_immutable',
+              'ALTER TABLE hr.expense_claim DISABLE TRIGGER expense_claim_delete_guard',
+              'ALTER TABLE hr.expense_claim_revision DISABLE TRIGGER expense_claim_revision_immutable',
+              'ALTER TABLE hr.expense_claim_event DISABLE TRIGGER expense_claim_event_immutable',
               'ALTER TABLE hr.employee_leave_balance_ledger DISABLE TRIGGER employee_leave_balance_ledger_immutable',
               'ALTER TABLE hr.employee_leave_balance_lot DISABLE TRIGGER employee_leave_balance_lot_immutable',
               'ALTER TABLE hr.employee_leave_balance_lot_allocation DISABLE TRIGGER employee_leave_balance_lot_allocation_immutable',
@@ -169,6 +172,9 @@ void main() {
             try {
               for (final table in [
                 'employee_contract_eligibility_event',
+                'expense_claim_event',
+                'expense_claim_revision',
+                'expense_claim',
                 'employee_leave_balance_opening_review',
                 'employee_leave_balance_lot_allocation',
                 'employee_leave_balance_lot',
@@ -226,6 +232,15 @@ void main() {
             } finally {
               await tx.execute(
                 'ALTER TABLE hr.employee_contract_eligibility_event ENABLE TRIGGER employee_contract_eligibility_event_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.expense_claim ENABLE TRIGGER expense_claim_delete_guard',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.expense_claim_revision ENABLE TRIGGER expense_claim_revision_immutable',
+              );
+              await tx.execute(
+                'ALTER TABLE hr.expense_claim_event ENABLE TRIGGER expense_claim_event_immutable',
               );
               await tx.execute(
                 'ALTER TABLE hr.employee_leave_balance_ledger ENABLE TRIGGER employee_leave_balance_ledger_immutable',
@@ -37923,6 +37938,270 @@ void main() {
           },
         );
       });
+
+      test(
+        'F42 submit-only actors can read their own draft but not another draft',
+        () async {
+          final managerLogin = await call(
+            'POST',
+            '/v1/session',
+            body: {'username': user, 'password': secret},
+          );
+          expect(managerLogin.status, 201);
+          final managerToken = managerLogin.body['token'] as String;
+          final company = firstId!;
+          final code = suffix.substring(0, 8).toUpperCase();
+          String operation(int index) =>
+              'f42${suffix.substring(0, 5)}-0000-4000-a000-${index.toString().padLeft(12, '0')}';
+
+          Future<(String actor, String role)> createScopedActor(
+            String label,
+            String claimPermission,
+          ) async {
+            final role = 'f42_${label}_${suffix.substring(0, 8)}';
+            final username = 'f42_${label}_${suffix}';
+            final passwordHash = await Passwords().hash(secret);
+            final actor = await owner.runTx((tx) async {
+              final userRows = await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.app_user(username,password_hash)
+                  VALUES(@username,@hash) RETURNING id::text
+                '''),
+                parameters: {'username': username, 'hash': passwordHash},
+              );
+              final actorId = userRows.single.first as String;
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.company_role(company_id,role_code,title)
+                  VALUES(CAST(@company AS uuid),@role,@title)
+                '''),
+                parameters: {
+                  'company': company,
+                  'role': role,
+                  'title': 'Synthetic F42 $label actor',
+                },
+              );
+              for (final rolePermission in [
+                claimPermission,
+                'employee.read_sensitive',
+              ]) {
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.role_permission(company_id,role_code,permission)
+                    VALUES(CAST(@company AS uuid),@role,@permission)
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'role': role,
+                    'permission': rolePermission,
+                  },
+                );
+              }
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.membership(company_id,user_id)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid))
+                '''),
+                parameters: {'company': company, 'actor': actorId},
+              );
+              await tx.execute(
+                Sql.named('''
+                  INSERT INTO hr.user_company_role(company_id,user_id,role_code)
+                  VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),@role)
+                '''),
+                parameters: {
+                  'company': company,
+                  'actor': actorId,
+                  'role': role,
+                },
+              );
+              return actorId;
+            });
+            extraTestActors.add((actor, role));
+            return (actor: actor, role: role);
+          }
+
+          final creator = await createScopedActor(
+            'claim_creator',
+            'expense.claim.submit',
+          );
+          final submitOnly = await createScopedActor(
+            'claim_submitter',
+            'expense.claim.submit',
+          );
+          final reader = await createScopedActor(
+            'claim_reader',
+            'expense.claim.read',
+          );
+
+          final branchCreated = await call(
+            'POST',
+            '/v1/companies/$company/branches',
+            token: managerToken,
+            headers: {'x-operation-id': operation(1)},
+            body: {
+              'code': 'F42$code',
+              'name_ar': 'فرع مطالبة اصطناعي',
+              'name_en': 'Synthetic claim branch',
+              'name_fr': 'Succursale synthétique de demande',
+            },
+          );
+          expect(branchCreated.status, 201, reason: '${branchCreated.body}');
+          final branch = branchCreated.body['branch']['id'] as String;
+          extraBranchIds.add(branch);
+          final employeeCreated = await call(
+            'POST',
+            '/v1/companies/$company/employees',
+            token: managerToken,
+            headers: {'x-operation-id': operation(2)},
+            body: {
+              'employee_no': 'F42$code',
+              'hire_date': '2055-01-01',
+              'branch_id': branch,
+              'personal': {
+                'name_ar': 'موظف مطالبة اصطناعي',
+                'name_en': 'Synthetic claim employee',
+                'name_fr': 'Employé synthétique de demande',
+              },
+            },
+          );
+          expect(employeeCreated.status, 201,
+              reason: '${employeeCreated.body}');
+          final employee = employeeCreated.body['employee']['id'] as String;
+          employeeIds.add(employee);
+          final employeeVersion =
+              employeeCreated.body['employee']['version'] as int;
+          final claimsPath =
+              '/v1/companies/$company/employees/$employee/expense-claims';
+
+          Future<String> loginActor(String actorName) async {
+            final response = await call(
+              'POST',
+              '/v1/session',
+              body: {'username': actorName, 'password': secret},
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return response.body['token'] as String;
+          }
+
+          final creatorToken = await loginActor(
+            'f42_claim_creator_$suffix',
+          );
+          final submitOnlyToken = await loginActor(
+            'f42_claim_submitter_$suffix',
+          );
+          final readerToken = await loginActor('f42_claim_reader_$suffix');
+          Future<String> createDraft(
+            String token,
+            int op,
+            String purpose,
+          ) async {
+            final response = await call(
+              'POST',
+              claimsPath,
+              token: token,
+              headers: {
+                'If-Match': '$employeeVersion',
+                'x-operation-id': operation(op),
+              },
+              body: {
+                'incurred_on': '2055-01-15',
+                'amount': '77.25',
+                'currency': 'USD',
+                'category_id': null,
+                'project_reference': 'synthetic-project-$suffix',
+                'cost_center_id': null,
+                'purpose': purpose,
+              },
+            );
+            expect(response.status, 201, reason: '${response.body}');
+            return response.body['claim']['id'] as String;
+          }
+
+          final otherDraftPurpose = 'other-draft-private-$suffix';
+          final ownDraftPurpose = 'own-draft-private-$suffix';
+          final otherDraft = await createDraft(
+            creatorToken,
+            3,
+            otherDraftPurpose,
+          );
+          final ownDraft = await createDraft(
+            submitOnlyToken,
+            4,
+            ownDraftPurpose,
+          );
+          final collection = await call(
+            'GET',
+            claimsPath,
+            token: submitOnlyToken,
+          );
+          expect(collection.status, 200, reason: '${collection.body}');
+          expect(collection.body['claims'], isEmpty);
+          expect(collection.body['capabilities']['can_read'], isFalse);
+          expect(collection.body['capabilities']['can_create_draft'], isTrue);
+
+          final ownDetail = await call(
+            'GET',
+            '$claimsPath/$ownDraft',
+            token: submitOnlyToken,
+          );
+          expect(ownDetail.status, 200, reason: '${ownDetail.body}');
+          expect(ownDetail.body['revisions'].single['purpose'], ownDraftPurpose);
+          expect(ownDetail.body['history'], isNotEmpty);
+
+          Future<List<dynamic>> protectedSnapshot() async =>
+              (await owner.execute(
+                Sql.named('''
+                  SELECT
+                    (SELECT count(*)::int FROM hr.expense_claim
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.expense_claim_revision
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND claim_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.expense_claim_event
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND claim_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.audit_event
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND resource_id=CAST(@claim AS uuid)),
+                    (SELECT count(*)::int FROM hr.operation_receipt
+                     WHERE company_id=CAST(@company AS uuid)
+                       AND user_id=CAST(@actor AS uuid))
+                '''),
+                parameters: {
+                  'company': company,
+                  'claim': otherDraft,
+                  'actor': submitOnly.actor,
+                },
+              )).single.toList();
+          final beforeDeniedDetail = await protectedSnapshot();
+          final deniedDetail = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: submitOnlyToken,
+          );
+          expect(deniedDetail.status, 404);
+          expect(deniedDetail.body, {'error': 'not_found'});
+          expect(deniedDetail.body, isNot(contains('claim')));
+          expect(deniedDetail.body, isNot(contains('revisions')));
+          expect(deniedDetail.body, isNot(contains('history')));
+          expect(deniedDetail.body.toString(), isNot(contains(otherDraftPurpose)));
+          expect(await protectedSnapshot(), beforeDeniedDetail);
+
+          final authorizedRead = await call(
+            'GET',
+            '$claimsPath/$otherDraft',
+            token: readerToken,
+          );
+          expect(authorizedRead.status, 200, reason: '${authorizedRead.body}');
+          expect(
+            authorizedRead.body['revisions'].single['purpose'],
+            otherDraftPurpose,
+          );
+          expect(authorizedRead.body['history'], isNotEmpty);
+        },
+      );
     },
   );
 }

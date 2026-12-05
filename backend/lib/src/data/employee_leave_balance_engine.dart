@@ -45,6 +45,14 @@ final class EmployeeLeaveBalanceEngine {
       configuration: policy.configuration,
       history: history,
     );
+    final pendingExpiry = await _hasPendingExpiry(
+      tx,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      asOf: asOf,
+    );
+    if (pendingExpiry) throw const LeaveBalanceUnresolved();
     final rows = await tx.execute(
       Sql.named('''
         SELECT COALESCE(MAX(ledger_version),0),
@@ -207,10 +215,22 @@ final class EmployeeLeaveBalanceEngine {
           history: history,
         );
         if (selected == null) throw const LeaveBalanceUnresolved();
-        _requireSupportedReductions(selected.rule);
         final period = _periodFor(selected.rule, policy.effectiveFrom, cursor);
         if (period.start != cursor) throw const LeaveBalanceUnresolved();
         if (period.end.isAfter(through)) break;
+        await _processAutomaticEvents(
+          tx,
+          actor: actor,
+          operation: operation,
+          company: company,
+          employee: employee,
+          leaveType: leaveType,
+          from: period.start,
+          through: period.end,
+          policies: policies,
+          history: history,
+          entries: entries,
+        );
         final amount = await _accrualAmount(
           tx,
           company: company,
@@ -221,6 +241,7 @@ final class EmployeeLeaveBalanceEngine {
           history: history,
         );
         final key = '${_dateKey(period.start)}|${_dateKey(period.end)}|${selected.rule.id}';
+        Map<String, dynamic>? accrualEntry;
         if (!_isZeroAmount(amount) && !posted.contains(key)) {
           final row = await _appendEntry(
             tx,
@@ -239,18 +260,52 @@ final class EmployeeLeaveBalanceEngine {
             policyVersion: policy.version,
             ruleId: selected.rule.id,
           );
-          entries.add({
+          accrualEntry = <String, dynamic>{
             ...row,
-            'balance': await _balanceAt(
-              tx,
-              company: company,
-              employee: employee,
-              leaveType: leaveType,
-              date: _dateKey(period.end),
-            ),
-          });
+            'balance': '',
+          };
+          entries.add(accrualEntry);
+        }
+        if (selected.rule.balanceCapMode == 'maximum_balance') {
+          final capEntry = await _applyBalanceCap(
+            tx,
+            actor: actor,
+            operation: operation,
+            company: company,
+            employee: employee,
+            leaveType: leaveType,
+            policy: policy,
+            rule: selected.rule,
+            effectiveOn: _dateKey(period.end),
+            period: period,
+          );
+          if (capEntry != null) entries.add(capEntry);
+        }
+        if (accrualEntry != null) {
+          accrualEntry['balance'] = await _balanceAt(
+            tx,
+            company: company,
+            employee: employee,
+            leaveType: leaveType,
+            date: _dateKey(period.end),
+          );
         }
         cursor = period.end.add(const Duration(days: 1));
+      }
+      if (!cursor.isAfter(through)) {
+        await _processAutomaticEvents(
+          tx,
+          actor: actor,
+          operation: operation,
+          company: company,
+          employee: employee,
+          leaveType: leaveType,
+          from: cursor,
+          through: through,
+          policies: policies,
+          history: history,
+          entries: entries,
+        );
       }
       final version = await _ledgerVersion(tx, company, employee, leaveType);
       await _audit(
@@ -593,6 +648,7 @@ final class EmployeeLeaveBalanceEngine {
     required String effectiveOn,
     required Map<String, dynamic> source,
     required String reason,
+    List<Map<String, String>>? allocations,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -610,6 +666,10 @@ final class EmployeeLeaveBalanceEngine {
       effectiveOn,
       cipher.fingerprint(jsonEncode(source)),
       cipher.fingerprint(reason),
+      (allocations ?? const <Map<String, String>>[])
+          .map((item) => [item['lot_id']!, item['amount']!])
+          .toList()
+        ..sort((a, b) => a.first.compareTo(b.first)),
     ]),
     mutate: (tx) async {
       await _actor(tx, actor);
@@ -625,6 +685,15 @@ final class EmployeeLeaveBalanceEngine {
       );
       if (latestEffectiveOn != null && effectiveOn.compareTo(latestEffectiveOn) < 0) {
         throw const OperationConflict();
+      }
+      if (await _hasPendingExpiry(
+        tx,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        asOf: effectiveOn,
+      )) {
+        throw const LeaveBalanceUnresolved();
       }
       final asOf = await _balanceAt(
         tx,
@@ -650,8 +719,44 @@ final class EmployeeLeaveBalanceEngine {
         history: history,
       );
       if (selected == null) throw const LeaveBalanceUnresolved();
-      _requireSupportedReductions(selected.rule);
       if (selected.rule.unit != unit) throw const OperationConflict();
+      final requiresAllocations = amount.startsWith('-') &&
+          selected.rule.expiryMode == 'after_days';
+      if (requiresAllocations && (allocations == null || allocations.isEmpty)) {
+        throw const OperationConflict();
+      }
+      if (allocations != null && !requiresAllocations) {
+        throw const OperationConflict();
+      }
+      if (requiresAllocations) {
+        final allocatedTotal = await _sumAllocationAmounts(tx, allocations!);
+        final absoluteAmount = await _absoluteNumeric(tx, amount);
+        if (await _compareNumeric(tx, allocatedTotal, absoluteAmount) != 0) {
+          throw const OperationConflict();
+        }
+      }
+      var ledgerAllocations = allocations;
+      if (amount.startsWith('-') && !requiresAllocations) {
+        final availableLots = await _eligibleLots(
+          tx,
+          company,
+          employee,
+          leaveType,
+          effectiveOn,
+        );
+        final available = await _sumLotAmounts(tx, availableLots);
+        final absoluteAmount = await _absoluteNumeric(tx, amount);
+        final target = await _minimumNumeric(tx, available, absoluteAmount);
+        if (await _compareNumeric(tx, target, '0') > 0) {
+          ledgerAllocations = await _oldestAllocations(
+            tx,
+            availableLots,
+            target,
+          );
+        } else {
+          ledgerAllocations = const [];
+        }
+      }
       await _validateScheduleDay(
         tx,
         company: company,
@@ -684,9 +789,27 @@ final class EmployeeLeaveBalanceEngine {
         unit: unit,
         effectiveOn: effectiveOn,
         ledgerVersion: version + 1,
+        allocationPolicyId: amount.startsWith('-') ? policy.id : null,
+        allocationPolicyVersion: amount.startsWith('-') ? policy.version : null,
+        allocationRuleId: amount.startsWith('-') ? selected.rule.id : null,
         sourceCipher: sourceCipher,
         reasonCipher: reasonCipher,
       );
+      if (ledgerAllocations != null) {
+        for (final allocation in ledgerAllocations) {
+          await _insertAllocation(
+            tx,
+            actor: actor,
+            operation: operation,
+            company: company,
+            employee: employee,
+            leaveType: leaveType,
+            reductionLedgerId: id,
+            lotId: allocation['lot_id']!,
+            amount: allocation['amount']!,
+          );
+        }
+      }
       final balance = await _balanceAt(
         tx,
         company: company,
@@ -791,6 +914,13 @@ final class EmployeeLeaveBalanceEngine {
     final context = history ?? await _readHistory(tx, company, employee, date);
     final serviceState = context.serviceStateOn(date);
     if (serviceState == null) throw const LeaveBalanceUnresolved();
+    final contractEligibility = await _contractEligibilityAsOf(
+      tx,
+      company: company,
+      employee: employee,
+      date: date,
+      rules: rules,
+    );
     final matching = <LeaveBalanceRule>[];
     int? highestUnknownPriority;
     for (final rule in rules) {
@@ -804,7 +934,19 @@ final class EmployeeLeaveBalanceEngine {
         'employment_type' => context.assignmentOn(context.employmentTypes, date) == null
             ? null
             : context.assignmentOn(context.employmentTypes, date) == rule.selectorId,
-        'contract' => null,
+        // A contract outside its inclusive starts_on/ends_on interval is a
+        // known non-match; an in-interval date without an explicit event is
+        // unknown and follows the same priority fail-closed rule as other
+        // historical selectors.
+        // Policy writes validate that a contract selector is a real,
+        // same-company contract. employee_contract RLS may hide a valid
+        // selector owned by another employee; an absent map key is therefore
+        // a known non-match. A present key with null still means this
+        // employee's visible contract has no effective eligibility event,
+        // which remains unresolved.
+        'contract' => contractEligibility.containsKey(rule.selectorId)
+            ? contractEligibility[rule.selectorId]
+            : false,
         _ => null,
       };
       if (match == true) {
@@ -827,6 +969,61 @@ final class EmployeeLeaveBalanceEngine {
     final top = matching.where((rule) => rule.priority == matching.first.priority).toList();
     if (top.length != 1) throw const LeaveBalanceUnresolved();
     return _ResolvedRule(top.single, serviceState);
+  }
+
+  Future<Map<String, bool?>> _contractEligibilityAsOf(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String date,
+    required List<LeaveBalanceRule> rules,
+  }) async {
+    final contractIds = rules
+        .where((rule) => rule.selectorKind == 'contract')
+        .map((rule) => rule.selectorId!)
+        .toSet()
+        .toList();
+    if (contractIds.isEmpty) return const {};
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT c.id::text,
+          -- Contract interval semantics match existing compensation queries.
+          CASE
+            WHEN c.employee_id<>CAST(@employee AS uuid)
+              OR c.starts_on>CAST(@date AS date)
+              OR (c.ends_on IS NOT NULL AND c.ends_on<CAST(@date AS date))
+              THEN 'ineligible'
+            ELSE event.eligibility
+          END
+        FROM hr.employee_contract c
+        LEFT JOIN LATERAL (
+          SELECT e.eligibility
+          FROM hr.employee_contract_eligibility_event e
+          WHERE e.company_id=c.company_id AND e.employee_id=c.employee_id
+            AND e.contract_id=c.id AND e.effective_on<=CAST(@date AS date)
+          ORDER BY e.effective_on DESC,e.event_version DESC
+          LIMIT 1
+        ) event ON true
+        WHERE c.company_id=CAST(@company AS uuid)
+          AND c.id=ANY(CAST(@contracts AS uuid[]))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'date': date,
+        'contracts': contractIds,
+      },
+    );
+    final result = <String, bool?>{};
+    for (final row in rows) {
+      final eligibility = row[1] as String?;
+      result[row[0] as String] = switch (eligibility) {
+        'eligible' => true,
+        'ineligible' => false,
+        _ => null,
+      };
+    }
+    return result;
   }
 
   Future<_HistoryContext> _readHistory(
@@ -1231,6 +1428,10 @@ final class EmployeeLeaveBalanceEngine {
     String? policyId,
     int? policyVersion,
     String? ruleId,
+    String? allocationTargetLotId,
+    String? allocationPolicyId,
+    int? allocationPolicyVersion,
+    String? allocationRuleId,
     String? openingRequestId,
     List<int>? sourceCipher,
     List<int>? reasonCipher,
@@ -1240,13 +1441,17 @@ final class EmployeeLeaveBalanceEngine {
         INSERT INTO hr.employee_leave_balance_ledger(
           company_id,employee_id,leave_type,ledger_version,event_type,amount,unit,
           effective_on,period_start,period_end,policy_id,policy_version,rule_id,
-          opening_request_id,operation_id,source_ciphertext,reason_ciphertext,created_by)
+          opening_request_id,operation_id,source_ciphertext,reason_ciphertext,created_by,
+          allocation_target_lot_id,allocation_policy_id,allocation_policy_version,
+          allocation_rule_id)
         VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@leave_type,@version,
           @event_type,CAST(@amount AS numeric),@unit,CAST(@effective_on AS date),
           CAST(@period_start AS date),CAST(@period_end AS date),
           CAST(@policy_id AS uuid),@policy_version,CAST(@rule_id AS uuid),
           CAST(@opening_request_id AS uuid),CAST(@operation AS uuid),@source,
-          @reason,CAST(@actor AS uuid))
+          @reason,CAST(@actor AS uuid),CAST(@allocation_target_lot AS uuid),
+          CAST(@allocation_policy AS uuid),@allocation_policy_version,
+          CAST(@allocation_rule AS uuid))
         RETURNING id::text
       '''),
       parameters: {
@@ -1264,6 +1469,10 @@ final class EmployeeLeaveBalanceEngine {
         'policy_version': policyVersion,
         'rule_id': ruleId,
         'opening_request_id': openingRequestId,
+        'allocation_target_lot': allocationTargetLotId,
+        'allocation_policy': allocationPolicyId,
+        'allocation_policy_version': allocationPolicyVersion,
+        'allocation_rule': allocationRuleId,
         'operation': operation,
         'source': sourceCipher,
         'reason': reasonCipher,
@@ -1271,6 +1480,682 @@ final class EmployeeLeaveBalanceEngine {
       },
     );
     return rows.single[0] as String;
+  }
+
+  Future<void> _insertAllocation(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String reductionLedgerId,
+    required String lotId,
+    required String amount,
+  }) async {
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_leave_balance_lot_allocation(
+          company_id,employee_id,leave_type,reduction_ledger_id,lot_id,amount,
+          operation_id,allocated_by)
+        VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@leave_type,
+          CAST(@reduction AS uuid),CAST(@lot AS uuid),CAST(@amount AS numeric),
+          CAST(@operation AS uuid),CAST(@actor AS uuid))
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'reduction': reductionLedgerId,
+        'lot': lotId,
+        'amount': amount,
+        'operation': operation,
+        'actor': actor,
+      },
+    );
+  }
+
+  Future<void> _processAutomaticEvents(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required DateTime from,
+    required DateTime through,
+    required List<_PolicyVersion> policies,
+    required _HistoryContext history,
+    required List<Map<String, dynamic>> entries,
+  }) async {
+    final resetDates = _resetDates(from, through, policies);
+    final expiryRows = await tx.execute(
+      Sql.named('''
+        SELECT DISTINCT l.expires_on::text
+        FROM hr.employee_leave_balance_lot l
+        JOIN hr.employee_leave_balance_ledger s
+          ON s.company_id=l.company_id AND s.id=l.source_ledger_id
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
+          AND s.event_type='accrual' AND l.expires_on<=CAST(@through AS date)
+          AND l.original_amount>COALESCE((
+            SELECT sum(a.amount)
+            FROM hr.employee_leave_balance_lot_allocation a
+            JOIN hr.employee_leave_balance_ledger r
+              ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+            WHERE a.company_id=l.company_id AND a.lot_id=l.id
+              AND r.effective_on<=l.expires_on),0)
+        ORDER BY l.expires_on
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'through': _dateKey(through),
+      },
+    );
+    final eventDates = <String>{
+      ...resetDates.map(_dateKey),
+      ...expiryRows.map((row) => row[0] as String),
+    }.toList()..sort();
+    for (final date in eventDates) {
+      await _expireLotsAt(
+        tx,
+        actor: actor,
+        operation: operation,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        date: date,
+        entries: entries,
+      );
+      if (!resetDates.contains(_date(date))) continue;
+      final policy = _policyAt(policies, date);
+      if (policy == null) continue;
+      final selected = await _resolveRule(
+        tx,
+        company: company,
+        employee: employee,
+        date: date,
+        configuration: policy.configuration,
+        history: history,
+      );
+      if (selected == null) throw const LeaveBalanceUnresolved();
+      if (selected.rule.carryoverMode == 'all' ||
+          !_isResetAnchor(selected.rule, policy, _date(date))) {
+        continue;
+      }
+      await _applyCarryoverReset(
+        tx,
+        actor: actor,
+        operation: operation,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        policy: policy,
+        rule: selected.rule,
+        effectiveOn: date,
+        entries: entries,
+      );
+    }
+  }
+
+  List<DateTime> _resetDates(
+    DateTime from,
+    DateTime through,
+    List<_PolicyVersion> policies,
+  ) {
+    final dates = <String>{};
+    for (final policy in policies) {
+      for (final rule in policy.rules) {
+        if (rule.carryoverMode == 'all') continue;
+        switch (rule.resetAnchor) {
+          case 'calendar_year':
+            for (var year = from.year; year <= through.year; year++) {
+              final date = DateTime.utc(year, 1, 1);
+              if (!date.isBefore(from) && !date.isAfter(through)) {
+                dates.add(_dateKey(date));
+              }
+            }
+            break;
+          case 'calendar_month':
+            var monthBoundary = DateTime.utc(from.year, from.month, 1);
+            while (!monthBoundary.isAfter(through)) {
+              if (!monthBoundary.isBefore(from)) {
+                dates.add(_dateKey(monthBoundary));
+              }
+              monthBoundary = DateTime.utc(
+                monthBoundary.year,
+                monthBoundary.month + 1,
+                1,
+              );
+            }
+            break;
+          case 'policy_year':
+            final anchor = _date(policy.effectiveFrom);
+            for (var year = from.year; year <= through.year; year++) {
+              if (year < anchor.year) continue;
+              final date = DateTime.utc(year, anchor.month, anchor.day);
+              if (date.month != anchor.month || date.day != anchor.day) {
+                if (!date.isBefore(from) && !date.isAfter(through)) {
+                  throw const LeaveBalanceUnresolved();
+                }
+                continue;
+              }
+              if (!date.isBefore(from) && !date.isAfter(through)) {
+                dates.add(_dateKey(date));
+              }
+            }
+            break;
+          case 'custom_period':
+            var customBoundary = _periodStartFor(rule, policy.effectiveFrom, from);
+            if (customBoundary.isBefore(from)) {
+              customBoundary = _nextPeriodStart(rule, policy.effectiveFrom, from);
+            }
+            while (!customBoundary.isAfter(through)) {
+              dates.add(_dateKey(customBoundary));
+              customBoundary = switch (rule.cadenceKind) {
+                'monthly' => DateTime.utc(customBoundary.year, customBoundary.month + 1, 1),
+                'annual' => DateTime.utc(customBoundary.year + 1, 1, 1),
+                'custom_days' => customBoundary.add(Duration(days: rule.customDays!)),
+                _ => throw const LeaveBalanceUnresolved(),
+              };
+            }
+            break;
+          default:
+            throw const LeaveBalanceUnresolved();
+        }
+      }
+    }
+    return dates.map(_date).toList()..sort();
+  }
+
+  bool _isResetAnchor(
+    LeaveBalanceRule rule,
+    _PolicyVersion policy,
+    DateTime date,
+  ) => switch (rule.resetAnchor) {
+    'calendar_year' => date.month == 1 && date.day == 1,
+    'calendar_month' => date.day == 1,
+    'policy_year' => date.year >= _date(policy.effectiveFrom).year &&
+        date.month == _date(policy.effectiveFrom).month &&
+        date.day == _date(policy.effectiveFrom).day,
+    'custom_period' => _periodStartFor(rule, policy.effectiveFrom, date) == date,
+    _ => false,
+  };
+
+  Future<void> _expireLotsAt(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String date,
+    required List<Map<String, dynamic>> entries,
+  }) async {
+    final lots = await tx.execute(
+      Sql.named('''
+        SELECT l.id::text,l.original_amount::numeric::text,
+          COALESCE(
+            sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0
+          )::numeric::text,
+          s.policy_id::text,s.policy_version,s.rule_id::text,
+          s.period_start::text,s.period_end::text,s.unit
+        FROM hr.employee_leave_balance_lot l
+        JOIN hr.employee_leave_balance_ledger s
+          ON s.company_id=l.company_id AND s.id=l.source_ledger_id
+        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+          ON a.company_id=l.company_id AND a.lot_id=l.id
+        LEFT JOIN hr.employee_leave_balance_ledger r
+          ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
+          AND s.event_type='accrual' AND l.expires_on=CAST(@date AS date)
+        GROUP BY l.id,s.policy_id,s.policy_version,s.rule_id,
+          s.period_start,s.period_end,l.original_amount
+        HAVING l.original_amount>COALESCE(
+          sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0)
+        ORDER BY l.effective_on,l.id
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'date': date,
+      },
+    );
+    for (final lot in lots) {
+      final remaining = await _subtractNumeric(tx, lot[1] as String, lot[2] as String);
+      if (_isZeroAmount(remaining)) continue;
+      final id = await _insertLedger(
+        tx,
+        actor: actor,
+        operation: operation,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        eventType: 'expiry',
+        amount: await _negativeNumeric(tx, remaining),
+        unit: lot[8] as String,
+        effectiveOn: date,
+        ledgerVersion: await _ledgerVersion(tx, company, employee, leaveType) + 1,
+        periodStart: lot[6] as String,
+        periodEnd: lot[7] as String,
+        policyId: lot[3] as String,
+        policyVersion: lot[4] as int,
+        ruleId: lot[5] as String,
+        allocationTargetLotId: lot[0] as String,
+      );
+      await _insertAllocation(
+        tx,
+        actor: actor,
+        operation: operation,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        reductionLedgerId: id,
+        lotId: lot[0] as String,
+        amount: remaining,
+      );
+      entries.add({
+        'id': id,
+        'event_type': 'expiry',
+        'effective_on': date,
+        'amount': await _negativeNumeric(tx, remaining),
+        'unit': lot[8],
+        'ledger_version': await _ledgerVersion(tx, company, employee, leaveType),
+        'period_start': lot[6],
+        'period_end': lot[7],
+        'policy_id': lot[3],
+        'policy_version': lot[4],
+        'allocations': [{'lot_id': lot[0], 'amount': remaining}],
+        'balance': await _balanceAt(
+          tx,
+          company: company,
+          employee: employee,
+          leaveType: leaveType,
+          date: date,
+        ),
+      });
+    }
+  }
+
+  Future<void> _applyCarryoverReset(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required _PolicyVersion policy,
+    required LeaveBalanceRule rule,
+    required String effectiveOn,
+    required List<Map<String, dynamic>> entries,
+  }) async {
+    // Until the owner chooses whether opening imports and positive adjustments
+    // are carryable, do not leave those balances untouched or silently reset
+    // them. Accrual lots remain deterministic under the accepted v1 wording.
+    if (await _hasNonAccrualCarryoverSource(
+      tx,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      asOf: effectiveOn,
+    )) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final accruedLots = await _eligibleLots(
+      tx,
+      company,
+      employee,
+      leaveType,
+      effectiveOn,
+      accrualOnly: true,
+    );
+    final total = await _sumLotAmounts(tx, accruedLots);
+    final allowed = rule.carryoverMode == 'none'
+        ? '0'
+        : rule.carryoverMaximum!;
+    if (await _compareNumeric(tx, total, allowed) <= 0) return;
+    final reduction = await _subtractNumeric(tx, total, allowed);
+    final period = _periodFor(
+      rule,
+      policy.effectiveFrom,
+      _periodStartFor(rule, policy.effectiveFrom, _date(effectiveOn)),
+    );
+    final entry = await _appendAutomaticReduction(
+      tx,
+      actor: actor,
+      operation: operation,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      eventType: 'carryover_expiry',
+      effectiveOn: effectiveOn,
+      reduction: reduction,
+      unit: rule.unit,
+      policy: policy,
+      rule: rule,
+      period: period,
+      lots: accruedLots,
+    );
+    if (entry != null) entries.add(entry);
+  }
+
+  Future<Map<String, dynamic>?> _applyBalanceCap(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required _PolicyVersion policy,
+    required LeaveBalanceRule rule,
+    required String effectiveOn,
+    required _Period period,
+  }) async {
+    final balance = await _balanceAt(
+      tx,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      date: effectiveOn,
+    );
+    final cap = rule.balanceCap!;
+    if (await _compareNumeric(tx, balance, cap) <= 0) return null;
+    final reduction = await _subtractNumeric(tx, balance, cap);
+    final lots = await _eligibleLots(tx, company, employee, leaveType, effectiveOn);
+    return _appendAutomaticReduction(
+      tx,
+      actor: actor,
+      operation: operation,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      eventType: 'cap',
+      effectiveOn: effectiveOn,
+      reduction: reduction,
+      unit: rule.unit,
+      policy: policy,
+      rule: rule,
+      period: period,
+      lots: lots,
+    );
+  }
+
+  Future<Map<String, dynamic>?> _appendAutomaticReduction(
+    Session tx, {
+    required String actor,
+    required String operation,
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String eventType,
+    required String effectiveOn,
+    required String reduction,
+    required String unit,
+    required _PolicyVersion policy,
+    required LeaveBalanceRule rule,
+    required _Period period,
+    required List<Map<String, String>> lots,
+  }) async {
+    final allocations = await _oldestAllocations(tx, lots, reduction);
+    final id = await _insertLedger(
+      tx,
+      actor: actor,
+      operation: operation,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      eventType: eventType,
+      amount: await _negativeNumeric(tx, reduction),
+      unit: unit,
+      effectiveOn: effectiveOn,
+      ledgerVersion: await _ledgerVersion(tx, company, employee, leaveType) + 1,
+      periodStart: _dateKey(period.start),
+      periodEnd: _dateKey(period.end),
+      policyId: policy.id,
+      policyVersion: policy.version,
+      ruleId: rule.id,
+    );
+    for (final allocation in allocations) {
+      await _insertAllocation(
+        tx,
+        actor: actor,
+        operation: operation,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        reductionLedgerId: id,
+        lotId: allocation['lot_id']!,
+        amount: allocation['amount']!,
+      );
+    }
+    return {
+      'id': id,
+      'event_type': eventType,
+      'effective_on': effectiveOn,
+      'amount': await _negativeNumeric(tx, reduction),
+      'unit': unit,
+      'ledger_version': await _ledgerVersion(tx, company, employee, leaveType),
+      'period_start': _dateKey(period.start),
+      'period_end': _dateKey(period.end),
+      'policy_id': policy.id,
+      'policy_version': policy.version,
+      'allocations': allocations,
+      'balance': await _balanceAt(
+        tx,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        date: effectiveOn,
+      ),
+    };
+  }
+
+  Future<List<Map<String, String>>> _eligibleLots(
+    Session tx,
+    String company,
+    String employee,
+    String leaveType,
+    String date,
+    {bool accrualOnly = false,}
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT l.id::text,
+          (l.original_amount-COALESCE(
+            sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0
+          ))::numeric::text
+        FROM hr.employee_leave_balance_lot l
+        JOIN hr.employee_leave_balance_ledger source
+          ON source.company_id=l.company_id AND source.id=l.source_ledger_id
+        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+          ON a.company_id=l.company_id AND a.lot_id=l.id
+        LEFT JOIN hr.employee_leave_balance_ledger r
+          ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+        WHERE l.company_id=CAST(@company AS uuid)
+          AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
+          AND (NOT CAST(@accrual_only AS boolean) OR source.event_type='accrual')
+          AND l.effective_on<=CAST(@date AS date)
+          AND (l.expires_on IS NULL OR l.expires_on>CAST(@date AS date))
+        GROUP BY l.id,l.original_amount,l.effective_on
+        HAVING l.original_amount>COALESCE(
+          sum(a.amount) FILTER (WHERE r.effective_on<=CAST(@date AS date)),0)
+        ORDER BY l.effective_on,l.id
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'date': date,
+        'accrual_only': accrualOnly,
+      },
+    );
+    return [
+      for (final row in rows)
+        {'lot_id': row[0] as String, 'amount': row[1] as String},
+    ];
+  }
+
+  Future<bool> _hasNonAccrualCarryoverSource(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String asOf,
+  }) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+          SELECT 1
+          FROM hr.employee_leave_balance_lot l
+          JOIN hr.employee_leave_balance_ledger source
+            ON source.company_id=l.company_id AND source.id=l.source_ledger_id
+          WHERE l.company_id=CAST(@company AS uuid)
+            AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
+            AND source.event_type<>'accrual'
+            AND l.effective_on<=CAST(@as_of AS date)
+            AND (l.expires_on IS NULL OR l.expires_on>CAST(@as_of AS date))
+            AND l.original_amount>COALESCE((
+              SELECT sum(a.amount)
+              FROM hr.employee_leave_balance_lot_allocation a
+              JOIN hr.employee_leave_balance_ledger r
+                ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+              WHERE a.company_id=l.company_id AND a.lot_id=l.id
+                AND r.effective_on<=CAST(@as_of AS date)),0)
+        )
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'as_of': asOf,
+      },
+    );
+    return rows.single[0] == true;
+  }
+
+  Future<String> _sumLotAmounts(
+    Session tx,
+    List<Map<String, String>> lots,
+  ) => _sumAllocationAmounts(tx, lots);
+
+  Future<List<Map<String, String>>> _oldestAllocations(
+    Session tx,
+    List<Map<String, String>> lots,
+    String reduction,
+  ) async {
+    var remaining = reduction;
+    final result = <Map<String, String>>[];
+    for (final lot in lots) {
+      if (await _compareNumeric(tx, remaining, '0') <= 0) break;
+      final allocation = await tx.execute(
+        Sql.named('''
+          SELECT LEAST(CAST(@remaining AS numeric),CAST(@available AS numeric))::numeric::text
+        '''),
+        parameters: {'remaining': remaining, 'available': lot['amount']},
+      );
+      final take = allocation.single[0] as String;
+      if (_isZeroAmount(take)) continue;
+      result.add({'lot_id': lot['lot_id']!, 'amount': take});
+      remaining = await _subtractNumeric(tx, remaining, take);
+    }
+    if (await _compareNumeric(tx, remaining, '0') > 0) {
+      throw const OperationConflict();
+    }
+    return result;
+  }
+
+  Future<String> _sumAllocationAmounts(
+    Session tx,
+    List<Map<String, String>> allocations,
+  ) async {
+    var total = '0';
+    for (final allocation in allocations) {
+      total = await _addNumeric(tx, total, allocation['amount']!);
+    }
+    return total;
+  }
+
+  Future<String> _absoluteNumeric(Session tx, String amount) async {
+    final rows = await tx.execute(
+      Sql.named('SELECT abs(CAST(@amount AS numeric))::numeric::text'),
+      parameters: {'amount': amount},
+    );
+    return rows.single[0] as String;
+  }
+
+  Future<String> _minimumNumeric(Session tx, String left, String right) async {
+    final rows = await tx.execute(
+      Sql.named('SELECT LEAST(CAST(@left AS numeric),CAST(@right AS numeric))::numeric::text'),
+      parameters: {'left': left, 'right': right},
+    );
+    return rows.single[0] as String;
+  }
+
+  Future<int> _compareNumeric(Session tx, String left, String right) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT CASE WHEN CAST(@left AS numeric)<CAST(@right AS numeric) THEN -1
+          WHEN CAST(@left AS numeric)>CAST(@right AS numeric) THEN 1 ELSE 0 END
+      '''),
+      parameters: {'left': left, 'right': right},
+    );
+    return rows.single[0] as int;
+  }
+
+  Future<String> _subtractNumeric(Session tx, String left, String right) async {
+    final rows = await tx.execute(
+      Sql.named('SELECT (CAST(@left AS numeric)-CAST(@right AS numeric))::numeric::text'),
+      parameters: {'left': left, 'right': right},
+    );
+    return rows.single[0] as String;
+  }
+
+  Future<String> _negativeNumeric(Session tx, String amount) async {
+    final rows = await tx.execute(
+      Sql.named('SELECT (-abs(CAST(@amount AS numeric)))::numeric::text'),
+      parameters: {'amount': amount},
+    );
+    return rows.single[0] as String;
+  }
+
+  Future<bool> _hasPendingExpiry(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String asOf,
+  }) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+          SELECT 1
+          FROM hr.employee_leave_balance_lot l
+          JOIN hr.employee_leave_balance_ledger s
+            ON s.company_id=l.company_id AND s.id=l.source_ledger_id
+          WHERE l.company_id=CAST(@company AS uuid)
+            AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
+            AND s.event_type='accrual' AND l.expires_on<=CAST(@as_of AS date)
+            AND l.original_amount>COALESCE((
+              SELECT sum(a.amount)
+              FROM hr.employee_leave_balance_lot_allocation a
+              JOIN hr.employee_leave_balance_ledger r
+                ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+              WHERE a.company_id=l.company_id AND a.lot_id=l.id
+                AND r.effective_on<=CAST(@as_of AS date)),0)
+        )
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'as_of': asOf,
+      },
+    );
+    return rows.single[0] == true;
   }
 
   Future<void> _authorizeEmployee(
@@ -1454,14 +2339,6 @@ final class EmployeeLeaveBalanceEngine {
 
   String _dateKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-
-  void _requireSupportedReductions(LeaveBalanceRule rule) {
-    if (rule.expiryMode != 'none' ||
-        rule.carryoverMode != 'all' ||
-        rule.balanceCapMode != 'unlimited') {
-      throw const LeaveBalanceUnresolved();
-    }
-  }
 
   bool _isZeroAmount(String value) =>
       value.replaceAll('.', '').split('').every((digit) => digit == '0');

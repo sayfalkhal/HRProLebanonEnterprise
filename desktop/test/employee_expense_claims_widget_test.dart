@@ -1,0 +1,701 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hrpro_desktop/application/providers.dart';
+import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
+import 'package:hrpro_desktop/presentation/employee_profile_dialog.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _ExpenseClaimsSession extends SessionController {
+  @override
+  String? build() => 'expense-claims-widget-session';
+}
+
+http.Response _json(Object value, int status) => http.Response.bytes(
+  utf8.encode(jsonEncode(value)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+const _company = Company('company-id', 'LB01', {
+  'ar': 'شركة الاختبار',
+  'en': 'Test company',
+  'fr': 'Société test',
+});
+const _employeeId = '91000000-0000-4000-a000-000000000001';
+const _claimId = '92000000-0000-4000-a000-000000000001';
+const _collectionPath =
+    '/v1/companies/company-id/employees/$_employeeId/expense-claims';
+const _detailPath = '$_collectionPath/$_claimId';
+
+EmployeeRecord _employee({
+  bool canManage = false,
+  bool canReadSensitive = true,
+}) => EmployeeRecord(
+  id: _employeeId,
+  employeeNo: 'F42-001',
+  status: 'active',
+  hireDate: '2025-01-01',
+  version: 7,
+  personal: const {
+    'name_ar': 'موظف مطالبات اصطناعي',
+    'name_en': 'Synthetic claims employee',
+    'name_fr': 'Employé synthétique',
+  },
+  canManage: canManage,
+  canReadSensitive: canReadSensitive,
+);
+
+Map<String, dynamic> _capabilities({
+  required bool canRead,
+  required bool canCreateDraft,
+  required bool canReviseDraft,
+  required bool canWithdrawDraft,
+}) => {
+  'can_read': canRead,
+  'can_create_draft': canCreateDraft,
+  'can_revise_draft': canReviseDraft,
+  'can_withdraw_draft': canWithdrawDraft,
+};
+
+Map<String, dynamic> _claimMetadata({
+  String status = 'draft',
+  int version = 1,
+  int revision = 1,
+}) => {
+  'id': _claimId,
+  'status': status,
+  'version': version,
+  'current_revision': revision,
+  'branch_id_at_submission': null,
+  'submitted_by': 'expense-claims-actor',
+  'created_at': '2026-12-04T12:00:00Z',
+  'updated_at': '2026-12-04T12:00:00Z',
+};
+
+Map<String, dynamic> _claimDetail({
+  String status = 'draft',
+  int version = 1,
+  int currentRevision = 1,
+  List<Map<String, dynamic>>? revisions,
+  List<Map<String, dynamic>>? history,
+}) => {
+  'claim': _claimMetadata(
+    status: status,
+    version: version,
+    revision: currentRevision,
+  ),
+  'revisions': revisions ??
+      [
+        {
+          'revision': 1,
+          'incurred_on': '2026-12-01',
+          'amount': '14.25',
+          'currency': 'QWE',
+          'category_id': null,
+          'project_reference': null,
+          'cost_center_id': null,
+          'purpose': 'Synthetic original purpose',
+          'created_by': 'expense-claims-actor',
+          'created_at': '2026-12-04T12:00:00Z',
+        },
+      ],
+  'history': history ??
+      [
+        {
+          'version': 1,
+          'event': 'draft_created',
+          'actor_id': 'expense-claims-actor',
+          'created_at': '2026-12-04T12:00:00Z',
+        },
+      ],
+};
+
+Map<String, dynamic> _collection({
+  required bool canRead,
+  required bool canCreateDraft,
+  required bool canReviseDraft,
+  required bool canWithdrawDraft,
+  List<Map<String, dynamic>> claims = const [],
+}) => {
+  'claims': claims,
+  'capabilities': _capabilities(
+    canRead: canRead,
+    canCreateDraft: canCreateDraft,
+    canReviseDraft: canReviseDraft,
+    canWithdrawDraft: canWithdrawDraft,
+  ),
+};
+
+Widget _app(
+  HostClient host, {
+  EmployeeRecord? employee,
+  Locale locale = const Locale('en'),
+  bool canReadSensitive = true,
+}) => ProviderScope(
+  overrides: [
+    sessionProvider.overrideWith(_ExpenseClaimsSession.new),
+    hostProvider.overrideWithValue(host),
+  ],
+  child: MaterialApp(
+    locale: locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: Scaffold(
+      body: Center(
+        child: EmployeeProfileDialog(
+          company: _company,
+          employee: employee ?? _employee(),
+          canReadSensitive: canReadSensitive,
+        ),
+      ),
+    ),
+  ),
+);
+
+Future<void> _openClaims(
+  WidgetTester tester,
+  MockClient client, {
+  EmployeeRecord? employee,
+  Locale locale = const Locale('en'),
+  bool canReadSensitive = true,
+}) async {
+  addTearDown(client.close);
+  await tester.binding.setSurfaceSize(const Size(1500, 1000));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    _app(
+      HostClient(
+        Uri.parse('https://server200:8788'),
+        client,
+        allowLoopbackHttp: false,
+      ),
+      employee: employee,
+      locale: locale,
+      canReadSensitive: canReadSensitive,
+    ),
+  );
+  await tester.pumpAndSettle();
+  final tabLabel = switch (locale.languageCode) {
+    'ar' => 'مطالبات المصاريف',
+    'fr' => 'Notes de frais',
+    _ => 'Expense Claims',
+  };
+  final tab = find.text(tabLabel).last;
+  await tester.ensureVisible(tab);
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fillRequiredDraft(
+  WidgetTester tester, {
+  String amount = '14.250',
+  String currency = 'QWE',
+  String purpose = 'Synthetic expense purpose',
+}) async {
+  await tester.tap(find.byKey(const ValueKey('expense-claim-incurred-on')));
+  await tester.pumpAndSettle();
+  final today = DateTime.now();
+  await tester.tap(find.text('${today.day}').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+  final amountField = find.byKey(const ValueKey('expense-claim-amount'));
+  await tester.ensureVisible(amountField);
+  await tester.enterText(
+    amountField,
+    amount,
+  );
+  final currencyField = find.byKey(const ValueKey('expense-claim-currency'));
+  await tester.ensureVisible(currencyField);
+  await tester.enterText(
+    currencyField,
+    currency,
+  );
+  final purposeField = find.byKey(const ValueKey('expense-claim-purpose'));
+  await tester.ensureVisible(purposeField);
+  await tester.enterText(
+    purposeField,
+    purpose,
+  );
+}
+
+void main() {
+  testWidgets('server capabilities gate draft actions despite employee manage', (
+    tester,
+  ) async {
+    var listReads = 0;
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        listReads++;
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: false,
+            canReviseDraft: false,
+            canWithdrawDraft: false,
+            claims: [
+              {
+                ..._claimMetadata(),
+                'amount': '987654.321',
+                'purpose': 'SENTINEL_LIST_PURPOSE_MUST_STAY_HIDDEN',
+              },
+            ],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(
+      tester,
+      client,
+      employee: _employee(canManage: true),
+      locale: const Locale('ar'),
+    );
+
+    expect(listReads, 1);
+    await tester.tap(find.byKey(const ValueKey('expense-claim-row-$_claimId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('employee-expense-claims-view')),
+        findsOneWidget);
+    expect(find.text('Synthetic original purpose'), findsOneWidget);
+    expect(find.text('SENTINEL_LIST_PURPOSE_MUST_STAY_HIDDEN'), findsNothing);
+    expect(find.text('987654.321'), findsNothing);
+    expect(find.text('تفاصيل المطالبة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-revise-draft')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-withdraw-draft')),
+        findsNothing);
+    expect(requests, ['GET $_collectionPath', 'GET $_detailPath']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed same-claim reload clears previously loaded private detail', (
+    tester,
+  ) async {
+    int? detailFailureStatus;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: false,
+            canReviseDraft: false,
+            canWithdrawDraft: false,
+            claims: [_claimMetadata()],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        final failureStatus = detailFailureStatus;
+        if (failureStatus != null) {
+          return _json(
+            {'error': failureStatus == 403 ? 'forbidden' : 'not_found'},
+            failureStatus,
+          );
+        }
+        return _json(_claimDetail(), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(tester, client);
+    final row = find.byKey(const ValueKey('expense-claim-row-$_claimId'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsOneWidget);
+
+    detailFailureStatus = 403;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(
+      find.text(
+        'You are not authorized to access this employee’s expense claims.',
+      ),
+      findsOneWidget,
+    );
+
+    detailFailureStatus = 404;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed collection refresh clears cached claims and capabilities', (
+    tester,
+  ) async {
+    var collectionReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _collectionPath) {
+        collectionReads++;
+        if (collectionReads > 1) {
+          return _json({'error': 'forbidden'}, 403);
+        }
+        return _json(
+          _collection(
+            canRead: true,
+            canCreateDraft: true,
+            canReviseDraft: true,
+            canWithdrawDraft: true,
+            claims: [_claimMetadata()],
+          ),
+          200,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == _detailPath) {
+        return _json(_claimDetail(), 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _openClaims(tester, client);
+    final row = find.byKey(const ValueKey('expense-claim-row-$_claimId'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic original purpose'), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('expense-claim-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expense-claim-row-$_claimId')), findsNothing);
+    expect(find.text('Synthetic original purpose'), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-detail')), findsNothing);
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsNothing);
+    expect(collectionReads, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'submit-only actor creates draft, retries ambiguous response identically, then loads own detail',
+    (tester) async {
+      final postBodies = <Map<String, dynamic>>[];
+      final operationIds = <String>[];
+      final unexpectedRequests = <String>[];
+      var createCommitted = false;
+      var withdrawn = false;
+      var detailReads = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _collectionPath) {
+          return _json(
+            _collection(
+              canRead: false,
+              canCreateDraft: true,
+              canReviseDraft: false,
+              canWithdrawDraft: false,
+            ),
+            200,
+          );
+        }
+        if (request.method == 'GET' && request.url.path == _detailPath) {
+          detailReads++;
+          return _json(
+            _claimDetail(
+              status: withdrawn ? 'withdrawn' : 'draft',
+              history: withdrawn
+                  ? [
+                      {
+                        'version': 2,
+                        'event': 'withdrawn',
+                        'actor_id': 'expense-claims-actor',
+                        'created_at': '2026-12-04T12:01:00Z',
+                      },
+                    ]
+                  : null,
+            ),
+            200,
+          );
+        }
+        if (request.method == 'POST' && request.url.path == _collectionPath) {
+          expect(request.headers['if-match'], '7');
+          expect(request.headers['content-type'], 'application/json');
+          postBodies.add(
+            Map<String, dynamic>.from(jsonDecode(request.body) as Map),
+          );
+          operationIds.add(request.headers['x-operation-id']!);
+          if (!createCommitted) {
+            createCommitted = true;
+            throw http.ClientException('Synthetic response lost after commit');
+          }
+          return _json({
+            'claim': {
+              'id': _claimId,
+              'status': 'draft',
+              'version': 1,
+              'revision': 1,
+            },
+          }, 201);
+        }
+        if (request.method == 'POST' && request.url.path == '$_detailPath/withdraw') {
+          expect(request.body, isEmpty);
+          expect(request.headers['if-match'], '1');
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          withdrawn = true;
+          return _json({
+            'claim': {
+              'id': _claimId,
+              'status': 'withdrawn',
+              'version': 2,
+              'revision': 1,
+            },
+          }, 200);
+        }
+        unexpectedRequests.add('${request.method} ${request.url.path}');
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _openClaims(
+        tester,
+        client,
+        employee: _employee(canManage: false, canReadSensitive: true),
+      );
+
+      expect(find.text('You cannot read the list; you can create a new draft.'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+          findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('expense-claim-create-draft')));
+      await tester.pumpAndSettle();
+      await _fillRequiredDraft(tester);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('expense-claim-save-draft')),
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-claim-save-draft')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not save the draft. You can retry with the same values.'),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(
+          find.byKey(const ValueKey('expense-claim-purpose')),
+        ).controller!.text,
+        'Synthetic expense purpose',
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-claim-save-draft')));
+      await tester.pumpAndSettle();
+
+      expect(postBodies, hasLength(2));
+      expect(postBodies[0], postBodies[1]);
+      expect(operationIds, hasLength(2));
+      expect(operationIds[0], operationIds[1]);
+      expect(operationIds.first, matches(RegExp(r'^[a-f0-9-]{36}$')));
+      expect(postBodies.last['category_id'], isNull);
+      expect(postBodies.last.containsKey('receipt_ids'), isFalse);
+      expect(
+        postBodies.last.keys.toSet(),
+        {
+          'incurred_on',
+          'amount',
+          'currency',
+          'category_id',
+          'purpose',
+          'project_reference',
+          'cost_center_id',
+        },
+      );
+      expect(postBodies.last['currency'], 'QWE');
+      expect(postBodies.last['purpose'], 'Synthetic expense purpose');
+      expect(postBodies.last['incurred_on'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+      expect(detailReads, 1);
+      expect(find.text('Synthetic expense purpose'), findsOneWidget);
+      expect(find.byKey(const ValueKey('expense-claim-revise-draft')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('expense-claim-withdraw-draft')),
+          findsOneWidget);
+      expect(find.text('Submit for review'), findsNothing);
+      expect(find.text('Approve'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
+      expect(find.text('Export claims'), findsNothing);
+
+      final withdrawButton = find.byKey(
+        const ValueKey('expense-claim-withdraw-draft'),
+      );
+      await tester.ensureVisible(withdrawButton);
+      await tester.tap(withdrawButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('expense-claim-confirm-withdraw')));
+      await tester.pumpAndSettle();
+      expect(find.text('Draft withdrawn'), findsOneWidget);
+      expect(find.byKey(const ValueKey('expense-claim-withdraw-draft')),
+          findsNothing);
+      expect(unexpectedRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '409 revision reloads version but preserves form and rotates operation for retry',
+    (tester) async {
+      var currentVersion = 1;
+      var currentRevision = 1;
+      var detailReads = 0;
+      var revisionAttempts = 0;
+      final bodies = <Map<String, dynamic>>[];
+      final versions = <String?>[];
+      final operationIds = <String?>[];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _collectionPath) {
+          return _json(
+            _collection(
+              canRead: true,
+              canCreateDraft: true,
+              canReviseDraft: true,
+              canWithdrawDraft: true,
+              claims: [
+                _claimMetadata(
+                  version: currentVersion,
+                  revision: currentRevision,
+                ),
+              ],
+            ),
+            200,
+          );
+        }
+        if (request.method == 'GET' && request.url.path == _detailPath) {
+          detailReads++;
+          final version = currentVersion;
+          final revision = currentRevision;
+          final purpose = revision == 1
+              ? 'Synthetic original purpose'
+              : revision == 2
+              ? 'Synthetic concurrent purpose'
+              : 'Synthetic revised purpose';
+          return _json(
+            _claimDetail(
+              version: version,
+              currentRevision: revision,
+              revisions: [
+                {
+                  'revision': revision,
+                  'incurred_on': '2026-12-01',
+                  'amount': '14.25',
+                  'currency': 'QWE',
+                  'category_id': null,
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': purpose,
+                  'created_by': 'expense-claims-actor',
+                  'created_at': '2026-12-04T12:00:00Z',
+                },
+              ],
+              history: [
+                {
+                  'version': version,
+                  'event': revision == 1 ? 'draft_created' : 'draft_revised',
+                  'actor_id': 'expense-claims-actor',
+                  'created_at': '2026-12-04T12:00:00Z',
+                },
+              ],
+            ),
+            200,
+          );
+        }
+        if (request.method == 'POST' && request.url.path == '$_detailPath/revisions') {
+          revisionAttempts++;
+          versions.add(request.headers['if-match']);
+          operationIds.add(request.headers['x-operation-id']);
+          bodies.add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
+          if (revisionAttempts == 1) {
+            currentVersion = 2;
+            currentRevision = 2;
+            return _json({'error': 'expense_claim_conflict'}, 409);
+          }
+          currentVersion = 3;
+          currentRevision = 3;
+          return _json({
+            'claim': {
+              'id': _claimId,
+              'status': 'draft',
+              'version': currentVersion,
+              'revision': currentRevision,
+            },
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _openClaims(tester, client);
+      await tester.tap(find.byKey(const ValueKey('expense-claim-row-$_claimId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
+      await tester.pumpAndSettle();
+      final purposeField = find.byKey(
+        const ValueKey('expense-claim-purpose'),
+      );
+      await tester.ensureVisible(purposeField);
+      await tester.enterText(
+        purposeField,
+        'Synthetic revised purpose',
+      );
+      await tester.tap(find.byKey(const ValueKey('expense-claim-save-draft')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(
+          find.byKey(const ValueKey('expense-claim-purpose')),
+        ).controller!.text,
+        'Synthetic revised purpose',
+      );
+      expect(
+        find.text('The version changed. Your inputs are preserved; reload the record before continuing.'),
+        findsOneWidget,
+      );
+      expect(detailReads, 2);
+      expect(versions.first, '1');
+      await tester.tap(find.byKey(const ValueKey('expense-claim-save-draft')));
+      await tester.pumpAndSettle();
+
+      expect(revisionAttempts, 2);
+      expect(versions, ['1', '2']);
+      expect(bodies[0], bodies[1]);
+      expect(operationIds[0], isNot(operationIds[1]));
+      expect(operationIds[0], matches(RegExp(r'^[a-f0-9-]{36}$')));
+      expect(operationIds[1], matches(RegExp(r'^[a-f0-9-]{36}$')));
+      expect(detailReads, 3);
+      expect(find.text('Synthetic revised purpose'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('claim capability denial is localized and sends no mutation', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      return _json({'error': 'forbidden'}, 403);
+    });
+
+    await _openClaims(tester, client, locale: const Locale('fr'));
+
+    expect(
+      find.text('Vous n’êtes pas autorisé à consulter les notes de frais.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('expense-claim-create-draft')),
+        findsNothing);
+    expect(requests, ['GET $_collectionPath']);
+    expect(tester.takeException(), isNull);
+  });
+}
