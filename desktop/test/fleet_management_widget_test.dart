@@ -755,6 +755,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('403 vehicle creation denial leaves local fleet state unchanged', (
+    tester,
+  ) async {
+    var listReads = 0;
+    var postCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        listReads++;
+        return _json({'vehicles': []}, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+        postCount++;
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'unexpected_route'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-type')), 'sedan');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-make')), 'Synthetic make');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-model')), 'Synthetic model');
+    await tester.enterText(find.byKey(const ValueKey('fleet-vehicle-odometer')), '0');
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Active').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+    await tester.pumpAndSettle();
+
+    expect(postCount, 1);
+    expect(listReads, 1);
+    expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsNothing);
+    expect(find.text('You do not have access to fleet records.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('blank required service fields block append', (tester) async {
     var postCount = 0;
     final client = MockClient((request) async {
