@@ -9,6 +9,7 @@ void main() {
       .readAsStringSync();
   final migration = File('../db/migrations/125_employee_performance_cycles.sql')
       .readAsStringSync();
+  final cipher = File('lib/src/security/field_cipher.dart').readAsStringSync();
 
   group('F45 performance cycle source contract', () {
     test('request handlers expose only approved cycle setup routes', () {
@@ -43,6 +44,25 @@ void main() {
       expect(data, contains('assigned_by::text'));
     });
 
+    test('cycle title is encrypted at rest and decrypted only for authorized reads', () {
+      expect(migration, contains('title_ciphertext bytea NOT NULL'));
+      expect(migration, isNot(contains('title text NOT NULL')));
+      expect(data, contains('cipher.encryptContext('));
+      expect(data, contains(r"context: 'employee-performance-cycle:$id'"));
+      expect(data, contains('cipher.decryptContext('));
+      expect(data, contains("'title': await _decryptTitle("));
+      expect(cipher, contains('Future<Uint8List> encryptContext('));
+      expect(cipher, contains('Future<Map<String, dynamic>> decryptContext('));
+      expect(cipher, contains(r"'hrpro:$company:$context:v1'"));
+      final detailGuard = data.indexOf(
+        'if (!access.$1 || !access.$2) throw const OperationDenied();',
+      );
+      final titleDecryption = data.indexOf("'title': await _decryptTitle(", detailGuard);
+      expect(detailGuard, isNonNegative);
+      expect(titleDecryption, greaterThan(detailGuard));
+      expect(data, contains('cipher.fingerprint(title)'));
+    });
+
     test('assignment validates active same-company employee and current branch', () {
       expect(data, contains('AND archived_at IS NULL'));
       expect(data, contains('FOR UPDATE'));
@@ -50,6 +70,8 @@ void main() {
       expect(migration, contains("AND e.status='active' FOR SHARE"));
       expect(migration, contains('reviewer_user_ids uuid[] NOT NULL'));
       expect(migration, contains('u.disabled_at IS NULL'));
+      expect(migration, contains('reviewer=NEW.assigned_by'));
+      expect(migration, contains('reviewer=cycle_row.created_by'));
       expect(migration, contains("'employee.manage')"));
       expect(migration, contains("'employee.read_sensitive')"));
       expect(migration, contains('NEW.branch_id_at_assignment IS DISTINCT FROM employee_branch'));

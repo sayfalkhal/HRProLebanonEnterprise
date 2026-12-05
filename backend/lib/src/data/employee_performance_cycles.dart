@@ -4,11 +4,14 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
+import '../security/field_cipher.dart';
 
 final class EmployeePerformanceCycles {
-  EmployeePerformanceCycles(this.pool) : operations = IdempotentOperations(pool);
+  EmployeePerformanceCycles(this.pool, this.cipher)
+    : operations = IdempotentOperations(pool);
 
   final Pool<void> pool;
+  final FieldCipher cipher;
   final IdempotentOperations operations;
 
   Future<Map<String, dynamic>> list({
@@ -21,7 +24,7 @@ final class EmployeePerformanceCycles {
     if (!access.$1) throw const OperationDenied();
     final rows = await tx.execute(
       Sql.named('''
-        SELECT id::text,branch_id::text,title,period_start::text,
+        SELECT id::text,branch_id::text,title_ciphertext,period_start::text,
           period_end::text,status,version
         FROM hr.employee_performance_cycle
         WHERE company_id=CAST(@company AS uuid)
@@ -36,7 +39,8 @@ final class EmployeePerformanceCycles {
           {
             'id': row[0],
             'branch_id': row[1],
-            'title': row[2],
+            'title': await _decryptTitle(
+              row[2] as List<int>, company, row[0] as String),
             'period_start': row[3],
             'period_end': row[4],
             'status': row[5],
@@ -55,7 +59,7 @@ final class EmployeePerformanceCycles {
     await _actor(tx, actor);
     final rows = await tx.execute(
       Sql.named('''
-        SELECT id::text,branch_id::text,title,period_start::text,
+        SELECT id::text,branch_id::text,title_ciphertext,period_start::text,
           period_end::text,status,version,created_by::text,created_at::text
         FROM hr.employee_performance_cycle
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@cycle AS uuid)
@@ -94,7 +98,8 @@ final class EmployeePerformanceCycles {
       'cycle': {
         'id': row[0],
         'branch_id': branch,
-        'title': row[2],
+        'title': await _decryptTitle(
+          row[2] as List<int>, company, row[0] as String),
         'period_start': row[3],
         'period_end': row[4],
         'status': row[5],
@@ -148,7 +153,7 @@ final class EmployeePerformanceCycles {
       canonicalInput: jsonEncode([
         'employee.performance_cycle.create',
         branch,
-        title,
+        cipher.fingerprint(title),
         periodStart,
         periodEnd,
       ]),
@@ -156,10 +161,10 @@ final class EmployeePerformanceCycles {
         final rows = await tx.execute(
           Sql.named('''
             INSERT INTO hr.employee_performance_cycle(
-              id,company_id,branch_id,title,period_start,period_end,status,version,
+              id,company_id,branch_id,title_ciphertext,period_start,period_end,status,version,
               created_by,updated_by)
             VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@branch AS uuid),
-              @title,CAST(@starts AS date),CAST(@ends AS date),'draft',1,
+              @title_ciphertext,CAST(@starts AS date),CAST(@ends AS date),'draft',1,
               CAST(@actor AS uuid),CAST(@actor AS uuid))
             RETURNING id::text,branch_id::text,status,version
           '''),
@@ -167,7 +172,11 @@ final class EmployeePerformanceCycles {
             'id': id,
             'company': company,
             'branch': branch,
-            'title': title,
+            'title_ciphertext': await cipher.encryptContext(
+              {'value': title},
+              company: company,
+              context: 'employee-performance-cycle:$id',
+            ),
             'starts': periodStart,
             'ends': periodEnd,
             'actor': actor,
@@ -455,6 +464,21 @@ final class EmployeePerformanceCycles {
         'operation': operation,
       },
     );
+  }
+
+  Future<String> _decryptTitle(
+    List<int> encrypted, String company, String cycle,
+  ) async {
+    final fields = await cipher.decryptContext(
+      encrypted,
+      company: company,
+      context: 'employee-performance-cycle:$cycle',
+    );
+    final title = fields['value'];
+    if (title is! String) {
+      throw const FormatException('Invalid encrypted performance cycle title.');
+    }
+    return title;
   }
 
   String _uuidV4() {

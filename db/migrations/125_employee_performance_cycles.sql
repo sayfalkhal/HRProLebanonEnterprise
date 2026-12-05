@@ -43,8 +43,8 @@ CREATE TABLE hr.employee_performance_cycle (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL,
   branch_id uuid,
-  title text NOT NULL CHECK (
-    length(trim(title)) BETWEEN 1 AND 160 AND title !~ '[[:cntrl:]]'),
+  title_ciphertext bytea NOT NULL CHECK (
+    octet_length(title_ciphertext) BETWEEN 32 AND 8192),
   period_start date NOT NULL,
   period_end date NOT NULL,
   status text NOT NULL CHECK (status IN ('draft','open','closed')),
@@ -182,7 +182,7 @@ BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
       OR NEW.company_id IS DISTINCT FROM OLD.company_id
       OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
-      OR NEW.title IS DISTINCT FROM OLD.title
+      OR NEW.title_ciphertext IS DISTINCT FROM OLD.title_ciphertext
       OR NEW.period_start IS DISTINCT FROM OLD.period_start
       OR NEW.period_end IS DISTINCT FROM OLD.period_end
       OR NEW.created_by IS DISTINCT FROM OLD.created_by
@@ -269,7 +269,8 @@ BEGIN
     RAISE EXCEPTION 'performance cycle reviewer list invalid' USING ERRCODE='23514';
   END IF;
   FOREACH reviewer IN ARRAY NEW.reviewer_user_ids LOOP
-    IF NOT EXISTS (SELECT 1 FROM hr.app_user u JOIN hr.membership m
+    IF reviewer=NEW.assigned_by OR reviewer=cycle_row.created_by
+      OR NOT EXISTS (SELECT 1 FROM hr.app_user u JOIN hr.membership m
         ON m.company_id=NEW.company_id AND m.user_id=u.id
       WHERE u.id=reviewer AND u.disabled_at IS NULL)
       OR NOT hr.employee_performance_cycle_user_access(
