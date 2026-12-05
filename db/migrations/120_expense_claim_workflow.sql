@@ -97,6 +97,7 @@ CREATE TABLE hr.expense_claim_review_cycle (
   submitted_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(company_id,claim_id,cycle),
   UNIQUE(company_id,employee_id,claim_id,revision,cycle),
+  UNIQUE(company_id,employee_id,claim_id,cycle),
   FOREIGN KEY(company_id,employee_id,claim_id)
     REFERENCES hr.expense_claim(company_id,employee_id,id),
   FOREIGN KEY(company_id,claim_id,revision)
@@ -118,6 +119,7 @@ CREATE TABLE hr.expense_claim_review_step (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(company_id,claim_id,cycle,step_number),
   UNIQUE(company_id,claim_id,cycle,reviewer_user_id),
+  UNIQUE(company_id,employee_id,claim_id,cycle,step_number),
   FOREIGN KEY(company_id,employee_id,claim_id,cycle)
     REFERENCES hr.expense_claim_review_cycle(company_id,employee_id,claim_id,cycle)
 );
