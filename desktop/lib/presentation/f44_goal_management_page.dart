@@ -1,0 +1,1195 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../data/branch_record.dart';
+import '../data/f44_goal_client.dart';
+import '../data/host_client.dart';
+
+String _goalText(BuildContext context, String ar, String en, String fr) =>
+    switch (Localizations.localeOf(context).languageCode) {
+      'ar' => ar,
+      'fr' => fr,
+      _ => en,
+    };
+
+String _scopeLabel(BuildContext context, F44GoalScopeType type) => switch (type) {
+  F44GoalScopeType.employee => _goalText(context, 'موظف', 'Employee', 'Salarié'),
+  F44GoalScopeType.team => _goalText(context, 'فريق', 'Team', 'Équipe'),
+  F44GoalScopeType.branch => _goalText(context, 'فرع', 'Branch', 'Succursale'),
+  F44GoalScopeType.company => _goalText(context, 'شركة', 'Company', 'Entreprise'),
+};
+
+String _goalScopeName(BuildContext context, F44GoalScope scope) =>
+    scope.name(Localizations.localeOf(context).languageCode);
+
+String _statusLabel(BuildContext context, String status) => switch (status) {
+  'draft' => _goalText(context, 'مسودة', 'Draft', 'Brouillon'),
+  'assigned' => _goalText(context, 'مُسند', 'Assigned', 'Attribué'),
+  'submitted' => _goalText(context, 'مُرسل للمراجعة', 'Submitted', 'Soumis'),
+  'approved' => _goalText(context, 'معتمد', 'Approved', 'Approuvé'),
+  'closed' => _goalText(context, 'مغلق', 'Closed', 'Clôturé'),
+  _ => status,
+};
+
+String _goalOperationSignature(Object value) => jsonEncode(value);
+
+class F44GoalManagementPage extends StatefulWidget {
+  const F44GoalManagementPage({
+    super.key,
+    required this.company,
+    required this.client,
+  });
+
+  final Company company;
+  final F44GoalClient client;
+
+  @override
+  State<F44GoalManagementPage> createState() => _F44GoalManagementPageState();
+}
+
+class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
+  F44GoalListResult? _result;
+  F44GoalScope? _scope;
+  bool _loading = true;
+  String? _error;
+  bool _creating = false;
+  final Map<String, String> _operations = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.client.list(F44GoalListFilter(scope: _scope));
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = _goalText(
+          context,
+          'تعذر تحميل الأهداف. تحقق من نطاق الوصول وحاول مجدداً.',
+          'Goals could not be loaded. Check your scope access and retry.',
+          'Impossible de charger les objectifs. Vérifiez votre accès et réessayez.',
+        );
+        _loading = false;
+      });
+    }
+  }
+
+  String _operation(String signature) =>
+      _operations.putIfAbsent(signature, newOperationId);
+
+  Future<void> _createGoal() async {
+    if (_creating || _scope == null || _result?.canManage != true) return;
+    final input = await showDialog<F44GoalRevisionInput>(
+      context: context,
+      builder: (_) => F44GoalCreateDialog(
+        client: widget.client,
+        scope: _scope!,
+      ),
+    );
+    if (input == null || !mounted) return;
+    final signature = 'create:${_goalOperationSignature({
+      'scope_kind': input.scope.type.name,
+      'scope_id': input.scope.id,
+      'owner_employee_id': input.ownerEmployeeId,
+      'participant_employee_ids': input.participantEmployeeIds,
+      'title': input.title,
+      'description': input.description,
+      'period_start': input.periodStart,
+      'period_end': input.periodEnd,
+      'effective_from': input.effectiveFrom,
+      'baseline': input.baseline,
+      'target': input.target,
+      'unit': input.unit,
+      'direction': input.direction,
+      'weight_percent': input.weight,
+    })}';
+    setState(() => _creating = true);
+    try {
+      final created = await widget.client.create(
+        input,
+        operationId: _operation(signature),
+      );
+      _operations.remove(signature);
+      if (!mounted) return;
+      setState(() => _creating = false);
+      await _load();
+      if (!mounted) return;
+      await _openGoal(created.goalId);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _creating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_goalText(
+            context,
+            'تعذر إنشاء الهدف. أعد المحاولة.',
+            'The goal could not be created. Retry.',
+            'Impossible de créer l’objectif. Réessayez.',
+          )),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openGoal(String id) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => F44GoalDetailPage(
+          goalId: id,
+          client: widget.client,
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_goalText(context, 'الأهداف ومؤشرات الأداء', 'Goals and KPIs', 'Objectifs et indicateurs')),
+        actions: [
+          IconButton(
+            tooltip: _goalText(context, 'تحديث', 'Refresh', 'Actualiser'),
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      floatingActionButton: _scope != null && _result?.canManage == true
+          ? FloatingActionButton.extended(
+              key: const ValueKey('f44-goal-create'),
+              onPressed: _creating ? null : _createGoal,
+              icon: const Icon(Icons.add),
+              label: Text(_goalText(context, 'هدف جديد', 'New goal', 'Nouvel objectif')),
+            )
+          : null,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? _errorPane(context, _error!, _load)
+          : _result == null
+          ? const SizedBox.shrink()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                key: const ValueKey('f44-goal-list'),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                children: [
+                  Text(_goalText(
+                    context,
+                    'تُعرض النتائج حسب نطاق الهدف وصلاحيات الخادم. لا تُحسب نتيجة موحدة بين وحدات مختلفة.',
+                    'Results follow the goal scope and server access. Different units are not combined into one score.',
+                    'Les résultats suivent le périmètre et les droits du serveur. Les unités différentes ne sont pas agrégées en un score unique.',
+                  )),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<F44GoalScope?>(
+                    key: const ValueKey('f44-goal-scope-filter'),
+                    initialValue: _scope,
+                    decoration: InputDecoration(
+                      labelText: _goalText(context, 'نطاق الأهداف', 'Goal scope', 'Périmètre des objectifs'),
+                    ),
+                    items: [
+                      DropdownMenuItem<F44GoalScope?>(
+                        value: null,
+                        child: Text(_goalText(context, 'كل النطاقات المصرح بها', 'All authorized scopes', 'Tous les périmètres autorisés')),
+                      ),
+                      for (final scope in _result!.scopes)
+                        DropdownMenuItem<F44GoalScope?>(
+                          value: scope,
+                          child: Text('${_scopeLabel(context, scope.type)} · ${_goalScopeName(context, scope)}'),
+                        ),
+                    ],
+                    onChanged: (scope) {
+                      setState(() => _scope = scope);
+                      _load();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  if (_result!.goals.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 44),
+                      child: Center(
+                        child: Text(_goalText(context, 'لا توجد أهداف في النطاق المختار.', 'No goals are available in this scope.', 'Aucun objectif dans ce périmètre.')),
+                      ),
+                    )
+                  else
+                    for (final goal in _result!.goals)
+                      Card(
+                        child: ListTile(
+                          key: ValueKey('f44-goal-row-${goal.id}'),
+                          title: Text(goal.title),
+                          subtitle: Text(
+                            '${_scopeLabel(context, goal.scope.type)} · ${_goalScopeName(context, goal.scope)} · ${goal.periodStart} – ${goal.periodEnd}',
+                          ),
+                          leading: CircleAvatar(
+                            child: Text(_statusLabel(context, goal.status).isEmpty
+                                ? '?'
+                                : _statusLabel(context, goal.status).substring(0, 1)),
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(_statusLabel(context, goal.status)),
+                              Text('${_goalText(context, 'نسخة', 'Version', 'Version')} ${goal.version}'),
+                            ],
+                          ),
+                          onTap: () => _openGoal(goal.id),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class F44GoalCreateDialog extends StatefulWidget {
+  const F44GoalCreateDialog({super.key, required this.client, this.scope});
+
+  final F44GoalClient client;
+  final F44GoalScope? scope;
+
+  @override
+  State<F44GoalCreateDialog> createState() => _F44GoalCreateDialogState();
+}
+
+class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _start = TextEditingController();
+  final _end = TextEditingController();
+  final _effectiveFrom = TextEditingController();
+  final _baseline = TextEditingController();
+  final _target = TextEditingController();
+  final _weight = TextEditingController();
+  final _unit = TextEditingController();
+  F44GoalScopeType? _scopeType;
+  F44GoalChoices? _choices;
+  F44GoalChoice? _selectedTarget;
+  F44GoalChoice? _owner;
+  final Set<String> _participantIds = {};
+  String? _direction;
+  bool _loading = false;
+  bool _saving = false;
+  String? _error;
+  int _choicesGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final scope = widget.scope;
+    if (scope != null) _selectScope(scope.type);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _start.dispose();
+    _end.dispose();
+    _effectiveFrom.dispose();
+    _baseline.dispose();
+    _target.dispose();
+    _weight.dispose();
+    _unit.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectScope(F44GoalScopeType? type) async {
+    final generation = ++_choicesGeneration;
+    setState(() {
+      _scopeType = type;
+      _choices = null;
+      _selectedTarget = null;
+      _owner = null;
+      _participantIds.clear();
+      _unit.clear();
+      _direction = null;
+      _error = null;
+      _loading = false;
+    });
+    if (type == null) return;
+    setState(() => _loading = true);
+    try {
+      final choices = await widget.client.choices(type);
+      if (!mounted || generation != _choicesGeneration) return;
+      setState(() {
+        _choices = choices;
+        _loading = false;
+      });
+      final selectedScope = widget.scope;
+      if (selectedScope != null && type != F44GoalScopeType.company) {
+        final target = choices.targets.where((choice) => choice.id == selectedScope.id);
+        if (target.isEmpty) {
+          setState(() => _error = _goalText(context, 'النطاق المختار غير متاح.', 'The selected scope is no longer available.', 'Le périmètre choisi n’est plus disponible.'));
+          return;
+        }
+        await _selectTarget(target.first);
+      }
+    } catch (_) {
+      if (!mounted || generation != _choicesGeneration) return;
+      setState(() {
+        _error = _goalText(context, 'تعذر تحميل الخيارات المصرح بها.', 'Authorized options could not be loaded.', 'Impossible de charger les choix autorisés.');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _selectTarget(F44GoalChoice? target) async {
+    final type = _scopeType;
+    final generation = ++_choicesGeneration;
+    setState(() {
+      _selectedTarget = target;
+      _loading = false;
+      _owner = null;
+      _participantIds.clear();
+      _error = null;
+      _choices = _choices == null
+          ? null
+          : F44GoalChoices(
+              targets: _choices!.targets,
+              people: const [],
+            );
+    });
+    if (type == null || target == null || type == F44GoalScopeType.company) return;
+    setState(() => _loading = true);
+    try {
+      final choices = await widget.client.choices(type, targetId: target.id);
+      if (!mounted || generation != _choicesGeneration) return;
+      setState(() {
+        _choices = choices;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || generation != _choicesGeneration) return;
+      setState(() {
+        _error = _goalText(context, 'تعذر تحميل المالكين والمشاركين المصرح بهم لهذا النطاق.', 'Authorized owners and participants could not be loaded for this scope.', 'Impossible de charger les responsables et participants autorisés pour ce périmètre.');
+        _loading = false;
+      });
+    }
+  }
+
+  String? _required(String? value) => value == null || value.trim().isEmpty
+      ? _goalText(context, 'هذا الحقل مطلوب.', 'This field is required.', 'Ce champ est obligatoire.')
+      : null;
+
+  String? _numericRequired(String? value) {
+    final required = _required(value);
+    if (required != null) return required;
+    return RegExp(r'^-?\d{1,12}(?:\.\d{1,8})?$').hasMatch(value!.trim())
+        ? null
+        : _goalText(context, 'أدخل قيمة عشرية صالحة.', 'Enter a valid decimal value.', 'Saisissez une valeur décimale valide.');
+  }
+
+  String? _validStart(String? value) {
+    final required = _required(value);
+    if (required != null) return required;
+    return DateTime.tryParse(value!.trim()) == null
+        ? _goalText(context, 'استخدم التاريخ بصيغة YYYY-MM-DD.', 'Use the YYYY-MM-DD date format.', 'Utilisez le format de date AAAA-MM-JJ.')
+        : null;
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final type = _scopeType;
+    final choices = _choices;
+    if (type == null || choices == null ||
+        (type != F44GoalScopeType.employee && _owner == null) ||
+        _unit.text.trim().isEmpty ||
+        _direction == null ||
+        (type != F44GoalScopeType.company && _selectedTarget == null)) {
+      setState(() => _error = _goalText(context, 'أكمل خيارات النطاق والمالك والقياس.', 'Complete the scope, owner, and measurement selections.', 'Complétez le périmètre, le responsable et les mesures.'));
+      return;
+    }
+    final start = DateTime.tryParse(_start.text.trim());
+    final end = DateTime.tryParse(_end.text.trim());
+    final effectiveFrom = DateTime.tryParse(_effectiveFrom.text.trim());
+    if (start == null || end == null || effectiveFrom == null ||
+        end.isBefore(start) || effectiveFrom.isBefore(start) ||
+        effectiveFrom.isAfter(end)) {
+      setState(() => _error = _goalText(context, 'يجب أن يكون تاريخ النهاية في أو بعد تاريخ البداية.', 'The end date must be on or after the start date.', 'La date de fin doit être égale ou postérieure à la date de début.'));
+      return;
+    }
+    final scope = F44GoalScope(
+      type: type,
+      id: type == F44GoalScopeType.company ? null : _selectedTarget!.id,
+      label: type == F44GoalScopeType.company
+          ? _goalText(context, 'الشركة', 'Company', 'Entreprise')
+          : _selectedTarget!.name(Localizations.localeOf(context).languageCode),
+    );
+    final rawWeight = _weight.text.trim();
+    String? weight;
+    if (rawWeight.isNotEmpty) {
+      final parsedWeight = double.tryParse(rawWeight);
+      if (parsedWeight == null || parsedWeight < 0 || parsedWeight > 100 ||
+          !RegExp(r'^\d{1,3}(?:\.\d{1,8})?$').hasMatch(rawWeight)) {
+        setState(() => _error = _goalText(context, 'يجب أن تكون نسبة الوزن بين 0 و100.', 'Weight must be a percentage from 0 to 100.', 'Le poids doit être un pourcentage compris entre 0 et 100.'));
+        return;
+      }
+      weight = rawWeight;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    Navigator.of(context).pop(
+      F44GoalRevisionInput(
+        scope: scope,
+        ownerEmployeeId: type == F44GoalScopeType.employee
+            ? _selectedTarget!.id
+            : _owner!.id,
+        participantEmployeeIds: _participantIds.toList(growable: false),
+        title: _title.text.trim(),
+        description: _description.text.trim().isEmpty
+            ? null
+            : _description.text.trim(),
+        periodStart: _start.text.trim(),
+        periodEnd: _end.text.trim(),
+        effectiveFrom: _effectiveFrom.text.trim(),
+        baseline: _baseline.text.trim(),
+        target: _target.text.trim(),
+        unit: _unit.text.trim(),
+        direction: _direction!,
+        weight: weight,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_goalText(context, 'إنشاء هدف قابل للقياس', 'Create measurable goal', 'Créer un objectif mesurable')),
+    content: SizedBox(
+      width: 560,
+      child: Form(
+        key: _form,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            DropdownButtonFormField<F44GoalScopeType>(
+              key: const ValueKey('f44-goal-create-scope-type'),
+              initialValue: _scopeType,
+              decoration: InputDecoration(labelText: _goalText(context, 'مستوى الهدف', 'Goal level', 'Niveau de l’objectif')),
+              items: [
+                for (final type in F44GoalScopeType.values)
+                  DropdownMenuItem(value: type, child: Text(_scopeLabel(context, type))),
+              ],
+              validator: (value) => value == null ? _required(null) : null,
+              onChanged: _saving || widget.scope != null ? null : _selectScope,
+            ),
+            if (_loading) const LinearProgressIndicator(),
+            if (_choices != null && _scopeType != F44GoalScopeType.company)
+              DropdownButtonFormField<F44GoalChoice>(
+                key: const ValueKey('f44-goal-create-target-scope'),
+                initialValue: _selectedTarget,
+                decoration: InputDecoration(labelText: _goalText(context, 'الجهة المستهدفة', 'Target scope', 'Périmètre cible')),
+                items: [
+                  for (final choice in _choices!.targets)
+                    DropdownMenuItem(value: choice, child: Text(choice.name(Localizations.localeOf(context).languageCode))),
+                ],
+                validator: (value) => value == null ? _required(null) : null,
+                onChanged: _saving || widget.scope != null ? null : _selectTarget,
+              ),
+            if (_choices != null &&
+                (_scopeType == F44GoalScopeType.company || _selectedTarget != null) &&
+                _scopeType != F44GoalScopeType.employee)
+              DropdownButtonFormField<F44GoalChoice>(
+                key: const ValueKey('f44-goal-create-owner'),
+                initialValue: _owner,
+                decoration: InputDecoration(labelText: _goalText(context, 'مالك الهدف', 'Goal owner', 'Responsable de l’objectif')),
+                items: [
+                  for (final person in _choices!.people)
+                    DropdownMenuItem(value: person, child: Text(person.name(Localizations.localeOf(context).languageCode))),
+                ],
+                validator: (value) => value == null ? _required(null) : null,
+                onChanged: (value) => setState(() => _owner = value),
+              ),
+            if (_choices != null &&
+                (_scopeType == F44GoalScopeType.company || _selectedTarget != null)) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: Text(_goalText(context, 'المشاركون', 'Participants', 'Participants')),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final person in _choices!.people.where(
+                    (item) => item.id != (_scopeType == F44GoalScopeType.employee
+                        ? _selectedTarget?.id
+                        : _owner?.id),
+                  ))
+                    FilterChip(
+                      key: ValueKey('f44-goal-participant-${person.id}'),
+                      label: Text(person.name(Localizations.localeOf(context).languageCode)),
+                      selected: _participantIds.contains(person.id),
+                      onSelected: _saving
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected) {
+                                _participantIds.add(person.id);
+                              } else {
+                                _participantIds.remove(person.id);
+                              }
+                            }),
+                    ),
+                ],
+              ),
+            ],
+            TextFormField(
+              key: const ValueKey('f44-goal-title'),
+              controller: _title,
+              decoration: InputDecoration(labelText: _goalText(context, 'عنوان الهدف', 'Goal title', 'Titre de l’objectif')),
+              validator: _required,
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-description'),
+              controller: _description,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: _goalText(context, 'الوصف (اختياري)', 'Description (optional)', 'Description (facultative)')),
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-period-start'),
+              controller: _start,
+              decoration: InputDecoration(labelText: _goalText(context, 'بداية الفترة (YYYY-MM-DD)', 'Period start (YYYY-MM-DD)', 'Début de période (AAAA-MM-JJ)')),
+              validator: _validStart,
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-period-end'),
+              controller: _end,
+              decoration: InputDecoration(labelText: _goalText(context, 'نهاية الفترة (YYYY-MM-DD)', 'Period end (YYYY-MM-DD)', 'Fin de période (AAAA-MM-JJ)')),
+              validator: _validStart,
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-effective-from'),
+              controller: _effectiveFrom,
+              decoration: InputDecoration(labelText: _goalText(context, 'سريان القيم من (YYYY-MM-DD)', 'Values effective from (YYYY-MM-DD)', 'Valeurs applicables à partir du (AAAA-MM-JJ)')),
+              validator: _validStart,
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-baseline'),
+              controller: _baseline,
+              decoration: InputDecoration(labelText: _goalText(context, 'خط الأساس', 'Baseline', 'Valeur de référence')),
+              validator: _numericRequired,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-target'),
+              controller: _target,
+              decoration: InputDecoration(labelText: _goalText(context, 'القيمة المستهدفة', 'Target value', 'Valeur cible')),
+              validator: _numericRequired,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            ),
+            TextFormField(
+              key: const ValueKey('f44-goal-weight'),
+              controller: _weight,
+              decoration: InputDecoration(labelText: _goalText(context, 'الوزن الاختياري (%)', 'Optional weight (%)', 'Poids facultatif (%)')),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+            if (_choices != null &&
+                (_scopeType == F44GoalScopeType.company || _selectedTarget != null)) ...[
+              TextFormField(
+                key: const ValueKey('f44-goal-unit'),
+                controller: _unit,
+                decoration: InputDecoration(labelText: _goalText(context, 'الوحدة', 'Unit', 'Unité')),
+                validator: _required,
+              ),
+              _choiceDropdown(
+                context,
+                key: const ValueKey('f44-goal-direction'),
+                label: _goalText(context, 'اتجاه القياس', 'Measurement direction', 'Sens de mesure'),
+                choices: [
+                  F44GoalChoice(
+                    id: 'higher_is_better',
+                    label: _goalText(context, 'الأعلى أفضل', 'Higher is better', 'Plus élevé est préférable'),
+                  ),
+                  F44GoalChoice(
+                    id: 'lower_is_better',
+                    label: _goalText(context, 'الأدنى أفضل', 'Lower is better', 'Plus faible est préférable'),
+                  ),
+                ],
+                value: _direction,
+                onChanged: (value) => setState(() => _direction = value),
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.of(context).pop(),
+        child: Text(_goalText(context, 'إلغاء', 'Cancel', 'Annuler')),
+      ),
+      FilledButton(
+        key: const ValueKey('f44-goal-create-save'),
+        onPressed: _loading || _saving ? null : _save,
+        child: Text(_saving ? _goalText(context, 'جارٍ الحفظ…', 'Saving…', 'Enregistrement…') : _goalText(context, 'إنشاء', 'Create', 'Créer')),
+      ),
+    ],
+  );
+
+  Widget _choiceDropdown(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required List<F44GoalChoice> choices,
+    required String? value,
+    required ValueChanged<String?> onChanged,
+  }) => DropdownButtonFormField<String>(
+    key: key,
+    initialValue: value,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final choice in choices)
+        DropdownMenuItem(value: choice.id, child: Text(choice.label)),
+    ],
+    validator: (selected) => selected == null ? _required(null) : null,
+    onChanged: _saving ? null : onChanged,
+  );
+}
+
+class F44GoalDetailPage extends StatefulWidget {
+  const F44GoalDetailPage({
+    super.key,
+    required this.goalId,
+    required this.client,
+  });
+
+  final String goalId;
+  final F44GoalClient client;
+
+  @override
+  State<F44GoalDetailPage> createState() => _F44GoalDetailPageState();
+}
+
+class _F44GoalDetailPageState extends State<F44GoalDetailPage> {
+  F44GoalRecord? _goal;
+  F44GoalHistory? _history;
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  final Map<String, String> _operations = {};
+
+  String _operation(String key) => _operations.putIfAbsent(key, newOperationId);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final values = await Future.wait([
+        widget.client.detail(widget.goalId),
+        widget.client.history(widget.goalId),
+      ]);
+      final goal = values[0] as F44GoalRecord;
+      final history = values[1] as F44GoalHistory;
+      if (!mounted) return;
+      setState(() {
+        _goal = goal;
+        _history = history;
+        _loading = false;
+        _saving = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = _goalText(context, 'تعذر تحميل تفاصيل الهدف.', 'Goal details could not be loaded.', 'Impossible de charger les détails de l’objectif.');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _runMutation(
+    String signature,
+    Future<F44GoalMutationResult> Function(F44GoalRecord goal, String opId)
+    mutation,
+  ) async {
+    final goal = _goal;
+    if (goal == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final key = '$signature:${goal.id}:${goal.version}';
+      await mutation(goal, _operation(key));
+      _operations.remove(key);
+      if (mounted) await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_goalText(context, 'تعذر حفظ التغيير. حدّث البيانات قبل إعادة المحاولة.', 'Could not save the change. Refresh before retrying.', 'Impossible d’enregistrer. Actualisez avant de réessayer.')),
+      );
+    }
+  }
+
+  Future<void> _assign() => _runMutation(
+    'assign',
+    (goal, opId) => widget.client.assign(goal.id, version: goal.version, operationId: opId),
+  );
+
+  Future<void> _recordActual() async {
+    final goal = _goal;
+    if (goal == null || !goal.capabilities.canSubmitActual || _saving) return;
+    final draft = await showDialog<F44GoalManualActualDraft>(
+      context: context,
+      builder: (_) => F44ManualActualDialog(goal: goal),
+    );
+    if (draft == null || !mounted) return;
+    final input = F44GoalManualActualInput(
+      effectiveOn: draft.effectiveOn,
+      actual: draft.actual,
+      revisionVersion: goal.currentRevisionVersion,
+      sourceReference: draft.sourceReference,
+      note: draft.note,
+    );
+    final signature = 'actual:${goal.id}:${goal.version}:${input.effectiveOn}:${input.actual}:${input.sourceReference}:${input.note}';
+    setState(() => _saving = true);
+    try {
+      await widget.client.recordManualActual(
+        goal.id,
+        input,
+        version: goal.version,
+        operationId: _operation(signature),
+      );
+      _operations.remove(signature);
+      if (mounted) await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_goalText(context, 'تعذر تسجيل النتيجة اليدوية.', 'The manual result could not be recorded.', 'Impossible d’enregistrer le résultat manuel.')),
+      );
+    } finally {
+      if (mounted && _saving) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _review(F44GoalResultEntry actual) async {
+    final goal = _goal;
+    if (goal == null || !goal.capabilities.canReview || _saving) return;
+    final decision = await showDialog<F44GoalReviewInput>(
+      context: context,
+      builder: (_) => F44ReviewDialog(actualId: actual.id),
+    );
+    if (decision == null || !mounted) return;
+    final input = F44GoalReviewInput(
+      actualId: actual.id,
+      decision: decision.decision,
+      note: decision.note,
+    );
+    final signature = 'review:${goal.id}:${goal.version}:${actual.id}:${input.decision.name}:${input.note}';
+    await _runMutation(
+      signature,
+      (current, opId) => widget.client.review(
+        current.id,
+        input,
+        version: current.version,
+        operationId: opId,
+      ),
+    );
+  }
+
+  Future<void> _closeGoal() => _runMutation(
+    'close',
+    (goal, opId) => widget.client.close(goal.id, version: goal.version, operationId: opId),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = _goal;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_goalText(context, 'تفاصيل الهدف', 'Goal details', 'Détails de l’objectif')),
+        actions: [
+          IconButton(tooltip: _goalText(context, 'تحديث', 'Refresh', 'Actualiser'), onPressed: _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? _errorPane(context, _error!, _load)
+          : goal == null
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(goal.title, style: Theme.of(context).textTheme.headlineSmall),
+                        const SizedBox(height: 6),
+                        Text('${_scopeLabel(context, goal.scope.type)} · ${_goalScopeName(context, goal.scope)}'),
+                        Text('${goal.periodStart} – ${goal.periodEnd}', textDirection: TextDirection.ltr),
+                        Text('${_goalText(context, 'الحالة', 'Status', 'Statut')}: ${_statusLabel(context, goal.status)} · ${_goalText(context, 'النسخة', 'Version', 'Version')} ${goal.version}'),
+                        const Divider(height: 24),
+                        _detailLine(
+                          context,
+                          _goalText(context, 'المالك', 'Owner', 'Responsable'),
+                          goal.ownerLabel.isEmpty
+                              ? _goalText(context, 'موظف', 'Employee', 'Salarié')
+                              : goal.ownerLabel,
+                        ),
+                        _detailLine(
+                          context,
+                          _goalText(context, 'المشاركون', 'Participants', 'Participants'),
+                          goal.participantLabels.isEmpty &&
+                                  goal.participantEmployeeIds.isNotEmpty
+                              ? _goalText(context, 'موظفون مصرح بهم', 'Authorized employees', 'Salariés autorisés')
+                              : goal.participantLabels.join(', '),
+                        ),
+                        _detailLine(context, _goalText(context, 'خط الأساس', 'Baseline', 'Valeur de référence'), '${goal.baseline} ${goal.unit}'),
+                        _detailLine(context, _goalText(context, 'المستهدف', 'Target', 'Cible'), '${goal.target} ${goal.unit}'),
+                        _detailLine(context, _goalText(context, 'الاتجاه', 'Direction', 'Sens'), _directionLabel(context, goal.direction)),
+                        _detailLine(context, _goalText(context, 'مصدر القياس', 'Measurement source', 'Source de mesure'), _sourceKindLabel(context, goal.sourceKind)),
+                        _detailLine(context, _goalText(context, 'رقم المراجعة الحالية', 'Current revision', 'Révision actuelle'), '${goal.currentRevisionVersion}'),
+                        if (goal.weightPercent != null)
+                          _detailLine(context, _goalText(context, 'الوزن (بيانات وصفية فقط)', 'Weight (metadata only)', 'Poids (métadonnée uniquement)'), '${goal.weightPercent}%'),
+                        if (goal.description.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(goal.description),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (goal.capabilities.canAssign && goal.status == 'draft')
+                      OutlinedButton.icon(
+                        key: const ValueKey('f44-goal-assign'),
+                        onPressed: _saving ? null : _assign,
+                        icon: const Icon(Icons.person_add_alt_1),
+                        label: Text(_goalText(context, 'إسناد', 'Assign', 'Attribuer')),
+                      ),
+                    if (goal.capabilities.canSubmitActual && goal.status == 'assigned')
+                      FilledButton.icon(
+                        key: const ValueKey('f44-goal-record-actual'),
+                        onPressed: _saving ? null : _recordActual,
+                        icon: const Icon(Icons.edit_note),
+                        label: Text(_goalText(context, 'تسجيل نتيجة يدوية', 'Record manual result', 'Saisir un résultat manuel')),
+                      ),
+                    if (goal.capabilities.canClose && goal.status == 'approved')
+                      OutlinedButton.icon(
+                        key: const ValueKey('f44-goal-close'),
+                        onPressed: _saving ? null : _closeGoal,
+                        icon: const Icon(Icons.lock_outline),
+                        label: Text(_goalText(context, 'إغلاق الهدف', 'Close goal', 'Clôturer l’objectif')),
+                      ),
+                  ],
+                ),
+                if (_saving) const LinearProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(_goalText(context, 'سجل النتائج', 'Result history', 'Historique des résultats'), style: Theme.of(context).textTheme.titleLarge),
+                if (goal.actuals.isEmpty)
+                  Text(_goalText(context, 'لا توجد نتائج مسجلة.', 'No results have been recorded.', 'Aucun résultat enregistré.'))
+                else
+                  for (final result in goal.actuals)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.show_chart),
+                        title: Text('${result.actual} ${goal.unit} · ${_sourceKindLabel(context, result.source)} · ${_goalText(context, 'نسخة القياس', 'Revision', 'Révision')} ${result.revisionVersion}'),
+                        subtitle: Text(
+                          '${_goalText(context, 'معرّف النتيجة', 'Actual ID', 'ID du résultat')}: ${result.id}\n${_actualDecisionLabel(context, result.decision)} · ${result.effectiveOn} · ${result.recordedAt}',
+                          textDirection: TextDirection.ltr,
+                        ),
+                        trailing: goal.capabilities.canReview &&
+                                goal.status == 'submitted' &&
+                                result.decision == null
+                            ? IconButton(
+                                key: ValueKey('f44-goal-review-${result.id}'),
+                                tooltip: _goalText(context, 'مراجعة النتيجة', 'Review result', 'Examiner le résultat'),
+                                onPressed: _saving ? null : () => _review(result),
+                                icon: const Icon(Icons.rate_review_outlined),
+                              )
+                            : null,
+                      ),
+                    ),
+                const SizedBox(height: 12),
+                Text(_goalText(context, 'سجل التدقيق والإصدارات', 'Audit and version history', 'Historique d’audit et des versions'), style: Theme.of(context).textTheme.titleLarge),
+                if (_history?.entries.isEmpty ?? true)
+                  Text(_goalText(context, 'لا يوجد سجل متاح.', 'No audit history is available.', 'Aucun historique d’audit disponible.'))
+                else
+                  for (final event in _history!.entries)
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text('${_goalHistoryKindLabel(context, event.kind)} · ${_goalActionLabel(context, event.action)}'),
+                      subtitle: Text(
+                        [
+                          if (event.summary != null && event.summary!.isNotEmpty)
+                            event.summary!,
+                          if (event.note != null && event.note!.isNotEmpty)
+                            event.note!,
+                          event.occurredAt,
+                        ].join('\n'),
+                        textDirection: TextDirection.ltr,
+                      ),
+                      trailing: Text('${_goalText(context, 'نسخة', 'Version', 'Version')} ${event.version}'),
+                    ),
+              ],
+            ),
+    );
+  }
+}
+
+String _goalActionLabel(BuildContext context, String action) => switch (action) {
+  'created' => _goalText(context, 'تم الإنشاء', 'Created', 'Créé'),
+  'assigned' => _goalText(context, 'تم الإسناد', 'Assigned', 'Attribué'),
+  'submitted' => _goalText(context, 'تم الإرسال للمراجعة', 'Submitted for review', 'Soumis à la revue'),
+  'actual_recorded' => _goalText(context, 'تم تسجيل النتيجة', 'Actual recorded', 'Résultat enregistré'),
+  'actual_submitted' => _goalText(context, 'أُرسلت النتيجة', 'Actual submitted', 'Résultat soumis'),
+  'actual_approve' => _goalText(context, 'تم اعتماد النتيجة', 'Actual approved', 'Résultat approuvé'),
+  'actual_reject' => _goalText(context, 'رُفضت النتيجة', 'Actual rejected', 'Résultat rejeté'),
+  'revised' => _goalText(context, 'تم تعديل النسخة', 'Revision added', 'Révision ajoutée'),
+  'reviewed' => _goalText(context, 'تمت المراجعة', 'Reviewed', 'Examiné'),
+  'approved' => _goalText(context, 'تم الاعتماد', 'Approved', 'Approuvé'),
+  'closed' => _goalText(context, 'تم الإغلاق', 'Closed', 'Clôturé'),
+  _ => action,
+};
+
+String _goalHistoryKindLabel(BuildContext context, String kind) => switch (kind) {
+  'revision' => _goalText(context, 'نسخة', 'Revision', 'Révision'),
+  'event' => _goalText(context, 'حدث', 'Workflow event', 'Événement'),
+  'actual' => _goalText(context, 'نتيجة', 'Actual', 'Résultat'),
+  _ => kind,
+};
+
+String _actualDecisionLabel(BuildContext context, String? decision) => switch (decision) {
+  'approve' => _goalText(context, 'معتمدة', 'Approved', 'Approuvé'),
+  'reject' => _goalText(context, 'مرفوضة', 'Rejected', 'Rejeté'),
+  _ => _goalText(context, 'بانتظار المراجعة', 'Awaiting review', 'En attente de revue'),
+};
+
+String _directionLabel(BuildContext context, String direction) => switch (direction) {
+  'higher_is_better' => _goalText(context, 'الأعلى أفضل', 'Higher is better', 'Plus élevé est préférable'),
+  'lower_is_better' => _goalText(context, 'الأدنى أفضل', 'Lower is better', 'Plus faible est préférable'),
+  _ => direction,
+};
+
+String _sourceKindLabel(BuildContext context, String source) => switch (source) {
+  'manual' => _goalText(context, 'يدوي', 'Manual', 'Manuel'),
+  _ => source,
+};
+
+Widget _detailLine(BuildContext context, String label, String value) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 3),
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(width: 150, child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
+      Expanded(child: Text(value)),
+    ],
+  ),
+);
+
+class F44ManualActualDialog extends StatefulWidget {
+  const F44ManualActualDialog({super.key, required this.goal});
+
+  final F44GoalRecord goal;
+
+  @override
+  State<F44ManualActualDialog> createState() => _F44ManualActualDialogState();
+}
+
+class _F44ManualActualDialogState extends State<F44ManualActualDialog> {
+  final _form = GlobalKey<FormState>();
+  final _effectiveOn = TextEditingController();
+  final _actual = TextEditingController();
+  final _sourceReference = TextEditingController();
+  final _note = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _effectiveOn.dispose();
+    _actual.dispose();
+    _sourceReference.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_goalText(context, 'تسجيل نتيجة فعلية يدوياً', 'Record manual actual', 'Saisir le résultat réel manuellement')),
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            key: const ValueKey('f44-goal-manual-actual-date'),
+            controller: _effectiveOn,
+            decoration: InputDecoration(labelText: _goalText(context, 'تاريخ النتيجة (YYYY-MM-DD)', 'Actual date (YYYY-MM-DD)', 'Date du résultat (AAAA-MM-JJ)')),
+            validator: (value) {
+              final date = value == null ? null : DateTime.tryParse(value.trim());
+              final start = DateTime.tryParse(widget.goal.periodStart);
+              final end = DateTime.tryParse(widget.goal.periodEnd);
+              final effective = DateTime.tryParse(widget.goal.effectiveFrom);
+              if (date == null || start == null || end == null || effective == null ||
+                  date.isBefore(start) || date.isAfter(end) || date.isBefore(effective)) {
+                return _goalText(context, 'اختر تاريخاً ضمن الفترة وبعد بدء سريان النسخة.', 'Choose a date within the period and on/after this revision’s effective date.', 'Choisissez une date dans la période et après la date d’effet de cette révision.');
+              }
+              return null;
+            },
+          ),
+          TextFormField(
+            key: const ValueKey('f44-goal-manual-actual-value'),
+            controller: _actual,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            decoration: InputDecoration(labelText: _goalText(context, 'القيمة الفعلية', 'Actual value', 'Valeur réelle')),
+            validator: (value) => value == null || !RegExp(r'^-?\d{1,12}(?:\.\d{1,8})?$').hasMatch(value.trim())
+                ? _goalText(context, 'أدخل قيمة عشرية صالحة.', 'Enter a valid decimal value.', 'Saisissez une valeur décimale valide.')
+                : null,
+          ),
+          TextFormField(
+            key: const ValueKey('f44-goal-manual-actual-source-reference'),
+            controller: _sourceReference,
+            decoration: InputDecoration(labelText: _goalText(context, 'مرجع المصدر (اختياري)', 'Source reference (optional)', 'Référence source (facultatif)')),
+          ),
+          TextFormField(
+            key: const ValueKey('f44-goal-manual-actual-note'),
+            controller: _note,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: _goalText(context, 'ملاحظة توثيقية', 'Evidence note', 'Note justificative')),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(_goalText(context, 'إلغاء', 'Cancel', 'Annuler'))),
+      FilledButton(
+        key: const ValueKey('f44-goal-manual-actual-save'),
+        onPressed: _saving
+            ? null
+            : () {
+                if (!_form.currentState!.validate()) return;
+                setState(() => _saving = true);
+                Navigator.of(context).pop(F44GoalManualActualDraft(
+                  effectiveOn: _effectiveOn.text.trim(),
+                  actual: _actual.text.trim(),
+                  sourceReference: _sourceReference.text.trim().isEmpty ? null : _sourceReference.text.trim(),
+                  note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+                ));
+              },
+        child: Text(_goalText(context, 'تسجيل', 'Record', 'Enregistrer')),
+      ),
+    ],
+  );
+}
+
+class F44ReviewDialog extends StatefulWidget {
+  const F44ReviewDialog({super.key, required this.actualId});
+
+  final String actualId;
+
+  @override
+  State<F44ReviewDialog> createState() => _F44ReviewDialogState();
+}
+
+class _F44ReviewDialogState extends State<F44ReviewDialog> {
+  final _form = GlobalKey<FormState>();
+  final _note = TextEditingController();
+  F44GoalReviewDecision? _decision;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_goalText(context, 'مراجعة النتيجة', 'Review submitted actual', 'Examiner le résultat soumis')),
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<F44GoalReviewDecision>(
+            key: const ValueKey('f44-goal-review-decision'),
+            initialValue: _decision,
+            decoration: InputDecoration(labelText: _goalText(context, 'القرار', 'Decision', 'Décision')),
+            items: [
+              DropdownMenuItem(value: F44GoalReviewDecision.approve, child: Text(_goalText(context, 'اعتماد', 'Approve', 'Approuver'))),
+              DropdownMenuItem(value: F44GoalReviewDecision.reject, child: Text(_goalText(context, 'رفض', 'Reject', 'Rejeter'))),
+            ],
+            validator: (value) => value == null ? _goalText(context, 'اختر قراراً.', 'Choose a decision.', 'Choisissez une décision.') : null,
+            onChanged: (value) => setState(() => _decision = value),
+          ),
+          TextFormField(
+            key: const ValueKey('f44-goal-review-note'),
+            controller: _note,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: _goalText(context, 'ملاحظة المراجع (اختيارية)', 'Reviewer note (optional)', 'Note du réviseur (facultative)')),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(_goalText(context, 'إلغاء', 'Cancel', 'Annuler'))),
+      FilledButton(
+        key: const ValueKey('f44-goal-review-confirm'),
+        onPressed: () {
+          if (!_form.currentState!.validate()) return;
+          Navigator.of(context).pop(F44GoalReviewInput(
+            actualId: widget.actualId,
+            decision: _decision!,
+            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          ));
+        },
+        child: Text(_goalText(context, 'حفظ القرار', 'Save decision', 'Enregistrer la décision')),
+      ),
+    ],
+  );
+}
+
+Widget _errorPane(BuildContext context, String message, VoidCallback retry) => Center(
+  child: Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(message, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const ValueKey('f44-goal-retry'),
+          onPressed: retry,
+          icon: const Icon(Icons.refresh),
+          label: Text(_goalText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+        ),
+      ],
+    ),
+  ),
+);
