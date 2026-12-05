@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T22:18:25Z",
+  "updatedAt": "2026-12-05T22:25:10Z",
   "currentPhase": 4,
   "currentSubphase": "Draft #547@5a2280b remains pending W6 independent security review. Native reauth keeps exact SID/elevation checks, local/domain handling, localized CredUI and secure native buffer zeroing; the coverage matrix labels Windows behavior NOT RUN.",
   "currentBatch": "batch/B010@11d9ce462073f95e0e862189ab2e27c7406da5e5",
-  "summary": "66/66 retained; evidence lower bound 19.9%; 11/66 code-ready, 0 accepted. B010@93cb3ba. Reviewed pairs #548/#550, #549/#551, #552/#553, #560/#562, #561/#565, #568/#570, #564/#571 are merged; #554 also merged. #563 is being synced by regular merge after one disclosed force-with-lease deviation; #567 coverage waits. F43 #555/#557, #559/#572, #573 and F46 #556/#558/#566/#569 remain in review/coverage. TestGate locked; no tests/build/analyze/format.",
-  "next": "Continue merging exact-head reviewed implementation/coverage pairs in dependency order; sync overlapping TravelRequestReadPage branches without force-push; implement approved F42 self-service path from existing #246 pattern; continue independent F43/F46 tasks.",
+  "summary": "66/66 retained; evidence lower bound 19.9%; 11/66 code-ready, 0 accepted. B010@d764309. Merged reviewed slices #548/#550, #549/#551, #552/#553/#554, #560/#562, #561/#565, #563, #568/#570, #564/#571, #558/#566/#556. Open: #555/#557, #559/#572, #567, #569@0b0600, #573, F42 self-service #574. TestGate locked; no tests/build/analyze/format.",
+  "next": "Finish source coverage and exact-head reviews, merge code/coverage pairs in dependency order, implement supported F42 self-service plus its safe choice flow, and continue independent F43/F46 tasks. Maintain owner decisions #290/#175 and process controls.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merged source-reviewed F42/F43/F46 pairs to B010@93cb3ba; managing current dependencies, worker queue, checkpoint and Cloud setup draft.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "batch/B010@93cb3ba; gh-pages dashboard",
-      "lastDelivery": "Merged source-reviewed F42/F43/F46 pairs to B010@93cb3ba; managing current dependencies, worker queue, checkpoint and Cloud setup draft.",
-      "backupTask": "Continue independent source work; maintain owner decision and TestGate gates."
+      "task": "Merged reviewed PR slices to B010@d764309; coordinating remaining #555/#557, #559/#572, #567/#569/#573/#574 and Cloud setup.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "batch/B010@d764309; dashboard gh-pages",
+      "lastDelivery": "Merged reviewed PR slices to B010@d764309; coordinating remaining #555/#557, #559/#572, #567/#569/#573/#574 and Cloud setup.",
+      "backupTask": "Continue source review/integration without tests."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement approved F42 employee self-service route from existing my-shift-requests/#246 binding pattern; preserve manager routes and existing payload semantics.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "task/B010-W1-F42-self-service; synced to latest B010 before coding",
-      "lastDelivery": "Implement approved F42 employee self-service route from existing my-shift-requests/#246 binding pattern; preserve manager routes and existing payload semantics.",
-      "backupTask": "F42 source audit outside #220 payment/reversal/export."
+      "task": "F42 #574 identity-bound self-service read/create/actions implemented; exact source/security review pending. Added separate `/my-expense-claim-choices` slice on same pattern.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "PR #574@a41b9ac; base B010@d764309; choices follow-up branch pending",
+      "lastDelivery": "F42 #574 identity-bound self-service read/create/actions implemented; exact source/security review pending. Added separate `/my-expense-claim-choices` slice on same pattern.",
+      "backupTask": "F42 manager/self-service contract audit; no #220 payment behavior."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Review #573 F43 approval-policy retry generation/loading state with W3 coverage; continue disjoint F43 UI audit.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "PR #573@6be75e3; original base B010@77f6903",
-      "lastDelivery": "Review #573 F43 approval-policy retry generation/loading state with W3 coverage; continue disjoint F43 UI audit.",
-      "backupTask": "F43 policy/read UI source review."
+      "task": "Review #573 after controlled coverage; independent F43 policy/read audit found no further safe non-overlap.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "PR #573@6be75e3; base B010@77f6903",
+      "lastDelivery": "Review #573 after controlled coverage; independent F43 policy/read audit found no further safe non-overlap.",
+      "backupTask": "Review another F43 UI read path."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Coverage queue #558; #562/#565/#567/#570/#571/#572; #573 controlled-completer; all tests NOT RUN.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "#565 merged; #567 stacked #563; #570 merged; #571 merged; #572@763f3f4",
-      "lastDelivery": "Coverage queue #558; #562/#565/#567/#570/#571/#572; #573 controlled-completer; all tests NOT RUN.",
-      "backupTask": "Further disjoint F42/F43/F46 source coverage."
+      "task": "Coverage #567 tests-only synced to current B010; #557 and #572 remain stacked; #573 controlled-completer coverage queued after #563/#567; #574 test review requested.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "#567@f3c32a1 tests-only base d764309; #572@763f3f4 on #559; #557@b94b568; all NOT RUN",
+      "lastDelivery": "Coverage #567 tests-only synced to current B010; #557 and #572 remain stacked; #573 controlled-completer coverage queued after #563/#567; #574 test review requested.",
+      "backupTask": "Independent source coverage across F42/F43/F46."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Sync #563 subject-generation guard to latest B010 via regular merge only; #568/#570 already merged; no more force-push.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "PR #563@08b46a1; current base B010@93cb3ba; merge-only sync pending",
-      "lastDelivery": "Sync #563 subject-generation guard to latest B010 via regular merge only; #568/#570 already merged; no more force-push.",
-      "backupTask": "F43 backend/read consistency audit."
+      "task": "#563 merged after normal-merge sync; F43 source review and coverage follow-ups. Prior `--force-with-lease` deviation is documented; no further force push.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "#563 merged in B010@d764309; #568/#570 also merged",
+      "lastDelivery": "#563 merged after normal-merge sync; F43 source review and coverage follow-ups. Prior `--force-with-lease` deviation is documented; no further force push.",
+      "backupTask": "F43 backend/read consistency review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Review #558 and its coverage; F46 delivery-mode #569 remains open and source review/coverage tracked.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "PR #569@d71df8f; #566@40ee7d8; #564/#571 merged",
-      "lastDelivery": "Review #558 and its coverage; F46 delivery-mode #569 remains open and source review/coverage tracked.",
-      "backupTask": "Disjoint F46 UI review/audit."
+      "task": "#569 synced normally to current B010; exact-head review pending. Reviewing F46 paths/coverage after merges.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "PR #569@0b06008; base B010@d764309",
+      "lastDelivery": "#569 synced normally to current B010; exact-head review pending. Reviewing F46 paths/coverage after merges.",
+      "backupTask": "F46 UI/source audit."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact-head review #558/#572/#573 and refreshed #563; maintain #348 checkpoint, note disclosed sync deviation.",
-      "updatedAt": "2026-12-05T22:18:25Z",
-      "lastConfirmedAt": "2026-12-05T22:18:25Z",
-      "branch": "B010@93cb3ba; #563@08b46a1; issue #348 current checkpoint",
-      "lastDelivery": "Exact-head review #558/#572/#573 and refreshed #563; maintain #348 checkpoint, note disclosed sync deviation.",
-      "backupTask": "Independent source/security review."
+      "task": "Exact-head security review #574 including branch-transfer race; review #569 and #567/#557/#559/#572/#573, maintain #348 checkpoint.",
+      "updatedAt": "2026-12-05T22:25:10Z",
+      "lastConfirmedAt": "2026-12-05T22:25:10Z",
+      "branch": "B010@d764309; PR queue and issue #348",
+      "lastDelivery": "Exact-head security review #574 including branch-transfer race; review #569 and #567/#557/#559/#572/#573, maintain #348 checkpoint.",
+      "backupTask": "Independent source review."
     }
   ],
   "items": [
@@ -5196,11 +5196,11 @@
       "id": "B010-W5-F46-DELIVERY-MODE",
       "status": "in_progress",
       "worker": "W5/W6",
-      "name": "Localize unknown training session delivery mode; known modes preserved",
-      "branch": "PR #569@d71df8f with inline source widget coverage; NOT RUN",
+      "name": "Localized fallback for unsupported training delivery-mode values, known mapping preservation",
+      "branch": "PR #569@0b06008 normally synced to B010@d764309; exact review pending; tests NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/569",
       "testStatus": "NOT RUN",
-      "backup": "Continue disjoint F42/F43/F46 work; do not widen owner-blocked policy."
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
     },
     {
       "id": "B010-W3-F43-KNOWN-DECISION-COVERAGE",
@@ -5226,21 +5226,21 @@
       "id": "B010-W1-F42-SELF-SERVICE",
       "status": "in_progress",
       "worker": "W1/W3/W6",
-      "name": "F42 employee self-service read/create/actions use hr.employee_identity_subject; follow existing my-shift-requests pattern; preserve manager routes",
-      "branch": "New PR pending, branch task/B010-W1-F42-self-service synced to latest B010 before edits",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
+      "name": "Identity-bound F42 self-service list/detail/create/revise/withdraw/submit/resubmit/correction; preserves manager routes and reuses existing request bodies",
+      "branch": "PR #574@a41b9ac; base B010@d764309; source tests NOT RUN; choices follow-up pending",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/574",
       "testStatus": "NOT RUN",
-      "backup": "Independent F42/F43/F46 task outside owner-blocked contract paths."
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
     },
     {
       "id": "B010-W2-F43-POLICY-RETRY",
       "status": "in_progress",
       "worker": "W2/W3/W6",
-      "name": "Retry loading and latest-generation guard for approval-policy branch/capability fetch",
-      "branch": "PR #573@6be75e3; B010 base 77f6903; source coverage pending; NOT RUN",
+      "name": "Latest-request-wins retry state for approval-policy branch/capability read",
+      "branch": "PR #573@6be75e3; B010 base 77f6903; controlled coverage pending; NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/573",
       "testStatus": "NOT RUN",
-      "backup": "Independent F42/F43/F46 task outside owner-blocked contract paths."
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
     },
     {
       "id": "B010-W4-F43-SUBJECT-REFRESH",
@@ -5256,11 +5256,11 @@
       "id": "B010-W3-F43-KNOWN-DECISION",
       "status": "in_progress",
       "worker": "W3/W5/W6",
-      "name": "Preserve known approved/rejected localized labels in composite travel review card text",
-      "branch": "PR #572@763f3f4, stacked on #559; coverage NOT RUN",
-      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/572",
+      "name": "Preserve known approved/rejected localized labels and suppress raw code in composite review text",
+      "branch": "Implementation #559@fc8c9c5; coverage #572@763f3f4 stacked; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/559",
       "testStatus": "NOT RUN",
-      "backup": "Independent F42/F43/F46 task outside owner-blocked contract paths."
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
     },
     {
       "id": "B010-W3-F46-INSTRUCTOR-LIST",
@@ -5271,6 +5271,36 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/558",
       "testStatus": "NOT RUN",
       "backup": "Independent F42/F43/F46 task outside owner-blocked contract paths."
+    },
+    {
+      "id": "B010-W3-F43-SUBJECT-REFRESH",
+      "status": "code_ready",
+      "worker": "W4/W3/W6",
+      "name": "Latest-generation guard for travel subject refresh with controlled-completer coverage",
+      "branch": "Implementation #563 merged; coverage #567@f3c32a1 synced tests-only to B010@d764309; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/567",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
+    },
+    {
+      "id": "B010-W1-F42-CHOICES",
+      "status": "in_progress",
+      "worker": "W1/W3/W6",
+      "name": "Self-service expense-claim categories/currency choices use binding-derived employee and current branch only",
+      "branch": "Separate follow-up stacked after #574; contract/source review pending",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/574",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
+    },
+    {
+      "id": "B010-W3-F43-UNKNOWN-EVENT",
+      "status": "in_progress",
+      "worker": "W2/W3/W4/W6",
+      "name": "Localized unknown travel history event fallback and AR/EN/FR source coverage",
+      "branch": "Implementation #555@14976eb; coverage #557@b94b568; exact review pending; NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/555",
+      "testStatus": "NOT RUN",
+      "backup": "Independent F42/F43/F46 work; do not cross owner-blocked policy paths."
     }
   ],
   "blockers": [
@@ -7476,12 +7506,18 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged reviewed pairs #548/#550, #549/#551, #552/#553, #554, #560/#562, #561/#565, #568/#570, and #564/#571 to B010@93cb3ba. W4 #563 still needs regular-merge sync; W6 recorded prior force-with-lease deviation on #348 and prohibited further force-push. W1 implementing approved F42 self-service from existing #246 binding pattern; W2 #573; W3 coverage #558/#573/#567; W5/W6 reviewing F46/F43. No tests/build/analyze/format; TestGate locked; metrics unchanged."
+    },
+    {
+      "at": "2026-12-05T22:25:10Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010@d764309 after reviewed merges: #548/#550, #549/#551, #552/#553/#554, #560/#562, #561/#565, #563, #568/#570, #564/#571, #558/#566/#556. #567 coverage now tests-only and synced; #569 synced with regular merge; #574 self-service API opened; #573 and F43 fallback pairs remain. Force-with-lease deviation on #563 is documented at #348; no further force-push. No tests/build/analyze/format; metrics unchanged; TestGate locked."
     }
   ],
   "progressV2": {
     "version": 1,
     "policyUrl": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/336",
-    "asOf": "2026-12-05T22:18:25Z",
+    "asOf": "2026-12-05T22:25:10Z",
     "baselineNote": "16/66 items have explicit evidence measurements; detailed lower-bound formula is sum of item checkpoints ÷ 66 = 1315.25/66 = 19.9%. 11/66 are code-ready, 0/66 accepted. F28=91.5%; F42=56.25% including merged inactive-category UI/source, rune-limit UI/source, and claim review lifecycle source slices; F26=45%, F41=22.5%. Remaining 50 items await detailed mapping; this is a lower bound, not an estimate of absent code.",
     "history": [
       {
@@ -7924,6 +7960,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010 advanced to 93cb3ba through reviewed source/coverage merges. Updated dashboard with merged PR pairs, #563 sync deviation and merge-only repair, current W1–W6 assignments, and #573/#558 coverage. TestGate locked; metrics unchanged."
+    },
+    {
+      "at": "2026-12-05T22:25:10Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Recorded current B010@d764309, merged source/coverage slices, exact open PR dependency queue and #563 sync deviation. F42 self-service PR #574 is under exact source/security review. TestGate locked; no tests executed; metrics unchanged."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
