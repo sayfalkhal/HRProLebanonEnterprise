@@ -25,8 +25,11 @@ String _myClaimStatus(BuildContext context, Object? value) => switch (value) {
 
 String _myClaimDate(Object? value) {
   if (value is! String) return '—';
-  final date = DateTime.tryParse(value);
-  if (date == null) return '—';
+  if (value.length < 10) return '—';
+  final dateText = value.substring(0, 10);
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dateText)) return '—';
+  final date = DateTime.tryParse('${dateText}T00:00:00Z');
+  if (date == null || date.toIso8601String().substring(0, 10) != dateText) return '—';
   return '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
