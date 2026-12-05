@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
 import '../data/host_client.dart';
+import '../data/travel_request_http_client.dart';
 import '../data/f44_goal_reference_source.dart';
 import '../data/f44_goal_http_client.dart';
 import 'branch_directory.dart';
@@ -15,6 +16,7 @@ import 'leave_calendar.dart';
 import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
+import 'travel_request_read_page.dart';
 import 'travel_review_queue_page.dart';
 import 'report_center_page.dart';
 import 'training_catalog_page.dart';
@@ -47,6 +49,18 @@ final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
           .watch(hostProvider)
           .organizationUnits(token, company.id);
       return directory.items.isNotEmpty;
+    });
+
+final _travelRequestAccessProvider = FutureProvider.autoDispose
+    .family<bool, Company>((ref, company) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final client = HostTravelRequestClient(
+        host: ref.watch(hostProvider),
+        token: token,
+        companyId: company.id,
+      );
+      return (await client.availableSubjects()).isNotEmpty;
     });
 
 final _trainingCatalogAccessProvider = FutureProvider.autoDispose
@@ -115,6 +129,7 @@ class CompanyDashboardPage extends ConsumerWidget {
             onPressed: () {
               ref.invalidate(dashboardProvider(company.id));
               ref.invalidate(branchAttendanceAccess);
+              ref.invalidate(_travelRequestAccessProvider(company));
             },
             icon: const Icon(Icons.refresh),
           ),
@@ -344,6 +359,39 @@ class CompanyDashboardPage extends ConsumerWidget {
                               ),
                             ),
                           Consumer(
+                            builder: (context, ref, _) => ref
+                                .watch(_travelRequestAccessProvider(company))
+                                .maybeWhen(
+                                  data: (allowed) => allowed
+                                      ? SizedBox(
+                                          width: metricWidth,
+                                          child: _QuickAccessCard(
+                                            key: const ValueKey('dashboard-f43-travel-entry'),
+                                            title: _text(context, 'طلبات السفر', 'Travel requests', 'Demandes de voyage'),
+                                            detail: _text(context, 'عرض الطلبات والتقديرات ضمن صلاحيات السفر.', 'View requests and estimates within travel access.', 'Consulter les demandes et estimations selon les droits de voyage.'),
+                                            icon: Icons.flight_takeoff_outlined,
+                                            onTap: () {
+                                              final token = ref.read(sessionProvider);
+                                              if (token == null) return;
+                                              final host = ref.read(hostProvider);
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) => TravelRequestReadPage(
+                                                    company: company,
+                                                    client: HostTravelRequestClient(
+                                                      host: host,
+                                                      token: token,
+                                                      companyId: company.id,
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                  orElse: () => const SizedBox.shrink(),
+                                ),
                             builder: (context, ref, _) => SizedBox(
                               width: metricWidth,
                               child: _QuickAccessCard(

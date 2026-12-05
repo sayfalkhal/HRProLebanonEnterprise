@@ -11,6 +11,32 @@ final class Fleet {
   final Pool<void> pool;
   final IdempotentOperations operations;
 
+  Future<Map<String, dynamic>> capabilities({
+    required String actor,
+    required String company,
+    String? branch,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT EXISTS (
+            SELECT 1 FROM hr.app_user u
+            WHERE u.id=CAST(@actor AS uuid) AND u.disabled_at IS NULL
+          ),
+          hr.fleet_scope_access(
+            CAST(@company AS uuid),CAST(@branch AS uuid),'fleet.manage'
+          )
+      '''),
+      parameters: {'actor': actor, 'company': company, 'branch': branch},
+    );
+    final row = rows.single;
+    return {
+      'capabilities': {
+        'can_manage': row[0] == true && row[1] == true,
+      },
+    };
+  });
+
   Future<List<Map<String, dynamic>>> vehicles({
     required String actor,
     required String company,
