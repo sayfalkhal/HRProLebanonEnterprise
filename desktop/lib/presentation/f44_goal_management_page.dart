@@ -59,6 +59,7 @@ class F44GoalManagementPage extends StatefulWidget {
 
 class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
   F44GoalListResult? _result;
+  List<F44GoalScope> _scopeOptions = const [];
   F44GoalScope? _scope;
   bool _loading = true;
   String? _error;
@@ -74,15 +75,41 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
 
   Future<void> _load() async {
     final generation = ++_loadGeneration;
+    final requestedScope = _scope;
     setState(() {
       _loading = true;
       _error = null;
+      _result = null;
     });
     try {
-      final result = await widget.client.list(F44GoalListFilter(scope: _scope));
+      if (_scopeOptions.isEmpty) {
+        try {
+          final scopes = await widget.client.availableScopes();
+          if (!mounted || generation != _loadGeneration) return;
+          setState(() => _scopeOptions = _mergeScopes(
+                const [
+                  F44GoalScope(
+                    type: F44GoalScopeType.company,
+                    id: null,
+                    label: 'Company',
+                    names: {'ar': 'الشركة', 'en': 'Company', 'fr': 'Entreprise'},
+                  ),
+                ],
+                scopes,
+              ));
+        } catch (_) {
+          // Goal data and capabilities come from the goals endpoint. A
+          // directory failure must not grant access or block a direct scope
+          // selected from the server response.
+        }
+      }
+      final result = await widget.client.list(
+        F44GoalListFilter(scope: requestedScope),
+      );
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _result = result;
+        _scopeOptions = _mergeScopes(_scopeOptions, result.scopes);
         _loading = false;
       });
     } catch (_) {
@@ -100,11 +127,52 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
     }
   }
 
+  List<F44GoalScope> _mergeScopes(
+    List<F44GoalScope> first,
+    List<F44GoalScope> second,
+  ) {
+    final result = <F44GoalScope>[...first];
+    for (final scope in second) {
+      if (!result.contains(scope)) result.add(scope);
+    }
+    return result;
+  }
+
+  Widget _scopeFilter(BuildContext context) => DropdownButtonFormField<F44GoalScope?>(
+    key: const ValueKey('f44-goal-scope-filter'),
+    initialValue: _scope,
+    decoration: InputDecoration(
+      labelText: _goalText(context, 'نطاق الأهداف', 'Goal scope', 'Périmètre des objectifs'),
+    ),
+    items: [
+      DropdownMenuItem<F44GoalScope?>(
+        value: null,
+        child: Text(_goalText(context, 'كل النطاقات المصرح بها', 'All authorized scopes', 'Tous les périmètres autorisés')),
+      ),
+      for (final scope in _scopeOptions)
+        DropdownMenuItem<F44GoalScope?>(
+          value: scope,
+          child: Text('${_scopeLabel(context, scope.type)} · ${_goalScopeName(context, scope)}'),
+        ),
+    ],
+    onChanged: _loading
+        ? null
+        : (scope) {
+            setState(() {
+              _scope = scope;
+              _result = null;
+            });
+            _load();
+          },
+  );
+
   String _operation(String signature) =>
       _operations.putIfAbsent(signature, newOperationId);
 
   Future<void> _createGoal() async {
-    if (_creating || _scope == null || _result?.canManage != true) return;
+    if (_creating || _loading || _scope == null || _result?.canManage != true) {
+      return;
+    }
     final input = await showDialog<F44GoalRevisionInput>(
       context: context,
       builder: (_) => F44GoalCreateDialog(
@@ -183,7 +251,9 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: _scope != null && _result?.canManage == true
+      floatingActionButton: !_loading &&
+              _scope != null &&
+              _result?.canManage == true
           ? FloatingActionButton.extended(
               key: const ValueKey('f44-goal-create'),
               onPressed: _creating ? null : _createGoal,
@@ -192,9 +262,25 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Column(
+              children: [
+                if (_scopeOptions.isNotEmpty) Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _scopeFilter(context),
+                ),
+                const Expanded(child: Center(child: CircularProgressIndicator())),
+              ],
+            )
           : _error != null
-          ? _errorPane(context, _error!, _load)
+          ? Column(
+              children: [
+                if (_scopeOptions.isNotEmpty) Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _scopeFilter(context),
+                ),
+                Expanded(child: _errorPane(context, _error!, _load)),
+              ],
+            )
           : _result == null
           ? const SizedBox.shrink()
           : RefreshIndicator(
@@ -210,28 +296,7 @@ class _F44GoalManagementPageState extends State<F44GoalManagementPage> {
                     'Les résultats suivent le périmètre et les droits du serveur. Les unités différentes ne sont pas agrégées en un score unique.',
                   )),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<F44GoalScope?>(
-                    key: const ValueKey('f44-goal-scope-filter'),
-                    initialValue: _scope,
-                    decoration: InputDecoration(
-                      labelText: _goalText(context, 'نطاق الأهداف', 'Goal scope', 'Périmètre des objectifs'),
-                    ),
-                    items: [
-                      DropdownMenuItem<F44GoalScope?>(
-                        value: null,
-                        child: Text(_goalText(context, 'كل النطاقات المصرح بها', 'All authorized scopes', 'Tous les périmètres autorisés')),
-                      ),
-                      for (final scope in _result!.scopes)
-                        DropdownMenuItem<F44GoalScope?>(
-                          value: scope,
-                          child: Text('${_scopeLabel(context, scope.type)} · ${_goalScopeName(context, scope)}'),
-                        ),
-                    ],
-                    onChanged: (scope) {
-                      setState(() => _scope = scope);
-                      _load();
-                    },
-                  ),
+                  _scopeFilter(context),
                   const SizedBox(height: 12),
                   if (_result!.goals.isEmpty)
                     Padding(

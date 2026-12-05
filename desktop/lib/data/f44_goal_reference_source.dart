@@ -31,7 +31,29 @@ class F44AuthorizedDirectoryReferences implements F44GoalReferenceSource {
 
   @override
   Future<List<F44GoalScope>> scopes() async {
-    final directory = await _directory();
+    EmployeeDirectoryResult directory;
+    try {
+      directory = await _directory();
+    } catch (_) {
+      // The employee directory is company-level. Branch goal access can be
+      // narrower, so use the independently authorized branch directory when
+      // the company employee-list gate is unavailable.
+      try {
+        final branchDirectory = await host.listBranches(token, company.id);
+        return [
+          for (final branch in branchDirectory.items)
+            if (!branch.archived)
+              F44GoalScope(
+                type: F44GoalScopeType.branch,
+                id: branch.id,
+                label: branch.code,
+                names: branch.names,
+              ),
+        ];
+      } catch (_) {
+        return const [];
+      }
+    }
     final scopes = <F44GoalScope>[];
     if (directory.canReadSensitive) {
       scopes.add(

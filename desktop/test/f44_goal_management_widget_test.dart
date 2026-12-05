@@ -57,6 +57,7 @@ class _FakeF44GoalClient implements F44GoalClient {
   F44GoalScopeType? choicesScope;
   String? choicesTargetId;
   F44GoalScope? lastFilterScope;
+  List<F44GoalScope> scopes = const [_scope, _branchScope];
   final List<Future<F44GoalListResult> Function(F44GoalListFilter)>
       listOverrides = [];
   final List<Future<F44GoalRecord> Function()> detailOverrides = [];
@@ -68,8 +69,14 @@ class _FakeF44GoalClient implements F44GoalClient {
     label: 'Employee A',
   );
 
+  static const _branchScope = F44GoalScope(
+    type: F44GoalScopeType.branch,
+    id: 'branch-b',
+    label: 'Branch B',
+  );
+
   @override
-  Future<List<F44GoalScope>> availableScopes() async => const [_scope];
+  Future<List<F44GoalScope>> availableScopes() async => scopes;
 
   @override
   Future<F44GoalListResult> list(F44GoalListFilter filter) async {
@@ -302,6 +309,80 @@ void main() {
     expect(find.text('Reduce response time'), findsOneWidget);
     expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
     expect(client.lastFilterScope?.id, 'employee-a');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company management uses the explicit company scope capability', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient();
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('f44-goal-scope-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Company · Company').last);
+    await tester.pumpAndSettle();
+
+    expect(client.lastFilterScope?.type, F44GoalScopeType.company);
+    expect(client.lastFilterScope?.id, isNull);
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('branch scope switch clears prior manage capability while loading', (
+    tester,
+  ) async {
+    final client = _FakeF44GoalClient()
+      ..listOverrides.add((_) async => F44GoalListResult(
+            goals: [],
+            canRead: false,
+            canManage: false,
+            scopes: const [_FakeF44GoalClient._scope, _FakeF44GoalClient._branchScope],
+          ))
+      ..listOverrides.add((_) async => F44GoalListResult(
+            goals: [_goal()],
+            canRead: true,
+            canManage: true,
+            scopes: const [_FakeF44GoalClient._scope, _FakeF44GoalClient._branchScope],
+          ));
+    const company = Company('company-a', 'A', {'en': 'Company A'});
+    await tester.pumpWidget(
+      _app(F44GoalManagementPage(company: company, client: client)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('f44-goal-scope-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Branch · Branch B').last);
+    await tester.pumpAndSettle();
+    expect(client.lastFilterScope?.id, 'branch-b');
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsOneWidget);
+
+    final pending = Completer<F44GoalListResult>();
+    client.listOverrides.add((_) => pending.future);
+    await tester.tap(find.byKey(const ValueKey('f44-goal-scope-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Employee · Employee A').last);
+    await tester.pump();
+
+    expect(client.lastFilterScope?.id, 'employee-a');
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.complete(F44GoalListResult(
+      goals: [client.record],
+      canRead: true,
+      canManage: false,
+      scopes: const [_FakeF44GoalClient._scope, _FakeF44GoalClient._branchScope],
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f44-goal-create')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -35,8 +35,6 @@ class HostF44GoalClient implements F44GoalClient {
 
   @override
   Future<F44GoalListResult> list(F44GoalListFilter filter) async {
-    final scopes = await references.scopes();
-    final labels = await references.employeeLabels();
     final scope = filter.scope;
     final query = <String, String>{
       if (scope != null) 'scope_kind': _scopeKey(scope.type),
@@ -53,18 +51,34 @@ class HostF44GoalClient implements F44GoalClient {
     };
     final body = await _request('GET', _collection, query: query);
     final capabilities = Map<String, dynamic>.from(body['capabilities'] as Map);
-    final goals = (body['goals'] as List)
+    final rows = (body['goals'] as List)
+        .map((value) => Map<String, dynamic>.from(value as Map))
+        .toList(growable: false);
+    // The goals API is the authority for scope read/manage. Optional directory
+    // enrichment must not prevent a branch-scoped reader from seeing rows that
+    // the server already returned under RLS.
+    final scopes = await _bestEffortScopes();
+    final labels = await _bestEffortEmployeeLabels();
+    final goals = rows
         .map((value) => _listRecord(
-              Map<String, dynamic>.from(value as Map),
+              value,
               scopes: scopes,
               employeeLabels: labels,
             ))
         .toList();
+    final visibleScopes = <F44GoalScope>[
+      ...scopes,
+      for (final goal in goals)
+        if (!scopes.any((scope) => scope == goal.scope)) goal.scope,
+      if (scope != null && !scopes.any((item) => item == scope) &&
+          !goals.any((goal) => goal.scope == scope))
+        scope,
+    ];
     return F44GoalListResult(
       goals: goals,
       canRead: capabilities['can_read'] == true,
       canManage: capabilities['can_manage'] == true,
-      scopes: scopes,
+      scopes: visibleScopes,
     );
   }
 
@@ -85,14 +99,30 @@ class HostF44GoalClient implements F44GoalClient {
   @override
   Future<F44GoalRecord> detail(String goalId) async {
     final body = await _request('GET', '$_collection/$goalId');
-    final scopes = await references.scopes();
-    final employeeLabels = await references.employeeLabels();
+    final scopes = await _bestEffortScopes();
+    final employeeLabels = await _bestEffortEmployeeLabels();
     return _detailRecord(
       Map<String, dynamic>.from(body['goal'] as Map),
       capabilities: Map<String, dynamic>.from(body['capabilities'] as Map),
       scopes: scopes,
       employeeLabels: employeeLabels,
     );
+  }
+
+  Future<List<F44GoalScope>> _bestEffortScopes() async {
+    try {
+      return await references.scopes();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, String>> _bestEffortEmployeeLabels() async {
+    try {
+      return await references.employeeLabels();
+    } catch (_) {
+      return const {};
+    }
   }
 
   @override
@@ -455,7 +485,18 @@ class HostF44GoalClient implements F44GoalClient {
     for (final scope in scopes) {
       if (scope.type == type && scope.id == id) return scope;
     }
-    return F44GoalScope(type: type, id: id, label: '');
+    if (type == F44GoalScopeType.company) {
+      return const F44GoalScope(
+        type: F44GoalScopeType.company,
+        id: null,
+        label: 'Company',
+        names: {'ar': 'الشركة', 'en': 'Company', 'fr': 'Entreprise'},
+      );
+    }
+    if (id == null || id.isEmpty) {
+      throw const FormatException('Missing exact goal scope ID');
+    }
+    return F44GoalScope(type: type, id: id, label: id);
   }
 
   String _scopeKey(F44GoalScopeType type) => switch (type) {
