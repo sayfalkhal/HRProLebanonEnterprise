@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:23:45Z",
+  "updatedAt": "2026-12-05T06:25:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -46,22 +46,22 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Resolve F46 dispatch dependency by integrating/reviewing exact API PR heads; keep F43 work moving.",
-      "updatedAt": "2026-12-05T06:20:00Z",
-      "lastConfirmedAt": "2026-12-05T06:20:00Z",
-      "branch": "task/B010-M-F46-training-catalog@e6c7657",
-      "lastDelivery": "W6 found #366@e6c7657 dispatch imports request/data classes absent from that tree; API PR integration order review assigned."
+      "task": "F46 backend foundation/API dependency set merged to batch/B010; F43 dispatch/UI and remaining F46 UI/source suite continue.",
+      "updatedAt": "2026-12-05T06:25:00Z",
+      "lastConfirmedAt": "2026-12-05T06:25:00Z",
+      "branch": "batch/B010@459d601",
+      "lastDelivery": "#366@459d601 includes migration117, runtime grants and all five dispatched source pairs; NOT RUN and not functionally accepted."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "#381 session-instructor assignment panel delivered; coordinate embedding into #368 session page and parent session version update; source-only.",
-      "updatedAt": "2026-12-05T06:22:00Z",
-      "lastConfirmedAt": "2026-12-05T06:22:00Z",
+      "task": "Embed #381 session-instructor assignment panel into #368 session UI on a separate stacked PR; update parent session version.",
+      "updatedAt": "2026-12-05T06:25:00Z",
+      "lastConfirmedAt": "2026-12-05T06:25:00Z",
       "branch": "task/B010-W1-F46-instructor-assignment-ui@2ae5b31",
-      "lastDelivery": "#381 draft against batch/B010 adds localized assignment client/panel; component not yet embedded in #368."
+      "lastDelivery": "#381@2ae5b31 standalone component/client delivered; embedding follow-up assigned."
     },
     {
       "id": "W2",
@@ -101,20 +101,20 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Finish source-only pass and publish F43 approval policy client/UI on batch/B010; document accidental git diff --check; no further checks.",
-      "updatedAt": "2026-12-05T06:22:00Z",
-      "lastConfirmedAt": "2026-12-05T06:22:00Z",
-      "branch": "task/B010-W5-F43-approval-policy-ui",
-      "lastDelivery": "F43 scoped policy UI/client + source cases written; an accidental git diff --check was reported, no tests/build/analyze/format ran; checkpoint pending."
+      "task": "Open draft PR for F43 approval policy UI/client at d9d2a00; scoped branch/reviewer endpoints, AR/EN/FR source cases; NOT RUN.",
+      "updatedAt": "2026-12-05T06:25:00Z",
+      "lastConfirmedAt": "2026-12-05T06:25:00Z",
+      "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
+      "lastDelivery": "Policy UI/client and source widget cases committed; draft PR request sent, no tests/build/analyze/format, accidental diff-check disclosed."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #368/#370/#373 and aggregate #382 file/dependency integration; prior #365/#378 check clean. Then F43 API review.",
-      "updatedAt": "2026-12-05T06:23:45Z",
-      "lastConfirmedAt": "2026-12-05T06:23:45Z",
+      "task": "Review #382 aggregate F46 UI/source dependency integration and #368/#370/#373; then review W1 #381 embed and W4 F43 API.",
+      "updatedAt": "2026-12-05T06:25:00Z",
+      "lastConfirmedAt": "2026-12-05T06:25:00Z",
       "branch": "PR review #382/#368/#370/#373",
       "lastDelivery": "W3 opened #382@1b10923 with source/test suite and UI dependency commits; W6 reviewing stack safety."
     }
@@ -3825,10 +3825,10 @@
       "id": "B010-F43-APPROVAL-POLICY-UI",
       "status": "in_progress",
       "worker": "W5",
-      "name": "Localized F43 company/branch ordered reviewer policy UI; no defaults/fallback; same-scope reviewers, NOT RUN.",
-      "branch": "task/B010-W5-F43-approval-policy-ui (assigned)",
+      "name": "W5 pushed source head d9d2a00: exact branch-scoped policy page/client, at least two active distinct reviewers, op-id and If-Match updates, AR/EN/FR source widget cases; PR pending. No tests.",
+      "branch": "task/B010-W5-F43-approval-policy-ui@d9d2a00",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/224",
-      "updatedAt": "2026-12-05T06:05:30Z"
+      "updatedAt": "2026-12-05T06:25:00Z"
     },
     {
       "id": "B010-F46-GRANTS-REVIEW",
@@ -3910,6 +3910,15 @@
       "branch": "task/B010-W3-F46-training-tests@1b10923",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/382",
       "updatedAt": "2026-12-05T06:23:45Z"
+    },
+    {
+      "id": "B010-F46-BACKEND-FOUNDATION",
+      "status": "in_progress",
+      "worker": "M/W1/W4/W6",
+      "name": "Merged #366@459d601 into batch/B010: migration117, runtime grants (#367), session/registration/results/instructor/assignment handler+data source pairs (#369/#371/#372/#374/#377). Source tree integrated; NOT RUN, not functionally accepted.",
+      "branch": "batch/B010@459d601",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
+      "updatedAt": "2026-12-05T06:25:00Z"
     }
   ],
   "blockers": [
@@ -5197,6 +5206,18 @@
       "worker": "W6",
       "status": "active",
       "message": "Assigned integration review of #382 and F46 UI dependencies; no checks."
+    },
+    {
+      "at": "2026-12-05T06:25:00Z",
+      "worker": "M",
+      "status": "completed",
+      "message": "Merged F46 backend foundation/API source set #366@459d601 into batch/B010 after confirming all dispatcher dependencies present; no checks/tests, not accepted."
+    },
+    {
+      "at": "2026-12-05T06:25:00Z",
+      "worker": "W5",
+      "status": "active",
+      "message": "Pushed F43 approval policy UI/client source at d9d2a00; draft PR requested; cases NOT RUN; accidental diff-check disclosed."
     }
   ],
   "progressV2": {
