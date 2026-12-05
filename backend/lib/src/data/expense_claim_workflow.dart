@@ -458,7 +458,9 @@ final class ExpenseClaimWorkflow {
   }) => pool.runTx((tx) async {
     await _actor(tx,actor);
     final cycles=await tx.execute(Sql.named('''
-      SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status
+      SELECT cycle,revision,policy_id::text,policy_version,submitted_by::text,status,
+        limit_policy_id::text,limit_policy_version,limit_kind,limit_amount::text,
+        limit_match_kind,limit_job_title_id::text,limit_effective_on::text
       FROM hr.expense_claim_review_cycle WHERE company_id=CAST(@company AS uuid)
         AND employee_id=CAST(@employee AS uuid) AND claim_id=CAST(@claim AS uuid) ORDER BY cycle
     '''),parameters:{'company':company,'employee':employee,'claim':claim});
@@ -473,7 +475,11 @@ final class ExpenseClaimWorkflow {
           AND s.cycle=@cycle ORDER BY s.step_number
       '''),parameters:{'company':company,'claim':claim,'cycle':c[0]});
       result.add({'cycle':c[0],'revision':c[1],'policy_id':c[2],'policy_version':c[3],
-        'submitted_by':c[4],'status':c[5],'steps':[for(final s in steps){
+        'submitted_by':c[4],'status':c[5],
+        'limit':c[6]==null ? null : {
+          'policy_id':c[6],'version':c[7],'kind':c[8],'amount':c[9],
+          'match_kind':c[10],'job_title_id':c[11],'effective_on':c[12],
+        },'steps':[for(final s in steps){
           'step_number':s[0],'reviewer_user_id':s[1],'decision':s[2],
           'reason':s[3],'actor_id':s[4],'decided_at':s[5],
         }]});
