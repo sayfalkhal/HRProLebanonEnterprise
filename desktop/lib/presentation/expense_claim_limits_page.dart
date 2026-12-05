@@ -123,7 +123,10 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
   Future<void> _create() async {
     final snapshot = _snapshot;
     if (snapshot == null || !snapshot.canConfigure || _busy) return;
-    if (snapshot.categories.isEmpty || snapshot.currencies.isEmpty) {
+    final activeCategories = snapshot.categories
+        .where((category) => category.active)
+        .toList();
+    if (activeCategories.isEmpty || snapshot.currencies.isEmpty) {
       setState(() {
         _error = StateError('No active category or currency is configured in this exact scope.');
       });
@@ -132,7 +135,7 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
     final draft = await showDialog<_LimitDraft>(
       context: context,
       builder: (context) => _LimitDialog(
-        categories: snapshot.categories,
+        categories: activeCategories,
         currencies: snapshot.currencies,
       ),
     );
@@ -224,8 +227,18 @@ class _ExpenseClaimLimitsPageState extends ConsumerState<ExpenseClaimLimitsPage>
     final category = _snapshot?.categories
         .where((candidate) => candidate.id == categoryId)
         .firstOrNull;
-    if (category == null) return categoryId;
-    return '${category.code} · ${category.label(language)}';
+    if (category == null) {
+      return _expenseLimitText(
+        context,
+        'الفئة غير متاحة في هذا النطاق',
+        'Category unavailable in this scope',
+        'Catégorie indisponible dans cette portée',
+      );
+    }
+    final inactiveLabel = category.active
+        ? ''
+        : _expenseLimitText(context, ' · غير نشطة', ' · Inactive', ' · Inactive');
+    return '${category.code} · ${category.label(language)}$inactiveLabel';
   }
 
   @override
