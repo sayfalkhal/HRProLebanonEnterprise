@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-05T06:18:30Z",
+  "updatedAt": "2026-12-05T06:20:00Z",
   "currentPhase": 4,
   "currentSubphase": "F43 · السفر / F46 · التدريب / F47 · سيارات الشركة",
   "currentBatch": "B010 · #353/#358 merged; batch/B010@7939a70; development@bbc0f05; manager F46 branch task/B010-M-F46-training-catalog@e6c7657 (draft, not merged). F43 parallel work branches from this integration base.",
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "F46 integration/review; documentation PR #379 updates six-worker operating model; then F43 dispatch after W4 handoff.",
-      "updatedAt": "2026-12-05T06:18:30Z",
-      "lastConfirmedAt": "2026-12-05T06:18:30Z",
+      "task": "Resolve F46 dispatch dependency by integrating/reviewing exact API PR heads; keep F43 work moving.",
+      "updatedAt": "2026-12-05T06:20:00Z",
+      "lastConfirmedAt": "2026-12-05T06:20:00Z",
       "branch": "task/B010-M-F46-training-catalog@e6c7657",
-      "lastDelivery": "Merged docs PR #379@a7c9c1 into batch/B010; F43 #380 subject identity decision open; integration continues."
+      "lastDelivery": "W6 found #366@e6c7657 dispatch imports request/data classes absent from that tree; API PR integration order review assigned."
     },
     {
       "id": "W1",
@@ -112,11 +112,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Read-only review #374@823dc6d and #378@48db920 complete; take F43 API review when W4 posts head; secondary F46 review as needed.",
-      "updatedAt": "2026-12-05T06:15:00Z",
-      "lastConfirmedAt": "2026-12-05T06:15:00Z",
+      "task": "Read-only integration map for #366 missing F46 handler dependencies (#369/#371/#372/#374/#377) and #367 grants/migration compatibility.",
+      "updatedAt": "2026-12-05T06:20:00Z",
+      "lastConfirmedAt": "2026-12-05T06:20:00Z",
       "branch": "PR review #374/#378",
-      "lastDelivery": "Confirmed #374 branch read/manage/review scope and company-only writes; #378 branch readers survive provider 403. No fixes/checks needed."
+      "lastDelivery": "#365/#378 UI review clean; identified dangling handler imports in #366@e6c7657 and is mapping safe merge order."
     }
   ],
   "items": [
@@ -3892,6 +3892,15 @@
       "branch": "issue #380",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/380",
       "updatedAt": "2026-12-05T06:17:00Z"
+    },
+    {
+      "id": "B010-M-F46-DISPATCH-DEPENDENCIES",
+      "status": "blocked",
+      "worker": "M/W6/W1",
+      "name": "W6 source review found #366@e6c7657 dispatch imports F46 session/registration/results/instructor request classes absent from that commit tree. Must integrate API PR branches as dependencies; W6 maps exact heads/order before merge.",
+      "branch": "PR #366@e6c7657",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/366",
+      "updatedAt": "2026-12-05T06:20:00Z"
     }
   ],
   "blockers": [
@@ -3930,7 +3939,8 @@
     "Process integrity: W4 reported an accidental `git diff --check` while reviewing the two-line helper grant delta (05:43 UTC); no tests/build/analyze/format/DB checks were run. No further check commands.",
     "Resolved: F46 #372 result-row lock contention was removed at c8ddd3b; W6 re-review confirms same-op receipt serialization and stale-version 409. W3 source regression remains NOT RUN.",
     "AWAITING OWNER: F46 approved-result timeline link #375; no legacy row is fabricated or duplicated while mapping of required legacy type/status/integer hours is unresolved. All other F46 work continues.",
-    "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues."
+    "F43 reviewer-vs-subject separation awaits owner decision #380/#246 because employee and app-user identity mapping is absent. Only this guarantee is blocked; scoped reviewer/policy/request work continues.",
+    "F46 dispatcher integration is not code-ready at #366@e6c7657: it references request/data source classes that are not yet present in its tree. W6 is mapping dependencies; do not merge/claim complete until included. Independent UI/API work continues."
   ],
   "events": [
     {
@@ -5146,6 +5156,12 @@
       "worker": "M",
       "status": "completed",
       "message": "Merged documentation-only PR #379 into batch/B010 at a7c9c1d; no tests/checks."
+    },
+    {
+      "at": "2026-12-05T06:20:00Z",
+      "worker": "W6",
+      "status": "blocked",
+      "message": "Found missing source dependencies in #366 dispatch tree; exact API PR heads/order under review before integration."
     }
   ],
   "progressV2": {
