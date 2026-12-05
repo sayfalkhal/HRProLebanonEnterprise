@@ -87,11 +87,14 @@ final class TrainingRegistrations {
         final locked = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, locked.branch);
         await _lockSensitiveEmployee(tx, company, employee);
-        if (locked.status != 'scheduled' &&
-            !(locked.status == 'draft' && status == 'invited')) {
+        final canCreateRegistration =
+            (locked.status == 'draft' && status == 'invited') ||
+            (locked.status == 'scheduled' &&
+                (status == 'invited' || status == 'registered'));
+        if (!canCreateRegistration) {
           throw const OperationConflict();
         }
-        if (status == 'registered' && locked.capacity != null) {
+        if (_seatStatuses.contains(status) && locked.capacity != null) {
           final count = await _registrationCount(tx, company, session);
           if (count >= locked.capacity!) throw const OperationConflict();
         }
