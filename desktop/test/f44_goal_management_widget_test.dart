@@ -627,6 +627,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final localeCase in [
+    (locale: 'ar', label: 'تاريخ المراجعة'),
+    (locale: 'en', label: 'Reviewed'),
+    (locale: 'fr', label: 'Examiné'),
+  ]) {
+    testWidgets(
+      'reviewed result displays its timestamp in ${localeCase.locale}',
+      (tester) async {
+        final client = _FakeF44GoalClient()
+          ..record = _goal(
+            status: 'approved',
+            actuals: const [
+              F44GoalResultEntry(
+                id: 'actual-reviewed',
+                revisionVersion: 2,
+                actual: '15',
+                source: 'manual',
+                effectiveOn: '2026-08-01',
+                recordedAt: '2026-08-01T10:00:00Z',
+                decision: 'approve',
+                reviewedAt: '2026-08-02T12:30:00Z',
+              ),
+            ],
+          );
+        await tester.pumpWidget(
+          _app(
+            F44GoalDetailPage(goalId: 'goal-a', client: client),
+            locale: localeCase.locale,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('${localeCase.label}: 2026-08-02T12:30:00Z'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('revision editor preserves fields and uses current version', (
     tester,
   ) async {
