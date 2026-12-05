@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
 import '../data/host_client.dart';
+import '../data/travel_request_http_client.dart';
+import '../data/f44_goal_reference_source.dart';
+import '../data/f44_goal_http_client.dart';
 import 'branch_directory.dart';
 import 'employee_directory.dart';
 import 'employee_contracts.dart';
@@ -14,6 +17,12 @@ import 'payroll_periods_page.dart';
 import 'organization_directory.dart';
 import 'company_access.dart';
 import 'travel_approval_policy_page.dart';
+import 'travel_request_read_page.dart';
+import 'travel_review_queue_page.dart';
+import 'report_center_page.dart';
+import 'training_catalog_page.dart';
+import 'training_sessions_page.dart';
+import 'f44_goal_management_page.dart';
 
 final _branchAttendanceAccessProvider = FutureProvider.autoDispose
     .family<bool, String>((ref, companyId) async {
@@ -43,6 +52,57 @@ final _organizationDirectoryAccessProvider = FutureProvider.autoDispose
       return directory.items.isNotEmpty;
     });
 
+final _travelRequestAccessProvider = FutureProvider.autoDispose
+    .family<bool, Company>((ref, company) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final client = HostTravelRequestClient(
+        host: ref.watch(hostProvider),
+        token: token,
+        companyId: company.id,
+      );
+      return (await client.availableSubjects()).isNotEmpty;
+    });
+
+final _trainingCatalogAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final host = ref.watch(hostProvider);
+      try {
+        final result = await host.trainingProviders(token, companyId);
+        final capabilities = result.capabilities;
+        if (capabilities.canRead ||
+            capabilities.canManage ||
+            capabilities.canReview) {
+          return true;
+        }
+      } on HostError catch (error) {
+        if (error.reason == ApiFailure.unauthorized) rethrow;
+      }
+      // Instructor rows are readable by branch-scoped training roles even
+      // when company-scoped provider metadata is not available to the actor.
+      final instructors = await host.trainingInstructors(token, companyId);
+      final capabilities = instructors.capabilities;
+      return capabilities.canRead ||
+          capabilities.canManage ||
+          capabilities.canReview;
+    });
+
+final _trainingSessionsAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) throw const HostError(ApiFailure.unauthorized);
+      final result = await ref
+          .watch(hostProvider)
+          .trainingSessions(token, companyId);
+      final capabilities = result.capabilities;
+      return capabilities.canRead ||
+          capabilities.canManage ||
+          capabilities.canEnroll ||
+          capabilities.canRecordAttendance ||
+          capabilities.canReview;
+    });
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -70,6 +130,7 @@ class CompanyDashboardPage extends ConsumerWidget {
             onPressed: () {
               ref.invalidate(dashboardProvider(company.id));
               ref.invalidate(branchAttendanceAccess);
+              ref.invalidate(_travelRequestAccessProvider(company));
             },
             icon: const Icon(Icons.refresh),
           ),
@@ -118,7 +179,13 @@ class CompanyDashboardPage extends ConsumerWidget {
                               orElse: () => false,
                             );
                         return branchCanReadAttendance
-                            ? _attendanceQuickAccessCard(context)
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _reportCenterQuickAccessCard(context),
+                                  _attendanceQuickAccessCard(context),
+                                ],
+                              )
                             : const SizedBox.shrink();
                       },
                     ),
@@ -218,6 +285,10 @@ class CompanyDashboardPage extends ConsumerWidget {
                         spacing: 12,
                         runSpacing: 12,
                         children: [
+                          SizedBox(
+                            width: metricWidth,
+                            child: _reportCenterQuickAccessCard(context),
+                          ),
                           Consumer(
                             builder: (context, ref, _) => TravelApprovalPolicyEntry(
                               company: company,
@@ -294,6 +365,89 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          Consumer(
+                            builder: (context, ref, _) => ref
+                                .watch(_travelRequestAccessProvider(company))
+                                .maybeWhen(
+                                  data: (allowed) => allowed
+                                      ? SizedBox(
+                                          width: metricWidth,
+                                          child: _QuickAccessCard(
+                                            key: const ValueKey('dashboard-f43-travel-entry'),
+                                            title: _text(context, 'طلبات السفر', 'Travel requests', 'Demandes de voyage'),
+                                            detail: _text(context, 'عرض الطلبات والتقديرات ضمن صلاحيات السفر.', 'View requests and estimates within travel access.', 'Consulter les demandes et estimations selon les droits de voyage.'),
+                                            icon: Icons.flight_takeoff_outlined,
+                                            onTap: () {
+                                              final token = ref.read(sessionProvider);
+                                              if (token == null) return;
+                                              final host = ref.read(hostProvider);
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) => TravelRequestReadPage(
+                                                    company: company,
+                                                    client: HostTravelRequestClient(
+                                                      host: host,
+                                                      token: token,
+                                                      companyId: company.id,
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                  orElse: () => const SizedBox.shrink(),
+                                ),
+                            builder: (context, ref, _) => SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-f44-goals-entry'),
+                                title: _text(context, 'الأهداف ومؤشرات الأداء', 'Goals and KPIs', 'Objectifs et indicateurs'),
+                                detail: _text(context, 'إدارة الأهداف والنتائج اليدوية ضمن النطاق المصرح به.', 'Manage goals and manual results within your authorized scope.', 'Gérer les objectifs et résultats manuels dans votre périmètre autorisé.'),
+                                icon: Icons.track_changes_outlined,
+                                onTap: () {
+                                  final token = ref.read(sessionProvider);
+                                  if (token == null) return;
+                                  final host = ref.read(hostProvider);
+                                  final references = F44AuthorizedDirectoryReferences(
+                                    host: host,
+                                    token: token,
+                                    company: company,
+                                  );
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => F44GoalManagementPage(
+                                        company: company,
+                                        client: HostF44GoalClient(
+                                          host: host,
+                                          token: token,
+                                          companyId: company.id,
+                                          references: references,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => _trainingCatalogEntry(
+                              context,
+                              company,
+                              ref.watch(_trainingCatalogAccessProvider(company.id)),
+                              metricWidth: metricWidth,
+                            ),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => _trainingSessionsEntry(
+                              context,
+                              company,
+                              ref.watch(_trainingSessionsAccessProvider(company.id)),
+                              metricWidth: metricWidth,
+                            ),
+                          ),
                           if (summary.canReadEmployees)
                             SizedBox(
                               width: metricWidth,
@@ -478,6 +632,32 @@ class CompanyDashboardPage extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-travel-review-entry'),
+                              title: _text(
+                                context,
+                                'مراجعة طلبات السفر',
+                                'Travel review queue',
+                                'File de révision des voyages',
+                              ),
+                              detail: _text(
+                                context,
+                                'اختر نطاق الشركة أو فرعاً لمراجعة الخطوات المسندة إليك.',
+                                'Choose company or branch scope to review steps assigned to you.',
+                                'Choisissez le périmètre entreprise ou une succursale pour examiner les étapes qui vous sont attribuées.',
+                              ),
+                              icon: Icons.flight_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TravelReviewQueuePage(
+                                    company: company,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -521,6 +701,28 @@ class CompanyDashboardPage extends ConsumerWidget {
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AttendancePage(company: company),
+      ),
+    ),
+  );
+
+  Widget _reportCenterQuickAccessCard(BuildContext context) => _QuickAccessCard(
+    key: const ValueKey('dashboard-report-center-entry'),
+    title: _text(
+      context,
+      'مركز التقارير',
+      'Report center',
+      'Centre de rapports',
+    ),
+    detail: _text(
+      context,
+      'افتح التقارير الحالية ضمن نطاق صلاحياتك.',
+      'Open existing reports within your authorized scope.',
+      'Ouvrez les rapports existants dans votre périmètre autorisé.',
+    ),
+    icon: Icons.assessment_outlined,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReportCenterPage(company: company),
       ),
     ),
   );
@@ -666,6 +868,76 @@ Widget _organizationEntry(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => OrganizationDirectory(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
+
+Widget _trainingCatalogEntry(
+  BuildContext context,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            key: const ValueKey('dashboard-training-catalog-entry'),
+            title: _text(
+              context,
+              'كتالوج التدريب',
+              'Training catalog',
+              'Catalogue de formation',
+            ),
+            detail: _text(
+              context,
+              'إدارة مزوّدي التدريب والدورات حسب الصلاحيات.',
+              'Manage training providers and courses within your access.',
+              'Gérez les prestataires et les cours selon vos accès.',
+            ),
+            icon: Icons.school_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TrainingCatalogPage(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
+
+Widget _trainingSessionsEntry(
+  BuildContext context,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            key: const ValueKey('dashboard-training-sessions-entry'),
+            title: _text(
+              context,
+              'جدول جلسات التدريب',
+              'Training sessions',
+              'Sessions de formation',
+            ),
+            detail: _text(
+              context,
+              'عرض مواعيد جلسات التدريب وإدارتها حسب الصلاحيات.',
+              'View and manage scheduled training sessions within your access.',
+              'Consultez et gérez les sessions selon vos accès.',
+            ),
+            icon: Icons.event_note_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TrainingSessionsPage(company: company),
               ),
             ),
           ),

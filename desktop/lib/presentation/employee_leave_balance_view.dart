@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import 'employee_leave_balance_adjustment_workflow.dart';
 import 'employee_leave_balance_opening_workflow.dart';
 
 String _leaveBalanceText(String locale, String ar, String en, String fr) =>
@@ -860,6 +861,16 @@ final class _EmployeeLeaveBalanceViewState
           company: widget.company,
           employee: widget.employee,
         ),
+        if (_leaveType != null)
+          EmployeeLeaveBalanceAdjustmentWorkflow(
+            key: ValueKey('employee-leave-adjustment-${widget.employee.id}-$_leaveType'),
+            company: widget.company,
+            employee: widget.employee,
+            leaveType: _leaveType,
+            onAdjusted: () {
+              if (mounted && _asOf != null && !_loading) _loadBalance();
+            },
+          ),
       ],
     );
   }
