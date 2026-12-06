@@ -3062,6 +3062,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       'Employee rule',
       'Règle de l’employé',
     ),
+    'combined' => _attendanceText(
+      context,
+      'قواعد الفرع ونوع التوظيف مجتمعة',
+      'Combined branch and employment-type rules',
+      'Règles combinées de succursale et de type d’emploi',
+    ),
     _ => _attendanceText(
       context,
       'مصدر القرار',
@@ -3575,7 +3581,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   _holidayApplicabilitySourceLabel(
                     holiday['applicability_source'],
                   ),
-                  if (holiday['applicability_effective_from'] is String)
+                  if (holiday['applicability_source'] != 'combined' &&
+                      holiday['applicability_effective_from'] is String)
                     '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${holiday['applicability_effective_from']}',
                 ],
               ].join(' · ');
