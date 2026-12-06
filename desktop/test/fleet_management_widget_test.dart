@@ -266,39 +266,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('empty vehicle history is localized in Arabic', (tester) async {
-    final client = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
-        return _json({'vehicles': [_vehicle()]}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _vehiclePath) {
-        return _json({'vehicle': _vehicle()}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
-        return _json({'assignments': []}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
-        return _json({'service_records': []}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
-        return _json({'expense_records': []}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _historyPath) {
-        return _json({'history': []}, 200);
-      }
-      return _json({'error': 'not_found'}, 404);
-    });
+  testWidgets(
+    'empty vehicle history is localized in Arabic, English, and French',
+    (tester) async {
+      const cases = [
+        (
+          locale: Locale('ar'),
+          historyTab: 'السجل',
+          title: 'سجل تدقيق المركبة',
+          empty: 'لا يوجد سجل تدقيق للمركبة.',
+        ),
+        (
+          locale: Locale('en'),
+          historyTab: 'History',
+          title: 'Vehicle audit history',
+          empty: 'No vehicle history recorded.',
+        ),
+        (
+          locale: Locale('fr'),
+          historyTab: 'Historique',
+          title: 'Historique d’audit du véhicule',
+          empty: 'Aucun historique du véhicule.',
+        ),
+      ];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+          return _json({'vehicles': [_vehicle()]}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _vehiclePath) {
+          return _json({'vehicle': _vehicle()}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+          return _json({'assignments': []}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+          return _json({'service_records': []}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+          return _json({'expense_records': []}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _historyPath) {
+          return _json({'history': []}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
 
-    await _mount(tester, client, locale: const Locale('ar'));
-    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('السجل'));
-    await tester.pumpAndSettle();
+      for (final testCase in cases) {
+        await _mount(tester, client, locale: testCase.locale);
+        await tester.tap(
+          find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.historyTab));
+        await tester.pumpAndSettle();
 
-    expect(find.text('سجل تدقيق المركبة'), findsOneWidget);
-    expect(find.text('لا يوجد سجل تدقيق للمركبة.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+        expect(find.text(testCase.title), findsOneWidget);
+        expect(find.text(testCase.empty), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('summary history can retry after a transient read error', (
     tester,
