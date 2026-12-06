@@ -1,6 +1,6 @@
 # F26 combined holiday snapshot source matrix
 
-**Source dependency:** W1 PR #627 corrected head `84f5fded5fbd9017b58c54c86b86dee19a6243ec`, based on B010@`18fcaa7944cfdc3110c472fca83be1bca738311a`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
+**Source dependency:** W1 PR #627 implementation head `84f5fded5fbd9017b58c54c86b86dee19a6243ec` was merged to B010 at `cc9e0584a0a26ff1ea7c12d932e0aaa47ac112a7`. Current B010 base: `cc9e0584a0a26ff1ea7c12d932e0aaa47ac112a7`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
