@@ -73,6 +73,26 @@ String? _fleetCorrectionLabel(BuildContext context, Object? correctsRecordId) =>
           )
         : null;
 
+String _fleetCorrectedByOtherLabel(BuildContext context) => _fleetText(
+  context,
+  'تم تصحيحه بسجل آخر',
+  'Corrected by another record',
+  'Corrigé par un autre dossier',
+);
+
+Set<String> _fleetCorrectedRecordIds(
+  Iterable<Map<String, dynamic>> records,
+) {
+  final ids = <String>{};
+  for (final record in records) {
+    final priorId = record['corrects_record_id'];
+    if (priorId is String && priorId.trim().isNotEmpty) {
+      ids.add(priorId.trim());
+    }
+  }
+  return ids;
+}
+
 String _fleetAssignmentStatus(BuildContext context, String value) => switch (value) {
   'active' => _fleetText(context, 'قيد الاستخدام', 'Active', 'En cours'),
   'returned' => _fleetText(context, 'مُعادة', 'Returned', 'Retourné'),
@@ -1439,8 +1459,10 @@ class _FleetVehicleDetailsDialogState
     ],
   );
 
-  Widget _serviceView(BuildContext context) => Column(
-    children: [
+  Widget _serviceView(BuildContext context) {
+    final correctedRecordIds = _fleetCorrectedRecordIds(_serviceRecords);
+    return Column(
+      children: [
       _sectionHeader(
         context,
         _fleetText(context, 'سجل الخدمة', 'Service history', 'Historique d’entretien'),
@@ -1457,6 +1479,7 @@ class _FleetVehicleDetailsDialogState
                 itemCount: _serviceRecords.length,
                 itemBuilder: (context, index) {
                   final row = _serviceRecords[index];
+                  final isCorrected = correctedRecordIds.contains(row['id']);
                   final amount = row['cost'] == null
                       ? null
                       : '${row['cost']} ${row['currency'] ?? ''}';
@@ -1479,8 +1502,10 @@ class _FleetVehicleDetailsDialogState
                       '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
                     if (amount != null) amount,
                     if (correction != null) correction,
+                    if (isCorrected) _fleetCorrectedByOtherLabel(context),
                   ].join(' · ');
                   return Card(
+                    key: ValueKey('fleet-service-record-${row['id']}'),
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     child: ListTile(
                       leading: const Icon(Icons.build_circle_outlined),
@@ -1496,11 +1521,14 @@ class _FleetVehicleDetailsDialogState
                 },
               ),
       ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _expensesView(BuildContext context) => Column(
-    children: [
+  Widget _expensesView(BuildContext context) {
+    final correctedRecordIds = _fleetCorrectedRecordIds(_expenseRecords);
+    return Column(
+      children: [
       _sectionHeader(
         context,
         _fleetText(context, 'مصروفات المركبة', 'Vehicle expenses', 'Dépenses du véhicule'),
@@ -1517,6 +1545,7 @@ class _FleetVehicleDetailsDialogState
                 itemCount: _expenseRecords.length,
                 itemBuilder: (context, index) {
                   final row = _expenseRecords[index];
+                  final isCorrected = correctedRecordIds.contains(row['id']);
                   final vendor = row['vendor'] as String?;
                   final reference = row['reference'] as String?;
                   final odometer = row['odometer_km'];
@@ -1532,8 +1561,10 @@ class _FleetVehicleDetailsDialogState
                     if (odometer is int)
                       '${_fleetText(context, 'العداد', 'Odometer', 'Compteur')}: $odometer km',
                     if (correction != null) correction,
+                    if (isCorrected) _fleetCorrectedByOtherLabel(context),
                   ].join(' · ');
                   return Card(
+                    key: ValueKey('fleet-expense-record-${row['id']}'),
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     child: ListTile(
                       leading: const Icon(Icons.receipt_outlined),
@@ -1549,8 +1580,9 @@ class _FleetVehicleDetailsDialogState
                 },
               ),
       ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _historyView(BuildContext context) => Column(
     children: [
