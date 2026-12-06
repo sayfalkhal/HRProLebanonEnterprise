@@ -1482,7 +1482,8 @@ class _EmployeeExpenseClaimsViewState
   String _decisionLabel(Object? decision) => switch (decision) {
     'approve' => _claimText(context, 'موافقة', 'Approved', 'Approuvée'),
     'reject' => _claimText(context, 'رفض', 'Rejected', 'Rejetée'),
-    _ => _claimText(context, 'بانتظار القرار', 'Pending decision', 'Décision en attente'),
+    null => _claimText(context, 'بانتظار القرار', 'Pending decision', 'Décision en attente'),
+    _ => _claimText(context, 'قرار غير معروف', 'Unknown decision', 'Décision inconnue'),
   };
 
   String _historyLabel(String event) => switch (event) {

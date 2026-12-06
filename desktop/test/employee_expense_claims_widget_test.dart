@@ -1175,6 +1175,93 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final localeCase in [
+    (
+      locale: const Locale('ar'),
+      unknown: 'قرار غير معروف',
+      pending: 'بانتظار القرار',
+    ),
+    (
+      locale: const Locale('en'),
+      unknown: 'Unknown decision',
+      pending: 'Pending decision',
+    ),
+    (
+      locale: const Locale('fr'),
+      unknown: 'Décision inconnue',
+      pending: 'Décision en attente',
+    ),
+  ]) {
+    testWidgets(
+      'unknown claim review decision is localized without changing pending in ${localeCase.locale.languageCode}',
+      (tester) async {
+        const rawDecision = 'future_review_decision';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _collectionPath) {
+            return _json(_collection(
+              canRead: true,
+              canCreateDraft: false,
+              canReviseDraft: false,
+              canWithdrawDraft: false,
+              claims: [_claimMetadata(status: 'submitted', version: 4)],
+            ), 200);
+          }
+          if (request.method == 'GET' && request.url.path == _detailPath) {
+            return _json(_claimDetail(
+              status: 'submitted',
+              version: 4,
+              capabilities: {
+                'can_read': true,
+                'can_submit': false,
+                'can_review': false,
+                'can_resubmit': false,
+                'can_correct': false,
+              },
+              reviewCycles: [
+                {
+                  'cycle': 1,
+                  'revision': 1,
+                  'policy_id': 'policy-1',
+                  'policy_version': 1,
+                  'submitted_by': 'submitter-user',
+                  'status': 'pending',
+                  'steps': [
+                    {
+                      'step_number': 1,
+                      'reviewer_user_id': 'reviewer-user',
+                      'decision': rawDecision,
+                      'reason': null,
+                      'actor_id': null,
+                      'decided_at': null,
+                    },
+                    {
+                      'step_number': 2,
+                      'reviewer_user_id': 'other-reviewer-user',
+                      'decision': null,
+                      'reason': null,
+                      'actor_id': null,
+                      'decided_at': null,
+                    },
+                  ],
+                },
+              ],
+            ), 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await _openClaims(tester, client, locale: localeCase.locale);
+        await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(localeCase.unknown), findsOneWidget);
+        expect(find.textContaining(localeCase.pending), findsOneWidget);
+        expect(find.textContaining(rawDecision), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('rejected claim resubmission uses a fresh cycle and exact version', (
     tester,
   ) async {
