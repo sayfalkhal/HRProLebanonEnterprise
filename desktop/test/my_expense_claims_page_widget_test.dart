@@ -241,9 +241,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 1', 'الخطوة 2 · تم الرفض', 'الدورة 2 · الإصدار 2', 'الخطوة 1 · بانتظار القرار', 'مرسلة'),
-    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 1', 'Step 2 · Rejected', 'Review cycle 2 · Revision 2', 'Step 1 · Awaiting decision', 'Submitted'),
-    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 1', 'Étape 2 · Rejetée', 'Cycle de révision 2 · Version 2', 'Étape 1 · En attente de décision', 'Soumise'),
+    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 1', 'الخطوة 2 · تم الرفض', 'الدورة 2 · الإصدار 2', 'الخطوة 1 · بانتظار القرار', 'مرسلة', 'السبب:', 'وقت القرار:'),
+    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 1', 'Step 2 · Rejected', 'Review cycle 2 · Revision 2', 'Step 1 · Awaiting decision', 'Submitted', 'Reason:', 'Decision time:'),
+    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 1', 'Étape 2 · Rejetée', 'Cycle de révision 2 · Version 2', 'Étape 1 · En attente de décision', 'Soumise', 'Motif :', 'Date de décision :'),
   ]) {
     testWidgets(
       'self claim displays scoped review-cycle outcomes for ${locale.$1.languageCode}',
@@ -320,8 +320,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(locale.$3), findsOneWidget);
         expect(find.text(locale.$4), findsOneWidget);
-        expect(find.text(reason), findsOneWidget);
-        expect(find.text(reviewDate), findsOneWidget);
+        expect(find.textContaining('${locale.$8} $reason'), findsOneWidget);
+        expect(find.textContaining('${locale.$9} $reviewDate'), findsOneWidget);
         expect(find.text('reviewer-secret-id'), findsNothing);
         expect(find.text('pending-reviewer-secret-id'), findsNothing);
         expect(find.text('actor-secret-id'), findsNothing);

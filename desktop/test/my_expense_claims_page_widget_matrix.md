@@ -18,7 +18,7 @@ assertions are **NOT RUN**.
 | Locale coverage | AR/EN/FR localize all known claim statuses and draft actions/history event labels. | NOT RUN |
 | Rejected correction capability | On a rejected claim, show correction only when server `can_correct` is true; preserve resubmit visibility solely from `can_resubmit`. | NOT RUN |
 | Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
-| Self-service review-cycle history | Authorized detail shows localized cycle/step outcomes, including a null/pending decision, reasons, and timestamps while omitting reviewer and actor IDs for decided and pending steps. | NOT RUN |
+| Self-service review-cycle history | AR/EN/FR localize cycle/step outcomes and reason/time labels; free-text reasons remain verbatim, timestamps remain ISO-UTC, null decisions show pending, and reviewer/actor IDs stay hidden for decided and pending steps. | NOT RUN |
 | No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service revision history | Earlier immutable revisions expand to show their saved date, amount/currency, purpose, and project reference when present; labels are localized AR/EN/FR. | NOT RUN |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |

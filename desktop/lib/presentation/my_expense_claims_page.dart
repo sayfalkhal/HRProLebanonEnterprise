@@ -524,9 +524,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
                         ),
                         subtitle: Text([
                           if (rawStep['reason'] is String && (rawStep['reason'] as String).isNotEmpty)
-                            rawStep['reason'] as String,
+                            '${_myClaimText(context, 'السبب:', 'Reason:', 'Motif :')} ${rawStep['reason']}',
                           if (rawStep['decided_at'] is String && (rawStep['decided_at'] as String).isNotEmpty)
-                            rawStep['decided_at'] as String,
+                            '${_myClaimText(context, 'وقت القرار:', 'Decision time:', 'Date de décision :')} ${rawStep['decided_at']}',
                         ].join(' · ')),
                       ),
                 ],
