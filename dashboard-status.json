@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:13:10Z",
+  "updatedAt": "2026-12-06T05:15:20Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@d52d5dc05e061820f7d229381340e526e6e1675e: #680 merged after exact-current W3/W4/W6 CLEAR; attendance PATCH now rejects not_recorded before mutation while creation retains it. #675/#676/#678/#679/#682/#683/#684/#685/#686 are normal-syncing to current B010. W1 starts additive migration146 audit-presence review for catalog entities where mapping is exact. #681 remains owner-gated. TestGate locked.",
+  "currentSubphase": "B010@d52d5dc05e061820f7d229381340e526e6e1675e: #673 and #680 merged after exact W3/W4/W6 reviews. All nine open PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are now normal-synced to d52d5; W3/W6 exact re-review in parallel. W1 begins migration146 audit-presence scope mapping. #681 remains owner-gated. TestGate locked.",
   "currentBatch": "batch/B010@d52d5dc05e061820f7d229381340e526e6e1675e",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 43 recent PRs merged (#632–#670 plus #672/#673/#674/#680). #675/#676/#678/#679/#682/#683/#684/#685/#686 open for sync/review. Decisions #220/#671/#677/#681 are scoped. No tests run; one accidental whitespace-only diff-check disclosed.",
-  "next": "Sync all independent PR branches to B010@d52d5 in parallel and complete exact reviews. W1 audits additive migration146 safely; continue F41/F44/F47 source work; do not wait on owner-only decisions.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 43 recent PRs merged (#632–#670 plus #672/#673/#674/#680). Nine open PRs are synced to B010@d52d5 for re-review. Decisions #220/#671/#677/#681 are scoped. No tests run; one accidental whitespace-only diff-check disclosed.",
+  "next": "Complete W3/W6 re-reviews across the synced PR set; merge code-ready slices. W1 continues migration146 source audit; W2/W4/W5 continue independent F41/F44/F47 work.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Merge exact-reviewed B010 PRs; review migration146 scope and #681 response visibility; publish dashboard.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Integrate reviewed PRs at B010@d52d5 and inspect migration146 scope; keep dashboard/inbox current.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#680 merged at d52d5; exact-review queue is active.",
+      "lastDelivery": "#673/#680 merged; all nine open PRs synced to one current base for parallel re-review.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit event-presence invariants for provider/instructor/course/session/registration; implement additive migration146 only for exact mappings and atomic fixture coverage, separate from #673/#680.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Implement/audit additive migration146 for exact result-event invariants across catalog resources; keep #677 decisions isolated.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#673 and #680 merged; #677 documents history-link permission/audit decision.",
+      "lastDelivery": "#673/#680 merged; migration146 source audit active.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normal-sync #675/#679/#685/#686 to d52d5; continue F41 code-point/date/digest/retry coverage.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Exact re-review requested for #675/#679/#685/#686 at d52d5; continue F41 source audit after review.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#675/#679/#685 synced at prior base with W3/W4/W6 CLEAR; #686 opened with GET retry coverage.",
+      "lastDelivery": "All four F41 PRs synced to d52d5; #675 disclosure preserved.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review all reopened synced PRs against B010@d52d5; continue source audits.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Parallel exact re-review of all nine PRs at B010@d52d5; resume coverage tasks after.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#684 traceability review CLEAR at 2b11f1c; #686 initial W3 CLEAR.",
+      "lastDelivery": "Current review batch reactivated; previous heads clear.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Normal-sync #676/#683 to d52d5 and request current-base reviews; continue F44/F41 audits.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Exact re-review queue for #676/#683; continue F44/F41 source audits.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#683 impossible goal date coverage added; prior reviews clear at 2b11f1c.",
+      "lastDelivery": "Synced #676/#683 to d52d5; PR #683 covers impossible goal date.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync #678/#682/#684 to d52d5; then continue F47 task and traceability.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Exact re-review queue for #678/#682/#684; continue F47 traceability/audit.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#684 stale review-status row corrected at 1b6b3cc; #678/#682 prior-base clear.",
+      "lastDelivery": "Synced #678/#682/#684 to d52d5; corrected #684 review-status evidence.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review all synced current heads; continue F47 privacy audit for #681 without changing frozen API behavior.",
-      "updatedAt": "2026-12-06T05:13:10Z",
-      "lastConfirmedAt": "2026-12-06T05:13:10Z",
+      "task": "Security re-review all nine PRs at B010@d52d5; maintain #681 owner decision analysis.",
+      "updatedAt": "2026-12-06T05:15:20Z",
+      "lastConfirmedAt": "2026-12-06T05:15:20Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#681 recommendation posted; #680/#673 prior-current security reviews clear.",
+      "lastDelivery": "Current review batch reactivated; #681 recommendation posted; no behavior changed.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -7304,6 +7304,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#680 merged to B010@d52d5 after W3/W4/W6 exact-current CLEAR: attendance PATCH rejects not_recorded before mutation, while result creation still permits initial not_recorded. PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are being synced in parallel. W1 starts migration146 for audit-presence gaps only where event mappings are exact. #681 attachment-reference visibility decision remains open; no behavior changed. TestGate locked; no tests run."
+    },
+    {
+      "at": "2026-12-06T05:15:20Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010 is d52d5. #673 and #680 merged after exact reviews. All nine currently open PR branches (#675/#676/#678/#679/#682/#683/#684/#685/#686) are normally synced to d52d5; W3/W6 are re-reviewing in parallel. W1 starts migration146 only for event mappings that are exact. #681 recommends count-only attachment output only with owner approval. TestGate locked; no tests run; W2 accidental whitespace-only diff-check disclosed."
     }
   ],
   "progressV2": {
@@ -7950,6 +7956,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#680 merged to B010@d52d5 after W3/W4/W6 exact-current CLEAR: attendance PATCH rejects not_recorded before mutation, while result creation still permits initial not_recorded. PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are being synced in parallel. W1 starts migration146 for audit-presence gaps only where event mappings are exact. #681 attachment-reference visibility decision remains open; no behavior changed. TestGate locked; no tests run."
+    },
+    {
+      "at": "2026-12-06T05:15:20Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "B010 is d52d5. #673 and #680 merged after exact reviews. All nine currently open PR branches (#675/#676/#678/#679/#682/#683/#684/#685/#686) are normally synced to d52d5; W3/W6 are re-reviewing in parallel. W1 starts migration146 only for event mappings that are exact. #681 recommends count-only attachment output only with owner approval. TestGate locked; no tests run; W2 accidental whitespace-only diff-check disclosed."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
