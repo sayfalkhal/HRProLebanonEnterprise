@@ -430,6 +430,55 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           _value(_myClaimText(context, 'الغرض', 'Purpose', 'Motif'), '${current['purpose'] ?? '—'}'),
           _value(_myClaimText(context, 'مرجع المشروع', 'Project reference', 'Référence projet'), '${current['project_reference'] ?? '—'}'),
         ]),
+        if (revisions.length > 1) ...[
+          const SizedBox(height: 20),
+          Text(
+            _myClaimText(
+              context,
+              'سجل الإصدارات السابقة',
+              'Previous revisions',
+              'Versions précédentes',
+            ),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          for (final rawRevision in revisions.take(revisions.length - 1).toList().reversed)
+            if (rawRevision is Map)
+              ExpansionTile(
+                key: ValueKey('my-expense-claim-revision-${rawRevision['revision']}'),
+                title: Text(
+                  '${_myClaimText(context, 'الإصدار', 'Revision', 'Version')} ${rawRevision['revision'] ?? ''}',
+                ),
+                subtitle: Text('${rawRevision['created_at'] ?? ''}'),
+                childrenPadding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 12),
+                children: [
+                  Wrap(spacing: 24, runSpacing: 12, children: [
+                    _value(
+                      _myClaimText(context, 'التاريخ', 'Date', 'Date'),
+                      '${rawRevision['incurred_on'] ?? '—'}',
+                    ),
+                    _value(
+                      _myClaimText(context, 'المبلغ', 'Amount', 'Montant'),
+                      '${rawRevision['amount'] ?? '—'} ${rawRevision['currency'] ?? ''}',
+                    ),
+                    _value(
+                      _myClaimText(context, 'الغرض', 'Purpose', 'Motif'),
+                      '${rawRevision['purpose'] ?? '—'}',
+                    ),
+                    if (rawRevision['project_reference'] is String &&
+                        (rawRevision['project_reference'] as String).isNotEmpty)
+                      _value(
+                        _myClaimText(
+                          context,
+                          'مرجع المشروع',
+                          'Project reference',
+                          'Référence projet',
+                        ),
+                        rawRevision['project_reference'] as String,
+                      ),
+                  ]),
+                ],
+              ),
+        ],
         if (_error != null) ...[const SizedBox(height: 12), _errorBanner()],
         if (_saving) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LinearProgressIndicator()),
         const SizedBox(height: 16),
