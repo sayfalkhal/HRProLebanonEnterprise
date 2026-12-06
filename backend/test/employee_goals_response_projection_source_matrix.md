@@ -5,9 +5,9 @@
 | Invariant | Required source evidence | Status |
 |---|---|---|
 | Collection projection | Goal collection summary omits the unused `effective_from` field while retaining all 12 frozen fields: `id`, `scope_kind`, `scope_id`, `owner_employee_id`, `status`, `version`, `current_revision`, `period_start`, `period_end`, `title`, `unit`, and `direction`. | NOT RUN |
-| Detail projection | Outer goal detail omits `created_by`, `created_at`, and `updated_at`; internal creator ID remains available to calculate `can_review`. | NOT RUN |
+| Detail projection | Outer `goal` contains exactly `id`, `scope_kind`, `scope_id`, `owner_employee_id`, `participant_employee_ids`, `status`, `version`, `current_revision`, and `actuals`. Its capability envelope contains exactly `can_revise`, `can_assign`, `can_submit_actual`, `can_review`, and `can_close`. Outer metadata keys are omitted; internal creator ID remains available for creator-derived `can_review`. | NOT RUN |
 | Current revision | Nested `current_revision.effective_from` remains selected and serialized. | NOT RUN |
-| History timestamps | Revision history SELECT keeps `created_at` as column 15 (`row[14]`) and serializes it as `recorded_at`; event `occurred_at`, actual `submitted_at`, and review `reviewed_at` remain selected and serialized at their existing tuple positions. | NOT RUN |
+| History timestamps | Revision history SELECT keeps `created_at` as column 15 (`row[14]`) and serializes it as `recorded_at`; event `occurred_at` is column 5 (`row[4]`); actual `submitted_at` is column 9 (`row[8]`); review `reviewed_at` is column 12 (`row[11]`). The selected order and output mappings are pinned. | NOT RUN |
 
 No product client behavior, goal states, permissions, scoring, revision semantics, or history ordering are changed by this coverage.
 

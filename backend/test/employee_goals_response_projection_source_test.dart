@@ -68,8 +68,45 @@ void main() {
 
     test('detail omits outer metadata but preserves creator-derived can_review', () {
       final serializedGoal = _section(detail, "'goal': {", "'capabilities': {");
+      final serializedCapabilities = _section(
+        detail,
+        "'capabilities': {",
+        '    };\n  });',
+      );
+      final goalKeys = RegExp(r"'([a-z_]+)':")
+          .allMatches(serializedGoal)
+          .map((match) => match.group(1))
+          .toList();
+      final capabilityKeys = RegExp(r"'(can_[a-z_]+)':")
+          .allMatches(serializedCapabilities)
+          .map((match) => match.group(1))
+          .toList();
       expect(detail, contains('created_by::text'));
       expect(detail, contains('row[8] != actor'));
+      expect(
+        goalKeys,
+        equals([
+          'id',
+          'scope_kind',
+          'scope_id',
+          'owner_employee_id',
+          'participant_employee_ids',
+          'status',
+          'version',
+          'current_revision',
+          'actuals',
+        ]),
+      );
+      expect(
+        capabilityKeys,
+        equals([
+          'can_revise',
+          'can_assign',
+          'can_submit_actual',
+          'can_review',
+          'can_close',
+        ]),
+      );
       expect(serializedGoal, contains("'current_revision': revision"));
       expect(serializedGoal, isNot(contains("'created_by':")));
       expect(serializedGoal, isNot(contains("'created_at':")));
@@ -88,6 +125,11 @@ void main() {
         'SELECT version,event_type,actor_id::text,details,occurred_at::text',
         'FROM hr.employee_goal_event',
       );
+      final actualQuery = _section(
+        actualDetails,
+        'SELECT a.id::text,a.revision,a.effective_on::text,a.actual::text,',
+        'FROM hr.employee_goal_actual a',
+      );
       expect(detail, contains("'current_revision': revision"));
       expect(revisionDetail, contains('effective_from::text'));
       expect(revisionMap, contains("'effective_from': row[5]"));
@@ -102,8 +144,13 @@ void main() {
       expect(history, contains("'recorded_at': row[14]"));
       expect(eventHistoryQuery, contains('occurred_at::text'));
       expect(history, contains("'occurred_at': row[4]"));
-      expect(actualDetails, contains('a.submitted_at::text'));
-      expect(actualDetails, contains('r.reviewed_at::text'));
+      expect(
+        actualQuery,
+        contains('''SELECT a.id::text,a.revision,a.effective_on::text,a.actual::text,
+        a.source_kind,a.source_reference,a.note_ciphertext,a.submitted_by::text,
+        a.submitted_at::text,r.decision,r.reviewer_id::text,r.reviewed_at::text,
+        r.note_ciphertext,rev.owner_employee_id::text'''),
+      );
       expect(actualDetails, contains("'submitted_at': row[8]"));
       expect(actualDetails, contains("'reviewed_at': row[11]"));
     });
