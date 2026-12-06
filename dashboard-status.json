@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:24:00Z",
+  "updatedAt": "2026-12-06T01:25:00Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #630 source coverage at 606f324; #627 implementation and source assertions are now in B010, all NOT RUN. W5/W2 are normally syncing #628/#629 to the new head; W4/W6 exact re-review follows. W1 and W3 begin parallel F44 backend and coverage audits outside owner-gated team-target choices. W1 accidental git diff --check disclosure remains recorded.",
-  "currentBatch": "batch/B010@606f324c00dfa25c4f54971d6d67ee36114d68c7",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@606f324 includes #627 F26 combined branch/type applicability with immutable provenance and #630 source-only coverage, both NOT RUN. #628 combined-source UI and #629 F41 status fallback are under sync/review. TestGate locked; no tests executed.",
-  "next": "Sync and review #628/#629 against B010@606f324, then integrate. W1/W3 audit F44 goal/KPI invariants in parallel without changing the owner-gated team-target authorization. Continue independent work; keep owner decisions unchanged.",
+  "currentSubphase": "Merged #628 F26 combined-source UI at a3fd561. #629 F41 status fallback is waiting for normal sync to new B010@a3fd561, then W4/W6 exact review. W1/W3 audit F44 backend/coverage outside team choices; W5 audits F47 fleet UI outside export/ISO gates. TestGate locked; W1 diff-check disclosure remains recorded.",
+  "currentBatch": "batch/B010@a3fd56171fc9ba92815278b2888d70bfe7b8f011",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@a3fd561 includes #627 F26 resolver/provenance, #630 source coverage, and #628 localized combined source UI; all NOT RUN. #629 F41 unknown-status UI fallback awaits current-base sync/review. No tests executed; TestGate locked.",
+  "next": "Sync/review/merge #629 at current B010. Continue parallel F44 backend and coverage audit, F47 fleet UI audit, and F42 UI audit outside owner-gated behavior.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #628/#629 after exact current-base review; coordinate parallel F44 source audit and keep 66-item scope.",
-      "updatedAt": "2026-12-06T01:24:00Z",
-      "lastConfirmedAt": "2026-12-06T01:24:00Z",
-      "branch": "B010@606f324; gh-pages dashboard",
-      "lastDelivery": "Merged #630 source coverage after W6 exact-head clearance; #627 already merged at cc9e058.",
+      "task": "Integrate #629 after current-base exact review; coordinate parallel F44/F47/F42 independent audits.",
+      "updatedAt": "2026-12-06T01:25:00Z",
+      "lastConfirmedAt": "2026-12-06T01:25:00Z",
+      "branch": "B010@a3fd561; gh-pages dashboard",
+      "lastDelivery": "Merged #628 after W4/W6 exact-current-base review; #627/#630 remain merged.",
       "backupTask": "Direct current-head review and B010-only integration."
     },
     {
@@ -70,10 +70,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Refresh #629 base/head pins, obtain exact review, and continue F42 UI capability audit excluding owner-gated semantics.",
-      "updatedAt": "2026-12-06T01:24:00Z",
-      "lastConfirmedAt": "2026-12-06T01:24:00Z",
-      "branch": "PR #629 sync to B010@606f324; then resume F42 UI audit",
+      "task": "Sync #629 base/body pins and request exact review; resume F42 UI audit after handoff.",
+      "updatedAt": "2026-12-06T01:25:00Z",
+      "lastConfirmedAt": "2026-12-06T01:25:00Z",
+      "branch": "PR #629 normal sync to B010@a3fd561",
       "lastDelivery": "Found raw unknown status leakage in source card/append receipt; wrote AR/EN/FR source cases.",
       "backupTask": "Continue F42/F46 source audit outside owner gates."
     },
@@ -94,9 +94,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact-review #628/#629 after sync to B010@606f324; review any F44 focused PR if created.",
-      "updatedAt": "2026-12-06T01:24:00Z",
-      "lastConfirmedAt": "2026-12-06T01:24:00Z",
+      "task": "Exact-review #629 after normal sync to B010@a3fd561; continue independent F26/F42 backend review if a new head arrives.",
+      "updatedAt": "2026-12-06T01:25:00Z",
+      "lastConfirmedAt": "2026-12-06T01:25:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
@@ -106,10 +106,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Refresh #628 current-base pins and request exact review; preserve nonnull date-sentinel coverage.",
-      "updatedAt": "2026-12-06T01:24:00Z",
-      "lastConfirmedAt": "2026-12-06T01:24:00Z",
-      "branch": "PR #628 sync to B010@606f324",
+      "task": "Audit fleet service/vehicle-expense UI under #360, excluding export/direct SELECT/ISO currency owner gates.",
+      "updatedAt": "2026-12-06T01:25:00Z",
+      "lastConfirmedAt": "2026-12-06T01:25:00Z",
+      "branch": "F47 fleet UI audit on B010@a3fd561",
       "lastDelivery": "W4 cleared behavior/localization and requested a stronger source case for the scalar-date suppression guard.",
       "backupTask": "Continue independent UI audit outside owner gates."
     },
@@ -118,9 +118,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact-review #628/#629 after sync to B010@606f324; maintain independent source/security review.",
-      "updatedAt": "2026-12-06T01:24:00Z",
-      "lastConfirmedAt": "2026-12-06T01:24:00Z",
+      "task": "Exact-review #629 after sync; monitor F44 audit for source/security review needs.",
+      "updatedAt": "2026-12-06T01:25:00Z",
+      "lastConfirmedAt": "2026-12-06T01:25:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
@@ -5454,10 +5454,10 @@
     },
     {
       "id": "B010-W5-F26-COMBINED-SOURCE-LABEL",
-      "status": "in_progress",
+      "status": "code_ready",
       "worker": "W5",
       "name": "Localize the approved combined branch/employment-type applicability source in attendance UI",
-      "branch": "PR #628@fca3ee7; sync to current B010@606f324 in progress; exact review pending; NOT RUN",
+      "branch": "PR #628 merged to B010 as a3fd561; nonnull date-sentinel coverage NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/628",
       "backup": "Continue independent F42/F46 UI audit outside owner gates."
@@ -5487,7 +5487,7 @@
       "status": "in_progress",
       "worker": "W2/W3/W4/W6",
       "name": "Localize unknown verification statuses in EOS source cards and append receipts without asserting legal state",
-      "branch": "PR #629@2f8335a; sync to current B010@606f324 in progress; exact review pending; NOT RUN",
+      "branch": "PR #629@df54f7b; W4/W6 clear at base 606f324; normal sync to a3fd561 and exact review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/629",
       "backup": "Continue independent F42/F46 UI audit outside owner gates."
@@ -5632,7 +5632,7 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "F26 #627 provenance and #630 source coverage merged at B010@606f324; no remaining implementation blocker in that slice. #628/#629 need normal sync/current-base exact review. W1 disclosed one accidental git diff --check (no output); no tests ran."
+    "F26 #627 backend/provenance, #630 coverage and #628 UI are integrated at B010@a3fd561, all NOT RUN. #629 is awaiting current-base sync/review. W1 accidental git diff --check once (no output) remains disclosed; no tests ran."
   ],
   "events": [
     {
@@ -8042,6 +8042,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #630 source coverage; B010 advanced to 606f324. Started W1/W3 F44 backend/coverage audits outside #228 team-choice gate. W2/W5 sync #629/#628; W4/W6 review after sync. TestGate locked."
+    },
+    {
+      "at": "2026-12-06T01:25:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #628 to B010@a3fd561 after current-base W4/W6 review. W2 syncs #629; W4/W6 review. W1/W3 F44 and W5 F47 audits continue; TestGate locked."
     }
   ],
   "progressV2": {
