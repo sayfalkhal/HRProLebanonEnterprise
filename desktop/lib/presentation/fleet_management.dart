@@ -1794,7 +1794,14 @@ class _FleetReviewHistoryDialogState
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool retry = false}) async {
+    if (retry && mounted) {
+      setState(() {
+        _history = [];
+        _error = null;
+        _loading = true;
+      });
+    }
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
@@ -1833,7 +1840,23 @@ class _FleetReviewHistoryDialogState
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(child: Text(_fleetError(context, _error!)))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_fleetError(context, _error!)),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const ValueKey('fleet-review-history-retry'),
+                    onPressed: _loading ? null : () => _load(retry: true),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(
+                      _fleetText(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : _FleetHistoryEvents(history: _history),
     ),
     actions: [

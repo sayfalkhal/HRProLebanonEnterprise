@@ -300,6 +300,88 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('summary history can retry after a transient read error', (
+    tester,
+  ) async {
+    final historyRequests = <http.Request>[];
+    final retryResponse = Completer<http.Response>();
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'error': 'forbidden'}, 403);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        return _json({
+          'currencies': [],
+          'vehicles': [
+            {
+              'vehicle_id': _vehicleId,
+              'status': 'active',
+              'odometer_km': 12,
+              'alerts': [],
+            },
+          ],
+        }, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        historyRequests.add(request);
+        if (historyRequests.length == 1) {
+          return _json({'error': 'service_unavailable'}, 503);
+        }
+        return retryResponse.future;
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-branch')),
+      _branchId,
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+    await tester.pumpAndSettle();
+    final historyKey = ValueKey('fleet-summary-history-$_vehicleId');
+    await tester.ensureVisible(find.byKey(historyKey));
+    await tester.tap(find.byKey(historyKey));
+    await tester.pumpAndSettle();
+
+    expect(historyRequests, hasLength(1));
+    expect(find.text('Fleet data could not be loaded or saved. Check the connection and retry.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fleet-review-history-retry')));
+    await tester.pump();
+
+    expect(historyRequests, hasLength(2));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
+    retryResponse.complete(
+      _json({
+        'history': [
+          {
+            'id': 92,
+            'resource_type': 'vehicle',
+            'resource_id': 'PRIVATE_RETRY_RESOURCE_ID',
+            'action': 'updated',
+            'version': 2,
+            'details': {'private': 'PRIVATE_RETRY_DETAILS'},
+            'user_id': 'PRIVATE_RETRY_USER_ID',
+            'occurred_at': '2026-12-05T12:30:00Z',
+          },
+        ],
+      }, 200),
+    );
+    await tester.pumpAndSettle();
+
+    expect(historyRequests, hasLength(2));
+    expect(find.text('Vehicle · Updated'), findsOneWidget);
+    expect(find.textContaining('Version 2'), findsOneWidget);
+    expect(find.textContaining('2026-12-05T12:30:00Z'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
+    expect(find.text('PRIVATE_RETRY_RESOURCE_ID'), findsNothing);
+    expect(find.text('PRIVATE_RETRY_DETAILS'), findsNothing);
+    expect(find.text('PRIVATE_RETRY_USER_ID'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('review-only cross-branch history uses summary IDs directly', (tester) async {
     final requests = <http.Request>[];
     http.Request? summaryRequest;
