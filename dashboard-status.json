@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T00:13:46Z",
+  "updatedAt": "2026-12-06T00:16:43Z",
   "currentPhase": 4,
-  "currentSubphase": "F42 safe UI defect found: unknown non-null review decisions were labeled Pending; W2 opened independent draft PR #610, with AR/EN/FR source cases. W3 validates contract/source and separates source-review work; W4/W6 exact-head review pending. W1 F43 non-link API audit; W5 F43 UI audit excluding #404; no tests run.",
-  "currentBatch": "batch/B010@ce9f00e98ebf90fd91f29b46b5aa55b224f67abb",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@ce9f00e includes merged F44 projection source coverage #608 and closed #601/#603. New draft #610 fixes F42 unknown-vs-null review labels in manager UI; source-only AR/EN/FR cases added, review pending. Owner decisions #216/#220/#228/#360/#404 remain open. TestGate locked; tests NOT RUN.",
-  "next": "Review #610 exact head with W4/W6; W3 verifies frozen #220 cases without running tests. Continue W1 F43 non-link backend and W5 F43 UI audits. Keep travel #418/#421/#523 gated on #404; pursue other approved independent work.",
+  "currentSubphase": "Merged #610 F42 null-vs-unknown manager detail labels into B010@bc1a75b after W4/W6 exact-head source clearance. #611 source-only coverage retargeted to current B010@0221a25; W6 current-base re-review clear. W1 found a possible F43 subject-vs-reviewer exclusion gap under approved #224; auditing source/migration boundary before implementation. No tests run.",
+  "currentBatch": "batch/B010@bc1a75bab943d29369e922c6ea0872bbd2121aac",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@bc1a75b integrates #610 F42 manager UI fix after exact W4/W6 source review. #611 adds independent source/matrix assertions for known/null/unknown localized decision labels; current-base review clear. Issues #601/#603 closed with merged evidence. Owner decisions #216/#220/#228/#360/#404 remain open. TestGate locked; tests NOT RUN.",
+  "next": "W1 verifies F43 subject-versus-reviewer gap against #224 and DB migration guards; W3 prepares separate coverage if confirmed. W6 current-base review of #611 is clear. W5 audits F43 UI independent of #404. Keep claim-link and F47 export work gated by owner decisions.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,71 +46,71 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review exact #610 F42 state behavior and current source; coordinate six parallel tasks and update dashboard.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
-      "branch": "B010@ce9f00e; gh-pages dashboard",
-      "lastDelivery": "Merged #608; closed #601/#603; #610 identified and under review.",
-      "backupTask": "Direct F42/F44 source review and safe B010 integration; no tests."
+      "task": "Integrate #611 after exact current-base review; independently verify F43 authorization finding and preserve batch/test gate.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
+      "branch": "B010@bc1a75b; gh-pages dashboard",
+      "lastDelivery": "Merged #610 at bc1a75b after W4/W6; dashboard refreshed.",
+      "backupTask": "Direct source review and B010-only integration; no tests."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit F43 request/list/review-queue backend under #224, excluding travel-claim links; implement only a contract-backed independent gap.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
+      "task": "Verify and implement, if confirmed, F43 subject/requester-vs-reviewer exclusion under approved #224; migration slot and exact DB guards.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
       "branch": "F43 backend audit",
       "lastDelivery": "F41 #216 audit posted; no safe EOS work pending legal terms.",
-      "backupTask": "F42 source audit; no tests."
+      "backupTask": "F43 request/list/review-queue audit excluding #404 link scope."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Author F42 manager claim detail null-vs-unknown decision label fix in draft #610; obtain exact-head review.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
-      "branch": "PR #610",
-      "lastDelivery": "Opened #610@2fd708c; null remains Pending, unknown localized in AR/EN/FR.",
-      "backupTask": "F43 UI audit."
+      "task": "Support exact source/consumer review of merged F42 #610 and current #611; find next safe F42 UI slice independent of unresolved decisions.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
+      "branch": "F42 source review",
+      "lastDelivery": "Merged #610; null-only pending and unknown localized decision fix integrated.",
+      "backupTask": "F43 desktop audit under #224."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Verify F44 actual/review source guards and prepare independent source-only coverage for #610 after W2 exact head.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
-      "branch": "F42 source coverage",
-      "lastDelivery": "Verified current #220/#228 blockers; no new owner decisions.",
-      "backupTask": "F43/F47 coverage inventory."
+      "task": "Prepare source-only coverage for W1 F43 reviewer-exclusion fix if confirmed; stay disjoint from W1 backend files.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
+      "branch": "F43 source coverage",
+      "lastDelivery": "Opened #611; current-base W6 review clear; F44 review concern cleared by migration119.",
+      "backupTask": "F42 source coverage review."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review exact #610 F42 UI/source behavior after independent #220 audit; also recheck #360/#404 owner replies.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
-      "branch": "PR #610 review",
-      "lastDelivery": "Confirmed #360/#404 remain owner-blocked; no safe new F47 CRUD change.",
-      "backupTask": "F43 non-link backend source review."
+      "task": "Source-audit the F43 reviewer-exclusion gap and review any exact backend PR against #224; no policy scope changes.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
+      "branch": "F43 backend review",
+      "lastDelivery": "Cleared #610@2fd708c against B010@ce9f00e; #360/#404 decisions unchanged.",
+      "backupTask": "F42 #611 exact source review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Audit F43 request/list/review desktop surfaces under #224, exclude claim links and #404 historical read policy.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
+      "task": "Audit F43 request/list/review UI under #224, excluding travel-claim link and #404 scope; implement only a concrete safe UI gap.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
       "branch": "F43 UI audit",
-      "lastDelivery": "Confirmed #523 is safe but stacked on blocked #418; no independent F47 UI slice.",
+      "lastDelivery": "No independent F47 UI change found; #523 remains stacked on blocked #418.",
       "backupTask": "F44/F46 client audit."
     },
     {
@@ -118,12 +118,12 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Independent exact-head review of #610 against frozen #220 after W2 requests; no test execution.",
-      "updatedAt": "2026-12-06T00:13:46Z",
-      "lastConfirmedAt": "2026-12-06T00:13:46Z",
-      "branch": "PR #610 review",
-      "lastDelivery": "Cleared #606/#607; current #608 needs complete detail assertions.",
-      "backupTask": "Review next ready source-only PR."
+      "task": "Re-review #611 exact head against current B010@bc1a75b and then review W1 F43 fix if opened.",
+      "updatedAt": "2026-12-06T00:16:43Z",
+      "lastConfirmedAt": "2026-12-06T00:16:43Z",
+      "branch": "PR #611 review",
+      "lastDelivery": "Cleared #610 and #611 exact current B010 base; no tests.",
+      "backupTask": "Exact-head review of next ready PR."
     }
   ],
   "items": [
@@ -7855,6 +7855,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "W2 opened draft #610 at 2fd708c on current B010 ce9f00e: null F42 decision remains Pending; unknown non-null decision uses generic localized label in AR/EN/FR with source widget cases. W3/W4/W6 are independently checking contract/source and exact head. W1/W5 continue independent F43 non-link audits. No tests/checks. F41 #216 audit found no safe settlement work pending legal input; #360/#404 unchanged. 66-item scope retained; TestGate locked."
+    },
+    {
+      "at": "2026-12-06T00:16:43Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #610 into B010@bc1a75b after W4/W6 exact-head source reviews; no tests/checks. Retargeted test-only #611 to current B010; W6 current-base review clear. W1 found a possible F43 subject-vs-reviewer exclusion gap under approved #224 and is confirming migration/guard boundary; W3 prepares separate source coverage. W5 audits F43 UI. All six workers have active tasks; owner decisions #216/#220/#228/#360/#404 remain open; 66/66 preserved; TestGate locked."
     }
   ],
   "progressV2": {
