@@ -117,15 +117,19 @@ class _EmployeeExpenseClaimsViewState
   }
 
   Future<void> _retrySelected() async {
-    final selectedId = _selectedClaimId;
-    if (selectedId != null) {
-      try {
-        await _loadDetail(selectedId);
-      } catch (_) {
-        return;
-      }
-    }
+    await _refreshListAndSelection();
+  }
+
+  Future<void> _refreshListAndSelection() async {
     await _loadList(showSpinner: true);
+    if (!mounted) return;
+    final selectedId = _selectedClaimId;
+    if (selectedId == null) return;
+    try {
+      await _loadDetail(selectedId);
+    } catch (_) {
+      // The detail loader presents the localized error and clears stale data.
+    }
   }
 
   Future<void> _selectClaim(String claimId) async {
@@ -1361,7 +1365,7 @@ class _EmployeeExpenseClaimsViewState
             IconButton(
               key: const ValueKey('expense-claim-refresh'),
               tooltip: _claimText(context, 'تحديث', 'Refresh', 'Actualiser'),
-              onPressed: _loadingList ? null : () => _loadList(showSpinner: true),
+              onPressed: _loadingList ? null : _refreshListAndSelection,
               icon: const Icon(Icons.refresh),
             ),
           ],
