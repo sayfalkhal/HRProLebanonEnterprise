@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T02:59:00Z",
+  "updatedAt": "2026-12-06T03:00:00Z",
   "currentPhase": 4,
-  "currentSubphase": "Resource event: prior W1/W4/W6 sessions errored from workspace-credit exhaustion; replacement roles are active. W1 replacement reviews #635; W4 replacement reviews #632-#635; W6 replacement confirms #632 needs positive Expense-tab coverage and continues F42 audit. W5 adds Expense positive case, W3 fixes #633 trigger assertion boundaries, W2 continues safe F42 UI audit. Tests remain NOT RUN.",
+  "currentSubphase": "Replacement W4/W6 have exact-review requests for updated PRs; W1 replacement is reviewing #635. #632 is updated at 06319e4 with positive and ordinary rows on both tabs; #633 is updated at 2a64736 with trigger checks against full migration. #634 is narrowed to tested nonempty presence references on current/prior claims. All tests NOT RUN; prior sessions W1/W4/W6 exhausted workspace credits.",
   "currentBatch": "batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc",
   "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@45a5ef3 includes F26, F41 and F42 prior-category fixes. #632 fleet correction marker awaits exact W6 review; #633 F44 source coverage is open; W1 F46 deadlock fix and W2 F42 cost-center display are in progress. No tests executed; TestGate locked.",
   "next": "Close #632 positive Expense-tab source gap, fix #633 trigger assertion boundary and review F42/F46 exact heads. Continue 66-item B010 scope; TestGate locked.",
@@ -46,9 +46,9 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate replacement W1/W4/W6 sessions and exact reviews/fixes for #632–#635; maintain owner-gated test lock.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
+      "task": "Coordinate replacement workers and exact reviews for #632–#635; keep test gate locked and publish evidence.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
       "branch": "B010@45a5ef3; dashboard on gh-pages",
       "lastDelivery": "Reassigned work after W1/W4/W6 sessions exhausted workspace credits; no tests/checks run.",
       "backupTask": "Direct current-head review and B010-only integration."
@@ -58,10 +58,10 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Review F46 migration139 lock ordering, direct INSERT guard and source tests; resolve safe findings without test execution.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
-      "branch": "Replacement W1 reviewing PR #635@d42b433 on B010@45a5ef3",
+      "task": "Review/additive-fix F46 migration139, registration→session locks, direct insert guard and source cases; no tests.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
+      "branch": "Replacement W1 reviewing #635@d42b433 on B010@45a5ef3",
       "lastDelivery": "Found F46 result-create vs registration-update deadlock and direct-insert cancellation race.",
       "backupTask": "Continue independent backend audit when F26 PR is ready."
     },
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Continue independent F42 UI audit after narrowing #634 to nonempty reference coverage and updating matrix base.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
+      "task": "Continue F42 audit for other authorized detail fields omitted from self-service UI; no owner-gated pagination/reviewer semantics.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
       "branch": "PR #634@4262428; B010@45a5ef3",
-      "lastDelivery": "Updated #634 matrix/current base and narrowed claimed null/empty behavior to its actual source cases.",
+      "lastDelivery": "Narrowed #634 claim to nonempty reference coverage and refreshed current matrix base.",
       "backupTask": "Continue F42/F46 source audit outside owner gates."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Fix source-test section boundaries so trigger assertions target full migration; preserve F44 coverage and base history.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
-      "branch": "PR #633@398427c on B010@45a5ef3",
-      "lastDelivery": "Opened #633 with actual/review gate assertions and refreshed current B010 matrix references; NOT RUN.",
+      "task": "F44 source coverage now checks trigger declarations against full migration; await replacement W4/W6 exact review.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
+      "branch": "PR #633@2a64736; B010@45a5ef3",
+      "lastDelivery": "Corrected #633 trigger assertion boundaries; tests remain NOT RUN.",
       "backupTask": "Coverage for next approved backend fix."
     },
     {
@@ -94,10 +94,10 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact review current PR heads, including F47 Expense positive marker coverage and F44 trigger assertion fix.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
-      "branch": "Replacement reviewer on #632/#633/#634/#635",
+      "task": "Independent exact review of updated source/UI PRs and report findings on GitHub.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
+      "branch": "Replacement W4 reviewing #632/#633/#634/#635",
       "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
     },
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Add positive correction marker and raw-ID suppression coverage on Expense tab as well as Service; retain ordinary-row no-marker cases.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
-      "branch": "PR #632@e521706; B010@45a5ef3",
-      "lastDelivery": "Added ordinary-row null/absent correction-id cases and no-marker assertions; tests NOT RUN.",
+      "task": "F47 correction marker/ID suppression covered on Service and Expense positive and ordinary rows across AR/EN/FR; exact replacement W4/W6 review pending.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
+      "branch": "PR #632@06319e4; B010@45a5ef3",
+      "lastDelivery": "Added Expense-tab positive correction assertions plus null/absent ordinary rows.",
       "backupTask": "Continue independent UI audit outside owner gates."
     },
     {
@@ -118,10 +118,10 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #632 positive correction marker on both ledgers; continue independent F42 self-service privacy/concurrency audit.",
-      "updatedAt": "2026-12-06T02:59:00Z",
-      "lastConfirmedAt": "2026-12-06T02:59:00Z",
-      "branch": "Replacement W6 exact review #632 plus F42 privacy audit",
+      "task": "Exact-review updated #632/#633/#634/#635 and continue F42 independent privacy/concurrency audit.",
+      "updatedAt": "2026-12-06T03:00:00Z",
+      "lastConfirmedAt": "2026-12-06T03:00:00Z",
+      "branch": "Replacement W6 reviewing #632 and F42 privacy audit",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
     }
@@ -5517,7 +5517,7 @@
       "status": "in_progress",
       "worker": "W5/W3/W4/W6",
       "name": "Show immutable fleet service/expense correction relationship without exposing prior record ID",
-      "branch": "PR #632@e521706; W6 says positive Expense marker is not opened/asserted; W5 adding Expense positive case, W4/W6 review pending; NOT RUN",
+      "branch": "PR #632@06319e4; positive and null/absent assertions for both Service/Expense tabs in AR/EN/FR; W4/W6 replacement reviews pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/632",
       "backup": "Continue F47 UI audit outside export/direct-SELECT/ISO currency owner gates."
@@ -5537,7 +5537,7 @@
       "status": "in_progress",
       "worker": "W3/W1/W6",
       "name": "Source coverage for F44 actual revision binding, approval/rejection lifecycle, independent reviewer and permanent revision freeze",
-      "branch": "PR #633@398427c; W4 identified trigger assertion outside section extraction; W3 fixing; NOT RUN",
+      "branch": "PR #633@2a64736; trigger assertions now inspect full migration; replacement W4/W6 review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/633",
       "backup": "Continue F44 response and active-target source coverage outside team choices."
@@ -5547,7 +5547,7 @@
       "status": "in_progress",
       "worker": "W1/W3/W4/W6",
       "name": "Align result creation and DB insert guard locks with registration update order to prevent deadlock/cancellation race",
-      "branch": "PR #635@d42b433; replacement W1/W4 reviewing API/DB lock-order and source coverage; NOT RUN",
+      "branch": "PR #635@d42b433; replacement W1/W4 review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/457",
       "backup": "Continue independent F46 backend audit excluding aggregate report/export gates."
@@ -5557,7 +5557,7 @@
       "status": "in_progress",
       "worker": "W2/W3/W4/W6",
       "name": "Show cost-center presence in current/prior self-service claim revisions without exposing IDs or adding permission scope",
-      "branch": "PR #634@4262428; matrix current base fixed and scope narrowed to nonempty references; W4/W6 exact re-review pending; NOT RUN",
+      "branch": "PR #634@4262428; narrowed to covered nonempty references; current matrix base 45a5ef3; review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
       "backup": "Continue self-service UI audit excluding owner-gated pagination/reviewer semantics."
@@ -5692,7 +5692,7 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "PR #632@e521706: W6 exact review says positive correction row is not opened on Expense tab/asserted; W5 is adding. #633@398427c has trigger declaration assertions outside extracted sections; W3 correcting. #634 current base is corrected and body narrowed to tested nonempty values; replacement reviews pending. #635 exact review pending. Prior W1/W4/W6 sessions errored because workspace credits were exhausted; replacements are active. No tests ran."
+    "Updated #632@06319e4 and #633@2a64736 are awaiting replacement W4/W6 exact review; #634 narrowed and awaits exact review; #635 awaits replacement W1/W4 review. Prior W1/W4/W6 sessions exhausted workspace credits; replacements are active. No tests ran."
   ],
   "events": [
     {
@@ -8150,6 +8150,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Prior W1/W4/W6 sessions reported workspace-credit exhaustion; replacement W1/W4/W6 roles assigned and active. #632 Expense positive case and #633 trigger assertion corrections in progress. No tests/build/analyze/format/setup/runtime run."
+    },
+    {
+      "at": "2026-12-06T03:00:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Updated #632/#633 heads with review feedback. Replacement W1/W4/W6 sessions active after prior sessions exhausted credits. #634 scope narrowed. TestGate remains locked; no tests/checks run."
     }
   ],
   "progressV2": {
