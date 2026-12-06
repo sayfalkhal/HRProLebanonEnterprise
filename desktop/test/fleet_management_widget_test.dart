@@ -566,22 +566,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('fleet list labels are available in Arabic', (tester) async {
-    final client = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
-        return _json({'vehicles': []}, 200);
-      }
-      if (request.method == 'GET' && request.url.path == _historyPath) {
-        return _json({'history': []}, 200);
-      }
-      return _json({'error': 'not_found'}, 404);
-    });
+  testWidgets(
+    'empty fleet list and summary states are localized in Arabic, English, and French',
+    (tester) async {
+      const cases = [
+        (
+          locale: Locale('ar'),
+          listEmpty: 'لا توجد مركبات في نطاق صلاحياتك.',
+          costsEmpty: 'لا توجد تكاليف في الفترة والنطاق المحددين.',
+          summaryVehiclesEmpty: 'لا توجد مركبات في النطاق المحدد.',
+        ),
+        (
+          locale: Locale('en'),
+          listEmpty: 'No vehicles are available in your access scope.',
+          costsEmpty: 'No costs match this period and scope.',
+          summaryVehiclesEmpty: 'No vehicles in this scope.',
+        ),
+        (
+          locale: Locale('fr'),
+          listEmpty:
+              'Aucun véhicule n’est disponible dans votre périmètre d’accès.',
+          costsEmpty: 'Aucun coût pour cette période et ce périmètre.',
+          summaryVehiclesEmpty: 'Aucun véhicule dans ce périmètre.',
+        ),
+      ];
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+          return _json({'vehicles': []}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _summaryPath) {
+          return _json({'currencies': [], 'vehicles': []}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _historyPath) {
+          return _json({'history': []}, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
 
-    await _mount(tester, client, locale: const Locale('ar'));
-    expect(find.text('أسطول المركبات'), findsOneWidget);
-    expect(find.text('إضافة مركبة'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      for (final testCase in cases) {
+        await _mount(tester, client, locale: testCase.locale);
+        expect(find.text(testCase.listEmpty), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+        await tester.pumpAndSettle();
+        expect(find.text(testCase.costsEmpty), findsOneWidget);
+        expect(find.text(testCase.summaryVehiclesEmpty), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('branch-only fleet list renders only vehicles returned in scope', (tester) async {
     final listRequests = <http.Request>[];
