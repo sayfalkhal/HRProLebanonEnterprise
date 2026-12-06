@@ -277,6 +277,7 @@ void main() {
         expect(find.text(reason), findsOneWidget);
         expect(find.text(reviewDate), findsOneWidget);
         expect(find.text('reviewer-secret-id'), findsNothing);
+        expect(find.text('pending-reviewer-secret-id'), findsNothing);
         expect(find.text('actor-secret-id'), findsNothing);
         final pendingCycle = find.byKey(const ValueKey('my-expense-claim-review-cycle-2'));
         await tester.ensureVisible(pendingCycle);
