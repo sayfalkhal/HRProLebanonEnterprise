@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T00:26:38Z",
+  "updatedAt": "2026-12-06T00:29:57Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #612 F43 reviewer/subject DB guards after W4 exact-source review; no tests. Retargeted #615 coverage to current B010@4bb8ffe, W6 exact-current-base review pending. #613/#614 are clear at prior base and owners are syncing them to new B010 before merge. F42 #220 mismatch between reviewer eligibility and sensitive-read scope is recorded for owner decision.",
-  "currentBatch": "batch/B010@4bb8ffebbf19541ce3a7d697d43a4dc78a790158",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@4bb8ffe integrates #612 migration137, preventing an actively bound travel subject from reviewing their own request at step creation and decision time. #615 source coverage is retargeted and awaiting exact-current-base re-review. F42 #610/#611 are integrated; #613/#614 UI slices are syncing/reviewed. Owner decisions #216/#220/#228/#360/#404 remain open. TestGate locked; tests NOT RUN.",
-  "next": "Re-review and merge #615 after W6 confirms current base. Sync #613/#614 to B010@4bb8ffe, then exact-head review and integrate. Continue W1 F43 self-service audit, W2 F42 category display, W5 travel queue identity, and W6 F42 backend reviewer eligibility audit; keep #220 permission question owner-gated.",
+  "currentSubphase": "Merged #612/#615 F43 subject-reviewer DB guard and source coverage; merged F43 review queue employee-ID UI #613 and F42 unavailable saved-category label #614 after exact W4/W6 reviews. B010@4f7d0d. #616 now covers existing fail-closed travel branch mismatch but needs sync/review. No tests run.",
+  "currentBatch": "batch/B010@4f7d0d8cd0342f9d9fed2c435649dced4afba53b",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@4f7d0d integrates F43 subject/reviewer separation (#612/#615), authorized review-queue employee ID display (#613), and F42 historical category unavailable label (#614). F42 #610/#611 and F44 #608 remain integrated. #616 source-only coverage for travel create branch mismatch is pending current-base sync/review. F42 reviewer sensitive-read eligibility and F43 self-service permissions are owner questions on #220/#224. TestGate locked; tests NOT RUN.",
+  "next": "Sync #616 to current B010@4f7d0d and review exact head. Continue independent F42/F46/F41 audits while owner decisions #216/#220/#224/#228/#360/#404 remain open. Do not alter reviewer permissions or introduce F43 self-service authorization until owner terms are fixed.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate exact-reviewed #615, then #613/#614 after their normal current-base sync; monitor F42 owner blocker.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "B010@4bb8ffe; gh-pages dashboard",
-      "lastDelivery": "Merged #612 after W4 review; retargeted #615 to current B010.",
+      "task": "Integrate source-reviewed #616 after current-base sync; update dashboard and manage owner decision gates.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "B010@4f7d0d; gh-pages dashboard",
+      "lastDelivery": "Merged #612/#615/#613/#614 to B010; tests NOT RUN.",
       "backupTask": "Direct source review and B010-only integration; no tests."
     },
     {
@@ -58,72 +58,72 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit F43 employee self-service request routes enabled by #246, excluding #404 claim links; identify and implement a contract-fixed additive API slice if safe.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "F43 self-service audit",
-      "lastDelivery": "Implemented #612 migration137 subject/reviewer separation; W4 review clear, integrated at 4bb8ffe.",
-      "backupTask": "F43 request/list/review queue source audit; no tests."
+      "task": "F43 self-service route remains blocked on #224 permission/transfer rules; audit another approved F41/F42 backend slice independent of those decisions.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "F43/F42 backend audit",
+      "lastDelivery": "Implemented #612 subject separation; documented self-service permission blocker on #224.",
+      "backupTask": "F41 metadata-only audit; no legal calculation."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #614 to current B010@4bb8ffe with a normal merge, refresh body, then coordinate W6 exact-head review.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "PR #614",
-      "lastDelivery": "Found F42 historical category unavailable label gap; #614 now has AR/EN/FR cases and no UUID display.",
-      "backupTask": "Audit a distinct safe F42 UI surface."
+      "task": "Audit another F42 UI behavior against #220 outside merged #610/#614 paths; implement only a safe localized display defect.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "F42 UI audit",
+      "lastDelivery": "Merged #614; unavailable historical category is distinguished without displaying UUID.",
+      "backupTask": "F43/F46 UI audit."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Keep #615 source-only coverage current after #612 integration; await W6 exact-base re-review, then merge to B010.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "PR #615",
-      "lastDelivery": "Coverage for #612 migration137 is complete at 8b9e0af; W4 review clear.",
-      "backupTask": "Prepare source coverage for next approved backend fix."
+      "task": "Sync #616 normally to current B010@4f7d0d and update exact base/head description; source-only travel branch mismatch assertions remain isolated.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "PR #616",
+      "lastDelivery": "Merged #615 F43 subject separation source coverage to B010.",
+      "backupTask": "Prepare coverage for next approved backend fix."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Audit existing F43 source tests for coverage of branch-equality fail-closed behavior; report any assertion gap to W3 without changing semantics.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "F43 source audit",
-      "lastDelivery": "Reviewed #612/#615; #612 subject separation guards clear at exact heads.",
-      "backupTask": "Review next exact F43 backend head."
+      "task": "Review #616 exact current-base source coverage after W3 sync; continue independent F43 self-service authorization audit without changing policy.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "F43 source review",
+      "lastDelivery": "Reviewed #612/#615 and confirmed create branch mismatch fails closed but lacks a source assertion.",
+      "backupTask": "Review next exact backend PR."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Sync #613 to current B010@4bb8ffe with a normal merge, refresh exact base/head description, then coordinate W6 review.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "PR #613",
-      "lastDelivery": "Found authorized travel queue subject ID omitted from UI; #613 displays it localized in AR/EN/FR.",
-      "backupTask": "F43 UI audit outside #404 claim-link scope."
+      "task": "Audit F46 desktop screens for a safe contract-backed gap independent of fleet export or travel claim-link decisions.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "F46 UI audit",
+      "lastDelivery": "Merged #613 F43 review queue employee ID rendering in AR/EN/FR.",
+      "backupTask": "F43 UI audit excluding #404 claim links."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #615 on current B010@4bb8ffe, then exact-head review synced #613/#614 and continue F42 backend audit.",
-      "updatedAt": "2026-12-06T00:26:38Z",
-      "lastConfirmedAt": "2026-12-06T00:26:38Z",
-      "branch": "B010 review",
-      "lastDelivery": "Cleared #612/#613/#614/#615 exact previous heads; posted F42 reviewer sensitive-read gap on #220.",
-      "backupTask": "Review next ready current-base PR."
+      "task": "Continue F42 backend audit excluding unresolved #220 reviewer sensitive-read and pagination/payment/export decisions; recheck owner replies.",
+      "updatedAt": "2026-12-06T00:29:57Z",
+      "lastConfirmedAt": "2026-12-06T00:29:57Z",
+      "branch": "F42 backend audit",
+      "lastDelivery": "Cleared #612/#615/#613/#614; documented reviewer sensitive-read mismatch on #220.",
+      "backupTask": "Exact-head review of #616 after W4."
     }
   ],
   "items": [
@@ -7873,6 +7873,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #612 F43 DB guards for bound-subject reviewer separation into B010@4bb8ffe after W4 review; tests NOT RUN. Retargeted #615 source-only coverage to B010, exact W6 re-review pending. #613/#614 received W6 clearance on prior base and are being normally synced to the new current B010. W6 documented F42 impossible-reviewer configuration (expense.claim.review without employee.read_sensitive) on #220 for owner decision. Owner gates #216/#220/#228/#360/#404 remain; 66/66 scope preserved."
+    },
+    {
+      "at": "2026-12-06T00:29:57Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Integrated #612/#615 F43 subject-reviewer separation and source coverage, #613 F43 queue employee ID display, and #614 F42 historical-category label into B010@4f7d0d after W4/W6 exact reviews; no tests/checks. W3 prepares #616 coverage for the documented fail-closed travel branch mismatch and is syncing current base; W4 review pending. W1 documented F43 self-service permission/branch-transfer question on #224; W6 documented F42 reviewer sensitive-read eligibility question on #220. Owner gates #216/#220/#224/#228/#360/#404 remain, all 66 requirements retained."
     }
   ],
   "progressV2": {
