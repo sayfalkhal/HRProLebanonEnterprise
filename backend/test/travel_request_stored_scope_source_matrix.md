@@ -1,13 +1,27 @@
-# F43 manager stored-request-scope authorization matrix
+# F43 stored-scope sensitive authorization source matrix
 
-**Contract:** approved travel scope in #224, implemented by #429 / migration 123. **Source base:** current B010@`04cbb3b379d408a64570ef82c3458a57016328c3`. This source-only matrix covers manager review queue, detail, decision, and RLS authorization. It excludes pending #224 self-service/branch-policy choices and #404 historic claim links. Tests are **NOT RUN**.
+Source-only regression coverage for the F43 stored-request-scope authorization
+fix in #429 / migration123. Current B010 source base:
+`04cbb3b379d408a64570ef82c3458a57016328c3`. All data is synthetic and
+**NOT RUN**; no functional acceptance is claimed.
 
-| Invariant | Required source evidence | Status |
+| Surface | Source case | Expected behavior |
 |---|---|---|
-| Review queue after branch transfer | Review queue requires `travel.review` and `employee.read_sensitive` at the requested branch, then filters pending rows and assigned reviewer steps to that same branch. | NOT RUN |
-| Detail after branch transfer | Detail locks the request parent, checks sensitive-read plus an allowed travel permission using the request's stored branch, and completes those checks before reading revision, approval, or event rows. | NOT RUN |
-| Versioned decision mutation after transfer | Mutation scope resolution reads the stored request branch and requires sensitive-read there before returning the operation scope or entering the write callback. Decision remains versioned and requires pending approval. | NOT RUN |
-| Direct database read/update policy | Request SELECT and UPDATE RLS pair sensitive-read with travel permission at the immutable stored branch (including company scope when branch is NULL). | NOT RUN |
-| Direct decision/event inserts | Decision and event INSERT policies bind the row to the matching request/employee and enforce actor plus travel review/manager and sensitive-read at the stored branch. | NOT RUN |
+| Review queue after transfer | Employee is transferred from branch A to branch B while a branch A request is pending. Actor has `travel.review` at A and `employee.read_sensitive` only at B. | GET review queue for A is generic 403 and reveals no request, employee, destination, or business purpose. |
+| Detail after transfer | Same split-scope actor requests detail for the pending branch A trip. | Generic 403 with no request/revision/approval data. A second actor with `travel.read` and `employee.read_sensitive` both at stored branch A can read the same request. |
+| Decision and event append | Split-scope actor attempts the assigned current decision using the current version. | Generic 403 and unchanged request version, decisions, events, audit facts, and operation receipt. A stored-scope reviewer completes the configured two-reviewer sequence: the first decision emits `approval_approved` and remains pending; the second emits `request_approved` and returns status `approved`, with each fact bound to its reviewer and operation ID. |
+| Create after transfer | `travel_request_create_branch_source_test.dart` pins `createRequest` to `hr.lock_authorized_employee(..., ['employee.read_sensitive'])`, requires exact equality between the locked current branch and payload `branch_id`, rejects an empty/mismatched employee scope with `OperationDenied` before the mutation/INSERT callback, and checks the actor's sensitive-scope gate plus wrapper permissions. | A stale branch produces the existing generic 403 path before request/revision/event/audit writes; an equal current branch proceeds through scope resolution to the existing draft insert path. Source assertions remain **NOT RUN**; no runtime result is claimed. |
+| Cleanup | Synthetic policy updates, requests, revisions, steps, decisions, events, sessions, actors, and roles are removed through owner-only cleanup. | Append-only triggers are disabled only under the existing cleanup savepoint and restored on success or rollback. |
 
-No product behavior is changed. No self-service or branch-discovery route is added. Tests, checks, builds, analysis, formatting, setup, and runtime were not run.
+## Source assertions added for manager stored-scope access
+
+`travel_request_stored_scope_source_test.dart` pins the approved manager read and
+mutation gates using `branch_id` stored on the request: the review queue checks
+both permissions before querying, detail authorizes before child reads, the
+versioned decision wrapper resolves its stored branch before its write callback,
+and RLS binds request read/update plus decision/event appends to the same stored
+branch. It does not add a self-service or branch-choice route or cover #404
+historic claim links. These assertions are **NOT RUN**.
+
+No source tests, checks, builds, analysis, formatting, code generation, or setup
+commands were run.
