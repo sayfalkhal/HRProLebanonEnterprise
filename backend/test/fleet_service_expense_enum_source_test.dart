@@ -10,6 +10,11 @@ String _section(String source, String start, String end) {
   return source.substring(startAt, endAt);
 }
 
+Set<String> _quotedValues(String source) => RegExp(r"'([^']+)'")
+    .allMatches(source)
+    .map((match) => match.group(1)!)
+    .toSet();
+
 void main() {
   final request = File('lib/src/infrastructure/fleet_request.dart')
       .readAsStringSync();
@@ -54,10 +59,10 @@ void main() {
 
   group('F47 service and expense enum contract source invariants (NOT RUN)', () {
     test('service parser admits exactly maintenance, repair, and inspection', () {
-      for (final value in ['maintenance', 'repair', 'inspection']) {
-        expect(serviceTypes, contains("'$value'"));
-      }
-      expect(serviceTypes, isNot(contains("'fuel'")));
+      expect(
+        _quotedValues(serviceTypes),
+        equals({'maintenance', 'repair', 'inspection'}),
+      );
       expect(
         serviceRoute,
         contains("_enum(body['service_type'],_serviceTypes,'service_type')"),
@@ -70,8 +75,7 @@ void main() {
     });
 
     test('expense parser alone admits fuel and retains expense', () {
-      expect(expenseTypes, contains("'fuel'"));
-      expect(expenseTypes, contains("'expense'"));
+      expect(_quotedValues(expenseTypes), equals({'fuel', 'expense'}));
       expect(
         expenseRoute,
         contains("_enum(body['expense_type'],_expenseTypes,'expense_type')"),
