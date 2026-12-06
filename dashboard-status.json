@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T04:17:00Z",
+  "updatedAt": "2026-12-06T04:18:12Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@7f37b75374109a00f94390910a5fbb0d9f10ce07: #661 merged; it distinguishes initial F42 list-load failure from a valid empty list (AR/EN/FR). W1 is preparing F46 migration143 cancellation/result integrity on latest base; W2 audits F42; W3 holds #418 pending current sync and owner #404 historical GET rule; W4/W6 audit F47 PATCH; W5 implements vehicle edit and syncs. W5 disclosed an accidental git diff --check (empty output); no tests/build/analyze/format were run. TestGate locked.",
+  "currentSubphase": "B010@7f37b75374109a00f94390910a5fbb0d9f10ce07: W5 opened #662 F47 vehicle edit at exact current base, head 489619353eb921be9b1e2b85678a0975e47e3992; W2/W3/W4/W6 and M reviewing in parallel. W1 migration143 F46 cancellation/result guard syncing to current B010. #660/#661 merged; TestGate locked.",
   "currentBatch": "batch/B010@7f37b75374109a00f94390910a5fbb0d9f10ce07",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready; 0/66 accepted. B010@7f37b753 includes 30 incremental PRs (#632–#661), not 30 completed requirements. #660/#661 merged; W1/W5 current-base PRs in progress, W2 audit active; no tests run; TestGate locked.",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready; 0 accepted. 30 incremental PRs (#632–#661) merged to B010@7f37b753; #662 is an open F47 UI PR, not yet merged. No tests run; TestGate locked.",
   "next": "Sync/review #660 current-base correction; implement/review #661 using existing PATCH/version/op-ID/current fleet permission. Continue W1 F46 audit and W5 vehicle update.",
   "testGate": "locked",
   "phases": [
@@ -46,47 +46,47 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate exact-reviewed PRs; review F47 contract and maintain scope/evidence.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "batch/B010@7f37b753; dashboard gh-pages",
-      "lastDelivery": "#661 merged after W3/W4 clear; source/UI F42 initial error fixed.",
-      "backupTask": "Manager source/code review of F47 patch."
+      "task": "Manager exact-source review #662; continue parallel integration and identify next distinct implementation slice.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "B010@7f37b753; dashboard gh-pages",
+      "lastDelivery": "Merged #661; #662 opened on exact current base.",
+      "backupTask": "Direct source review and integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement F46 cancellation rejection when a training result exists; API guard + additive migration143 + source regression coverage.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "Task branch based at B010@37fba; sync normally to 7f37b753 before PR",
-      "lastDelivery": "#659 capacity guards merged; source audit found canceled registration can retain an editable/reviewable result.",
-      "backupTask": "F43 independent backend audit."
+      "task": "Implement F46 training result/cancellation integrity with API guard, additive migration143 and source coverage; sync to latest base.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "Task branch based at 37fba; sync normally to 7f37b753",
+      "lastDelivery": "#659 capacity guard merged; lifecycle gap identified in source.",
+      "backupTask": "F43 backend contract audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Read-only F42 lifecycle/UI audit beyond initial-load error; identify next isolated defect and report file/contract.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "PR #661 merged; audit lane on current B010@7f37b753",
-      "lastDelivery": "#661 merged: initial fetch failure now shows error/retry; valid empty response shows empty state.",
-      "backupTask": "F43 source review on permitted scopes."
+      "task": "Review #662 as UI peer and continue read-only F42 audit for another safe isolated gap.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "PR #661 merged; review #662@4896193",
+      "lastDelivery": "#661 merged: initial failure vs empty state fixed with AR/EN/FR cases.",
+      "backupTask": "F43 non-overlapping source audit."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Hold F43 #418 integration pending sync to current B010 and owner #404 historic-link GET decision; review independent current-head PRs.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "Review #418 head df2c8c4 / base 1a84105, stale",
-      "lastDelivery": "Posted #7451331897 documenting base mismatch and unresolved owner rule; #661 coverage review CLEAR.",
+      "task": "Review #662 test/source coverage at exact head; ensure fields, locales, retries and permission visibility match contract.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "Review #662@4896193 vs B010@7f37b75",
+      "lastDelivery": "#661 exact review CLEAR; #418 remains stale/owner-gated on #404.",
       "backupTask": "Review W1 migration143 exact head."
     },
     {
@@ -94,36 +94,36 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Audit F47 vehicle PATCH contract; review W5 UI PR exact head after publication.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "F47 contract on #360; latest B010@7f37b753",
-      "lastDelivery": "#661 exact review CLEAR; PATCH contract documented at #360#7451358271.",
-      "backupTask": "F47 implementation review after sync."
+      "task": "Review #662 against #360 PATCH contract: stored scope, permission, If-Match/op-id and mutable fields.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "Review #662@4896193 vs B010@7f37b75",
+      "lastDelivery": "F47 PATCH contract posted on #360; #661 exact review CLEAR.",
+      "backupTask": "F47 update implementation review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Implement F47 vehicle edit UI with existing PATCH permission/version/op-id; sync normally, publish PR.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "task/B010-W5-F47-vehicle-edit; syncing to B010@7f37b753",
-      "lastDelivery": "Uncommitted client/UI/widget source changes; disclosed accidental git diff --check (empty), no checks/tests.",
-      "backupTask": "Continue F47 edit UX within same contract."
+      "task": "Implement F47 scoped vehicle edit UI using current PATCH contract; address exact-head review findings.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "PR #662@4896193 -> batch/B010@7f37b75",
+      "lastDelivery": "Published #662 with client, UI, widget source and matrix. Accidentally ran diff-check once; empty output disclosed.",
+      "backupTask": "Continue F47 edit UX."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Security-audit F47 PATCH current scope/version/idempotency/audit; review W5 PR exact head.",
-      "updatedAt": "2026-12-06T04:17:00Z",
-      "lastConfirmedAt": "2026-12-06T04:17:00Z",
-      "branch": "Review lane on B010@7f37b753",
-      "lastDelivery": "Awaiting #661 security note; prior #660 review CLEAR; no other open review.",
-      "backupTask": "Review W1 migration143 exact head."
+      "task": "Independent security review of #662 current scope/version/idempotency/authorization and returned data.",
+      "updatedAt": "2026-12-06T04:18:12Z",
+      "lastConfirmedAt": "2026-12-06T04:18:12Z",
+      "branch": "Review #662@4896193 vs B010@7f37b75",
+      "lastDelivery": "Prior #660 exact review CLEAR; #662 security review queued.",
+      "backupTask": "Review W1 migration143 after publication."
     }
   ],
   "items": [
@@ -5930,12 +5930,6 @@
   ],
   "events": [
     {
-      "at": "2026-12-05T10:17:13Z",
-      "worker": "M/W1-W6",
-      "status": "active",
-      "message": "W1 synced #420 with corrected #419 and W6 verified it clean at 6fb33c2. #419 employee row remains unlocked (W4 fix/W3 source regression); #385 UI expects submitted but server returns pending_approval (W5 stacked fix). Latest #228 exact scope_kind rule fix #426 remains active. No tests/checks."
-    },
-    {
       "at": "2026-12-05T10:21:55Z",
       "worker": "M/W1-W6",
       "status": "active",
@@ -7128,6 +7122,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #661 at B010@7f37b753 after exact W3/W4 review. New parallel work: W1 F46 result/cancellation integrity (migration143); W2 F42 follow-up audit; W3 #418 awaits current sync and owner #404 historical-link decision; W4/W6 F47 PATCH contract/security review; W5 F47 edit UI on current base. W5 disclosed accidental git diff --check with empty output; recorded, no repetition. Metrics unchanged 66/66, 19.9 lower-bound, 11 code-ready, 0 accepted. TestGate locked; no tests/build/analyze/format/setup."
+    },
+    {
+      "at": "2026-12-06T04:18:12Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W5 published draft PR #662 (F47 vehicle edit) at head 4896193 based on exact B010@7f37b753. W2/W3/W4/W6 and M reviewing in parallel; W1 is preparing F46 migration143 and will sync after any base movement. #660/#661 merged. 66/66 scope, lower-bound 19.9%, 11 code-ready, 0 accepted. TestGate locked; no tests/build/analyze/format."
     }
   ],
   "progressV2": {
@@ -7618,6 +7618,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #661 at B010@7f37b753 after exact W3/W4 review. New parallel work: W1 F46 result/cancellation integrity (migration143); W2 F42 follow-up audit; W3 #418 awaits current sync and owner #404 historical-link decision; W4/W6 F47 PATCH contract/security review; W5 F47 edit UI on current base. W5 disclosed accidental git diff --check with empty output; recorded, no repetition. Metrics unchanged 66/66, 19.9 lower-bound, 11 code-ready, 0 accepted. TestGate locked; no tests/build/analyze/format/setup."
+    },
+    {
+      "at": "2026-12-06T04:18:12Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W5 published draft PR #662 (F47 vehicle edit) at head 4896193 based on exact B010@7f37b753. W2/W3/W4/W6 and M reviewing in parallel; W1 is preparing F46 migration143 and will sync after any base movement. #660/#661 merged. 66/66 scope, lower-bound 19.9%, 11 code-ready, 0 accepted. TestGate locked; no tests/build/analyze/format."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
