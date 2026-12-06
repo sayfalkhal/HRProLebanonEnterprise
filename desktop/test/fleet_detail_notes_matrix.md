@@ -14,3 +14,5 @@ Source fixture uses synthetic note text. Tests/checks were not run.
 | Vehicle audit history | Empty response | `سجل تدقيق المركبة` / `لا يوجد سجل تدقيق للمركبة.` | `Vehicle audit history` / `No vehicle history recorded.` | `Historique d’audit du véhicule` / `Aucun historique du véhicule.` |
 
 Source fixtures use synthetic data. Tests/checks were not run.
+
+Coverage base after normal sync: `batch/B010@3d37d6e3dbe9f27c702e3c52420c06c3bd852d41`.
