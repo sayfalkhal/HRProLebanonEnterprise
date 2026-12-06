@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -1141,6 +1142,115 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('summary filters stay aligned with the displayed results', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    http.Request? summaryRequest;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        summaryRequest = request;
+        return response.future;
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-from')),
+      '2026-12-01',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-to')),
+      '2026-12-10',
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+    await tester.pump();
+
+    expect(summaryRequest, isNotNull);
+    expect(summaryRequest!.url.queryParameters, {
+      'from': '2026-12-01',
+      'to': '2026-12-10',
+    });
+    for (final key in const [
+      ValueKey('fleet-summary-from'),
+      ValueKey('fleet-summary-to'),
+      ValueKey('fleet-summary-branch'),
+    ]) {
+      expect(tester.widget<TextFormField>(find.byKey(key)).enabled, isFalse);
+    }
+
+    response.complete(
+      _json({
+        'currencies': [
+          {
+            'currency': 'LBP',
+            'service_cost': '90.00',
+            'expense_cost': '15.00',
+            'vehicle_count': 1,
+          },
+        ],
+        'vehicles': [],
+      }, 200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Service: 90.00 LBP'), findsOneWidget);
+    for (final key in const [
+      ValueKey('fleet-summary-from'),
+      ValueKey('fleet-summary-to'),
+      ValueKey('fleet-summary-branch'),
+    ]) {
+      expect(tester.widget<TextFormField>(find.byKey(key)).enabled, isTrue);
+    }
+
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-to')),
+      '2026-12-31',
+    );
+    expect(find.textContaining('Service: 90.00 LBP'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('editing summary filters clears a prior summary error', (
+    tester,
+  ) async {
+    var summaryReads = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _summaryPath) {
+        summaryReads++;
+        return _json({'error': 'forbidden'}, 403);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-from')),
+      '2026-12-01',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-to')),
+      '2026-12-10',
+    );
+    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+    await tester.pumpAndSettle();
+
+    expect(summaryReads, 1);
+    expect(find.text('You do not have access to fleet records.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('fleet-summary-to')),
+      '2026-12-31',
+    );
+    expect(find.text('You do not have access to fleet records.'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('create vehicle sends explicit fields and no If-Match', (tester) async {
