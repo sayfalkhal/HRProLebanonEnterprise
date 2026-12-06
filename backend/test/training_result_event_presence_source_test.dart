@@ -90,6 +90,12 @@ void main() {
         ),
       );
       expect(
+        migration,
+        contains(
+          'FOR EACH ROW EXECUTE FUNCTION hr.guard_training_result_event_presence();',
+        ),
+      );
+      expect(
         originalMigration,
         contains(
           'CREATE UNIQUE INDEX training_event_result_version_unique\n  ON hr.training_event(company_id,result_id,resource_version)\n  WHERE result_id IS NOT NULL;',
