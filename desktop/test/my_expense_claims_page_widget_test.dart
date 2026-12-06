@@ -628,6 +628,35 @@ void main() {
     );
   }
 
+  for (final locale in [
+    (Locale('ar'), 'مسودة', 'آخر تحديث'),
+    (Locale('en'), 'Draft', 'Updated'),
+    (Locale('fr'), 'Brouillon', 'Mise à jour'),
+  ]) {
+    testWidgets(
+      'self claim summary shows its last update date in ${locale.$1.languageCode}',
+      (tester) async {
+        final claim = _claimRow('claim-a', 'draft', 1)
+          ..['updated_at'] = '2026-12-05T10:15:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([claim]));
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        expect(find.textContaining('${locale.$3} 2026-12-05'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('draft submit uses own route, claim version, and operation ID', (
     tester,
   ) async {

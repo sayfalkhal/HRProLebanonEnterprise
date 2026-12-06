@@ -386,13 +386,19 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
                     if (id is! String) return const SizedBox.shrink();
                     final selected = id == _selectedId;
                     final revision = row['current_revision'];
+                    final updatedAt = row['updated_at'];
+                    final updatedSummary = updatedAt is String &&
+                            updatedAt != row['created_at']
+                        ? ' · ${_myClaimText(context, 'آخر تحديث', 'Updated', 'Mise à jour')} ${_myClaimDate(updatedAt)}'
+                        : '';
                     return ListTile(
                       selected: selected,
                       leading: const Icon(Icons.receipt_long_outlined),
                       title: Text(_myClaimStatus(context, row['status'])),
                       subtitle: Text(
                         '${_myClaimText(context, 'الإصدار ${revision ?? '—'}', 'Revision ${revision ?? '—'}', 'Révision ${revision ?? '—'}')} · '
-                        '${_myClaimText(context, 'تاريخ الإنشاء', 'Created', 'Créée le')} ${_myClaimDate(row['created_at'])}',
+                        '${_myClaimText(context, 'تاريخ الإنشاء', 'Created', 'Créée le')} ${_myClaimDate(row['created_at'])}'
+                        '$updatedSummary',
                       ),
                       onTap: _saving ? null : () => _loadDetail(id),
                     );
