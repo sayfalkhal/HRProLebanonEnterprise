@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:30:00Z",
+  "updatedAt": "2026-12-06T01:32:00Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #631 F42 historical-category display at 45a5ef3 after W4/W6 review. #632 F47 correction marker is pending normal sync to current B010 and exact review. W2 continues F42 safe UI audit; W1 audits F46 core; W3 prepares F44 coverage; tests NOT RUN.",
+  "currentSubphase": "#632 F47 correction marker synced to current B010@45a5ef3 at a8371df; W4 requests ordinary non-correction row assertions for both ledgers before clear. W5 is adding null/absent cases. W3 prepares F44 actual/review source coverage and refreshes current-base matrix metadata; W1 F46 core audit and W2 F42 audit continue.",
   "currentBatch": "batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc",
   "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@45a5ef3 includes #627/#630/#628 F26 provenance/backend coverage/UI, #629 F41 unknown-status fallback, and #631 F42 prior-revision category display; all NOT RUN. PR #632 adds F47 correction markers after sync/review. TestGate locked.",
   "next": "Sync/review #632 on B010@45a5ef3. Continue F46 core audit, F44 actual/review coverage, F42 safe UI audit, and W5 F47 correction marker integration.",
@@ -46,9 +46,9 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #632 after current-base review; coordinate W1 F46, W2 F42 and W3 F44 independent tasks.",
-      "updatedAt": "2026-12-06T01:30:00Z",
-      "lastConfirmedAt": "2026-12-06T01:30:00Z",
+      "task": "Coordinate #632 source-case improvement, W3 F44 matrix/test PR, and F46/F42 independent audits.",
+      "updatedAt": "2026-12-06T01:32:00Z",
+      "lastConfirmedAt": "2026-12-06T01:32:00Z",
       "branch": "B010@45a5ef3; gh-pages dashboard",
       "lastDelivery": "Merged #631 after W4/W6 exact review; current batch advanced to 45a5ef3.",
       "backupTask": "Direct current-head review and B010-only integration."
@@ -82,10 +82,10 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Write focused source assertions/matrix for existing #228 actual/review sequence, revision binding, independent review and lock-after-submit; exclude team choices.",
-      "updatedAt": "2026-12-06T01:27:00Z",
-      "lastConfirmedAt": "2026-12-06T01:27:00Z",
-      "branch": "F44 actual/review source coverage; B010@5a24eed",
+      "task": "Add F44 actual/review invariant source coverage and refresh current integrated B010 metadata to exact 45a5ef3 while preserving historical source pins.",
+      "updatedAt": "2026-12-06T01:32:00Z",
+      "lastConfirmedAt": "2026-12-06T01:32:00Z",
+      "branch": "F44 source coverage on B010@45a5ef3",
       "lastDelivery": "Merged #630 F26 provenance source coverage at B010@606f324; NOT RUN.",
       "backupTask": "Coverage for next approved backend fix."
     },
@@ -94,9 +94,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #632 after current-base sync; continue exact review of F46/F44 focused work when ready.",
-      "updatedAt": "2026-12-06T01:30:00Z",
-      "lastConfirmedAt": "2026-12-06T01:30:00Z",
+      "task": "Re-review #632 after ordinary-row test cases; continue reviewing new F44/F46 heads.",
+      "updatedAt": "2026-12-06T01:32:00Z",
+      "lastConfirmedAt": "2026-12-06T01:32:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
@@ -106,10 +106,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Sync F47 correction marker UI, refresh base/head pins and request exact W4/W6 review.",
-      "updatedAt": "2026-12-06T01:30:00Z",
-      "lastConfirmedAt": "2026-12-06T01:30:00Z",
-      "branch": "PR #632 sync to B010@45a5ef3",
+      "task": "Strengthen #632 with ordinary service/expense rows lacking corrects_record_id and no-marker assertions; keep correction rows in AR/EN/FR.",
+      "updatedAt": "2026-12-06T01:32:00Z",
+      "lastConfirmedAt": "2026-12-06T01:32:00Z",
+      "branch": "PR #632@a8371df; W4 requests normal-row cases",
       "lastDelivery": "W4 cleared behavior/localization and requested a stronger source case for the scalar-date suppression guard.",
       "backupTask": "Continue independent UI audit outside owner gates."
     },
@@ -118,9 +118,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #632 after current-base sync; independently assess W1/W3 backend/coverage outputs.",
-      "updatedAt": "2026-12-06T01:30:00Z",
-      "lastConfirmedAt": "2026-12-06T01:30:00Z",
+      "task": "Re-review #632 after ordinary-row test cases; review new W3 F44 coverage.",
+      "updatedAt": "2026-12-06T01:32:00Z",
+      "lastConfirmedAt": "2026-12-06T01:32:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
@@ -5517,7 +5517,7 @@
       "status": "in_progress",
       "worker": "W5/W3/W4/W6",
       "name": "Show immutable fleet service/expense correction relationship without exposing prior record ID",
-      "branch": "PR #632@e3d0c99 based on 5a24eed; normal sync to B010@45a5ef3 in progress; NOT RUN",
+      "branch": "PR #632@a8371df; W4 requests null/absent correction-ID ordinary-row cases for both ledgers; W5 updating; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/632",
       "backup": "Continue F47 UI audit outside export/direct-SELECT/ISO currency owner gates."
@@ -5652,7 +5652,7 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "F26 #627/#630/#628, F41 #629, and F42 #631 are merged to B010@45a5ef3, all NOT RUN. #632 needs current-base sync/review. Owner-gated #216/#220/#224/#228/#360/#404/#457 semantics remain unchanged. W1 accidental git diff --check once (no output) remains disclosed."
+    "F47 #632 correction marker review: W4 confirmed correction-only marker and no ID leakage, but asks source cases for ordinary rows with null/absent corrects_record_id and no marker in both ledgers. W5 updating; exact review pending. F41 #629, F42 #631, F26 #627/#630/#628 are merged at B010@45a5ef3. W1 accidental git diff --check once/no output remains disclosed; no tests ran."
   ],
   "events": [
     {
@@ -8080,6 +8080,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #631 to B010@45a5ef3. W5 syncs #632; W2 F42 UI audit, W1 F46 core audit, W3 F44 coverage continue; W4/W6 review. No tests/checks run."
+    },
+    {
+      "at": "2026-12-06T01:32:00Z",
+      "worker": "M/W3/W4/W5/W6",
+      "status": "active",
+      "message": "W4 reviewed #632 and requested nonvacuous no-marker coverage for ordinary service/expense rows. W5 adds it. W3 prepares F44 coverage and current-base matrix refresh; F42/F46 audits continue. No tests/checks run."
     }
   ],
   "progressV2": {
