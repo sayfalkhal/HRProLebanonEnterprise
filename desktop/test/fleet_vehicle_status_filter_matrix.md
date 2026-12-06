@@ -1,5 +1,7 @@
 # Fleet vehicle status filter source coverage
 
+Contract baseline: B010 `3a098e4862b0fb45b50d1d6a1eeac4f57f740d9c`.
+
 | Scenario | Arabic | English | French | Expected request/result |
 | --- | --- | --- | --- | --- |
 | Initial all-status view | `كل الحالات` | `All statuses` | `Tous les statuts` | Omits `status`; renders all rows returned by the server. |
