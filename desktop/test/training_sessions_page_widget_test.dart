@@ -340,9 +340,9 @@ void main() {
               _branch(
                 id: _codeFallbackBranchId,
                 code: 'EAST',
-                nameAr: '',
+                nameAr: '   ',
                 nameEn: '',
-                nameFr: '',
+                nameFr: '  ',
               ),
             ],
             'can_manage': false,
@@ -361,6 +361,13 @@ void main() {
         find.textContaining('$branchLabel: $_idFallbackBranchId'),
         findsOneWidget,
       );
+      await tester.tap(
+        find.byKey(const ValueKey('training-sessions-branch-picker')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('EAST'), findsOneWidget);
+      await tester.tap(find.text('EAST'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
