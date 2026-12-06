@@ -10,4 +10,4 @@ Widget source: `my_expense_claim_correction_roundtrip_widget_test.dart`, test fa
 
 The source asserts the correction body shape, version headers, operation IDs, no submit before the user activates Submit, and localized status/action labels. Tests/checks were not run.
 
-Base after normal sync: `batch/B010@afaa019c7a4659b5fcc0350e973b96d6aedc6792`.
+Base after normal sync: `batch/B010@cdd66c8dcaad14cd91f85f1a2f48ea7f1242e951`.
