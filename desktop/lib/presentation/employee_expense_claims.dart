@@ -18,6 +18,8 @@ String _claimText(BuildContext context, String ar, String en, String fr) =>
 String _claimDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+const _unavailableCostCenterChoice = '__unavailable_cost_center__';
+
 class EmployeeExpenseClaimsView extends ConsumerStatefulWidget {
   const EmployeeExpenseClaimsView({
     required this.company,
@@ -606,9 +608,11 @@ class _EmployeeExpenseClaimsViewState
         .where((unit) => !unit.archived && unit.kind == 'cost_center')
         .toList();
     final savedCostCenter = revision?['cost_center_id'] as String?;
-    String? costCenterId = costCenters.any((unit) => unit.id == savedCostCenter)
-        ? savedCostCenter
-        : null;
+    final savedCostCenterUnavailable = savedCostCenter != null &&
+        costCenters.every((unit) => unit.id != savedCostCenter);
+    String? costCenterId = savedCostCenterUnavailable
+        ? _unavailableCostCenterChoice
+        : savedCostCenter;
     String? categoryId = revision?['category_id'] as String?;
     String? currencyCode = revision?['currency'] as String?;
     DateTime? incurredOn;
@@ -787,6 +791,19 @@ class _EmployeeExpenseClaimsViewState
                         ),
                       ),
                       items: [
+                        if (savedCostCenterUnavailable)
+                          DropdownMenuItem<String?>(
+                            value: _unavailableCostCenterChoice,
+                            enabled: false,
+                            child: Text(
+                              _claimText(
+                                dialogContext,
+                                'مركز التكلفة المحفوظ غير متاح',
+                                'Saved cost center unavailable',
+                                'Centre de coûts enregistré indisponible',
+                              ),
+                            ),
+                          ),
                         DropdownMenuItem<String?>(
                           value: null,
                           child: Text(
@@ -808,6 +825,20 @@ class _EmployeeExpenseClaimsViewState
                           ? null
                           : (value) => setDialogState(() => costCenterId = value),
                     ),
+                    if (savedCostCenterUnavailable &&
+                        costCenterId == _unavailableCostCenterChoice)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _claimText(
+                            dialogContext,
+                            'اختر مركزاً نشطاً أو اختر غير محدد صراحةً للمتابعة.',
+                            'Choose an active center or explicitly choose Unassigned to continue.',
+                            'Choisissez un centre actif ou sélectionnez explicitement Non attribué pour continuer.',
+                          ),
+                          style: Theme.of(dialogContext).textTheme.bodySmall,
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String?>(
                       key: const ValueKey('expense-claim-category'),
@@ -978,6 +1009,17 @@ class _EmployeeExpenseClaimsViewState
                               'مرجع المشروع أطول من المسموح.',
                               'The project reference is too long.',
                               'La référence du projet est trop longue.',
+                            ),
+                          );
+                          return;
+                        }
+                        if (costCenterId == _unavailableCostCenterChoice) {
+                          setDialogState(
+                            () => formError = _claimText(
+                              dialogContext,
+                              'اختر مركز تكلفة نشطاً أو اختر غير محدد صراحةً.',
+                              'Choose an active cost center or explicitly choose Unassigned.',
+                              'Choisissez un centre de coûts actif ou sélectionnez explicitement Non attribué.',
                             ),
                           );
                           return;
