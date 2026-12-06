@@ -204,10 +204,14 @@ final class TrainingResultsRequest {
 
   Map<String, dynamic> _parseAttendance(Map<String, dynamic> body) {
     _exactKeys(body, _attendanceFields);
+    final attendanceStatus = _enum(
+      body['attendance_status'], _attendanceStatuses, 'attendance_status',
+    );
+    if (attendanceStatus == 'not_recorded') {
+      throw const FormatException('Attendance must be recorded');
+    }
     return {
-      'attendance_status': _enum(
-        body['attendance_status'], _attendanceStatuses, 'attendance_status',
-      ),
+      'attendance_status': attendanceStatus,
       'completion_status': _enum(
         body['completion_status'], _completionStatuses, 'completion_status',
       ),
