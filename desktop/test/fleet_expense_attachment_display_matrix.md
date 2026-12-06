@@ -1,6 +1,6 @@
 # Fleet expense attachment display source coverage
 
-Contract baseline: B010 `5e9bb1d18759f884a7f138c4897ba7ff02fda7b4`.
+Contract baseline: B010 `3bf2ccd4047036dcfc28ad5f106d74eefceb1fe3`.
 
 | Scenario | Arabic | English | French | Expected result |
 | --- | --- | --- | --- | --- |
