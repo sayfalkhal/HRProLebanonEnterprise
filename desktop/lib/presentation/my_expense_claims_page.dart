@@ -113,9 +113,13 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       if (selectedId != null && result.claims.any((row) => row['id'] == selectedId)) {
         await _loadDetail(selectedId);
       } else if (selectedId != null && mounted) {
+        // Invalidate any detail or choices request for the claim just removed.
+        ++_detailGeneration;
         setState(() {
           _selectedId = null;
           _detail = null;
+          _choices = null;
+          _detailLoading = false;
         });
       }
     } catch (error) {
@@ -138,9 +142,8 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       final result = await ref.read(hostProvider).myExpenseClaimDetail(
         await _token(), widget.company.id, id,
       );
-      if (mounted && generation == _detailGeneration) {
-        setState(() { _detail = result; _detailLoading = false; });
-      }
+      if (!mounted || generation != _detailGeneration) return;
+      setState(() { _detail = result; _detailLoading = false; });
       MyExpenseClaimChoices? choices;
       try {
         choices = await ref.read(hostProvider).myExpenseClaimChoices(

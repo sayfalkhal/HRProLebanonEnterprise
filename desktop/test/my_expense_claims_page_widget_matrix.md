@@ -35,5 +35,6 @@ assertions are **NOT RUN**.
 | Create concurrency | Draft creation sends the employee version in `If-Match` and an operation ID; payload has no employee or branch selector. | NOT RUN |
 | Claim mutation concurrency | Submit sends the selected claim version and operation ID over the self-service action route. | NOT RUN |
 | Mutation client contract | Revision/correction/submit/resubmit/withdraw methods remain on own routes with version and operation headers. | NOT RUN |
+| Stale detail response | If a refreshed list removes the selected claim while its detail request is pending, a late success cannot repopulate the detail pane or trigger choices; a late error cannot show a stale error banner. | NOT RUN |
 
 No tests, checks, builds, analysis, formatting, or runtime execution were performed.
