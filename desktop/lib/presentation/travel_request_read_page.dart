@@ -339,6 +339,16 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                                 '${_travelText(context, 'معرّف الفرع المسجل', 'Recorded branch ID', 'ID de succursale enregistré')}: ${revision.branchId}',
                                 textDirection: TextDirection.ltr,
                               ),
+                            if (revision.projectId != null)
+                              Text(
+                                '${_travelText(context, 'معرّف المشروع المسجل', 'Recorded project ID', 'ID de projet enregistré')}: ${revision.projectId}',
+                                textDirection: TextDirection.ltr,
+                              ),
+                            if (revision.costCenterId != null)
+                              Text(
+                                '${_travelText(context, 'معرّف مركز التكلفة المسجل', 'Recorded cost center ID', 'ID de centre de coûts enregistré')}: ${revision.costCenterId}',
+                                textDirection: TextDirection.ltr,
+                              ),
                             const SizedBox(height: 4),
                             Text(
                               _travelText(context, 'التقدير المحفوظ', 'Saved estimate', 'Estimation enregistrée'),
