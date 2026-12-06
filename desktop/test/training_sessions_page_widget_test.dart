@@ -21,6 +21,7 @@ const _companyId = '97000000-0000-4000-a000-000000000001';
 const _sessionId = '97000000-0000-4000-a000-000000000002';
 const _courseId = '97000000-0000-4000-a000-000000000003';
 const _branchId = '97000000-0000-4000-a000-000000000004';
+const _unconfiguredCourseId = '97000000-0000-4000-a000-000000000005';
 const _codeFallbackBranchId = '97000000-0000-4000-a000-000000000009';
 const _idFallbackBranchId = '97000000-0000-4000-a000-000000000010';
 const _sessionsPath = '/v1/companies/$_companyId/training/sessions';
@@ -82,9 +83,10 @@ Map<String, dynamic> _session({
 };
 
 Map<String, dynamic> _course({
+  String id = _courseId,
   TrainingCourseType? trainingType = TrainingCourseType.internal,
 }) => {
-  'id': _courseId,
+  'id': id,
   'provider_id': null,
   'code': null,
   'name_ar': 'دورة الاختبار',
@@ -147,6 +149,90 @@ Future<void> _mount(
 }
 
 void main() {
+  testWidgets('new session requires a configured course type', (tester) async {
+    var createRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _branchesPath) {
+        return _json({'branches': [_branch()], 'can_manage': false}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _sessionsPath) {
+        return _json({'sessions': [], 'capabilities': _capabilities(manage: true)}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _coursesPath) {
+        return _json({
+          'courses': [_course(trainingType: null)],
+          'capabilities': _capabilities(manage: true),
+        }, 200);
+      }
+      if (request.method == 'POST' && request.url.path == _sessionsPath) {
+        createRequests++;
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client);
+    await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North branch').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('training-session-add')));
+    await tester.pumpAndSettle();
+
+    expect(createRequests, 0);
+    expect(find.byKey(const ValueKey('training-session-course')), findsNothing);
+    expect(
+      find.text('No course has a configured training type. Set a course type in the training catalog first.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('configured course type labels follow the selected locale', (tester) async {
+    for (final (locale, branchName, courseType) in [
+      (const Locale('ar'), 'الشمال', 'داخلي'),
+      (const Locale('en'), 'North branch', 'Internal'),
+      (const Locale('fr'), 'Succursale nord', 'Interne'),
+    ]) {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == _branchesPath) {
+          return _json({'branches': [_branch()], 'can_manage': false}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _sessionsPath) {
+          return _json({'sessions': [], 'capabilities': _capabilities(manage: true)}, 200);
+        }
+        if (request.method == 'GET' && request.url.path == _coursesPath) {
+          return _json({
+            'courses': [
+              _course(),
+              _course(id: _unconfiguredCourseId, trainingType: null),
+            ],
+            'capabilities': _capabilities(manage: true),
+          }, 200);
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await _mount(tester, client, locale: locale);
+      await tester.tap(find.byKey(const ValueKey('training-sessions-branch-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(branchName).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-session-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('training-session-course')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(courseType), findsOneWidget);
+      expect(
+        find.textContaining(switch (locale.languageCode) {
+          'ar' => 'غير محدد',
+          'fr' => 'Non configuré',
+          _ => 'Not configured',
+        }),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('read-only session access shows schedule but no mutation controls', (tester) async {
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _sessionsPath) {
@@ -566,7 +652,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('training-session-course')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('دورة الاختبار').last);
+    await tester.tap(find.textContaining('دورة الاختبار · داخلي').last);
     await tester.tap(find.byKey(const ValueKey('training-session-branch-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('الفرع المحدد أعلاه').last);
@@ -693,7 +779,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('training-session-course')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Test course').last);
+    await tester.tap(find.textContaining('Test course · Internal').last);
     await tester.tap(find.byKey(const ValueKey('training-session-branch-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Company-wide (null)').last);
