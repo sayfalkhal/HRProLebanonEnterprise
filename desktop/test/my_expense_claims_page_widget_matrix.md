@@ -14,7 +14,7 @@ capability coverage, and W2 PR #631 at
 `e5f629dc964a0d6a49aee01401392f04a23561a3` (merged into B010 at
 `45a5ef3507a9b91742a89a97714be013dc9cfdbc`) for prior-revision categories.
 Current audit base:
-`batch/B010@5a24eedb7c203477f748a3fb188926ab7200c3bf`. All widget and source
+`batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc`. All widget and source
 assertions are **NOT RUN**.
 
 | Invariant | Scenario | Status |
