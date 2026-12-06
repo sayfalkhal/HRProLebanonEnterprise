@@ -1648,6 +1648,162 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'vehicle expiry dates are submitted and shown in detail across locales',
+    (tester) async {
+      const licenseDate = '2030-04-30';
+      const insuranceDate = '2031-05-31';
+      const cases = [
+        (
+          locale: Locale('ar'),
+          licenseInput: 'انتهاء الترخيص (اختياري)',
+          insuranceInput: 'انتهاء التأمين (اختياري)',
+          active: 'نشط',
+          factsTab: 'بيانات المركبة',
+          licenseFact: 'انتهاء الترخيص المسجل',
+          insuranceFact: 'انتهاء التأمين المسجل',
+        ),
+        (
+          locale: Locale('en'),
+          licenseInput: 'License expiry (optional)',
+          insuranceInput: 'Insurance expiry (optional)',
+          active: 'Active',
+          factsTab: 'Vehicle facts',
+          licenseFact: 'Recorded license expiry',
+          insuranceFact: 'Recorded insurance expiry',
+        ),
+        (
+          locale: Locale('fr'),
+          licenseInput: 'Expiration du permis (facultatif)',
+          insuranceInput: 'Expiration de l’assurance (facultatif)',
+          active: 'Actif',
+          factsTab: 'Fiche véhicule',
+          licenseFact: 'Expiration du permis enregistrée',
+          insuranceFact: 'Expiration de l’assurance enregistrée',
+        ),
+      ];
+
+      for (final testCase in cases) {
+        final savedVehicle = _vehicle()
+          ..['license_expires_on'] = licenseDate
+          ..['insurance_expires_on'] = insuranceDate;
+        final posts = <http.Request>[];
+        var created = false;
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+            return _json(
+              {'vehicles': created ? [savedVehicle] : []},
+              200,
+            );
+          }
+          if (request.method == 'POST' && request.url.path == _vehiclesPath) {
+            posts.add(request);
+            created = true;
+            return _json({'vehicle': savedVehicle}, 201);
+          }
+          if (request.method == 'GET' && request.url.path == _vehiclePath) {
+            return _json({'vehicle': savedVehicle}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+            return _json({'assignments': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+            return _json({'service_records': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+            return _json({'expense_records': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _historyPath) {
+            return _json({'history': []}, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await _mount(tester, client, locale: testCase.locale);
+        await tester.tap(find.byKey(const ValueKey('fleet-add-vehicle')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('fleet-vehicle-type')),
+          'sedan',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('fleet-vehicle-make')),
+          'Synthetic make',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('fleet-vehicle-model')),
+          'Synthetic model',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('fleet-vehicle-odometer')),
+          '0',
+        );
+        Finder fieldWithLabel(String label) => find.byWidgetPredicate(
+          (widget) =>
+              widget is TextFormField && widget.decoration.labelText == label,
+        );
+
+        await tester.enterText(
+          fieldWithLabel(testCase.licenseInput),
+          licenseDate,
+        );
+        await tester.enterText(
+          fieldWithLabel(testCase.insuranceInput),
+          insuranceDate,
+        );
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.active).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+        await tester.pumpAndSettle();
+
+        expect(posts, hasLength(1));
+        final submitted =
+            jsonDecode(posts.single.body) as Map<String, dynamic>;
+        expect(submitted['license_expires_on'], licenseDate);
+        expect(submitted['insurance_expires_on'], insuranceDate);
+
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.factsTab));
+        await tester.pumpAndSettle();
+        final licenseTile = find.byKey(
+          const ValueKey('fleet-vehicle-license-expiry'),
+        );
+        final insuranceTile = find.byKey(
+          const ValueKey('fleet-vehicle-insurance-expiry'),
+        );
+        expect(
+          find.descendant(
+            of: licenseTile,
+            matching: find.text(testCase.licenseFact),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: licenseTile, matching: find.text(licenseDate)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: insuranceTile,
+            matching: find.text(testCase.insuranceFact),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: insuranceTile,
+            matching: find.text(insuranceDate),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('foreign branch capability false blocks create without a POST', (tester) async {
     final capabilityRequests = <http.Request>[];
     var posts = 0;
