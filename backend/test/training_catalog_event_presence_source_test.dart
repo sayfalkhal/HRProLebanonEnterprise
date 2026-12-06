@@ -152,11 +152,21 @@ void main() {
         );
       }
       for (final index in const [
-        'training_event_provider_version_unique',
-        'training_event_instructor_version_unique',
-        'training_event_course_version_unique',
-        'training_event_session_version_unique',
-        'training_event_registration_version_unique',
+        'training_event_provider_version_unique\n'
+            '  ON hr.training_event(company_id,provider_id,resource_version)\n'
+            '  WHERE provider_id IS NOT NULL;',
+        'training_event_instructor_version_unique\n'
+            '  ON hr.training_event(company_id,instructor_id,resource_version)\n'
+            '  WHERE instructor_id IS NOT NULL;',
+        'training_event_course_version_unique\n'
+            '  ON hr.training_event(company_id,course_id,resource_version)\n'
+            '  WHERE course_id IS NOT NULL;',
+        'training_event_session_version_unique\n'
+            '  ON hr.training_event(company_id,session_id,resource_version)\n'
+            '  WHERE session_id IS NOT NULL;',
+        'training_event_registration_version_unique\n'
+            '  ON hr.training_event(company_id,registration_id,resource_version)\n'
+            '  WHERE registration_id IS NOT NULL;',
       ]) {
         expect(originalMigration, contains('CREATE UNIQUE INDEX $index'));
       }
@@ -182,6 +192,7 @@ void main() {
         'Future<Map<String, dynamic>> updateCourse({',
       );
       expectInOrder(courseCreate, [
+        'mutate: (tx) async {',
         'INSERT INTO hr.training_course',
         'await _event(',
         "'course_created'",
@@ -192,6 +203,7 @@ void main() {
         'Future<Map<String, dynamic>> update({',
       );
       expectInOrder(instructorCreate, [
+        'mutate: (tx) async {',
         'INSERT INTO hr.training_instructor',
         'await _event(',
         "'instructor_created'",
@@ -202,6 +214,7 @@ void main() {
         'Future<Map<String, dynamic>> update({',
       );
       expectInOrder(sessionCreate, [
+        'mutate: (tx) async {',
         'INSERT INTO hr.training_session',
         'await _event(',
         "'session_created'",
@@ -212,6 +225,7 @@ void main() {
         'Future<Map<String, dynamic>> update({',
       );
       expectInOrder(registrationCreate, [
+        'mutate: (tx) async {',
         'INSERT INTO hr.training_registration',
         'await _event(',
       ]);
@@ -223,6 +237,7 @@ void main() {
         'Future<List<Map<String, dynamic>>> courses({',
       );
       expectInOrder(providerUpdate, [
+        'mutate: (tx) async {',
         'UPDATE hr.training_provider',
         'await _event(',
         "'provider_changed'",
@@ -233,6 +248,7 @@ void main() {
         'Future<void> _event(',
       );
       expectInOrder(courseTypeUpdate, [
+        'mutate: (tx) async {',
         'UPDATE hr.training_course',
         'await _event(',
         "'course_changed'",
@@ -243,6 +259,7 @@ void main() {
         'Future<void> _setActor(',
       );
       expectInOrder(instructorUpdate, [
+        'mutate: (tx) async {',
         'UPDATE hr.training_instructor',
         'await _event(',
         "'instructor_changed'",
@@ -253,6 +270,7 @@ void main() {
         'Future<_SessionSnapshot> _lockSession(',
       );
       expectInOrder(sessionUpdate, [
+        'mutate: (tx) async {',
         'UPDATE hr.training_session',
         'await _event(',
         "'session_changed'",
@@ -263,6 +281,7 @@ void main() {
         'Future<_SessionSnapshot> _lockSession(',
       );
       expectInOrder(registrationUpdate, [
+        'mutate: (tx) async {',
         'UPDATE hr.training_registration',
         'await _event(',
         "event: 'registration_changed'",
