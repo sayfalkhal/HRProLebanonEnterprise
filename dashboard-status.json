@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T04:26:18Z",
+  "updatedAt": "2026-12-06T04:27:49Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@78fe86f4ac6fa9d2334a7cea4208ebcd4e0218a4: #662 F47 vehicle edit merged after branch immutability correction. #663 F46 migration143 normal-synced to head c1c3d071; #664 manager source-contract coverage normal-synced to head 3a1d7e1. Exact re-reviews W3/W4/W6 are active. W2 found next F42 stale cost-center UI issue and is implementing safe explicit-resolution behavior; W5 auditing next F47 slice. TestGate locked.",
+  "currentSubphase": "B010@78fe86f4ac6fa9d2334a7cea4208ebcd4e0218a4: #662 merged. #663 F46 migration143 synced to c1c3d071; W3/W4 exact CLEAR, W6 security review pending. #664 manager F47 PATCH contract source coverage synced to 3a1d7e1; W3/W4 CLEAR, W6 pending. W2 implementing #220 F42 explicit stale cost-center resolution; W5 adding F47 status filter from existing route. W5 accidental diff-check disclosed, no test suite ran. TestGate locked.",
   "currentBatch": "batch/B010@78fe86f4ac6fa9d2334a7cea4208ebcd4e0218a4",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#662 merged; #663 and #664 open, syncing/reviewing against B010@78fe86f4. W2 F42 cost-center correction and W5 next F47 slice active. No tests; TestGate locked.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#662 merged; #663 and #664 open on B010@78fe86f4, reviewed W3/W4 and awaiting W6. Active implementation: W2 F42 stale cost-center resolution, W5 F47 inventory status filter. TestGate locked.",
   "next": "Sync/review #660 current-base correction; implement/review #661 using existing PATCH/version/op-ID/current fleet permission. Continue W1 F46 audit and W5 vehicle update.",
   "testGate": "locked",
   "phases": [
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate/review exact-current #663 and #664; provide source regression coverage for immutable vehicle PATCH scope.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
-      "branch": "PR #664@3a1d7e1 based on B010@78fe86f4; manager branch synced",
-      "lastDelivery": "#662 merged; own #664 test and matrix authored; W3/W4 exact re-review pending.",
-      "backupTask": "Direct source review/integration."
+      "task": "Manager-authored F47 PATCH source contract PR #664; integrate current reviewed B010 PRs and continue implementation.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
+      "branch": "PR #664@3a1d7e1 based on B010@78fe86f4",
+      "lastDelivery": "#662 merged; #663/#664 have W3/W4 exact CLEAR; source tests NOT RUN.",
+      "backupTask": "Direct source/code integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Maintain F46 migration143 cancel-with-result guard, sync and re-review.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
-      "branch": "PR #663@c1c3d07 vs B010@78fe86f4",
-      "lastDelivery": "Normal sync complete; W3/W4/W6 exact reviews requested.",
-      "backupTask": "Continue F46 lifecycle audit."
+      "task": "F46 migration143 cancellation/result integrity in PR #663; current-base exact re-review.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
+      "branch": "PR #663@c1c3d071 vs B010@78fe86f4",
+      "lastDelivery": "Normal sync complete; W3/W4 CLEAR; W6 security review pending.",
+      "backupTask": "F46 lifecycle audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F42 saved cost-center unavailable-reference state: no silent null; require explicit replacement/unassign; source coverage.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
+      "task": "Implement F42 explicit unavailable-cost-center resolution; prevent silent null on unrelated revision edits, add source cases.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
       "branch": "New task branch from B010@78fe86f4; PR pending",
-      "lastDelivery": "#661 merged; audit found saved inactive cost_center_id is silently lost in correction UI; #220 owner pagination gate remains separate.",
-      "backupTask": "Review corrected #662 / independent F42 audit."
+      "lastDelivery": "Read-only audit found #220-compatible data-loss risk; assignment is UI-only, no API/permission change.",
+      "backupTask": "Review W5 status filter / #664."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Exact re-review #663@c1c3d07 and #664@3a1d7e1; review W2 F42 source cases when published.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
+      "task": "Exact-source review #663@c1c3d071 / #664@3a1d7e1; review W2 F42 PR when available.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
       "branch": "Review queue current B010@78fe86f4",
-      "lastDelivery": "#663 pre-sync CLEAR; #664 final exact check requested; #662 corrected CLEAR.",
-      "backupTask": "Review next current-base PR."
+      "lastDelivery": "Pre-sync #663 and #664 checks clear; re-review current heads requested.",
+      "backupTask": "F43 owner-gated #418 remains separate."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact re-review #663@c1c3d07 and #664@3a1d7e1; then review W2 F42 UI PR.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
+      "task": "Review current #663/#664 exact heads complete; next review W2 F42 stale-center PR and W5 F47 status filter.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
       "branch": "Review queue current B010@78fe86f4",
-      "lastDelivery": "#662 corrected CLEAR; #663 pre-sync CLEAR; #664 exact check requested.",
-      "backupTask": "Review next implementation."
+      "lastDelivery": "Posted #663/#664 CLEAR against 78fe; no checks.",
+      "backupTask": "F47 contract review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Audit and implement next safe F47 scope slice after vehicle edit; follow #238 and avoid unapproved eligibility/location rules.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
-      "branch": "F47 lane; B010@78fe86f4",
-      "lastDelivery": "#662 merged; source tests and expiry edit delivered. Prior accidental diff-check disclosure remains.",
-      "backupTask": "Review next fleet UX change."
+      "task": "Implement F47 inventory status filter using existing server-filtered `status` query; localize AR/EN/FR and preserve branch scope.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
+      "branch": "New F47 lane on B010@78fe86f4; PR pending",
+      "lastDelivery": "#662 merged; next distinct slice found in owner #238; no new rules. Prior accidental diff-check disclosed.",
+      "backupTask": "Continue F47 UI within #238."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Independent security re-review #663 current head, corrected #662, and #664 source scope.",
-      "updatedAt": "2026-12-06T04:26:18Z",
-      "lastConfirmedAt": "2026-12-06T04:26:18Z",
+      "task": "Independent security re-review current #663 migration143 and #664 PATCH contract source.",
+      "updatedAt": "2026-12-06T04:27:49Z",
+      "lastConfirmedAt": "2026-12-06T04:27:49Z",
       "branch": "Review queue current B010@78fe86f4",
-      "lastDelivery": "#662/#663/#664 exact review reassigned; no tests/checks.",
-      "backupTask": "Review W2 F42 PR after #663."
+      "lastDelivery": "#662/#663/#664 review pending/assigned; no tests/checks.",
+      "backupTask": "Review W2 F42 update after publication."
     }
   ],
   "items": [
@@ -5930,12 +5930,6 @@
   ],
   "events": [
     {
-      "at": "2026-12-05T10:34:00Z",
-      "worker": "M/W1-W6",
-      "status": "active",
-      "message": "Integrated reviewed #419@a090a27, #420@36e2dbe, #422@3306518 and #426@5460cba into batch/B010@d4e18f6. W6 source review clean for lock order, migration regression, cancellation route, F44 exact scope and #426; #424@9846467 now blocks explicit team tuples. Next: W2 #398/#424, W5 #418, W3 #425/#407/#427, W4 F47 review, W1 #425/#407 review. Scope 66/66, lower-bound 19.6%, code-ready 11/66 official, accepted 0/66; all tests NOT RUN and gate locked."
-    },
-    {
       "at": "2026-12-05T10:39:25Z",
       "worker": "M/W1-W6",
       "status": "active",
@@ -7128,6 +7122,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#662 merged at B010@78fe86f4. W1 normal-synced #663 migration143 to exact head c1c3d071; manager normal-synced #664 coverage to 3a1d7e1; W3/W4/W6 exact re-review requested. W2 identified F42 stale cost_center_id silently lost on correction and is implementing explicit resolution; W5 auditing next safe F47 slice. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:27:49Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#662 merged at B010@78fe86f4. W3/W4 exact CLEAR on #663 F46 migration143 and #664 manager F47 PATCH source matrix; W6 final security review assigned. W2 started #220 F42 stale cost-center explicit resolution; W5 found and started F47 status filter via existing route. W5 accidental diff-check disclosed (empty output). Metrics unchanged; TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
@@ -7642,6 +7642,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#662 merged at B010@78fe86f4. W1 normal-synced #663 migration143 to exact head c1c3d071; manager normal-synced #664 coverage to 3a1d7e1; W3/W4/W6 exact re-review requested. W2 identified F42 stale cost_center_id silently lost on correction and is implementing explicit resolution; W5 auditing next safe F47 slice. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:27:49Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#662 merged at B010@78fe86f4. W3/W4 exact CLEAR on #663 F46 migration143 and #664 manager F47 PATCH source matrix; W6 final security review assigned. W2 started #220 F42 stale cost-center explicit resolution; W5 found and started F47 status filter via existing route. W5 accidental diff-check disclosed (empty output). Metrics unchanged; TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
