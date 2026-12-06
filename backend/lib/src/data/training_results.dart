@@ -486,7 +486,7 @@ final class TrainingResults {
     await _lockSensitiveEmployee(tx, company, employee);
     final registrationRows = await tx.execute(
       Sql.named('''
-        SELECT employee_id::text,session_id::text FROM hr.training_registration
+        SELECT employee_id::text,session_id::text,status FROM hr.training_registration
         WHERE company_id=CAST(@company AS uuid)
           AND id=CAST(@registration AS uuid)
         FOR UPDATE
@@ -497,6 +497,10 @@ final class TrainingResults {
         registrationRows.single[0] != employee ||
         registrationRows.single[1] != session) {
       throw const OperationDenied();
+    }
+    if (registrationRows.single[2] != 'registered' &&
+        registrationRows.single[2] != 'confirmed') {
+      throw const OperationConflict();
     }
     final sessionRows = await tx.execute(
       Sql.named('''
