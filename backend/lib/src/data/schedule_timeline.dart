@@ -313,7 +313,8 @@ readScheduleHolidaysByEmployee(
         s.rule_effective_from::text,s.close_event_id::text,
         s.employment_type_id_at_close::text,
         s.employment_type_assignment_id_at_close::text,
-        s.employment_type_effective_from_at_close::text
+        s.employment_type_effective_from_at_close::text,
+        s.expected_rule_source_count
       FROM hr.attendance_period_holiday_snapshot s
       WHERE s.company_id=CAST(@company AS uuid)
         AND s.employee_id=ANY(CAST(@employees AS uuid[]))
@@ -321,6 +322,70 @@ readScheduleHolidaysByEmployee(
     '''),
     parameters: {'company': company, 'employees': employees, 'from': from, 'to': to},
   );
+  final snapshotSourceRows = await tx.execute(
+    Sql.named('''
+            SELECT src.employee_id::text,src.holiday_id::text,
+              src.close_event_id::text,src.rule_id::text,src.source_kind,
+              src.effective_from::text,src.applicability
+            FROM hr.attendance_period_holiday_snapshot_rule_source src
+            JOIN hr.attendance_period_holiday_snapshot s
+              ON s.company_id=src.company_id
+              AND s.close_event_id=src.close_event_id
+              AND s.employee_id=src.employee_id
+              AND s.holiday_id=src.holiday_id
+            WHERE src.company_id=CAST(@company AS uuid)
+              AND src.employee_id=ANY(CAST(@employees AS uuid[]))
+              AND s.holiday_on BETWEEN CAST(@from AS date) AND CAST(@to AS date)
+            ORDER BY src.employee_id,src.holiday_id,src.close_event_id,
+              src.source_kind,src.rule_id
+          '''),
+    parameters: {
+      'company': company,
+      'employees': employees,
+      'from': from,
+      'to': to,
+    },
+  );
+  final ruleSourcesByKey = <String, List<Map<String, dynamic>>>{};
+  for (final row in snapshotSourceRows) {
+    final key = '${row[0]}:${row[1]}:${row[2]}';
+    (ruleSourcesByKey[key] ??= <Map<String, dynamic>>[]).add({
+      'rule_id': row[3],
+      'source_kind': row[4],
+      'effective_from': row[5],
+      'applicability': row[6],
+    });
+  }
+  for (final row in snapshotRows) {
+    final key = '${row[0]}:${row[1]}:${row[10]}';
+    final sources = ruleSourcesByKey[key] ?? const <Map<String, dynamic>>[];
+    final expectedSources = row[14] as int?;
+    if (expectedSources == null) {
+      if (sources.isNotEmpty) throw const OperationConflict();
+      continue;
+    }
+    if (sources.length != expectedSources ||
+        sources.any((source) => source['applicability'] != row[5])) {
+      throw const OperationConflict();
+    }
+    if (expectedSources == 1 &&
+        (sources.single['rule_id'] != row[8] ||
+            sources.single['effective_from'] != row[9])) {
+      throw const OperationConflict();
+    }
+    final sourceKinds = sources.map((source) => source['source_kind']).toSet();
+    final validShape = switch (row[7]) {
+      'company' => expectedSources == 0 && sourceKinds.isEmpty,
+      'combined' => expectedSources == 2 &&
+          sourceKinds.length == 2 &&
+          sourceKinds.contains('branch') &&
+          sourceKinds.contains('employment_type'),
+      'branch' || 'employee' || 'employment_type' => expectedSources == 1 &&
+          sourceKinds.length == 1 && sourceKinds.contains(row[7]),
+      _ => false,
+    };
+    if (!validShape) throw const OperationConflict();
+  }
   final snapshotByKey = {
     for (final row in snapshotRows)
       '${row[0]}:${row[1]}:${row[10]}': row.toList(),
@@ -392,7 +457,10 @@ readScheduleHolidaysByEmployee(
               ..['holiday_branch_id_snapshot'] = snapshot[3]
               ..['employment_type_id_at_close'] = snapshot[11]
               ..['employment_type_assignment_id_at_close'] = snapshot[12]
-              ..['employment_type_effective_from_at_close'] = snapshot[13];
+              ..['employment_type_effective_from_at_close'] = snapshot[13]
+              ..['applicability_rule_sources'] =
+                  ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
+                      const <Map<String, dynamic>>[];
           } else {
             // A marked close snapshots the exact holiday calendar for every
             // employee in its roster. Only post-close employees may use the
@@ -411,7 +479,10 @@ readScheduleHolidaysByEmployee(
             ..['holiday_branch_id_snapshot'] = snapshot[3]
             ..['employment_type_id_at_close'] = snapshot[11]
             ..['employment_type_assignment_id_at_close'] = snapshot[12]
-            ..['employment_type_effective_from_at_close'] = snapshot[13];
+            ..['employment_type_effective_from_at_close'] = snapshot[13]
+            ..['applicability_rule_sources'] =
+                ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
+                    const <Map<String, dynamic>>[];
         } else if (closedEvent == null) {
           final baseStatus = source['applicability_status'] as String;
           final rules = rulesByHoliday[holidayId] ?? const <List<dynamic>>[];
@@ -452,12 +523,21 @@ readScheduleHolidaysByEmployee(
               ..['applicability_source'] = 'employee'
               ..['applicability_rule_id'] = directRule[0]
               ..['applicability_effective_from'] = directRule[5]
-              ..['holiday_branch_id_snapshot'] = branch;
+              ..['holiday_branch_id_snapshot'] = branch
+              ..['applicability_rule_sources'] = [
+                {
+                  'rule_id': directRule[0],
+                  'source_kind': 'employee',
+                  'effective_from': directRule[5],
+                  'applicability': directRule[6],
+                },
+              ];
           } else if (baseStatus != 'review_required') {
             if (employmentTypeId == null && hasAnyEffectiveTypeRule) {
               throw const OperationConflict();
             }
-            if (branchRule != null && employmentTypeRule != null) {
+            if (branchRule != null && employmentTypeRule != null &&
+                branchRule[6] != employmentTypeRule[6]) {
               throw const OperationConflict();
             }
             final hasLaterBranchMutation =
@@ -482,14 +562,44 @@ readScheduleHolidaysByEmployee(
                 throw const OperationConflict();
               }
             }
-            if (branchRule != null) {
+            if (branchRule != null && employmentTypeRule != null) {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = branchRule[6]
+                ..['applicability_source'] = 'combined'
+                ..['applicability_rule_id'] = null
+                ..['applicability_effective_from'] = null
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': branchRule[0],
+                    'source_kind': 'branch',
+                    'effective_from': branchRule[5],
+                    'applicability': branchRule[6],
+                  },
+                  {
+                    'rule_id': employmentTypeRule[0],
+                    'source_kind': 'employment_type',
+                    'effective_from': employmentTypeRule[5],
+                    'applicability': employmentTypeRule[6],
+                  },
+                ];
+            } else if (branchRule != null) {
               resolved
                 ..['base_applicability_status'] = baseStatus
                 ..['applicability_status'] = branchRule[6]
                 ..['applicability_source'] = 'branch'
                 ..['applicability_rule_id'] = branchRule[0]
                 ..['applicability_effective_from'] = branchRule[5]
-                ..['holiday_branch_id_snapshot'] = branch;
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': branchRule[0],
+                    'source_kind': 'branch',
+                    'effective_from': branchRule[5],
+                    'applicability': branchRule[6],
+                  },
+                ];
             } else if (employmentTypeRule != null) {
               resolved
                 ..['base_applicability_status'] = baseStatus
@@ -497,7 +607,15 @@ readScheduleHolidaysByEmployee(
                 ..['applicability_source'] = 'employment_type'
                 ..['applicability_rule_id'] = employmentTypeRule[0]
                 ..['applicability_effective_from'] = employmentTypeRule[5]
-                ..['holiday_branch_id_snapshot'] = branch;
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': employmentTypeRule[0],
+                    'source_kind': 'employment_type',
+                    'effective_from': employmentTypeRule[5],
+                    'applicability': employmentTypeRule[6],
+                  },
+                ];
             } else {
               resolved
                 ..['base_applicability_status'] = baseStatus
@@ -505,7 +623,8 @@ readScheduleHolidaysByEmployee(
                 ..['applicability_source'] = 'company'
                 ..['applicability_rule_id'] = null
                 ..['applicability_effective_from'] = null
-                ..['holiday_branch_id_snapshot'] = branch;
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = const [];
             }
           } else {
             // Preserve the employee's roster branch for a later close
@@ -516,7 +635,8 @@ readScheduleHolidaysByEmployee(
               ..['applicability_source'] = 'company'
               ..['applicability_rule_id'] = null
               ..['applicability_effective_from'] = null
-              ..['holiday_branch_id_snapshot'] = branch;
+              ..['holiday_branch_id_snapshot'] = branch
+              ..['applicability_rule_sources'] = const [];
           }
         } else {
           // Existing closed periods predate F26 snapshots; retain the company
@@ -527,7 +647,8 @@ readScheduleHolidaysByEmployee(
             ..['applicability_source'] = 'company'
             ..['applicability_rule_id'] = null
             ..['applicability_effective_from'] = null
-            ..['holiday_branch_id_snapshot'] = null;
+            ..['holiday_branch_id_snapshot'] = null
+            ..['applicability_rule_sources'] = const [];
         }
         holidaysForDay[scope] = resolved;
       }

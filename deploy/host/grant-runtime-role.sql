@@ -103,7 +103,10 @@ GRANT SELECT, INSERT ON hr.attendance_correction_decision TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_period, hr.attendance_period_event TO hrpro_api;
 GRANT SELECT, INSERT ON hr.attendance_holiday_applicability_rule,
   hr.attendance_period_holiday_snapshot,
-  hr.attendance_period_holiday_snapshot_set TO hrpro_api;
+  hr.attendance_period_holiday_snapshot_set,
+  hr.attendance_period_holiday_snapshot_rule_source TO hrpro_api;
+REVOKE UPDATE,DELETE ON hr.attendance_period_holiday_snapshot_rule_source
+  FROM hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_holiday_branch_rule_may_apply(
   uuid,uuid,uuid,date) TO hrpro_api;
 GRANT EXECUTE ON FUNCTION hr.attendance_employment_type_is_active(
