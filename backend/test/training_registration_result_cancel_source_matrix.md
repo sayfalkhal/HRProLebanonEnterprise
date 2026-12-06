@@ -2,7 +2,7 @@
 
 Source review found that registration cancellation could leave an existing result attached to a cancelled enrollment. Result creation already requires a registered or confirmed registration, but the cancellation API and database state guard did not reject cancellation when a result was present, and existing result updates did not revalidate registration status.
 
-Base pin: `batch/B010` at `7f37b75374109a00f94390910a5fbb0d9f10ce07`.
+Base pin: `batch/B010` at `78fe86f4ac6fa9d2334a7cea4208ebcd4e0218a4`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
