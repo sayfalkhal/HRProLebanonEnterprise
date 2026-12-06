@@ -1,6 +1,6 @@
 # F41 EOS policy-source text constraint source matrix
 
-Base pin: `batch/B010@f7008ef4159f4182046d902c41630af81d2aeb87`.
+Base pin: `batch/B010@038785f5f4f0ec79fdc6c4691777e67a9c882bb0`.
 
 | Boundary | Evidence | State |
 |---|---|---|
