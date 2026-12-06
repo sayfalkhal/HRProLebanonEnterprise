@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:32:30Z",
+  "updatedAt": "2026-12-06T05:33:15Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@f7008ef: #689 migration146 merged. #690 F43 reason labels synced/current, W3/W4 exact review pending W6; #692 F47 unknown-status fallback is new source-only PR under review. #684/#687/#688 merged. W1 shifts to independent F41 backend audit; W2 remains F43; W5 F47. #360/#681/#691 decisions remain scoped. TestGate locked.",
-  "currentBatch": "batch/B010@f7008ef4159f4182046d902c41630af81d2aeb87",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 55 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#684/#685/#686/#687/#688/#689). #690/#692 open. Decisions #220/#404/#671/#677/#681/#691 and #360 attachment selection are scoped. No tests/build/analyze/format run; two accidental diff-checks had no diagnostics and are disclosed.",
-  "next": "Complete reviews on #690/#692 and merge; continue W1 F41 backend, W2 F43 UI, W4 F44/F47 and W5 F47 audits while waiting only on scoped owner choices.",
+  "currentSubphase": "B010@038785f: #690 F43 approval-reason labels and #692 F47 unknown-status fallback coverage merged after W3/W4/W6 exact review. #693 F41 adds NOT VALID database control-character constraints for EOS source title/jurisdiction and is syncing to new base. W5 is preparing user-friendly F47 report vehicle labels. #360/#681/#691 owner decisions remain scoped. TestGate locked.",
+  "currentBatch": "batch/B010@038785f5f4f0ec79fdc6c4691777e67a9c882bb0",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 57 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#684/#685/#686/#687/#688/#689/#690/#692). #693 and new F47 display work open. Decisions #220/#404/#671/#677/#681/#691 plus #360 attachment selection are scoped. No tests/build/analyze/format run; two accidental diff-checks had no diagnostics and are disclosed.",
+  "next": "Sync/review #693 on B010@038785f; open/review W5 F47 report label improvement; continue W1 F41 backend and W2 F42/F43 audit.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review/merge #690/#692 and direct code review; maintain owner inbox/dashboard.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Review/sync #693 and W5 F47 report-title PR; maintain dashboard and owner decisions.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#689 merged; #690 and #692 in exact-review queue.",
+      "lastDelivery": "#690/#692 merged at 038785f; 57 recent PRs integrated.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Start independent F41 backend audit outside UI; implement a contract-backed source fix or coverage slice if supported.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Normal-sync #693 to current B010@038785f and request W3/W4/W6 review; continue F41 backend audit.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#689 migration146 merged; F46 roster/link questions isolated to #691/#677.",
+      "lastDelivery": "#693 adds migration147 NOT VALID checks and source preservation matrix.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #690 synced to f7008ef; obtain W3/W4/W6 exact review then continue F43 audit.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Start a new F42/F43 audit outside #690; implement a contract-backed slice or cover an uncovered source state.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#690 pending-empty Reason/Decision time checks explicit.",
+      "lastDelivery": "#690 F43 reason labels merged.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review #690 and #692 at exact heads; continue independent coverage audit.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Review #693 after current sync and W5 F47 report-title slice; continue coverage/security.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#690 current-base review pending; #692 new.",
+      "lastDelivery": "#690/#692 clear and merged; #693 review pending.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #692 and #690; continue independent F44/F47 source work.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Review #693 current head and continue F44 source work.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#687 F44 merged; #690 current-base review pending.",
+      "lastDelivery": "#690/#692 clear and merged.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "PR #692 unknown vehicle status fallback source coverage; continue F47 audit outside #360/#681.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Implement F47 report tile title from visible vehicle metadata with localized generic fallback; UUID stays internal.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#692 opened; #684 traceability merged and owner attachment questions documented.",
+      "lastDelivery": "#692 unknown status fallback coverage merged; vehicle title usability/privacy work started.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Security-review #690/#692 current heads; maintain #681 privacy analysis.",
-      "updatedAt": "2026-12-06T05:32:30Z",
-      "lastConfirmedAt": "2026-12-06T05:32:30Z",
+      "task": "Security-review #693 and W5 F47 report-title behavior; continue attachment decision analysis.",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "lastConfirmedAt": "2026-12-06T05:33:15Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#689 migration146 merged; F47 decisions pending owner.",
+      "lastDelivery": "#690/#692 clear and merged; #693 current-base sync pending.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5952,6 +5952,15 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/692",
       "updatedAt": "2026-12-06T05:32:30Z",
       "branch": "PR #692@615f1e6; B010@f7008ef; reviews pending"
+    },
+    {
+      "id": "B010-W1-F41-EOS-TEXT-CONTROLS",
+      "status": "in_progress",
+      "name": "Prevent control characters in EOS source title/jurisdiction through additive NOT VALID checks",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/693",
+      "updatedAt": "2026-12-06T05:33:15Z",
+      "branch": "PR #693@ed0bba2; sync to B010@038785f pending"
     }
   ],
   "blockers": [
@@ -7431,6 +7440,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#692 opened as F47 source coverage for localized unknown vehicle-status fallback without raw server-code display; reviews requested. #690 is current at f7008ef with explicit pending-row absence assertions for Reason/Decision time. W1 moved to F41 backend audit, W2 stays F43, W5 F47, W4 F44/F47. Owner questions #360/#681/#691 remain separate. No tests run; 66/66 preserved."
+    },
+    {
+      "at": "2026-12-06T05:33:15Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#690 and #692 merged at B010@038785f after W3/W4/W6 CLEAR. W2’s F43 reason labels are now in B010; F47 unknown fleet-status fallback coverage is also merged. W1 opened #693 for NOT VALID control-character checks on EOS source title/jurisdiction; syncing to latest base now. W5 implements a safer report vehicle title from the visible vehicle list with a localized fallback; UUID remains internal. No tests run."
     }
   ],
   "progressV2": {
@@ -8149,6 +8164,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#692 opened as F47 source coverage for localized unknown vehicle-status fallback without raw server-code display; reviews requested. #690 is current at f7008ef with explicit pending-row absence assertions for Reason/Decision time. W1 moved to F41 backend audit, W2 stays F43, W5 F47, W4 F44/F47. Owner questions #360/#681/#691 remain separate. No tests run; 66/66 preserved."
+    },
+    {
+      "at": "2026-12-06T05:33:15Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#690 and #692 merged at B010@038785f after W3/W4/W6 CLEAR. W2’s F43 reason labels are now in B010; F47 unknown fleet-status fallback coverage is also merged. W1 opened #693 for NOT VALID control-character checks on EOS source title/jurisdiction; syncing to latest base now. W5 implements a safer report vehicle title from the visible vehicle list with a localized fallback; UUID remains internal. No tests run."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
