@@ -1781,7 +1781,7 @@ void main() {
         'applicability_status': 'applicable',
         'applicability_source': 'combined',
         'applicability_rule_id': null,
-        'applicability_effective_from': null,
+        'applicability_effective_from': '2032-08-05',
         'applicability_rule_history': <Map<String, dynamic>>[],
       };
       final client = holidayPageClient(
@@ -1809,6 +1809,7 @@ void main() {
       expect(find.textContaining('Effective from'), findsNothing);
       expect(find.textContaining('En vigueur le'), findsNothing);
       expect(find.textContaining('ساري من'), findsNothing);
+      expect(find.textContaining('2032-08-05'), findsNothing);
     }
   });
 
