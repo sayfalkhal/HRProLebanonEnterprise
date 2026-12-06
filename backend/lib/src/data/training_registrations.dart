@@ -208,6 +208,10 @@ final class TrainingRegistrations {
         }
         final lockedSession = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, lockedSession.branch);
+        if (status == 'cancelled' &&
+            await _registrationHasResult(tx, company, registration)) {
+          throw const OperationConflict();
+        }
         if (status != 'cancelled' && lockedSession.status != 'scheduled') {
           throw const OperationConflict();
         }
@@ -331,6 +335,21 @@ final class TrainingRegistrations {
       parameters: {'company': company, 'session': session},
     );
     return rows.single[0] as int;
+  }
+
+  Future<bool> _registrationHasResult(
+    Session tx,
+    String company,
+    String registration,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.training_registration_has_result(
+          CAST(@company AS uuid),CAST(@registration AS uuid))
+      '''),
+      parameters: {'company': company, 'registration': registration},
+    );
+    return rows.single[0] == true;
   }
 
   Future<Map<String, dynamic>> _capabilities(
