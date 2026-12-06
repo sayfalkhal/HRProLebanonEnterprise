@@ -1,6 +1,6 @@
 # F44 manual actual exponent-notation source coverage
 
-Base: `batch/B010@9cae6135fc413d27d5ca42ae8a821303ceb70dfb`.
+Base: `batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386`.
 Contract: #228 comment 7433493581 requires a bounded decimal string for each actual and explicitly excludes exponent notation.
 
 | Scenario | Arabic | English | French | Expected result |
