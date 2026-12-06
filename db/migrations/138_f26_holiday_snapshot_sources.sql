@@ -5,6 +5,10 @@ ALTER TABLE hr.attendance_period_holiday_snapshot
   ADD CONSTRAINT attendance_period_holiday_snapshot_rule_source_count_check
     CHECK (expected_rule_source_count IS NULL OR
       expected_rule_source_count BETWEEN 0 AND 2),
+  -- Historical rows predate source counts. NOT VALID preserves them while
+  -- PostgreSQL still enforces a non-NULL count on every new snapshot row.
+  ADD CONSTRAINT attendance_period_holiday_snapshot_source_count_new_check
+    CHECK (expected_rule_source_count IS NOT NULL) NOT VALID,
   DROP CONSTRAINT attendance_period_holiday_snapshot_applicability_source_check,
   ADD CONSTRAINT attendance_period_holiday_snapshot_applicability_source_check
     CHECK (applicability_source IN
@@ -59,12 +63,16 @@ DECLARE
   snapshot_applicability text;
   snapshot_actor uuid;
   snapshot_holiday_on date;
+  snapshot_rule_id uuid;
+  snapshot_rule_effective_from date;
   target_holiday uuid;
   target_branch uuid;
   target_employee uuid;
   target_type uuid;
   target_effective_from date;
   target_applicability text;
+  latest_rule_id uuid;
+  latest_effective_from date;
 BEGIN
   IF NEW.created_by IS DISTINCT FROM hr.actor_id() THEN
     RAISE EXCEPTION 'holiday snapshot source actor mismatch'
@@ -72,9 +80,10 @@ BEGIN
   END IF;
   SELECT s.applicability_source,s.expected_rule_source_count,
     s.branch_id_at_close,s.employment_type_id_at_close,s.applicability,
-    s.created_by,s.holiday_on
+    s.created_by,s.holiday_on,s.rule_id,s.rule_effective_from
   INTO snapshot_source,expected_sources,snapshot_branch,snapshot_type,
-    snapshot_applicability,snapshot_actor,snapshot_holiday_on
+    snapshot_applicability,snapshot_actor,snapshot_holiday_on,
+    snapshot_rule_id,snapshot_rule_effective_from
   FROM hr.attendance_period_holiday_snapshot s
   WHERE s.company_id=NEW.company_id AND s.close_event_id=NEW.close_event_id
     AND s.employee_id=NEW.employee_id AND s.holiday_id=NEW.holiday_id
@@ -112,6 +121,46 @@ BEGIN
         (snapshot_type IS NULL OR target_type IS DISTINCT FROM snapshot_type
           OR target_branch IS NOT NULL OR target_employee IS NOT NULL)) THEN
     RAISE EXCEPTION 'holiday snapshot source rule mismatch'
+      USING ERRCODE='P0409';
+  END IF;
+
+  -- A single-source snapshot's child provenance must be the exact rule named
+  -- by its scalar columns. For every source kind, also require the rule that
+  -- was latest for that exact scope when this immutable snapshot was written.
+  IF snapshot_source <> 'combined' AND
+      (snapshot_rule_id IS DISTINCT FROM NEW.rule_id OR
+       snapshot_rule_effective_from IS DISTINCT FROM NEW.effective_from) THEN
+    RAISE EXCEPTION 'holiday snapshot scalar/source provenance mismatch'
+      USING ERRCODE='P0409';
+  END IF;
+
+  IF NEW.source_kind='branch' THEN
+    SELECT r.id,r.effective_from INTO latest_rule_id,latest_effective_from
+    FROM hr.attendance_holiday_applicability_rule r
+    WHERE r.company_id=NEW.company_id AND r.holiday_id=NEW.holiday_id
+      AND r.branch_id=snapshot_branch AND r.branch_id IS NOT NULL
+      AND r.employee_id IS NULL AND r.employment_type_id IS NULL
+      AND r.effective_from<=snapshot_holiday_on
+    ORDER BY r.effective_from DESC,r.created_at DESC,r.id DESC LIMIT 1;
+  ELSIF NEW.source_kind='employee' THEN
+    SELECT r.id,r.effective_from INTO latest_rule_id,latest_effective_from
+    FROM hr.attendance_holiday_applicability_rule r
+    WHERE r.company_id=NEW.company_id AND r.holiday_id=NEW.holiday_id
+      AND r.employee_id=NEW.employee_id AND r.branch_id IS NULL
+      AND r.employment_type_id IS NULL
+      AND r.effective_from<=snapshot_holiday_on
+    ORDER BY r.effective_from DESC,r.created_at DESC,r.id DESC LIMIT 1;
+  ELSE
+    SELECT r.id,r.effective_from INTO latest_rule_id,latest_effective_from
+    FROM hr.attendance_holiday_applicability_rule r
+    WHERE r.company_id=NEW.company_id AND r.holiday_id=NEW.holiday_id
+      AND r.employment_type_id=snapshot_type AND r.branch_id IS NULL
+      AND r.employee_id IS NULL AND r.effective_from<=snapshot_holiday_on
+    ORDER BY r.effective_from DESC,r.created_at DESC,r.id DESC LIMIT 1;
+  END IF;
+  IF latest_rule_id IS DISTINCT FROM NEW.rule_id OR
+      latest_effective_from IS DISTINCT FROM NEW.effective_from THEN
+    RAISE EXCEPTION 'holiday snapshot source is not the latest scoped rule'
       USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
