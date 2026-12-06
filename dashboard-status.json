@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:15:20Z",
+  "updatedAt": "2026-12-06T05:16:30Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@d52d5dc05e061820f7d229381340e526e6e1675e: #673 and #680 merged after exact W3/W4/W6 reviews. All nine open PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are now normal-synced to d52d5; W3/W6 exact re-review in parallel. W1 begins migration146 audit-presence scope mapping. #681 remains owner-gated. TestGate locked.",
-  "currentBatch": "batch/B010@d52d5dc05e061820f7d229381340e526e6e1675e",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 43 recent PRs merged (#632–#670 plus #672/#673/#674/#680). Nine open PRs are synced to B010@d52d5 for re-review. Decisions #220/#671/#677/#681 are scoped. No tests run; one accidental whitespace-only diff-check disclosed.",
-  "next": "Complete W3/W6 re-reviews across the synced PR set; merge code-ready slices. W1 continues migration146 source audit; W2/W4/W5 continue independent F41/F44/F47 work.",
+  "currentSubphase": "B010@d75f577: #675 F41 reversed/invalid EOS date coverage and #676 F47 expected-return display coverage merged after current review. #682 shares the fleet widget test file with #676 and is normal-syncing to current head for conflict-safe integration. Other independent PRs in the reviewed batch remain disjoint; #678/#679/#683/#684/#685/#686 are being integrated. TestGate locked.",
+  "currentBatch": "batch/B010@d75f577d9e82ab3f69035ced74aae2bdfe6f1d15",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 45 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#680). #678/#679/#682/#683/#684/#685/#686 remain open for integration. Decisions #220/#671/#677/#681 are scoped. No tests run; one accidental whitespace-only diff-check disclosed.",
+  "next": "Resolve/sync #682 after shared-file merge, integrate disjoint exact-reviewed PRs, then re-review on the resulting head. Continue migration146/F41/F44/F47 independent work.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate reviewed PRs at B010@d52d5 and inspect migration146 scope; keep dashboard/inbox current.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Integrate disjoint reviewed PRs at current base; supervise #682 shared-file sync and migration146.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#673/#680 merged; all nine open PRs synced to one current base for parallel re-review.",
+      "lastDelivery": "#675/#676 merged at d75f577; #682 overlap isolated for normal sync.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Implement/audit additive migration146 for exact result-event invariants across catalog resources; keep #677 decisions isolated.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Continue additive migration146 audit for exact training-catalog event invariants and same-tx fixtures; independent #677 decision.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#673/#680 merged; migration146 source audit active.",
+      "lastDelivery": "#680/#673 merged; migration146 work active.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Exact re-review requested for #675/#679/#685/#686 at d52d5; continue F41 source audit after review.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Integrate/review current #679/#685/#686 after batch; continue F41 source audit.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "All four F41 PRs synced to d52d5; #675 disclosure preserved.",
+      "lastDelivery": "#675 merged; #679/#685/#686 source slices reviewed at d52d5.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Parallel exact re-review of all nine PRs at B010@d52d5; resume coverage tasks after.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Review #682 after sync to d75f577; exact reviews for #678/#679/#683/#684/#685/#686 done at d52d5.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Current review batch reactivated; previous heads clear.",
+      "lastDelivery": "#675/#676 merged; #682 shared-file re-review pending.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact re-review queue for #676/#683; continue F44/F41 source audits.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Continue F44/F41 audit and current exact reviews; PR #683 remains independent.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Synced #676/#683 to d52d5; PR #683 covers impossible goal date.",
+      "lastDelivery": "#676 merged; #683 goal-date source coverage clear at d52d5.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Exact re-review queue for #678/#682/#684; continue F47 traceability/audit.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Sync #682 with #676 shared-file content to d75f577, refresh pins/re-review; continue F47 traceability.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "Synced #678/#682/#684 to d52d5; corrected #684 review-status evidence.",
+      "lastDelivery": "#675/#676 merged; #682 overlap is actively handled.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Security re-review all nine PRs at B010@d52d5; maintain #681 owner decision analysis.",
-      "updatedAt": "2026-12-06T05:15:20Z",
-      "lastConfirmedAt": "2026-12-06T05:15:20Z",
+      "task": "Exact-review #682 after sync and inspect current integration batch; maintain #681 owner decision analysis.",
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "lastConfirmedAt": "2026-12-06T05:16:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Current review batch reactivated; #681 recommendation posted; no behavior changed.",
+      "lastDelivery": "#675/#676 merged; other PRs clear at d52d5.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5807,12 +5807,12 @@
     },
     {
       "id": "B010-W4-F47-EXPECTED-RETURN-DATE",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "Add AR/EN/FR source coverage for expected assignment return date display",
       "worker": "W4",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/676",
-      "updatedAt": "2026-12-06T04:59:00Z",
-      "branch": "PR #676@71ead7b; base B010@3bf2ccd; review pending"
+      "updatedAt": "2026-12-06T05:16:30Z",
+      "branch": "merged to B010@d75f577; tests NOT RUN"
     },
     {
       "id": "B010-W5-F47-SERVICE-EMPTY-ATTACHMENTS",
@@ -7310,6 +7310,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010 is d52d5. #673 and #680 merged after exact reviews. All nine currently open PR branches (#675/#676/#678/#679/#682/#683/#684/#685/#686) are normally synced to d52d5; W3/W6 are re-reviewing in parallel. W1 starts migration146 only for event mappings that are exact. #681 recommends count-only attachment output only with owner approval. TestGate locked; no tests run; W2 accidental whitespace-only diff-check disclosed."
+    },
+    {
+      "at": "2026-12-06T05:16:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#675 and #676 merged to B010@d75f577 after exact current-batch reviews. #682 shares a widget test file with #676, so W5 is syncing it to avoid dropping either set of assertions; this is the only identified overlap. #678/#679/#683/#684/#685/#686 are disjoint reviewed slices. No tests run; TestGate locked. #681 attachment-reference visibility remains owner-gated."
     }
   ],
   "progressV2": {
@@ -7962,6 +7968,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010 is d52d5. #673 and #680 merged after exact reviews. All nine currently open PR branches (#675/#676/#678/#679/#682/#683/#684/#685/#686) are normally synced to d52d5; W3/W6 are re-reviewing in parallel. W1 starts migration146 only for event mappings that are exact. #681 recommends count-only attachment output only with owner approval. TestGate locked; no tests run; W2 accidental whitespace-only diff-check disclosed."
+    },
+    {
+      "at": "2026-12-06T05:16:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#675 and #676 merged to B010@d75f577 after exact current-batch reviews. #682 shares a widget test file with #676, so W5 is syncing it to avoid dropping either set of assertions; this is the only identified overlap. #678/#679/#683/#684/#685/#686 are disjoint reviewed slices. No tests run; TestGate locked. #681 attachment-reference visibility remains owner-gated."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
