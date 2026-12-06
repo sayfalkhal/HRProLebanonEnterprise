@@ -21,7 +21,6 @@ assertions are **NOT RUN**.
 | Self-service review-cycle history | Authorized detail shows localized cycle/step outcomes, including a null/pending decision, reasons, and timestamps while omitting reviewer and actor IDs for decided and pending steps. | NOT RUN |
 | No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service revision history | Earlier immutable revisions expand to show their saved date, amount/currency, purpose, and project reference when present; labels are localized AR/EN/FR. | NOT RUN |
-| Rejected correction capability | On a rejected claim, show correction only when server `can_correct` is true; resubmit remains separately gated by `can_resubmit`. | NOT RUN (coverage in draft PR #623) |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |
 | Create authorization | The new-claim action appears only when the server response grants `can_create_draft` and supplies `employee_version`. | NOT RUN |
 | Create concurrency | Draft creation sends the employee version in `If-Match` and an operation ID; payload has no employee or branch selector. | NOT RUN |
