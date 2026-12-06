@@ -192,6 +192,52 @@ void main() {
     });
   }
 
+  for (final scenario in [
+    (canCorrect: true, canResubmit: true, correction: true, resubmit: true),
+    (canCorrect: true, canResubmit: false, correction: true, resubmit: false),
+    (canCorrect: false, canResubmit: true, correction: false, resubmit: true),
+  ]) {
+    testWidgets(
+      'rejected self claim correction and resubmit actions follow server capabilities $scenario',
+      (tester) async {
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'rejected', 4)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'rejected',
+              version: 4,
+              canCorrect: scenario.canCorrect,
+              canResubmit: scenario.canResubmit,
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, const Locale('en')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Rejected').first);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('my-expense-claim-action-correct')),
+          scenario.correction ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('my-expense-claim-action-resubmit')),
+          scenario.resubmit ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final locale in [
     (Locale('ar'), 'غير متاح'),
     (Locale('en'), 'Unavailable'),

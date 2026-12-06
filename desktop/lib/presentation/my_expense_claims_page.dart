@@ -438,7 +438,7 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           if (can['can_submit'] == true && status == 'draft') _action('submit', _myClaimText(context, 'إرسال', 'Submit', 'Soumettre'), () => _transition('submit')),
           if (can['can_submit'] == true && status == 'draft') _action('withdraw', _myClaimText(context, 'سحب', 'Withdraw', 'Retirer'), () => _transition('withdraw')),
           if (can['can_resubmit'] == true && status == 'rejected') _action('resubmit', _myClaimText(context, 'إعادة الإرسال', 'Resubmit', 'Renvoyer'), () => _transition('resubmit')),
-          if (can['can_correct'] == true && status == 'approved') _action('correct', _myClaimText(context, 'إضافة تصحيح', 'Add correction', 'Ajouter une correction'), () => _edit(correction: true)),
+          if (can['can_correct'] == true && (status == 'approved' || status == 'rejected')) _action('correct', _myClaimText(context, 'إضافة تصحيح', 'Add correction', 'Ajouter une correction'), () => _edit(correction: true)),
         ]),
         const SizedBox(height: 24),
         Text(_myClaimText(context, 'السجل', 'History', 'Historique'), style: Theme.of(context).textTheme.titleMedium),

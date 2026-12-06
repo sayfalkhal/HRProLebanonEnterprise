@@ -7,6 +7,7 @@ All widget and source assertions are **NOT RUN**.
 | Invariant | Scenario | Status |
 |---|---|---|
 | Locale coverage | AR/EN/FR localize all known claim statuses and draft actions/history event labels. | NOT RUN |
+| Rejected correction capability | On a rejected claim, show correction only when server `can_correct` is true; preserve resubmit visibility solely from `can_resubmit`. | NOT RUN |
 | Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |
 | Create authorization | The new-claim action appears only when the server response grants `can_create_draft` and supplies `employee_version`. | NOT RUN |
