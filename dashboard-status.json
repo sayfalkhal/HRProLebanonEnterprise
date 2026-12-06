@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:30:00Z",
+  "updatedAt": "2026-12-06T05:31:30Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@f7008ef: #687 F44 actual-exponent validation, #684 F47 status-filter traceability, and #689 migration146 merged after review. Migration146 adds deferred event-presence guards for provider/instructor/course/session/registration with same-transaction fixtures and exact index/transaction assertions. #690 needs normal sync to f7008ef. W5 adds F47 unsupported-status fallback coverage. #681/#360 decisions remain owner-gated. TestGate locked.",
+  "currentSubphase": "B010@f7008ef: #689 migration146 is merged after fixing PL/pgSQL ambiguity and strengthening exact event-index/transaction source coverage. #690 synced to f7008ef and W4 CLEAR; W3/W6 review pending. #687/#684/#688/#682 have merged. W1 opened #691 for instructor-roster correction semantics; W5 F47 attachment decisions remain on #360/#681. TestGate locked.",
   "currentBatch": "batch/B010@f7008ef4159f4182046d902c41630af81d2aeb87",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 55 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#684/#685/#686/#687/#688/#689). #690 open for sync/review; F47 fallback PR in progress. Decisions #220/#404/#671/#677/#681 and #360 attachment selection are scoped. No tests/build/analyze/format; two accidental diff-checks had no diagnostics and are disclosed.",
-  "next": "Sync/re-review #690 on current base; review W5 fallback coverage PR; continue migration146 integrated audit and parallel F43/F47 tasks.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 55 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#684/#685/#686/#687/#688/#689). #690 and new W5 F47 fallback work open. Decisions #220/#404/#671/#677/#681/#691 and #360 attachment selection are scoped. No tests/build/analyze/format run; two accidental diff-checks had no diagnostics and are disclosed.",
+  "next": "Finish exact W3/W6 review and merge #690; review W5 fallback PR; continue F43/F46/F47 work. Await owner replies only for specified contract boundaries.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate current PRs on B010@f7008ef; manage #360/#681 owner decisions and audit migration146 scope.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Review/merge #690 and new W5 F47 fallback slice; track owner decisions #360/#681/#691.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#689, #687, #684 merged; #690 sync and F47 fallback coverage pending.",
+      "lastDelivery": "#689 migration146 merged; #690 current-base and W4 CLEAR.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit follow-up F46 event-history and data-write paths outside migration146/#677 decisions.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Continue independent F46 audit outside #691 roster decision and migration146 merged; document next source gap.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#689 migration146 merged; prior diff-check incident disclosed no output.",
+      "lastDelivery": "#689 migration146 merged; opened #691 with roster evidence.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normal-sync #690 to f7008ef, refresh pins and exact reviews; continue independent F43 audit.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "PR #690 reason labels synced to f7008ef; obtain W3/W6 review, then continue F43 audit.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#690 reason-label pending-empty assertion added; exact reviewers clear at prior base.",
+      "lastDelivery": "#690 exact head 5701256 / f7008ef; W4 CLEAR.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review #690 after sync and new W5 F47 fallback PR; continue source security coverage.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Review #690 exact head and W5 F47 unknown-status PR; continue source coverage.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#689/#687/#684 reviewed and merged; #690 re-review pending.",
+      "lastDelivery": "#689 current reviewed and merged; #690 W3 review pending.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Continue F44/F47 independent audit and review #690 after sync/new F47 fallback PR.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Review #690 done; continue independent F44/F47 implementation/audit.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#687 F44 and #684 traceability merged; review queue refreshed.",
+      "lastDelivery": "#690 exact CLEAR; #687/#684 merged.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Add source-only unknown fleet status fallback coverage AR/EN/FR on current B010; keep attachment decisions isolated.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Open and review-source coverage for unknown fleet-status fallback; continue F47 independent work.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#689/#684/#687 merged; identified generic status fallback case.",
+      "lastDelivery": "#684 merged; attachment acquisition/visibility decisions posted to #360/#681.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Security-review #690 after sync and new F47 fallback PR; monitor #681 without changing contract.",
-      "updatedAt": "2026-12-06T05:30:00Z",
-      "lastConfirmedAt": "2026-12-06T05:30:00Z",
+      "task": "Review #690 and W5 F47 fallback PR; continue #681 F47 privacy decision evidence.",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "lastConfirmedAt": "2026-12-06T05:31:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#689/#687/#684 reviews clear and merged; attachment privacy pending owner.",
+      "lastDelivery": "#689 migration146 merged; #690 W3/W6 exact review pending.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5934,6 +5934,15 @@
       "worker": "W5",
       "updatedAt": "2026-12-06T05:30:00Z",
       "branch": "new test/matrix-only PR from current B010"
+    },
+    {
+      "id": "B010-W1-F46-INSTRUCTOR-ROSTER-DECISION",
+      "status": "blocked",
+      "name": "Resolve session instructor unassign/reassign semantics after enrollment/results",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/691",
+      "updatedAt": "2026-12-06T05:31:30Z",
+      "branch": "Owner decision; other F46 tasks continue"
     }
   ],
   "blockers": [
@@ -6072,7 +6081,8 @@
     "AWAITING OWNER #220: expense claim list cap/pagination contract.",
     "AWAITING OWNER #677: choose F46 employee-history link workflow/actor/audit and self-service session-result read scope.",
     "AWAITING OWNER #681: whether fleet.read may see opaque employee-document UUIDs; count-only API field requires approval.",
-    "AWAITING OWNER #360: F47 write-side document-reference selection; current document listing is sensitive-permission scoped and #103 does not define acquisition."
+    "AWAITING OWNER #360: F47 write-side document-reference selection; current document listing is sensitive-permission scoped and #103 does not define acquisition.",
+    "AWAITING OWNER #691: whether/how to unassign or replace session instructors after registrations/results."
   ],
   "events": [
     {
@@ -7400,6 +7410,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#689 migration146 merged to B010@f7008ef after exact W3/W4/W6 review; guard requires matching audit events for catalog/session/registration versions and source tests pin all five unique-index predicates plus API transaction boundaries. #687 and #684 also merged. #690 needs sync; W5 found localized unknown-status fallback coverage gap. No tests ran; two accidental diff-checks had no diagnostics."
+    },
+    {
+      "at": "2026-12-06T05:31:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#689 migration146 merged after W6 fixed the ambiguous PL/pgSQL variable and W3 required exact proof of all five unique index target columns/predicates and API transaction boundaries. #690 is synced to f7008ef with W4 CLEAR; W3/W6 pending. W1 opened #691 for roster correction semantics; #360/#681 handle F47 attachment reference acquisition/visibility. No tests run; TestGate locked."
     }
   ],
   "progressV2": {
@@ -8106,6 +8122,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#689 migration146 merged to B010@f7008ef after exact W3/W4/W6 review; guard requires matching audit events for catalog/session/registration versions and source tests pin all five unique-index predicates plus API transaction boundaries. #687 and #684 also merged. #690 needs sync; W5 found localized unknown-status fallback coverage gap. No tests ran; two accidental diff-checks had no diagnostics."
+    },
+    {
+      "at": "2026-12-06T05:31:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#689 migration146 merged after W6 fixed the ambiguous PL/pgSQL variable and W3 required exact proof of all five unique index target columns/predicates and API transaction boundaries. #690 is synced to f7008ef with W4 CLEAR; W3/W6 pending. W1 opened #691 for roster correction semantics; #360/#681 handle F47 attachment reference acquisition/visibility. No tests run; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
