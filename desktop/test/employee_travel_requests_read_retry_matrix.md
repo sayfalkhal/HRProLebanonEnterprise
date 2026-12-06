@@ -1,6 +1,6 @@
 # F43 employee travel request list retry coverage
 
-Base: `batch/B010@f7008ef4159f4182046d902c41630af81d2aeb87`.
+Base: `batch/B010@038785f5f4f0ec79fdc6c4691777e67a9c882bb0`.
 AR/EN/FR source-widget cases in `employee_travel_requests_read_retry_widget_test.dart`
 make the initial scoped request-list GET unavailable, assert its localized error
 and retry action, and then recover to a localized draft row on a successful GET.
