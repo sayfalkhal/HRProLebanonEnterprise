@@ -30,6 +30,9 @@ void main() {
   final originalMigration = File(
     '../db/migrations/117_training_catalog_sessions.sql',
   ).readAsStringSync();
+  final courseTypeMigration = File(
+    '../db/migrations/129_training_course_type_snapshot.sql',
+  ).readAsStringSync();
 
   group('F46 employee branch scope lock source coverage (NOT RUN)', () {
     test('result creation locks employee before registration and session', () {
@@ -167,6 +170,21 @@ void main() {
         'Future<Map<String, dynamic>> update({',
         'bool _validTransition(',
       );
+      final capacityCount = section(
+        originalMigration,
+        'CREATE FUNCTION hr.training_registration_capacity_count(',
+        'REVOKE ALL ON FUNCTION hr.training_registration_capacity_count',
+      );
+      final sessionTypeGuard = section(
+        courseTypeMigration,
+        'CREATE FUNCTION hr.snapshot_training_session_type()',
+        'REVOKE ALL ON FUNCTION hr.snapshot_training_session_type()',
+      );
+      final sessionLinkedRows = section(
+        sessionTypeGuard,
+        'OR EXISTS (SELECT 1 FROM hr.training_registration r',
+        'SELECT c.training_type INTO v_training_type',
+      );
       expectInOrder(resultPolicy, [
         'USING (',
         'hr.lock_training_result_scope',
@@ -185,6 +203,14 @@ void main() {
         ),
       );
       expect(sessionUpdate, contains('FOR UPDATE'));
+      expect(sessionUpdate, contains('hr.training_registration_capacity_count'));
+      expect(capacityCount, contains('SELECT count(*) INTO seat_count FROM hr.training_registration'));
+      expect(capacityCount, isNot(contains('FOR UPDATE')));
+      expect(capacityCount, isNot(contains('FOR SHARE')));
+      expect(sessionLinkedRows, contains('hr.training_registration'));
+      expect(sessionLinkedRows, contains('hr.training_result'));
+      expect(sessionLinkedRows, isNot(contains('FOR UPDATE')));
+      expect(sessionLinkedRows, isNot(contains('FOR SHARE')));
       expectInOrder(registrationPolicy, [
         'USING (',
         'hr.lock_authorized_employee',
