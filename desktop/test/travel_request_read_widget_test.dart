@@ -32,6 +32,7 @@ class _TravelClient implements TravelRequestClient {
   String? requestedEmployeeId;
   String? openedRequestId;
   List<TravelRequestRevision> revisions = const [];
+  List<TravelRequestApprovalStep>? approvalSteps;
   bool denyDetail = false;
 
   @override
@@ -54,7 +55,7 @@ class _TravelClient implements TravelRequestClient {
     if (denyDetail) throw const HostError(ApiFailure.forbidden);
     return TravelRequestDetail(
       request: _request,
-      approvalSteps: const [
+      approvalSteps: approvalSteps ?? [
         TravelRequestApprovalStep(
           revision: 1,
           stepNumber: 1,
@@ -133,6 +134,62 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  for (final locale in [
+    ('en', 'Revision', 'Step', 'Approved', 'Pending'),
+    ('ar', 'الإصدار', 'الخطوة', 'موافقة', 'بانتظار القرار'),
+    ('fr', 'Révision', 'Étape', 'Approuvé', 'En attente'),
+  ]) {
+    testWidgets(
+      'approval steps show their source revision in ${locale.$1}',
+      (tester) async {
+        const company = Company('company-a', 'A', {'en': 'Company A'});
+        final client = _TravelClient()
+          ..approvalSteps = const [
+            TravelRequestApprovalStep(
+              revision: 1,
+              stepNumber: 1,
+              decision: 'approved',
+              reason: null,
+              decidedAt: '2026-07-02T10:00:00Z',
+            ),
+            TravelRequestApprovalStep(
+              revision: 2,
+              stepNumber: 1,
+              decision: null,
+              reason: null,
+              decidedAt: null,
+            ),
+          ];
+
+        await tester.pumpWidget(
+          _app(
+            TravelRequestReadPage(company: company, client: client),
+            locale: locale.$1,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('EMP-001').last);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('f43-travel-request-request-a')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('${locale.$2} 1 · ${locale.$3} 1 · ${locale.$4}'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('${locale.$2} 2 · ${locale.$3} 1 · ${locale.$5}'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('unknown request status uses a localized generic label in list and detail', (
     tester,
