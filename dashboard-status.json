@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:02:32Z",
+  "updatedAt": "2026-12-06T01:08:30Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #626 exact F47 service/expense enum parity coverage against latest #360 fuel-as-expense decision. #624 content is reviewed clear, but W4 caught stale matrix metadata (current-base pin and #623 draft status); W2 is refreshing it and syncing normally to new B010@903330b3 before merge. F26 same-result provenance decision is active for W1 implementation.",
-  "currentBatch": "batch/B010@903330b3f6bda44816a4d5e44454ba9f328a9ae8",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@903330b includes #626 backend source coverage for exact ServiceRecord (maintenance/repair/inspection) and ExpenseRecord (fuel/expense) parser/DB parity. #624 F42 review-cycle UI has localized reason/time, pending null, and sentinel absence coverage; behavior reviewed clear, awaiting corrected current-base source pins and #623 merged status. PR #625 remains closed unmerged. F26 identical branch/type results have manager-approved additive provenance plan #311/7448806948. TestGate locked; tests NOT RUN.",
-  "next": "Sync #624 to B010@903330b, correct matrix/body metadata, then integrate after exact review. W1 implements F26 additive provenance; W3 prepares source coverage, W4/W6 review. Continue six-worker parallel work; keep owner-gated F42/F43 rules unchanged.",
+  "currentSubphase": "Merged #624 F42 review-cycle history at 18fcaa7 after exact W4/W5/W6 review against B010@903330b; F26 equal-result provenance implementation remains active under #311/7448806948.",
+  "currentBatch": "batch/B010@18fcaa7944cfdc3110c472fca83be1bca738311a",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@18fcaa7 includes #624 localized F42 self-service review-cycle history with pending/null and reviewer/actor ID-absence source coverage; tests NOT RUN. #626 F47 enum parity coverage remains merged. F26 identical branch/type output plus complete immutable source provenance is implementing under #311. TestGate locked.",
+  "next": "W1 implements approved F26 resolver/provenance and W3 prepares source-only coverage; W4/W6 review exact heads; W5 prepares localized combined source UI; W2 audits F41 source-register UI without legal-rule assumptions. Continue independent tasks; owner-gated rules remain unchanged.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #624 after current-base metadata correction; coordinate F26 source provenance implementation and coverage/reviews.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
-      "branch": "B010@903330b; gh-pages dashboard",
-      "lastDelivery": "Merged #626 after W4/W6 exact review; recorded F26 manager decision.",
+      "task": "Integrate reviewed PRs to B010 only; coordinate F26 source provenance and update official progress.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
+      "branch": "B010@18fcaa7; gh-pages dashboard",
+      "lastDelivery": "Merged #624 after exact W4/W5/W6 current-base review; no tests/checks run.",
       "backupTask": "Direct current-head review and B010-only integration."
     },
     {
@@ -70,23 +70,23 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Correct #624 matrix/body base pin to B010@903330b and mark #623 merged; sync normally and request exact re-review.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
-      "branch": "PR #624",
-      "lastDelivery": "Added localized review reason/time and pending/decided sentinel assertions.",
-      "backupTask": "F42 UI source audit."
+      "task": "Audit F41 EOS policy-source register UI against approved source-register contract; implement only a concrete safe UI gap with source coverage.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
+      "branch": "F41 UI audit / fresh B010 PR if needed",
+      "lastDelivery": "Updated #624 base/matrix metadata and merged after exact review.",
+      "backupTask": "Continue F42/F46 source audit outside owner gates."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Prepare F26 source-only coverage for W1 after exact head; #626 enum-parity coverage is merged.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
+      "task": "Prepare F26 source-only coverage against W1 exact implementation head; verify current B010 decision scope.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
       "branch": "F26 coverage",
-      "lastDelivery": "Merged #626 current F47 fuel-as-expense contract source coverage.",
+      "lastDelivery": "Merged #626 enum parity coverage; exact current-head source review reported.",
       "backupTask": "Coverage for next approved backend fix."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #624 exact new base/head after W2 metadata correction and sync; continue exact F26 backend/source review when ready.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
-      "branch": "F42/F26 review",
-      "lastDelivery": "Cleared #626; caught #624 stale base/draft metadata before merge.",
+      "task": "Review W1/W3 exact F26 implementation and coverage heads; verify transaction, provenance integrity, RLS and grants.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
+      "branch": "F26 review",
+      "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Re-review #624 after current-base metadata correction for localization, hidden IDs, null pending, and preservation of F42 UI rows.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
-      "branch": "F42 consumer review",
-      "lastDelivery": "Cleared #624 behavior/localization at prior base; F43/F46 audits found no other safe UI gap.",
+      "task": "Implement AR/EN/FR F26 combined applicability-source label and source coverage per approved #311 contract; coordinate with W1.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
+      "branch": "F26 UI",
+      "lastDelivery": "Cleared #624 exact current-base head; privacy/localization coverage retained.",
       "backupTask": "Continue independent UI audit outside owner gates."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #624 exact new base/head after W2 sync and W1/W3 F26 implementation/coverage PRs when ready.",
-      "updatedAt": "2026-12-06T01:02:32Z",
-      "lastConfirmedAt": "2026-12-06T01:02:32Z",
-      "branch": "F42/F26 review",
-      "lastDelivery": "Cleared #626 exact source coverage; #624 content clear, metadata correction requested.",
+      "task": "Independently review exact W1/W3 F26 schema, grant, read-fail-closed and coverage heads.",
+      "updatedAt": "2026-12-06T01:08:30Z",
+      "lastConfirmedAt": "2026-12-06T01:08:30Z",
+      "branch": "F26 review",
+      "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Monitor #220 owner decision and next PR."
     }
   ],
@@ -5441,6 +5441,36 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/594",
       "testStatus": "NOT RUN",
       "backup": "Continue F44 history source audit."
+    },
+    {
+      "id": "B010-W2-F41-EOS-SOURCE-UI-AUDIT",
+      "status": "in_progress",
+      "worker": "W2",
+      "name": "Audit F41 policy-source register UI without changing owner-gated settlement/legal calculations",
+      "branch": "Assigned from current B010@18fcaa7; focused PR only if a concrete contract-backed gap is found",
+      "testStatus": "NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/216",
+      "backup": "Continue independent F42/F46 UI audit outside owner gates."
+    },
+    {
+      "id": "B010-W5-F26-COMBINED-SOURCE-LABEL",
+      "status": "in_progress",
+      "worker": "W5",
+      "name": "Localize the approved combined branch/employment-type applicability source in attendance UI",
+      "branch": "Per #311 comment 7448806948; coordinate with W1 exact backend value and nullable scalar provenance",
+      "testStatus": "NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/311",
+      "backup": "Continue independent F42/F46 UI audit outside owner gates."
+    },
+    {
+      "id": "B010-M-F42-REVIEW-CYCLE-HISTORY",
+      "status": "code_ready",
+      "worker": "W2/W3/W4/W5/W6",
+      "name": "Display authorized self-service claim review-cycle history with localized labels and no reviewer/actor identifiers",
+      "branch": "PR #624 merged to B010 as 18fcaa7944cfdc3110c472fca83be1bca738311a; source coverage written, NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/624",
+      "testStatus": "NOT RUN",
+      "backup": "Continue independent F42 self-service work while preserving owner-gated review eligibility and list pagination."
     }
   ],
   "blockers": [
@@ -7933,6 +7963,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #626 F47 exact parser/DB enum parity coverage into B010@903330b after W4/W6 review; latest #360 clarifies fuel only in ExpenseRecord. #624 behavior/cases are clear, but W4 found stale matrix base pin and #623 draft status; W2 is correcting and syncing to current B010 before merge. F26 equal-output rule overlap now has manager design #311/7448806948 for common result plus immutable source provenance. No tests/checks; 66/66 and TestGate preserved."
+    },
+    {
+      "at": "2026-12-06T01:08:30Z",
+      "worker": "M/W2/W3/W4/W5/W6",
+      "status": "active",
+      "message": "Merged #624 to B010@18fcaa7 after exact W4/W5/W6 review. Assigned W2 F41 source-register UI audit, W5 F26 combined-source label, and kept W3/W4/W6 on F26 coverage/review. No tests/checks run; TestGate locked."
     }
   ],
   "progressV2": {
