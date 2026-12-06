@@ -820,6 +820,25 @@ void main() {
       'currency': 'USD',
       'corrects_record_id': 'PRIVATE_EXPENSE_RECORD_ID',
     };
+    final serviceNullLink = {
+      ...serviceRecord,
+      'id': '98000000-0000-4000-a000-000000000002',
+      'corrects_record_id': null,
+    };
+    final serviceAbsentLink = {
+      ...serviceRecord,
+      'id': '98000000-0000-4000-a000-000000000003',
+    }..remove('corrects_record_id');
+    final expenseNullLink = {
+      ...expenseRecord,
+      'id': '99000000-0000-4000-a000-000000000002',
+      'corrects_record_id': null,
+    };
+    final expenseAbsentLink = {
+      ...expenseRecord,
+      'id': '99000000-0000-4000-a000-000000000003',
+    }..remove('corrects_record_id');
+    var includeCorrectionRows = true;
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {
         return _json({'vehicles': [_vehicle()]}, 200);
@@ -831,10 +850,18 @@ void main() {
         return _json({'assignments': []}, 200);
       }
       if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
-        return _json({'service_records': [serviceRecord]}, 200);
+        return _json({
+          'service_records': includeCorrectionRows
+              ? [serviceRecord]
+              : [serviceNullLink, serviceAbsentLink],
+        }, 200);
       }
       if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
-        return _json({'expense_records': [expenseRecord]}, 200);
+        return _json({
+          'expense_records': includeCorrectionRows
+              ? [expenseRecord]
+              : [expenseNullLink, expenseAbsentLink],
+        }, 200);
       }
       if (request.method == 'GET' && request.url.path == _historyPath) {
         return _json({'history': []}, 200);
@@ -843,6 +870,7 @@ void main() {
     });
 
     for (final testCase in cases) {
+      includeCorrectionRows = true;
       await _mount(tester, client, locale: testCase.locale);
       await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
       await tester.pumpAndSettle();
@@ -852,9 +880,25 @@ void main() {
       expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
       expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
 
+      includeCorrectionRows = false;
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog).last,
+          matching: find.byIcon(Icons.refresh),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.label), findsNothing);
+      expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
+      expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
+      await tester.tap(find.text(testCase.serviceTab));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.label), findsNothing);
+      expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
+      expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
       await tester.tap(find.text(testCase.expenseTab));
       await tester.pumpAndSettle();
-      expect(find.textContaining(testCase.label), findsOneWidget);
+      expect(find.textContaining(testCase.label), findsNothing);
       expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
       expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
       expect(tester.takeException(), isNull);
