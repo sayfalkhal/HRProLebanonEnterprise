@@ -659,18 +659,24 @@ void main() {
           label: 'حالة المركبة',
           all: 'كل الحالات',
           maintenance: 'صيانة',
+          inactive: 'غير نشطة',
+          empty: 'لا توجد مركبات بهذه الحالة في نطاق صلاحياتك.',
         ),
         (
           locale: Locale('en'),
           label: 'Vehicle status',
           all: 'All statuses',
           maintenance: 'Maintenance',
+          inactive: 'Inactive',
+          empty: 'No vehicles with this status are available in your access scope.',
         ),
         (
           locale: Locale('fr'),
           label: 'Statut du véhicule',
           all: 'Tous les statuts',
           maintenance: 'Entretien',
+          inactive: 'Inactif',
+          empty: 'Aucun véhicule avec ce statut n’est disponible dans votre périmètre d’accès.',
         ),
       ];
       for (final testCase in cases) {
@@ -684,9 +690,11 @@ void main() {
         final client = MockClient((request) async {
           if (request.method == 'GET' && request.url.path == _vehiclesPath) {
             listRequests.add(request);
-            return request.url.queryParameters['status'] == 'maintenance'
-                ? _json({'vehicles': [maintenanceVehicle]}, 200)
-                : _json({'vehicles': [_vehicle(), maintenanceVehicle]}, 200);
+            return switch (request.url.queryParameters['status']) {
+              'maintenance' => _json({'vehicles': [maintenanceVehicle]}, 200),
+              'inactive' => _json({'vehicles': []}, 200),
+              _ => _json({'vehicles': [_vehicle(), maintenanceVehicle]}, 200),
+            };
           }
           return _json({'error': 'not_found'}, 404);
         });
@@ -716,9 +724,18 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status-filter')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(testCase.all).last);
+        await tester.tap(find.text(testCase.inactive).last);
         await tester.pumpAndSettle();
         expect(listRequests, hasLength(3));
+        expect(listRequests.last.url.queryParameters, {'status': 'inactive'});
+        expect(find.text(testCase.empty), findsOneWidget);
+        expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.all).last);
+        await tester.pumpAndSettle();
+        expect(listRequests, hasLength(4));
         expect(listRequests.last.url.queryParameters, isEmpty);
         expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
         expect(tester.takeException(), isNull);

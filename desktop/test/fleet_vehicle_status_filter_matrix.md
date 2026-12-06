@@ -4,6 +4,7 @@
 | --- | --- | --- | --- | --- |
 | Initial all-status view | `كل الحالات` | `All statuses` | `Tous les statuts` | Omits `status`; renders all rows returned by the server. |
 | Filter by a supported status | `صيانة` | `Maintenance` | `Entretien` | Sends only `status=maintenance`; renders only returned maintenance rows. |
+| Filter with no matching rows | `غير نشطة` | `Inactive` | `Inactif` | Sends only `status=inactive`; renders the localized no-match message in each locale. |
 | Return to all statuses | `كل الحالات` | `All statuses` | `Tous les statuts` | Omits `status` again and renders all server-returned rows. |
 | Query scope | — | — | — | Does not add `branch_id`; branch visibility remains enforced by the existing server/API scope. |
 
