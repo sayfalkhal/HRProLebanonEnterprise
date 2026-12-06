@@ -1590,6 +1590,11 @@ void main() {
       'attachment_content': 'PRIVATE_ATTACHMENT_CONTENT_SENTINEL',
       'corrects_record_id': null,
     };
+    final emptyAttachmentExpense = {
+      ...expenseRecord,
+      'id': '99000000-0000-4000-a000-000000000013',
+      'attachment_refs': <String>[],
+    };
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {
         return _json({'vehicles': [_vehicle()]}, 200);
@@ -1604,7 +1609,7 @@ void main() {
         return _json({'service_records': []}, 200);
       }
       if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
-        return _json({'expense_records': [expenseRecord]}, 200);
+        return _json({'expense_records': [expenseRecord, emptyAttachmentExpense]}, 200);
       }
       if (request.method == 'GET' && request.url.path == _historyPath) {
         return _json({'history': []}, 200);
@@ -1624,6 +1629,30 @@ void main() {
       expect(
         find.descendant(of: expenseRow, matching: find.textContaining(testCase.attachmentLabel)),
         findsOneWidget,
+      );
+      final emptyExpenseRow = find.byKey(
+        const ValueKey('fleet-expense-record-99000000-0000-4000-a000-000000000013'),
+      );
+      expect(
+        find.descendant(
+          of: emptyExpenseRow,
+          matching: find.textContaining('Attachments'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: emptyExpenseRow,
+          matching: find.textContaining('Pièces jointes'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: emptyExpenseRow,
+          matching: find.textContaining('المرفقات'),
+        ),
+        findsNothing,
       );
       expect(find.textContaining(attachmentIdOne), findsNothing);
       expect(find.textContaining(attachmentIdTwo), findsNothing);
