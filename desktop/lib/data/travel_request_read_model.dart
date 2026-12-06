@@ -110,6 +110,8 @@ class TravelRequestRevision {
     required this.revision,
     required this.revisionKind,
     this.branchId,
+    this.projectId,
+    this.costCenterId,
     required this.destination,
     required this.businessPurpose,
     required this.departureOn,
@@ -122,6 +124,8 @@ class TravelRequestRevision {
   final int revision;
   final String revisionKind;
   final String? branchId;
+  final String? projectId;
+  final String? costCenterId;
   final String destination;
   final String businessPurpose;
   final String departureOn;
