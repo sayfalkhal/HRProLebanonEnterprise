@@ -246,7 +246,17 @@ class _ExpenseClaimConfigurationPageState
         content: SizedBox(
           width: 460,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: _code, decoration: const InputDecoration(labelText: 'Code')),
+            TextField(
+              controller: _code,
+              decoration: InputDecoration(
+                labelText: _expenseWorkflowText(
+                  dialogContext,
+                  'الرمز',
+                  'Code',
+                  'Code',
+                ),
+              ),
+            ),
             TextField(controller: _ar, decoration: const InputDecoration(labelText: 'العربية')),
             TextField(controller: _en, decoration: const InputDecoration(labelText: 'English')),
             TextField(controller: _fr, decoration: const InputDecoration(labelText: 'Français')),
