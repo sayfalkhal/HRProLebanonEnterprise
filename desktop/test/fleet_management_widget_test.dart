@@ -880,6 +880,12 @@ void main() {
       expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
       expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
 
+      await tester.tap(find.text(testCase.expenseTab));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.label), findsOneWidget);
+      expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
+      expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
+
       includeCorrectionRows = false;
       await tester.tap(
         find.descendant(
