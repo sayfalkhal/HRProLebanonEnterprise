@@ -54,6 +54,14 @@ void main() {
     migration,
     'CREATE POLICY travel_request_update ON hr.travel_request FOR UPDATE',
   );
+  final revisionInsert = _policy(
+    migration,
+    'CREATE POLICY travel_revision_append ON hr.travel_request_revision FOR INSERT WITH CHECK (',
+  );
+  final stepInsert = _policy(
+    migration,
+    'CREATE POLICY travel_step_append ON hr.travel_approval_step FOR INSERT WITH CHECK (',
+  );
   final decisionInsert = _policy(
     migration,
     'CREATE POLICY travel_decision_append ON hr.travel_approval_decision FOR INSERT WITH CHECK (',
@@ -130,6 +138,20 @@ void main() {
       expect(requestUpdate, contains("hr.can_access(company_id,'employee.read_sensitive')"));
       expect(requestUpdate, contains("hr.travel_scope_access(company_id,branch_id,'travel.manage')"));
       expect(requestUpdate, contains("hr.travel_scope_access(company_id,branch_id,'travel.review')"));
+      expect(revisionInsert, contains('created_by=hr.actor_id()'));
+      expect(revisionInsert, contains('r.branch_id'));
+      expect(revisionInsert, contains('r.employee_id=travel_request_revision.employee_id'));
+      expect(revisionInsert, contains('CASE WHEN r.branch_id IS NULL'));
+      expect(revisionInsert, contains("hr.can_access(r.company_id,'employee.read_sensitive')"));
+      expect(revisionInsert, contains("hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')"));
+      expect(revisionInsert, contains("hr.travel_scope_access(r.company_id,r.branch_id,'travel.manage')"));
+      expect(stepInsert, contains('created_by=hr.actor_id()'));
+      expect(stepInsert, contains('r.branch_id'));
+      expect(stepInsert, contains('r.employee_id=travel_approval_step.employee_id'));
+      expect(stepInsert, contains('CASE WHEN r.branch_id IS NULL'));
+      expect(stepInsert, contains("hr.can_access(r.company_id,'employee.read_sensitive')"));
+      expect(stepInsert, contains("hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')"));
+      expect(stepInsert, contains("hr.travel_scope_access(r.company_id,r.branch_id,'travel.manage')"));
       expect(decisionInsert, contains('r.branch_id'));
       expect(decisionInsert, contains('CASE WHEN r.branch_id IS NULL'));
       expect(decisionInsert, contains("hr.can_access(r.company_id,'employee.read_sensitive')"));

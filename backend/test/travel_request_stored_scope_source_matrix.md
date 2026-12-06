@@ -19,9 +19,10 @@ fix in #429 / migration123. Current B010 source base:
 mutation gates using `branch_id` stored on the request: the review queue checks
 both permissions before querying, detail authorizes before child reads, the
 versioned decision wrapper resolves its stored branch before its write callback,
-and RLS binds request read/update plus decision/event appends to the same stored
-branch. It does not add a self-service or branch-choice route or cover #404
-historic claim links. These assertions are **NOT RUN**.
+and RLS binds request read/update plus revision, approval-step, decision, and
+event appends to the same stored branch. It does not add a self-service or
+branch-choice route or cover #404 historic claim links. These assertions are
+**NOT RUN**.
 
 No source tests, checks, builds, analysis, formatting, code generation, or setup
 commands were run.
