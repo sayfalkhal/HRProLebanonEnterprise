@@ -143,13 +143,21 @@ void main() {
       expect(resultScopeHelper, contains("'training.attendance'"));
       expect(resultScopeHelper, contains("'training.review'"));
       expect(
+        resultScopeHelper,
+        contains('LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,hr AS $$'),
+      );
+      expect(
+        migration,
+        contains(
+          'REVOKE ALL ON FUNCTION hr.lock_training_result_scope(uuid,uuid,uuid,uuid) FROM PUBLIC;',
+        ),
+      );
+      expect(
         migration,
         contains('GRANT EXECUTE ON FUNCTION hr.lock_training_result_scope'),
       );
-      final resultPolicy = section(
-        migration,
-        'ALTER POLICY training_result_update',
-        'ALTER POLICY training_registration_update',
+      final resultPolicy = migration.substring(
+        migration.indexOf('ALTER POLICY training_result_update'),
       );
       final registrationPolicy = migration.substring(
         migration.indexOf('ALTER POLICY training_registration_update'),
