@@ -27,9 +27,18 @@ void main() {
         '  ELSE\n    SELECT s.branch_id INTO session_branch',
       );
       final sessionRead = review.indexOf('FROM hr.training_session s');
+      final sessionLock = review.indexOf('FOR SHARE');
+      final permissionCheck = review.indexOf(
+        "IF NOT hr.employee_has_access(OLD.company_id,OLD.employee_id,'employee.read_sensitive')",
+      );
 
       expect(sessionRead, isNonNegative);
-      expect(review.substring(sessionRead), contains('FOR SHARE'));
+      expect(sessionLock, greaterThan(sessionRead));
+      expect(permissionCheck, greaterThan(sessionLock));
+      expect(
+        review.indexOf("hr.can_access_branch(OLD.company_id,session_branch,'training.review')"),
+        greaterThan(sessionLock),
+      );
       expect(review, contains("hr.can_access_branch(OLD.company_id,session_branch,'training.review')"));
     });
 
@@ -40,9 +49,18 @@ void main() {
         '  END IF;\n  RETURN NEW;',
       );
       final sessionRead = attendance.indexOf('FROM hr.training_session s');
+      final sessionLock = attendance.indexOf('FOR SHARE');
+      final permissionCheck = attendance.indexOf(
+        "OR NOT hr.employee_has_access(OLD.company_id,OLD.employee_id,'employee.read_sensitive')",
+      );
 
       expect(sessionRead, isNonNegative);
-      expect(attendance.substring(sessionRead), contains('FOR SHARE'));
+      expect(sessionLock, greaterThan(sessionRead));
+      expect(permissionCheck, greaterThan(sessionLock));
+      expect(
+        attendance.indexOf("hr.can_access_branch(OLD.company_id,session_branch,'training.attendance')"),
+        greaterThan(sessionLock),
+      );
       expect(attendance, contains("hr.can_access_branch(OLD.company_id,session_branch,'training.attendance')"));
     });
 
