@@ -55,6 +55,7 @@ Map<String, Object?> _detail({
   bool canResubmit = false,
   bool canCorrect = false,
   String? categoryId = 'category-a',
+  List<Map<String, Object?>> reviewCycles = const [],
 }) => {
   'claim': {
     'id': id,
@@ -84,7 +85,7 @@ Map<String, Object?> _detail({
       'created_at': '2026-12-01T00:00:00Z',
     },
   ],
-  'review_cycles': const [],
+  'review_cycles': reviewCycles,
   'capabilities': {
     'can_submit': canSubmit,
     'can_resubmit': canResubmit,
@@ -190,6 +191,80 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 2', 'الخطوة 2 · تم الرفض'),
+    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 2', 'Step 2 · Rejected'),
+    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 2', 'Étape 2 · Rejetée'),
+  ]) {
+    testWidgets(
+      'self claim displays scoped review-cycle outcomes for ${locale.$1.languageCode}',
+      (tester) async {
+        const reason = 'Receipt needs clarification';
+        const reviewDate = '2026-12-02T11:30:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'rejected', 5)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'rejected',
+              version: 5,
+              reviewCycles: [
+                {
+                  'cycle': 1,
+                  'revision': 2,
+                  'status': 'rejected',
+                  'steps': [
+                    {
+                      'step_number': 1,
+                      'decision': 'approve',
+                      'reason': null,
+                      'decided_at': reviewDate,
+                    },
+                    {
+                      'step_number': 2,
+                      'decision': 'reject',
+                      'reason': reason,
+                      'decided_at': reviewDate,
+                    },
+                  ],
+                },
+              ],
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        final claimStatus = locale.$1.languageCode == 'ar'
+            ? 'مرفوضة'
+            : locale.$1.languageCode == 'fr'
+                ? 'Rejetée'
+                : 'Rejected';
+        await tester.tap(find.text(claimStatus).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        final cycle = find.byKey(const ValueKey('my-expense-claim-review-cycle-1'));
+        await tester.ensureVisible(cycle);
+        await tester.tap(cycle);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text(locale.$4), findsOneWidget);
+        expect(find.text(reason), findsOneWidget);
+        expect(find.text(reviewDate), findsOneWidget);
+        expect(find.text('reviewer-user-id'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   for (final locale in [
