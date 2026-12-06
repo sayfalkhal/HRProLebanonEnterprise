@@ -1,6 +1,6 @@
 # F46 training result audit-event presence source matrix
 
-Base pin: `batch/B010` at `3bf2ccd4047036dcfc28ad5f106d74eefceb1fe3`.
+Base pin: `batch/B010` at `50e8cee49a958902ad0a4e89f91ac326167491de`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
