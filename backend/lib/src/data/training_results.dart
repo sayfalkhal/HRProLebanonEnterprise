@@ -95,11 +95,6 @@ final class TrainingResults {
         company,
         registration,
       );
-      await _requireEmployeeSensitive(
-        tx,
-        company,
-        registrationScope.employee,
-      );
       await _requireSessionPermission(
         tx,
         company,
@@ -377,7 +372,6 @@ final class TrainingResults {
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
     final scope = await _resultScope(tx, company, id);
-    await _requireEmployeeSensitive(tx, company, scope.employee);
     await _requireSessionPermission(tx, company, scope.branch, permission);
     final branchScopes = await _operationBranchScope(
       tx,
@@ -426,9 +420,21 @@ final class TrainingResults {
     String company,
     String registration,
   ) async {
-    // Match registration mutations: lock registration before its parent
-    // session. This prevents a result create and registration transition from
-    // waiting on each other's row locks.
+    // Resolve the employee first, then serialize its sensitive scope before
+    // taking registration and parent-session locks.
+    final targetRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,session_id::text
+        FROM hr.training_registration
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@registration AS uuid)
+      '''),
+      parameters: {'company': company, 'registration': registration},
+    );
+    if (targetRows.isEmpty) throw const OperationDenied();
+    final employee = targetRows.single[0] as String;
+    final session = targetRows.single[1] as String;
+    await _lockSensitiveEmployee(tx, company, employee);
     final registrationRows = await tx.execute(
       Sql.named('''
         SELECT employee_id::text,session_id::text
@@ -439,9 +445,11 @@ final class TrainingResults {
       '''),
       parameters: {'company': company, 'registration': registration},
     );
-    if (registrationRows.isEmpty) throw const OperationDenied();
-    final employee = registrationRows.single[0] as String;
-    final session = registrationRows.single[1] as String;
+    if (registrationRows.isEmpty ||
+        registrationRows.single[0] != employee ||
+        registrationRows.single[1] != session) {
+      throw const OperationDenied();
+    }
     final sessionRows = await tx.execute(
       Sql.named('''
         SELECT branch_id::text FROM hr.training_session
@@ -465,19 +473,58 @@ final class TrainingResults {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT r.employee_id::text,s.branch_id::text
-        FROM hr.training_result r
-        JOIN hr.training_session s
-          ON s.company_id=r.company_id AND s.id=r.session_id
-        WHERE r.company_id=CAST(@company AS uuid) AND r.id=CAST(@id AS uuid)
-        FOR SHARE OF s
+        SELECT employee_id::text,registration_id::text,session_id::text
+        FROM hr.training_result
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
       '''),
       parameters: {'company': company, 'id': id},
     );
     if (rows.isEmpty) throw const OperationDenied();
+    final employee = rows.single[0] as String;
+    final registration = rows.single[1] as String;
+    final session = rows.single[2] as String;
+    await _lockSensitiveEmployee(tx, company, employee);
+    final registrationRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,session_id::text FROM hr.training_registration
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@registration AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'registration': registration},
+    );
+    if (registrationRows.isEmpty ||
+        registrationRows.single[0] != employee ||
+        registrationRows.single[1] != session) {
+      throw const OperationDenied();
+    }
+    final sessionRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.training_session
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@session AS uuid)
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'session': session},
+    );
+    if (sessionRows.isEmpty) throw const OperationDenied();
+    final resultRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_id::text,registration_id::text,session_id::text
+        FROM hr.training_result
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'id': id},
+    );
+    if (resultRows.isEmpty ||
+        resultRows.single[0] != employee ||
+        resultRows.single[1] != registration ||
+        resultRows.single[2] != session) {
+      throw const OperationDenied();
+    }
     return _ResultScope(
-      rows.single[0] as String,
-      rows.single[1] as String?,
+      employee,
+      sessionRows.single[0] as String?,
     );
   }
 
@@ -567,20 +614,20 @@ final class TrainingResults {
     return [branch];
   }
 
-  Future<void> _requireEmployeeSensitive(
+  Future<void> _lockSensitiveEmployee(
     Session tx,
     String company,
-    String? employee,
+    String employee,
   ) async {
-    if (employee == null) return;
     final rows = await tx.execute(
       Sql.named('''
-        SELECT hr.employee_has_access(CAST(@company AS uuid),
-          CAST(@employee AS uuid),'employee.read_sensitive')
+        SELECT branch_id FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.read_sensitive']::text[])
       '''),
       parameters: {'company': company, 'employee': employee},
     );
-    if (rows.single[0] != true) throw const OperationDenied();
+    if (rows.isEmpty) throw const OperationDenied();
   }
 
   Future<void> _actor(Session tx, String actor) async {
