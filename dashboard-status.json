@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:08:45Z",
+  "updatedAt": "2026-12-06T05:13:10Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845: #673 merged after exact-current W3/W4/W6 CLEAR. #675/#676/#678/#679/#680/#682/#683/#684 and new #685 are syncing to the new base in parallel. #681 remains owner decision on document-reference visibility. TestGate locked.",
-  "currentBatch": "batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 42 recent PRs merged (#632–#670 plus #672/#673/#674). #675/#676/#678/#679/#680/#682/#683/#684/#685 open for sync/re-review. #220/#671/#677/#681 remain scoped decisions. No tests run; one accidental whitespace-only diff-check disclosed.",
-  "next": "Parallel normal-sync of all active branches to B010@2b11f1c, then exact reviews and merges. Continue F41/F42/F44/F46/F47 work; owner decisions block only their contract-dependent behavior.",
+  "currentSubphase": "B010@d52d5dc05e061820f7d229381340e526e6e1675e: #680 merged after exact-current W3/W4/W6 CLEAR; attendance PATCH now rejects not_recorded before mutation while creation retains it. #675/#676/#678/#679/#682/#683/#684/#685/#686 are normal-syncing to current B010. W1 starts additive migration146 audit-presence review for catalog entities where mapping is exact. #681 remains owner-gated. TestGate locked.",
+  "currentBatch": "batch/B010@d52d5dc05e061820f7d229381340e526e6e1675e",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 43 recent PRs merged (#632–#670 plus #672/#673/#674/#680). #675/#676/#678/#679/#682/#683/#684/#685/#686 open for sync/review. Decisions #220/#671/#677/#681 are scoped. No tests run; one accidental whitespace-only diff-check disclosed.",
+  "next": "Sync all independent PR branches to B010@d52d5 in parallel and complete exact reviews. W1 audits additive migration146 safely; continue F41/F44/F47 source work; do not wait on owner-only decisions.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate exact-reviewed PRs on new B010; review #681 option impacts and dashboard.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Merge exact-reviewed B010 PRs; review migration146 scope and #681 response visibility; publish dashboard.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#673 merged at 2b11f1c after exact W3/W4/W6 CLEAR.",
+      "lastDelivery": "#680 merged at d52d5; exact-review queue is active.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Normal-sync #680 to 2b11f1c and re-review; continue #673/#677 tasks and F46 independent parser issue.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Audit event-presence invariants for provider/instructor/course/session/registration; implement additive migration146 only for exact mappings and atomic fixture coverage, separate from #673/#680.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#673 merged; #680 parser rejection written with source coverage.",
+      "lastDelivery": "#673 and #680 merged; #677 documents history-link permission/audit decision.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normal-sync #675/#679 and new #685 to 2b11f1c; continue F41 code-point validation audit.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Normal-sync #675/#679/#685/#686 to d52d5; continue F41 code-point/date/digest/retry coverage.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#685 opened for Unicode rune-length contract vs widget grapheme maxLength.",
+      "lastDelivery": "#675/#679/#685 synced at prior base with W3/W4/W6 CLEAR; #686 opened with GET retry coverage.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review all synced #675/#676/#678/#679/#680/#682/#683/#684/#685 exact heads.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Review all reopened synced PRs against B010@d52d5; continue source audits.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Reviewed #673 CLEAR and prior current-head PRs; new base sync underway.",
+      "lastDelivery": "#684 traceability review CLEAR at 2b11f1c; #686 initial W3 CLEAR.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Normal-sync #676/#683 to 2b11f1c; continue F44/F41 audit and re-review.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Normal-sync #676/#683 to d52d5 and request current-base reviews; continue F44/F41 audits.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#683 covers impossible goal period date; prior reviews clear.",
+      "lastDelivery": "#683 impossible goal date coverage added; prior reviews clear at 2b11f1c.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync #678/#682/#684 to 2b11f1c; continue F47 filter/attachment traceability.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Normal-sync #678/#682/#684 to d52d5; then continue F47 task and traceability.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#682/#684 coverage/map authored; #678 current-base review cleared before base advance.",
+      "lastDelivery": "#684 stale review-status row corrected at 1b6b3cc; #678/#682 prior-base clear.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review synced PRs and add option-2 privacy recommendation to #681; continue independent security audit.",
-      "updatedAt": "2026-12-06T05:08:45Z",
-      "lastConfirmedAt": "2026-12-06T05:08:45Z",
+      "task": "Review all synced current heads; continue F47 privacy audit for #681 without changing frozen API behavior.",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "lastConfirmedAt": "2026-12-06T05:13:10Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Exact W6 reviews clear on pre-merge base; #681 decision analysis recommends count-only additive field if owner approves.",
+      "lastDelivery": "#681 recommendation posted; #680/#673 prior-current security reviews clear.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5891,6 +5891,14 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/685",
       "updatedAt": "2026-12-06T05:08:45Z",
       "branch": "PR #685@15557c0; normal-sync to B010@2b11f1c pending"
+    },
+    {
+      "id": "B010-W1-F46-MIGRATION146-EVENT-COMPLETENESS",
+      "status": "in_progress",
+      "name": "Map catalog resource event-version invariants and add presence guards only for exact mappings",
+      "worker": "W1",
+      "updatedAt": "2026-12-06T05:13:10Z",
+      "branch": "new branch from B010@d52d5; migration146 allocated"
     }
   ],
   "blockers": [
@@ -7290,6 +7298,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#673 migration145 merged at 2b11f1c after W3/W4/W6 exact CLEAR; this enforces an audit event per committed session-result version. Current open PRs #675/#676/#678/#679/#680/#682/#683/#684 and #685 are being normal-synced to new B010 in parallel. #685 adds Unicode code-point length coverage for F41. #681 recommendation awaits owner. No tests run; W2 accidental whitespace-only diff-check disclosed; TestGate locked."
+    },
+    {
+      "at": "2026-12-06T05:13:10Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#680 merged to B010@d52d5 after W3/W4/W6 exact-current CLEAR: attendance PATCH rejects not_recorded before mutation, while result creation still permits initial not_recorded. PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are being synced in parallel. W1 starts migration146 for audit-presence gaps only where event mappings are exact. #681 attachment-reference visibility decision remains open; no behavior changed. TestGate locked; no tests run."
     }
   ],
   "progressV2": {
@@ -7930,6 +7944,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#673 migration145 merged at 2b11f1c after W3/W4/W6 exact CLEAR; this enforces an audit event per committed session-result version. Current open PRs #675/#676/#678/#679/#680/#682/#683/#684 and #685 are being normal-synced to new B010 in parallel. #685 adds Unicode code-point length coverage for F41. #681 recommendation awaits owner. No tests run; W2 accidental whitespace-only diff-check disclosed; TestGate locked."
+    },
+    {
+      "at": "2026-12-06T05:13:10Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#680 merged to B010@d52d5 after W3/W4/W6 exact-current CLEAR: attendance PATCH rejects not_recorded before mutation, while result creation still permits initial not_recorded. PRs #675/#676/#678/#679/#682/#683/#684/#685/#686 are being synced in parallel. W1 starts migration146 for audit-presence gaps only where event mappings are exact. #681 attachment-reference visibility decision remains open; no behavior changed. TestGate locked; no tests run."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
