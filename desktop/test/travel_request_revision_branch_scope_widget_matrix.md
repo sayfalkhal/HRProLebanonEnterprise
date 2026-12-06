@@ -1,6 +1,6 @@
 # F43 immutable revision branch-scope display
 
-**Source base:** `batch/B010@56b0b4d5532c42db01812e7aee1afce0b64e81df`.
+**Source base:** `batch/B010@a68714acbb4aa3fb3d30e72ecbf25bdcfee47c57`.
 Widget/source cases are **NOT RUN**.
 
 | Invariant | Scenario | Status |
