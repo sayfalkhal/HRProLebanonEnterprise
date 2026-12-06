@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:23:30Z",
+  "updatedAt": "2026-12-06T05:24:30Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@9cae613: #682 merged. #688 was synced to 9cae613 at b54c137; W3 CLEAR, W4/W6 pending. #684 still stale at d52d5 and is prioritized for sync. W1 migration146 work continues; W1 disclosed accidental diff-check. #681 remains scoped owner decision. TestGate locked.",
-  "currentBatch": "batch/B010@9cae6135fc413d27d5ca42ae8a821303ceb70dfb",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 51 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#685/#686). #684/#688 open. Decisions #220/#671/#677/#681 are scoped. No tests/build/analyze/format run; two accidental diff-check executions disclosed.",
-  "next": "Sync and review #684; complete #688 exact reviews; continue migration146 and F43/F44/F47 independent work.",
+  "currentSubphase": "B010@8491662: #688 F43 queue retry source coverage merged after W3/W4/W6 CLEAR. #689 migration146 is open with exact event-presence guards and same-tx fixtures, but needs normal sync after #688. #687 F44 source coverage and #684 F47 traceability need exact review/base refresh. W2 continues F43 reason labels. W1 disclosed accidental diff-check with no output. #681 remains owner-gated. TestGate locked.",
+  "currentBatch": "batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 52 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#685/#686/#688). #684/#687/#689 open. Decisions #220/#404/#671/#677/#681 are scoped. No tests/build/analyze/format run; two accidental diff-check executions disclosed (both no diagnostics).",
+  "next": "Sync #684/#687/#689 to current B010 and complete exact W3/W6 review; continue F43 reason label, migration146 audit and independent F47 tasks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #688/#684 after exact-current review; manage migration146 and #681.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Review and integrate #684/#687/#689 after sync; maintain B010 dashboard and owner decisions.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#682 merged; #688 current-base, #684 sync prioritized.",
+      "lastDelivery": "#688 merged; #689/#687/#684 current base handoff underway.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Migration146 event-presence audit; disclose accidental diff-check output and current status; continue exact mappings.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Normal-sync #689 to 8491662; request exact reviews and continue migration146 event mappings.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#673/#680 merged; migration146 active and W1 reported diff-check incident.",
+      "lastDelivery": "#689 opened; migration146 source guard and same-tx fixtures delivered; accidental diff-check no-output disclosed.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "PR #688 F43 queue retry current-base re-review; continue independent F43 audit.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Implement localized travel approval reason label AR/EN/FR in F43 and add source coverage; publish against current B010.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#688 synced to 9cae613; W3 CLEAR.",
+      "lastDelivery": "#688 queue failure→refresh coverage merged; reason-label task active.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review #688 after W4/W6 and #684 after sync; continue F43 coverage audit.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Review #684/#687/#689 after sync; continue F43 coverage review.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#688 current-head W3 CLEAR at b54c137.",
+      "lastDelivery": "#688 exact reviews completed and merged; next review queue open.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact review #688@b54c137 and continue independent F44/F47 task.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "PR #687 F44 invalid-calendar source coverage; sync to 8491662 and obtain W3/W6 exact review.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#688 W3 CLEAR; W4 review pending.",
+      "lastDelivery": "#687 opened and synced to pre-#688 base; exact reviews pending.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Prioritize normal-sync #684 to 9cae613 and refresh status evidence/pins; request W3/W6 re-review.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Sync #684 to B010@8491662, correct status traceability and request W3/W6 review; independent F47 audit.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#682 merged; #684 stale-base update outstanding.",
+      "lastDelivery": "#682 merged; #684 stale-base refresh still outstanding.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review #688@b54c137 and #684 after sync; continue #681 privacy decision analysis.",
-      "updatedAt": "2026-12-06T05:23:30Z",
-      "lastConfirmedAt": "2026-12-06T05:23:30Z",
+      "task": "Review #684/#687/#689 after current-base sync; continue #681 privacy response analysis.",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "lastConfirmedAt": "2026-12-06T05:24:30Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#682 merged; #688 W3 clear/W6 pending.",
+      "lastDelivery": "#688 security CLEAR; migration146/privacy questions remain.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5908,6 +5908,24 @@
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/688",
       "updatedAt": "2026-12-06T05:22:45Z",
       "branch": "PR #688@1ac1451; sync to B010@9cae613 pending"
+    },
+    {
+      "id": "B010-W4-F44-GOAL-DATE-COVERAGE",
+      "status": "in_progress",
+      "name": "Cover impossible goal period dates with localized validation/no mutation",
+      "worker": "W4",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/687",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "branch": "PR #687@969e8a3; sync to B010@8491662 pending"
+    },
+    {
+      "id": "B010-W1-F46-MIGRATION146",
+      "status": "in_progress",
+      "name": "Require audit event presence for catalog resource versions where mapping is exact",
+      "worker": "W1",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/689",
+      "updatedAt": "2026-12-06T05:24:30Z",
+      "branch": "PR #689@fba3b03; sync to B010@8491662 pending"
     }
   ],
   "blockers": [
@@ -7349,6 +7367,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#688 normal-synced to B010@9cae613 at head b54c137; W3 exact CLEAR, W4/W6 pending. #684 remains stale at d52d5 and W5 was asked to prioritize it. W1 continues migration146 and will disclose accidental git diff --check output. The two documented diff-check executions ran no tests/build/analyze/format. #681 remains owner-gated; no behavior changed."
+    },
+    {
+      "at": "2026-12-06T05:24:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#688 merged at B010@8491662 after W3/W4/W6 exact CLEAR. #689 migration146 opened at prior 9cae613 base and requires normal sync after this merge; #687 F44 invalid-date coverage and #684 F47 traceability need current exact review. W2 is implementing localized travel approval reason labels. W1 disclosed a second accidental diff-check with no output; W2’s earlier one also had no diagnostics. No tests/build/analyze/format ran; TestGate locked."
     }
   ],
   "progressV2": {
@@ -8031,6 +8055,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#688 normal-synced to B010@9cae613 at head b54c137; W3 exact CLEAR, W4/W6 pending. #684 remains stale at d52d5 and W5 was asked to prioritize it. W1 continues migration146 and will disclose accidental git diff --check output. The two documented diff-check executions ran no tests/build/analyze/format. #681 remains owner-gated; no behavior changed."
+    },
+    {
+      "at": "2026-12-06T05:24:30Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#688 merged at B010@8491662 after W3/W4/W6 exact CLEAR. #689 migration146 opened at prior 9cae613 base and requires normal sync after this merge; #687 F44 invalid-date coverage and #684 F47 traceability need current exact review. W2 is implementing localized travel approval reason labels. W1 disclosed a second accidental diff-check with no output; W2’s earlier one also had no diagnostics. No tests/build/analyze/format ran; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
