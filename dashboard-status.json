@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:36:00Z",
+  "updatedAt": "2026-12-06T01:40:00Z",
   "currentPhase": 4,
-  "currentSubphase": "#632 at e521706 adds ordinary-row no-marker cases for both fleet ledgers; W4 re-review clear, W6 pending. W3 opened #633 F44 actual/review source coverage on B010@45a5ef3. W1 is fixing an F46 training-result/registration lock-order race with migration139 and source coverage. W2 adds a cost-center-presence indicator to F42 without IDs or new permissions; W6 continues independent F42 audit.",
+  "currentSubphase": "W4 found #633 source assertions for trigger declarations lie outside extracted guards; W3 is fixing without running tests. #634 presence-only cost-center behavior is clear, but W4 requests current-base matrix pin 45a5ef3 plus null/empty current and historical cases or a narrower contract claim; W2 is updating. #632 ordinary-row cases are W4-clear, W6 review pending. W1 continues F46 lock-order/migration139; W2 F42 cost center; W5 F47; W6 F42 privacy audit.",
   "currentBatch": "batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc",
   "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@45a5ef3 includes F26, F41 and F42 prior-category fixes. #632 fleet correction marker awaits exact W6 review; #633 F44 source coverage is open; W1 F46 deadlock fix and W2 F42 cost-center display are in progress. No tests executed; TestGate locked.",
   "next": "Review and integrate #632 and #633 after exact heads; complete W1 F46 lock-order and W2 F42 cost-center safe display with source coverage. Continue owner-gated work only after owner response.",
@@ -46,9 +46,9 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review #632/#633 and coordinate W1 F46 plus W2 F42 focused implementation.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
+      "task": "Coordinate targeted source assertion and cost-center coverage corrections; review exact heads before merging.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
       "branch": "B010@45a5ef3; gh-pages dashboard",
       "lastDelivery": "Merged #631 after W4/W6 exact review; current batch advanced to 45a5ef3.",
       "backupTask": "Direct current-head review and B010-only integration."
@@ -70,10 +70,10 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Show a localized presence-only cost-center marker in current/prior revisions without exposing ID or widening permissions; add AR/EN/FR source coverage.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
-      "branch": "F42 cost-center presence indicator; fresh PR after source cases",
+      "task": "Fix #634 stale matrix current-base pin and cover null/empty cost-center references for current and historical revisions in AR/EN/FR.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
+      "branch": "PR #634@6248fc9; correction pending W4 review",
       "lastDelivery": "Merged #631 prior-revision category display; found cost_center_id omitted from self-service current/prior revision UI.",
       "backupTask": "Continue F42/F46 source audit outside owner gates."
     },
@@ -82,10 +82,10 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Source-only F44 actual/review lifecycle coverage and current matrix references; exact W4/W6 review pending.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
-      "branch": "PR #633@398427c; B010@45a5ef3",
+      "task": "Fix #633 source-test section boundaries so trigger assertions target full migration; retain exact historical/current pins; no test runs.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
+      "branch": "PR #633@398427c; W4 requested source-assertion correction",
       "lastDelivery": "Opened #633 with actual/review gate assertions and refreshed current B010 matrix references; NOT RUN.",
       "backupTask": "Coverage for next approved backend fix."
     },
@@ -94,9 +94,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #632 current exact head (ordinary rows clear) and #633 F44 source matrix/test; review W1 F46 exact PR.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
+      "task": "Re-review #633 after source extraction correction; re-review #634 after matrix and null/empty cases; #632 previous gap clear.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
@@ -106,9 +106,9 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "F47 correction marker in both ledgers; ordinary row/null/absent cases now covered in AR/EN/FR; W4 clear, W6 pending.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
+      "task": "Await W6 exact review on #632@e521706 after W4 ordinary-row coverage clearance.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
       "branch": "PR #632@e521706; B010@45a5ef3",
       "lastDelivery": "Added ordinary-row null/absent correction-id cases and no-marker assertions; tests NOT RUN.",
       "backupTask": "Continue independent UI audit outside owner gates."
@@ -118,9 +118,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #632@e521706, review #633, and continue independent F42 UI privacy audit.",
-      "updatedAt": "2026-12-06T01:36:00Z",
-      "lastConfirmedAt": "2026-12-06T01:36:00Z",
+      "task": "Review #632 current head and continue F42 privacy audit; review corrected #633/#634 heads.",
+      "updatedAt": "2026-12-06T01:40:00Z",
+      "lastConfirmedAt": "2026-12-06T01:40:00Z",
       "branch": "Independent F42 self-service UI audit on B010@45a5ef3",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
@@ -5517,7 +5517,7 @@
       "status": "in_progress",
       "worker": "W5/W3/W4/W6",
       "name": "Show immutable fleet service/expense correction relationship without exposing prior record ID",
-      "branch": "PR #632@e521706 against B010@45a5ef3; W4 clear after null/absent ordinary-row cases; W6 exact review pending; NOT RUN",
+      "branch": "PR #632@e521706; W4 clear, W6 exact review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/632",
       "backup": "Continue F47 UI audit outside export/direct-SELECT/ISO currency owner gates."
@@ -5537,7 +5537,7 @@
       "status": "in_progress",
       "worker": "W3/W1/W6",
       "name": "Source coverage for F44 actual revision binding, approval/rejection lifecycle, independent reviewer and permanent revision freeze",
-      "branch": "PR #633@398427c; B010@45a5ef3; test/matrix only; NOT RUN",
+      "branch": "PR #633@398427c on B010@45a5ef3; W4 found trigger assertion boundary issue; W3 correcting; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/633",
       "backup": "Continue F44 response and active-target source coverage outside team choices."
@@ -5557,7 +5557,7 @@
       "status": "in_progress",
       "worker": "W2/W3/W4/W6",
       "name": "Show cost-center presence in current/prior self-service claim revisions without exposing IDs or adding permission scope",
-      "branch": "F42 UI change and source cases in progress on current B010; NOT RUN",
+      "branch": "PR #634@6248fc9 on B010@45a5ef3; W4 requests current-base matrix pin and null/empty current+historical cases; W2 updating; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
       "backup": "Continue self-service UI audit excluding owner-gated pagination/reviewer semantics."
@@ -5692,7 +5692,7 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "F47 #632 W4 review clear after ordinary-row tests; W6 review pending. F44 #633 exact review pending. F46 W1 is fixing result/registration lock-order and cancellation race; F42 W2 adds ID-free cost-center presence UI. W1 disclosed one accidental git diff --check (no output); no tests ran."
+    "F44 #633 requires source-test trigger assertions to reference the full migration because the current extracted function sections exclude trigger declarations. F42 #634 requires updated current base and tests for null/empty current and historical refs or a narrower claim. W1 F46 lock-order fix in progress; W1 accidental git diff --check once/no output remains disclosed. No tests ran."
   ],
   "events": [
     {
@@ -8138,6 +8138,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#632 ordinary-row source coverage added and W4 clear. #633 F44 source coverage opened. W1 F46 lock-order fix and W2 F42 cost-center presence work active. No tests/checks run."
+    },
+    {
+      "at": "2026-12-06T01:40:00Z",
+      "worker": "M/W2/W3/W4/W6",
+      "status": "active",
+      "message": "W4 requested #633 source section correction; W3 fixing. W4 #634 product clear but requests current-base pin and null/empty cases; W2 fixing. W6 reviews #632 and F42 privacy audit continue. No tests/checks run."
     }
   ],
   "progressV2": {
