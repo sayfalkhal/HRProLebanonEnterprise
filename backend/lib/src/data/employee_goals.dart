@@ -32,7 +32,7 @@ final class EmployeeGoals {
         SELECT g.id::text,g.scope_kind,g.employee_id::text,g.team_id::text,
           g.branch_id::text,g.status,g.version,g.current_revision,
           r.owner_employee_id::text,r.title_ciphertext,r.period_start::text,
-          r.period_end::text,r.unit,r.direction,r.effective_from::text
+          r.period_end::text,r.unit,r.direction
         FROM hr.employee_goal g
         JOIN hr.employee_goal_revision r ON r.company_id=g.company_id
           AND r.goal_id=g.id AND r.revision=g.current_revision
@@ -127,7 +127,6 @@ final class EmployeeGoals {
             )),
             'unit': row[12],
             'direction': row[13],
-            'effective_from': row[14],
           },
       ],
       'capabilities': {'can_read': canRead, 'can_manage': canManage},
@@ -143,8 +142,7 @@ final class EmployeeGoals {
     final base = await tx.execute(
       Sql.named('''
         SELECT id::text,scope_kind,employee_id::text,team_id::text,
-          branch_id::text,status,version,current_revision,created_by::text,
-          created_at::text,updated_at::text
+          branch_id::text,status,version,current_revision,created_by::text
         FROM hr.employee_goal
         WHERE company_id=CAST(@company AS uuid) AND id=CAST(@goal AS uuid)
       '''),
@@ -191,9 +189,6 @@ final class EmployeeGoals {
         'version': row[6],
         'current_revision': revision,
         'actuals': actuals,
-        'created_by': row[8],
-        'created_at': row[9],
-        'updated_at': row[10],
       },
       'capabilities': {
         'can_revise': canManage && !hasActual &&
