@@ -106,6 +106,12 @@ void main() {
         sourceReadValidation,
         contains('sources.length != expectedSources'),
       );
+      expect(sourceReadValidation, contains('if (expectedSources == 1 &&'));
+      expect(sourceReadValidation, contains("sources.single['rule_id'] != row[8]"));
+      expect(
+        sourceReadValidation,
+        contains("sources.single['effective_from'] != row[9]"),
+      );
       expect(
         sourceReadValidation,
         contains("source['applicability'] != row[5]"),

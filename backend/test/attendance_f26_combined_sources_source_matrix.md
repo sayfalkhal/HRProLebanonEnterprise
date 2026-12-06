@@ -1,6 +1,6 @@
 # F26 combined holiday snapshot source matrix
 
-**Source dependency:** W1 PR #627 corrected head `01859313db64061697efcd3edd33776b3fc087e1`, based on B010@`18fcaa7944cfdc3110c472fca83be1bca738311a`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
+**Source dependency:** W1 PR #627 corrected head `84f5fded5fbd9017b58c54c86b86dee19a6243ec`, based on B010@`18fcaa7944cfdc3110c472fca83be1bca738311a`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
@@ -10,6 +10,7 @@
 | Provenance count shape | Company baseline carries 0 source records, a single branch/employee/employment-type rule carries 1, and a combined pair carries 2. The close writes the actual source-list length to `expected_rule_source_count` and inserts each source row. | NOT RUN |
 | Atomic close snapshot | Close event, roster marker, holiday snapshot parent, and source rows are inserted from the same `changePeriod` transaction callback; source inserts follow their parent snapshot insert. | NOT RUN |
 | Missing or inconsistent child records | Read validation compares actual child count with the declared count, checks child applicability against the parent, validates source-kind shape, and fails with `OperationConflict` for omissions, extras, or mismatches. | NOT RUN |
+| Single-source read defense | Read validation independently requires the one child source rule ID and effective date to equal the scalar rule ID and effective date stored on the parent snapshot. | NOT RUN |
 | Legacy NULL count | A legacy snapshot with a NULL expected count remains readable only when it has no provenance children; otherwise it fails closed. | NOT RUN |
 | Database provenance constraints | Migration 138 constrains count/source kinds and parent shape, validates source rows against the parent and referenced rule, and makes source rows append-only. Runtime roles receive SELECT/INSERT without UPDATE/DELETE. | NOT RUN |
 | Single-source scalar identity | For non-combined snapshots, the child rule ID and effective date must match the parent's scalar rule ID and effective date. The child composite foreign key ties it to the exact company, close event, employee, and holiday parent; the referenced rule must match the child holiday and effective date. | NOT RUN |
