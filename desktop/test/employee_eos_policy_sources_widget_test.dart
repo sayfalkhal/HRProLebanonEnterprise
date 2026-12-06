@@ -59,7 +59,7 @@ Widget _app(http.Client client, Widget home, {String locale = 'en'}) =>
       ),
     );
 
-Map<String, Object?> _sourceRow() => {
+Map<String, Object?> _sourceRow({String verificationStatus = 'unverified'}) => {
   'id': '8fddc44d-8f8b-4b0f-a96b-c833890fcdcb',
   'source_version': 1,
   'source_title': 'Official gazette citation',
@@ -69,7 +69,7 @@ Map<String, Object?> _sourceRow() => {
   'effective_from': '2020-02-03',
   'effective_to': null,
   'content_sha256': List.filled(64, 'a').join(),
-  'verification_status': 'unverified',
+  'verification_status': verificationStatus,
   'created_by': 'e6414cb5-01ec-4c0a-9364-3b6fe5ef9292',
   'created_at': '2026-12-05T10:00:00Z',
 };
@@ -124,6 +124,97 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final (locale, label) in [
+    ('ar', 'حالة تحقق غير معروفة'),
+    ('en', 'Unknown verification status'),
+    ('fr', 'Statut de vérification inconnu'),
+  ]) {
+    testWidgets('unknown server status is localized and hidden for $locale', (
+      tester,
+    ) async {
+      const rawStatus = 'future_unverified_review_code';
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/v1/companies/company-a/eos/policy-sources');
+        return _json({'sources': [_sourceRow(verificationStatus: rawStatus)]});
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        _app(
+          client,
+          const EmployeeEosPolicySourcesPage(company: _companyCanRead),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(rawStatus), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (locale, statusLabel, receiptLabel) in [
+    ('ar', 'حالة تحقق غير معروفة', 'سُجل المرجع بحالة تحقق غير معروفة. لم تُعتمد أي قاعدة.'),
+    ('en', 'Unknown verification status', 'Source reference recorded with an unknown verification status. No rule was adopted.'),
+    ('fr', 'Statut de vérification inconnu', 'Référence enregistrée avec un statut de vérification inconnu. Aucune règle n’a été adoptée.'),
+  ]) {
+    testWidgets('unknown append receipt status is localized for $locale', (
+      tester,
+    ) async {
+      const rawStatus = 'future_unverified_review_code';
+      final client = MockClient((request) async {
+        if (request.method == 'GET') {
+          return _json({'sources': [_sourceRow(verificationStatus: rawStatus)]});
+        }
+        expect(request.method, 'POST');
+        return _json({
+          'source': {
+            'id': _sourceRow()['id'],
+            'source_version': 2,
+            'verification_status': rawStatus,
+            'created_by': _sourceRow()['created_by'],
+            'created_at': _sourceRow()['created_at'],
+          },
+        }, 201);
+      });
+      addTearDown(client.close);
+
+      await tester.pumpWidget(
+        _app(
+          client,
+          const EmployeeEosPolicySourcesPage(company: _companyCanWrite),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> enter(String key, String value) async {
+        final field = find.byKey(ValueKey(key));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, value);
+      }
+
+      await enter('eos-source-title', 'Synthetic source title');
+      await enter('eos-source-jurisdiction', 'Synthetic jurisdiction');
+      await enter('eos-source-reference', 'Synthetic public citation');
+      await enter('eos-source-effective-from', '2020-01-01');
+      final append = find.byKey(const ValueKey('eos-policy-source-append'));
+      await tester.ensureVisible(append);
+      await tester.tap(append);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(ValueKey('eos-policy-source-${_sourceRow()['id']}')),
+      );
+      expect(find.text(statusLabel), findsOneWidget);
+      expect(find.text(receiptLabel), findsOneWidget);
+      expect(find.text(rawStatus), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('read-sensitive without manage can view sources but cannot append', (
     tester,
