@@ -911,6 +911,132 @@ void main() {
     }
   });
 
+  testWidgets('prior service and expense rows show they were corrected', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        serviceTab: 'الخدمة',
+        expenseTab: 'المصروفات',
+        correctionLabel: 'تصحيح لسجل سابق',
+        correctedLabel: 'تم تصحيحه بسجل آخر',
+      ),
+      (
+        locale: Locale('en'),
+        serviceTab: 'Service',
+        expenseTab: 'Expenses',
+        correctionLabel: 'Correction of a prior record',
+        correctedLabel: 'Corrected by another record',
+      ),
+      (
+        locale: Locale('fr'),
+        serviceTab: 'Entretien',
+        expenseTab: 'Dépenses',
+        correctionLabel: 'Correction d’un dossier antérieur',
+        correctedLabel: 'Corrigé par un autre dossier',
+      ),
+    ];
+    const serviceParentId = 'PRIVATE_SERVICE_PARENT_ID';
+    const serviceCorrectionId = 'PRIVATE_SERVICE_CORRECTION_ID';
+    const expenseParentId = 'PRIVATE_EXPENSE_PARENT_ID';
+    const expenseCorrectionId = 'PRIVATE_EXPENSE_CORRECTION_ID';
+    final serviceParent = {
+      'id': serviceParentId,
+      'vehicle_id': _vehicleId,
+      'service_type': 'maintenance',
+      'status': 'completed',
+      'scheduled_on': '2026-12-01',
+      'completed_on': '2026-12-01',
+      'due_on': null,
+      'vendor': null,
+      'reference': null,
+      'odometer_km': 12,
+      'cost': '50.00',
+      'currency': 'USD',
+      'corrects_record_id': null,
+    };
+    final serviceCorrection = {
+      ...serviceParent,
+      'id': serviceCorrectionId,
+      'corrects_record_id': serviceParentId,
+    };
+    final expenseParent = {
+      'id': expenseParentId,
+      'vehicle_id': _vehicleId,
+      'expense_type': 'fuel',
+      'occurred_on': '2026-12-01',
+      'vendor': null,
+      'reference': null,
+      'odometer_km': 12,
+      'amount': '12.50',
+      'currency': 'USD',
+      'corrects_record_id': null,
+    };
+    final expenseCorrection = {
+      ...expenseParent,
+      'id': expenseCorrectionId,
+      'corrects_record_id': expenseParentId,
+    };
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': [serviceParent, serviceCorrection]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': [expenseParent, expenseCorrection]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final testCase in cases) {
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(testCase.serviceTab));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('fleet-service-record-$serviceParentId')),
+          matching: find.textContaining(testCase.correctedLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(testCase.correctionLabel), findsOneWidget);
+      expect(find.textContaining(serviceParentId), findsNothing);
+      expect(find.textContaining(serviceCorrectionId), findsNothing);
+      expect(find.textContaining(expenseParentId), findsNothing);
+      expect(find.textContaining(expenseCorrectionId), findsNothing);
+
+      await tester.tap(find.text(testCase.expenseTab));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('fleet-expense-record-$expenseParentId')),
+          matching: find.textContaining(testCase.correctedLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(testCase.correctionLabel), findsOneWidget);
+      expect(find.textContaining(expenseParentId), findsNothing);
+      expect(find.textContaining(expenseCorrectionId), findsNothing);
+      expect(find.textContaining(serviceParentId), findsNothing);
+      expect(find.textContaining(serviceCorrectionId), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('summary uses filters and localizes per-currency totals and alerts', (tester) async {
     final reportRequests = <http.Request>[];
     final client = MockClient((request) async {
