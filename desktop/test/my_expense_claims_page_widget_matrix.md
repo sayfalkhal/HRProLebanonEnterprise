@@ -7,10 +7,11 @@ at `4f7d0d8cd0342f9d9fed2c435649dced4afba53b`), and W2 PR #620 at
 `736495a9b29a786132427debd981574ef9cbc922` (merged into B010 at
 `1f91845d57a15fcdc2869737ea149aa639496c7d`), and PR #622 at
 `48e58b945445f0f19d64d2fea151cd24687f57af` (merged into B010 at
-`8740495982241798303715f6b4f00ab692d4b1c1`), and draft PR #623 at
-`8873c7b3e4a9a66254325eeb0555be29f05f12e1` for rejected-correction
+`8740495982241798303715f6b4f00ab692d4b1c1`), and PR #623 at
+`8873c7b3e4a9a66254325eeb0555be29f05f12e1` (merged into B010 at
+`c7d6143c7f1570c69388185a5027bb40da46a4f7`) for rejected-correction
 capability coverage. Current audit base:
-`batch/B010@8740495982241798303715f6b4f00ab692d4b1c1`. All widget and source
+`batch/B010@903330b3f6bda44816a4d5e44454ba9f328a9ae8`. All widget and source
 assertions are **NOT RUN**.
 
 | Invariant | Scenario | Status |
