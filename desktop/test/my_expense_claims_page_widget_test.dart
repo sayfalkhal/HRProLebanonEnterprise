@@ -195,9 +195,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 2', 'الخطوة 2 · تم الرفض'),
-    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 2', 'Step 2 · Rejected'),
-    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 2', 'Étape 2 · Rejetée'),
+    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 1', 'الخطوة 2 · تم الرفض', 'الدورة 2 · الإصدار 2', 'الخطوة 1 · بانتظار القرار', 'مرسلة'),
+    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 1', 'Step 2 · Rejected', 'Review cycle 2 · Revision 2', 'Step 1 · Awaiting decision', 'Submitted'),
+    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 1', 'Étape 2 · Rejetée', 'Cycle de révision 2 · Version 2', 'Étape 1 · En attente de décision', 'Soumise'),
   ]) {
     testWidgets(
       'self claim displays scoped review-cycle outcomes for ${locale.$1.languageCode}',
@@ -206,30 +206,49 @@ void main() {
         const reviewDate = '2026-12-02T11:30:00Z';
         final client = MockClient((request) async {
           if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
-            return _json(_collection([_claimRow('claim-a', 'rejected', 5)]));
+            return _json(_collection([_claimRow('claim-a', 'submitted', 6)]));
           }
           if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
             return _json(_detail(
               id: 'claim-a',
-              status: 'rejected',
-              version: 5,
+              status: 'submitted',
+              version: 6,
               reviewCycles: [
                 {
                   'cycle': 1,
-                  'revision': 2,
+                  'revision': 1,
                   'status': 'rejected',
                   'steps': [
                     {
                       'step_number': 1,
+                      'reviewer_user_id': 'reviewer-secret-id',
                       'decision': 'approve',
                       'reason': null,
+                      'actor_id': 'actor-secret-id',
                       'decided_at': reviewDate,
                     },
                     {
                       'step_number': 2,
+                      'reviewer_user_id': 'reviewer-secret-id',
                       'decision': 'reject',
                       'reason': reason,
+                      'actor_id': 'actor-secret-id',
                       'decided_at': reviewDate,
+                    },
+                  ],
+                },
+                {
+                  'cycle': 2,
+                  'revision': 2,
+                  'status': 'pending',
+                  'steps': [
+                    {
+                      'step_number': 1,
+                      'reviewer_user_id': 'pending-reviewer-secret-id',
+                      'decision': null,
+                      'reason': null,
+                      'actor_id': null,
+                      'decided_at': null,
                     },
                   ],
                 },
@@ -245,12 +264,7 @@ void main() {
 
         await tester.pumpWidget(_app(client, locale.$1));
         await tester.pumpAndSettle();
-        final claimStatus = locale.$1.languageCode == 'ar'
-            ? 'مرفوضة'
-            : locale.$1.languageCode == 'fr'
-                ? 'Rejetée'
-                : 'Rejected';
-        await tester.tap(find.text(claimStatus).first);
+        await tester.tap(find.text(locale.$7).first);
         await tester.pumpAndSettle();
 
         expect(find.text(locale.$2), findsOneWidget);
@@ -262,7 +276,14 @@ void main() {
         expect(find.text(locale.$4), findsOneWidget);
         expect(find.text(reason), findsOneWidget);
         expect(find.text(reviewDate), findsOneWidget);
-        expect(find.text('reviewer-user-id'), findsNothing);
+        expect(find.text('reviewer-secret-id'), findsNothing);
+        expect(find.text('actor-secret-id'), findsNothing);
+        final pendingCycle = find.byKey(const ValueKey('my-expense-claim-review-cycle-2'));
+        await tester.ensureVisible(pendingCycle);
+        await tester.tap(pendingCycle);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$5), findsOneWidget);
+        expect(find.text(locale.$6), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
