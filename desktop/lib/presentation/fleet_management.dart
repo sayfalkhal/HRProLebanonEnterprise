@@ -235,9 +235,20 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
           );
   }
 
+  void _summaryFiltersChanged() {
+    if (_summary == null && _summaryError == null) return;
+    setState(() {
+      _summary = null;
+      _summaryError = null;
+    });
+  }
+
   Future<void> _loadSummary() async {
     if (!_summaryForm.currentState!.validate()) {
-      setState(() => _summary = null);
+      setState(() {
+        _summary = null;
+        _summaryError = null;
+      });
       return;
     }
     final from = _summaryFrom.text.trim();
@@ -258,7 +269,10 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
     }
     final token = ref.read(sessionProvider);
     if (token == null) {
-      setState(() => _summaryError = const HostError(ApiFailure.unauthorized));
+      setState(() {
+        _summary = null;
+        _summaryError = const HostError(ApiFailure.unauthorized);
+      });
       return;
     }
     setState(() {
@@ -457,6 +471,8 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                       key: const ValueKey('fleet-summary-from'),
                       controller: _summaryFrom,
                       validator: _summaryDateValidator,
+                      enabled: !_summaryLoading,
+                      onChanged: (_) => _summaryFiltersChanged(),
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         labelText: _fleetText(context, 'من · YYYY-MM-DD (اختياري)', 'From · YYYY-MM-DD (optional)', 'Du · AAAA-MM-JJ (facultatif)'),
@@ -469,6 +485,8 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                       key: const ValueKey('fleet-summary-to'),
                       controller: _summaryTo,
                       validator: _summaryDateValidator,
+                      enabled: !_summaryLoading,
+                      onChanged: (_) => _summaryFiltersChanged(),
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         labelText: _fleetText(context, 'إلى · YYYY-MM-DD (اختياري)', 'To · YYYY-MM-DD (optional)', 'Au · AAAA-MM-JJ (facultatif)'),
@@ -481,6 +499,8 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                       key: const ValueKey('fleet-summary-branch'),
                       controller: _summaryBranchId,
                       validator: _summaryBranchValidator,
+                      enabled: !_summaryLoading,
+                      onChanged: (_) => _summaryFiltersChanged(),
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         labelText: _fleetText(context, 'معرّف الفرع · UUID (اختياري)', 'Branch ID · UUID (optional)', 'ID de succursale · UUID (facultatif)'),
