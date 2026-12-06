@@ -2,7 +2,7 @@
 
 Source-only regression coverage for the branch-move authorization race. Tests and checks remain **NOT RUN**.
 
-Base pin: `batch/B010` at `0111707896d8b2aa3079f9a2e088e6dfbaff95d8`.
+Base pin: `batch/B010` at `86ab506d3c4892063e1d334216652dc225a31772`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
