@@ -1,6 +1,6 @@
 # F46 attendance PATCH parser source matrix
 
-Base pin: `batch/B010` at `50e8cee49a958902ad0a4e89f91ac326167491de`.
+Base pin: `batch/B010` at `2b11f1cf5de39b482dc40c6f9d5627ebd4b64845`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
