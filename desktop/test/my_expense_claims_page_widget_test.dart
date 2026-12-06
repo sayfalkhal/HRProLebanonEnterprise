@@ -55,6 +55,7 @@ Map<String, Object?> _detail({
   bool canResubmit = false,
   bool canCorrect = false,
   String? categoryId = 'category-a',
+  List<Map<String, Object?>> reviewCycles = const [],
   List<Map<String, Object?>>? revisions,
 }) => {
   'claim': {
@@ -85,7 +86,7 @@ Map<String, Object?> _detail({
       'created_at': '2026-12-01T00:00:00Z',
     },
   ],
-  'review_cycles': const [],
+  'review_cycles': reviewCycles,
   'capabilities': {
     'can_submit': canSubmit,
     'can_resubmit': canResubmit,
@@ -234,6 +235,102 @@ void main() {
           find.byKey(const ValueKey('my-expense-claim-action-resubmit')),
           scenario.resubmit ? findsOneWidget : findsNothing,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 1', 'الخطوة 2 · تم الرفض', 'الدورة 2 · الإصدار 2', 'الخطوة 1 · بانتظار القرار', 'مرسلة', 'السبب:', 'وقت القرار:'),
+    (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 1', 'Step 2 · Rejected', 'Review cycle 2 · Revision 2', 'Step 1 · Awaiting decision', 'Submitted', 'Reason:', 'Decision time:'),
+    (Locale('fr'), 'Cycles de révision', 'Cycle de révision 1 · Version 1', 'Étape 2 · Rejetée', 'Cycle de révision 2 · Version 2', 'Étape 1 · En attente de décision', 'Soumise', 'Motif :', 'Date de décision :'),
+  ]) {
+    testWidgets(
+      'self claim displays scoped review-cycle outcomes for ${locale.$1.languageCode}',
+      (tester) async {
+        const reason = 'Receipt needs clarification';
+        const reviewDate = '2026-12-02T11:30:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'submitted', 6)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'submitted',
+              version: 6,
+              reviewCycles: [
+                {
+                  'cycle': 1,
+                  'revision': 1,
+                  'status': 'rejected',
+                  'steps': [
+                    {
+                      'step_number': 1,
+                      'reviewer_user_id': 'reviewer-secret-id',
+                      'decision': 'approve',
+                      'reason': null,
+                      'actor_id': 'actor-secret-id',
+                      'decided_at': reviewDate,
+                    },
+                    {
+                      'step_number': 2,
+                      'reviewer_user_id': 'reviewer-secret-id',
+                      'decision': 'reject',
+                      'reason': reason,
+                      'actor_id': 'actor-secret-id',
+                      'decided_at': reviewDate,
+                    },
+                  ],
+                },
+                {
+                  'cycle': 2,
+                  'revision': 2,
+                  'status': 'pending',
+                  'steps': [
+                    {
+                      'step_number': 1,
+                      'reviewer_user_id': 'pending-reviewer-secret-id',
+                      'decision': null,
+                      'reason': null,
+                      'actor_id': null,
+                      'decided_at': null,
+                    },
+                  ],
+                },
+              ],
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(locale.$7).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        final cycle = find.byKey(const ValueKey('my-expense-claim-review-cycle-1'));
+        await tester.ensureVisible(cycle);
+        await tester.tap(cycle);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text(locale.$4), findsOneWidget);
+        expect(find.textContaining('${locale.$8} $reason'), findsOneWidget);
+        expect(find.textContaining('${locale.$9} $reviewDate'), findsOneWidget);
+        expect(find.text('reviewer-secret-id'), findsNothing);
+        expect(find.text('pending-reviewer-secret-id'), findsNothing);
+        expect(find.text('actor-secret-id'), findsNothing);
+        final pendingCycle = find.byKey(const ValueKey('my-expense-claim-review-cycle-2'));
+        await tester.ensureVisible(pendingCycle);
+        await tester.tap(pendingCycle);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$5), findsOneWidget);
+        expect(find.text(locale.$6), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

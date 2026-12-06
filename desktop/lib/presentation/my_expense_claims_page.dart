@@ -47,6 +47,13 @@ String _myClaimEvent(BuildContext context, Object? value) => switch (value) {
   _ => _myClaimText(context, 'تحديث الطلب', 'Claim updated', 'Demande mise à jour'),
 };
 
+String _myClaimReviewDecision(BuildContext context, Object? value) => switch (value) {
+  'approve' => _myClaimText(context, 'تمت الموافقة', 'Approved', 'Approuvée'),
+  'reject' => _myClaimText(context, 'تم الرفض', 'Rejected', 'Rejetée'),
+  null => _myClaimText(context, 'بانتظار القرار', 'Awaiting decision', 'En attente de décision'),
+  _ => _myClaimText(context, 'قرار آخر', 'Other decision', 'Autre décision'),
+};
+
 class MyExpenseClaimsPage extends ConsumerStatefulWidget {
   const MyExpenseClaimsPage({super.key, required this.company});
 
@@ -401,6 +408,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
     final revisions = detail['revisions'] is List ? detail['revisions'] as List : const [];
     final current = revisions.isEmpty ? const <String, dynamic>{} : Map<String, dynamic>.from(revisions.last as Map);
     final history = detail['history'] is List ? detail['history'] as List : const [];
+    final reviewCycles = detail['review_cycles'] is List
+        ? detail['review_cycles'] as List
+        : const [];
     final locale = Localizations.localeOf(context).languageCode;
     ExpenseClaimCategoryChoice? category;
     for (final choice in _choices?.categories ?? const <ExpenseClaimCategoryChoice>[]) {
@@ -490,6 +500,39 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           if (can['can_correct'] == true && (status == 'approved' || status == 'rejected')) _action('correct', _myClaimText(context, 'إضافة تصحيح', 'Add correction', 'Ajouter une correction'), () => _edit(correction: true)),
         ]),
         const SizedBox(height: 24),
+        if (reviewCycles.isNotEmpty) ...[
+          Text(
+            _myClaimText(context, 'دورات المراجعة', 'Review cycles', 'Cycles de révision'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          for (final rawCycle in reviewCycles)
+            if (rawCycle is Map)
+              ExpansionTile(
+                key: ValueKey('my-expense-claim-review-cycle-${rawCycle['cycle']}'),
+                title: Text(
+                  '${_myClaimText(context, 'الدورة', 'Review cycle', 'Cycle de révision')} ${rawCycle['cycle'] ?? ''} · ${_myClaimText(context, 'الإصدار', 'Revision', 'Version')} ${rawCycle['revision'] ?? ''}',
+                ),
+                subtitle: Text(_myClaimStatus(context, rawCycle['status'])),
+                children: [
+                  for (final rawStep in (rawCycle['steps'] is List ? rawCycle['steps'] as List : const []))
+                    if (rawStep is Map)
+                      ListTile(
+                        contentPadding: const EdgeInsetsDirectional.only(start: 24, end: 16),
+                        leading: const Icon(Icons.rule_outlined),
+                        title: Text(
+                          '${_myClaimText(context, 'الخطوة', 'Step', 'Étape')} ${rawStep['step_number'] ?? ''} · ${_myClaimReviewDecision(context, rawStep['decision'])}',
+                        ),
+                        subtitle: Text([
+                          if (rawStep['reason'] is String && (rawStep['reason'] as String).isNotEmpty)
+                            '${_myClaimText(context, 'السبب:', 'Reason:', 'Motif :')} ${rawStep['reason']}',
+                          if (rawStep['decided_at'] is String && (rawStep['decided_at'] as String).isNotEmpty)
+                            '${_myClaimText(context, 'وقت القرار:', 'Decision time:', 'Date de décision :')} ${rawStep['decided_at']}',
+                        ].join(' · ')),
+                      ),
+                ],
+              ),
+          const SizedBox(height: 16),
+        ],
         Text(_myClaimText(context, 'السجل', 'History', 'Historique'), style: Theme.of(context).textTheme.titleMedium),
         for (final value in history)
           if (value is Map)
