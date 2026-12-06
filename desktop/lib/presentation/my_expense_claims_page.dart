@@ -103,9 +103,13 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       if (selectedId != null && result.claims.any((row) => row['id'] == selectedId)) {
         await _loadDetail(selectedId);
       } else if (selectedId != null && mounted) {
+        // Invalidate any detail or choices request for the claim just removed.
+        ++_detailGeneration;
         setState(() {
           _selectedId = null;
           _detail = null;
+          _choices = null;
+          _detailLoading = false;
         });
       }
     } catch (error) {

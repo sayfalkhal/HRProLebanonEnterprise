@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -136,6 +137,44 @@ String _between(String source, String start, String end) {
 }
 
 void main() {
+  testWidgets('removed self claim invalidates a pending detail response', (
+    tester,
+  ) async {
+    final pendingDetail = Completer<http.Response>();
+    var listRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/my-expense-claims')) {
+        listRequests++;
+        return _json(_collection(
+          listRequests == 1 ? [_claimRow('claim-a', 'draft', 1)] : const [],
+        ));
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/my-expense-claims/claim-a')) {
+        return pendingDetail.future;
+      }
+      fail('Unexpected self-service request ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(_app(client, const Locale('en')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Draft').first);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a claim to view its details.'), findsOneWidget);
+
+    pendingDetail.complete(_json({'error': 'not_found'}, 404));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select a claim to view its details.'), findsOneWidget);
+    expect(find.byType(MaterialBanner), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final locale in [
     (Locale('ar'), 'مسودة', 'إرسال', 'سحب', 'إنشاء المسودة', 'مطالبة جديدة'),
     (Locale('en'), 'Draft', 'Submit', 'Withdraw', 'Draft created', 'New claim'),
