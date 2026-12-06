@@ -1,6 +1,6 @@
 # F44 goal response projection source matrix
 
-**Source dependency:** W1 PR #607 at `3d1c36e95ab3fbe0c41e14bc309e8219056c6e12`, based on B010@`64c8a514871dab14e8b25d8a7f8e2d6169e97a84`. Assertions target `EmployeeGoals.list`, `detail`, `history`, `_revisionDetail`, `_revisionMap`, and `_actualDetails`. Coverage is source-only and **NOT RUN**.
+**Source dependency:** W1 PR #607 at `5467592da8a5643b9da3fb342cc55395a740f4d7`, based on B010@`ff197405ccc466e9d406ad3b8559c01adb435a53`. Assertions target `EmployeeGoals.list`, `detail`, `history`, `_revisionDetail`, `_revisionMap`, and `_actualDetails`. Coverage is source-only and **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
