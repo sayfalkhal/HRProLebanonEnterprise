@@ -1779,6 +1779,10 @@ class _FleetVehicleDetailsDialogState
                   final reference = row['reference'] as String?;
                   final odometer = row['odometer_km'];
                   final note = _fleetRecordNote(context, row['note']);
+                  final attachments = _fleetAttachmentCountLabel(
+                    context,
+                    row['attachment_refs'],
+                  );
                   final correction = _fleetCorrectionLabel(
                     context,
                     row['corrects_record_id'],
@@ -1791,6 +1795,7 @@ class _FleetVehicleDetailsDialogState
                     if (odometer is int)
                       '${_fleetText(context, 'العداد', 'Odometer', 'Compteur')}: $odometer km',
                     if (note != null) note,
+                    if (attachments != null) attachments,
                     if (correction != null) correction,
                     if (isCorrected) _fleetCorrectedByOtherLabel(context),
                   ].join(' · ');
