@@ -55,6 +55,7 @@ Map<String, Object?> _detail({
   bool canResubmit = false,
   bool canCorrect = false,
   String? categoryId = 'category-a',
+  int? historyVersion,
   List<Map<String, Object?>> reviewCycles = const [],
   List<Map<String, Object?>>? revisions,
 }) => {
@@ -81,7 +82,7 @@ Map<String, Object?> _detail({
   ],
   'history': [
     {
-      'version': version,
+      'version': historyVersion ?? version,
       'event': 'draft_created',
       'created_at': '2026-12-01T00:00:00Z',
     },
@@ -479,14 +480,15 @@ void main() {
         final client = MockClient((request) async {
           if (request.method == 'GET' &&
               request.url.path.endsWith('/my-expense-claims')) {
-            return _json(_collection([_claimRow('claim-a', 'draft', 1)]));
+            return _json(_collection([_claimRow('claim-a', 'draft', 8)]));
           }
           if (request.method == 'GET' &&
               request.url.path.endsWith('/my-expense-claims/claim-a')) {
             return _json(_detail(
               id: 'claim-a',
               status: 'draft',
-              version: 1,
+              version: 8,
+              historyVersion: 7,
               revisions: [
                 {
                   'revision': 1,
@@ -517,7 +519,8 @@ void main() {
 
         expect(find.text(locale.$3), findsOneWidget);
         expect(find.text(revisionCreatedAt), findsOneWidget);
-        expect(find.textContaining('${locale.$4} 1 ·'), findsOneWidget);
+        expect(find.textContaining('${locale.$4} 7 ·'), findsOneWidget);
+        expect(find.textContaining('${locale.$4} 8 ·'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

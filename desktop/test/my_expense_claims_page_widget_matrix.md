@@ -12,9 +12,11 @@ at `4f7d0d8cd0342f9d9fed2c435649dced4afba53b`), and W2 PR #620 at
 `c7d6143c7f1570c69388185a5027bb40da46a4f7`) for rejected-correction
 capability coverage, and W2 PR #631 at
 `e5f629dc964a0d6a49aee01401392f04a23561a3` (merged into B010 at
-`45a5ef3507a9b91742a89a97714be013dc9cfdbc`) for prior-revision categories.
+`45a5ef3507a9b91742a89a97714be013dc9cfdbc`) for prior-revision categories,
+and W2 PR #636 at `ab82f71249cdf59a006d17c4641f6f1107872f4e` (merged into B010
+at `07d858b516de69a8d03c2cb02aee78d9ba4f1adb`) for current revision timestamps.
 Current audit base:
-`batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc`. All widget and source
+`batch/B010@07d858b516de69a8d03c2cb02aee78d9ba4f1adb`. All widget and source
 assertions are **NOT RUN**.
 
 | Invariant | Scenario | Status |
@@ -23,6 +25,8 @@ assertions are **NOT RUN**.
 | Rejected correction capability | On a rejected claim, show correction only when server `can_correct` is true; preserve resubmit visibility solely from `can_resubmit`. | NOT RUN |
 | Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
 | Self-service review-cycle history | AR/EN/FR localize cycle/step outcomes and reason/time labels; free-text reasons remain verbatim, timestamps remain ISO-UTC, null decisions show pending, and reviewer/actor IDs stay hidden for decided and pending steps. | NOT RUN |
+| Current revision timestamp | AR/EN/FR display the current immutable revision's localized `created_at` label and preserve its ISO-UTC timestamp. | NOT RUN |
+| Self-service history record version | AR/EN/FR display each event's own `version` alongside its event and timestamp; fixture distinguishes claim version 8 from history event version 7. | NOT RUN |
 | No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service revision history | Earlier immutable revisions expand to show saved date, amount/currency, category, purpose, and project reference when present. Category labels use authorized localized choices; a no-longer-available category stays generic and never exposes its ID. Labels are localized AR/EN/FR. | NOT RUN |
 | Self-service cost-center reference | Current and earlier revisions with a stored cost-center reference show a localized presence label in AR/EN/FR while suppressing the opaque identifier. | NOT RUN |
