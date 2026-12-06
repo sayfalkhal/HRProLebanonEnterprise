@@ -382,7 +382,9 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                     ListTile(
                       leading: const Icon(Icons.history),
                       title: Text(_travelEventLabel(context, event.event)),
-                      subtitle: Text(event.occurredAt),
+                      subtitle: Text(
+                        '${_travelText(context, 'وقت التسجيل', 'Recorded at', 'Enregistré le')}: ${event.occurredAt}',
+                      ),
                       trailing: Text('${_travelText(context, 'الإصدار', 'Version', 'Version')} ${event.version}'),
                     ),
               ],
