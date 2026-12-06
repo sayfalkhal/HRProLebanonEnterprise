@@ -571,13 +571,6 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       setState(() => _error = _goalText(context, 'يجب أن يبدأ سريان النسخة الجديدة بعد تاريخ النسخة السابقة.', 'The new revision must take effect after the previous revision.', 'La nouvelle révision doit prendre effet après la révision précédente.'));
       return;
     }
-    final scope = F44GoalScope(
-      type: type,
-      id: type == F44GoalScopeType.company ? null : _selectedTarget!.id,
-      label: type == F44GoalScopeType.company
-          ? _goalText(context, 'الشركة', 'Company', 'Entreprise')
-          : _selectedTarget!.name(Localizations.localeOf(context).languageCode),
-    );
     final rawWeight = _weight.text.trim();
     String? weight;
     if (rawWeight.isNotEmpty) {
@@ -589,6 +582,73 @@ class _F44GoalCreateDialogState extends State<F44GoalCreateDialog> {
       }
       weight = rawWeight;
     }
+
+    // Re-read the authorized directory immediately before returning employee
+    // IDs to the mutation flow. This is only a stale-choice UX check; the
+    // server remains authoritative and must validate active status under its
+    // transaction.
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    F44GoalChoices currentChoices;
+    try {
+      currentChoices = await widget.client.choices(
+        type,
+        targetId: type == F44GoalScopeType.company ? null : _selectedTarget?.id,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = _goalText(
+          context,
+          'تعذر تحديث قائمة الموظفين النشطين. لم يُحفظ الهدف؛ حاول مجدداً.',
+          'Active employee choices could not be refreshed. The goal was not saved; retry.',
+          'Impossible d’actualiser les choix d’employés actifs. L’objectif n’a pas été enregistré ; réessayez.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+
+    final targetId = _selectedTarget?.id;
+    final targetIsCurrent = type == F44GoalScopeType.company ||
+        (targetId != null &&
+            currentChoices.targets.any((choice) => choice.id == targetId));
+    final currentPeople = currentChoices.people.map((person) => person.id).toSet();
+    final ownerId = type == F44GoalScopeType.employee
+        ? targetId
+        : _owner?.id;
+    final ownerIsCurrent = ownerId != null &&
+        (type == F44GoalScopeType.employee
+            ? currentChoices.targets.any((choice) => choice.id == ownerId)
+            : currentPeople.contains(ownerId));
+    final staleParticipants = _participantIds.difference(currentPeople);
+    setState(() {
+      _loading = false;
+      _choices = currentChoices;
+      if (!targetIsCurrent) _selectedTarget = null;
+      if (!ownerIsCurrent) _owner = null;
+      _participantIds.removeAll(staleParticipants);
+    });
+    if (!targetIsCurrent || !ownerIsCurrent || staleParticipants.isNotEmpty) {
+      setState(() => _error = _goalText(
+        context,
+        'تغيّرت خيارات النطاق أو الموظفين النشطين. راجع الهدف والمالك والمشاركين ثم أعد الحفظ.',
+        'The scope or active employee choices changed. Review the target, owner, and participants before saving again.',
+        'Les choix de périmètre ou d’employés actifs ont changé. Vérifiez la cible, le responsable et les participants avant d’enregistrer à nouveau.',
+      ));
+      return;
+    }
+
+    final scope = F44GoalScope(
+      type: type,
+      id: type == F44GoalScopeType.company ? null : _selectedTarget!.id,
+      label: type == F44GoalScopeType.company
+          ? _goalText(context, 'الشركة', 'Company', 'Entreprise')
+          : _selectedTarget!.name(Localizations.localeOf(context).languageCode),
+    );
     setState(() {
       _saving = true;
       _error = null;
