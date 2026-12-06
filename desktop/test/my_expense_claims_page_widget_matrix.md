@@ -11,7 +11,7 @@ at `4f7d0d8cd0342f9d9fed2c435649dced4afba53b`), and W2 PR #620 at
 `8873c7b3e4a9a66254325eeb0555be29f05f12e1` (merged into B010 at
 `c7d6143c7f1570c69388185a5027bb40da46a4f7`) for rejected-correction
 capability coverage. Current audit base:
-`batch/B010@a3fd56171fc9ba92815278b2888d70bfe7b8f011`. All widget and source
+`batch/B010@5a24eedb7c203477f748a3fb188926ab7200c3bf`. All widget and source
 assertions are **NOT RUN**.
 
 | Invariant | Scenario | Status |
