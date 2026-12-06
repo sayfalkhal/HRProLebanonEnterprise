@@ -1413,6 +1413,86 @@ void main() {
     }
   });
 
+  testWidgets('service attachment count is localized without showing opaque IDs', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        serviceTab: 'الخدمة',
+        attachmentLabel: 'المرفقات (2)',
+      ),
+      (
+        locale: Locale('en'),
+        serviceTab: 'Service',
+        attachmentLabel: 'Attachments (2)',
+      ),
+      (
+        locale: Locale('fr'),
+        serviceTab: 'Entretien',
+        attachmentLabel: 'Pièces jointes (2)',
+      ),
+    ];
+    const attachmentIdOne = 'a1000000-0000-4000-a000-000000000001';
+    const attachmentIdTwo = 'a1000000-0000-4000-a000-000000000002';
+    final serviceRecord = {
+      'id': '98000000-0000-4000-a000-000000000012',
+      'vehicle_id': _vehicleId,
+      'service_type': 'maintenance',
+      'status': 'completed',
+      'scheduled_on': '2026-12-01',
+      'completed_on': null,
+      'due_on': null,
+      'vendor': null,
+      'reference': null,
+      'odometer_km': 12,
+      'cost': null,
+      'currency': null,
+      'note': null,
+      'attachment_refs': [attachmentIdOne, attachmentIdTwo],
+      'corrects_record_id': null,
+    };
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': [serviceRecord]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final testCase in cases) {
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(testCase.serviceTab));
+      await tester.pumpAndSettle();
+      final serviceRow = find.byKey(
+        const ValueKey('fleet-service-record-98000000-0000-4000-a000-000000000012'),
+      );
+      expect(
+        find.descendant(of: serviceRow, matching: find.textContaining(testCase.attachmentLabel)),
+        findsOneWidget,
+      );
+      expect(find.textContaining(attachmentIdOne), findsNothing);
+      expect(find.textContaining(attachmentIdTwo), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('summary uses filters and localizes per-currency totals and alerts', (tester) async {
     final reportRequests = <http.Request>[];
     final client = MockClient((request) async {
