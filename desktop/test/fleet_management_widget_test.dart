@@ -211,6 +211,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('expected assignment return date is localized in the detail facts', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        expectedReturnLabel: 'الإرجاع المتوقع: 2026-12-10',
+      ),
+      (
+        locale: Locale('en'),
+        expectedReturnLabel: 'Expected return: 2026-12-10',
+      ),
+      (
+        locale: Locale('fr'),
+        expectedReturnLabel: 'Retour prévu: 2026-12-10',
+      ),
+    ];
+    final assignment = {
+      ..._assignment(employeeLabel: null),
+      'expected_return_on': '2026-12-10',
+    };
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [assignment]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final testCase in cases) {
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.expectedReturnLabel), findsOneWidget);
+      expect(find.textContaining(_employeeId), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('returned assignment note is localized without employee identifiers', (
     tester,
   ) async {
