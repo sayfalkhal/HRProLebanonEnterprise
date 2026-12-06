@@ -342,9 +342,9 @@ class _EmployeeEosPolicySourcesPageState
         )
       : _eosSourceText(
           context,
-          'سُجل المرجع بحالة: $status.',
-          'Source reference recorded with status: $status.',
-          'Référence enregistrée avec le statut : $status.',
+          'سُجل المرجع بحالة تحقق غير معروفة. لم تُعتمد أي قاعدة.',
+          'Source reference recorded with an unknown verification status. No rule was adopted.',
+          'Référence enregistrée avec un statut de vérification inconnu. Aucune règle n’a été adoptée.',
         );
 
   String _errorText(Object error, {required bool write}) => switch (error) {
@@ -638,8 +638,18 @@ class _EmployeeEosPolicySourcesPageState
   bool _looksDirectional(String value) =>
       value.contains('-') || value.contains(':') || value.contains('/') || value.contains('.');
 
-  String _statusLabel(BuildContext context, String status) =>
-      status == 'unverified'
-      ? _eosSourceText(context, 'غير متحقق منه', 'Unverified', 'Non vérifié')
-      : status;
+  String _statusLabel(BuildContext context, String status) => switch (status) {
+    'unverified' => _eosSourceText(
+      context,
+      'غير متحقق منه',
+      'Unverified',
+      'Non vérifié',
+    ),
+    _ => _eosSourceText(
+      context,
+      'حالة تحقق غير معروفة',
+      'Unknown verification status',
+      'Statut de vérification inconnu',
+    ),
+  };
 }
