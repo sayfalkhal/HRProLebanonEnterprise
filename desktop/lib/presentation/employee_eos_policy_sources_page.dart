@@ -193,15 +193,30 @@ class _EmployeeEosPolicySourcesPageState
     }
   }
 
-  String? _requiredText(String? value, {required String label}) =>
-      value == null || value.trim().isEmpty
-      ? _eosSourceText(
-          context,
-          'أدخل $label.',
-          'Enter $label.',
-          'Saisissez $label.',
-        )
-      : null;
+  String? _requiredText(
+    String? value, {
+    required String label,
+    required int maxCodePoints,
+  }) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return _eosSourceText(
+        context,
+        'أدخل $label.',
+        'Enter $label.',
+        'Saisissez $label.',
+      );
+    }
+    if (text.runes.length > maxCodePoints) {
+      return _eosSourceText(
+        context,
+        'يجب ألا يتجاوز النص $maxCodePoints نقطة Unicode.',
+        'Text must contain at most $maxCodePoints Unicode code points.',
+        'Le texte ne doit pas dépasser $maxCodePoints points de code Unicode.',
+      );
+    }
+    return null;
+  }
 
   String? _dateValue(String? value, {required bool isRequired}) {
     final text = value?.trim() ?? '';
@@ -495,21 +510,33 @@ class _EmployeeEosPolicySourcesPageState
               key: 'eos-source-title',
               controller: _title,
               label: _eosSourceText(context, 'عنوان المصدر', 'Source title', 'Titre de la source'),
-              validator: (value) => _requiredText(value, label: _eosSourceText(context, 'عنوان المصدر', 'source title', 'le titre de la source')),
+              validator: (value) => _requiredText(
+                value,
+                label: _eosSourceText(context, 'عنوان المصدر', 'source title', 'le titre de la source'),
+                maxCodePoints: 300,
+              ),
               maxLength: 300,
             ),
             _textField(
               key: 'eos-source-jurisdiction',
               controller: _jurisdiction,
               label: _eosSourceText(context, 'مرجع الاختصاص', 'Jurisdiction reference', 'Référence de juridiction'),
-              validator: (value) => _requiredText(value, label: _eosSourceText(context, 'مرجع الاختصاص', 'jurisdiction reference', 'la référence de juridiction')),
+              validator: (value) => _requiredText(
+                value,
+                label: _eosSourceText(context, 'مرجع الاختصاص', 'jurisdiction reference', 'la référence de juridiction'),
+                maxCodePoints: 240,
+              ),
               maxLength: 240,
             ),
             _textField(
               key: 'eos-source-reference',
               controller: _reference,
               label: _eosSourceText(context, 'الرابط أو المرجع العام', 'Public source reference', 'Référence publique de la source'),
-              validator: (value) => _requiredText(value, label: _eosSourceText(context, 'مرجع المصدر', 'source reference', 'la référence de la source')),
+              validator: (value) => _requiredText(
+                value,
+                label: _eosSourceText(context, 'مرجع المصدر', 'source reference', 'la référence de la source'),
+                maxCodePoints: 1024,
+              ),
               maxLength: 1024,
             ),
             _textField(
