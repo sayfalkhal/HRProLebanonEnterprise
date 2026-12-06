@@ -120,6 +120,16 @@ void main() {
     });
 
     test('direct DML path is authorized but cannot bypass the lifecycle', () {
+      final createPolicy = section(
+        originalMigration,
+        'CREATE POLICY training_session_create ON hr.training_session FOR INSERT',
+        'CREATE POLICY training_session_update ON hr.training_session FOR UPDATE',
+      );
+      final updatePolicy = section(
+        originalMigration,
+        'CREATE POLICY training_session_update ON hr.training_session FOR UPDATE',
+        'CREATE POLICY training_session_instructor_read',
+      );
       expect(
         originalMigration,
         contains(
@@ -130,6 +140,24 @@ void main() {
         originalMigration,
         contains(
           'CREATE POLICY training_session_create ON hr.training_session FOR INSERT',
+        ),
+      );
+      expect(
+        createPolicy,
+        contains(
+          'WITH CHECK (created_by=hr.actor_id() AND (branch_id IS NULL\n    AND hr.can_access(company_id,\'training.manage\')\n    OR branch_id IS NOT NULL\n    AND hr.can_access_branch(company_id,branch_id,\'training.manage\')))',
+        ),
+      );
+      expect(
+        updatePolicy,
+        contains(
+          'USING (branch_id IS NULL\n    AND hr.can_access(company_id,\'training.manage\')\n    OR branch_id IS NOT NULL\n    AND hr.can_access_branch(company_id,branch_id,\'training.manage\'))',
+        ),
+      );
+      expect(
+        updatePolicy,
+        contains(
+          'WITH CHECK (branch_id IS NULL\n    AND hr.can_access(company_id,\'training.manage\')\n    OR branch_id IS NOT NULL\n    AND hr.can_access_branch(company_id,branch_id,\'training.manage\'))',
         ),
       );
       expect(

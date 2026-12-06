@@ -9,7 +9,7 @@ Base pin: `batch/B010` at `7ab13ae46d7a85b7a828a943583c6479618338c7`.
 | Session creation | Direct DML may create only draft/scheduled sessions, matching the API request parser. | NOT RUN |
 | Session transitions | Draft may remain draft, schedule, or cancel; scheduled may remain scheduled, cancel, or complete; cancelled/completed are terminal. | NOT RUN |
 | Same-status correction/reschedule | Same-status metadata edits remain allowed as in the API, while status changes out of a terminal state fail. | NOT RUN |
-| Direct-DML boundary | Existing RLS and training.manage checks remain authoritative; the additive guard closes only status transitions the API already rejects. | NOT RUN |
+| Direct-DML boundary | Source assertions pin session-create WITH CHECK and session-update USING/WITH CHECK: company-level training.manage when branch_id is NULL, otherwise exact-branch training.manage. The additive guard closes only status transitions the API already rejects. | NOT RUN |
 | Stored registration/result history | A cancelled/completed session cannot be reopened through direct DML, so existing enrollments/results cannot be reactivated under a new schedule. | NOT RUN |
 | Migration boundary | Migration144 adds a trigger/function and does not alter existing migrations or tables. | NOT RUN |
 | Execution gate | Source assertions only; tests/checks/build/analyze/format/setup remain NOT RUN. | NOT RUN |
