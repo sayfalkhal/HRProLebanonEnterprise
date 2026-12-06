@@ -3739,7 +3739,8 @@ final class Attendance {
                     applicability,work_required,applicability_source,rule_id,
                     rule_effective_from,employment_type_id_at_close,
                     employment_type_assignment_id_at_close,
-                    employment_type_effective_from_at_close,created_by)
+                    employment_type_effective_from_at_close,
+                    expected_rule_source_count,created_by)
                   VALUES(CAST(@company AS uuid),CAST(@period AS uuid),
                     CAST(@close_event AS uuid),CAST(@employee AS uuid),
                     CAST(@holiday AS uuid),CAST(@holiday_on AS date),
@@ -3748,6 +3749,7 @@ final class Attendance {
                     CAST(@employment_type AS uuid),
                     CAST(@employment_type_assignment AS uuid),
                     CAST(@employment_type_effective AS date),
+                    @expected_rule_source_count,
                     CAST(@actor AS uuid))
                 '''),
                 parameters: {
@@ -3770,9 +3772,40 @@ final class Attendance {
                       holidayValue['employment_type_assignment_id_at_close'],
                   'employment_type_effective':
                       holidayValue['employment_type_effective_from_at_close'],
+                  'expected_rule_source_count':
+                      (holidayValue['applicability_rule_sources'] as List?)?.length ?? 0,
                   'actor': actor,
                 },
               );
+              final ruleSources =
+                  holidayValue['applicability_rule_sources'] as List? ?? const [];
+              for (final source in ruleSources) {
+                if (source is! Map<String, dynamic>) {
+                  throw const OperationConflict();
+                }
+                await tx.execute(
+                  Sql.named('''
+                    INSERT INTO hr.attendance_period_holiday_snapshot_rule_source(
+                      company_id,close_event_id,employee_id,holiday_id,rule_id,
+                      source_kind,effective_from,applicability,created_by)
+                    VALUES(CAST(@company AS uuid),CAST(@close_event AS uuid),
+                      CAST(@employee AS uuid),CAST(@holiday AS uuid),
+                      CAST(@rule AS uuid),@source_kind,CAST(@effective AS date),
+                      @applicability,CAST(@actor AS uuid))
+                  '''),
+                  parameters: {
+                    'company': company,
+                    'close_event': id,
+                    'employee': employeeEntry.key,
+                    'holiday': holidayValue['id'],
+                    'rule': source['rule_id'],
+                    'source_kind': source['source_kind'],
+                    'effective': source['effective_from'],
+                    'applicability': source['applicability'],
+                    'actor': actor,
+                  },
+                );
+              }
             }
           }
         }
