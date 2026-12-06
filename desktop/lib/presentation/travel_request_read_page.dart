@@ -367,7 +367,7 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                   for (final step in _detail!.approvalSteps)
                     ListTile(
                       leading: CircleAvatar(child: Text('${step.stepNumber}')),
-                      title: Text('${_travelText(context, 'الخطوة', 'Step', 'Étape')} ${step.stepNumber} · ${step.decision == null ? _travelText(context, 'بانتظار القرار', 'Pending', 'En attente') : _travelDecisionLabel(context, step.decision!)}'),
+                      title: Text('${_travelText(context, 'الإصدار', 'Revision', 'Révision')} ${step.revision} · ${_travelText(context, 'الخطوة', 'Step', 'Étape')} ${step.stepNumber} · ${step.decision == null ? _travelText(context, 'بانتظار القرار', 'Pending', 'En attente') : _travelDecisionLabel(context, step.decision!)}'),
                       subtitle: Text([
                         if (step.reason != null && step.reason!.isNotEmpty) step.reason!,
                         if (step.decidedAt != null) step.decidedAt!,
