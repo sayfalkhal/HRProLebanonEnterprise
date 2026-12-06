@@ -105,14 +105,9 @@ void main() {
         expect(
           find.descendant(
             of: rejected,
-            matching: find.text('Schedule conflicts'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: rejected,
-            matching: find.text('${locale.$4}2032-01-02T03:04:05Z'),
+            matching: find.text(
+              'Schedule conflicts\n${locale.$4}2032-01-02T03:04:05Z',
+            ),
           ),
           findsOneWidget,
         );
