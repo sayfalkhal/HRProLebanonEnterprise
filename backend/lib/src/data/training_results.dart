@@ -426,23 +426,35 @@ final class TrainingResults {
     String company,
     String registration,
   ) async {
-    final rows = await tx.execute(
+    // Match registration mutations: lock registration before its parent
+    // session. This prevents a result create and registration transition from
+    // waiting on each other's row locks.
+    final registrationRows = await tx.execute(
       Sql.named('''
-        SELECT r.employee_id::text,r.session_id::text,s.branch_id::text
-        FROM hr.training_registration r
-        JOIN hr.training_session s
-          ON s.company_id=r.company_id AND s.id=r.session_id
-        WHERE r.company_id=CAST(@company AS uuid)
-          AND r.id=CAST(@registration AS uuid)
-        FOR SHARE OF s
+        SELECT employee_id::text,session_id::text
+        FROM hr.training_registration
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@registration AS uuid)
+        FOR UPDATE
       '''),
       parameters: {'company': company, 'registration': registration},
     );
-    if (rows.isEmpty) throw const OperationDenied();
+    if (registrationRows.isEmpty) throw const OperationDenied();
+    final employee = registrationRows.single[0] as String;
+    final session = registrationRows.single[1] as String;
+    final sessionRows = await tx.execute(
+      Sql.named('''
+        SELECT branch_id::text FROM hr.training_session
+        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@session AS uuid)
+        FOR SHARE
+      '''),
+      parameters: {'company': company, 'session': session},
+    );
+    if (sessionRows.isEmpty) throw const OperationDenied();
     return _RegistrationScope(
-      rows.single[0] as String,
-      rows.single[1] as String,
-      rows.single[2] as String?,
+      employee,
+      session,
+      sessionRows.single[0] as String?,
     );
   }
 
