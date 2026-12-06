@@ -73,6 +73,14 @@ void main() {
       expect(registrationLock, isNonNegative);
       expect(sessionLock, greaterThan(registrationLock));
       expect(insertGuard.substring(registrationLock, sessionLock), contains('FOR UPDATE'));
+      expect(
+        insertGuard.substring(registrationLock, sessionLock),
+        contains('IF NOT FOUND THEN'),
+      );
+      expect(
+        insertGuard.substring(registrationLock, sessionLock),
+        contains("USING ERRCODE='42501'"),
+      );
       expect(insertGuard.substring(sessionLock), contains('FOR SHARE'));
       expect(insertGuard, contains("registration_status NOT IN ('registered','confirmed')"));
       expect(insertGuard, contains("'employee.read_sensitive'"));

@@ -14,6 +14,10 @@ BEGIN
     WHERE r.company_id=NEW.company_id AND r.id=NEW.registration_id
       AND r.session_id=NEW.session_id AND r.employee_id=NEW.employee_id
     FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'training result requires an in-scope attendance actor'
+        USING ERRCODE='42501';
+    END IF;
     SELECT s.branch_id INTO session_branch
     FROM hr.training_session s
     WHERE s.company_id=NEW.company_id AND s.id=NEW.session_id
