@@ -1426,6 +1426,292 @@ void main() {
     }
   });
 
+  testWidgets(
+    'manager can update versioned vehicle and optional expiry fields in AR EN FR',
+    (tester) async {
+      const oldLicense = '2030-04-30';
+      const newLicense = '2032-06-30';
+      const oldInsurance = '2031-05-31';
+      const cases = [
+        (
+          locale: Locale('ar'),
+          factsTab: 'بيانات المركبة',
+          editLabel: 'تعديل المركبة',
+          branchLabel: 'نطاق الفرع (ثابت)',
+          yearLabel: 'سنة الصنع (اختياري)',
+          plateLabel: 'لوحة التسجيل',
+          acquiredLabel: 'تاريخ الاقتناء',
+          licenseLabel: 'انتهاء الترخيص (اختياري)',
+          insuranceLabel: 'انتهاء التأمين (اختياري)',
+          licenseFact: 'انتهاء الترخيص المسجل',
+        ),
+        (
+          locale: Locale('en'),
+          factsTab: 'Vehicle facts',
+          editLabel: 'Edit vehicle',
+          branchLabel: 'Branch scope (fixed)',
+          yearLabel: 'Year (optional)',
+          plateLabel: 'Plate',
+          acquiredLabel: 'Acquired on',
+          licenseLabel: 'License expiry (optional)',
+          insuranceLabel: 'Insurance expiry (optional)',
+          licenseFact: 'Recorded license expiry',
+        ),
+        (
+          locale: Locale('fr'),
+          factsTab: 'Fiche véhicule',
+          editLabel: 'Modifier le véhicule',
+          branchLabel: 'Périmètre de succursale (fixe)',
+          yearLabel: 'Année (facultatif)',
+          plateLabel: 'Immatriculation',
+          acquiredLabel: 'Acquis le',
+          licenseLabel: 'Expiration du permis (facultatif)',
+          insuranceLabel: 'Expiration de l’assurance (facultatif)',
+          licenseFact: 'Expiration du permis enregistrée',
+        ),
+      ];
+
+      for (final testCase in cases) {
+        Map<String, dynamic> currentVehicle = _vehicle(version: 6)
+          ..['year'] = 2022
+          ..['vin'] = 'SYNTHETIC-VIN-001'
+          ..['plate'] = 'SYN-EDIT'
+          ..['acquired_on'] = '2024-02-29'
+          ..['license_expires_on'] = oldLicense
+          ..['insurance_expires_on'] = oldInsurance;
+        final patches = <http.Request>[];
+        final capabilityRequests = <http.Request>[];
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+            return _json({'vehicles': [currentVehicle]}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _vehiclePath) {
+            return _json({'vehicle': currentVehicle}, 200);
+          }
+          if (request.method == 'PATCH' && request.url.path == _vehiclePath) {
+            patches.add(request);
+            if (patches.length == 1) {
+              return _json({'error': 'service_unavailable'}, 503);
+            }
+            final fields = Map<String, dynamic>.from(
+              jsonDecode(request.body) as Map,
+            );
+            currentVehicle = {...currentVehicle, ...fields, 'version': 7};
+            return _json({'vehicle': currentVehicle}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+            return _json({'assignments': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+            return _json({'service_records': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+            return _json({'expense_records': []}, 200);
+          }
+          if (request.method == 'GET' && request.url.path == _historyPath) {
+            return _json({'history': []}, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await _mount(
+          tester,
+          client,
+          locale: testCase.locale,
+          capabilityRequests: capabilityRequests,
+        );
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.factsTab));
+        await tester.pumpAndSettle();
+        final editButton = find.byKey(const ValueKey('fleet-edit-vehicle'));
+        expect(editButton, findsOneWidget);
+        expect(
+          find.descendant(
+            of: editButton,
+            matching: find.text(testCase.editLabel),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+
+        Finder fieldWithLabel(String label) => find.byWidgetPredicate(
+          (widget) =>
+              widget is TextFormField && widget.decoration.labelText == label,
+        );
+        final licenseField = fieldWithLabel(testCase.licenseLabel);
+        final insuranceField = fieldWithLabel(testCase.insuranceLabel);
+        final branchField = fieldWithLabel(testCase.branchLabel);
+        final yearField = fieldWithLabel(testCase.yearLabel);
+        final plateField = fieldWithLabel(testCase.plateLabel);
+        final acquiredField = fieldWithLabel(testCase.acquiredLabel);
+        final vinField = fieldWithLabel('VIN');
+        expect(tester.widget<TextFormField>(branchField).readOnly, isTrue);
+        expect(
+          tester.widget<TextFormField>(branchField).controller!.text,
+          _branchId,
+        );
+        expect(
+          tester.widget<TextFormField>(yearField).controller!.text,
+          '2022',
+        );
+        expect(
+          tester.widget<TextFormField>(vinField).controller!.text,
+          'SYNTHETIC-VIN-001',
+        );
+        expect(
+          tester.widget<TextFormField>(plateField).controller!.text,
+          'SYN-EDIT',
+        );
+        expect(
+          tester.widget<TextFormField>(acquiredField).controller!.text,
+          '2024-02-29',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-type')),
+          ).controller!.text,
+          'sedan',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-make')),
+          ).controller!.text,
+          'Synthetic make',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-model')),
+          ).controller!.text,
+          'Synthetic model',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-odometer')),
+          ).controller!.text,
+          '12',
+        );
+        expect(
+          tester.widget<TextFormField>(licenseField).controller!.text,
+          oldLicense,
+        );
+        expect(
+          tester.widget<TextFormField>(insuranceField).controller!.text,
+          oldInsurance,
+        );
+        await tester.enterText(licenseField, newLicense);
+        await tester.enterText(insuranceField, '');
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+        await tester.pumpAndSettle();
+
+        expect(patches, hasLength(1));
+        final firstOperationId = patches.single.headers['x-operation-id'];
+        expect(patches.single.method, 'PATCH');
+        expect(patches.single.url.path, _vehiclePath);
+        expect(patches.single.headers['if-match'], '6');
+        expect(
+          firstOperationId,
+          matches(RegExp(r'^[a-f0-9-]{36}$')),
+        );
+
+        await tester.tap(find.byKey(const ValueKey('fleet-edit-vehicle')));
+        await tester.pumpAndSettle();
+        final retryLicenseField = fieldWithLabel(testCase.licenseLabel);
+        final retryInsuranceField = fieldWithLabel(testCase.insuranceLabel);
+        await tester.enterText(retryLicenseField, newLicense);
+        await tester.enterText(retryInsuranceField, '');
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-save')));
+        await tester.pumpAndSettle();
+
+        expect(patches, hasLength(2));
+        expect(patches.last.headers['if-match'], '6');
+        expect(patches.last.headers['x-operation-id'], firstOperationId);
+        final submitted = Map<String, dynamic>.from(
+          jsonDecode(patches.last.body) as Map,
+        );
+        expect(submitted['license_expires_on'], newLicense);
+        expect(submitted['insurance_expires_on'], isNull);
+        expect(submitted.containsKey('branch_id'), isFalse);
+        expect(submitted['vehicle_type'], 'sedan');
+        expect(submitted['make'], 'Synthetic make');
+        expect(submitted['model'], 'Synthetic model');
+        expect(submitted['status'], 'active');
+        expect(submitted['odometer_km'], 12);
+        expect(submitted['year'], 2022);
+        expect(submitted['vin'], 'SYNTHETIC-VIN-001');
+        expect(submitted['plate'], 'SYN-EDIT');
+        expect(submitted['acquired_on'], '2024-02-29');
+        expect(currentVehicle['branch_id'], _branchId);
+        expect(capabilityRequests, isNotEmpty);
+        expect(
+          capabilityRequests.every(
+            (request) =>
+                request.url.queryParameters['branch_id'] == _branchId,
+          ),
+          isTrue,
+        );
+
+        await tester.tap(find.text(testCase.factsTab));
+        await tester.pumpAndSettle();
+        final licenseTile = find.byKey(
+          const ValueKey('fleet-vehicle-license-expiry'),
+        );
+        expect(
+          find.descendant(
+            of: licenseTile,
+            matching: find.text(testCase.licenseFact),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: licenseTile, matching: find.text(newLicense)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('fleet-vehicle-insurance-expiry')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets('vehicle edit affordance is hidden without manage capability', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await _mount(tester, client, canManage: false);
+    await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vehicle facts'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('fleet-edit-vehicle')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('summary filters stay aligned with the displayed results', (
     tester,
   ) async {
