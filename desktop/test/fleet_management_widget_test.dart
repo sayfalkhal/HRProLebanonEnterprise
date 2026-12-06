@@ -770,6 +770,97 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('service and expense correction links are localized without IDs', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        serviceTab: 'الخدمة',
+        expenseTab: 'المصروفات',
+        label: 'تصحيح لسجل سابق',
+      ),
+      (
+        locale: Locale('en'),
+        serviceTab: 'Service',
+        expenseTab: 'Expenses',
+        label: 'Correction of a prior record',
+      ),
+      (
+        locale: Locale('fr'),
+        serviceTab: 'Entretien',
+        expenseTab: 'Dépenses',
+        label: 'Correction d’un dossier antérieur',
+      ),
+    ];
+    final serviceRecord = {
+      'id': '98000000-0000-4000-a000-000000000001',
+      'vehicle_id': _vehicleId,
+      'service_type': 'maintenance',
+      'status': 'completed',
+      'scheduled_on': '2026-12-01',
+      'completed_on': '2026-12-01',
+      'due_on': null,
+      'vendor': null,
+      'reference': null,
+      'odometer_km': 12,
+      'cost': '50.00',
+      'currency': 'USD',
+      'corrects_record_id': 'PRIVATE_SERVICE_RECORD_ID',
+    };
+    final expenseRecord = {
+      'id': '99000000-0000-4000-a000-000000000001',
+      'vehicle_id': _vehicleId,
+      'expense_type': 'fuel',
+      'occurred_on': '2026-12-01',
+      'vendor': null,
+      'reference': null,
+      'odometer_km': 12,
+      'amount': '12.50',
+      'currency': 'USD',
+      'corrects_record_id': 'PRIVATE_EXPENSE_RECORD_ID',
+    };
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': [serviceRecord]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': [expenseRecord]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final testCase in cases) {
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(testCase.serviceTab));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.label), findsOneWidget);
+      expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
+      expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
+
+      await tester.tap(find.text(testCase.expenseTab));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(testCase.label), findsOneWidget);
+      expect(find.textContaining('PRIVATE_SERVICE_RECORD_ID'), findsNothing);
+      expect(find.textContaining('PRIVATE_EXPENSE_RECORD_ID'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('summary uses filters and localizes per-currency totals and alerts', (tester) async {
     final reportRequests = <http.Request>[];
     final client = MockClient((request) async {
