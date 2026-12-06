@@ -17,6 +17,12 @@ void main() {
   final employeeScopeMigration = File(
     '../db/migrations/141_training_employee_scope_lock.sql',
   ).readAsStringSync();
+  final registrationLifecycleMigration = File(
+    '../db/migrations/130_training_registration_session_state.sql',
+  ).readAsStringSync();
+  final originalTrainingMigration = File(
+    '../db/migrations/117_training_catalog_sessions.sql',
+  ).readAsStringSync();
   final developmentDatabaseSetup = File('../tools/start-dev-db.ps1')
       .readAsStringSync();
   final registrations = File('lib/src/data/training_registrations.dart')
@@ -88,6 +94,18 @@ void main() {
           'training_registration_transition_guard',
         ),
         greaterThan(0),
+      );
+      expect(
+        originalTrainingMigration,
+        contains(
+          'CREATE TRIGGER training_registration_transition_guard\n  BEFORE INSERT OR UPDATE ON hr.training_registration',
+        ),
+      );
+      expect(
+        registrationLifecycleMigration,
+        contains(
+          'CREATE TRIGGER training_registration_session_state_guard\n  BEFORE INSERT OR UPDATE ON hr.training_registration',
+        ),
       );
       expect(
         developmentDatabaseSetup,
