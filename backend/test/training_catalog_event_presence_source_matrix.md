@@ -1,6 +1,6 @@
 # F46 catalog/session/registration audit-event presence matrix
 
-Base pin: `batch/B010` at `9cae6135fc413d27d5ca42ae8a821303ceb70dfb`.
+Base pin: `batch/B010` at `8491662a393e58f2de4cd1fe70ab9dec697c1386`.
 
 | Resource | `last_change_kind` → event | Identity/version/actor binding | Status |
 | --- | --- | --- | --- |
