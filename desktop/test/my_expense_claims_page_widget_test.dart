@@ -55,6 +55,7 @@ Map<String, Object?> _detail({
   bool canResubmit = false,
   bool canCorrect = false,
   String? categoryId = 'category-a',
+  List<Map<String, Object?>>? revisions,
 }) => {
   'claim': {
     'id': id,
@@ -64,7 +65,7 @@ Map<String, Object?> _detail({
     'created_at': '2026-12-01T00:00:00Z',
     'updated_at': '2026-12-01T00:00:00Z',
   },
-  'revisions': [
+  'revisions': revisions ?? [
     {
       'revision': 1,
       'incurred_on': '2026-12-01',
@@ -273,6 +274,75 @@ void main() {
 
         expect(find.text(locale.$2), findsOneWidget);
         expect(find.text(categoryId), findsNothing);
+      },
+    );
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها'),
+    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved'),
+    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée'),
+  ]) {
+    testWidgets(
+      'self claim exposes earlier revision values for ${locale.$1.languageCode}',
+      (tester) async {
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'approved', 3)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'approved',
+              version: 3,
+              revisions: [
+                {
+                  'revision': 1,
+                  'incurred_on': '2026-11-01',
+                  'amount': '10.00',
+                  'currency': 'USD',
+                  'category_id': 'category-a',
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': 'Original purpose',
+                  'created_at': '2026-11-01T09:00:00Z',
+                },
+                {
+                  'revision': 2,
+                  'incurred_on': '2026-12-01',
+                  'amount': '12.50',
+                  'currency': 'USD',
+                  'category_id': 'category-a',
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': 'Corrected purpose',
+                  'created_at': '2026-12-01T09:00:00Z',
+                },
+              ],
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(locale.$4).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        expect(find.text('Corrected purpose'), findsOneWidget);
+        final revision = find.byKey(const ValueKey('my-expense-claim-revision-1'));
+        await tester.ensureVisible(revision);
+        await tester.tap(revision);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text('Original purpose'), findsOneWidget);
+        expect(find.text('10.00 USD'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   }
