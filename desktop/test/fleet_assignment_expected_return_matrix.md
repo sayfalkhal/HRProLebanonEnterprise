@@ -1,6 +1,6 @@
 # Fleet assignment expected-return display source coverage
 
-Contract baseline: B010 `3bf2ccd4047036dcfc28ad5f106d74eefceb1fe3`.
+Contract baseline: B010 `50e8cee49a958902ad0a4e89f91ac326167491de`.
 Frozen Assignment schema: #360 comment 7431430360 includes nullable `expected_return_on`.
 
 | Scenario | Arabic | English | French | Expected result |
