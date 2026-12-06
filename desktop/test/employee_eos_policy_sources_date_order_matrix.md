@@ -1,6 +1,6 @@
 # F41 EOS source register effective-date ordering coverage
 
-Base: `batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845`.
+Base: `batch/B010@d52d5dc05e061820f7d229381340e526e6e1675e`.
 Source behavior: `EmployeeEosPolicySourcesPage._append` rejects an `effective_to`
 date earlier than `effective_from` before sending an append request.
 Coverage: `employee_eos_policy_sources_date_order_widget_test.dart` asserts the
