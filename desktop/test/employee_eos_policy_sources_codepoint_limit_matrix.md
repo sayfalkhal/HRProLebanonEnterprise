@@ -1,6 +1,6 @@
 # F41 EOS source text Unicode code-point limits
 
-Base: `batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845`.
+Base: `batch/B010@d52d5dc05e061820f7d229381340e526e6e1675e`.
 Backend contract: `EmployeeEosPolicySourcesRequest._text` limits source title,
 jurisdiction reference, and public source reference by Unicode rune count
 (300/240/1024 respectively). Flutter's visible `maxLength` counts grapheme
