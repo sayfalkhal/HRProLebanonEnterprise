@@ -194,6 +194,52 @@ void main() {
     });
   }
 
+  for (final scenario in [
+    (canCorrect: true, canResubmit: true, correction: true, resubmit: true),
+    (canCorrect: true, canResubmit: false, correction: true, resubmit: false),
+    (canCorrect: false, canResubmit: true, correction: false, resubmit: true),
+  ]) {
+    testWidgets(
+      'rejected self claim correction and resubmit actions follow server capabilities $scenario',
+      (tester) async {
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'rejected', 4)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'rejected',
+              version: 4,
+              canCorrect: scenario.canCorrect,
+              canResubmit: scenario.canResubmit,
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, const Locale('en')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Rejected').first);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('my-expense-claim-action-correct')),
+          scenario.correction ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('my-expense-claim-action-resubmit')),
+          scenario.resubmit ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final locale in [
     (Locale('ar'), 'دورات المراجعة', 'الدورة 1 · الإصدار 1', 'الخطوة 2 · تم الرفض', 'الدورة 2 · الإصدار 2', 'الخطوة 1 · بانتظار القرار', 'مرسلة'),
     (Locale('en'), 'Review cycles', 'Review cycle 1 · Revision 1', 'Step 2 · Rejected', 'Review cycle 2 · Revision 2', 'Step 1 · Awaiting decision', 'Submitted'),
