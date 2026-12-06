@@ -303,8 +303,31 @@ void main() {
   testWidgets('summary history can retry after a transient read error', (
     tester,
   ) async {
+    const cases = [
+      (
+        locale: Locale('en'),
+        error: 'Fleet data could not be loaded or saved. Check the connection and retry.',
+        retry: 'Retry',
+        title: 'Vehicle · Updated',
+        version: 'Version 2',
+      ),
+      (
+        locale: Locale('ar'),
+        error: 'تعذّر تحميل بيانات الأسطول أو حفظها. تحقق من الاتصال وحاول مجدداً.',
+        retry: 'إعادة المحاولة',
+        title: 'مركبة · حُدّث',
+        version: 'الإصدار 2',
+      ),
+      (
+        locale: Locale('fr'),
+        error: 'Impossible de charger ou d’enregistrer la flotte. Vérifiez la connexion et réessayez.',
+        retry: 'Réessayer',
+        title: 'Véhicule · Mis à jour',
+        version: 'Version 2',
+      ),
+    ];
     final historyRequests = <http.Request>[];
-    final retryResponse = Completer<http.Response>();
+    Completer<http.Response>? retryResponse;
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == _vehiclesPath) {
         return _json({'error': 'forbidden'}, 403);
@@ -327,59 +350,70 @@ void main() {
         if (historyRequests.length == 1) {
           return _json({'error': 'service_unavailable'}, 503);
         }
-        return retryResponse.future;
+        return retryResponse!.future;
       }
       return _json({'error': 'not_found'}, 404);
     });
 
-    await _mount(tester, client);
-    await tester.enterText(
-      find.byKey(const ValueKey('fleet-summary-branch')),
-      _branchId,
-    );
-    await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
-    await tester.pumpAndSettle();
-    final historyKey = ValueKey('fleet-summary-history-$_vehicleId');
-    await tester.ensureVisible(find.byKey(historyKey));
-    await tester.tap(find.byKey(historyKey));
-    await tester.pumpAndSettle();
+    for (final testCase in cases) {
+      historyRequests.clear();
+      retryResponse = Completer<http.Response>();
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.enterText(
+        find.byKey(const ValueKey('fleet-summary-branch')),
+        _branchId,
+      );
+      await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
+      await tester.pumpAndSettle();
+      final historyKey = ValueKey('fleet-summary-history-$_vehicleId');
+      await tester.ensureVisible(find.byKey(historyKey));
+      await tester.tap(find.byKey(historyKey));
+      await tester.pumpAndSettle();
 
-    expect(historyRequests, hasLength(1));
-    expect(find.text('Fleet data could not be loaded or saved. Check the connection and retry.'), findsOneWidget);
-    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('fleet-review-history-retry')));
-    await tester.pump();
+      expect(historyRequests, hasLength(1));
+      expect(find.text(testCase.error), findsOneWidget);
+      final retryButton = find.byKey(
+        const ValueKey('fleet-review-history-retry'),
+      );
+      expect(retryButton, findsOneWidget);
+      expect(
+        find.descendant(of: retryButton, matching: find.text(testCase.retry)),
+        findsOneWidget,
+      );
+      await tester.tap(retryButton);
+      await tester.pump();
 
-    expect(historyRequests, hasLength(2));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
-    retryResponse.complete(
-      _json({
-        'history': [
-          {
-            'id': 92,
-            'resource_type': 'vehicle',
-            'resource_id': 'PRIVATE_RETRY_RESOURCE_ID',
-            'action': 'updated',
-            'version': 2,
-            'details': {'private': 'PRIVATE_RETRY_DETAILS'},
-            'user_id': 'PRIVATE_RETRY_USER_ID',
-            'occurred_at': '2026-12-05T12:30:00Z',
-          },
-        ],
-      }, 200),
-    );
-    await tester.pumpAndSettle();
+      expect(historyRequests, hasLength(2));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
+      retryResponse!.complete(
+        _json({
+          'history': [
+            {
+              'id': 92,
+              'resource_type': 'vehicle',
+              'resource_id': 'PRIVATE_RETRY_RESOURCE_ID',
+              'action': 'updated',
+              'version': 2,
+              'details': {'private': 'PRIVATE_RETRY_DETAILS'},
+              'user_id': 'PRIVATE_RETRY_USER_ID',
+              'occurred_at': '2026-12-05T12:30:00Z',
+            },
+          ],
+        }, 200),
+      );
+      await tester.pumpAndSettle();
 
-    expect(historyRequests, hasLength(2));
-    expect(find.text('Vehicle · Updated'), findsOneWidget);
-    expect(find.textContaining('Version 2'), findsOneWidget);
-    expect(find.textContaining('2026-12-05T12:30:00Z'), findsOneWidget);
-    expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
-    expect(find.text('PRIVATE_RETRY_RESOURCE_ID'), findsNothing);
-    expect(find.text('PRIVATE_RETRY_DETAILS'), findsNothing);
-    expect(find.text('PRIVATE_RETRY_USER_ID'), findsNothing);
-    expect(tester.takeException(), isNull);
+      expect(historyRequests, hasLength(2));
+      expect(find.text(testCase.title), findsOneWidget);
+      expect(find.textContaining(testCase.version), findsOneWidget);
+      expect(find.textContaining('2026-12-05T12:30:00Z'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fleet-review-history-retry')), findsNothing);
+      expect(find.text('PRIVATE_RETRY_RESOURCE_ID'), findsNothing);
+      expect(find.text('PRIVATE_RETRY_DETAILS'), findsNothing);
+      expect(find.text('PRIVATE_RETRY_USER_ID'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('review-only cross-branch history uses summary IDs directly', (tester) async {
