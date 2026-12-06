@@ -56,6 +56,7 @@ Map<String, Object?> _detail({
   bool canResubmit = false,
   bool canCorrect = false,
   String? categoryId = 'category-a',
+  int? historyVersion,
   List<Map<String, Object?>> reviewCycles = const [],
   List<Map<String, Object?>>? revisions,
 }) => {
@@ -82,7 +83,7 @@ Map<String, Object?> _detail({
   ],
   'history': [
     {
-      'version': version,
+      'version': historyVersion ?? version,
       'event': 'draft_created',
       'created_at': '2026-12-01T00:00:00Z',
     },
@@ -570,9 +571,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار'),
-    (Locale('en'), 'Draft', 'Revision recorded'),
-    (Locale('fr'), 'Brouillon', 'Version créée'),
+    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار', 'نسخة السجل'),
+    (Locale('en'), 'Draft', 'Revision recorded', 'Record version'),
+    (Locale('fr'), 'Brouillon', 'Version créée', 'Version du dossier'),
   ]) {
     testWidgets(
       'self claim displays current revision creation time in ${locale.$1.languageCode}',
@@ -581,14 +582,15 @@ void main() {
         final client = MockClient((request) async {
           if (request.method == 'GET' &&
               request.url.path.endsWith('/my-expense-claims')) {
-            return _json(_collection([_claimRow('claim-a', 'draft', 1)]));
+            return _json(_collection([_claimRow('claim-a', 'draft', 8)]));
           }
           if (request.method == 'GET' &&
               request.url.path.endsWith('/my-expense-claims/claim-a')) {
             return _json(_detail(
               id: 'claim-a',
               status: 'draft',
-              version: 1,
+              version: 8,
+              historyVersion: 7,
               revisions: [
                 {
                   'revision': 1,
@@ -619,6 +621,37 @@ void main() {
 
         expect(find.text(locale.$3), findsOneWidget);
         expect(find.text(revisionCreatedAt), findsOneWidget);
+        expect(find.textContaining('${locale.$4} 7 ·'), findsOneWidget);
+        expect(find.textContaining('${locale.$4} 8 ·'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'مسودة', 'آخر تحديث'),
+    (Locale('en'), 'Draft', 'Updated'),
+    (Locale('fr'), 'Brouillon', 'Mise à jour'),
+  ]) {
+    testWidgets(
+      'self claim summary shows its last update date in ${locale.$1.languageCode}',
+      (tester) async {
+        final claim = _claimRow('claim-a', 'draft', 1)
+          ..['updated_at'] = '2026-12-05T10:15:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([claim]));
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        expect(find.textContaining('${locale.$3} 2026-12-05'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
