@@ -468,9 +468,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار'),
-    (Locale('en'), 'Draft', 'Revision recorded'),
-    (Locale('fr'), 'Brouillon', 'Version créée'),
+    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار', 'نسخة السجل'),
+    (Locale('en'), 'Draft', 'Revision recorded', 'Record version'),
+    (Locale('fr'), 'Brouillon', 'Version créée', 'Version du dossier'),
   ]) {
     testWidgets(
       'self claim displays current revision creation time in ${locale.$1.languageCode}',
@@ -517,6 +517,7 @@ void main() {
 
         expect(find.text(locale.$3), findsOneWidget);
         expect(find.text(revisionCreatedAt), findsOneWidget);
+        expect(find.textContaining('${locale.$4} 1 ·'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

@@ -596,7 +596,9 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.history),
               title: Text(_myClaimEvent(context, value['event'])),
-              subtitle: Text('${value['created_at'] ?? ''}'),
+              subtitle: Text(
+                '${_myClaimText(context, 'نسخة السجل', 'Record version', 'Version du dossier')} ${value['version'] ?? '—'} · ${value['created_at'] ?? ''}',
+              ),
             ),
       ],
     );
