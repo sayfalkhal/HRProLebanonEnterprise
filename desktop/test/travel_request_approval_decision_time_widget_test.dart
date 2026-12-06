@@ -76,18 +76,21 @@ void main() {
       'en',
       'Revision 1 · Step 1 · Rejected',
       'Revision 1 · Step 2 · Pending',
+      'Reason: ',
       'Decision time: ',
     ),
     (
       'ar',
       'الإصدار 1 · الخطوة 1 · رفض',
       'الإصدار 1 · الخطوة 2 · بانتظار القرار',
+      'سبب القرار: ',
       'وقت القرار: ',
     ),
     (
       'fr',
       'Révision 1 · Étape 1 · Rejeté',
       'Révision 1 · Étape 2 · En attente',
+      'Motif : ',
       'Date de décision : ',
     ),
   ]) {
@@ -106,7 +109,7 @@ void main() {
           find.descendant(
             of: rejected,
             matching: find.text(
-              'Schedule conflicts\n${locale.$4}2032-01-02T03:04:05Z',
+              '${locale.$4}Schedule conflicts\n${locale.$5}2032-01-02T03:04:05Z',
             ),
           ),
           findsOneWidget,
@@ -117,6 +120,13 @@ void main() {
           matching: find.byType(ListTile),
         );
         expect(pending, findsOneWidget);
+        expect(
+          find.descendant(
+            of: pending,
+            matching: find.textContaining(locale.$5),
+          ),
+          findsNothing,
+        );
         expect(
           find.descendant(
             of: pending,
