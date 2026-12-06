@@ -30,6 +30,9 @@ void main() {
   final originalMigration = File(
     '../db/migrations/117_training_catalog_sessions.sql',
   ).readAsStringSync();
+  final employeeScopeMigration = File(
+    '../db/migrations/093_branch_scope_employee_records.sql',
+  ).readAsStringSync();
   final courseTypeMigration = File(
     '../db/migrations/129_training_course_type_snapshot.sql',
   ).readAsStringSync();
@@ -49,6 +52,8 @@ void main() {
         'FROM hr.training_session',
         'FOR SHARE',
       ]);
+      expect(scope, contains('registrationRows.single[0] != employee'));
+      expect(scope, contains('registrationRows.single[1] != session'));
     });
 
     test('result edits lock employee before registration and session', () {
@@ -67,6 +72,11 @@ void main() {
         'FROM hr.training_result',
         'FOR SHARE',
       ]);
+      expect(scope, contains('registrationRows.single[0] != employee'));
+      expect(scope, contains('registrationRows.single[1] != session'));
+      expect(scope, contains('resultRows.single[0] != employee'));
+      expect(scope, contains('resultRows.single[1] != registration'));
+      expect(scope, contains('resultRows.single[2] != session'));
     });
 
     test('registration create and update APIs use employee-first locking', () {
@@ -91,6 +101,8 @@ void main() {
         'FOR UPDATE',
         'await _lockSession(tx, company, session)',
       ]);
+      expect(update, contains('current.single[2] != employee'));
+      expect(update, contains('current.single[3] != session'));
     });
 
     test('direct DML prelocks scopes before tuple locks and preserves order', () {
@@ -108,6 +120,11 @@ void main() {
         migration,
         'CREATE OR REPLACE FUNCTION hr.guard_training_registration_session_state()',
         'REVOKE ALL ON FUNCTION hr.guard_training_registration_session_state()',
+      );
+      final employeeLockHelper = section(
+        employeeScopeMigration,
+        'CREATE FUNCTION hr.lock_authorized_employee(',
+        'REVOKE ALL ON FUNCTION hr.lock_authorized_employee',
       );
       final resultScopeHelper = section(
         migration,
@@ -141,6 +158,8 @@ void main() {
         'FROM hr.training_session',
         'FOR SHARE',
       ]);
+      expect(employeeLockHelper, contains('FOR UPDATE'));
+      expect(employeeLockHelper, contains('hr.can_access_branch'));
       expect(resultScopeHelper, contains('r.employee_id=p_employee_id'));
       expect(resultScopeHelper, contains('r.session_id=p_session_id'));
       expect(resultScopeHelper, contains("'training.attendance'"));
