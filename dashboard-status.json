@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:32:00Z",
+  "updatedAt": "2026-12-06T01:33:00Z",
   "currentPhase": 4,
   "currentSubphase": "#632 F47 correction marker synced to current B010@45a5ef3 at a8371df; W4 requests ordinary non-correction row assertions for both ledgers before clear. W5 is adding null/absent cases. W3 prepares F44 actual/review source coverage and refreshes current-base matrix metadata; W1 F46 core audit and W2 F42 audit continue.",
   "currentBatch": "batch/B010@45a5ef3507a9b91742a89a97714be013dc9cfdbc",
@@ -46,9 +46,9 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate #632 source-case improvement, W3 F44 matrix/test PR, and F46/F42 independent audits.",
-      "updatedAt": "2026-12-06T01:32:00Z",
-      "lastConfirmedAt": "2026-12-06T01:32:00Z",
+      "task": "Integrate reviewed work and coordinate six-worker parallel F42/F44/F46/F47 audits; update dashboard on confirmed changes.",
+      "updatedAt": "2026-12-06T01:33:00Z",
+      "lastConfirmedAt": "2026-12-06T01:33:00Z",
       "branch": "B010@45a5ef3; gh-pages dashboard",
       "lastDelivery": "Merged #631 after W4/W6 exact review; current batch advanced to 45a5ef3.",
       "backupTask": "Direct current-head review and B010-only integration."
@@ -118,10 +118,10 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #632 after ordinary-row test cases; review new W3 F44 coverage.",
-      "updatedAt": "2026-12-06T01:32:00Z",
-      "lastConfirmedAt": "2026-12-06T01:32:00Z",
-      "branch": "Review #627–#629 exact heads",
+      "task": "Read-only audit of F42 self-service UI privacy/concurrency against #220; exclude owner-gated pagination/reviewer eligibility; no overlapping edits.",
+      "updatedAt": "2026-12-06T01:33:00Z",
+      "lastConfirmedAt": "2026-12-06T01:33:00Z",
+      "branch": "Independent F42 self-service UI audit on B010@45a5ef3",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
     }
@@ -5521,6 +5521,16 @@
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/632",
       "backup": "Continue F47 UI audit outside export/direct-SELECT/ISO currency owner gates."
+    },
+    {
+      "id": "B010-W6-F42-SELF-UI-AUDIT",
+      "status": "in_progress",
+      "worker": "W6",
+      "name": "Read-only audit of self-service expense UI privacy, authorized DTO fields, historical revisions and stale-response guards",
+      "branch": "Current B010@45a5ef3; no overlapping code edits",
+      "testStatus": "NOT RUN",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/220",
+      "backup": "Exact-review #632 after W5 strengthens ordinary-row source cases."
     }
   ],
   "blockers": [
@@ -8086,6 +8096,12 @@
       "worker": "M/W3/W4/W5/W6",
       "status": "active",
       "message": "W4 reviewed #632 and requested nonvacuous no-marker coverage for ordinary service/expense rows. W5 adds it. W3 prepares F44 coverage and current-base matrix refresh; F42/F46 audits continue. No tests/checks run."
+    },
+    {
+      "at": "2026-12-06T01:33:00Z",
+      "worker": "M/W6",
+      "status": "active",
+      "message": "W6 assigned independent read-only F42 privacy/concurrency audit while #632 source-case fix is prepared. No tests/checks run."
     }
   ],
   "progressV2": {
