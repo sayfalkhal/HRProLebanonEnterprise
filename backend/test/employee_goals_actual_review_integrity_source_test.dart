@@ -125,7 +125,10 @@ void main() {
       expect(actualGuard, contains('FOR UPDATE OF g'));
       expect(actualGuard, contains('NEW.actual_sequence<>prior_sequence+1'));
       expect(actualGuard, contains('rv.id IS NULL OR rv.decision=\'approve\''));
-      expect(actualGuard, contains('BEFORE INSERT ON hr.employee_goal_actual'));
+      expect(
+        migration,
+        contains('BEFORE INSERT ON hr.employee_goal_actual\n  FOR EACH ROW EXECUTE FUNCTION hr.guard_employee_goal_actual()'),
+      );
     });
 
     test('reviews name the actual and reject stale, duplicate, self, or submitter review', () {
@@ -152,7 +155,10 @@ void main() {
       expect(reviewGuard, contains('NEW.goal_version<>current_version+1'));
       expect(reviewGuard, contains("hr.employee_goal_has_access(NEW.company_id,NEW.goal_id,'employee.manage')"));
       expect(reviewGuard, contains("hr.employee_goal_has_access(NEW.company_id,NEW.goal_id,'employee.read_sensitive')"));
-      expect(reviewGuard, contains('BEFORE INSERT ON hr.employee_goal_review'));
+      expect(
+        migration,
+        contains('BEFORE INSERT ON hr.employee_goal_review\n  FOR EACH ROW EXECUTE FUNCTION hr.guard_employee_goal_review()'),
+      );
     });
 
     test('rejection preserves append-only actual and allows a new result without reopening revisions', () {
