@@ -12,6 +12,7 @@ assertions are **NOT RUN**.
 | Invariant | Scenario | Status |
 |---|---|---|
 | Locale coverage | AR/EN/FR localize all known claim statuses and draft actions/history event labels. | NOT RUN |
+| Rejected correction capability | On a rejected claim, show correction only when server `can_correct` is true; preserve resubmit visibility solely from `can_resubmit`. | NOT RUN |
 | Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
 | No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service revision history | Earlier immutable revisions expand to show their saved date, amount/currency, purpose, and project reference when present; labels are localized AR/EN/FR. | NOT RUN |
