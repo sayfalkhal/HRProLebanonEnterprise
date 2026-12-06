@@ -1,6 +1,6 @@
 # F47 vehicle status filter traceability
 
-Baseline: `batch/B010@50e8cee49a958902ad0a4e89f91ac326167491de`.
+Baseline: `batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845`.
 
 | Layer | Evidence | Contract/result |
 | --- | --- | --- |
@@ -10,6 +10,6 @@ Baseline: `batch/B010@50e8cee49a958902ad0a4e89f91ac326167491de`.
 | Data client | `desktop/lib/data/host_client.dart:1897-1914` | `fleetVehicles` forwards optional `status` and `branch_id` query parameters. The inventory page does not supply a branch ID. |
 | Desktop filter | `desktop/lib/presentation/fleet_management.dart:217,342-346,662-695` | All-status is the local empty-string option mapped to omitted `status`; selecting one of the four exact values reloads from the server. The list displays only server-returned rows. |
 | Merged source coverage | `desktop/test/fleet_management_widget_test.dart`, test `vehicle status filter sends only the selected supported status in AR EN FR` | Covers no-query initial/all view, localized `maintenance` results, localized empty `inactive` results, query values, and clearing the filter without adding `branch_id`. |
-| Remaining status coverage | [PR #682](https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/682), test `active and disposed status filters preserve exact enum values` | Adds `active` and `disposed` exact-query and localized row-label cases in Arabic, English, and French. W3 exact source review is clear at `955c47f`; the source-coverage PR remains open. |
+| Remaining status coverage | [PR #682](https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/682), test `active and disposed status filters preserve exact enum values` | Adds `active` and `disposed` exact-query and localized row-label cases in Arabic, English, and French. W3 cleared the source at `955c47f`; the PR was then normally synced to current B010 and its exact-head re-review is pending. |
 
 This map records implementation traceability only. Tests/checks were not run.
