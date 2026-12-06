@@ -48,9 +48,22 @@ void main() {
       final serializedGoals = _section(collection, "'goals': [", "'capabilities': {");
       expect(collection, isNot(contains('r.effective_from')));
       expect(serializedGoals, isNot(contains("'effective_from':")));
-      expect(serializedGoals, contains("'current_revision': row[7]"));
-      expect(serializedGoals, contains("'period_start': row[10]"));
-      expect(serializedGoals, contains("'period_end': row[11]"));
+      for (final field in [
+        'id',
+        'scope_kind',
+        'scope_id',
+        'owner_employee_id',
+        'status',
+        'version',
+        'current_revision',
+        'period_start',
+        'period_end',
+        'title',
+        'unit',
+        'direction',
+      ]) {
+        expect(serializedGoals, contains("'$field':"));
+      }
     });
 
     test('detail omits outer metadata but preserves creator-derived can_review', () {
@@ -65,11 +78,23 @@ void main() {
     });
 
     test('current revision effective_from and contractual history timestamps remain', () {
+      final revisionHistoryQuery = _section(
+        history,
+        'SELECT revision,title_ciphertext,description_ciphertext,',
+        'FROM hr.employee_goal_revision',
+      );
+      final eventHistoryQuery = _section(
+        history,
+        'SELECT version,event_type,actor_id::text,details,occurred_at::text',
+        'FROM hr.employee_goal_event',
+      );
       expect(detail, contains("'current_revision': revision"));
       expect(revisionDetail, contains('effective_from::text'));
       expect(revisionMap, contains("'effective_from': row[5]"));
 
+      expect(revisionHistoryQuery, contains('created_at::text'));
       expect(history, contains("'recorded_at': row[14]"));
+      expect(eventHistoryQuery, contains('occurred_at::text'));
       expect(history, contains("'occurred_at': row[4]"));
       expect(actualDetails, contains('a.submitted_at::text'));
       expect(actualDetails, contains('r.reviewed_at::text'));

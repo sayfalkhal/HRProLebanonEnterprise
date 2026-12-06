@@ -4,10 +4,10 @@
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
-| Collection projection | Goal collection summary omits the unused `effective_from` field while retaining its frozen summary fields. | NOT RUN |
+| Collection projection | Goal collection summary omits the unused `effective_from` field while retaining all 12 frozen fields: `id`, `scope_kind`, `scope_id`, `owner_employee_id`, `status`, `version`, `current_revision`, `period_start`, `period_end`, `title`, `unit`, and `direction`. | NOT RUN |
 | Detail projection | Outer goal detail omits `created_by`, `created_at`, and `updated_at`; internal creator ID remains available to calculate `can_review`. | NOT RUN |
 | Current revision | Nested `current_revision.effective_from` remains selected and serialized. | NOT RUN |
-| History timestamps | Revision `recorded_at`, event `occurred_at`, actual `submitted_at`, and review `reviewed_at` remain selected and serialized. | NOT RUN |
+| History timestamps | Revision `created_at` remains selected and serialized as `recorded_at`; event `occurred_at`, actual `submitted_at`, and review `reviewed_at` remain selected and serialized at their existing tuple positions. | NOT RUN |
 
 No product client behavior, goal states, permissions, scoring, revision semantics, or history ordering are changed by this coverage.
 
