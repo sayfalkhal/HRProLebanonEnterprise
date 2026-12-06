@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T00:54:11Z",
+  "updatedAt": "2026-12-06T00:59:48Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #623: rejected F42 claims now expose correction only when server can_correct permits; resubmit remains separately gated. PR #624 has complete sentinel/null coverage and W6 clearance at prior base but needs normal sync after #623; #626 F47 enum-parity coverage likewise needs current-base sync. PR #625 was closed unmerged under latest #360 fuel-as-expense clarification.",
+  "currentSubphase": "F26 overlap blocker resolved by manager decision #311/7448806948: same-result branch+employment-type rules resolve without priority and persist both sources; differing results still conflict. W1 implementing additive snapshot provenance, W3 source coverage, W4/W6 review. #624 has corrected sentinel/null/reason-time labels at db8730f and awaits W4/W6. #626 awaits current-base matrix/base-pin and exact-set corrections.",
   "currentBatch": "batch/B010@c7d6143c7f1570c69388185a5027bb40da46a4f7",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@c7d6143 integrates #623 F42 rejected-correction visibility in addition to #612/#615 F43 subject separation, #613/#616 travel review queue/branch coverage, #614/#622 F42 category behavior, #617/#619 detail refresh, #618/#621 F46 course UI, and #620 prior revisions. #624 review-cycle UI and #626 F47 enum-parity source coverage are clear on previous B010 but syncing to c7d6143. #625 closed unmerged after newer owner clarification; B010 uses fuel only as ExpenseRecord. TestGate locked; tests NOT RUN.",
-  "next": "Sync #624/#626 to B010@c7d6143 and request exact reviews; integrate both clear heads. Continue W1 Phase 3 backend audit and W5 F43/F46 UI audit. Keep owner-gated rules unchanged until replies arrive.",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@c7d6143 includes F42 #623 rejected-correction action and all prior reviewed work. #624 self-service review-cycle UI now has pending/decided sentinel assertions and localized reason/time, awaiting review. #626 F47 fuel-as-expense enum parity is current decision-aligned coverage, pending precision correction. #625 was closed unmerged under newer #360 contract. F26 identical branch/type applicability now has an approved additive source-provenance implementation decision on #311. TestGate locked; tests NOT RUN.",
+  "next": "Review and merge #624 after W4/W6 exact-head confirmation; finalize #626 exact enum/source-base assertions. Implement F26 equal-result resolver plus immutable source provenance and coverage under #311 decision. Continue independent work under all 66-item scope.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,59 +46,59 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Sync and integrate #624/#626 after exact current-base reviews; maintain dashboard and owner-decision evidence.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
+      "task": "Integrate #624/#626 after review and coordinate F26 snapshot provenance implementation under #311 manager decision.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
       "branch": "B010@c7d6143; gh-pages dashboard",
-      "lastDelivery": "Merged #623 after W6 review; documented #625 closure under newer #360 decision.",
-      "backupTask": "Direct source review and batch-only integration."
+      "lastDelivery": "Merged #623; resolved F26 source provenance blocker on #311.",
+      "backupTask": "Direct review and batch-only integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit attendance/schedule backend F21/F23/F25/F26 against latest approved contracts; implement a narrow safe gap or post precise evidence.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
-      "branch": "Phase 3 backend audit",
-      "lastDelivery": "Verified F47 fuel must remain expense-only; #625 closed before merge, no code entered B010.",
-      "backupTask": "Monitor owner replies for unblocked backend work."
+      "task": "Implement F26 equal-result branch/type resolution with additive immutable rule-source relation, nullable source count for legacy snapshots, scoped grants and fail-closed read completeness.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
+      "branch": "F26 backend",
+      "lastDelivery": "Identified #311 equal-result conflict and snapshot provenance design; manager decision posted.",
+      "backupTask": "F47 backend audit under latest #360 contract."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #624 normally to B010@c7d6143, preserve all F42 matrix rows including merged #623, refresh body and request exact review.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
+      "task": "Obtain W4/W6 review and integrate #624 at db8730f; preserve localized reason/time and all F42 matrix rows.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
       "branch": "PR #624",
-      "lastDelivery": "Merged #623 correction visibility; #624 sentinel/null coverage now clear at prior base.",
-      "backupTask": "Continue frozen #220 self-service UI audit."
+      "lastDelivery": "Added pending reviewer sentinel assertion and localized reason/time labels in AR/EN/FR.",
+      "backupTask": "Continue #220 UI audit after merge."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Sync #626 normally to B010@c7d6143, keep only parser/DB enum source test/matrix files, then request exact re-review.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
-      "branch": "PR #626",
-      "lastDelivery": "F47 enum-parity coverage clear at prior B010; fuel is only an expense per latest #360.",
-      "backupTask": "Audit source coverage for next safe backend/UI change."
+      "task": "Fix #626 current matrix base pin and exact enum-set assertions; then prepare F26 source-only coverage for W1 implementation.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
+      "branch": "PR #626 / F26 coverage",
+      "lastDelivery": "Wrote F47 fuel-as-expense source coverage; B010 remains compliant with later #360 rule.",
+      "backupTask": "Coverage for next approved backend slice."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Re-review #624/#626 exact new heads after sync to c7d6143; verify all F42 matrix cases and F47 enum parity.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
-      "branch": "F42/F47 source review",
-      "lastDelivery": "Cleared #624/#626 prior heads; corrected earlier #625 review based on newer owner contract.",
+      "task": "Review #624 updated exact head and #626 corrected source tests; prepare review of W1 F26 migration/provenance PR.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
+      "branch": "F42/F47/F26 review",
+      "lastDelivery": "Corrected obsolete #625 review under latest #360 owner clarification.",
       "backupTask": "Review next exact current-base PR."
     },
     {
@@ -106,24 +106,24 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Review #624 exact current-head UI after sync, then continue independent F43/F46 UI audit; fuel remains expense-only.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
-      "branch": "F42/F43 UI review",
-      "lastDelivery": "Confirmed F43 request/history UI already conforms; no extra F46 gap outside #457.",
-      "backupTask": "Find next safe UI slice outside owner gates."
+      "task": "Maintain independent F43/F46 UI audit; #624 client review clear at prior head with localized reason/time change requested and now implemented.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
+      "branch": "F43/F46 UI audit",
+      "lastDelivery": "Verified F43 revision history and F46 result screens have no safe new gap outside owner gates.",
+      "backupTask": "Review updated #624 after exact head is available."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #624/#626 after sync to B010@c7d6143; monitor #220 reviewer-sensitivity owner reply.",
-      "updatedAt": "2026-12-06T00:54:11Z",
-      "lastConfirmedAt": "2026-12-06T00:54:11Z",
-      "branch": "F42/F47 review",
-      "lastDelivery": "Cleared #624/#626 exact prior heads and #623 current-base head.",
-      "backupTask": "Review next ready B010 PR."
+      "task": "Exact-review #624/#626 current heads and W1/W3 F26 provenance/source coverage PRs when published.",
+      "updatedAt": "2026-12-06T00:59:48Z",
+      "lastConfirmedAt": "2026-12-06T00:59:48Z",
+      "branch": "F42/F47/F26 review",
+      "lastDelivery": "W6-cleared #623; #624 had a pending reviewer assertion now added.",
+      "backupTask": "Monitor #220 owner reply and review next B010 PR."
     }
   ],
   "items": [
@@ -7921,6 +7921,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #623 F42 correction action for rejected claims only when server can_correct=true; W6 exact review clear, tests NOT RUN. #624 review-cycle UI has sentinel/null coverage and W6 clear at prior base; #626 backend enum-parity coverage aligns with latest #360, W6 clear at prior base. Both are syncing to B010@c7d6143 for exact re-review. Closed #625 before merge because later #360/7431772296 says fuel belongs only in ExpenseRecord; B010 unchanged and compliant. Owner gates remain; all 66 retained."
+    },
+    {
+      "at": "2026-12-06T00:59:48Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "W2 updated #624@db8730f with sentinel checks plus localized reason/time labels; W5 consumer review is clear, W4/W6 reviews pending. W3 is correcting #626 exact enum-set assertions and current base pin. Manager resolved F26 equal-result conflict in #311/7448806948 using common applicability plus additive immutable source provenance for all contributing rules; W1 implements, W3 covers, W4/W6 review. PR #625 stays closed because newer #360/7431772296 puts fuel only in expenses; no code integrated from #625. Tests NOT RUN; 66/66 retained."
     }
   ],
   "progressV2": {
