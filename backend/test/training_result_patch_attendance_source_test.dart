@@ -34,6 +34,16 @@ void main() {
     });
 
     test('PATCH rejects an unrecorded attendance before the database write', () {
+      final dispatch = section(
+        request,
+        'final response = switch (change) {',
+        '_ => throw const FormatException',
+      );
+      expect(dispatch, contains("'attendance' => await results.recordAttendance("));
+      expect(
+        dispatch.indexOf('fields: _parseAttendance(fields)'),
+        greaterThan(dispatch.indexOf("'attendance' => await results.recordAttendance(")),
+      );
       final attendance = section(
         request,
         'Map<String, dynamic> _parseAttendance(',
