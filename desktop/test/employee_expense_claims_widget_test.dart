@@ -1943,6 +1943,11 @@ void main() {
         expect(find.text(testCase.unavailable), findsOneWidget);
         expect(find.text(testCase.choosePrompt), findsOneWidget);
         expect(find.text(savedInactiveId), findsNothing);
+        final purposeField = find.byKey(
+          const ValueKey('expense-claim-purpose'),
+        );
+        await tester.ensureVisible(purposeField);
+        await tester.enterText(purposeField, 'Synthetic unrelated edit');
         final save = find.byKey(const ValueKey('expense-claim-save-draft'));
         await tester.ensureVisible(save);
         await tester.tap(save);
@@ -1959,6 +1964,7 @@ void main() {
         await tester.tap(find.text(testCase.activeName).last);
         await tester.pumpAndSettle();
         expect(find.text(testCase.choosePrompt), findsNothing);
+        await tester.ensureVisible(save);
         await tester.tap(save);
         await tester.pumpAndSettle();
         expect(revisionBodies, hasLength(1));
@@ -1971,6 +1977,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text(testCase.unassigned).last);
         await tester.pumpAndSettle();
+        final revisedPurposeField = find.byKey(
+          const ValueKey('expense-claim-purpose'),
+        );
+        await tester.ensureVisible(revisedPurposeField);
+        await tester.enterText(revisedPurposeField, 'Synthetic explicit unassign');
         await tester.ensureVisible(save);
         await tester.tap(save);
         await tester.pumpAndSettle();
