@@ -2,7 +2,7 @@
 
 The API already checks session capacity inside a parent-session transaction. The source audit found that database registration triggers enforced employee scope and lifecycle but left direct seat-entry writes without the same capacity check. Migration142 adds database guards; source assertions are present and remain **NOT RUN**.
 
-Base pin: `batch/B010` at `75e821ef206512192cc3fc9cbaac8098251c3c5c5`.
+Base pin: `batch/B010` at `81c76ace6b5da8f418efac01ce391940a90c4ac8`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
