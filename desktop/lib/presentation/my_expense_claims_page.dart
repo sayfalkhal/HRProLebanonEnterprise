@@ -132,9 +132,8 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
       final result = await ref.read(hostProvider).myExpenseClaimDetail(
         await _token(), widget.company.id, id,
       );
-      if (mounted && generation == _detailGeneration) {
-        setState(() { _detail = result; _detailLoading = false; });
-      }
+      if (!mounted || generation != _detailGeneration) return;
+      setState(() { _detail = result; _detailLoading = false; });
       MyExpenseClaimChoices? choices;
       try {
         choices = await ref.read(hostProvider).myExpenseClaimChoices(
