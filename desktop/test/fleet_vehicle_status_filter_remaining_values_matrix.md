@@ -1,6 +1,6 @@
 # Fleet vehicle status-filter remaining values
 
-Contract baseline: B010 `d75f577d9e82ab3f69035ced74aae2bdfe6f1d15`.
+Contract baseline: B010 `aeea5b6914f6c4b0c38057000c517e96b34328e3`.
 
 The earlier #665 source case covers `maintenance` positive results and `inactive` empty results. This matrix pins the other two supported values from #360.
 
