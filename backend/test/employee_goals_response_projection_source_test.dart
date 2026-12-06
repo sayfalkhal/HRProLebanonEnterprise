@@ -92,7 +92,13 @@ void main() {
       expect(revisionDetail, contains('effective_from::text'));
       expect(revisionMap, contains("'effective_from': row[5]"));
 
-      expect(revisionHistoryQuery, contains('created_at::text'));
+      expect(
+        revisionHistoryQuery,
+        contains('''SELECT revision,title_ciphertext,description_ciphertext,
+          period_start::text,period_end::text,effective_from::text,baseline::text,
+          target::text,unit,direction,source_kind,weight_percent::text,
+          owner_employee_id::text,created_by::text,created_at::text'''),
+      );
       expect(history, contains("'recorded_at': row[14]"));
       expect(eventHistoryQuery, contains('occurred_at::text'));
       expect(history, contains("'occurred_at': row[4]"));
