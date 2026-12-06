@@ -1,6 +1,6 @@
 # F46 registration/session lifecycle source cases
 
-Status: **source assertions from #517 are present in B010 and remain NOT RUN**. They cover W1 #515 at merged implementation head `b82335f50358af86b548443284e96db1cf9db859`; current B010 is `dd1d80eded5680d371e70dcd2baac3233214667a`. The owner-amended create contract is `invited|registered`; direct `confirmed` creation remains rejected and confirmed enrollment is reached only through the existing versioned transition. Migration130 is merged and enforces the matching session-state gate for direct writes.
+Status: **source assertions from #517 are present in B010 and remain NOT RUN**. They cover W1 #515 at merged implementation head `b82335f50358af86b548443284e96db1cf9db859`; current B010 is `64c8a514871dab14e8b25d8a7f8e2d6169e97a84`. The owner-amended create contract is `invited|registered`; direct `confirmed` creation remains rejected and confirmed enrollment is reached only through the existing versioned transition. Migration130 is merged and enforces the matching session-state gate for direct writes.
 
 | Case | Required source evidence | State |
 | --- | --- | --- |
