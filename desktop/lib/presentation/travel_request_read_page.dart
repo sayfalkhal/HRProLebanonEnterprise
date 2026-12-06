@@ -379,7 +379,8 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                       leading: CircleAvatar(child: Text('${step.stepNumber}')),
                       title: Text('${_travelText(context, 'الإصدار', 'Revision', 'Révision')} ${step.revision} · ${_travelText(context, 'الخطوة', 'Step', 'Étape')} ${step.stepNumber} · ${step.decision == null ? _travelText(context, 'بانتظار القرار', 'Pending', 'En attente') : _travelDecisionLabel(context, step.decision!)}'),
                       subtitle: Text([
-                        if (step.reason != null && step.reason!.isNotEmpty) step.reason!,
+                        if (step.reason != null && step.reason!.isNotEmpty)
+                          '${_travelText(context, 'سبب القرار: ', 'Reason: ', 'Motif : ')}${step.reason!}',
                         if (step.decidedAt != null)
                           '${_travelText(context, 'وقت القرار: ', 'Decision time: ', 'Date de décision : ')}${step.decidedAt!}',
                       ].join('\n')),

@@ -76,24 +76,29 @@ void main() {
       'en',
       'Revision 1 · Step 1 · Rejected',
       'Revision 1 · Step 2 · Pending',
+      'Reason: ',
       'Decision time: ',
     ),
     (
       'ar',
       'الإصدار 1 · الخطوة 1 · رفض',
       'الإصدار 1 · الخطوة 2 · بانتظار القرار',
+      'سبب القرار: ',
       'وقت القرار: ',
     ),
     (
       'fr',
       'Révision 1 · Étape 1 · Rejeté',
       'Révision 1 · Étape 2 · En attente',
+      'Motif : ',
       'Date de décision : ',
     ),
   ]) {
     testWidgets(
       'approval decision time is labeled only when present in ${locale.$1}',
       (tester) async {
+        final reasonLabel = locale.$4;
+        final decisionTimeLabel = locale.$5;
         await tester.pumpWidget(_app(locale.$1));
         await tester.pumpAndSettle();
 
@@ -106,7 +111,7 @@ void main() {
           find.descendant(
             of: rejected,
             matching: find.text(
-              'Schedule conflicts\n${locale.$4}2032-01-02T03:04:05Z',
+              '${reasonLabel}Schedule conflicts\n${decisionTimeLabel}2032-01-02T03:04:05Z',
             ),
           ),
           findsOneWidget,
@@ -117,10 +122,18 @@ void main() {
           matching: find.byType(ListTile),
         );
         expect(pending, findsOneWidget);
+        // Pending steps with null reason and time have neither metadata label.
         expect(
           find.descendant(
             of: pending,
-            matching: find.textContaining(locale.$4),
+            matching: find.textContaining(decisionTimeLabel),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: pending,
+            matching: find.textContaining(reasonLabel),
           ),
           findsNothing,
         );
