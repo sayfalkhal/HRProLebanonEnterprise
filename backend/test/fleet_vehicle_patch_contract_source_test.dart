@@ -25,8 +25,12 @@ void main() {
         "if (request.method=='GET' && isVehicles && vehicleId!=null && vehicleChild=='assignments') {",
       );
 
-      expect(route, contains('const allowed={'));
-      expect(route, contains("'license_expires_on','insurance_expires_on'"));
+      expect(
+        route,
+        contains(
+          "const allowed={'vehicle_type','make','model','year','vin','plate','status','odometer_km','acquired_on','license_expires_on','insurance_expires_on'};",
+        ),
+      );
       expect(route, isNot(contains('branch_id')));
       expect(route, isNot(contains('company_id')));
       expect(route, contains('_keys(body,allowed)'));
