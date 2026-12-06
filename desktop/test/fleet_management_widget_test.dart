@@ -211,6 +211,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('returned assignment note is localized without employee identifiers', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        noteLabel: 'ملاحظة: ',
+      ),
+      (
+        locale: Locale('en'),
+        noteLabel: 'Note: ',
+      ),
+      (
+        locale: Locale('fr'),
+        noteLabel: 'Note: ',
+      ),
+    ];
+    final returnedAssignment = {
+      ..._assignment(employeeLabel: null),
+      'returned_on': '2026-12-03',
+      'odometer_end_km': 22,
+      'condition_on_return': 'good',
+      'note': 'Synthetic return condition note',
+      'status': 'returned',
+    };
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+        return _json({'vehicles': [_vehicle()]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _vehiclePath) {
+        return _json({'vehicle': _vehicle()}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _assignmentsPath) {
+        return _json({'assignments': [returnedAssignment]}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _serviceRecordsPath) {
+        return _json({'service_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _expenseRecordsPath) {
+        return _json({'expense_records': []}, 200);
+      }
+      if (request.method == 'GET' && request.url.path == _historyPath) {
+        return _json({'history': []}, 200);
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    for (final testCase in cases) {
+      await _mount(tester, client, locale: testCase.locale);
+      await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('${testCase.noteLabel}Synthetic return condition note'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(_employeeId), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('vehicle history shows localized server returned events in scope', (tester) async {
     http.Request? historyRequest;
     final client = MockClient((request) async {

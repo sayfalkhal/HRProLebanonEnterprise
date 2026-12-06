@@ -1648,6 +1648,7 @@ class _FleetVehicleDetailsDialogState
                   final title = employeeLabel == null || employeeLabel.isEmpty
                       ? _fleetText(context, 'تعيين موظف', 'Employee assignment', 'Affectation employé')
                       : employeeLabel;
+                  final note = _fleetRecordNote(context, assignment['note']);
                   final facts = [
                     '${_fleetText(context, 'الحالة', 'Status', 'Statut')}: ${_fleetAssignmentStatus(context, assignment['status'] as String)}',
                     '${_fleetText(context, 'تاريخ التسليم', 'Assigned', 'Affecté le')}: ${assignment['assigned_on']}',
@@ -1660,6 +1661,7 @@ class _FleetVehicleDetailsDialogState
                       '${_fleetText(context, 'عداد الإرجاع', 'Return odometer', 'Compteur au retour')}: ${assignment['odometer_end_km']} km',
                     if (assignment['condition_on_return'] is String)
                       '${_fleetText(context, 'الحالة عند الإرجاع', 'Condition on return', 'État au retour')}: ${_fleetReturnCondition(context, assignment['condition_on_return'] as String)}',
+                    if (note != null) note,
                   ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
