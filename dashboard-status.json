@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T01:17:00Z",
+  "updatedAt": "2026-12-06T01:19:00Z",
   "currentPhase": 4,
-  "currentSubphase": "W6 exact review blocks #627@e1bc8d9 on parent/child source identity consistency and allowing NULL provenance count on new snapshots; W1 is fixing. #630 coverage is also held for exact latest-head pins and those cases. #628 needs a nonnull effective-date sentinel in its combined-source fixture; W5 is updating. #629 is W4/W6 clear. Independent F41/F26 UI work continues.",
+  "currentSubphase": "W1 updated #627 to 84f5fde with defense-in-depth reader binding for single-source child ID/effective date; exact W4/W6 review pending. W3 is normal-syncing #630 to this head. #628 uses a nonnull date sentinel; W4 clear, W2/W6 exact re-review pending. #629 W4/W6 clear. Disclosure: W1 accidentally ran git diff --check once, no output; no tests/build/analyze/format/runtime were run.",
   "currentBatch": "batch/B010@18fcaa7944cfdc3110c472fca83be1bca738311a",
   "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@18fcaa7 includes #624 localized F42 self-service review-cycle history with pending/null and reviewer/actor ID-absence source coverage; tests NOT RUN. #626 F47 enum parity coverage remains merged. F26 identical branch/type output plus complete immutable source provenance is implementing under #311. TestGate locked.",
   "next": "W1 implements approved F26 resolver/provenance and W3 prepares source-only coverage; W4/W6 review exact heads; W5 prepares localized combined source UI; W2 audits F41 source-register UI without legal-rule assumptions. Continue independent tasks; owner-gated rules remain unchanged.",
@@ -46,9 +46,9 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Coordinate targeted F26 integrity fixes and exact coverage review while advancing independent UI PRs.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
+      "task": "Coordinate exact review of #627@84f5fde and #628@156f667; keep the W1 whitespace-check disclosure recorded and all test gates locked.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
       "branch": "B010@18fcaa7; gh-pages dashboard",
       "lastDelivery": "Merged #624 after exact W4/W5/W6 current-base review; no tests/checks run.",
       "backupTask": "Direct current-head review and B010-only integration."
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Fix F26 provenance integrity: bind child IDs/dates to parent and latest rules; disallow NULL on new source-count rows while preserving legacy reads.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
-      "branch": "PR #627@e1bc8d9; B010@18fcaa7",
-      "lastDelivery": "W4 cleared runtime revocation at e1bc8d9; W6 found two provenance gaps; implementation revision in progress.",
+      "task": "F26 resolver/snapshot provenance implementation; wait for exact W4/W6 review after reader ID/date consistency defense-in-depth.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
+      "branch": "PR #627@84f5fde; base B010@18fcaa7",
+      "lastDelivery": "Added child-source ID/effective-date match against parent in reader; disclosed accidental git diff --check once (no output).",
       "backupTask": "Continue independent backend audit when F26 PR is ready."
     },
     {
@@ -82,10 +82,10 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Extend F26 source coverage and matrix for scalar binding, latest effective source identity, and nonnull new insert count; keep NOT RUN.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
-      "branch": "PR #630@b5ae261 stacked on #627; must sync to corrected exact W1 head",
+      "task": "Update F26 source coverage/matrix to corrected #627 head, including exact source identity and NULL legacy/new row invariants.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
+      "branch": "PR #630@b5ae261; normal sync to #627@84f5fde underway",
       "lastDelivery": "Opened #630; W6 identified stale base pin and missing targeted cases; will sync after W1 fix.",
       "backupTask": "Coverage for next approved backend fix."
     },
@@ -94,9 +94,9 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Re-review corrected #627/#630 integrity heads; #627 runtime grant is fixed; #628 requests a nonnull sentinel test.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
+      "task": "Re-review #627@84f5fde and #628@156f667; earlier #627@0185931 clear, current head adds reader guard.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Cleared #624 at dfd33cd against B010@903330b; no tests run.",
       "backupTask": "Review next exact current-base PR."
@@ -106,10 +106,10 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Update #628 test fixture with a nonnull effective date and assert hidden scalar date across AR/EN/FR.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
-      "branch": "PR #628@0911970; base B010@18fcaa7",
+      "task": "Combined-source UI label/date suppression with nonnull synthetic date sentinel coverage.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
+      "branch": "PR #628@156f667; W4 source clear, W2/W6 re-review pending",
       "lastDelivery": "W4 cleared behavior/localization and requested a stronger source case for the scalar-date suppression guard.",
       "backupTask": "Continue independent UI audit outside owner gates."
     },
@@ -118,9 +118,9 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review corrected #627 provenance integrity and #630 exact coverage; report exact heads.",
-      "updatedAt": "2026-12-06T01:17:00Z",
-      "lastConfirmedAt": "2026-12-06T01:17:00Z",
+      "task": "Re-review corrected #627@84f5fde and #628@156f667; check exact source integrity and nonvacuous UI coverage.",
+      "updatedAt": "2026-12-06T01:19:00Z",
+      "lastConfirmedAt": "2026-12-06T01:19:00Z",
       "branch": "Review #627–#629 exact heads",
       "lastDelivery": "Blocked #627 on scalar/child mismatch and NULL-new-row gaps; flagged #630 stale pin/missing cases; #628/#629 clear.",
       "backupTask": "Monitor #220 owner decision and next PR."
@@ -5457,7 +5457,7 @@
       "status": "in_progress",
       "worker": "W5",
       "name": "Localize the approved combined branch/employment-type applicability source in attendance UI",
-      "branch": "PR #628@0911970; W4 requests nonnull effective-date sentinel to pin suppression; W5 updating; NOT RUN",
+      "branch": "PR #628@156f667; nonnull date sentinel coverage added; W4 clear, W2/W6 re-review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/628",
       "backup": "Continue independent F42/F46 UI audit outside owner gates."
@@ -5477,7 +5477,7 @@
       "status": "in_progress",
       "worker": "W1/W3/W4/W6",
       "name": "Resolve identical branch and employment-type applicability together while preserving immutable source provenance",
-      "branch": "PR #627@e1bc8d9; W4 runtime-grant review clear; W6 blocks on source identity/latest rule and NULL-new-row guards; W1 fixing; NOT RUN",
+      "branch": "PR #627@84f5fde; W4 clear at 0185931, current head adds read-time ID/date consistency; W4/W6 exact re-review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/627",
       "backup": "Continue independent backend source review outside owner-gated eligibility/legal rules."
@@ -5497,7 +5497,7 @@
       "status": "in_progress",
       "worker": "W3/W1/W6",
       "name": "Source-only F26 coverage for rule-source identity, latest-source selection and legacy/new source counts",
-      "branch": "PR #630@b5ae261 stacked on #627; W6 requests current base pin and missing integrity cases; NOT RUN",
+      "branch": "PR #630@b5ae261; normal sync/matrix update to #627@84f5fde underway; W6 review pending; NOT RUN",
       "testStatus": "NOT RUN",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/630",
       "backup": "Continue independent F47/F42 source coverage outside owner gates."
@@ -5632,7 +5632,7 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "F26 #627 exact head e1bc8d9: W6 found source child rule ID/effective date are not tied to parent scalar for single-rule sources; combined child rules are not proven to be latest effective branch/type rules; new snapshots can omit expected_rule_source_count despite NULL being legacy-only. W1 fixing. #630 must pin corrected head and cover all cases. Tests NOT RUN."
+    "F26 #627 exact head 84f5fde: W4 cleared prior 0185931 after parent/child scalar and latest-rule guards, and W1 added read-time single-source ID/effective-date binding; W4/W6 exact re-review pending. #630 must sync/matrix-pin 84f5fde and cover these cases. W1 disclosed one accidental git diff --check, no output; no tests ran."
   ],
   "events": [
     {
@@ -8024,6 +8024,12 @@
       "worker": "M/W1/W3/W4/W6",
       "status": "active",
       "message": "W6 exact review blocked F26 #627 on provenance identity/latest-rule validation and NULL new snapshot count. W1 fixing; W3 will sync/extend #630. #628 test strengthening and #629 review clear continue. No tests/checks run."
+    },
+    {
+      "at": "2026-12-06T01:19:00Z",
+      "worker": "M/W1/W3/W4/W6",
+      "status": "active",
+      "message": "#627 advanced to 84f5fde with read-time scalar/source binding. Requested exact W4/W6 review and W3 #630 sync. W1 disclosed accidental git diff --check once, no output. No tests/build/analyze/format/runtime run."
     }
   ],
   "progressV2": {
