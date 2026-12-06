@@ -478,9 +478,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها', 'وجبات', 'غير متاح'),
-    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved', 'Meals', 'Unavailable'),
-    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée', 'Repas', 'Indisponible'),
+    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها', 'وجبات', 'غير متاح', 'مركز تكلفة مسجل'),
+    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved', 'Meals', 'Unavailable', 'Cost center recorded'),
+    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée', 'Repas', 'Indisponible', 'Centre de coûts enregistré'),
   ]) {
     testWidgets(
       'self claim exposes earlier revision values for ${locale.$1.languageCode}',
@@ -502,7 +502,7 @@ void main() {
                   'currency': 'USD',
                   'category_id': 'category-a',
                   'project_reference': null,
-                  'cost_center_id': null,
+                  'cost_center_id': 'cost-center-secret-id',
                   'purpose': 'Original purpose',
                   'created_at': '2026-11-01T09:00:00Z',
                 },
@@ -524,7 +524,7 @@ void main() {
                   'currency': 'USD',
                   'category_id': null,
                   'project_reference': null,
-                  'cost_center_id': null,
+                  'cost_center_id': 'cost-center-secret-id',
                   'purpose': 'Current purpose',
                   'created_at': '2026-12-15T09:00:00Z',
                 },
@@ -545,6 +545,7 @@ void main() {
 
         expect(find.text(locale.$2), findsOneWidget);
         expect(find.text('Corrected purpose'), findsOneWidget);
+        expect(find.text(locale.$7), findsOneWidget);
         final revision = find.byKey(const ValueKey('my-expense-claim-revision-1'));
         await tester.ensureVisible(revision);
         await tester.tap(revision);
@@ -553,6 +554,8 @@ void main() {
         expect(find.text('Original purpose'), findsOneWidget);
         expect(find.text('10.00 USD'), findsOneWidget);
         expect(find.text(locale.$5), findsOneWidget);
+        expect(find.text(locale.$7), findsNWidgets(2));
+        expect(find.text('cost-center-secret-id'), findsNothing);
         final archivedRevision = find.byKey(
           const ValueKey('my-expense-claim-revision-2'),
         );
@@ -561,6 +564,61 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(locale.$6), findsOneWidget);
         expect(find.text('archived-category-id'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار'),
+    (Locale('en'), 'Draft', 'Revision recorded'),
+    (Locale('fr'), 'Brouillon', 'Version créée'),
+  ]) {
+    testWidgets(
+      'self claim displays current revision creation time in ${locale.$1.languageCode}',
+      (tester) async {
+        const revisionCreatedAt = '2026-12-01T11:42:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'draft', 1)]));
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'draft',
+              version: 1,
+              revisions: [
+                {
+                  'revision': 1,
+                  'incurred_on': '2026-11-30',
+                  'amount': '10.00',
+                  'currency': 'USD',
+                  'category_id': 'category-a',
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': 'Current purpose',
+                  'created_at': revisionCreatedAt,
+                },
+              ],
+            ));
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(locale.$2).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text(revisionCreatedAt), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

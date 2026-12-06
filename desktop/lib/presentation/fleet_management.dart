@@ -63,6 +63,16 @@ String _fleetExpenseType(BuildContext context, String value) => switch (value) {
   _ => _fleetText(context, 'نوع مصروف آخر', 'Other expense type', 'Autre type de dépense'),
 };
 
+String? _fleetCorrectionLabel(BuildContext context, Object? correctsRecordId) =>
+    correctsRecordId is String && correctsRecordId.trim().isNotEmpty
+        ? _fleetText(
+            context,
+            'تصحيح لسجل سابق',
+            'Correction of a prior record',
+            'Correction d’un dossier antérieur',
+          )
+        : null;
+
 String _fleetAssignmentStatus(BuildContext context, String value) => switch (value) {
   'active' => _fleetText(context, 'قيد الاستخدام', 'Active', 'En cours'),
   'returned' => _fleetText(context, 'مُعادة', 'Returned', 'Retourné'),
@@ -1454,6 +1464,10 @@ class _FleetVehicleDetailsDialogState
                   final completedOn = row['completed_on'] as String?;
                   final dueOn = row['due_on'] as String?;
                   final reference = row['reference'] as String?;
+                  final correction = _fleetCorrectionLabel(
+                    context,
+                    row['corrects_record_id'],
+                  );
                   final facts = [
                     '${row['scheduled_on']} · ${_fleetText(context, 'العداد', 'Odometer', 'Compteur')} ${row['odometer_km']} km',
                     if (completedOn != null && completedOn.isNotEmpty)
@@ -1464,6 +1478,7 @@ class _FleetVehicleDetailsDialogState
                     if (reference != null && reference.isNotEmpty)
                       '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
                     if (amount != null) amount,
+                    if (correction != null) correction,
                   ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -1505,6 +1520,10 @@ class _FleetVehicleDetailsDialogState
                   final vendor = row['vendor'] as String?;
                   final reference = row['reference'] as String?;
                   final odometer = row['odometer_km'];
+                  final correction = _fleetCorrectionLabel(
+                    context,
+                    row['corrects_record_id'],
+                  );
                   final facts = [
                     row['occurred_on'] as String,
                     if (vendor != null && vendor.isNotEmpty) vendor,
@@ -1512,6 +1531,7 @@ class _FleetVehicleDetailsDialogState
                       '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
                     if (odometer is int)
                       '${_fleetText(context, 'العداد', 'Odometer', 'Compteur')}: $odometer km',
+                    if (correction != null) correction,
                   ].join(' · ');
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
