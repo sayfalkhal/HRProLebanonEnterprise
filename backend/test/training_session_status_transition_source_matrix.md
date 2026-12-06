@@ -2,7 +2,7 @@
 
 Source review found that the API and request parser enforce the approved session lifecycle, but the database had only a generic version guard. The session status vocabulary has no separate archive state; `cancelled` and `completed` are terminal. The direct `hr_dev_api` grant and RLS policies allowed INSERT/UPDATE statements that could create a terminal session or reopen a cancelled/completed session while registrations and results referenced it.
 
-Base pin: `batch/B010` at `7ab13ae46d7a85b7a828a943583c6479618338c7`.
+Base pin: `batch/B010` at `6d64b6ca3d4fa547eed5fdc2fcc3df62d874d34e`.
 
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
