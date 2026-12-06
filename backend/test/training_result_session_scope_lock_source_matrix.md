@@ -2,6 +2,8 @@
 
 Source-only regression coverage for direct result updates racing session branch changes. Tests and checks are **NOT RUN**.
 
+Current base pin: `batch/B010` at `f04ad1ff6cb962c042ab24787027718f7afc0107`.
+
 | Invariant | Source evidence | Status |
 | --- | --- | --- |
 | Result review scope | Additive migration140 locks the parent session `FOR SHARE` before evaluating branch-scoped `training.review` access. | NOT RUN |
