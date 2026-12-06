@@ -2,6 +2,8 @@
 
 Source under review: `MyExpenseClaimsResult.fromJson` and `_myExpenseClaimDetail` in `lib/data/host_client.dart`. Tests are **NOT RUN**.
 
+Current audit base: `batch/B010@a68714acbb4aa3fb3d30e72ecbf25bdcfee47c57`.
+
 | Invariant | Scenario | Status |
 |---|---|---|
 | Capability allowlist | List and detail DTOs retain only known self-service capability keys. | NOT RUN |
