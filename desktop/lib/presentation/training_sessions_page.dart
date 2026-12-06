@@ -99,6 +99,13 @@ bool _validSessionTimestamp(String value) {
   return hours <= 14 && minutes <= 59 && (hours != 14 || minutes == 0);
 }
 
+String _trainingBranchLabel(BranchRecord branch, String locale) {
+  final localizedName = branch.names[locale]?.trim();
+  if (localizedName != null && localizedName.isNotEmpty) return localizedName;
+  final code = branch.code.trim();
+  return code.isNotEmpty ? code : branch.id;
+}
+
 class TrainingSessionsPage extends ConsumerStatefulWidget {
   const TrainingSessionsPage({super.key, required this.company});
 
@@ -225,12 +232,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
   String _branchDisplayName(String branchId, String locale) {
     for (final branch in _branches) {
       if (branch.id != branchId) continue;
-      final localizedName = branch.names[locale]?.trim();
-      if (localizedName != null && localizedName.isNotEmpty) {
-        return localizedName;
-      }
-      final code = branch.code.trim();
-      return code.isNotEmpty ? code : branch.id;
+      return _trainingBranchLabel(branch, locale);
     }
     return branchId;
   }
@@ -530,7 +532,7 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
                             for (final branch in _branches)
                               DropdownMenuItem(
                                 value: branch.id,
-                                child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code),
+                                child: Text(_trainingBranchLabel(branch, Localizations.localeOf(context).languageCode)),
                               ),
                           ],
                           onChanged: (value) {
@@ -907,7 +909,7 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
                             for (final branch in widget.branches.where((branch) => branch.id == widget.scopeBranchId))
                               DropdownMenuItem(
                                 value: branch.id,
-                                child: Text(branch.names[Localizations.localeOf(context).languageCode] ?? branch.code),
+                                child: Text(_trainingBranchLabel(branch, Localizations.localeOf(context).languageCode)),
                               ),
                           ],
                           onChanged: (value) {
