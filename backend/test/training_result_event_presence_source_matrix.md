@@ -1,0 +1,13 @@
+# F46 training result audit-event presence source matrix
+
+Base pin: `batch/B010` at `cdd66c8dcaad14cd91f85f1a2f48ea7f1242e951`.
+
+| Invariant | Source evidence | Status |
+| --- | --- | --- |
+| API atomicity | Result creation and the shared attendance, follow-up, and review mutation path insert their event in the same transaction as the resource write. | NOT RUN |
+| Version/type mapping | `last_change_kind` maps to `result_created`, `attendance_recorded`, `follow_up_changed`, or `result_reviewed`; the corresponding event must match company, result, version, type, and `last_changed_by`. | NOT RUN |
+| Event cardinality | Migration117's unique `(company_id,result_id,resource_version)` index limits each result version to one event; migration145 requires that event at deferred commit. | NOT RUN |
+| Direct DML | A scoped direct INSERT/UPDATE cannot commit a session-linked result version without its matching event in the same transaction. Existing successful direct-write fixtures append their events; intentional denied writes abort. | NOT RUN |
+| Legacy compatibility | The additive trigger skips a result row whose `session_id` is NULL; it does not edit or backfill prior versions. The current result schema requires a session, and no legacy migration is changed. | NOT RUN |
+| Trigger safety | The constraint trigger is AFTER INSERT/UPDATE and DEFERRABLE INITIALLY DEFERRED, so API/DML can append the event after the result statement but before commit. The SECURITY DEFINER helper fixes `search_path`, is revoked from PUBLIC, and adds no table/schema alteration. | NOT RUN |
+| Test restriction | Source regression coverage and fixture changes are written only. Tests, checks, build, analyze, format, and setup are NOT RUN. | NOT RUN |

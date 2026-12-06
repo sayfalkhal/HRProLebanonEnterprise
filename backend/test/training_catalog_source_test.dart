@@ -521,6 +521,21 @@ void main() {
               'registration': registrationB, 'actor': manager,
             },
           )).single.first as String;
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
+                resource_version)
+              VALUES
+                (CAST(@company AS uuid),CAST(@result_a AS uuid),CAST(@actor AS uuid),
+                  'result_created',1),
+                (CAST(@company AS uuid),CAST(@result_b AS uuid),CAST(@actor AS uuid),
+                  'result_created',1)
+            '''),
+            parameters: {
+              'company': company, 'result_a': resultA, 'result_b': resultB,
+              'actor': manager,
+            },
+          );
 
           legacyTraining = (await tx.execute(
             Sql.named('''
@@ -2513,6 +2528,12 @@ void main() {
         });
         expect(validResultInsert, hasLength(1));
         resultC = validResultInsert.single.first as String;
+        await asActor(attendanceActor, '''
+          INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
+            resource_version)
+          VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
+            'result_created',1)
+        ''', {'company': company, 'result': resultC, 'actor': attendanceActor});
         final invitedResultCode = await sqlState(() => asActor(attendanceActor, '''
           INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
             attendance_status,completion_status,follow_up_status,review_status,created_by)
