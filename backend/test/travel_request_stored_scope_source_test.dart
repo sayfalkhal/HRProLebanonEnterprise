@@ -41,6 +41,11 @@ void main() {
     'Future<Map<String, dynamic>> _requestMutation({',
     'Future<Map<String, dynamic>> _submitInTransaction(',
   );
+  final sensitiveScope = _section(
+    travel,
+    'Future<void> _requireSensitiveScope(',
+    'Future<void> _requireSensitiveEmployee(',
+  );
   final requestRead = _policy(
     migration,
     'CREATE POLICY travel_request_read ON hr.travel_request FOR SELECT USING (',
@@ -71,6 +76,9 @@ void main() {
       expect(reviewQueue, contains("r.status='pending_approval'"));
       expect(reviewQueue, contains('AND CASE WHEN r.branch_id IS NULL'));
       expect(reviewQueue, contains("hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')"));
+      expect(sensitiveScope, contains('CASE WHEN CAST(@branch AS uuid) IS NULL'));
+      expect(sensitiveScope, contains("hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"));
+      expect(sensitiveScope, contains("hr.can_access_branch(CAST(@company AS uuid),CAST(@branch AS uuid),"));
     });
 
     test('request detail authorizes from the locked request branch before reading children', () {
@@ -113,16 +121,24 @@ void main() {
 
     test('RLS keeps request read/update and decision/event inserts at stored branch scope', () {
       expect(requestRead, contains("hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')"));
+      expect(requestRead, contains('CASE WHEN branch_id IS NULL'));
+      expect(requestRead, contains("hr.can_access(company_id,'employee.read_sensitive')"));
       expect(requestRead, contains('hr.travel_scope_access(company_id,branch_id,\'travel.read\')'));
       expect(requestRead, contains("hr.travel_scope_access(company_id,branch_id,'travel.review')"));
       expect(requestUpdate, contains("hr.can_access_branch(company_id,branch_id,'employee.read_sensitive')"));
+      expect(requestUpdate, contains('CASE WHEN branch_id IS NULL'));
+      expect(requestUpdate, contains("hr.can_access(company_id,'employee.read_sensitive')"));
       expect(requestUpdate, contains("hr.travel_scope_access(company_id,branch_id,'travel.manage')"));
       expect(requestUpdate, contains("hr.travel_scope_access(company_id,branch_id,'travel.review')"));
       expect(decisionInsert, contains('r.branch_id'));
+      expect(decisionInsert, contains('CASE WHEN r.branch_id IS NULL'));
+      expect(decisionInsert, contains("hr.can_access(r.company_id,'employee.read_sensitive')"));
       expect(decisionInsert, contains("hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')"));
       expect(decisionInsert, contains("hr.travel_scope_access(r.company_id,r.branch_id,'travel.review')"));
       expect(decisionInsert, contains('actor_id=hr.actor_id()'));
       expect(eventInsert, contains('r.branch_id'));
+      expect(eventInsert, contains('CASE WHEN r.branch_id IS NULL'));
+      expect(eventInsert, contains("hr.can_access(r.company_id,'employee.read_sensitive')"));
       expect(eventInsert, contains("hr.can_access_branch(r.company_id,r.branch_id,'employee.read_sensitive')"));
       expect(eventInsert, contains("hr.travel_scope_access(r.company_id,r.branch_id,'travel.review')"));
       expect(requestRead, isNot(contains('hr.employee')));

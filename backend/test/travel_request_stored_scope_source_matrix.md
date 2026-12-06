@@ -2,7 +2,7 @@
 
 Source-only regression coverage for the F43 stored-request-scope authorization
 fix in #429 / migration123. Current B010 source base:
-`04cbb3b379d408a64570ef82c3458a57016328c3`. All data is synthetic and
+`56b0b4d5532c42db01812e7aee1afce0b64e81df`. All data is synthetic and
 **NOT RUN**; no functional acceptance is claimed.
 
 | Surface | Source case | Expected behavior |
