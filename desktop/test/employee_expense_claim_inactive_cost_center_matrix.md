@@ -9,4 +9,4 @@ Widget source: `employee_expense_claims_widget_test.dart`, test `inactive saved 
 | Replace with active center | Sends selected active UUID | Same | Same | New draft revision uses the user's explicit active selection. |
 | Explicitly unassign | Sends `cost_center_id: null` | Same | Same | Null is submitted only after selecting the localized Unassigned option. |
 
-The source fixture uses synthetic IDs and labels. Tests/checks were written but NOT RUN under the repository policy. Base: `batch/B010@78fe86f4ac6fa9d2334a7cea4208ebcd4e0218a4`.
+The source fixture uses synthetic IDs and labels. Tests/checks were written but NOT RUN under the repository policy. Base after normal sync: `batch/B010@91b775427a81db21148bb98ee12cc64f36ee6824`.
