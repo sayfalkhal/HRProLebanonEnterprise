@@ -368,6 +368,11 @@ readScheduleHolidaysByEmployee(
         sources.any((source) => source['applicability'] != row[5])) {
       throw const OperationConflict();
     }
+    if (expectedSources == 1 &&
+        (sources.single['rule_id'] != row[8] ||
+            sources.single['effective_from'] != row[9])) {
+      throw const OperationConflict();
+    }
     final sourceKinds = sources.map((source) => source['source_kind']).toSet();
     final validShape = switch (row[7]) {
       'company' => expectedSources == 0 && sourceKinds.isEmpty,
