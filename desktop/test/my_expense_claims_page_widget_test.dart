@@ -376,9 +376,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها', 'وجبات', 'غير متاح'),
-    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved', 'Meals', 'Unavailable'),
-    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée', 'Repas', 'Indisponible'),
+    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها', 'وجبات', 'غير متاح', 'مركز تكلفة مسجل'),
+    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved', 'Meals', 'Unavailable', 'Cost center recorded'),
+    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée', 'Repas', 'Indisponible', 'Centre de coûts enregistré'),
   ]) {
     testWidgets(
       'self claim exposes earlier revision values for ${locale.$1.languageCode}',
@@ -400,7 +400,7 @@ void main() {
                   'currency': 'USD',
                   'category_id': 'category-a',
                   'project_reference': null,
-                  'cost_center_id': null,
+                  'cost_center_id': 'cost-center-secret-id',
                   'purpose': 'Original purpose',
                   'created_at': '2026-11-01T09:00:00Z',
                 },
@@ -422,7 +422,7 @@ void main() {
                   'currency': 'USD',
                   'category_id': null,
                   'project_reference': null,
-                  'cost_center_id': null,
+                  'cost_center_id': 'cost-center-secret-id',
                   'purpose': 'Current purpose',
                   'created_at': '2026-12-15T09:00:00Z',
                 },
@@ -443,6 +443,7 @@ void main() {
 
         expect(find.text(locale.$2), findsOneWidget);
         expect(find.text('Corrected purpose'), findsOneWidget);
+        expect(find.text(locale.$7), findsOneWidget);
         final revision = find.byKey(const ValueKey('my-expense-claim-revision-1'));
         await tester.ensureVisible(revision);
         await tester.tap(revision);
@@ -451,6 +452,8 @@ void main() {
         expect(find.text('Original purpose'), findsOneWidget);
         expect(find.text('10.00 USD'), findsOneWidget);
         expect(find.text(locale.$5), findsOneWidget);
+        expect(find.text(locale.$7), findsNWidgets(2));
+        expect(find.text('cost-center-secret-id'), findsNothing);
         final archivedRevision = find.byKey(
           const ValueKey('my-expense-claim-revision-2'),
         );

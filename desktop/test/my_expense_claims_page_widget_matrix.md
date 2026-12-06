@@ -10,7 +10,10 @@ at `4f7d0d8cd0342f9d9fed2c435649dced4afba53b`), and W2 PR #620 at
 `8740495982241798303715f6b4f00ab692d4b1c1`), and PR #623 at
 `8873c7b3e4a9a66254325eeb0555be29f05f12e1` (merged into B010 at
 `c7d6143c7f1570c69388185a5027bb40da46a4f7`) for rejected-correction
-capability coverage. Current audit base:
+capability coverage, and W2 PR #631 at
+`e5f629dc964a0d6a49aee01401392f04a23561a3` (merged into B010 at
+`45a5ef3507a9b91742a89a97714be013dc9cfdbc`) for prior-revision categories.
+Current audit base:
 `batch/B010@5a24eedb7c203477f748a3fb188926ab7200c3bf`. All widget and source
 assertions are **NOT RUN**.
 
@@ -22,6 +25,7 @@ assertions are **NOT RUN**.
 | Self-service review-cycle history | AR/EN/FR localize cycle/step outcomes and reason/time labels; free-text reasons remain verbatim, timestamps remain ISO-UTC, null decisions show pending, and reviewer/actor IDs stay hidden for decided and pending steps. | NOT RUN |
 | No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service revision history | Earlier immutable revisions expand to show saved date, amount/currency, category, purpose, and project reference when present. Category labels use authorized localized choices; a no-longer-available category stays generic and never exposes its ID. Labels are localized AR/EN/FR. | NOT RUN |
+| Self-service cost-center reference | Current and earlier revisions with a stored cost-center reference show a localized presence label in AR/EN/FR while suppressing the opaque identifier. | NOT RUN |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |
 | Create authorization | The new-claim action appears only when the server response grants `can_create_draft` and supplies `employee_version`. | NOT RUN |
 | Create concurrency | Draft creation sends the employee version in `If-Match` and an operation ID; payload has no employee or branch selector. | NOT RUN |
