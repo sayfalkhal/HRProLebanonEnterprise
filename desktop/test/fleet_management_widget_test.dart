@@ -650,6 +650,82 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'vehicle status filter sends only the selected supported status in AR EN FR',
+    (tester) async {
+      const cases = [
+        (
+          locale: Locale('ar'),
+          label: 'حالة المركبة',
+          all: 'كل الحالات',
+          maintenance: 'صيانة',
+        ),
+        (
+          locale: Locale('en'),
+          label: 'Vehicle status',
+          all: 'All statuses',
+          maintenance: 'Maintenance',
+        ),
+        (
+          locale: Locale('fr'),
+          label: 'Statut du véhicule',
+          all: 'Tous les statuts',
+          maintenance: 'Entretien',
+        ),
+      ];
+      for (final testCase in cases) {
+        final listRequests = <http.Request>[];
+        final maintenanceVehicle = {
+          ..._vehicle(),
+          'id': '94000000-0000-4000-a000-000000000002',
+          'plate': 'SYN-MAINT',
+          'status': 'maintenance',
+        };
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _vehiclesPath) {
+            listRequests.add(request);
+            return request.url.queryParameters['status'] == 'maintenance'
+                ? _json({'vehicles': [maintenanceVehicle]}, 200)
+                : _json({'vehicles': [_vehicle(), maintenanceVehicle]}, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await _mount(tester, client, locale: testCase.locale);
+        expect(listRequests, hasLength(1));
+        expect(listRequests.single.url.queryParameters, isEmpty);
+        expect(find.text(testCase.label), findsOneWidget);
+        expect(find.text(testCase.all), findsOneWidget);
+        expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('fleet-vehicle-94000000-0000-4000-a000-000000000002')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.maintenance).last);
+        await tester.pumpAndSettle();
+        expect(listRequests, hasLength(2));
+        expect(listRequests.last.url.queryParameters, {'status': 'maintenance'});
+        expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('fleet-vehicle-94000000-0000-4000-a000-000000000002')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('fleet-vehicle-status-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.all).last);
+        await tester.pumpAndSettle();
+        expect(listRequests, hasLength(3));
+        expect(listRequests.last.url.queryParameters, isEmpty);
+        expect(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('branch fleet reader sees reads but no mutation affordances', (tester) async {
     final capabilityRequests = <http.Request>[];
     final client = MockClient((request) async {
