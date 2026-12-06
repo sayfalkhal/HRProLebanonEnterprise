@@ -199,6 +199,7 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
   final _summaryTo = TextEditingController();
   final _summaryBranchId = TextEditingController();
   List<Map<String, dynamic>> _vehicles = [];
+  String _vehicleStatusFilter = '';
   bool _loading = true;
   Object? _error;
   int _loadGeneration = 0;
@@ -323,7 +324,11 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
     try {
       final vehicles = await ref
           .read(hostProvider)
-          .fleetVehicles(token, widget.company.id);
+          .fleetVehicles(
+            token,
+            widget.company.id,
+            status: _vehicleStatusFilter.isEmpty ? null : _vehicleStatusFilter,
+          );
       if (mounted && generation == _loadGeneration) {
         setState(() => _vehicles = vehicles);
       }
@@ -638,6 +643,44 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
               const SizedBox(height: 20),
               _summaryCard(context),
               const SizedBox(height: 20),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('fleet-vehicle-status-filter'),
+                value: _vehicleStatusFilter,
+                decoration: InputDecoration(
+                  labelText: _fleetText(
+                    context,
+                    'حالة المركبة',
+                    'Vehicle status',
+                    'Statut du véhicule',
+                  ),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(
+                      _fleetText(context, 'كل الحالات', 'All statuses', 'Tous les statuts'),
+                    ),
+                  ),
+                  for (final status in const [
+                    'active',
+                    'inactive',
+                    'disposed',
+                    'maintenance',
+                  ])
+                    DropdownMenuItem(
+                      value: status,
+                      child: Text(_fleetStatus(context, status)),
+                    ),
+                ],
+                onChanged: _loading
+                    ? null
+                    : (status) {
+                        if (status == null || status == _vehicleStatusFilter) return;
+                        setState(() => _vehicleStatusFilter = status);
+                        _load();
+                      },
+              ),
+              const SizedBox(height: 12),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(32),
@@ -670,9 +713,15 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
                     child: Text(
                       _fleetText(
                         context,
-                        'لا توجد مركبات في نطاق صلاحياتك.',
-                        'No vehicles are available in your access scope.',
-                        'Aucun véhicule n’est disponible dans votre périmètre d’accès.',
+                        _vehicleStatusFilter.isEmpty
+                            ? 'لا توجد مركبات في نطاق صلاحياتك.'
+                            : 'لا توجد مركبات بهذه الحالة في نطاق صلاحياتك.',
+                        _vehicleStatusFilter.isEmpty
+                            ? 'No vehicles are available in your access scope.'
+                            : 'No vehicles with this status are available in your access scope.',
+                        _vehicleStatusFilter.isEmpty
+                            ? 'Aucun véhicule n’est disponible dans votre périmètre d’accès.'
+                            : 'Aucun véhicule avec ce statut n’est disponible dans votre périmètre d’accès.',
                       ),
                       textAlign: TextAlign.center,
                     ),
