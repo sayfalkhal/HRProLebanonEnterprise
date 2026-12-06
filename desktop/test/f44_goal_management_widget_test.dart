@@ -248,6 +248,59 @@ void main() {
   for (final localeCase in [
     (
       locale: 'ar',
+      invalidDecimalMessage: 'أدخل قيمة عشرية صالحة.',
+    ),
+    (
+      locale: 'en',
+      invalidDecimalMessage: 'Enter a valid decimal value.',
+    ),
+    (
+      locale: 'fr',
+      invalidDecimalMessage: 'Saisissez une valeur décimale valide.',
+    ),
+  ]) {
+    testWidgets(
+      'manual actual rejects exponent notation in ${localeCase.locale}',
+      (tester) async {
+        final client = _FakeF44GoalClient()
+          ..record = _goal(
+            capabilities: const F44GoalCapabilities(canSubmitActual: true),
+          );
+        await tester.pumpWidget(
+          _app(
+            F44GoalDetailPage(goalId: 'goal-a', client: client),
+            locale: localeCase.locale,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('f44-goal-record-actual')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('f44-goal-manual-actual-date')),
+          '2026-08-01',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('f44-goal-manual-actual-value')),
+          '1e3',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('f44-goal-manual-actual-save')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(localeCase.invalidDecimalMessage), findsOneWidget);
+        expect(client.actualInput, isNull);
+        expect(client.actualOperationId, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final localeCase in [
+    (
+      locale: 'ar',
       employeeScopeLabel: 'موظف',
       invalidDateMessage: 'استخدم التاريخ بصيغة YYYY-MM-DD.',
     ),
