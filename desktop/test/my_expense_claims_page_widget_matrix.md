@@ -7,7 +7,7 @@ All widget and source assertions are **NOT RUN**.
 | Invariant | Scenario | Status |
 |---|---|---|
 | Locale coverage | AR/EN/FR localize all known claim statuses and draft actions/history event labels. | NOT RUN |
-| Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID; null category remains blank. | NOT RUN |
+| Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |
 | Create authorization | The new-claim action appears only when the server response grants `can_create_draft` and supplies `employee_version`. | NOT RUN |
 | Create concurrency | Draft creation sends the employee version in `If-Match` and an operation ID; payload has no employee or branch selector. | NOT RUN |

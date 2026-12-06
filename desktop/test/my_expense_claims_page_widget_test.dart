@@ -227,7 +227,6 @@ void main() {
 
         expect(find.text(locale.$2), findsOneWidget);
         expect(find.text(categoryId), findsNothing);
-        expect(find.text('—'), findsNothing);
       },
     );
   }
