@@ -376,9 +376,9 @@ void main() {
   }
 
   for (final locale in [
-    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها'),
-    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved'),
-    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée'),
+    (Locale('ar'), 'سجل الإصدارات السابقة', 'الإصدار 1', 'موافق عليها', 'وجبات', 'غير متاح'),
+    (Locale('en'), 'Previous revisions', 'Revision 1', 'Approved', 'Meals', 'Unavailable'),
+    (Locale('fr'), 'Versions précédentes', 'Version 1', 'Approuvée', 'Repas', 'Indisponible'),
   ]) {
     testWidgets(
       'self claim exposes earlier revision values for ${locale.$1.languageCode}',
@@ -409,11 +409,22 @@ void main() {
                   'incurred_on': '2026-12-01',
                   'amount': '12.50',
                   'currency': 'USD',
-                  'category_id': 'category-a',
+                  'category_id': 'archived-category-id',
                   'project_reference': null,
                   'cost_center_id': null,
                   'purpose': 'Corrected purpose',
                   'created_at': '2026-12-01T09:00:00Z',
+                },
+                {
+                  'revision': 3,
+                  'incurred_on': '2026-12-15',
+                  'amount': '15.00',
+                  'currency': 'USD',
+                  'category_id': null,
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': 'Current purpose',
+                  'created_at': '2026-12-15T09:00:00Z',
                 },
               ],
             ));
@@ -439,6 +450,15 @@ void main() {
         expect(find.text(locale.$3), findsOneWidget);
         expect(find.text('Original purpose'), findsOneWidget);
         expect(find.text('10.00 USD'), findsOneWidget);
+        expect(find.text(locale.$5), findsOneWidget);
+        final archivedRevision = find.byKey(
+          const ValueKey('my-expense-claim-revision-2'),
+        );
+        await tester.ensureVisible(archivedRevision);
+        await tester.tap(archivedRevision);
+        await tester.pumpAndSettle();
+        expect(find.text(locale.$6), findsOneWidget);
+        expect(find.text('archived-category-id'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

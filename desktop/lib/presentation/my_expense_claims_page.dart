@@ -471,6 +471,30 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
                       '${rawRevision['amount'] ?? '—'} ${rawRevision['currency'] ?? ''}',
                     ),
                     _value(
+                      _myClaimText(context, 'الفئة', 'Category', 'Catégorie'),
+                      () {
+                        ExpenseClaimCategoryChoice? revisionCategory;
+                        for (final choice in _choices?.categories ??
+                            const <ExpenseClaimCategoryChoice>[]) {
+                          if (choice.id == rawRevision['category_id']) {
+                            revisionCategory = choice;
+                            break;
+                          }
+                        }
+                        return revisionCategory?.label(locale) ??
+                            (rawRevision['category_id'] is String &&
+                                    (rawRevision['category_id'] as String)
+                                        .isNotEmpty
+                                ? _myClaimText(
+                                    context,
+                                    'غير متاح',
+                                    'Unavailable',
+                                    'Indisponible',
+                                  )
+                                : '—');
+                      }(),
+                    ),
+                    _value(
                       _myClaimText(context, 'الغرض', 'Purpose', 'Motif'),
                       '${rawRevision['purpose'] ?? '—'}',
                     ),
