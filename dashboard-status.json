@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T00:46:04Z",
+  "updatedAt": "2026-12-06T00:50:53Z",
   "currentPhase": 4,
-  "currentSubphase": "Merged #622 after conflict resolution and W6 current-base review. F42 matrix retains both #620 prior revisions and #614 unavailable/empty category assertions. W3 disclosed one accidental `git diff --check` during conflict inspection (no output); no tests/build/analyze/format ran. #623/#624 await normal sync to new B010@8740495 and exact review.",
+  "currentSubphase": "Merged #622 and synchronized #623/#624 to current B010. #623 is W6-cleared; #624 has new fixture sentinels/null pending cases, with one remaining assertion requested for pending reviewer ID absence. F47 `fuel` proposal #625 was closed before merge after later owner clarification #360/7431772296; no source changed. B010 already keeps fuel only in ExpenseRecord. W1 now audits attendance/schedule backend F21/F23/F25/F26.",
   "currentBatch": "batch/B010@8740495982241798303715f6b4f00ab692d4b1c1",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@8740495 integrates #622 source coverage for unavailable-vs-empty categories alongside prior-revision history, plus #619/#620/#621 and all earlier F42/F43/F44/F46 reviewed work. #623 F42 rejected-claim correction UI and #624 F42 review-cycle UI need normal sync to current B010 and exact review. All owner gates (#216/#220/#224/#228/#342/#360/#404) remain open. TestGate locked; tests NOT RUN.",
-  "next": "Sync #623/#624 to B010@8740495 and preserve all F42 matrix rows; obtain exact W4/W6 reviews and integrate. Continue W1 F47 backend audit and W5 F46 UI audit; do not change owner-gated permissions.",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@8740495 contains reviewed F42/F43/F44/F46 work through #622. #623 rejected-claim correction UI is current-base and W6-cleared; #624 review-cycle UI is current-base and awaiting one precise sentinel-absence assertion plus re-review. PR #625 was closed unmerged because later owner contract says fuel is only an ExpenseRecord type; current B010 matches. Owner gates #216/#220/#224/#228/#342/#360/#404 remain. TestGate locked; tests NOT RUN.",
+  "next": "Finish #624 pending-reviewer sentinel assertion and exact reviews; merge #623/#624 to B010. Continue W1 attendance/schedule backend audit, W2 F42 UI, W5 F43/F46 UI, and monitor owner decisions. Keep all 66 requirements and avoid inferred financial/permission rules.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate synced #623/#624 after exact review, monitor owner decisions, and refresh B010 dashboard.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
+      "task": "Integrate current-base #623/#624 after exact review; record owner decision corrections and keep dashboard current.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
       "branch": "B010@8740495; gh-pages dashboard",
-      "lastDelivery": "Merged #622 after W6 review and documented conflict resolution.",
-      "backupTask": "Direct exact-head review and batch-only integration."
+      "lastDelivery": "Merged #622; resolved fuel contract conflict without source change; recorded PR #625 closure.",
+      "backupTask": "Direct source review and B010-only integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit F47 fleet backend mutation/RLS paths against #360, excluding unresolved SELECT/export/ISO rules; fix only a clearly approved issue.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
-      "branch": "F47 backend audit",
-      "lastDelivery": "F28/F42/F43/F46 audits found no unblocked backend gap; current F47 audit underway.",
-      "backupTask": "Monitor GitHub owner replies and continue approved source audits."
+      "task": "Audit attendance/schedule backend F21/F23/F25/F26 against latest approved contracts; implement only a safe, unblocked narrow gap.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
+      "branch": "Phase 3 backend audit",
+      "lastDelivery": "F47 audit confirmed latest #360 rule; PR #625 closed unmerged with no code integrated.",
+      "backupTask": "Continue independent backend backlog audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Sync #623/#624 normally to B010@8740495, preserve all merged category/revision-history matrix rows, update exact PR bodies, request reviews.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
-      "branch": "F42 PR #623/#624",
-      "lastDelivery": "Found rejected correction action gap and review-cycle history UI gap under #220.",
-      "backupTask": "Continue F42 self-service UI audit."
+      "task": "Finish #624 review-cycle widget coverage: assert pending reviewer sentinel is absent, preserve null pending and all prior F42 rows, then exact re-review.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
+      "branch": "PR #624",
+      "lastDelivery": "Synced #623/#624 to B010@8740495; #623 is W6-cleared.",
+      "backupTask": "Continue distinct F42 self-service UI audit."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Audit #624 F42 review-cycle widget cases and matrix against #220; identify any narrow coverage mismatch without running tests.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
+      "task": "Review #624 updated sentinel/null coverage and preserve merged category/revision/rejected-correction matrix assertions.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
       "branch": "F42 coverage review",
-      "lastDelivery": "Merged #622 category null-vs-unavailable source coverage; preserved #620 history row.",
-      "backupTask": "Source coverage for next approved UI change."
+      "lastDelivery": "Merged #622; corrected category matrix conflict and disclosed accidental diff-check.",
+      "backupTask": "Coverage for next approved UI/backend fix."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact-review #623/#624 after W2 current-base sync; ensure capability gates, hidden IDs, and matrix accuracy.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
+      "task": "Re-review #624 after W2 pending-reviewer sentinel assertion; verify exact current base and matrix includes all prior F42 coverage.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
       "branch": "F42 source review",
-      "lastDelivery": "Cleared #621/#619/#622 exact heads; no tests.",
-      "backupTask": "Review next exact current-base PR."
+      "lastDelivery": "Confirmed B010 fuel-as-expense contract and withdrew obsolete #625 review.",
+      "backupTask": "Review next exact B010 PR."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Continue F46 UI source audit under #453, exclude #457 reporting; identify one more safe UI improvement or document no-gap evidence.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
-      "branch": "F46 UI audit",
-      "lastDelivery": "Merged #621 course-type selector and existing untyped-session edit handling.",
-      "backupTask": "F43 manager UI audit excluding #404 links."
+      "task": "Continue F43/F46 UI audit under current owner contracts; exclude #404 claims, #457 time fields, and outdated #360 fuel service interpretation.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
+      "branch": "F43/F46 UI audit",
+      "lastDelivery": "#621 merged; found no extra F46 screen gap and verified F43 revision history already renders.",
+      "backupTask": "Identify another safe UI slice from the 66-item scope."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact-review #623/#624 after sync and continue monitoring #220 owner decision on reviewer employee.read_sensitive; no tests.",
-      "updatedAt": "2026-12-06T00:46:04Z",
-      "lastConfirmedAt": "2026-12-06T00:46:04Z",
-      "branch": "F42 PR review",
-      "lastDelivery": "Cleared #621/#622; posted F42 correction and review-cycle findings.",
-      "backupTask": "F42 backend source audit outside #220 owner gates."
+      "task": "Review #624 after pending-reviewer sentinel assertion; monitor #220 owner response and continue independent F42 audit.",
+      "updatedAt": "2026-12-06T00:50:53Z",
+      "lastConfirmedAt": "2026-12-06T00:50:53Z",
+      "branch": "F42 review",
+      "lastDelivery": "W6-cleared #623 at current B010; asked for pending reviewer ID assertion in #624.",
+      "backupTask": "Review next current-base PR."
     }
   ],
   "items": [
@@ -7909,6 +7909,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Merged #622 after current-base W6 review and resolved matrix conflict by preserving #620 prior revisions and #614 category fallback rows. W3 disclosed accidental `git diff --check` during conflict inspection with no output; no runtime/tests/build/analyze/format ran. B010@8740495. #623 rejected-claim correction and #624 review-cycle display need normal sync and exact review. W1 audits F47 backend, W5 F46 UI; owner decisions remain open, all 66 retained, TestGate locked."
+    },
+    {
+      "at": "2026-12-06T00:50:53Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#623/#624 are synced on B010@8740495. #623 is W6-clear; #624 received sentinel IDs/null pending fixture cases, with one assertion still required for pending reviewer-ID absence. A proposed #625 ServiceRecord fuel change was closed unmerged after checking newer owner clarification #360/7431772296; no code entered B010, and current source correctly uses ExpenseRecord for fuel. W1 audits F21/F23/F25/F26; no tests/checks; full scope and TestGate preserved."
     }
   ],
   "progressV2": {
