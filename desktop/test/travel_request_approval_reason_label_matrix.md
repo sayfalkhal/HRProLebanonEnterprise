@@ -1,6 +1,6 @@
 # F43 approval-step reason label
 
-Base: `batch/B010@9cae6135fc413d27d5ca42ae8a821303ceb70dfb`.
+Base: `batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386`.
 The manager-only travel detail labels a nonempty approval-step reason in AR/EN/FR
 and preserves the reason text verbatim; a present timestamp keeps its localized
 Decision time label. Pending steps with null reason/time show neither label.
