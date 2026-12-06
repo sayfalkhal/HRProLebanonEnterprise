@@ -245,6 +245,64 @@ Widget _app(Widget home, {String locale = 'en'}) => MaterialApp(
 );
 
 void main() {
+  for (final localeCase in [
+    (
+      locale: 'ar',
+      employeeScopeLabel: 'موظف',
+      invalidDateMessage: 'استخدم التاريخ بصيغة YYYY-MM-DD.',
+    ),
+    (
+      locale: 'en',
+      employeeScopeLabel: 'Employee',
+      invalidDateMessage: 'Use the YYYY-MM-DD date format.',
+    ),
+    (
+      locale: 'fr',
+      employeeScopeLabel: 'Salarié',
+      invalidDateMessage: 'Utilisez le format de date AAAA-MM-JJ.',
+    ),
+  ]) {
+    testWidgets(
+      'impossible goal period date is blocked in ${localeCase.locale}',
+      (tester) async {
+        final client = _FakeF44GoalClient();
+        await tester.pumpWidget(
+          _app(
+            F44GoalCreateDialog(client: client),
+            locale: localeCase.locale,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('f44-goal-create-scope-type')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(localeCase.employeeScopeLabel).last);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('f44-goal-create-target-scope')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Employee A').last);
+        await tester.pumpAndSettle();
+
+        final periodStart = find.byKey(
+          const ValueKey('f44-goal-period-start'),
+        );
+        await tester.ensureVisible(periodStart);
+        await tester.enterText(periodStart, '2026-02-30');
+        final save = find.byKey(const ValueKey('f44-goal-create-save'));
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        expect(find.text(localeCase.invalidDateMessage), findsOneWidget);
+        expect(client.created, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('latest exact-scope capability result wins overlapping refreshes', (
     tester,
   ) async {
