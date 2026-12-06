@@ -85,9 +85,9 @@ final class TrainingRegistrations {
         'training.registration.create', session, employee, status,
       ]),
       mutate: (tx) async {
+        await _lockSensitiveEmployee(tx, company, employee);
         final locked = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, locked.branch);
-        await _lockSensitiveEmployee(tx, company, employee);
         final canCreateRegistration =
             (locked.status == 'draft' && status == 'invited') ||
             (locked.status == 'scheduled' &&
@@ -183,11 +183,13 @@ final class TrainingRegistrations {
       mutate: (tx) async {
         final session = resolvedSession!;
         final employee = resolvedEmployee!;
-        // Match the database trigger's row order: registration first, then
-        // its parent session. This avoids an API-vs-direct-DML lock inversion.
+        // Serialize employee scope before taking registration and session
+        // locks, matching result writes and the direct-DML policy path.
+        await _lockSensitiveEmployee(tx, company, employee);
         final current = await tx.execute(
           Sql.named('''
-            SELECT status,version FROM hr.training_registration
+            SELECT status,version,employee_id::text,session_id::text
+            FROM hr.training_registration
             WHERE company_id=CAST(@company AS uuid)
               AND id=CAST(@registration AS uuid)
             FOR UPDATE
@@ -195,6 +197,9 @@ final class TrainingRegistrations {
           parameters: {'company': company, 'registration': registration},
         );
         if (current.isEmpty) throw const OperationDenied();
+        if (current.single[2] != employee || current.single[3] != session) {
+          throw const OperationDenied();
+        }
         final previousStatus = current.single[0] as String;
         final currentVersion = current.single[1] as int;
         if (currentVersion != version ||
@@ -203,7 +208,6 @@ final class TrainingRegistrations {
         }
         final lockedSession = await _lockSession(tx, company, session);
         await _requireEnrollScope(tx, company, lockedSession.branch);
-        await _lockSensitiveEmployee(tx, company, employee);
         if (status != 'cancelled' && lockedSession.status != 'scheduled') {
           throw const OperationConflict();
         }
