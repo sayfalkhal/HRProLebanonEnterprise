@@ -402,6 +402,7 @@ class _FleetManagementPageState extends ConsumerState<FleetManagementPage> {
       builder: (_) => _FleetVehicleDetailsDialog(
         company: widget.company,
         vehicle: vehicle,
+        canManageScope: _canManageScope,
       ),
     );
     if (changed == true && mounted) await _load();
@@ -809,9 +810,13 @@ class _FleetReportVehicleTile extends StatelessWidget {
 }
 
 class _FleetVehicleFormDialog extends StatefulWidget {
-  const _FleetVehicleFormDialog({required this.canManageScope});
+  const _FleetVehicleFormDialog({
+    required this.canManageScope,
+    this.vehicle,
+  });
 
   final Future<bool> Function(String? branchId) canManageScope;
+  final Map<String, dynamic>? vehicle;
 
   @override
   State<_FleetVehicleFormDialog> createState() => _FleetVehicleFormDialogState();
@@ -838,6 +843,26 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
   @override
   void initState() {
     super.initState();
+    final vehicle = widget.vehicle;
+    if (vehicle != null) {
+      String value(String key) {
+        final field = vehicle[key];
+        return field == null ? '' : '$field';
+      }
+
+      _type.text = value('vehicle_type');
+      _make.text = value('make');
+      _model.text = value('model');
+      _year.text = value('year');
+      _vin.text = value('vin');
+      _plate.text = value('plate');
+      _odometer.text = value('odometer_km');
+      _branchId.text = value('branch_id');
+      _acquiredOn.text = value('acquired_on');
+      _licenseExpires.text = value('license_expires_on');
+      _insuranceExpires.text = value('insurance_expires_on');
+      _status = vehicle['status'] as String?;
+    }
     _branchId.addListener(_refreshScopeCapability);
     _refreshScopeCapability();
   }
@@ -941,7 +966,11 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(_fleetText(context, 'إضافة مركبة', 'Add vehicle', 'Ajouter un véhicule')),
+    title: Text(
+      widget.vehicle == null
+          ? _fleetText(context, 'إضافة مركبة', 'Add vehicle', 'Ajouter un véhicule')
+          : _fleetText(context, 'تعديل المركبة', 'Edit vehicle', 'Modifier le véhicule'),
+    ),
     content: SizedBox(
       width: 560,
       child: Form(
@@ -1013,9 +1042,14 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
 }
 
 class _FleetVehicleDetailsDialog extends ConsumerStatefulWidget {
-  const _FleetVehicleDetailsDialog({required this.company, required this.vehicle});
+  const _FleetVehicleDetailsDialog({
+    required this.company,
+    required this.vehicle,
+    required this.canManageScope,
+  });
   final Company company;
   final Map<String, dynamic> vehicle;
+  final Future<bool> Function(String? branchId) canManageScope;
 
   @override
   ConsumerState<_FleetVehicleDetailsDialog> createState() =>
@@ -1167,6 +1201,66 @@ class _FleetVehicleDetailsDialogState
         );
       }
       return false;
+    }
+  }
+
+  Future<void> _editVehicle() async {
+    if (!await _refreshManageCapability()) return;
+    final fields = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _FleetVehicleFormDialog(
+        canManageScope: widget.canManageScope,
+        vehicle: _vehicle,
+      ),
+    );
+    if (fields == null || !mounted) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    if (!await _refreshManageCapability()) return;
+    final branchId = fields['branch_id'] as String?;
+    if (!await widget.canManageScope(branchId)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _fleetError(context, const HostError(ApiFailure.forbidden)),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final vehicleId = widget.vehicle['id'] as String;
+    final vehicleVersion = _vehicle['version'] as int;
+    final operationKey = _fleetOperationKey(
+      'vehicle:$vehicleId',
+      fields,
+      version: vehicleVersion,
+    );
+    final operation = _pendingOperations.putIfAbsent(
+      operationKey,
+      newOperationId,
+    );
+    try {
+      await ref.read(hostProvider).updateFleetVehicle(
+        token,
+        widget.company.id,
+        vehicleId,
+        vehicleVersion,
+        operation,
+        fields,
+      );
+      _pendingOperations.remove(operationKey);
+      if (mounted) {
+        _changed = true;
+        await _load();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_fleetError(context, error))),
+        );
+      }
     }
   }
 
@@ -1358,7 +1452,7 @@ class _FleetVehicleDetailsDialogState
         licenseExpiry != null ||
         insuranceExpiry != null ||
         hasValidScope;
-    if (!hasFacts) {
+    if (!hasFacts && !_canManage) {
       return Center(
         child: Text(
           _fleetText(
@@ -1373,6 +1467,37 @@ class _FleetVehicleDetailsDialogState
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (_canManage)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
+              key: const ValueKey('fleet-edit-vehicle'),
+              onPressed: _editVehicle,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(
+                _fleetText(
+                  context,
+                  'تعديل المركبة',
+                  'Edit vehicle',
+                  'Modifier le véhicule',
+                ),
+              ),
+            ),
+          ),
+        if (!hasFacts)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Center(
+              child: Text(
+                _fleetText(
+                  context,
+                  'لا توجد بيانات للمركبة مسجلة.',
+                  'No vehicle facts are recorded.',
+                  'Aucune donnée de véhicule n’est enregistrée.',
+                ),
+              ),
+            ),
+          ),
         if (hasValidScope)
           ListTile(
             key: const ValueKey('fleet-vehicle-scope'),

@@ -1943,6 +1943,27 @@ class HostClient {
     return Map<String, dynamic>.from(body['vehicle'] as Map);
   }
 
+  Future<Map<String, dynamic>> updateFleetVehicle(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'PATCH',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
   Future<List<Map<String, dynamic>>> fleetAssignments(
     String token,
     String company,
