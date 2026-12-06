@@ -324,7 +324,7 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              '${_travelText(context, 'الإصدار', 'Revision', 'Révision')} ${revision.revision} · ${_travelRevisionKindLabel(context, revision.revisionKind)}',
+                              '${_travelText(context, 'الإصدار', 'Revision', 'Révision')} ${revision.revision} · ${_travelRevisionKindLabel(context, revision.revisionKind)}${revision.revision == request.currentRevision ? ' · ${_travelText(context, 'الإصدار الحالي', 'Current revision', 'Révision actuelle')}' : ''}',
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             const SizedBox(height: 6),
