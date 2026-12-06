@@ -347,8 +347,10 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           ),
         ],
       ),
-      body: _loading && list == null
-          ? const Center(child: CircularProgressIndicator())
+      body: list == null
+          ? _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _initialErrorPanel()
           : Row(
               children: [
                 SizedBox(
@@ -412,6 +414,18 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
   Widget _errorBanner() => MaterialBanner(
     content: Text(_errorLabel(_error!)),
     actions: [TextButton(onPressed: () => _load(retry: true), child: Text(_myClaimText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')))],
+  );
+
+  Widget _initialErrorPanel() => Center(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(_errorLabel(_error ?? StateError(''))),
+      const SizedBox(height: 8),
+      FilledButton(
+        key: const ValueKey('my-expense-claims-retry'),
+        onPressed: () => _load(retry: true),
+        child: Text(_myClaimText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+      ),
+    ]),
   );
 
   Widget _errorPanel() => Center(

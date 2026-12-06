@@ -138,6 +138,64 @@ String _between(String source, String start, String end) {
 }
 
 void main() {
+  for (final locale in [
+    (
+      Locale('ar'),
+      'تعذر تحميل المطالبة أو حفظها.',
+      'إعادة المحاولة',
+      'لا توجد مطالبات مصاريف.',
+    ),
+    (
+      Locale('en'),
+      'Could not load or save the claim.',
+      'Retry',
+      'No expense claims yet.',
+    ),
+    (
+      Locale('fr'),
+      'Impossible de charger ou d’enregistrer la demande.',
+      'Réessayer',
+      'Aucune note de frais.',
+    ),
+  ]) {
+    testWidgets(
+      'initial claim-list failure is distinct from an empty list in ${locale.$1.languageCode}',
+      (tester) async {
+        var listRequests = 0;
+        final client = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims')) {
+            listRequests++;
+            if (listRequests == 1) {
+              return _json({'error': 'unavailable'}, 503);
+            }
+            return _json(_collection([]));
+          }
+          fail('Unexpected request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        expect(find.byKey(const ValueKey('my-expense-claims-retry')), findsOneWidget);
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text(locale.$4), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('my-expense-claims-retry')));
+        await tester.pumpAndSettle();
+
+        expect(listRequests, 2);
+        expect(find.text(locale.$2), findsNothing);
+        expect(find.byKey(const ValueKey('my-expense-claims-retry')), findsNothing);
+        expect(find.text(locale.$3), findsNothing);
+        expect(find.text(locale.$4), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('removed self claim invalidates a pending detail response', (
     tester,
   ) async {
