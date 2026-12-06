@@ -1,6 +1,6 @@
 # F44 collection capability selector and participant-access matrix
 
-**Contract:** owner-approved #228 and comments #7433576282, #7433603015, and #7433604807. **Source base:** current B010@`07d858b516de69a8d03c2cb02aee78d9ba4f1adb`. This source-only coverage pins collection capability calculations and RLS access; team-target choice discovery is excluded while its owner decision remains open. Tests are **NOT RUN**.
+**Contract:** owner-approved #228 and comments #7433576282, #7433603015, and #7433604807. **Source base:** current B010@`04cbb3b379d408a64570ef82c3458a57016328c3`. This source-only coverage pins collection capability calculations and RLS access; team-target choice discovery is excluded while its owner decision remains open. Tests are **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
