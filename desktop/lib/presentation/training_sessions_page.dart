@@ -246,10 +246,26 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     if (token == null) return;
     final courses = await _loadCourses(token);
     if (courses == null || !mounted) return;
+    final configuredCourses = courses
+        .where((course) => course.trainingType != null)
+        .toList(growable: false);
+    if (configuredCourses.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_sessionText(
+            context,
+            'لا توجد دورة بنوع تدريب محدد. حدّد النوع من كتالوج التدريب أولاً.',
+            'No course has a configured training type. Set a course type in the training catalog first.',
+            'Aucun cours n’a de type de formation configuré. Définissez d’abord le type dans le catalogue.',
+          )),
+        ),
+      );
+      return;
+    }
     final draft = await showDialog<_SessionDraft>(
       context: context,
       builder: (_) => _SessionFormDialog(
-        courses: courses,
+        courses: configuredCourses,
         branches: _branches,
         companyScope: _isCompanyScope,
         scopeBranchId: _selectedBranchId,
@@ -281,11 +297,15 @@ class _TrainingSessionsPageState extends ConsumerState<TrainingSessionsPage> {
     if (token == null) return;
     final courses = await _loadCourses(token);
     if (courses == null || !mounted) return;
+    final selectableCourses = courses
+        .where((course) =>
+            course.trainingType != null || course.id == session.courseId)
+        .toList(growable: false);
     final draft = await showDialog<_SessionDraft>(
       context: context,
       builder: (_) => _SessionFormDialog(
         session: session,
-        courses: courses,
+        courses: selectableCourses,
         branches: _branches,
         companyScope: _isCompanyScope,
         scopeBranchId: _selectedBranchId,
@@ -879,7 +899,12 @@ class _SessionFormDialogState extends State<_SessionFormDialog> {
                   validator: (value) => value == null ? _required(null) : null,
                   items: [
                     for (final course in widget.courses)
-                      DropdownMenuItem(value: course.id, child: Text(course.name(Localizations.localeOf(context).languageCode))),
+                      DropdownMenuItem(
+                        value: course.id,
+                        child: Text(
+                          '${course.name(Localizations.localeOf(context).languageCode)} · ${_sessionTrainingTypeLabel(context, course.trainingType)}',
+                        ),
+                      ),
                   ],
                   onChanged: (value) => setState(() => _courseId = value),
                 ),
