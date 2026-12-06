@@ -41,6 +41,15 @@ class _UnknownEnumGoalClient implements F44GoalClient {
         source: 'future_actual_source',
         effectiveOn: '2026-08-01',
         recordedAt: '2026-08-01T10:00:00Z',
+        decision: 'future_review_decision',
+      ),
+      F44GoalResultEntry(
+        id: 'actual-pending',
+        revisionVersion: 2,
+        actual: '13.00',
+        source: 'manual',
+        effectiveOn: '2026-08-02',
+        recordedAt: '2026-08-02T10:00:00Z',
       ),
     ],
   );
@@ -65,19 +74,34 @@ void main() {
   for (final localeCase in [
     (
       locale: const Locale('ar'),
-      expected: ['حالة غير معروفة', 'اتجاه غير معروف'],
+      expected: [
+        'حالة غير معروفة',
+        'اتجاه غير معروف',
+        'قرار غير معروف',
+        'بانتظار المراجعة',
+      ],
       sourceLabel: 'مصدر غير معروف',
       historyTitle: 'سجل الهدف · تم الإنشاء',
     ),
     (
       locale: const Locale('en'),
-      expected: ['Unknown status', 'Unknown direction'],
+      expected: [
+        'Unknown status',
+        'Unknown direction',
+        'Unknown decision',
+        'Awaiting review',
+      ],
       sourceLabel: 'Unknown source',
       historyTitle: 'Goal history · Created',
     ),
     (
       locale: const Locale('fr'),
-      expected: ['Statut inconnu', 'Sens inconnu'],
+      expected: [
+        'Statut inconnu',
+        'Sens inconnu',
+        'Décision inconnue',
+        'En attente de revue',
+      ],
       sourceLabel: 'Source inconnue',
       historyTitle: 'Historique de l’objectif · Créé',
     ),
@@ -106,6 +130,7 @@ void main() {
           'future_metric_direction',
           'future_metric_source',
           'future_actual_source',
+          'future_review_decision',
           'future_history_kind',
         ]) {
           expect(find.textContaining(raw), findsNothing);

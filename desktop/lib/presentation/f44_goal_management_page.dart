@@ -1333,7 +1333,8 @@ String _goalHistoryKindLabel(BuildContext context, String kind) => switch (kind)
 String _actualDecisionLabel(BuildContext context, String? decision) => switch (decision) {
   'approve' => _goalText(context, 'معتمدة', 'Approved', 'Approuvé'),
   'reject' => _goalText(context, 'مرفوضة', 'Rejected', 'Rejeté'),
-  _ => _goalText(context, 'بانتظار المراجعة', 'Awaiting review', 'En attente de revue'),
+  null => _goalText(context, 'بانتظار المراجعة', 'Awaiting review', 'En attente de revue'),
+  _ => _goalText(context, 'قرار غير معروف', 'Unknown decision', 'Décision inconnue'),
 };
 
 String _directionLabel(BuildContext context, String direction) => switch (direction) {
