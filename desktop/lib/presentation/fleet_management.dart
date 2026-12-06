@@ -73,6 +73,11 @@ String? _fleetCorrectionLabel(BuildContext context, Object? correctsRecordId) =>
           )
         : null;
 
+String? _fleetRecordNote(BuildContext context, Object? value) =>
+    value is String && value.trim().isNotEmpty
+        ? '${_fleetText(context, 'ملاحظة', 'Note', 'Note')}: $value'
+        : null;
+
 String _fleetCorrectedByOtherLabel(BuildContext context) => _fleetText(
   context,
   'تم تصحيحه بسجل آخر',
@@ -1507,6 +1512,7 @@ class _FleetVehicleDetailsDialogState
                   final completedOn = row['completed_on'] as String?;
                   final dueOn = row['due_on'] as String?;
                   final reference = row['reference'] as String?;
+                  final note = _fleetRecordNote(context, row['note']);
                   final correction = _fleetCorrectionLabel(
                     context,
                     row['corrects_record_id'],
@@ -1521,6 +1527,7 @@ class _FleetVehicleDetailsDialogState
                     if (reference != null && reference.isNotEmpty)
                       '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
                     if (amount != null) amount,
+                    if (note != null) note,
                     if (correction != null) correction,
                     if (isCorrected) _fleetCorrectedByOtherLabel(context),
                   ].join(' · ');
@@ -1569,6 +1576,7 @@ class _FleetVehicleDetailsDialogState
                   final vendor = row['vendor'] as String?;
                   final reference = row['reference'] as String?;
                   final odometer = row['odometer_km'];
+                  final note = _fleetRecordNote(context, row['note']);
                   final correction = _fleetCorrectionLabel(
                     context,
                     row['corrects_record_id'],
@@ -1580,6 +1588,7 @@ class _FleetVehicleDetailsDialogState
                       '${_fleetText(context, 'المرجع', 'Reference', 'Référence')}: $reference',
                     if (odometer is int)
                       '${_fleetText(context, 'العداد', 'Odometer', 'Compteur')}: $odometer km',
+                    if (note != null) note,
                     if (correction != null) correction,
                     if (isCorrected) _fleetCorrectedByOtherLabel(context),
                   ].join(' · ');
