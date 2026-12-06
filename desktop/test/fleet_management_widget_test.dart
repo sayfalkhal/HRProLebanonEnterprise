@@ -938,7 +938,9 @@ void main() {
       ),
     ];
     const serviceParentId = 'PRIVATE_SERVICE_PARENT_ID';
+    const serviceCorrectionId = 'PRIVATE_SERVICE_CORRECTION_ID';
     const expenseParentId = 'PRIVATE_EXPENSE_PARENT_ID';
+    const expenseCorrectionId = 'PRIVATE_EXPENSE_CORRECTION_ID';
     final serviceParent = {
       'id': serviceParentId,
       'vehicle_id': _vehicleId,
@@ -956,7 +958,7 @@ void main() {
     };
     final serviceCorrection = {
       ...serviceParent,
-      'id': '98000000-0000-4000-a000-000000000004',
+      'id': serviceCorrectionId,
       'corrects_record_id': serviceParentId,
     };
     final expenseParent = {
@@ -973,7 +975,7 @@ void main() {
     };
     final expenseCorrection = {
       ...expenseParent,
-      'id': '99000000-0000-4000-a000-000000000004',
+      'id': expenseCorrectionId,
       'corrects_record_id': expenseParentId,
     };
     final client = MockClient((request) async {
@@ -1013,6 +1015,9 @@ void main() {
       );
       expect(find.textContaining(testCase.correctionLabel), findsOneWidget);
       expect(find.textContaining(serviceParentId), findsNothing);
+      expect(find.textContaining(serviceCorrectionId), findsNothing);
+      expect(find.textContaining(expenseParentId), findsNothing);
+      expect(find.textContaining(expenseCorrectionId), findsNothing);
 
       await tester.tap(find.text(testCase.expenseTab));
       await tester.pumpAndSettle();
@@ -1025,6 +1030,9 @@ void main() {
       );
       expect(find.textContaining(testCase.correctionLabel), findsOneWidget);
       expect(find.textContaining(expenseParentId), findsNothing);
+      expect(find.textContaining(expenseCorrectionId), findsNothing);
+      expect(find.textContaining(serviceParentId), findsNothing);
+      expect(find.textContaining(serviceCorrectionId), findsNothing);
       expect(tester.takeException(), isNull);
     }
   });
