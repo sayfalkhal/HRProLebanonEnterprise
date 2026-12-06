@@ -941,10 +941,27 @@ class MyExpenseClaimsResult {
         for (final value in rawClaims)
           _myExpenseClaimMetadata(value as Map),
       ],
-      capabilities: Map<String, dynamic>.from(rawCapabilities),
+      capabilities: _myExpenseClaimCapabilities(rawCapabilities),
       employeeVersion: rawEmployeeVersion as int?,
     );
   }
+}
+
+Map<String, dynamic> _myExpenseClaimCapabilities(Map source) {
+  const fields = [
+    'can_read',
+    'can_create_draft',
+    'can_revise_draft',
+    'can_withdraw_draft',
+    'can_submit',
+    'can_review',
+    'can_resubmit',
+    'can_correct',
+  ];
+  return {
+    for (final field in fields)
+      if (source[field] is bool) field: source[field],
+  };
 }
 
 class MyExpenseClaimChoices {
@@ -1022,7 +1039,7 @@ Map<String, dynamic> _myExpenseClaimDetail(Map source) {
             };
           }(),
     ],
-    'capabilities': Map<String, dynamic>.from(rawCapabilities),
+    'capabilities': _myExpenseClaimCapabilities(rawCapabilities),
   };
 }
 
