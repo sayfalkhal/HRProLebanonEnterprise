@@ -334,6 +334,11 @@ class _TravelRequestDetailPageState extends State<TravelRequestDetailPage> {
                               '${revision.departureOn} – ${revision.returnOn}',
                               textDirection: TextDirection.ltr,
                             ),
+                            if (revision.branchId != null)
+                              Text(
+                                '${_travelText(context, 'معرّف الفرع المسجل', 'Recorded branch ID', 'ID de succursale enregistré')}: ${revision.branchId}',
+                                textDirection: TextDirection.ltr,
+                              ),
                             const SizedBox(height: 4),
                             Text(
                               _travelText(context, 'التقدير المحفوظ', 'Saved estimate', 'Estimation enregistrée'),

@@ -127,6 +127,7 @@ void main() {
     expect(detail.capabilities.canRead, isTrue);
     expect(detail.revisions.single.revision, 1);
     expect(detail.revisions.single.revisionKind, 'submission');
+    expect(detail.revisions.single.branchId, 'private-branch-id');
     expect(detail.revisions.single.estimatedAmount, '000125.5000');
     expect(detail.revisions.single.estimatedCurrency, 'USD');
     expect(detail.revisions.single.destination, 'Tripoli');

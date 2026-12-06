@@ -98,6 +98,7 @@ class HostTravelRequestClient implements TravelRequestClient {
   TravelRequestRevision _revision(Map<String, dynamic> row) {
     final revision = row['revision'];
     final revisionKind = row['revision_kind'];
+    final branchId = row['branch_id'];
     final destination = row['destination'];
     final purpose = row['business_purpose'];
     final departure = row['departure_on'];
@@ -107,6 +108,8 @@ class HostTravelRequestClient implements TravelRequestClient {
     final createdAt = row['created_at'];
     if (revision is! int ||
         revisionKind is! String ||
+        !row.containsKey('branch_id') ||
+        (branchId != null && branchId is! String) ||
         destination is! String ||
         purpose is! String ||
         departure is! String ||
@@ -119,6 +122,7 @@ class HostTravelRequestClient implements TravelRequestClient {
     return TravelRequestRevision(
       revision: revision,
       revisionKind: revisionKind,
+      branchId: branchId as String?,
       destination: destination,
       businessPurpose: purpose,
       departureOn: departure,

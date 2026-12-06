@@ -220,6 +220,7 @@ void main() {
         TravelRequestRevision(
           revision: 1,
           revisionKind: 'draft',
+          branchId: 'branch-before-transfer',
           destination: 'Tripoli',
           businessPurpose: 'Initial client visit',
           departureOn: '2026-08-01',
@@ -231,6 +232,7 @@ void main() {
         TravelRequestRevision(
           revision: 2,
           revisionKind: 'amendment',
+          branchId: 'branch-after-transfer',
           destination: 'Tripoli',
           businessPurpose: 'Extended client visit',
           departureOn: '2026-08-01',
@@ -259,6 +261,8 @@ void main() {
     expect(find.text('140.750 USD'), findsOneWidget);
     expect(find.text('Initial client visit'), findsOneWidget);
     expect(find.text('Extended client visit'), findsOneWidget);
+    expect(find.textContaining('Recorded branch ID: branch-before-transfer'), findsOneWidget);
+    expect(find.textContaining('Recorded branch ID: branch-after-transfer'), findsOneWidget);
     expect(
       tester.getTopLeft(
         find.byKey(const ValueKey('f43-travel-estimate-revision-1')),
@@ -271,6 +275,75 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  for (final locale in [
+    ('en', 'Recorded branch ID'),
+    ('ar', 'معرّف الفرع المسجل'),
+    ('fr', 'ID de succursale enregistré'),
+  ]) {
+    testWidgets(
+      'request revision history keeps distinct recorded branch IDs in ${locale.$1}',
+      (tester) async {
+        final client = _TravelClient()
+          ..revisions = const [
+            TravelRequestRevision(
+              revision: 1,
+              revisionKind: 'submission',
+              branchId: 'branch-before-transfer',
+              destination: 'Tripoli',
+              businessPurpose: 'Initial client visit',
+              departureOn: '2026-08-01',
+              returnOn: '2026-08-03',
+              estimatedAmount: '125.50',
+              estimatedCurrency: 'USD',
+              createdAt: '2026-07-01T10:00:00Z',
+            ),
+            TravelRequestRevision(
+              revision: 2,
+              revisionKind: 'amendment',
+              branchId: 'branch-after-transfer',
+              destination: 'Tripoli',
+              businessPurpose: 'Amended after branch transfer',
+              departureOn: '2026-08-01',
+              returnOn: '2026-08-04',
+              estimatedAmount: '140.75',
+              estimatedCurrency: 'USD',
+              createdAt: '2026-07-02T10:00:00Z',
+            ),
+          ];
+        const company = Company('company-a', 'A', {'en': 'Company A'});
+        await tester.binding.setSurfaceSize(const Size(1100, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          _app(
+            TravelRequestReadPage(company: company, client: client),
+            locale: locale.$1,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('f43-travel-subject')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('EMP-001').last);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('branch-before-transfer'), findsNothing);
+        expect(find.textContaining('branch-after-transfer'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('f43-travel-request-request-a')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('${locale.$2}: branch-before-transfer'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('${locale.$2}: branch-after-transfer'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('empty revision history has a localized empty state', (
     tester,
