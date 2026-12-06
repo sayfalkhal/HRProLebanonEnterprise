@@ -414,7 +414,19 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
         Wrap(spacing: 24, runSpacing: 12, children: [
           _value(_myClaimText(context, 'التاريخ', 'Date', 'Date'), '${current['incurred_on'] ?? '—'}'),
           _value(_myClaimText(context, 'المبلغ', 'Amount', 'Montant'), '${current['amount'] ?? '—'} ${current['currency'] ?? ''}'),
-          _value(_myClaimText(context, 'الفئة', 'Category', 'Catégorie'), category?.label(locale) ?? '—'),
+          _value(
+            _myClaimText(context, 'الفئة', 'Category', 'Catégorie'),
+            category?.label(locale) ??
+                (current['category_id'] is String &&
+                        (current['category_id'] as String).isNotEmpty
+                    ? _myClaimText(
+                        context,
+                        'غير متاح',
+                        'Unavailable',
+                        'Indisponible',
+                      )
+                    : '—'),
+          ),
           _value(_myClaimText(context, 'الغرض', 'Purpose', 'Motif'), '${current['purpose'] ?? '—'}'),
           _value(_myClaimText(context, 'مرجع المشروع', 'Project reference', 'Référence projet'), '${current['project_reference'] ?? '—'}'),
         ]),

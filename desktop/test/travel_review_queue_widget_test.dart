@@ -185,6 +185,10 @@ void main() {
 
     expect(queueUris.single.queryParameters, isEmpty);
     expect(find.text('Tripoli'), findsOneWidget);
+    expect(
+      find.text('Employee ID: 97000000-0000-4000-a000-000000000014'),
+      findsOneWidget,
+    );
     expect(find.text('Supplier meeting'), findsOneWidget);
     expect(find.textContaining('Current step 2'), findsOneWidget);
     expect(find.textContaining('125.2500 EUR'), findsOneWidget);
@@ -197,6 +201,23 @@ void main() {
     expect(jsonDecode(decision!.body), {'decision': 'approved', 'reason': null});
     expect(queueUris, hasLength(2));
     expect(find.text('No pending review steps are assigned to you in this scope.'), findsOneWidget);
+  });
+
+  testWidgets('employee identifier is localized in Arabic', (tester) async {
+    final client = MockClient((request) async => _json({
+      'requests': [_reviewRequest()],
+      'capabilities': {'can_review': true},
+    }, 200));
+
+    await _mount(tester, client, locale: const Locale('ar'));
+    await _selectScope(tester, 'طلبات الشركة فقط');
+    await tester.tap(find.byKey(const ValueKey('travel-review-queue-load')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('معرّف الموظف: 97000000-0000-4000-a000-000000000014'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('branch scope requests only the selected branch', (tester) async {
@@ -232,6 +253,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(queueUri?.queryParameters, {'branch_id': _reviewBranchId});
     expect(find.text('Tripoli'), findsOneWidget);
+    expect(
+      find.text('ID du salarié: 97000000-0000-4000-a000-000000000014'),
+      findsOneWidget,
+    );
     expect(find.text('Approuver'), findsOneWidget);
   });
 
