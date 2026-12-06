@@ -109,6 +109,7 @@ class TravelRequestRevision {
   const TravelRequestRevision({
     required this.revision,
     required this.revisionKind,
+    this.branchId,
     required this.destination,
     required this.businessPurpose,
     required this.departureOn,
@@ -120,6 +121,7 @@ class TravelRequestRevision {
 
   final int revision;
   final String revisionKind;
+  final String? branchId;
   final String destination;
   final String businessPurpose;
   final String departureOn;
