@@ -164,6 +164,7 @@ Widget _app(
   EmployeeRecord? employee,
   Locale locale = const Locale('en'),
   bool canReadSensitive = true,
+  List<OrganizationUnit> organizationUnits = const [],
 }) => ProviderScope(
   overrides: [
     sessionProvider.overrideWith(_ExpenseClaimsSession.new),
@@ -179,6 +180,7 @@ Widget _app(
           company: _company,
           employee: employee ?? _employee(),
           canReadSensitive: canReadSensitive,
+          organizationUnits: organizationUnits,
         ),
       ),
     ),
@@ -195,6 +197,7 @@ Future<void> _openClaims(
   List<String> activeCategoryIds = const [
     '93000000-0000-4000-a000-000000000010',
   ],
+  List<OrganizationUnit> organizationUnits = const [],
   Future<http.Response> Function()? categoryResponse,
 }) async {
   final scopedClient = MockClient((request) async {
@@ -241,6 +244,7 @@ Future<void> _openClaims(
       employee: employee,
       locale: locale,
       canReadSensitive: canReadSensitive,
+      organizationUnits: organizationUnits,
     ),
   );
   await tester.pumpAndSettle();
@@ -1804,4 +1808,176 @@ void main() {
     expect(requests, ['GET $_collectionPath']);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'inactive saved cost center requires explicit active replacement or unassign in AR EN FR',
+    (tester) async {
+      const savedInactiveId = '93000000-0000-4000-a000-000000000099';
+      const activeCostCenterId = '93000000-0000-4000-a000-000000000098';
+      final cases = [
+        (
+          locale: const Locale('ar'),
+          unavailable: 'مركز التكلفة المحفوظ غير متاح',
+          choosePrompt: 'اختر مركزاً نشطاً أو اختر غير محدد صراحةً للمتابعة.',
+          chooseError: 'اختر مركز تكلفة نشطاً أو اختر غير محدد صراحةً.',
+          activeName: 'مركز نشط',
+          unassigned: 'غير محدد',
+        ),
+        (
+          locale: const Locale('en'),
+          unavailable: 'Saved cost center unavailable',
+          choosePrompt: 'Choose an active center or explicitly choose Unassigned to continue.',
+          chooseError: 'Choose an active cost center or explicitly choose Unassigned.',
+          activeName: 'Active cost center',
+          unassigned: 'Unassigned',
+        ),
+        (
+          locale: const Locale('fr'),
+          unavailable: 'Centre de coûts enregistré indisponible',
+          choosePrompt: 'Choisissez un centre actif ou sélectionnez explicitement Non attribué pour continuer.',
+          chooseError: 'Choisissez un centre de coûts actif ou sélectionnez explicitement Non attribué.',
+          activeName: 'Centre de coûts actif',
+          unassigned: 'Non attribué',
+        ),
+      ];
+
+      for (final testCase in cases) {
+        var currentVersion = 1;
+        var currentRevision = 1;
+        var currentPurpose = 'Synthetic original purpose';
+        String? currentCostCenter = savedInactiveId;
+        final revisionBodies = <Map<String, dynamic>>[];
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path == _collectionPath) {
+            return _json(
+              _collection(
+                canRead: true,
+                canCreateDraft: false,
+                canReviseDraft: true,
+                canWithdrawDraft: true,
+                claims: [
+                  _claimMetadata(
+                    version: currentVersion,
+                    revision: currentRevision,
+                  ),
+                ],
+              ),
+              200,
+            );
+          }
+          if (request.method == 'GET' && request.url.path == _detailPath) {
+            return _json(
+              _claimDetail(
+                version: currentVersion,
+                currentRevision: currentRevision,
+                capabilities: const {
+                  'can_read': true,
+                  'can_submit': false,
+                  'can_review': false,
+                  'can_resubmit': false,
+                  'can_correct': false,
+                },
+                revisions: [
+                  {
+                    'revision': currentRevision,
+                    'incurred_on': '2026-12-01',
+                    'amount': '14.25',
+                    'currency': 'QWE',
+                    'category_id': null,
+                    'project_reference': null,
+                    'cost_center_id': currentCostCenter,
+                    'purpose': currentPurpose,
+                    'created_by': 'expense-claims-actor',
+                    'created_at': '2026-12-04T12:00:00Z',
+                  },
+                ],
+              ),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '$_detailPath/revisions') {
+            final body = Map<String, dynamic>.from(
+              jsonDecode(request.body) as Map,
+            );
+            revisionBodies.add(body);
+            currentCostCenter = body['cost_center_id'] as String?;
+            currentPurpose = body['purpose'] as String;
+            currentVersion++;
+            currentRevision++;
+            return _json({
+              'claim': {
+                'id': _claimId,
+                'status': 'draft',
+                'version': currentVersion,
+                'revision': currentRevision,
+              },
+            }, 200);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+        final activeCostCenter = OrganizationUnit(
+          id: activeCostCenterId,
+          kind: 'cost_center',
+          code: 'CC-ACTIVE',
+          names: {
+            'ar': 'مركز نشط',
+            'en': 'Active cost center',
+            'fr': 'Centre de coûts actif',
+          },
+          version: 1,
+          depth: 0,
+        );
+
+        await _openClaims(
+          tester,
+          client,
+          locale: testCase.locale,
+          organizationUnits: [activeCostCenter],
+        );
+        await tester.tap(find.byKey(ValueKey('expense-claim-row-$_claimId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(testCase.unavailable), findsOneWidget);
+        expect(find.text(testCase.choosePrompt), findsOneWidget);
+        expect(find.text(savedInactiveId), findsNothing);
+        final save = find.byKey(const ValueKey('expense-claim-save-draft'));
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(find.text(testCase.chooseError), findsOneWidget);
+        expect(revisionBodies, isEmpty);
+
+        final costCenter = find.byKey(
+          const ValueKey('expense-claim-cost-center'),
+        );
+        await tester.ensureVisible(costCenter);
+        await tester.tap(costCenter);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.activeName).last);
+        await tester.pumpAndSettle();
+        expect(find.text(testCase.choosePrompt), findsNothing);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(revisionBodies, hasLength(1));
+        expect(revisionBodies.single['cost_center_id'], activeCostCenterId);
+
+        await tester.tap(find.byKey(const ValueKey('expense-claim-revise-draft')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(costCenter);
+        await tester.tap(costCenter);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(testCase.unassigned).last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(revisionBodies, hasLength(2));
+        expect(revisionBodies.last['cost_center_id'], isNull);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 }
