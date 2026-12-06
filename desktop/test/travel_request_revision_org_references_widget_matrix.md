@@ -1,6 +1,6 @@
 # F43 historical project and cost-center references matrix
 
-- Source base: `batch/B010@0ddcd4ae75161f399c32fcc6239c934a19f8043b` (includes merged #653 and #654).
+- Source base: `batch/B010@3019167d9930c01685dcc5f215238eb734f7e7f2` (includes merged #653, #654, and #655).
 - Surface: existing manager-only immutable travel-request revision cards.
 - AR/EN/FR widget coverage: two historical revisions carry different project and cost-center IDs and each card renders only its own recorded values.
 - Null suppression: a third revision with both references null shows neither reference label nor value.

@@ -108,6 +108,7 @@ void main() {
 
         for (final revision in [1, 2]) {
           final suffix = revision == 1 ? 'one' : 'two';
+          final otherSuffix = revision == 1 ? 'two' : 'one';
           final card = find.byKey(
             ValueKey('f43-travel-estimate-revision-$revision'),
           );
@@ -124,10 +125,28 @@ void main() {
             find.descendant(
               of: card,
               matching: find.text(
+                '${locale.$2}: project-revision-$otherSuffix',
+              ),
+            ),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: card,
+              matching: find.text(
                 '${locale.$3}: cost-center-revision-$suffix',
               ),
             ),
             findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: card,
+              matching: find.text(
+                '${locale.$3}: cost-center-revision-$otherSuffix',
+              ),
+            ),
+            findsNothing,
           );
         }
 
