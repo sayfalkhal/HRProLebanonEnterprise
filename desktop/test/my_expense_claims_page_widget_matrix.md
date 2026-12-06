@@ -1,13 +1,17 @@
 # F42 identity-bound self-service UI coverage
 
-**Source dependency:** W2 PR #580 at
-`deadc48cde206852e139d53fa93738e7f1c5b9cb` (based on locked choices PR #584).
-All widget and source assertions are **NOT RUN**.
+**Source dependencies:** W2 PR #580 at
+`deadc48cde206852e139d53fa93738e7f1c5b9cb` (based on locked choices PR #584),
+and W2 PR #614 at `7c7b9f10dd39dc41d7fbdd57344a7efbd895f150` (merged into B010
+at `4f7d0d8cd0342f9d9fed2c435649dced4afba53b`). Current audit base:
+`batch/B010@de0fc3b30643abaa79fdb37021a6cdca8671c18a`. All widget and source
+assertions are **NOT RUN**.
 
 | Invariant | Scenario | Status |
 |---|---|---|
 | Locale coverage | AR/EN/FR localize all known claim statuses and draft actions/history event labels. | NOT RUN |
 | Saved category unavailable | If a revision contains a category ID absent from the authorized choices, detail shows localized “Unavailable” without showing the raw ID. | NOT RUN |
+| No category value | `my_expense_claims_category_fallback_source_test.dart` pins null/empty category IDs to the em dash placeholder and nonempty unavailable IDs to localized “Unavailable”. | NOT RUN |
 | Self-service route boundary | UI requests use only company-scoped `/my-expense-claims` and `/my-expense-claim-choices` routes without employee/branch selectors. | NOT RUN |
 | Create authorization | The new-claim action appears only when the server response grants `can_create_draft` and supplies `employee_version`. | NOT RUN |
 | Create concurrency | Draft creation sends the employee version in `If-Match` and an operation ID; payload has no employee or branch selector. | NOT RUN |
