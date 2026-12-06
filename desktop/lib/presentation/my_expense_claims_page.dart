@@ -453,6 +453,15 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
             _myClaimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
             _myClaimCostCenter(context, current['cost_center_id']),
           ),
+          _value(
+            _myClaimText(
+              context,
+              'تاريخ تسجيل الإصدار',
+              'Revision recorded',
+              'Version créée',
+            ),
+            '${current['created_at'] ?? '—'}',
+          ),
         ]),
         if (revisions.length > 1) ...[
           const SizedBox(height: 20),
