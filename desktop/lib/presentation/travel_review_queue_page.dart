@@ -403,6 +403,10 @@ class _TravelReviewQueuePageState extends ConsumerState<TravelReviewQueuePage> {
                 children: [
                   Text(request.destination, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 6),
+                  Text(
+                    '${_reviewQueueText(context, 'معرّف الموظف', 'Employee ID', 'ID du salarié')}: ${request.employeeId}',
+                    textDirection: TextDirection.ltr,
+                  ),
                   Text(request.businessPurpose),
                   Text(
                     '${request.departureOn} – ${request.returnOn}',
