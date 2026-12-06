@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T04:31:13Z",
+  "updatedAt": "2026-12-06T04:32:19Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@91b775427a81db21148bb98ee12cc64f36ee6824: #662–#664 merged. #665 F47 vehicle-status filter is now normally synced at b26c3009ca8d05597bf7f756f30fd7732e0fb34f; W3/W4/W6 exact reviews assigned. W1 found potential direct-DML bypass of training-session status transitions and is confirming approved API/DB contract before reserving migration144. W2 F42 stale cost-center correction underway. TestGate locked.",
+  "currentSubphase": "B010@91b775427a81db21148bb98ee12cc64f36ee6824: #665 (F47 status filter, head b26c3009ca8d05597bf7f756f30fd7732e0fb34f) source implementation is clear but held for stale PR metadata and missing status-specific empty-state source case; W5 correcting. #666 F42 stale cost-center fix head 8eba5ae4ebd6b39081076b2f16e4db7852e07033; W3/W4 CLEAR, W6 pending. W1 validating F46 direct-DML session-state candidate before reserving migration144. #660–#664 merged; TestGate locked.",
   "currentBatch": "batch/B010@91b775427a81db21148bb98ee12cc64f36ee6824",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#664 merged at B010@91b77542. #665 is open at exact current base, awaiting review. W1 F46 lifecycle audit found candidate migration144 guard; W2 F42 stale cost-center correction active. No tests run.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#664 merged; #665/#666 open at B010@91b77542. #666 W3/W4 clear; #665 awaits metadata/test-coverage correction. No tests run; TestGate locked.",
   "next": "Sync/review #660 current-base correction; implement/review #661 using existing PATCH/version/op-ID/current fleet permission. Continue W1 F46 audit and W5 vehicle update.",
   "testGate": "locked",
   "phases": [
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate current-base PRs; review owner-approved lifecycle contracts and select next independent implementation slice.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
+      "task": "Integrate current-reviewed B010 slices; manage F46 migration144 candidate and #665 exact coverage correction.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
       "branch": "B010@91b77542; dashboard gh-pages",
-      "lastDelivery": "#664 source regression coverage authored and merged; #665 exact-base review in queue.",
+      "lastDelivery": "#662–#664 merged; #666 reviewed W3/W4 clear; #665 source clear but metadata/coverage follow-up.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,72 +58,72 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Confirm F46 training-session status state machine at API/DB; if no approved ambiguity, add migration144 transition guard and source coverage.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
-      "branch": "Audit on B010@91b77542; implementation branch pending",
-      "lastDelivery": "Found candidate direct-DML path bypass: terminal sessions may be reopened or created terminal despite API state rules.",
-      "backupTask": "F43 API audit outside #404 historical-link GET."
+      "task": "Confirm whether approved F46 API state transitions are enforced for direct DB writes; implement migration144 only after exact contract check.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
+      "branch": "Audit on B010@91b77542; PR pending",
+      "lastDelivery": "Found possible direct-DML terminal status/reopen bypass; no code submitted yet.",
+      "backupTask": "F43 independent backend audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F42 saved inactive cost-center explicit-resolution UI and source coverage; do not silently null existing references.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
-      "branch": "Task branch from B010@91b77542; PR pending",
-      "lastDelivery": "#220 owner contract checked; exact UI data-loss path recorded in #220.",
-      "backupTask": "Peer-review #665."
+      "task": "Hold #666 for W6 review; implement safe F42 inactive cost-center resolution without silent null.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
+      "branch": "PR #666@8eba5ae4 / B010@91b77542",
+      "lastDelivery": "W3/W4 exact CLEAR; W6 pending; AR/EN/FR and no-ID cases present.",
+      "backupTask": "F42 follow-up audit."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Exact review #665@b26c3009 against B010@91b77542; then review W2/W1 PRs.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
-      "branch": "Review #665 current head",
-      "lastDelivery": "#663/#664 exact reviews clear; #665 review assigned; #418 remains owner-gated #404 + stale.",
-      "backupTask": "Review next current-base PR."
+      "task": "Review W5 #665 corrected metadata/status-empty test; #666 source review complete.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
+      "branch": "Review #665@b26c3009; #666@8eba5ae4",
+      "lastDelivery": "#666 CLEAR; #665 source CLEAR with metadata/test precision follow-up.",
+      "backupTask": "Review W1 F46 contract once posted."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact review #665@b26c3009; then review W2/W1 PRs for frozen contract and DB lifecycle.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
-      "branch": "Review #665 current head",
-      "lastDelivery": "F47 #662 and #663/#664 prior reviews clear; #665 review assigned.",
-      "backupTask": "F47 implementation review."
+      "task": "Review W5 #665 correction; #666 source review complete; then review W1 migration144 contract.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
+      "branch": "Review #665@b26c3009; #666@8eba5ae4",
+      "lastDelivery": "#666 CLEAR; #665 precise missing status-empty case noted.",
+      "backupTask": "F47 contract review."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Hold #665 at exact head for review; audit another safe F47 UI gap and begin a distinct slice after base/review coordination.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
-      "branch": "PR #665@b26c3009 vs B010@91b77542",
-      "lastDelivery": "Status-only filter uses existing API enum, omits query for All, branch scope remains server controlled; source matrix AR/EN/FR.",
-      "backupTask": "Continue F47 implementation per #238."
+      "task": "Correct #665 PR base/head metadata and add status-specific empty-results source case in AR/EN/FR.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
+      "branch": "PR #665@b26c3009, base B010@91b77542",
+      "lastDelivery": "Status filter implementation clear; review found body mismatch and one missing UI source case; correction assigned.",
+      "backupTask": "Continue F47 status filter."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Independent security review #665 current head; review W1 migration144 proposal and W2 F42 PR when published.",
-      "updatedAt": "2026-12-06T04:31:13Z",
-      "lastConfirmedAt": "2026-12-06T04:31:13Z",
+      "task": "Independent security review #666 exact head; audit #665 status-only query for no scope expansion; review migration144 after contract confirmation.",
+      "updatedAt": "2026-12-06T04:32:19Z",
+      "lastConfirmedAt": "2026-12-06T04:32:19Z",
       "branch": "Review queue B010@91b77542",
-      "lastDelivery": "#663/#664 security reviews clear; #665 now assigned.",
-      "backupTask": "Review W2/W1 exact heads."
+      "lastDelivery": "No API/permissions changed in #666; review pending.",
+      "backupTask": "Review W1/W2 exact PRs."
     }
   ],
   "items": [
@@ -5926,15 +5926,10 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "Updated #632@06319e4 and #633@2a64736 are awaiting replacement W4/W6 exact review; #634 narrowed and awaits exact review; #635 awaits replacement W1/W4 review. Prior W1/W4/W6 sessions exhausted workspace credits; replacements are active. No tests ran."
+    "Updated #632@06319e4 and #633@2a64736 are awaiting replacement W4/W6 exact review; #634 narrowed and awaits exact review; #635 awaits replacement W1/W4 review. Prior W1/W4/W6 sessions exhausted workspace credits; replacements are active. No tests ran.",
+    "F47 #665 merge held until PR body base/head pins are current and a status-specific empty-list widget source case is added or matrix claim narrowed. W5 is correcting; implementation otherwise clear on exact head."
   ],
   "events": [
-    {
-      "at": "2026-12-05T10:41:11Z",
-      "worker": "M/W1/W3/W4/W6",
-      "status": "active",
-      "message": "SECURITY BLOCKER — F43 #224: request reviewQueue/getRequest and migration118 RLS can combine current-employee-branch employee.read_sensitive with stored-request-branch travel permissions after transfer; can_review is unconditional after travel.review alone. W4 implements focused forward migration123; W3 adds NOT RUN source regression; W1/W6 review. Do not integrate dependent F43 request UI stack until fix reviewed. Keep unrelated work moving. Scope 66/66 preserved. F44/F47/F41/F42 work continues independently. No tests/checks/build/analyze/format/setup."
-    },
     {
       "at": "2026-12-05T10:41:52Z",
       "worker": "M/W1-W6",
@@ -7128,6 +7123,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#664 merged; #665 status-only F47 filter synced to B010@91b77542 at b26c3009. W3/W4/W6 reviews assigned. W1 read-only F46 audit found possible DB bypass of training session status state machine; reviewing exact approved contract before migration144. W2 F42 saved inactive cost-center explicit-resolution UI active. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:32:19Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#666 F42 stale-center PR opened at exact current base; W3/W4 CLEAR, W6 security review pending. #665 F47 status filter source is clear, but W4 found stale body pins and missing status-specific empty-results widget source case; W5 tasked to fix. W1 is validating F46 direct-DML session state rules before migration144. Metrics unchanged; tests NOT RUN; TestGate locked."
     }
   ],
   "progressV2": {
@@ -7660,6 +7661,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#664 merged; #665 status-only F47 filter synced to B010@91b77542 at b26c3009. W3/W4/W6 reviews assigned. W1 read-only F46 audit found possible DB bypass of training session status state machine; reviewing exact approved contract before migration144. W2 F42 saved inactive cost-center explicit-resolution UI active. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:32:19Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#666 F42 stale-center PR opened at exact current base; W3/W4 CLEAR, W6 security review pending. #665 F47 status filter source is clear, but W4 found stale body pins and missing status-specific empty-results widget source case; W5 tasked to fix. W1 is validating F46 direct-DML session state rules before migration144. Metrics unchanged; tests NOT RUN; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
