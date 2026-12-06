@@ -97,6 +97,8 @@ void main() {
     testWidgets(
       'approval decision time is labeled only when present in ${locale.$1}',
       (tester) async {
+        final reasonLabel = locale.$4;
+        final decisionTimeLabel = locale.$5;
         await tester.pumpWidget(_app(locale.$1));
         await tester.pumpAndSettle();
 
@@ -109,7 +111,7 @@ void main() {
           find.descendant(
             of: rejected,
             matching: find.text(
-              '${locale.$4}Schedule conflicts\n${locale.$5}2032-01-02T03:04:05Z',
+              '${reasonLabel}Schedule conflicts\n${decisionTimeLabel}2032-01-02T03:04:05Z',
             ),
           ),
           findsOneWidget,
@@ -120,17 +122,18 @@ void main() {
           matching: find.byType(ListTile),
         );
         expect(pending, findsOneWidget);
+        // Pending steps with null reason and time have neither metadata label.
         expect(
           find.descendant(
             of: pending,
-            matching: find.textContaining(locale.$5),
+            matching: find.textContaining(decisionTimeLabel),
           ),
           findsNothing,
         );
         expect(
           find.descendant(
             of: pending,
-            matching: find.textContaining(locale.$4),
+            matching: find.textContaining(reasonLabel),
           ),
           findsNothing,
         );
