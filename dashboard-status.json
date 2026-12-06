@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T04:36:23Z",
+  "updatedAt": "2026-12-06T04:38:06Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@7ab13ae46d7a85b7a828a943583c6479618338c7: #665 vehicle-status filter merged after exact review/empty-state correction. #667 migration144 F46 session-status guard has W3/W4/W6 CLEAR on prior head and is syncing to 7ab13 for final review. W2 implements F42 rejected-claim correction; W5 audits next F47 service slice. TestGate locked; W5 earlier accidental diff-check disclosed.",
+  "currentSubphase": "B010@7ab13ae46d7a85b7a828a943583c6479618338c7: #665 F47 vehicle-status filter merged with localized filtered-empty coverage. #667 F46 migration144 session-status guard synced at d300c47eec1b054fac7acc334f0695cd626a44ca; W3 exact review pending, W4/W6 clear. W2 adds #220 correction flow coverage (approved/rejected draft then separate submit); W5 adds localized count-only display for existing F47 service attachment_refs, no IDs/content. TestGate locked.",
   "currentBatch": "batch/B010@7ab13ae46d7a85b7a828a943583c6479618338c7",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#666 merged at B010@7ab13ae; #667 is open and awaiting post-sync review. Active implementation: W2 F42 rejected correction, W5 F47 service audit. No tests run; TestGate locked.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#666 merged at B010@7ab13ae; #667 is open at exact base awaiting W3 final review. W2 F42 and W5 F47 source slices active. No tests run.",
   "next": "Sync/review #660 current-base correction; implement/review #661 using existing PATCH/version/op-ID/current fleet permission. Continue W1 F46 audit and W5 vehicle update.",
   "testGate": "locked",
   "phases": [
@@ -46,47 +46,47 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate current-head F46 guard after sync; continue independent code/source review.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
+      "task": "Integrate reviewed #667 and continue independent implementation/review.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
       "branch": "B010@7ab13ae; dashboard gh-pages",
-      "lastDelivery": "#665 merged at 7ab13ae after W2/W3/W4/W6 clear.",
-      "backupTask": "Direct source review/integration."
+      "lastDelivery": "#665 merged; #667 synced and reviewed W4/W6 clear, W3 pending.",
+      "backupTask": "Direct code/source review."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "F46 migration144 direct-DML session status state guard in #667; normal-sync and exact re-review.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
-      "branch": "PR #667@f6e2d8e based on 3a098; syncing to 7ab13ae",
-      "lastDelivery": "#667 W3/W4/W6 CLEAR on pre-sync head; no old migrations edited.",
-      "backupTask": "Continue F46 lifecycle audit."
+      "task": "Deliver F46 migration144 session-status DB guard at #667; exact current review and next lifecycle audit.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
+      "branch": "PR #667@d300c47 vs B010@7ab13ae",
+      "lastDelivery": "Normal sync complete; W4/W6 CLEAR, W3 pending; no migration edits to prior SQL.",
+      "backupTask": "Review session/registration history."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Implement F42 self-service correction for both approved/rejected claims; correction remains draft until separate explicit submit.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
-      "branch": "Task branch from B010@7ab13ae; PR pending",
-      "lastDelivery": "#666 merged inactive-center safeguard; rejected correction UI gap is documented under #220.",
-      "backupTask": "Review current #667 after base sync."
+      "task": "Add AR/EN/FR source/widget round-trip for approved/rejected correction draft; verify separate explicit submit, no auto-submit.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
+      "branch": "New task from B010@7ab13ae; PR pending",
+      "lastDelivery": "#666 merged stale-cost-center safeguard; source audit confirms correction action already exists per can_correct.",
+      "backupTask": "Review W5 #668 when published."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Exact review #667 post-sync head; review W2 F42 correction PR when published.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
-      "branch": "Review lane B010@7ab13ae",
-      "lastDelivery": "#665 exact review CLEAR; #667 pre-sync source CLEAR.",
+      "task": "Final exact review #667@d300c47; then review W2 correction and W5 service-count source PRs.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
+      "branch": "Review #667 vs B010@7ab13ae",
+      "lastDelivery": "Prior #667 review current pending; no tests/checks.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,35 +94,35 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review W2 rejected-correction PR when published; re-review #667 post-sync head.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
+      "task": "Review W2 F42 correction-flow coverage and W5 F47 attachment-count-only details; #667 CLEAR.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
       "branch": "Review lane B010@7ab13ae",
-      "lastDelivery": "#665 CLEAR; #667 pre-sync DB/API contract CLEAR.",
-      "backupTask": "F47 service scope review."
+      "lastDelivery": "#667 exact review CLEAR; no checks.",
+      "backupTask": "Review next current-base backend PR."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Audit F47 maintenance/service record UI against #238/#360 for one safe non-policy-dependent gap; use latest B010.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
-      "branch": "F47 lane B010@7ab13ae; PR pending",
-      "lastDelivery": "#665 status filter merged; no location tracking or eligibility rules. Prior accidental diff-check disclosed.",
-      "backupTask": "Continue F47 UI."
+      "task": "Implement F47 service-record attachment count only, localized; preserve document IDs/content and no creation picker.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
+      "branch": "F47 lane from B010@7ab13ae; PR pending",
+      "lastDelivery": "#665 merged status filter; source audit found response refs omitted by UI; #103 document picker not assumed.",
+      "backupTask": "Review next F47 exact source finding."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact security re-review #667 post-sync head; review W2 correction PR when available.",
-      "updatedAt": "2026-12-06T04:36:23Z",
-      "lastConfirmedAt": "2026-12-06T04:36:23Z",
+      "task": "Review W2 correction-flow and W5 attachment-count PRs when published; #667 exact security review CLEAR.",
+      "updatedAt": "2026-12-06T04:38:06Z",
+      "lastConfirmedAt": "2026-12-06T04:38:06Z",
       "branch": "Review lane B010@7ab13ae",
-      "lastDelivery": "#667 security CLEAR on pre-sync head; no tests/checks.",
+      "lastDelivery": "#667 SECURITY CLEAR; waiting for W2/W5 heads.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5926,16 +5926,9 @@
     "F46 #596 source matrix B010 pin is stale and W3 is preparing a metadata-only correction.",
     "F44 #608 matrix/test must pin all frozen collection fields and history timestamp SELECT columns before merge.",
     "F44 #608 source coverage still under-pins the frozen detail `goal` fields and capability keys; PR description also needs current #607/B010 pins before final review.",
-    "Updated #632@06319e4 and #633@2a64736 are awaiting replacement W4/W6 exact review; #634 narrowed and awaits exact review; #635 awaits replacement W1/W4 review. Prior W1/W4/W6 sessions exhausted workspace credits; replacements are active. No tests ran.",
-    "F47 #665 merge held until PR body base/head pins are current and a status-specific empty-list widget source case is added or matrix claim narrowed. W5 is correcting; implementation otherwise clear on exact head."
+    "Updated #632@06319e4 and #633@2a64736 are awaiting replacement W4/W6 exact review; #634 narrowed and awaits exact review; #635 awaits replacement W1/W4 review. Prior W1/W4/W6 sessions exhausted workspace credits; replacements are active. No tests ran."
   ],
   "events": [
-    {
-      "at": "2026-12-05T10:43:45Z",
-      "worker": "M/W1-W6",
-      "status": "active",
-      "message": "Merged F44 #398/#424 to batch/B010@5fb5ca2 after clean review: exact scope tuples and team create/revise fail-closed; no functional acceptance. W6 found F42 #403 lacks fresh-draft category picker; W2 verifies #414. W1 flagged #385 target UI scope mismatch; W2 fixes. W4 implements F43 same-stored-scope sensitive-read fix in forward migration123; W3 adds separate regression PR, W1/W6 review. F43 UI stack integration waits on this security fix. 66/66, 19.6% lower bound, 11 code-ready, 0 accepted, tests NOT RUN."
-    },
     {
       "at": "2026-12-05T10:51:08Z",
       "worker": "M/W1-W6",
@@ -7129,6 +7122,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#665 merged at B010@7ab13ae. #667 migration144 F46 session status guard has W3/W4/W6 CLEAR on pre-sync head and is syncing normally. W2 starts F42 rejected-claim correction; W5 audits next F47 service UI gap. #660–#666 merged, 66/66 preserved, lower bound 19.9%, 11 code-ready, 0 accepted. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:38:06Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#665 merged at B010@7ab13ae after exact W2/W3/W4/W6 review. #667 migration144 is current-head d300c47; W4/W6 clear and W3 final review pending. W2 adds AR/EN/FR correction round-trip source cases for approved/rejected claims; W5 adds service attachment count only without IDs/content. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
@@ -7673,6 +7672,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#665 merged at B010@7ab13ae. #667 migration144 F46 session status guard has W3/W4/W6 CLEAR on pre-sync head and is syncing normally. W2 starts F42 rejected-claim correction; W5 audits next F47 service UI gap. #660–#666 merged, 66/66 preserved, lower bound 19.9%, 11 code-ready, 0 accepted. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:38:06Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#665 merged at B010@7ab13ae after exact W2/W3/W4/W6 review. #667 migration144 is current-head d300c47; W4/W6 clear and W3 final review pending. W2 adds AR/EN/FR correction round-trip source cases for approved/rejected claims; W5 adds service attachment count only without IDs/content. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
