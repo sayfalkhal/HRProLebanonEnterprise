@@ -954,7 +954,7 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
       'model': _model.text.trim(),
       'status': _status!,
       'odometer_km': int.parse(_odometer.text.trim()),
-      'branch_id': nullable(_branchId),
+      if (widget.vehicle == null) 'branch_id': nullable(_branchId),
       'year': _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
       'vin': nullable(_vin),
       'plate': nullable(_plate),
@@ -985,7 +985,26 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
               _field(_vin, 'VIN', direction: TextDirection.ltr),
               _field(_plate, _fleetText(context, 'لوحة التسجيل', 'Plate', 'Immatriculation'), direction: TextDirection.ltr),
               _field(_odometer, _fleetText(context, 'قراءة العداد (كم)', 'Odometer (km)', 'Compteur (km)'), validator: (value) => _integer(value, required: true), direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-odometer')),
-              _field(_branchId, _fleetText(context, 'معرّف الفرع · UUID (اختياري)', 'Branch ID · UUID (optional)', 'ID de succursale · UUID (facultatif)'), validator: _branchIdValidator, direction: TextDirection.ltr, key: const ValueKey('fleet-vehicle-branch-id')),
+              _field(
+                _branchId,
+                widget.vehicle == null
+                    ? _fleetText(
+                        context,
+                        'معرّف الفرع · UUID (اختياري)',
+                        'Branch ID · UUID (optional)',
+                        'ID de succursale · UUID (facultatif)',
+                      )
+                    : _fleetText(
+                        context,
+                        'نطاق الفرع (ثابت)',
+                        'Branch scope (fixed)',
+                        'Périmètre de succursale (fixe)',
+                      ),
+                validator: _branchIdValidator,
+                direction: TextDirection.ltr,
+                key: const ValueKey('fleet-vehicle-branch-id'),
+                readOnly: widget.vehicle != null,
+              ),
               _field(_acquiredOn, _fleetText(context, 'تاريخ الاقتناء', 'Acquired on', 'Acquis le'), validator: _date, direction: TextDirection.ltr),
               _field(_licenseExpires, _fleetText(context, 'انتهاء الترخيص (اختياري)', 'License expiry (optional)', 'Expiration du permis (facultatif)'), validator: _date, direction: TextDirection.ltr),
               _field(_insuranceExpires, _fleetText(context, 'انتهاء التأمين (اختياري)', 'Insurance expiry (optional)', 'Expiration de l’assurance (facultatif)'), validator: _date, direction: TextDirection.ltr),
@@ -1029,12 +1048,14 @@ class _FleetVehicleFormDialogState extends State<_FleetVehicleFormDialog> {
     String? Function(String?)? validator,
     TextDirection? direction,
     Key? key,
+    bool readOnly = false,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
       key: key,
       controller: controller,
       validator: validator,
+      readOnly: readOnly,
       textDirection: direction,
       decoration: InputDecoration(labelText: label),
     ),
@@ -1217,19 +1238,6 @@ class _FleetVehicleDetailsDialogState
     final token = ref.read(sessionProvider);
     if (token == null) return;
     if (!await _refreshManageCapability()) return;
-    final branchId = fields['branch_id'] as String?;
-    if (!await widget.canManageScope(branchId)) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _fleetError(context, const HostError(ApiFailure.forbidden)),
-            ),
-          ),
-        );
-      }
-      return;
-    }
     final vehicleId = widget.vehicle['id'] as String;
     final vehicleVersion = _vehicle['version'] as int;
     final operationKey = _fleetOperationKey(

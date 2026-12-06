@@ -1437,6 +1437,10 @@ void main() {
           locale: Locale('ar'),
           factsTab: 'بيانات المركبة',
           editLabel: 'تعديل المركبة',
+          branchLabel: 'نطاق الفرع (ثابت)',
+          yearLabel: 'سنة الصنع (اختياري)',
+          plateLabel: 'لوحة التسجيل',
+          acquiredLabel: 'تاريخ الاقتناء',
           licenseLabel: 'انتهاء الترخيص (اختياري)',
           insuranceLabel: 'انتهاء التأمين (اختياري)',
           licenseFact: 'انتهاء الترخيص المسجل',
@@ -1445,6 +1449,10 @@ void main() {
           locale: Locale('en'),
           factsTab: 'Vehicle facts',
           editLabel: 'Edit vehicle',
+          branchLabel: 'Branch scope (fixed)',
+          yearLabel: 'Year (optional)',
+          plateLabel: 'Plate',
+          acquiredLabel: 'Acquired on',
           licenseLabel: 'License expiry (optional)',
           insuranceLabel: 'Insurance expiry (optional)',
           licenseFact: 'Recorded license expiry',
@@ -1453,6 +1461,10 @@ void main() {
           locale: Locale('fr'),
           factsTab: 'Fiche véhicule',
           editLabel: 'Modifier le véhicule',
+          branchLabel: 'Périmètre de succursale (fixe)',
+          yearLabel: 'Année (facultatif)',
+          plateLabel: 'Immatriculation',
+          acquiredLabel: 'Acquis le',
           licenseLabel: 'Expiration du permis (facultatif)',
           insuranceLabel: 'Expiration de l’assurance (facultatif)',
           licenseFact: 'Expiration du permis enregistrée',
@@ -1461,9 +1473,14 @@ void main() {
 
       for (final testCase in cases) {
         Map<String, dynamic> currentVehicle = _vehicle(version: 6)
+          ..['year'] = 2022
+          ..['vin'] = 'SYNTHETIC-VIN-001'
+          ..['plate'] = 'SYN-EDIT'
+          ..['acquired_on'] = '2024-02-29'
           ..['license_expires_on'] = oldLicense
           ..['insurance_expires_on'] = oldInsurance;
         final patches = <http.Request>[];
+        final capabilityRequests = <http.Request>[];
         final client = MockClient((request) async {
           if (request.method == 'GET' && request.url.path == _vehiclesPath) {
             return _json({'vehicles': [currentVehicle]}, 200);
@@ -1497,7 +1514,12 @@ void main() {
           return _json({'error': 'not_found'}, 404);
         });
 
-        await _mount(tester, client, locale: testCase.locale);
+        await _mount(
+          tester,
+          client,
+          locale: testCase.locale,
+          capabilityRequests: capabilityRequests,
+        );
         await tester.tap(find.byKey(const ValueKey('fleet-vehicle-$_vehicleId')));
         await tester.pumpAndSettle();
         await tester.tap(find.text(testCase.factsTab));
@@ -1505,7 +1527,10 @@ void main() {
         final editButton = find.byKey(const ValueKey('fleet-edit-vehicle'));
         expect(editButton, findsOneWidget);
         expect(
-          find.descendant(of: editButton, matching: find.text(testCase.editLabel)),
+          find.descendant(
+            of: editButton,
+            matching: find.text(testCase.editLabel),
+          ),
           findsOneWidget,
         );
         await tester.tap(editButton);
@@ -1517,6 +1542,56 @@ void main() {
         );
         final licenseField = fieldWithLabel(testCase.licenseLabel);
         final insuranceField = fieldWithLabel(testCase.insuranceLabel);
+        final branchField = fieldWithLabel(testCase.branchLabel);
+        final yearField = fieldWithLabel(testCase.yearLabel);
+        final plateField = fieldWithLabel(testCase.plateLabel);
+        final acquiredField = fieldWithLabel(testCase.acquiredLabel);
+        final vinField = fieldWithLabel('VIN');
+        expect(tester.widget<TextFormField>(branchField).readOnly, isTrue);
+        expect(
+          tester.widget<TextFormField>(branchField).controller!.text,
+          _branchId,
+        );
+        expect(
+          tester.widget<TextFormField>(yearField).controller!.text,
+          '2022',
+        );
+        expect(
+          tester.widget<TextFormField>(vinField).controller!.text,
+          'SYNTHETIC-VIN-001',
+        );
+        expect(
+          tester.widget<TextFormField>(plateField).controller!.text,
+          'SYN-EDIT',
+        );
+        expect(
+          tester.widget<TextFormField>(acquiredField).controller!.text,
+          '2024-02-29',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-type')),
+          ).controller!.text,
+          'sedan',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-make')),
+          ).controller!.text,
+          'Synthetic make',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-model')),
+          ).controller!.text,
+          'Synthetic model',
+        );
+        expect(
+          tester.widget<TextFormField>(
+            find.byKey(const ValueKey('fleet-vehicle-odometer')),
+          ).controller!.text,
+          '12',
+        );
         expect(
           tester.widget<TextFormField>(licenseField).controller!.text,
           oldLicense,
@@ -1557,6 +1632,25 @@ void main() {
         );
         expect(submitted['license_expires_on'], newLicense);
         expect(submitted['insurance_expires_on'], isNull);
+        expect(submitted.containsKey('branch_id'), isFalse);
+        expect(submitted['vehicle_type'], 'sedan');
+        expect(submitted['make'], 'Synthetic make');
+        expect(submitted['model'], 'Synthetic model');
+        expect(submitted['status'], 'active');
+        expect(submitted['odometer_km'], 12);
+        expect(submitted['year'], 2022);
+        expect(submitted['vin'], 'SYNTHETIC-VIN-001');
+        expect(submitted['plate'], 'SYN-EDIT');
+        expect(submitted['acquired_on'], '2024-02-29');
+        expect(currentVehicle['branch_id'], _branchId);
+        expect(capabilityRequests, isNotEmpty);
+        expect(
+          capabilityRequests.every(
+            (request) =>
+                request.url.queryParameters['branch_id'] == _branchId,
+          ),
+          isTrue,
+        );
 
         await tester.tap(find.text(testCase.factsTab));
         await tester.pumpAndSettle();

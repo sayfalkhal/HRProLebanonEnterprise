@@ -5,7 +5,8 @@ Widget source: `fleet_management_widget_test.dart`, tests `manager can update ve
 | Case | AR | EN | FR | Contract evidence |
 | --- | --- | --- | --- | --- |
 | Manager edit action | `تعديل المركبة` | `Edit vehicle` | `Modifier le véhicule` | Action is shown only when the detail view's scoped `fleetCanManage` capability is true. |
-| Expiry fields | Existing values populate, then license changes and insurance clears | Same | Same | PATCH sends `license_expires_on` and nullable `insurance_expires_on`. |
+| Vehicle fields | Existing values prefill; editable fields are preserved and expiry dates update/clear | Same | Same | PATCH includes mutable fields supported by the existing allowlist. |
+| Branch scope | `نطاق الفرع (ثابت)` and read-only | `Branch scope (fixed)` and read-only | `Périmètre de succursale (fixe)` and read-only | PATCH omits `branch_id`; capability checks use the stored branch scope. |
 | Version and retry | Same behavior | Same | Same | `If-Match` uses current version `6`; failed retry reuses the same operation UUID. |
 | Read-only user | — | No edit action | — | Test covers unavailable capability in EN. |
 
