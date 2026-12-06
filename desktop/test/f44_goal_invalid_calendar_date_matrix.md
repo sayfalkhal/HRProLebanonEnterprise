@@ -1,6 +1,6 @@
 # F44 goal creation invalid-calendar-date source coverage
 
-Base: `batch/B010@50e8cee49a958902ad0a4e89f91ac326167491de`.
+Base: `batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845`.
 Contract: #228 comment 7433493581 requires goal period/effective dates in the frozen goal payload; the manager UI validator accepts only real `YYYY-MM-DD` dates via `_parseGoalDate`.
 
 | Scenario | Arabic | English | French | Expected result |
