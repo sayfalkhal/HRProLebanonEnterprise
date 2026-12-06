@@ -130,6 +130,35 @@ void main() {
 
     test('database guards enforce scalar/source shape and append-only provenance', () {
       expect(migration, contains('expected_rule_source_count BETWEEN 0 AND 2'));
+      expect(
+        migration,
+        contains('CHECK (expected_rule_source_count IS NOT NULL) NOT VALID'),
+      );
+      expect(migration, contains('snapshot_rule_id IS DISTINCT FROM NEW.rule_id'));
+      expect(
+        migration,
+        contains('snapshot_rule_effective_from IS DISTINCT FROM NEW.effective_from'),
+      );
+      expect(
+        migration,
+        contains('FOREIGN KEY(company_id,close_event_id,employee_id,holiday_id)'),
+      );
+      expect(migration, contains('target_holiday IS DISTINCT FROM NEW.holiday_id'));
+      expect(migration, contains('target_effective_from IS DISTINCT FROM NEW.effective_from'));
+      expect(migration, contains("IF snapshot_source <> 'combined' AND"));
+      expect(migration, contains('IF NEW.source_kind=\'branch\' THEN'));
+      expect(migration, contains("ELSIF NEW.source_kind='employee' THEN"));
+      expect(migration, contains('r.branch_id=snapshot_branch'));
+      expect(migration, contains('r.employee_id=NEW.employee_id'));
+      expect(migration, contains('r.employment_type_id=snapshot_type'));
+      expect(migration, contains('latest_rule_id IS DISTINCT FROM NEW.rule_id'));
+      expect(migration, contains('latest_effective_from IS DISTINCT FROM NEW.effective_from'));
+      expect(
+        RegExp(r'ORDER BY r\.effective_from DESC,r\.created_at DESC,r\.id DESC LIMIT 1')
+            .allMatches(migration)
+            .length,
+        3,
+      );
       expect(migration, contains("applicability_source IN ('company','combined')"));
       expect(migration, contains("applicability_source='combined' AND expected_rule_source_count=2"));
       expect(migration, contains("applicability_source='company' AND expected_rule_source_count=0"));

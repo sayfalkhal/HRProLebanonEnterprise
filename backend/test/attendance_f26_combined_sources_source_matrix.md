@@ -1,6 +1,6 @@
 # F26 combined holiday snapshot source matrix
 
-**Source dependency:** W1 PR #627 at `48fddd821f46ae0c418b9a6241b710e58da4cf3e`, based on B010@`18fcaa7944cfdc3110c472fca83be1bca738311a`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
+**Source dependency:** W1 PR #627 corrected head `01859313db64061697efcd3edd33776b3fc087e1`, based on B010@`18fcaa7944cfdc3110c472fca83be1bca738311a`. Coverage targets `readScheduleHolidaysByEmployee`, `Attendance.changePeriod`, migration 138, and runtime grants. This is source-only coverage and **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
@@ -12,5 +12,8 @@
 | Missing or inconsistent child records | Read validation compares actual child count with the declared count, checks child applicability against the parent, validates source-kind shape, and fails with `OperationConflict` for omissions, extras, or mismatches. | NOT RUN |
 | Legacy NULL count | A legacy snapshot with a NULL expected count remains readable only when it has no provenance children; otherwise it fails closed. | NOT RUN |
 | Database provenance constraints | Migration 138 constrains count/source kinds and parent shape, validates source rows against the parent and referenced rule, and makes source rows append-only. Runtime roles receive SELECT/INSERT without UPDATE/DELETE. | NOT RUN |
+| Single-source scalar identity | For non-combined snapshots, the child rule ID and effective date must match the parent's scalar rule ID and effective date. The child composite foreign key ties it to the exact company, close event, employee, and holiday parent; the referenced rule must match the child holiday and effective date. | NOT RUN |
+| Latest scoped rule | For each source kind, migration 138 selects the latest rule for that exact branch, employee, or employment type at the snapshot holiday date, ordered by effective date, creation time, and ID descending. The child rule ID and date must match that selection. | NOT RUN |
+| New row count versus legacy NULL | A NOT VALID check constraint preserves historical NULL counts while requiring a non-NULL expected source count on every newly inserted snapshot. | NOT RUN |
 
 No tests, checks, builds, analysis, formatting, setup, or runtime execution were performed.
