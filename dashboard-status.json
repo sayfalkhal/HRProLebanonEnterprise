@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T00:41:25Z",
+  "updatedAt": "2026-12-06T00:42:48Z",
   "currentPhase": 4,
-  "currentSubphase": "F42 #619 refresh-coverage and #622 unavailable-vs-empty category coverage are open, current-base synced; exact review pending. W2 found rejected claims are API-correctable but UI hides correction; #220 implementation underway. W5 synced #621 F46 session course-type fix to current base, new exact head 9bd5952; W4/W6 review pending. W1 found no additional F28 backend gap outside owner-blocked reset behavior.",
-  "currentBatch": "batch/B010@de0fc3b30643abaa79fdb37021a6cdca8671c18a",
-  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@de0fc3 includes #612/#615 F43 reviewer-subject guards/coverage, #613/#616 F43 queue identity and branch-denial coverage, #614 F42 category fallback, #617 F42 manager-detail refresh, and #618 F46 branch labels. Open drafts #619/#622 source coverage, #620 F42 prior revisions, #621 F46 configured-course selector. W2 is fixing rejected-claim correction visibility per #220. Owner decisions #216/#220/#224/#228/#342/#360/#404 remain open. TestGate locked; tests NOT RUN.",
-  "next": "Review and integrate #619/#622 coverage and #620/#621 UI after W4/W6 exact-head checks. Review W2 rejected-claim correction fix. Continue W1 F28/F42 backend audit, W5 F46 session UI, and keep #220/#224 policy questions owner-gated.",
+  "currentSubphase": "Merged #619/#620/#621 after exact reviews: F42 selected-detail refresh coverage, self-service earlier revision history, F46 course-type selector. #622 source coverage conflicts after #620 touched the same F42 matrix; W3 is syncing/resolving with both rows preserved. #623 implements the F42 rejected-claim correction UI and is syncing to new base. No tests run.",
+  "currentBatch": "batch/B010@36d730f616f6b2c1c47b012d453c5f31705170dc",
+  "summary": "66/66 retained; lower-bound evidence 19.9%; 11/66 code-ready, 0 accepted. B010@36d730f integrates #619/#620/#621 plus #612/#615 F43 reviewer separation, #613/#616 travel queue/branch coverage, #614 F42 category fallback, #617 F42 detail refresh, #618 F46 branch labels. #622 is temporarily conflicted after #620 changed the same matrix; #623 F42 correction visibility awaits current-base sync despite W6 clear at prior base. Owner decisions #216/#220/#224/#228/#342/#360/#404 remain; TestGate locked; tests NOT RUN.",
+  "next": "Resolve #622 by retaining both prior-revision history and null/empty-vs-unavailable category assertions; current-base W4/W6 review. Sync #623 to B010@36d730f then exact re-review. Continue F42/F46 work and monitor owner decisions without inferring permissions.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,84 +46,84 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review and integrate source-cleared #619/#620/#621/#622 on B010; coordinate W2 rejected-claim correction and update dashboard.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "B010@de0fc3; gh-pages dashboard",
-      "lastDelivery": "Merged #616/#617/#618; dashboard updated with four new open review PRs.",
-      "backupTask": "Direct review of the next exact B010 head; no tests."
+      "task": "Resolve integration of current F42 review queue: manage #622 conflict, sync #623, then merge exact-reviewed B010 heads.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "B010@36d730f; gh-pages dashboard",
+      "lastDelivery": "Merged #619/#620/#621 after W4/W6 review; #622 conflict documented.",
+      "backupTask": "Direct exact-head review and batch-only integration."
     },
     {
       "id": "W1",
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Find another fully specified backend slice in live 66-item backlog; avoid owner-gated F28 reset, F42 policy choices, and F43 self-service.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "backend feature audit",
-      "lastDelivery": "F28 audit found no gap outside #342 reset decision; evidence posted on #342.",
-      "backupTask": "F42 transaction/scope audit outside #220 pending decisions."
+      "task": "Find fully specified unmerged backend requirement outside current owner gates among the 66 items; implement narrowly if a concrete safe slice exists.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "backend backlog audit",
+      "lastDelivery": "F28/F46/F41/F42/F43 audits found no safe gap outside open owner decisions; evidence posted.",
+      "backupTask": "Monitor owner replies and continue independent source audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Fix F42 rejected-claim correction visibility when server can_correct is true for rejected status; retain separate unchanged Resubmit action and add focused UI case.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "F42 self-service UI",
-      "lastDelivery": "Opened #620 prior immutable revision history UI, exact W6 review pending.",
-      "backupTask": "Continue frozen #220 self-service detail audit."
+      "task": "Sync PR #623 to current B010@36d730f normally, refresh exact base/head, and request W6 exact-current-base review.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "PR #623",
+      "lastDelivery": "Opened #623 exposing rejected correction only when server can_correct=true; W6 old-base review clear.",
+      "backupTask": "F42 self-service UI audit against #220."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Maintain #619 selected-detail refresh coverage and #622 unavailable-vs-empty category coverage; obtain current-base exact reviews.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "F42 coverage PRs",
-      "lastDelivery": "Opened #622 to pin null/empty category placeholder; #614 earlier test/matrix mismatch corrected.",
-      "backupTask": "Source coverage for W2 rejected-correction UI if not already included."
+      "task": "Resolve #622 conflict by normal sync to B010@36d730f and preserve both #620 revision-history and #614 null-vs-unavailable matrix coverage.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "PR #622",
+      "lastDelivery": "Found matrix-test mismatch; #622 pins blank category branch, source-only.",
+      "backupTask": "Audit #623 source coverage if needed."
     },
     {
       "id": "W4",
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Exact-review #621 new head 9bd5952 and #622 coverage; preserve #453 create/edit semantics and source-matrix precision.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "F46/F42 review",
-      "lastDelivery": "Cleared #617/#618; #619 coverage review pending.",
-      "backupTask": "Review next F43 backend PR."
+      "task": "Review updated #622 after conflict resolution and exact-current-base #623 after W2 sync; ensure coverage and capability boundaries.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "F42 source review",
+      "lastDelivery": "Cleared #619/#621/#622 original head; confirmed #617 stale-detail behavior.",
+      "backupTask": "Review next F46/F43 exact PR."
     },
     {
       "id": "W5",
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Own F46 #621 exact-base selector fix, synced to B010@de0fc3; finalize after W4/W6 review.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "PR #621",
-      "lastDelivery": "Null-type course creation is gated; existing untyped course kept for its own draft edit; type labels localized.",
-      "backupTask": "F46 course/session UI audit excluding #457 reporting."
+      "task": "Continue F46 UI audit under #453 after #621 merge, avoiding #457 owner-blocked history reports and attendance fields.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "F46 UI audit",
+      "lastDelivery": "Merged #621 configured-course selector, preserving current untyped edit only.",
+      "backupTask": "F43 UI audit outside claim links."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Exact-review #619/#621/#622 and #620; review W2 rejected-claim correction head; monitor #220 owner response.",
-      "updatedAt": "2026-12-06T00:41:25Z",
-      "lastConfirmedAt": "2026-12-06T00:41:25Z",
-      "branch": "F42/F46 PR reviews",
-      "lastDelivery": "Cleared #619/#620/#621 old head; posted F42 can_correct status mismatch evidence on #220.",
-      "backupTask": "Source audit of next ready B010 UI PR."
+      "task": "Re-review #623 at B010@36d730f after normal sync; continue F42 backend source audit and monitor #220 owner reply.",
+      "updatedAt": "2026-12-06T00:42:48Z",
+      "lastConfirmedAt": "2026-12-06T00:42:48Z",
+      "branch": "PR #623 / F42",
+      "lastDelivery": "Cleared #619/#620/#621 and #623 old base; posted reviewer sensitivity blocker on #220.",
+      "backupTask": "Exact-head review of #622 after W3."
     }
   ],
   "items": [
@@ -7897,6 +7897,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "B010 remains de0fc3 after #616/#617/#618 merges. #619 and #622 add source-only coverage for stale selected detail and null-vs-unavailable category behavior; #620 exposes earlier self-service claim revisions; #621 filters null-type training courses for new sessions and localizes course type. W2 is fixing rejected-claim correction visibility because can_correct applies to both approved/rejected in #220. W1 found no F28 gap outside #342 owner decision; W5 #621 synced to current B010; W4/W6 exact reviews pending. No tests/checks; 66/66 scope and TestGate preserved."
+    },
+    {
+      "at": "2026-12-06T00:42:48Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Merged #619/#620/#621 into B010@36d730f after W4/W6 reviews: selected-detail refresh source coverage, prior self-service claim revisions, and F46 configured-course selector. #622 now needs normal conflict resolution after #620 touched the matrix; W3 is preserving both coverage entries. W2 #623 fixes rejected-claim correction visibility and W6 clear at old base; current-base sync/re-review pending. No tests/checks; owner decisions #216/#220/#224/#228/#342/#360/#404 remain; 66/66 scope retained."
     }
   ],
   "progressV2": {
