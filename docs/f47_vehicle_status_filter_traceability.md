@@ -1,6 +1,6 @@
 # F47 vehicle status filter traceability
 
-Baseline: `batch/B010@9cae6135fc413d27d5ca42ae8a821303ceb70dfb`.
+Baseline: `batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386`.
 
 | Layer | Evidence | Contract/result |
 | --- | --- | --- |
