@@ -117,12 +117,14 @@ void main() {
       );
       final directResultCase = section(
         fixtureSource,
-        'final validResultInsert = await asActor(attendanceActor,',
+        'final validResultInsert = await runtime.runTx((tx) async {',
         'final invitedResultCode = await sqlState(',
       );
       expectInOrder(directResultCase, [
+        'await setActor(tx, attendanceActor);',
         'INSERT INTO hr.training_result',
-        'resultC = validResultInsert.single.first as String;',
+        'resultC = inserted.single.first as String;',
+        'await tx.execute(',
         'INSERT INTO hr.training_event',
         "'result_created',1",
       ]);

@@ -2513,27 +2513,41 @@ void main() {
         ''', {'company': company, 'registration': registrationC});
         expect(registrationConfirmed.single[0], 'confirmed');
 
-        final validResultInsert = await asActor(attendanceActor, '''
-          INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
-            attendance_status,completion_status,follow_up_status,review_status,created_by)
-          VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
-            CAST(@registration AS uuid),'not_recorded','pending','not_required','pending',
-            CAST(@actor AS uuid)) RETURNING id::text
-        ''', {
-          'company': company,
-          'session': sessionC,
-          'employee': employeeA,
-          'registration': registrationC,
-          'actor': attendanceActor,
+        final validResultInsert = await runtime.runTx((tx) async {
+          await setActor(tx, attendanceActor);
+          final inserted = await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
+                attendance_status,completion_status,follow_up_status,review_status,created_by)
+              VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
+                CAST(@registration AS uuid),'not_recorded','pending','not_required','pending',
+                CAST(@actor AS uuid)) RETURNING id::text
+            '''),
+            parameters: {
+              'company': company,
+              'session': sessionC,
+              'employee': employeeA,
+              'registration': registrationC,
+              'actor': attendanceActor,
+            },
+          );
+          resultC = inserted.single.first as String;
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
+                resource_version)
+              VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
+                'result_created',1)
+            '''),
+            parameters: {
+              'company': company,
+              'result': resultC,
+              'actor': attendanceActor,
+            },
+          );
+          return inserted;
         });
         expect(validResultInsert, hasLength(1));
-        resultC = validResultInsert.single.first as String;
-        await asActor(attendanceActor, '''
-          INSERT INTO hr.training_event(company_id,result_id,actor_id,event_type,
-            resource_version)
-          VALUES(CAST(@company AS uuid),CAST(@result AS uuid),CAST(@actor AS uuid),
-            'result_created',1)
-        ''', {'company': company, 'result': resultC, 'actor': attendanceActor});
         final invitedResultCode = await sqlState(() => asActor(attendanceActor, '''
           INSERT INTO hr.training_result(company_id,session_id,employee_id,registration_id,
             attendance_status,completion_status,follow_up_status,review_status,created_by)
