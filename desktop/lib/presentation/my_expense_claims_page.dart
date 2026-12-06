@@ -439,6 +439,15 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           ),
           _value(_myClaimText(context, 'الغرض', 'Purpose', 'Motif'), '${current['purpose'] ?? '—'}'),
           _value(_myClaimText(context, 'مرجع المشروع', 'Project reference', 'Référence projet'), '${current['project_reference'] ?? '—'}'),
+          _value(
+            _myClaimText(
+              context,
+              'تاريخ تسجيل الإصدار',
+              'Revision recorded',
+              'Version créée',
+            ),
+            '${current['created_at'] ?? '—'}',
+          ),
         ]),
         if (revisions.length > 1) ...[
           const SizedBox(height: 20),

@@ -464,6 +464,61 @@ void main() {
     );
   }
 
+  for (final locale in [
+    (Locale('ar'), 'مسودة', 'تاريخ تسجيل الإصدار'),
+    (Locale('en'), 'Draft', 'Revision recorded'),
+    (Locale('fr'), 'Brouillon', 'Version créée'),
+  ]) {
+    testWidgets(
+      'self claim displays current revision creation time in ${locale.$1.languageCode}',
+      (tester) async {
+        const revisionCreatedAt = '2026-12-01T11:42:00Z';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'draft', 1)]));
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'draft',
+              version: 1,
+              revisions: [
+                {
+                  'revision': 1,
+                  'incurred_on': '2026-11-30',
+                  'amount': '10.00',
+                  'currency': 'USD',
+                  'category_id': 'category-a',
+                  'project_reference': null,
+                  'cost_center_id': null,
+                  'purpose': 'Current purpose',
+                  'created_at': revisionCreatedAt,
+                },
+              ],
+            ));
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(locale.$2).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$3), findsOneWidget);
+        expect(find.text(revisionCreatedAt), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('draft submit uses own route, claim version, and operation ID', (
     tester,
   ) async {
