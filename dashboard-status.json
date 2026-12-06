@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:06:15Z",
+  "updatedAt": "2026-12-06T05:08:45Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@50e8cee49a958902ad0a4e89f91ac326167491de: current PRs #673/#675/#676/#678/#679/#680/#682/#683 are in exact review/integration queue. #683 adds F44 impossible-date source validation; W3 CLEAR. W5 maps F47 filter evidence. #681 owner decision covers opaque attachment UUID visibility. TestGate locked.",
-  "currentBatch": "batch/B010@50e8cee49a958902ad0a4e89f91ac326167491de",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 41 recent PRs merged (#632–#670 plus #672/#674). #673/#675/#676/#678/#679/#680/#682/#683 open. Owner decisions #220/#671/#677/#681 are scoped. No tests run; accidental whitespace-only diff-check disclosed.",
-  "next": "Record durable W3/W6 reviews; integrate exact-reviewed slices; continue F41/F42/F44/F46/F47 tasks and traceability map. Wait only on decisions for their scoped questions.",
+  "currentSubphase": "B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845: #673 merged after exact-current W3/W4/W6 CLEAR. #675/#676/#678/#679/#680/#682/#683/#684 and new #685 are syncing to the new base in parallel. #681 remains owner decision on document-reference visibility. TestGate locked.",
+  "currentBatch": "batch/B010@2b11f1cf5de39b482dc40c6f9d5627ebd4b64845",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 42 recent PRs merged (#632–#670 plus #672/#673/#674). #675/#676/#678/#679/#680/#682/#683/#684/#685 open for sync/re-review. #220/#671/#677/#681 remain scoped decisions. No tests run; one accidental whitespace-only diff-check disclosed.",
+  "next": "Parallel normal-sync of all active branches to B010@2b11f1c, then exact reviews and merges. Continue F41/F42/F44/F46/F47 work; owner decisions block only their contract-dependent behavior.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review and integrate current B010 PRs; oversee #681 decision and dashboard.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Integrate exact-reviewed PRs on new B010; review #681 option impacts and dashboard.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "All current patches mapped to W3/W4/W6 review; dashboard current.",
+      "lastDelivery": "#673 merged at 2b11f1c after exact W3/W4/W6 CLEAR.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "PR #680 parser change has W3/W4 CLEAR; obtain W6 durable review and continue #673/#677 independent work.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Normal-sync #680 to 2b11f1c and re-review; continue #673/#677 tasks and F46 independent parser issue.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#680 source coverage expanded to pin PATCH dispatch; W1 found F46 writer-history permission evidence.",
+      "lastDelivery": "#673 merged; #680 parser rejection written with source coverage.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Continue separate F41 source audit beyond #675/#679; keep new PRs disjoint and current-base.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Normal-sync #675/#679 and new #685 to 2b11f1c; continue F41 code-point validation audit.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#675/#679 exact W3/W4/W6 CLEAR at 50e8cee; latest digest case covers malformed length.",
+      "lastDelivery": "#685 opened for Unicode rune-length contract vs widget grapheme maxLength.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Post durable exact-head review comments on #673/#675/#676/#678/#679/#680/#682/#683; continue F44/F47 source audit.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Review all synced #675/#676/#678/#679/#680/#682/#683/#684/#685 exact heads.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Reported CLEAR on #682/#683 and reviewed prior PRs; durable GitHub comments requested.",
+      "lastDelivery": "Reviewed #673 CLEAR and prior current-head PRs; new base sync underway.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "PR #683 F44 date validation source coverage; continue independent F41/F44 audit.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Normal-sync #676/#683 to 2b11f1c; continue F44/F41 audit and re-review.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Opened #683 for impossible date guard AR/EN/FR; W3 CLEAR.",
+      "lastDelivery": "#683 covers impossible goal period date; prior reviews clear.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Write F47 status-filter traceability map on a disjoint docs branch; continue source audit.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Normal-sync #678/#682/#684 to 2b11f1c; continue F47 filter/attachment traceability.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#678 empty-service-ref coverage clear; #682 status filter coverage opened.",
+      "lastDelivery": "#682/#684 coverage/map authored; #678 current-base review cleared before base advance.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Current-head security reviews #680/#682/#683 and F47 reference-visibility decision #681.",
-      "updatedAt": "2026-12-06T05:06:15Z",
-      "lastConfirmedAt": "2026-12-06T05:06:15Z",
+      "task": "Re-review synced PRs and add option-2 privacy recommendation to #681; continue independent security audit.",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "lastConfirmedAt": "2026-12-06T05:08:45Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "Prior PRs cleared at current B010; newest PR reviews pending.",
+      "lastDelivery": "Exact W6 reviews clear on pre-merge base; #681 decision analysis recommends count-only additive field if owner approves.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5882,6 +5882,15 @@
       "worker": "W5",
       "updatedAt": "2026-12-06T05:06:15Z",
       "branch": "docs-only separate branch from B010@50e8cee"
+    },
+    {
+      "id": "B010-W2-F41-UNICODE-LENGTH-VALIDATION",
+      "status": "in_progress",
+      "name": "Align EOS source-field Unicode length validation in client and API contract",
+      "worker": "W2",
+      "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/685",
+      "updatedAt": "2026-12-06T05:08:45Z",
+      "branch": "PR #685@15557c0; normal-sync to B010@2b11f1c pending"
     }
   ],
   "blockers": [
@@ -6018,8 +6027,8 @@
     "AWAITING OWNER #220: expense claim list pagination/cap contract.",
     "AWAITING OWNER #671: historical branch visibility for training sessions after branch changes.",
     "AWAITING OWNER #220: expense claim list cap/pagination contract.",
-    "AWAITING OWNER #677: choose history-link workflow/actor/audit and self-service session-result visibility scope.",
-    "AWAITING OWNER #681: decide whether fleet.read may receive opaque employee-document UUIDs; no document-content access was found."
+    "AWAITING OWNER #677: choose F46 employee-history link workflow/actor/audit and self-service session-result read scope.",
+    "AWAITING OWNER #681: choose visibility of opaque attachment UUIDs in fleet.read responses; additive safe count field requires explicit approval."
   ],
   "events": [
     {
@@ -7275,6 +7284,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "New #683 F44 source-coverage PR covers impossible goal-period date with AR/EN/FR localized validation/no create. #682/#683 W3 source review CLEAR; #673/#675/#676/#678/#679/#680 W3 exact source reviews complete, durable comments being added. W6 current #680/#682/#683 reviews pending. W5 is producing a traceability map. #681 owner decision keeps only opaque reference visibility blocked. No tests run."
+    },
+    {
+      "at": "2026-12-06T05:08:45Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#673 migration145 merged at 2b11f1c after W3/W4/W6 exact CLEAR; this enforces an audit event per committed session-result version. Current open PRs #675/#676/#678/#679/#680/#682/#683/#684 and #685 are being normal-synced to new B010 in parallel. #685 adds Unicode code-point length coverage for F41. #681 recommendation awaits owner. No tests run; W2 accidental whitespace-only diff-check disclosed; TestGate locked."
     }
   ],
   "progressV2": {
@@ -7909,6 +7924,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "New #683 F44 source-coverage PR covers impossible goal-period date with AR/EN/FR localized validation/no create. #682/#683 W3 source review CLEAR; #673/#675/#676/#678/#679/#680 W3 exact source reviews complete, durable comments being added. W6 current #680/#682/#683 reviews pending. W5 is producing a traceability map. #681 owner decision keeps only opaque reference visibility blocked. No tests run."
+    },
+    {
+      "at": "2026-12-06T05:08:45Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#673 migration145 merged at 2b11f1c after W3/W4/W6 exact CLEAR; this enforces an audit event per committed session-result version. Current open PRs #675/#676/#678/#679/#680/#682/#683/#684 and #685 are being normal-synced to new B010 in parallel. #685 adds Unicode code-point length coverage for F41. #681 recommendation awaits owner. No tests run; W2 accidental whitespace-only diff-check disclosed; TestGate locked."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
