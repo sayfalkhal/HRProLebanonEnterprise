@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T04:46:47Z",
+  "updatedAt": "2026-12-06T04:48:41Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@afaa019c7a4659b5fcc0350e973b96d6aedc6792: #667 session status guard merged. #669 remains stale at base 6d64; W2 is normal-syncing to afaa019 before exact review. #670 F47 return-note UI current head 220beb2, W6 CLEAR, W3/W4 re-review pending. W1 opened owner decision #671 for historical branch visibility and audits independent result-event completeness. TestGate locked.",
-  "currentBatch": "batch/B010@afaa019c7a4659b5fcc0350e973b96d6aedc6792",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. #660–#668 merged at B010@afaa019; #669 open on stale base 6d64, #670 open on exact base afaa019. No tests run.",
+  "currentSubphase": "B010@cdd66c8dcaad14cd91f85f1a2f48ea7f1242e951: #670 F47 assignment return-note display merged after exact review. #669 F42 correction-flow coverage needs normal sync from afaa019 to cdd66c8. W1 continues F46 result-event completeness audit/migration145; branch-visibility question #671 remains open. W5 implements F47 expense attachment count only; both active branches sync before PR/review. TestGate locked.",
+  "currentBatch": "batch/B010@cdd66c8dcaad14cd91f85f1a2f48ea7f1242e951",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 38 incremental PRs merged among #632–#670 (all except #669); #669 open and syncing to B010@cdd66c8. No tests run.",
   "next": "Sync/review #660 current-base correction; implement/review #661 using existing PATCH/version/op-ID/current fleet permission. Continue W1 F46 audit and W5 vehicle update.",
   "testGate": "locked",
   "phases": [
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #669/#670 on exact current base; track owner decision #671 and W1 independent event-history audit.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "B010@afaa019; dashboard gh-pages",
-      "lastDelivery": "#667 merged; #671 opened with three branch-visibility options; no session branch behavior changed.",
+      "task": "Integrate exact-current #669 and next F47/F46 PRs; monitor owner decision #671.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "B010@cdd66c8; dashboard gh-pages",
+      "lastDelivery": "#670 merged; #671 owner decision posted; project continues on independent paths.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,35 +58,35 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Audit F46 direct result writes vs required training_event completeness; source-audit fixtures and consider additive migration145. Branch visibility waits on #671 only.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "Audit B010@afaa019; PR pending",
-      "lastDelivery": "Found potential direct result INSERT/UPDATE without matching event; checking all source paths before coding.",
-      "backupTask": "Continue F46 result-history audit."
+      "task": "Audit/implement F46 result-event completeness via additive migration145; ensure one immutable event per session-linked result version.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "Audit branch syncing from afaa019 to B010@cdd66c8; PR pending",
+      "lastDelivery": "Found scoped direct result writes can lack a matching training_event; broader fixture/source audit underway.",
+      "backupTask": "F46 event-history audit."
     },
     {
       "id": "W2",
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Normal-sync #669 from 6d64 to afaa019, refresh pins, then exact re-review; audit next F42 flow.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "PR #669@35173a7 based 6d64; syncing",
-      "lastDelivery": "Six AR/EN/FR correction-to-draft/separate-submit cases clear on old base.",
-      "backupTask": "F42 audit."
+      "task": "Normal-sync #669 to cdd66c8, refresh body/matrix pins, then current-head review for F42 approved/rejected correction flow.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "PR #669@aaee577; syncing from afaa019 to cdd66c8",
+      "lastDelivery": "#669 W3/W4/W6 prior-base CLEAR; no product change in that PR.",
+      "backupTask": "F42 correction-flow audit."
     },
     {
       "id": "W3",
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review exact #670 current head and #669 after W2 sync; review W1 migration145 if posted.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "Review lane B010@afaa019",
-      "lastDelivery": "#670 pending; #669 old-base source cases clear; #671 does not block other F46 work.",
+      "task": "Review W2 #669 and W5 F47 expense attachment-count PR at exact current heads; review W1 migration145 after publication.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "Review lane B010@cdd66c8",
+      "lastDelivery": "#670 exact review CLEAR and merged; #669 previous base CLEAR.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Review #670 current exact head and #669 after sync; preserve source/body accuracy and privacy.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "Review lane B010@afaa019",
-      "lastDelivery": "#667 current exact clear; #670/#669 re-reviews assigned.",
+      "task": "Review #669 and W5 expense attachment-count PR after sync; audit W1 migration145 source/trigger contract.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "Review lane B010@cdd66c8",
+      "lastDelivery": "#670 exact review CLEAR; no tests/checks.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,23 +106,23 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Audit next distinct safe F47 UI omission in service/assignment history; implement only within #238/#360.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "F47 lane B010@afaa019; PR pending",
-      "lastDelivery": "#670 return note shows nonblank text only, hides employee UUID; W6 CLEAR.",
-      "backupTask": "Review W2 F42 PR."
+      "task": "Implement F47 expense-record attachment count from existing `attachment_refs`, localized, no IDs/content/picker.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "F47 branch syncing from afaa019 to B010@cdd66c8; PR pending",
+      "lastDelivery": "#670 return note merged; expense attachment response gap found.",
+      "backupTask": "Review W2 current PR."
     },
     {
       "id": "W6",
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review #669 after normal sync; review any W1 migration145 source and next W5 PR.",
-      "updatedAt": "2026-12-06T04:46:47Z",
-      "lastConfirmedAt": "2026-12-06T04:46:47Z",
-      "branch": "Review lane B010@afaa019",
-      "lastDelivery": "#670 security CLEAR; #669 old base requires sync.",
+      "task": "Security-review #669/W5 current F47 PR after sync and migration145 event enforcement.",
+      "updatedAt": "2026-12-06T04:48:41Z",
+      "lastConfirmedAt": "2026-12-06T04:48:41Z",
+      "branch": "Review lane B010@cdd66c8",
+      "lastDelivery": "#670 security CLEAR; #669 old-base review cleared.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5931,12 +5931,6 @@
   ],
   "events": [
     {
-      "at": "2026-12-05T11:03:25Z",
-      "worker": "M/W1-W6",
-      "status": "active",
-      "message": "#429@88ce806 synced to B010@52bee66. W4 found #409 active employee gap (suspended/terminated unarchived rows accepted); W1 fixes. W5 found #415 currency preflight gap; UI exact-scope revalidation assigned. W1 found #431 invalid 1-reviewer fixture and incorrect final-approval expectation; W3 fixes. #385 exact-capability UI patch remains with W2. All tests NOT RUN, test gate locked; 66/66 and official progress unchanged."
-    },
-    {
       "at": "2026-12-05T11:05:00Z",
       "worker": "M/W1-W6",
       "status": "active",
@@ -7129,6 +7123,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#667 merged at B010@afaa019. #669 correction-flow source PR still needs normal sync from 6d64 to afaa019. #670 assignment return-note UI current head; W6 security CLEAR, W3/W4 review active. W1 opened #671 for F46 branch-history visibility and continues independent result-event completeness audit. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:48:41Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#670 merged at B010@cdd66c8 (localized nonblank assignment return note; no employee UUID). #669 F42 coverage must normal-sync to cdd66c8. W1 audits/implements F46 result-event completeness in additive migration145; #671 historical branch-scope owner decision remains separate. W5 implements count-only F47 expense attachment refs. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "progressV2": {
@@ -7703,6 +7703,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#667 merged at B010@afaa019. #669 correction-flow source PR still needs normal sync from 6d64 to afaa019. #670 assignment return-note UI current head; W6 security CLEAR, W3/W4 review active. W1 opened #671 for F46 branch-history visibility and continues independent result-event completeness audit. TestGate locked; no tests/checks/build/analyze/format."
+    },
+    {
+      "at": "2026-12-06T04:48:41Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#670 merged at B010@cdd66c8 (localized nonblank assignment return note; no employee UUID). #669 F42 coverage must normal-sync to cdd66c8. W1 audits/implements F46 result-event completeness in additive migration145; #671 historical branch-scope owner decision remains separate. W5 implements count-only F47 expense attachment refs. TestGate locked; no tests/checks/build/analyze/format."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
