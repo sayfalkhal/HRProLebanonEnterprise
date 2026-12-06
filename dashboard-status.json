@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:28:00Z",
+  "updatedAt": "2026-12-06T05:30:00Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@8491662: #684 is exact-current CLEAR; #687 is F44 manual exponent rejection coverage and W3/W6 clear. #690 W3 found one assertion gap for pending empty reason; W2 is adding it. #689 migration146 variable ambiguity was fixed, but W3 requests tighter source proof for transaction boundaries/index definitions; W1 is refining it. #681/#360 attachment read/write contracts await owner decision. TestGate locked.",
-  "currentBatch": "batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 52 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#685/#686/#688). #684/#687/#689/#690 open. Decisions #220/#404/#671/#677/#681 and #360 attachment selector are scoped. No tests/build/analyze/format run; two accidental diff-check commands had no diagnostics and are disclosed.",
-  "next": "Close W2 #690 coverage gap and W1 #689 source precision issues, get exact re-reviews, integrate. Continue F43/F44/F46/F47 work; wait only for scoped owner decisions.",
+  "currentSubphase": "B010@f7008ef: #687 F44 actual-exponent validation, #684 F47 status-filter traceability, and #689 migration146 merged after review. Migration146 adds deferred event-presence guards for provider/instructor/course/session/registration with same-transaction fixtures and exact index/transaction assertions. #690 needs normal sync to f7008ef. W5 adds F47 unsupported-status fallback coverage. #681/#360 decisions remain owner-gated. TestGate locked.",
+  "currentBatch": "batch/B010@f7008ef4159f4182046d902c41630af81d2aeb87",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 55 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#684/#685/#686/#687/#688/#689). #690 open for sync/review; F47 fallback PR in progress. Decisions #220/#404/#671/#677/#681 and #360 attachment selection are scoped. No tests/build/analyze/format; two accidental diff-checks had no diagnostics and are disclosed.",
+  "next": "Sync/re-review #690 on current base; review W5 fallback coverage PR; continue migration146 integrated audit and parallel F43/F47 tasks.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Review exact PR updates #689/#690 and integrate #684/#687; manage owner attachment decisions.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Integrate current PRs on B010@f7008ef; manage #360/#681 owner decisions and audit migration146 scope.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#684 and #687 cleared; #689/#690 are being tightened by W1/W2.",
+      "lastDelivery": "#689, #687, #684 merged; #690 sync and F47 fallback coverage pending.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Refine #689 source test for transaction callbacks on all resource writes and exact index target/predicate, then re-review.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Audit follow-up F46 event-history and data-write paths outside migration146/#677 decisions.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#689 PL/pgSQL ambiguity fixed; source precision gap remains; accidental diff-check no output disclosed.",
+      "lastDelivery": "#689 migration146 merged; prior diff-check incident disclosed no output.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Add pending-row Reason-label suppression assertion to #690, refresh pins and request W3/W4/W6 review.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Normal-sync #690 to f7008ef, refresh pins and exact reviews; continue independent F43 audit.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#690 labels reviewer free-text reason; W3 found missing empty-reason assertion.",
+      "lastDelivery": "#690 reason-label pending-empty assertion added; exact reviewers clear at prior base.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review corrected #689/#690 and new current PRs; continue coverage audit.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Review #690 after sync and new W5 F47 fallback PR; continue source security coverage.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#684/#687 clear; #689/#690 gaps precisely documented.",
+      "lastDelivery": "#689/#687/#684 reviewed and merged; #690 re-review pending.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Continue F44/F47 tasks; exact-review corrected #689/#690 after current pins.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Continue F44/F47 independent audit and review #690 after sync/new F47 fallback PR.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#687/#689/#690 reviews were clear at current head, W3 source precision feedback is being addressed.",
+      "lastDelivery": "#687 F44 and #684 traceability merged; review queue refreshed.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Continue F47 work scoped to decisions #360/#681; wait only on owner decisions while mapping safe independent features.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Add source-only unknown fleet status fallback coverage AR/EN/FR on current B010; keep attachment decisions isolated.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#684 current-base W3/W6 CLEAR; documented attachment picker and visibility blockers.",
+      "lastDelivery": "#689/#684/#687 merged; identified generic status fallback case.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Review corrected #689/#690 after W1/W2 updates; continue #681/#360 F47 privacy analysis.",
-      "updatedAt": "2026-12-06T05:28:00Z",
-      "lastConfirmedAt": "2026-12-06T05:28:00Z",
+      "task": "Security-review #690 after sync and new F47 fallback PR; monitor #681 without changing contract.",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "lastConfirmedAt": "2026-12-06T05:30:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#684/#687 current-head CLEAR; F47 attachment references remain owner-gated.",
+      "lastDelivery": "#689/#687/#684 reviews clear and merged; attachment privacy pending owner.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -5911,21 +5911,29 @@
     },
     {
       "id": "B010-W4-F44-GOAL-DATE-COVERAGE",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "Cover impossible goal period dates with localized validation/no mutation",
       "worker": "W4",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/687",
-      "updatedAt": "2026-12-06T05:24:30Z",
-      "branch": "PR #687@969e8a3; sync to B010@8491662 pending"
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "branch": "merged to B010@f7008ef; tests NOT RUN"
     },
     {
       "id": "B010-W1-F46-MIGRATION146",
-      "status": "in_progress",
+      "status": "code_ready",
       "name": "Require audit event presence for catalog resource versions where mapping is exact",
       "worker": "W1",
       "url": "https://github.com/sayfalkhal/HRProLebanonEnterprise/pull/689",
-      "updatedAt": "2026-12-06T05:24:30Z",
-      "branch": "PR #689@fba3b03; sync to B010@8491662 pending"
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "branch": "merged to B010@f7008ef; tests NOT RUN"
+    },
+    {
+      "id": "B010-W5-F47-UNKNOWN-STATUS-COVERAGE",
+      "status": "in_progress",
+      "name": "Cover localized unknown fleet status fallback without showing the raw server code",
+      "worker": "W5",
+      "updatedAt": "2026-12-06T05:30:00Z",
+      "branch": "new test/matrix-only PR from current B010"
     }
   ],
   "blockers": [
@@ -7386,6 +7394,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Current base B010@8491662. #684 W3/W6 CLEAR; #687 is test-only F44 manual exponent rejection and W3/W6 CLEAR. W3 found #690 should assert pending empty reason label suppression; W2 is fixing. W3 also found #689 needs stronger proof of transaction boundaries and unique index columns; W1 is updating after fixing v_resource_version ambiguity. #681/#360 attachment permissions remain owner-gated; no behavior changed."
+    },
+    {
+      "at": "2026-12-06T05:30:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#689 migration146 merged to B010@f7008ef after exact W3/W4/W6 review; guard requires matching audit events for catalog/session/registration versions and source tests pin all five unique-index predicates plus API transaction boundaries. #687 and #684 also merged. #690 needs sync; W5 found localized unknown-status fallback coverage gap. No tests ran; two accidental diff-checks had no diagnostics."
     }
   ],
   "progressV2": {
@@ -8086,6 +8100,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "Current base B010@8491662. #684 W3/W6 CLEAR; #687 is test-only F44 manual exponent rejection and W3/W6 CLEAR. W3 found #690 should assert pending empty reason label suppression; W2 is fixing. W3 also found #689 needs stronger proof of transaction boundaries and unique index columns; W1 is updating after fixing v_resource_version ambiguity. #681/#360 attachment permissions remain owner-gated; no behavior changed."
+    },
+    {
+      "at": "2026-12-06T05:30:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "#689 migration146 merged to B010@f7008ef after exact W3/W4/W6 review; guard requires matching audit events for catalog/session/registration versions and source tests pin all five unique-index predicates plus API transaction boundaries. #687 and #684 also merged. #690 needs sync; W5 found localized unknown-status fallback coverage gap. No tests ran; two accidental diff-checks had no diagnostics."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
