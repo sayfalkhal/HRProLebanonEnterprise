@@ -54,6 +54,7 @@ void main() {
       late String registrationB;
       late String registrationC;
       late String registrationD;
+      late String registrationE;
       late String resultA;
       late String resultB;
       late String resultC;
@@ -374,10 +375,10 @@ void main() {
           course = (await tx.execute(
             Sql.named('''
               INSERT INTO hr.training_course(company_id,provider_id,code,name_ar,name_en,
-                name_fr,status,created_by)
+                name_fr,status,created_by,training_type)
               VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),@code,
                 'دورة اصطناعية','Synthetic Course','Formation synthétique','active',
-                CAST(@actor AS uuid)) RETURNING id::text
+                CAST(@actor AS uuid),'internal') RETURNING id::text
             '''),
             parameters: {
               'company': company, 'provider': provider,
@@ -480,16 +481,61 @@ void main() {
               'branch': branchB, 'actor': manager,
             },
           )).single.first as String;
-          await tx.execute(
+          registrationE = (await tx.execute(
             Sql.named('''
               INSERT INTO hr.training_registration(company_id,session_id,employee_id,
                 branch_id_at_registration,status,created_by)
               VALUES(CAST(@company AS uuid),CAST(@session AS uuid),CAST(@employee AS uuid),
-                CAST(@branch AS uuid),'registered',CAST(@actor AS uuid))
+                CAST(@branch AS uuid),'registered',CAST(@actor AS uuid)) RETURNING id::text
             '''),
             parameters: {
               'company': company, 'session': sessionA, 'employee': employeeC,
               'branch': branchA, 'actor': manager,
+            },
+          )).single.first as String;
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO hr.training_event(company_id,provider_id,instructor_id,
+                course_id,session_id,registration_id,result_id,actor_id,event_type,
+                resource_version)
+              VALUES
+                (CAST(@company AS uuid),CAST(@provider AS uuid),NULL,NULL,NULL,NULL,NULL,
+                  CAST(@actor AS uuid),'provider_created',1),
+                (CAST(@company AS uuid),NULL,NULL,CAST(@course AS uuid),NULL,NULL,NULL,
+                  CAST(@actor AS uuid),'course_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,CAST(@session_a AS uuid),NULL,NULL,
+                  CAST(@actor AS uuid),'session_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,CAST(@session_b AS uuid),NULL,NULL,
+                  CAST(@actor AS uuid),'session_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,CAST(@session_c AS uuid),NULL,NULL,
+                  CAST(@actor AS uuid),'session_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,CAST(@session_d AS uuid),NULL,NULL,
+                  CAST(@actor AS uuid),'session_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,NULL,CAST(@registration_a AS uuid),NULL,
+                  CAST(@actor AS uuid),'registration_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,NULL,CAST(@registration_b AS uuid),NULL,
+                  CAST(@actor AS uuid),'registration_created',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,NULL,CAST(@registration_c AS uuid),NULL,
+                  CAST(@actor AS uuid),'registration_invited',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,NULL,CAST(@registration_d AS uuid),NULL,
+                  CAST(@actor AS uuid),'registration_invited',1),
+                (CAST(@company AS uuid),NULL,NULL,NULL,NULL,CAST(@registration_e AS uuid),NULL,
+                  CAST(@actor AS uuid),'registration_created',1)
+            '''),
+            parameters: {
+              'company': company,
+              'provider': provider,
+              'course': course,
+              'session_a': sessionA,
+              'session_b': sessionB,
+              'session_c': sessionC,
+              'session_d': sessionD,
+              'registration_a': registrationA,
+              'registration_b': registrationB,
+              'registration_c': registrationC,
+              'registration_d': registrationD,
+              'registration_e': registrationE,
+              'actor': manager,
             },
           );
           await setActor(tx, manager);
@@ -1873,7 +1919,7 @@ void main() {
 
         final foreignProvider = await owner.runTx((tx) async {
           await setActor(tx, manager);
-          return (await tx.execute(Sql.named('''
+          final id = (await tx.execute(Sql.named('''
             INSERT INTO hr.training_provider(company_id,name_ar,name_en,name_fr,
               status,created_by)
             VALUES(CAST(@company AS uuid),@nameAr,@nameEn,@nameFr,'active',
@@ -1885,6 +1931,15 @@ void main() {
             'nameFr': 'Prestataire synthétique étranger',
             'actor': manager,
           })).single.first as String;
+          await tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,provider_id,actor_id,event_type,
+              resource_version)
+            VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),CAST(@actor AS uuid),
+              'provider_created',1)
+          '''), parameters: {
+            'company': companyB, 'provider': id, 'actor': manager,
+          });
+          return id;
         });
         try {
           final beforeForeignReference = await owner.execute(Sql.named('''
@@ -2446,11 +2501,25 @@ void main() {
         }));
         expect(invalidInitialStateCode, '42501');
 
-        final confirmed = await asActor(enrollActor, '''
-          UPDATE hr.training_registration SET status='confirmed',version=version+1
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
-          RETURNING status,version,employee_id::text,session_id::text
-        ''', {'company': company, 'registration': registrationA});
+        final confirmed = await runtime.runTx((tx) async {
+          await setActor(tx, enrollActor);
+          final rows = await tx.execute(Sql.named('''
+            UPDATE hr.training_registration SET status='confirmed',version=version+1
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
+            RETURNING status,version,employee_id::text,session_id::text
+          '''), parameters: {'company': company, 'registration': registrationA});
+          await tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,registration_id,actor_id,event_type,
+              resource_version)
+            VALUES(CAST(@company AS uuid),CAST(@registration AS uuid),CAST(@actor AS uuid),
+              'registration_changed',2)
+          '''), parameters: {
+            'company': company,
+            'registration': registrationA,
+            'actor': enrollActor,
+          });
+          return rows;
+        });
         expect(confirmed.single[0], 'confirmed');
         expect(confirmed.single[1], 2);
         expect(confirmed.single[2], employeeA);
@@ -2469,16 +2538,6 @@ void main() {
         ''', {'company': company, 'registration': registrationA, 'employee': employeeB}));
         expect(identityRewriteCode, 'P0409');
 
-        await asActor(enrollActor, '''
-          INSERT INTO hr.training_event(company_id,registration_id,actor_id,event_type,
-            resource_version)
-          VALUES(CAST(@company AS uuid),CAST(@registration AS uuid),CAST(@actor AS uuid),
-            'registration_changed',2)
-        ''', {
-          'company': company,
-          'registration': registrationA,
-          'actor': enrollActor,
-        });
         expect(await sqlState(() => asActor(enrollActor, '''
           INSERT INTO hr.training_event(company_id,registration_id,actor_id,event_type,
             resource_version)
@@ -2500,18 +2559,46 @@ void main() {
         expect(unchanged.single[2], employeeA);
         expect(unchanged.single[3], sessionA);
 
-        final registrationAccepted = await asActor(enrollActor, '''
-          UPDATE hr.training_registration SET status='registered',version=version+1
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
-          RETURNING status,version
-        ''', {'company': company, 'registration': registrationC});
-        expect(registrationAccepted.single[0], 'registered');
-        final registrationConfirmed = await asActor(enrollActor, '''
-          UPDATE hr.training_registration SET status='confirmed',version=version+1
-          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
-          RETURNING status,version
-        ''', {'company': company, 'registration': registrationC});
-        expect(registrationConfirmed.single[0], 'confirmed');
+        final registrationProgress = await runtime.runTx((tx) async {
+          await setActor(tx, enrollActor);
+          final accepted = await tx.execute(Sql.named('''
+            UPDATE hr.training_registration SET status='registered',version=version+1
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
+            RETURNING status,version
+          '''), parameters: {
+            'company': company, 'registration': registrationC,
+          });
+          await tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,registration_id,actor_id,event_type,
+              resource_version)
+            VALUES(CAST(@company AS uuid),CAST(@registration AS uuid),CAST(@actor AS uuid),
+              'registration_changed',2)
+          '''), parameters: {
+            'company': company,
+            'registration': registrationC,
+            'actor': enrollActor,
+          });
+          final confirmed = await tx.execute(Sql.named('''
+            UPDATE hr.training_registration SET status='confirmed',version=version+1
+            WHERE company_id=CAST(@company AS uuid) AND id=CAST(@registration AS uuid)
+            RETURNING status,version
+          '''), parameters: {
+            'company': company, 'registration': registrationC,
+          });
+          await tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,registration_id,actor_id,event_type,
+              resource_version)
+            VALUES(CAST(@company AS uuid),CAST(@registration AS uuid),CAST(@actor AS uuid),
+              'registration_changed',3)
+          '''), parameters: {
+            'company': company,
+            'registration': registrationC,
+            'actor': enrollActor,
+          });
+          return [accepted.single, confirmed.single];
+        });
+        expect(registrationProgress[0][0], 'registered');
+        expect(registrationProgress[1][0], 'confirmed');
 
         final validResultInsert = await runtime.runTx((tx) async {
           await setActor(tx, attendanceActor);
@@ -2585,13 +2672,26 @@ void main() {
           });
         }
 
-        final createdEvent = await asActor(manager, '''
-          INSERT INTO hr.training_event(company_id,provider_id,actor_id,event_type,
-            resource_version,occurred_at)
-          VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),CAST(@actor AS uuid),
-            'provider_created',1,'2000-01-01T00:00:00Z')
-          RETURNING occurred_at::text
-        ''', {'company': company, 'provider': provider, 'actor': manager});
+        final createdEvent = await owner.runTx((tx) async {
+          await setActor(tx, manager);
+          final eventProvider = (await tx.execute(Sql.named('''
+            INSERT INTO hr.training_provider(company_id,name_ar,name_en,name_fr,
+              status,created_by)
+            VALUES(CAST(@company AS uuid),'مزود حدث','Event Provider',
+              'Prestataire événement','active',CAST(@actor AS uuid)) RETURNING id::text
+          '''), parameters: {'company': company, 'actor': manager})).single.first as String;
+          return tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,provider_id,actor_id,event_type,
+              resource_version,occurred_at)
+            VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),CAST(@actor AS uuid),
+              'provider_created',1,'2000-01-01T00:00:00Z')
+            RETURNING occurred_at::text
+          '''), parameters: {
+            'company': company,
+            'provider': eventProvider,
+            'actor': manager,
+          });
+        });
         expect(DateTime.parse(createdEvent.single.first as String).year, greaterThan(2000));
         expect(await sqlState(() => appendEvent(
           actor: manager, eventActor: manager,
@@ -2610,16 +2710,24 @@ void main() {
           eventType: 'provider_created', version: 1,
         )), '42501');
 
-        final updated = await asActor(manager, '''
-          UPDATE hr.training_provider SET name_en='Updated Synthetic Provider',version=2,
-            updated_at=now() WHERE company_id=CAST(@company AS uuid)
-            AND id=CAST(@provider AS uuid) RETURNING version
-        ''', {'company': company, 'provider': provider});
+        final updated = await runtime.runTx((tx) async {
+          await setActor(tx, manager);
+          final rows = await tx.execute(Sql.named('''
+            UPDATE hr.training_provider SET name_en='Updated Synthetic Provider',version=2,
+              updated_at=now() WHERE company_id=CAST(@company AS uuid)
+              AND id=CAST(@provider AS uuid) RETURNING version
+          '''), parameters: {'company': company, 'provider': provider});
+          await tx.execute(Sql.named('''
+            INSERT INTO hr.training_event(company_id,provider_id,actor_id,event_type,
+              resource_version)
+            VALUES(CAST(@company AS uuid),CAST(@provider AS uuid),CAST(@actor AS uuid),
+              'provider_changed',2)
+          '''), parameters: {
+            'company': company, 'provider': provider, 'actor': manager,
+          });
+          return rows;
+        });
         expect(updated.single.first, 2);
-        await appendEvent(
-          actor: manager, eventActor: manager,
-          eventType: 'provider_changed', version: 2,
-        );
 
         final eventRewriteCode = await sqlState(() async {
           await owner.execute(Sql.named('''
