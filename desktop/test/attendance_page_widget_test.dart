@@ -1747,6 +1747,72 @@ void main() {
     },
   );
 
+  testWidgets('localizes the combined branch and type applicability source', (
+    tester,
+  ) async {
+    const cases = [
+      (
+        locale: Locale('ar'),
+        branchOption: 'فرع',
+        branchTarget: 'SYN-01 · فرع اصطناعي',
+        expectedSource: 'قواعد الفرع ونوع التوظيف مجتمعة',
+        expectedStatus: 'منطبقة',
+      ),
+      (
+        locale: Locale('en'),
+        branchOption: 'Branch',
+        branchTarget: 'SYN-01 · Synthetic branch',
+        expectedSource: 'Combined branch and employment-type rules',
+        expectedStatus: 'Applicable',
+      ),
+      (
+        locale: Locale('fr'),
+        branchOption: 'Succursale',
+        branchTarget: 'SYN-01 · Succursale synthétique',
+        expectedSource: 'Règles combinées de succursale et de type d’emploi',
+        expectedStatus: 'Applicable',
+      ),
+    ];
+
+    for (final testCase in cases) {
+      final holiday = {
+        ..._companyHoliday(id: 'synthetic-combined-source-holiday'),
+        'holiday_scope': 'public_reference',
+        'applicability_status': 'applicable',
+        'applicability_source': 'combined',
+        'applicability_rule_id': null,
+        'applicability_effective_from': '2032-08-05',
+        'applicability_rule_history': <Map<String, dynamic>>[],
+      };
+      final client = holidayPageClient(
+        canManage: true,
+        includeRuleBranch: true,
+        holidays: () => [holiday],
+      );
+      addTearDown(client.close);
+      await pumpHolidayPage(tester, client, locale: testCase.locale);
+
+      await tester.tap(find.byKey(const ValueKey('attendance-holiday-context')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(testCase.branchOption).last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('attendance-holiday-context-target')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(testCase.branchTarget).last);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(testCase.expectedSource), findsOneWidget);
+      expect(find.textContaining(testCase.expectedStatus), findsOneWidget);
+      expect(find.textContaining('combined'), findsNothing);
+      expect(find.textContaining('Effective from'), findsNothing);
+      expect(find.textContaining('En vigueur le'), findsNothing);
+      expect(find.textContaining('ساري من'), findsNothing);
+      expect(find.textContaining('2032-08-05'), findsNothing);
+    }
+  });
+
   testWidgets('employment type rules send only the catalog UUID target', (
     tester,
   ) async {
