@@ -43,7 +43,7 @@ void main() {
       );
       expect(guard, contains('resource_company uuid := NEW.company_id'));
       expect(guard, contains('resource_id uuid := NEW.id'));
-      expect(guard, contains('resource_version integer := NEW.version'));
+      expect(guard, contains('v_resource_version integer := NEW.version'));
       expect(guard, contains('resource_actor uuid := NEW.last_changed_by'));
       expect(guard, contains('resource_kind text := NEW.last_change_kind'));
       for (final mapping in const [
@@ -62,7 +62,7 @@ void main() {
         expect(guard, contains(mapping));
       }
       expect(guard, contains('e.company_id=resource_company'));
-      expect(guard, contains('e.resource_version=resource_version'));
+      expect(guard, contains('e.resource_version=v_resource_version'));
       expect(guard, contains('e.event_type=expected_event_type'));
       expect(guard, contains('e.actor_id=resource_actor'));
       expect(guard, contains("TG_TABLE_NAME='training_provider' AND e.provider_id=resource_id"));

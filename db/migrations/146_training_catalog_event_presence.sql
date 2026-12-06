@@ -6,7 +6,7 @@ SET search_path=pg_catalog,hr AS $$
 DECLARE
   resource_company uuid := NEW.company_id;
   resource_id uuid := NEW.id;
-  resource_version integer := NEW.version;
+  v_resource_version integer := NEW.version;
   resource_actor uuid := NEW.last_changed_by;
   resource_kind text := NEW.last_change_kind;
   expected_event_type text;
@@ -43,7 +43,7 @@ BEGIN
   IF expected_event_type IS NULL OR NOT EXISTS (
     SELECT 1 FROM hr.training_event e
     WHERE e.company_id=resource_company
-      AND e.resource_version=resource_version
+      AND e.resource_version=v_resource_version
       AND e.event_type=expected_event_type
       AND e.actor_id=resource_actor
       AND (
