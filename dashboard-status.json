@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "plan": "v1.1",
-  "updatedAt": "2026-12-06T05:25:30Z",
+  "updatedAt": "2026-12-06T05:28:00Z",
   "currentPhase": 4,
-  "currentSubphase": "B010@8491662: #688 F43 queue recovery merged. #689 migration146 W6 found PL/pgSQL name ambiguity; W1 renamed to v_resource_version at head 60ef347 and is syncing/re-reviewing before merge. #684/#687/#690 need current base pins after #688; W2/W4/W5 updating in parallel. W1 disclosed accidental diff-check with no diagnostics. TestGate locked.",
+  "currentSubphase": "B010@8491662: #684 is exact-current CLEAR; #687 is F44 manual exponent rejection coverage and W3/W6 clear. #690 W3 found one assertion gap for pending empty reason; W2 is adding it. #689 migration146 variable ambiguity was fixed, but W3 requests tighter source proof for transaction boundaries/index definitions; W1 is refining it. #681/#360 attachment read/write contracts await owner decision. TestGate locked.",
   "currentBatch": "batch/B010@8491662a393e58f2de4cd1fe70ab9dec697c1386",
-  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 52 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#685/#686/#688). #684/#687/#689/#690 open. Decisions #220/#404/#671/#677/#681 scoped. No tests/build/analyze/format run; two accidental diff-check executions disclosed with no diagnostics.",
-  "next": "Refresh #684/#687/#690 to exact B010@8491662 and review; re-review corrected/synced #689; continue F43 reason label and migration146/F47 work.",
+  "summary": "66/66 retained; lower-bound 19.9%; 11/66 code-ready; 0 accepted. 52 recent PRs merged (#632–#670 plus #672/#673/#674/#675/#676/#678/#679/#680/#682/#683/#685/#686/#688). #684/#687/#689/#690 open. Decisions #220/#404/#671/#677/#681 and #360 attachment selector are scoped. No tests/build/analyze/format run; two accidental diff-check commands had no diagnostics and are disclosed.",
+  "next": "Close W2 #690 coverage gap and W1 #689 source precision issues, get exact re-reviews, integrate. Continue F43/F44/F46/F47 work; wait only for scoped owner decisions.",
   "testGate": "locked",
   "phases": [
     {
@@ -46,11 +46,11 @@
       "name": "المدير",
       "role": "إدارة المشروع والدمج",
       "status": "active",
-      "task": "Integrate #684/#687/#689/#690 after exact-current reviews; follow up on #681 and dashboard.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Review exact PR updates #689/#690 and integrate #684/#687; manage owner attachment decisions.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "B010@cdd66c8; dashboard gh-pages",
-      "lastDelivery": "#688 merged; #689 PL/pgSQL issue found/fixed, current sync/review active.",
+      "lastDelivery": "#684 and #687 cleared; #689/#690 are being tightened by W1/W2.",
       "backupTask": "Direct source/code review."
     },
     {
@@ -58,11 +58,11 @@
       "name": "Backend",
       "role": "API وقاعدة البيانات",
       "status": "active",
-      "task": "Normal-sync corrected #689 to B010@8491662; request W3/W4/W6 review of variable rename and source assertion; continue migration146.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Refine #689 source test for transaction callbacks on all resource writes and exact index target/predicate, then re-review.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "PR #673@dd48217 / B010@3bf2ccd",
-      "lastDelivery": "#689 blocker fixed at 60ef347; accidental diff-check had no output.",
+      "lastDelivery": "#689 PL/pgSQL ambiguity fixed; source precision gap remains; accidental diff-check no output disclosed.",
       "backupTask": "F46 event-history audit."
     },
     {
@@ -70,11 +70,11 @@
       "name": "Flutter",
       "role": "التطبيق والواجهات",
       "status": "active",
-      "task": "Refresh #690 base/head pins to B010@8491662; exact-review #690 and continue F43 travel reason label.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Add pending-row Reason-label suppression assertion to #690, refresh pins and request W3/W4/W6 review.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "PR #675@57dce3f / B010@3bf2ccd",
-      "lastDelivery": "#690 reason labels AR/EN/FR source change; PR body pin update requested.",
+      "lastDelivery": "#690 labels reviewer free-text reason; W3 found missing empty-reason assertion.",
       "backupTask": "F42 correction-flow audit."
     },
     {
@@ -82,11 +82,11 @@
       "name": "QA & Security",
       "role": "QA والأمان وكتابة مصادر الاختبارات",
       "status": "active",
-      "task": "Review #684/#687/#689/#690 after current-base refresh; continue F43 coverage.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Review corrected #689/#690 and new current PRs; continue coverage audit.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#688 merged; #689 corrected ambiguity pending exact review.",
+      "lastDelivery": "#684/#687 clear; #689/#690 gaps precisely documented.",
       "backupTask": "Review next current-base PR."
     },
     {
@@ -94,11 +94,11 @@
       "name": "W4",
       "role": "Backend F47 الأساس",
       "status": "active",
-      "task": "Normal-sync #687 to B010@8491662 and exact-review #684/#690/#689 as assigned; continue F44/F47 audit.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Continue F44/F47 tasks; exact-review corrected #689/#690 after current pins.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#687 opened; #690 metadata mismatch flagged; #689 prior CLEAR withdrawn by W6 finding.",
+      "lastDelivery": "#687/#689/#690 reviews were clear at current head, W3 source precision feedback is being addressed.",
       "backupTask": "F47 contract review."
     },
     {
@@ -106,11 +106,11 @@
       "name": "W5",
       "role": "واجهة F47 وربط العميل",
       "status": "active",
-      "task": "Normal-sync #684 to B010@8491662, refresh #682 status evidence and exact pins; continue F47 audit.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Continue F47 work scoped to decisions #360/#681; wait only on owner decisions while mapping safe independent features.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "PR #672@7dc5869 / B010@3bf2ccd",
-      "lastDelivery": "#684 still requires latest base/head/status update.",
+      "lastDelivery": "#684 current-base W3/W6 CLEAR; documented attachment picker and visibility blockers.",
       "backupTask": "Review W2 current PR."
     },
     {
@@ -118,11 +118,11 @@
       "name": "W6",
       "role": "مصفوفة المصادر والأمان",
       "status": "active",
-      "task": "Re-review corrected/current #689; review #684/#687/#690 current heads; continue #681 privacy decision analysis.",
-      "updatedAt": "2026-12-06T05:25:30Z",
-      "lastConfirmedAt": "2026-12-06T05:25:30Z",
+      "task": "Review corrected #689/#690 after W1/W2 updates; continue #681/#360 F47 privacy analysis.",
+      "updatedAt": "2026-12-06T05:28:00Z",
+      "lastConfirmedAt": "2026-12-06T05:28:00Z",
       "branch": "Review lane B010@cdd66c8",
-      "lastDelivery": "#689 ambiguity finding fixed; #688 security CLEAR and merged.",
+      "lastDelivery": "#684/#687 current-head CLEAR; F47 attachment references remain owner-gated.",
       "backupTask": "Review next security-sensitive PR."
     }
   ],
@@ -6063,7 +6063,8 @@
     "AWAITING OWNER #671: historical branch visibility for training sessions after branch changes.",
     "AWAITING OWNER #220: expense claim list cap/pagination contract.",
     "AWAITING OWNER #677: choose F46 employee-history link workflow/actor/audit and self-service session-result read scope.",
-    "AWAITING OWNER #681: choose visibility of opaque attachment UUIDs in fleet.read responses; additive safe count field requires explicit approval."
+    "AWAITING OWNER #681: whether fleet.read may see opaque employee-document UUIDs; count-only API field requires approval.",
+    "AWAITING OWNER #360: F47 write-side document-reference selection; current document listing is sensitive-permission scoped and #103 does not define acquisition."
   ],
   "events": [
     {
@@ -7379,6 +7380,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#688 merged at B010@8491662 after W3/W4/W6 CLEAR. W6 found a real PL/pgSQL ambiguity in #689 migration146; W1 renamed the local variable and added source assertion, then was told to sync to current B010 before re-review. #684/#687/#690 pins need refresh for the #688 merge. W2 F43 reason label is in PR #690. Two accidental whitespace diff-check commands were disclosed with no output; no tests/build/analyze/format ran."
+    },
+    {
+      "at": "2026-12-06T05:28:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Current base B010@8491662. #684 W3/W6 CLEAR; #687 is test-only F44 manual exponent rejection and W3/W6 CLEAR. W3 found #690 should assert pending empty reason label suppression; W2 is fixing. W3 also found #689 needs stronger proof of transaction boundaries and unique index columns; W1 is updating after fixing v_resource_version ambiguity. #681/#360 attachment permissions remain owner-gated; no behavior changed."
     }
   ],
   "progressV2": {
@@ -8073,6 +8080,12 @@
       "worker": "M/W1-W6",
       "status": "active",
       "message": "#688 merged at B010@8491662 after W3/W4/W6 CLEAR. W6 found a real PL/pgSQL ambiguity in #689 migration146; W1 renamed the local variable and added source assertion, then was told to sync to current B010 before re-review. #684/#687/#690 pins need refresh for the #688 merge. W2 F43 reason label is in PR #690. Two accidental whitespace diff-check commands were disclosed with no output; no tests/build/analyze/format ran."
+    },
+    {
+      "at": "2026-12-06T05:28:00Z",
+      "worker": "M/W1-W6",
+      "status": "active",
+      "message": "Current base B010@8491662. #684 W3/W6 CLEAR; #687 is test-only F44 manual exponent rejection and W3/W6 CLEAR. W3 found #690 should assert pending empty reason label suppression; W2 is fixing. W3 also found #689 needs stronger proof of transaction boundaries and unique index columns; W1 is updating after fixing v_resource_version ambiguity. #681/#360 attachment permissions remain owner-gated; no behavior changed."
     }
   ],
   "modelStatus": "OWNER-CONFIRMED / RUNTIME UNVERIFIED — Luna 6 High / High per #121."
