@@ -60,6 +60,13 @@ void main() {
       expect(guard, contains('NEW.company_id<>OLD.company_id'));
       expect(guard, contains('NEW.branch_id IS DISTINCT FROM OLD.branch_id'));
       expect(guard, contains("RAISE EXCEPTION 'invalid fleet vehicle mutation'"));
+      expect(
+        guard,
+        contains(
+          'CREATE TRIGGER fleet_vehicle_update_guard BEFORE UPDATE OR DELETE ON hr.fleet_vehicle\n'
+          'FOR EACH ROW EXECUTE FUNCTION hr.fleet_vehicle_update_guard();',
+        ),
+      );
     });
   });
 }
