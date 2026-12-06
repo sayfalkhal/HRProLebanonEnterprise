@@ -54,6 +54,16 @@ String _myClaimReviewDecision(BuildContext context, Object? value) => switch (va
   _ => _myClaimText(context, 'قرار آخر', 'Other decision', 'Autre décision'),
 };
 
+String _myClaimCostCenter(BuildContext context, Object? value) =>
+    value is String && value.isNotEmpty
+        ? _myClaimText(
+            context,
+            'مركز تكلفة مسجل',
+            'Cost center recorded',
+            'Centre de coûts enregistré',
+          )
+        : '—';
+
 class MyExpenseClaimsPage extends ConsumerStatefulWidget {
   const MyExpenseClaimsPage({super.key, required this.company});
 
@@ -440,6 +450,10 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
           _value(_myClaimText(context, 'الغرض', 'Purpose', 'Motif'), '${current['purpose'] ?? '—'}'),
           _value(_myClaimText(context, 'مرجع المشروع', 'Project reference', 'Référence projet'), '${current['project_reference'] ?? '—'}'),
           _value(
+            _myClaimText(context, 'مركز التكلفة', 'Cost center', 'Centre de coûts'),
+            _myClaimCostCenter(context, current['cost_center_id']),
+          ),
+          _value(
             _myClaimText(
               context,
               'تاريخ تسجيل الإصدار',
@@ -506,6 +520,15 @@ class _MyExpenseClaimsPageState extends ConsumerState<MyExpenseClaimsPage> {
                     _value(
                       _myClaimText(context, 'الغرض', 'Purpose', 'Motif'),
                       '${rawRevision['purpose'] ?? '—'}',
+                    ),
+                    _value(
+                      _myClaimText(
+                        context,
+                        'مركز التكلفة',
+                        'Cost center',
+                        'Centre de coûts',
+                      ),
+                      _myClaimCostCenter(context, rawRevision['cost_center_id']),
                     ),
                     if (rawRevision['project_reference'] is String &&
                         (rawRevision['project_reference'] as String).isNotEmpty)

@@ -1,6 +1,6 @@
 # F44 active employee goal target, owner, and participant source matrix
 
-**Source dependency:** W1 PR #602 at `ad180e341126f87bf33f7be0b4dce92ec06703bd`, based on current B010@`6de9894b94773175b31c64e68f4825593d04df42`. Migration136 is additive; migration119 remains unchanged. Assertions are source-only and **NOT RUN**.
+**Source dependency:** W1 PR #602 implementation head `ad180e341126f87bf33f7be0b4dce92ec06703bd` was originally based on B010@`6de9894b94773175b31c64e68f4825593d04df42`; current integrated B010 is `45a5ef3507a9b91742a89a97714be013dc9cfdbc`. Migration136 is additive; migration119 remains unchanged. Assertions are source-only and **NOT RUN**.
 
 | Invariant | Required source evidence | Status |
 |---|---|---|
