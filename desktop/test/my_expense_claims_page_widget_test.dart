@@ -54,6 +54,7 @@ Map<String, Object?> _detail({
   bool canSubmit = false,
   bool canResubmit = false,
   bool canCorrect = false,
+  String? categoryId = 'category-a',
 }) => {
   'claim': {
     'id': id,
@@ -69,7 +70,7 @@ Map<String, Object?> _detail({
       'incurred_on': '2026-12-01',
       'amount': '12.50',
       'currency': 'USD',
-      'category_id': 'category-a',
+      'category_id': categoryId,
       'project_reference': null,
       'cost_center_id': null,
       'purpose': 'Travel expense',
@@ -189,6 +190,45 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final locale in [
+    (Locale('ar'), 'غير متاح'),
+    (Locale('en'), 'Unavailable'),
+    (Locale('fr'), 'Indisponible'),
+  ]) {
+    testWidgets(
+      'self claim keeps an unavailable saved category distinct from no category in ${locale.$1.languageCode}',
+      (tester) async {
+        const categoryId = 'archived-category-id';
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims')) {
+            return _json(_collection([_claimRow('claim-a', 'approved', 2)]));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claims/claim-a')) {
+            return _json(_detail(
+              id: 'claim-a',
+              status: 'approved',
+              version: 2,
+              categoryId: categoryId,
+            ));
+          }
+          if (request.method == 'GET' && request.url.path.endsWith('/my-expense-claim-choices')) {
+            return _json(_choices());
+          }
+          fail('Unexpected self-service request ${request.method} ${request.url}');
+        });
+        addTearDown(client.close);
+
+        await tester.pumpWidget(_app(client, locale.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(locale.$1.languageCode == 'ar' ? 'موافق عليها' : locale.$1.languageCode == 'fr' ? 'Approuvée' : 'Approved').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(locale.$2), findsOneWidget);
+        expect(find.text(categoryId), findsNothing);
+      },
+    );
   }
 
   testWidgets('draft submit uses own route, claim version, and operation ID', (
