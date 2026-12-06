@@ -572,18 +572,24 @@ void main() {
       const cases = [
         (
           locale: Locale('ar'),
+          fleetTitle: 'أسطول المركبات',
+          addVehicle: 'إضافة مركبة',
           listEmpty: 'لا توجد مركبات في نطاق صلاحياتك.',
           costsEmpty: 'لا توجد تكاليف في الفترة والنطاق المحددين.',
           summaryVehiclesEmpty: 'لا توجد مركبات في النطاق المحدد.',
         ),
         (
           locale: Locale('en'),
+          fleetTitle: 'Fleet',
+          addVehicle: 'Add vehicle',
           listEmpty: 'No vehicles are available in your access scope.',
           costsEmpty: 'No costs match this period and scope.',
           summaryVehiclesEmpty: 'No vehicles in this scope.',
         ),
         (
           locale: Locale('fr'),
+          fleetTitle: 'Parc automobile',
+          addVehicle: 'Ajouter un véhicule',
           listEmpty:
               'Aucun véhicule n’est disponible dans votre périmètre d’accès.',
           costsEmpty: 'Aucun coût pour cette période et ce périmètre.',
@@ -605,6 +611,8 @@ void main() {
 
       for (final testCase in cases) {
         await _mount(tester, client, locale: testCase.locale);
+        expect(find.text(testCase.fleetTitle), findsOneWidget);
+        expect(find.text(testCase.addVehicle), findsOneWidget);
         expect(find.text(testCase.listEmpty), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('fleet-summary-load')));
         await tester.pumpAndSettle();
