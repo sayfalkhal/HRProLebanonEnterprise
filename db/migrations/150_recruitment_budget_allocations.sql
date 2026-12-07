@@ -124,7 +124,7 @@ BEGIN
     END IF;
     IF jsonb_typeof(item->'amount_per_seat')<>'string'
         OR (item->>'amount_per_seat') IS NULL
-        OR (item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$' THEN
+        OR (item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\.[0-9]{1,4})?$' THEN
       RAISE EXCEPTION 'invalid explicit per-seat budget amount'
         USING ERRCODE='23514';
     END IF;
