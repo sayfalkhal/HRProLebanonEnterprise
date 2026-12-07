@@ -36,6 +36,8 @@ void main() {
       expect(migration, contains('NEW.version<>OLD.version+1'));
       expect(migration, contains("OLD.status<>'issued'"));
       expect(migration, contains('replacement invitation must target the same reserved seat'));
+      expect(migration, contains('OLD.status=\'revoked\''));
+      expect(migration, contains('replacement.status=\'issued\''));
       expect(migration, contains('NEW.status=\'consumed\''));
       expect(migration, contains('OLD.expires_at<=now()'));
       expect(migration, contains('candidate invitation deletion is forbidden'));
@@ -46,6 +48,8 @@ void main() {
       expect(migration, contains('invitation event actor/operation mismatch'));
       expect(migration, contains('DEFERRABLE INITIALLY DEFERRED'));
       expect(migration, contains('invitation version lacks matching audit event'));
+      expect(migration, contains('SET search_path=pg_catalog,hr AS $\\nBEGIN\\n  IF NOT EXISTS'));
+      expect(migration, contains('END\\n$;\\nREVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()'));
       expect(migration, contains('candidate invitation events are append-only'));
     });
 
