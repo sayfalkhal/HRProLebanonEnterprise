@@ -169,7 +169,7 @@ final class RecruitmentOfferWorkflow {
           'offer':offer,'version':version,
         },
       );
-      if(rows.isEmpty) throw const OperationDenied();
+      if(rows.isEmpty) throw const OperationConflict();
       final result=rows.single.toColumnMap();
       await _event(tx,company:company,offer:offer,
         version:result['version'] as int,
@@ -204,7 +204,7 @@ final class RecruitmentOfferWorkflow {
     required String to,
   }) => operations.apply(
     actor:actor,company:company,operation:operation,permission:permission,
-    scopePermissions:const ['recruitment.request.manage'],
+    scopePermissions:['recruitment.request.manage',permission],
     canonicalInput:jsonEncode([
       'recruitment_offer.$event',request,offer,version,
     ]),
@@ -234,7 +234,7 @@ final class RecruitmentOfferWorkflow {
           'version':version,
         },
       );
-      if(rows.isEmpty) throw const OperationDenied();
+      if(rows.isEmpty) throw const OperationConflict();
       final result=rows.single.toColumnMap();
       await _event(tx,company:company,offer:offer,
         version:result['version'] as int,type:event,
