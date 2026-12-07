@@ -176,6 +176,16 @@ void main() {
     'CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()',
     'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range() FROM PUBLIC;',
   );
+  final requestAccessFunction = _section(
+    migration,
+    'CREATE FUNCTION hr.recruitment_request_has_access(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_request_has_access(uuid,uuid,text) FROM PUBLIC;',
+  );
+  final requestBranchScopeFunction = _section(
+    migration,
+    'CREATE FUNCTION hr.recruitment_request_branch_scope(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_request_branch_scope(uuid,uuid,text) FROM PUBLIC;',
+  );
   final requestCreatePolicy = _section(
     migration,
     'CREATE POLICY recruitment_request_create ON hr.recruitment_request',
@@ -526,6 +536,16 @@ void main() {
       }
       expect(migration, contains(
         "hr.recruitment_request_has_access(company_id,id,'recruitment.request.read')",
+      ));
+      expect(requestAccessFunction, contains('LANGUAGE sql STABLE SECURITY DEFINER'));
+      expect(requestAccessFunction, contains(
+        'hr.recruitment_scope_access(r.company_id,r.branch_id,p_permission)',
+      ));
+      expect(requestAccessFunction, contains('WHERE r.company_id=p_company AND r.id=p_request'));
+      expect(requestAccessFunction, contains('),false)'));
+      expect(requestBranchScopeFunction, contains('WHERE r.company_id=p_company AND r.id=p_request'));
+      expect(requestBranchScopeFunction, contains(
+        'hr.recruitment_scope_access(r.company_id,r.branch_id,p_permission)',
       ));
       expect(stepReadPolicy, contains(
         "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read')",
