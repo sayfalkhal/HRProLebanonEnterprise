@@ -78,7 +78,7 @@ void main() {
     expect(schema, contains(r"jsonb_typeof(item->'amount_per_seat')<>'string'"));
     expect(schema, contains(r"scale((item->>'amount_per_seat')::numeric)>4"));
     expect(schema, contains(r"(item->>'amount_per_seat')::numeric>=10000000000000000"));
-    expect(schema, contains(r"(item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$'"));
+    expect(schema, contains(r"(item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\.[0-9]{1,4})?$'"));
   });
 
   test('line selection, scoped metadata, receipt, and capabilities match API contract', () {
