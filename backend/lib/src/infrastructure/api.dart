@@ -36,6 +36,7 @@ import '../data/training_results.dart';
 import '../data/travel_requests.dart';
 import '../data/travel_expense_claim_links.dart';
 import '../data/reports_catalog.dart';
+import '../data/staffing_plans.dart';
 import '../data/recruitment_requests.dart';
 import '../data/recruitment_candidate_invitations.dart';
 import '../data/recruitment_interviews.dart';
@@ -85,6 +86,7 @@ import 'training_results_request.dart';
 import 'travel_requests_request.dart';
 import 'travel_expense_claim_links_request.dart';
 import 'reports_catalog_request.dart';
+import 'staffing_plan_request.dart';
 import 'recruitment_request.dart';
 import 'recruitment_candidate_invitation_request.dart';
 import 'recruitment_interviews_request.dart';
@@ -177,6 +179,10 @@ class Api {
   late final _reportsCatalogRequest = ReportsCatalogRequest(
     store,
     ReportsCatalog(store.pool),
+  );
+  late final _staffingPlanRequest = StaffingPlanRequest(
+    store,
+    StaffingPlans(store.pool),
   );
   late final _recruitmentRequest = RecruitmentRequest(
     store,
@@ -339,6 +345,7 @@ class Api {
               !await _payrollRequest.handle(request) &&
               !await _expenseClaimRequest.handle(request) &&
               !await _reportsCatalogRequest.handle(request) &&
+              !await _staffingPlanRequest.handle(request) &&
               !await _recruitmentRequest.handle(request) &&
               !await _recruitmentCandidateInvitationRequest.handle(request) &&
               !await _recruitmentInterviewsRequest.handle(request) &&
