@@ -122,8 +122,18 @@ BEGIN
       RAISE EXCEPTION 'budget allocation ranges must cover each seat ordinal once'
         USING ERRCODE='23514';
     END IF;
-    IF (item->>'amount_per_seat') IS NULL
-        OR (item->>'amount_per_seat')::numeric<0 THEN
+    IF jsonb_typeof(item->'amount_per_seat')<>'string'
+        OR (item->>'amount_per_seat') IS NULL
+        OR (item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$' THEN
+      RAISE EXCEPTION 'invalid explicit per-seat budget amount'
+        USING ERRCODE='23514';
+    END IF;
+    IF scale((item->>'amount_per_seat')::numeric)>4
+        OR (item->>'amount_per_seat')::numeric>=10000000000000000 THEN
+      RAISE EXCEPTION 'per-seat budget amount exceeds allowed precision'
+        USING ERRCODE='23514';
+    END IF;
+    IF (item->>'amount_per_seat')::numeric<0 THEN
       RAISE EXCEPTION 'invalid explicit per-seat budget amount'
         USING ERRCODE='23514';
     END IF;
@@ -423,3 +433,21 @@ REVOKE ALL ON FUNCTION hr.recruitment_budget_range_manage_access(uuid,uuid) FROM
 CREATE POLICY recruitment_budget_range_update
   ON hr.recruitment_budget_allocation_range FOR UPDATE
   USING (hr.recruitment_budget_range_manage_access(company_id,reservation_id));
+
+
+-- Reservations are the durable capacity ledger; RLS alone cannot prevent a
+-- table owner from deleting one, so enforce archive-only behavior in a trigger.
+CREATE FUNCTION hr.prevent_recruitment_headcount_reservation_delete()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $prevent_recruitment_headcount_reservation_delete$
+BEGIN
+  RAISE EXCEPTION 'recruitment reservations are archive-only'
+    USING ERRCODE='42501';
+END
+$prevent_recruitment_headcount_reservation_delete$;
+REVOKE ALL ON FUNCTION hr.prevent_recruitment_headcount_reservation_delete() FROM PUBLIC;
+
+CREATE TRIGGER recruitment_headcount_reservation_no_delete
+  BEFORE DELETE ON hr.recruitment_headcount_reservation
+  FOR EACH ROW EXECUTE FUNCTION hr.prevent_recruitment_headcount_reservation_delete();
