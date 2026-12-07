@@ -16,3 +16,21 @@ Source baseline: `batch/B010@038785f5f4f0ec79fdc6c4691777e67a9c882bb0`. At this 
 | Data minimization | F08 contains planning data only; no candidate or employee personal data is introduced. | Schema, API projections, and event payloads contain no candidate/employee PII fields unless a later approved contract changes scope. | Pending W1 source; NOT RUN |
 
 F08 is planning-only: do not decrement or reserve plan capacity from F09 requisitions in this scope. No tests, builds, analysis, formatting, checks, code generation, or setup commands have been run. All test coverage remains **NOT RUN** and this matrix does not claim functional acceptance.
+
+
+## Frozen JSON/API contract mapping
+
+Detailed W1 API contract: [Issue #698 comment 7476722237](https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/698#issuecomment-7476722237). All routes require Bearer authentication. Every mutation requires `X-Operation-Id` containing a UUID. Plan/line/archive edits require `If-Match` with an integer expected plan version; create-plan and create-line are mutations but do not require `If-Match`.
+
+| Operation | Contract surface to pin in source | Negative/security evidence | Status |
+|---|---|---|---|
+| List | `GET /v1/companies/{companyId}/staffing-plans`; only `period_start`, `period_end`, `status`, `limit`, `offset`; default 100/0, limit 1–200, offset 0–100000; returns visible plans plus capabilities and pagination values. | Extra filters are not silently treated as supported; foreign company/branch rows are excluded; read permission applies before data is returned. | Pending W1 source; NOT RUN |
+| Create plan | `POST /v1/companies/{companyId}/staffing-plans`; body contains ISO `period_start` and `period_end`; creates draft version 1. | Missing/invalid dates or missing operation ID follows existing input error path; company and write scope must be checked before insert. | Pending W1 source; NOT RUN |
+| Read detail | `GET /v1/companies/{companyId}/staffing-plans/{planId}`; response contains `staffing_plan` with header, lines and summary, plus edit/archive capabilities. Budget summaries remain separated by currency. | Out-of-company/out-of-branch detail follows existing 403/404 concealment and does not reveal whether the plan exists. | Pending W1 source; NOT RUN |
+| Update plan | `PATCH /v1/companies/{companyId}/staffing-plans/{planId}`; complete period body and expected plan version in `If-Match`. | Archived-plan edits and stale version conflict return 409 with no partial plan, line, or event writes. | Pending W1 source; NOT RUN |
+| Create line | `POST /v1/companies/{companyId}/staffing-plans/{planId}/lines`; body includes department, optional title, integer headcount, decimal-string amount, USD/LBP currency, and optional note; response is updated detail envelope. | Reject foreign/inactive department/title, negative or fractional headcount, negative amount, unsupported currency, and invalid scope; no partial writes on failure. | Pending W1 source; NOT RUN |
+| Update line | `PATCH /v1/companies/{companyId}/staffing-plans/{planId}/lines/{lineId}`; full line body; `If-Match` is plan version; response is updated detail envelope. | A line ID from another plan/company or archived parent is concealed/denied; stale version and invalid body produce no partial writes or success event. | Pending W1 source; NOT RUN |
+| Archive | `POST /v1/companies/{companyId}/staffing-plans/{planId}/archive`; empty body, expected plan version, updated detail response. | Archive is terminal and non-destructive; repeated/invalid-state or stale-version attempts follow the contract's 409 path; there is no DELETE route. | Pending W1 source; NOT RUN |
+| Error mapping | Input errors 400; permission/scope denial follows existing concealed 403/404 pattern; stale version/invalid state 409. | Denied operations do not disclose protected plan data or append a success event. | Pending W1 source; NOT RUN |
+
+These are expected contract checks only. No source path, handler symbol, SQL column, or helper name is asserted until W1 publishes the implementation head and the relevant code can be reviewed. All rows remain **NOT RUN**.
