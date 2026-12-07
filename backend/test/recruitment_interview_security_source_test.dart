@@ -168,6 +168,7 @@ void main() {
       expect(interviewUpdatePolicy, contains(
         "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')",
       ));
+      expect(interviewUpdatePolicy, contains('last_changed_by=hr.actor_id()'));
     });
 
     test('interview and evaluation event RLS is permission and actor scoped', () {
