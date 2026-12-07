@@ -56,6 +56,43 @@ CREATE TABLE hr.recruitment_candidate_invitation_event (
     REFERENCES hr.recruitment_candidate_invitation(company_id,invitation_id)
 );
 
+-- Extend the existing recruitment scope whitelist for invitation access.
+CREATE OR REPLACE FUNCTION hr.recruitment_scope_access(
+  p_company uuid,p_branch uuid,p_permission text
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $$
+  SELECT EXISTS (
+      SELECT 1 FROM hr.app_user u JOIN hr.membership m
+        ON m.user_id=u.id AND m.company_id=p_company
+      JOIN hr.company c ON c.id=p_company AND c.archived_at IS NULL
+      WHERE u.id=hr.actor_id() AND u.disabled_at IS NULL
+    )
+    AND (p_permission IN (
+      'recruitment.request.read','recruitment.request.manage',
+      'recruitment.approve.hr','recruitment.approve.senior',
+      'recruitment_request.budget_exception.approve',
+      'recruitment.approval_policy.manage',
+      'recruitment.candidate_invitation.read',
+      'recruitment.candidate_invitation.manage'
+    ) OR p_permission ~ '^recruitment[.]approve[.]inserted[.][a-z][a-z0-9_]{1,39}$')
+    AND CASE
+      WHEN p_permission='recruitment.approval_policy.manage'
+        THEN p_branch IS NULL AND hr.can_access(p_company,p_permission)
+      WHEN p_branch IS NULL THEN
+        hr.can_access(p_company,p_permission)
+        OR (p_permission='recruitment.request.read'
+          AND (hr.can_access(p_company,'recruitment.request.manage')
+            OR hr.recruitment_any_approver_access(p_company,NULL)))
+      ELSE
+        hr.can_access_branch(p_company,p_branch,p_permission)
+        OR (p_permission='recruitment.request.read'
+          AND (hr.can_access_branch(p_company,p_branch,'recruitment.request.manage')
+            OR hr.recruitment_any_approver_access(p_company,p_branch)))
+    END
+$$;
+REVOKE ALL ON FUNCTION hr.recruitment_scope_access(uuid,uuid,text) FROM PUBLIC;
+
 CREATE FUNCTION hr.recruitment_candidate_invitation_access(
   p_company uuid,p_invitation uuid,p_permission text
 ) RETURNS boolean
