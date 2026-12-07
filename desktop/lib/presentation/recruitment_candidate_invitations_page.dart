@@ -1,0 +1,518 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../application/providers.dart';
+import '../data/branch_record.dart';
+import '../data/host_client.dart';
+import '../data/recruitment_candidate_invitation_client.dart';
+import '../data/recruitment_request_client.dart';
+
+String _invitationText(BuildContext context, String ar, String en, String fr) =>
+    switch (Localizations.localeOf(context).languageCode) {
+      'ar' => ar,
+      'fr' => fr,
+      _ => en,
+    };
+
+String _invitationError(BuildContext context, Object error) => switch (error) {
+  HostError(reason: ApiFailure.unauthorized) => _invitationText(
+    context,
+    'انتهت الجلسة. سجّل الدخول مجدداً.',
+    'Your session ended. Sign in again.',
+    'Votre session a expiré. Reconnectez-vous.',
+  ),
+  HostError(reason: ApiFailure.forbidden) => _invitationText(
+    context,
+    'لا تملك صلاحية الوصول إلى دعوات هذا الطلب.',
+    'You cannot access invitations for this request.',
+    'Vous ne pouvez pas accéder aux invitations de cette demande.',
+  ),
+  HostError(reason: ApiFailure.conflict) => _invitationText(
+    context,
+    'تغيّرت الدعوة. حدّث القائمة قبل المتابعة.',
+    'The invitation changed. Refresh the list before continuing.',
+    'L’invitation a changé. Actualisez la liste avant de continuer.',
+  ),
+  _ => _invitationText(
+    context,
+    'تعذّر تحميل الدعوات أو حفظها.',
+    'Invitations could not be loaded or saved.',
+    'Impossible de charger ou d’enregistrer les invitations.',
+  ),
+};
+
+/// Internal F10 invitation management for one already-approved request.
+///
+/// This page contains no candidate profile inputs and never shows or copies a
+/// one-time invitation token. The parent route should pass the F09 detail
+/// loaded for this same company and request.
+class RecruitmentCandidateInvitationsPage extends ConsumerStatefulWidget {
+  const RecruitmentCandidateInvitationsPage({
+    super.key,
+    required this.company,
+    required this.requestDetail,
+  });
+
+  final Company company;
+  final RecruitmentRequestDetail requestDetail;
+
+  @override
+  ConsumerState<RecruitmentCandidateInvitationsPage> createState() =>
+      _RecruitmentCandidateInvitationsPageState();
+}
+
+class _RecruitmentCandidateInvitationsPageState
+    extends ConsumerState<RecruitmentCandidateInvitationsPage> {
+  late final RecruitmentCandidateInvitationClient _client;
+  CandidateInvitationList? _result;
+  bool _loading = true;
+  bool _mutating = false;
+  Object? _error;
+
+  String get _requestId => widget.requestDetail.request.id;
+  Map<String, dynamic>? get _reservation =>
+      widget.requestDetail.headcountReservation;
+  String? get _reservationId => _reservation?['reservation_id'] as String?;
+  int get _approvedHeadcount =>
+      _reservation?['approved_headcount'] as int? ?? 0;
+  bool get _canManage => _result?.capabilities['manage'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    _client = RecruitmentCandidateInvitationClient(ref.read(hostProvider));
+    _load();
+  }
+
+  Future<void> _load() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      setState(() {
+        _loading = false;
+        _error = const HostError(ApiFailure.unauthorized);
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await _client.list(
+        token: token,
+        company: widget.company.id,
+        request: _requestId,
+      );
+      if (!mounted) return;
+      setState(() => _result = result);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _issue() async {
+    final reservationId = _reservationId;
+    final result = _result;
+    if (!_canManage ||
+        reservationId == null ||
+        _approvedHeadcount < 1 ||
+        result == null) {
+      return;
+    }
+    final occupiedOrdinals = result.items
+        .where((item) => item.reservationId == reservationId)
+        .map((item) => item.seatOrdinal)
+        .toSet();
+    final available = [
+      for (var ordinal = 1; ordinal <= _approvedHeadcount; ordinal++)
+        if (!occupiedOrdinals.contains(ordinal)) ordinal,
+    ];
+    if (available.isEmpty) {
+      _showMessage(_invitationText(
+        context,
+        'لا توجد مقاعد محجوزة متاحة للدعوة.',
+        'No uninvited reserved seats are available.',
+        'Aucun siège réservé sans invitation n’est disponible.',
+      ));
+      return;
+    }
+    final seat = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => _SeatSelectionDialog(ordinals: available),
+    );
+    if (seat == null || !mounted) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    setState(() => _mutating = true);
+    try {
+      await _client.issue(
+        token: token,
+        company: widget.company.id,
+        request: _requestId,
+        reservationId: reservationId,
+        seatOrdinal: seat,
+      );
+      if (!mounted) return;
+      _showMessage(_invitationText(
+        context,
+        'أُنشئت الدعوة. لم يُعرض الرمز أو يُرسل؛ بوابة المرشح ما زالت متوقفة حتى اعتماد الخصوصية.',
+        'Invitation created. Its token was not displayed or sent; candidate access remains blocked pending privacy approval.',
+        'Invitation créée. Son jeton n’a pas été affiché ni envoyé ; l’accès candidat reste bloqué jusqu’à l’approbation de confidentialité.',
+      ));
+      await _load();
+    } catch (error) {
+      if (mounted) _showMessage(_invitationError(context, error));
+    } finally {
+      if (mounted) setState(() => _mutating = false);
+    }
+  }
+
+  Future<void> _revoke(CandidateInvitation invitation) async {
+    if (!_canManage || invitation.status != 'issued') return;
+    final confirmed = await _confirm(
+      title: _invitationText(context, 'إلغاء الدعوة؟', 'Revoke invitation?', 'Révoquer l’invitation ?'),
+      message: _invitationText(context, 'سيُسجل الإلغاء في سجل التدقيق ولن يُحذف السجل.', 'Revocation is audited; the record will remain archived.', 'La révocation sera auditée ; l’enregistrement restera conservé.'),
+    );
+    if (!confirmed || !mounted) return;
+    await _mutate(
+      () => _client.revoke(
+        token: ref.read(sessionProvider)!,
+        company: widget.company.id,
+        request: _requestId,
+        invitation: invitation,
+      ),
+    );
+  }
+
+  Future<void> _reissue(CandidateInvitation invitation) async {
+    if (!_canManage ||
+        invitation.status == 'consumed' ||
+        invitation.replacementInvitationId != null) {
+      return;
+    }
+    final confirmed = await _confirm(
+      title: _invitationText(context, 'إصدار بديل؟', 'Reissue invitation?', 'Réémettre l’invitation ?'),
+      message: _invitationText(context, 'سيُبطل الخادم الدعوة السابقة ويصدر بديلاً ذرياً. لن يظهر الرمز الجديد في هذه الواجهة.', 'The server will invalidate the prior invitation and issue a replacement atomically. This UI will not reveal the new token.', 'Le serveur invalidera l’ancienne invitation et en émettra une nouvelle atomiquement. Cette interface ne révélera pas le nouveau jeton.'),
+    );
+    if (!confirmed || !mounted) return;
+    await _mutate(
+      () => _client.reissue(
+        token: ref.read(sessionProvider)!,
+        company: widget.company.id,
+        request: _requestId,
+        invitation: invitation,
+      ),
+    );
+  }
+
+  Future<void> _mutate(Future<CandidateInvitation> Function() action) async {
+    setState(() => _mutating = true);
+    try {
+      await action();
+      if (!mounted) return;
+      _showMessage(_invitationText(
+        context,
+        'تم تحديث حالة الدعوة وتسجيل العملية.',
+        'Invitation updated and the action was audited.',
+        'Invitation mise à jour et action auditée.',
+      ));
+      await _load();
+    } catch (error) {
+      if (mounted) _showMessage(_invitationError(context, error));
+    } finally {
+      if (mounted) setState(() => _mutating = false);
+    }
+  }
+
+  Future<bool> _confirm({required String title, required String message}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_invitationText(context, 'رجوع', 'Back', 'Retour')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_invitationText(context, 'تأكيد', 'Confirm', 'Confirmer')),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_invitationText(
+        context,
+        'دعوات المرشحين',
+        'Candidate invitations',
+        'Invitations des candidats',
+      )),
+      actions: [
+        IconButton(
+          key: const ValueKey('candidate-invitation-refresh'),
+          tooltip: _invitationText(context, 'تحديث', 'Refresh', 'Actualiser'),
+          onPressed: _loading || _mutating ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+        if (_canManage)
+          IconButton(
+            key: const ValueKey('candidate-invitation-issue'),
+            tooltip: _invitationText(context, 'دعوة مقعد', 'Invite reserved seat', 'Inviter pour un siège réservé'),
+            onPressed: _loading || _mutating ? null : _issue,
+            icon: const Icon(Icons.person_add_alt_1),
+          ),
+      ],
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _privacyGate(context),
+        const SizedBox(height: 12),
+        if (!_canManage && !_loading && _error == null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(_invitationText(context, 'إجراءات الإدارة غير متاحة', 'Invitation management is unavailable', 'La gestion des invitations n’est pas disponible')),
+              subtitle: Text(_invitationText(
+                context,
+                'يعرض الخادم صلاحيات الدعوات؛ لا تُفترض الصلاحية عند غيابها.',
+                'The server supplies invitation capabilities. Missing capability data is treated as no permission.',
+                'Le serveur fournit les capacités d’invitation. Une capacité absente est traitée comme une absence de droit.',
+              )),
+            ),
+          ),
+        if (_reservationId == null || _approvedHeadcount < 1)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(_invitationText(context, 'لا يوجد حجز مقاعد معتمد', 'No approved seat reservation', 'Aucune réservation de sièges approuvée')),
+              subtitle: Text(_invitationText(context, 'اربط صفحة الدعوات بإيصال الحجز المعتمد من طلب التوظيف.', 'Open this page from a request with its approved reservation receipt.', 'Ouvrez cette page depuis une demande avec son reçu de réservation approuvé.')),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          _invitationText(context, 'سجل الدعوات', 'Invitation history', 'Historique des invitations'),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        _body(context),
+      ],
+    ),
+  );
+
+  Widget _privacyGate(BuildContext context) => Card(
+    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.privacy_tip_outlined),
+            const SizedBox(width: 8),
+            Expanded(child: Text(
+              _invitationText(context, 'الخصوصية والموافقة', 'Privacy and consent', 'Confidentialité et consentement'),
+              style: Theme.of(context).textTheme.titleMedium,
+            )),
+          ]),
+          const SizedBox(height: 8),
+          Text(_invitationText(context, 'المتحكم: بانتظار اعتماد المالك', 'Controller: pending owner approval', 'Responsable du traitement : approbation du propriétaire en attente')),
+          Text(_invitationText(context, 'الغرض: بانتظار اعتماد المالك', 'Purpose: pending owner approval', 'Finalité : approbation du propriétaire en attente')),
+          Text(_invitationText(context, 'مرجع نص الموافقة وإصداره: غير مضبوط', 'Consent text reference and version: not configured', 'Référence et version du texte de consentement : non configurées')),
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.block, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(
+              _invitationText(
+                context,
+                'إرسال ملف المرشح متوقف حتى اعتماد المتحكم والغرض ونص الموافقة وإصداره. لا تُجمع بيانات شخصية في هذه الصفحة.',
+                'Candidate profile submission is disabled until the controller, purpose, consent text, and version are approved. This page collects no candidate personal data.',
+                'La soumission du profil candidat est désactivée jusqu’à l’approbation du responsable, de la finalité, du texte de consentement et de sa version. Cette page ne collecte aucune donnée personnelle.',
+              ),
+            )),
+          ]),
+          const SizedBox(height: 8),
+          Tooltip(
+            message: _invitationText(context, 'البوابة القانونية لم تُعتمد', 'Legal approval gate is open', 'Le contrôle juridique est en attente'),
+            child: FilledButton.icon(
+              key: const ValueKey('candidate-profile-submit-disabled'),
+              onPressed: null,
+              icon: const Icon(Icons.lock_outline),
+              label: Text(_invitationText(context, 'إرسال ملف المرشح — متوقف', 'Submit candidate profile — disabled', 'Soumettre le profil candidat — désactivé')),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _body(BuildContext context) {
+    if (_loading && _result == null) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null && _result == null) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.error_outline),
+          title: Text(_invitationError(context, _error!)),
+          trailing: TextButton(
+            onPressed: _load,
+            child: Text(_invitationText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+          ),
+        ),
+      );
+    }
+    final items = _result?.items ?? const <CandidateInvitation>[];
+    if (items.isEmpty) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.inbox_outlined),
+          title: Text(_invitationText(context, 'لا توجد دعوات لهذا الطلب.', 'No invitations for this request.', 'Aucune invitation pour cette demande.')),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final invitation in items)
+          Card(
+            child: ListTile(
+              key: ValueKey('candidate-invitation-${invitation.id}'),
+              leading: Icon(_statusIcon(invitation.status)),
+              title: Text(_invitationText(
+                context,
+                'المقعد ${invitation.seatOrdinal} · ${invitation.status}',
+                'Seat ${invitation.seatOrdinal} · ${invitation.status}',
+                'Siège ${invitation.seatOrdinal} · ${invitation.status}',
+              )),
+              subtitle: Text(_invitationText(
+                context,
+                'انتهاء الصلاحية: ${_date(invitation.expiresAt)} · الإصدار ${invitation.version}',
+                'Expires: ${_date(invitation.expiresAt)} · version ${invitation.version}',
+                'Expiration : ${_date(invitation.expiresAt)} · version ${invitation.version}',
+              )),
+              trailing: Wrap(spacing: 4, children: [
+                IconButton(
+                  key: ValueKey('candidate-invitation-details-${invitation.id}'),
+                  tooltip: _invitationText(context, 'التفاصيل', 'Details', 'Détails'),
+                  onPressed: () => _showDetails(invitation),
+                  icon: const Icon(Icons.info_outline),
+                ),
+                if (_canManage && invitation.status == 'issued')
+                  IconButton(
+                    key: ValueKey('candidate-invitation-revoke-${invitation.id}'),
+                    tooltip: _invitationText(context, 'إلغاء', 'Revoke', 'Révoquer'),
+                    onPressed: _mutating ? null : () => _revoke(invitation),
+                    icon: const Icon(Icons.block),
+                  ),
+                if (_canManage &&
+                    invitation.status != 'consumed' &&
+                    invitation.replacementInvitationId == null)
+                  IconButton(
+                    key: ValueKey('candidate-invitation-reissue-${invitation.id}'),
+                    tooltip: _invitationText(context, 'إصدار بديل', 'Reissue', 'Réémettre'),
+                    onPressed: _mutating ? null : () => _reissue(invitation),
+                    icon: const Icon(Icons.refresh),
+                  ),
+              ]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showDetails(CandidateInvitation invitation) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_invitationText(context, 'تفاصيل الدعوة', 'Invitation details', 'Détails de l’invitation')),
+        content: SelectableText(
+          'Invitation ID: ${invitation.id}\n'
+          'Request ID: ${invitation.requestId}\n'
+          'Reservation ID: ${invitation.reservationId}\n'
+          'Seat ordinal: ${invitation.seatOrdinal}\n'
+          'Status: ${invitation.status}\n'
+          'Created: ${_date(invitation.createdAt)}\n'
+          'Expires: ${_date(invitation.expiresAt)}\n'
+          'Version: ${invitation.version}'
+          '${invitation.revokedAt == null ? '' : '\\nRevoked: ${_date(invitation.revokedAt!)}'}'
+          '${invitation.consumedAt == null ? '' : '\\nConsumed: ${_date(invitation.consumedAt!)}'}'
+          '${invitation.replacementInvitationId == null ? '' : '\\nReplacement ID: ${invitation.replacementInvitationId}'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_invitationText(context, 'إغلاق', 'Close', 'Fermer')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _date(String value) {
+    if (value.isEmpty) return '—';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return '—';
+    return parsed.toLocal().toString();
+  }
+
+  IconData _statusIcon(String status) => switch (status) {
+    'issued' => Icons.mail_outline,
+    'consumed' => Icons.verified_outlined,
+    'revoked' => Icons.block,
+    'expired' => Icons.schedule,
+    _ => Icons.help_outline,
+  };
+}
+
+class _SeatSelectionDialog extends StatefulWidget {
+  const _SeatSelectionDialog({required this.ordinals});
+  final List<int> ordinals;
+
+  @override
+  State<_SeatSelectionDialog> createState() => _SeatSelectionDialogState();
+}
+
+class _SeatSelectionDialogState extends State<_SeatSelectionDialog> {
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_invitationText(context, 'اختيار مقعد محجوز', 'Choose reserved seat', 'Choisir un siège réservé')),
+    content: DropdownButtonFormField<int>(
+      decoration: InputDecoration(
+        labelText: _invitationText(context, 'رقم المقعد', 'Seat ordinal', 'Numéro du siège'),
+      ),
+      items: [
+        for (final ordinal in widget.ordinals)
+          DropdownMenuItem(value: ordinal, child: Text('$ordinal')),
+      ],
+      onChanged: (value) => setState(() => _selected = value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(_invitationText(context, 'إلغاء', 'Cancel', 'Annuler')),
+      ),
+      FilledButton(
+        onPressed: _selected == null ? null : () => Navigator.pop(context, _selected),
+        child: Text(_invitationText(context, 'دعوة', 'Invite', 'Inviter')),
+      ),
+    ],
+  );
+}
