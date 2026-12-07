@@ -79,6 +79,7 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
   StaffingPlan? _detail;
   Object? _error;
   Object? _detailError;
+  Object? _detailNotice;
   String? _selectedPlanId;
   String? _statusFilter;
   bool _loading = true;
@@ -261,6 +262,7 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
       _selectedPlanId = plan.id;
       _detail = null;
       _detailError = null;
+      _detailNotice = null;
     });
     await _loadDetail(plan.id);
   }
@@ -720,13 +722,19 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
       setState(() {
         _detail = result.plan;
         _detailError = null;
+        _detailNotice = null;
       });
       await _loadPlans(reset: true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _detailError = error);
       if (error is HostError && error.reason == ApiFailure.conflict) {
+        setState(() {
+          _detailNotice = error;
+          _detailError = null;
+        });
         await _loadDetail(plan.id);
+      } else {
+        setState(() => _detailError = error);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -968,6 +976,18 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_detailNotice != null)
+              MaterialBanner(
+                content: Text(_staffingError(context, _detailNotice!)),
+                actions: [
+                  TextButton(
+                    onPressed: () => setState(() => _detailNotice = null),
+                    child: Text(_staffingText(
+                      context, 'إخفاء', 'Dismiss', 'Fermer',
+                    )),
+                  ),
+                ],
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
