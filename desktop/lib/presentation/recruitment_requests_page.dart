@@ -53,7 +53,7 @@ class _RecruitmentRequestAccessGateState
 
   Future<bool> _loadListAccess(String token) async {
     try {
-      final result = await RecruitmentRequestClient(
+      await RecruitmentRequestClient(
         ref.read(hostProvider),
       ).list(token, widget.company.id);
       // A successful list response proves this user may open the list.
