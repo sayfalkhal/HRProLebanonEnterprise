@@ -37,6 +37,7 @@ void main() {
       );
       _expectBefore(period, '_requireDraftVersion(current, version);',
           'UPDATE hr.staffing_plan');
+      _expectBefore(period, '_requireDraftVersion(current, version);', 'await _audit(');
 
       final createLine = _section(
         staffing,
@@ -45,7 +46,10 @@ void main() {
       );
       _expectBefore(createLine, '_requireDraftVersion(current, version);',
           'INSERT INTO hr.staffing_plan_line');
-      expect(createLine, contains('await _advancePlan('));
+      _expectBefore(createLine, '_requireDraftVersion(current, version);',
+          'await _advancePlan(');
+      _expectBefore(createLine, '_requireDraftVersion(current, version);',
+          'await _audit(');
 
       final changeLine = _section(
         staffing,
@@ -56,6 +60,10 @@ void main() {
           'UPDATE hr.staffing_plan_line');
       _expectBefore(changeLine, '(previous.single[1] as int) >= _maxVersion',
           'UPDATE hr.staffing_plan_line');
+      _expectBefore(changeLine, '_requireDraftVersion(current, version);',
+          'await _advancePlan(');
+      _expectBefore(changeLine, '(previous.single[1] as int) >= _maxVersion',
+          'await _advancePlan(');
       expect(changeLine.indexOf('UPDATE hr.staffing_plan_line'),
           lessThan(changeLine.indexOf('await _advancePlan(')));
       expect(changeLine.indexOf('await _advancePlan('),
@@ -68,6 +76,7 @@ void main() {
       );
       _expectBefore(archive, '_requireDraftVersion(current, version);',
           'UPDATE hr.staffing_plan');
+      _expectBefore(archive, '_requireDraftVersion(current, version);', 'await _audit(');
 
       final advancePlan = _section(
         staffing,
