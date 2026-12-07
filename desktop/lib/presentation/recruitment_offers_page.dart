@@ -62,6 +62,12 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _offers = const [];
+      _capabilities = const {};
+    });
     final token = ref.read(sessionProvider);
     if (token == null) {
       if (mounted) setState(() {
@@ -70,10 +76,6 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
       });
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     try {
       final result = await RecruitmentOfferClient(ref.read(hostProvider)).list(
         token: token,
