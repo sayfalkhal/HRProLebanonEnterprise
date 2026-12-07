@@ -85,6 +85,9 @@ void main() {
       expect(workflow,contains("'approval_reset'"));
       expect(workflow,contains("event:'submitted_for_approval'"));
       expect(workflow,contains("permission:'recruitment.offer.approve'"));
+      expect(workflow,contains("scopePermissions:['recruitment.request.manage',permission]"));
+      expect(workflow,contains('SELECT status,version FROM hr.recruitment_offer'));
+      expect(workflow,contains('throw const OperationConflict()'));
       expect(workflow,contains('actor:actor'));
       expect(workflow,contains('recruitment.offer.manage'));
       expect(workflow,contains('recruitment.request.manage'));
