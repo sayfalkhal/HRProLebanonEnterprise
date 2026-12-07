@@ -38,6 +38,7 @@ import '../data/travel_expense_claim_links.dart';
 import '../data/reports_catalog.dart';
 import '../data/recruitment_requests.dart';
 import '../data/recruitment_candidate_invitations.dart';
+import '../data/recruitment_offers.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
 import '../data/employee_benefits.dart';
@@ -84,6 +85,7 @@ import 'travel_expense_claim_links_request.dart';
 import 'reports_catalog_request.dart';
 import 'recruitment_request.dart';
 import 'recruitment_candidate_invitation_request.dart';
+import 'recruitment_offer_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
 import 'employee_benefit_request.dart';
@@ -181,6 +183,10 @@ class Api {
         store,
         RecruitmentCandidateInvitations(store.pool),
       );
+  late final _recruitmentOfferRequest = RecruitmentOfferRequest(
+    store,
+    RecruitmentOffers(store.pool),
+  );
   late final _employeeLeaveBalanceRequest = EmployeeLeaveBalanceRequest(
     store,
     EmployeeLeaveBalanceEngine(store.pool, fieldCipher),
@@ -322,6 +328,7 @@ class Api {
               !await _reportsCatalogRequest.handle(request) &&
               !await _recruitmentRequest.handle(request) &&
               !await _recruitmentCandidateInvitationRequest.handle(request) &&
+              !await _recruitmentOfferRequest.handle(request) &&
               !await _employeeLeaveBalanceRequest.handle(request) &&
               !await _employeeLeaveRequest.handle(request) &&
               !await _employeeLoanRequest.handle(request) &&
