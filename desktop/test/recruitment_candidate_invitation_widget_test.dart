@@ -49,7 +49,7 @@ class _InvitationServer {
   _InvitationServer({
     this.manageCapability,
     List<Map<String, dynamic>> initialItems = const [],
-  }) : items = initialItems.map(Map<String, dynamic>.from).toList();
+  }) : items = initialItems.map((row) => Map<String, dynamic>.from(row)).toList();
 
   final bool? manageCapability;
   final List<Map<String, dynamic>> items;
@@ -82,10 +82,11 @@ class _InvitationServer {
     if (request.url.path.endsWith('/reissue')) {
       final oldId = request.url.path.split('/').reversed.skip(1).first;
       final old = items.firstWhere((row) => row['invitation_id'] == oldId);
+      final wasIssued = old['status'] == 'issued';
       final newId = 'invitation-synthetic-${_nextId++}';
-      old['status'] = old['status'] == 'issued' ? 'revoked' : old['status'];
+      if (wasIssued) old['status'] = 'revoked';
       old['replacement_invitation_id'] = newId;
-      old['version'] = (old['version'] as int) + (oldId == 'invitation-synthetic-1' && old['status'] == 'revoked' ? 2 : 1);
+      old['version'] = (old['version'] as int) + (wasIssued ? 2 : 1);
       final replacement = _invitation(id: newId);
       items.add(replacement);
       return _json({
