@@ -14,6 +14,7 @@ void main() {
   final requests = File('lib/src/data/recruitment_requests.dart').readAsStringSync();
   final route = File('lib/src/infrastructure/recruitment_request.dart')
       .readAsStringSync();
+  final api = File('lib/src/infrastructure/api.dart').readAsStringSync();
   final migration =
       File('../db/migrations/149_recruitment_requests_approval.sql')
           .readAsStringSync();
@@ -276,6 +277,13 @@ void main() {
       expect(budgetMigration, contains('recruitment_budget_allocation_range_guard'));
       expect(budgetMigration, contains('hr.prevent_recruitment_headcount_reservation_delete()'));
       expect(budgetMigration, contains('recruitment_headcount_reservation_no_delete'));
+    });
+  });
+  group('F09 API registration source contract (NOT RUN)', () {
+    test('recruitment request handler is reachable from the API dispatcher', () {
+      expect(api, contains("import 'recruitment_request.dart';"));
+      expect(api, contains('_recruitmentRequest = RecruitmentRequest('));
+      expect(api, contains('!await _recruitmentRequest.handle(request) &&'));
     });
   });
 }
