@@ -929,14 +929,57 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
     );
   }
 
+  Widget _budgetAllocationDetails(
+    BuildContext context,
+    RecruitmentRequestRecord request,
+  ) {
+    final rawRanges = request.json['budget_allocation_ranges'];
+    if (rawRanges is! List || rawRanges.isEmpty) return const SizedBox.shrink();
+    final currency = request.budgetCurrency ?? '';
+    return Card(
+      key: const ValueKey('recruitment-budget-allocation-ranges'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _recruitmentText(
+                context, 'توزيع الميزانية حسب المقاعد',
+                'Budget allocation by seat', 'Répartition budgétaire par place',
+              ),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            for (final raw in rawRanges)
+              if (raw is Map)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _recruitmentText(context, 'المقاعد', 'Seats', 'Places') + ' ' +
+                    (raw['first_seat_ordinal'] ?? '—').toString() + '–' +
+                    (raw['last_seat_ordinal'] ?? '—').toString() + ': ' +
+                    (raw['amount_per_seat'] ?? '—').toString() +
+                    (currency.isEmpty ? '' : ' ' + currency),
+                    textDirection: TextDirection.ltr,
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _headcountReservationDetails(
     BuildContext context,
     Map<String, dynamic> reservation,
+    String? requestCurrency,
   ) {
     final reservationId = reservation['reservation_id'] as String? ?? '';
     final planLineId = reservation['staffing_plan_line_id'] as String? ?? '';
     final approved = reservation['approved_headcount'];
     final released = reservation['released_unfilled_headcount'];
+    final approvedBudget = reservation['approved_budget_amount'];
+    final releasedBudget = reservation['released_unfilled_budget_amount'];
+    final currency = reservation['budget_currency'] as String? ?? requestCurrency;
     return Card(
       key: const ValueKey('recruitment-headcount-reservation'),
       child: Padding(
@@ -963,6 +1006,16 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
               Text('${_recruitmentText(context, 'العدد المعتمد', 'Approved headcount', 'Effectif approuvé')}: $approved'),
             if (released != null)
               Text('${_recruitmentText(context, 'المحرر غير المشغول', 'Released unfilled', 'Libéré non pourvu')}: $released'),
+            if (approvedBudget != null)
+              Text(
+                '${_recruitmentText(context, 'الميزانية المعتمدة', 'Approved budget', 'Budget approuvé')}: $approvedBudget${currency == null ? '' : ' $currency'}',
+                textDirection: TextDirection.ltr,
+              ),
+            if (releasedBudget != null)
+              Text(
+                '${_recruitmentText(context, 'الميزانية المحررة غير المشغولة', 'Released unfilled budget', 'Budget libéré non pourvu')}: $releasedBudget${currency == null ? '' : ' $currency'}',
+                textDirection: TextDirection.ltr,
+              ),
           ],
         ),
       ),
@@ -979,7 +1032,10 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
           const SizedBox(height: 8),
           _staffingPlanLineDetails(context, request),
           if (detail.headcountReservation != null)
-            _headcountReservationDetails(context, detail.headcountReservation!),
+            _headcountReservationDetails(
+              context, detail.headcountReservation!, request.budgetCurrency,
+            ),
+          _budgetAllocationDetails(context, request),
           if (request.headcountExceptionRequested)
             Text('${_recruitmentText(context, 'استثناء العدد مطلوب', 'Headcount exception requested', 'Dérogation d’effectif demandée')}: ${request.headcountExceptionReason ?? ''}'),
           if (request.budgetExceptionRequested)
