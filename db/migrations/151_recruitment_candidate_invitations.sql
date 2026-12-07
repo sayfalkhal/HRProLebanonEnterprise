@@ -144,7 +144,6 @@ BEGIN
         OR NEW.created_at IS DISTINCT FROM OLD.created_at
         OR NEW.version<>OLD.version+1
         OR NEW.updated_by IS DISTINCT FROM actor
-        OR NEW.updated_at IS DISTINCT FROM OLD.updated_at
         OR NEW.last_operation IS DISTINCT FROM operation
         OR NEW.revoked_at IS DISTINCT FROM OLD.revoked_at
         OR NEW.revoked_by IS DISTINCT FROM OLD.revoked_by
