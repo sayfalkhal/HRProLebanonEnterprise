@@ -176,7 +176,8 @@ final class RecruitmentRequest {
 
   Map<String, dynamic> _createFields(Map<String, dynamic> body) {
     const keys = {
-      'department_id','job_title_id','requested_headcount','reason',
+      'department_id','staffing_plan_line_id','job_title_id',
+      'requested_headcount','reason',
       'budget_amount','budget_currency','headcount_exception_requested',
       'headcount_exception_reason','budget_exception_requested',
       'budget_exception_reason',
@@ -209,6 +210,8 @@ final class RecruitmentRequest {
     }
     return {
       'department_id': _uuid(body['department_id'], 'department_id'),
+      'staffing_plan_line_id':
+          _uuid(body['staffing_plan_line_id'], 'staffing_plan_line_id'),
       'job_title_id': _optionalUuid(body['job_title_id'], 'job_title_id'),
       'requested_headcount': headcount,
       'reason': _text(body['reason'], 'reason', 2000, required: true),

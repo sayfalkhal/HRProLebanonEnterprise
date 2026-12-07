@@ -1,5 +1,5 @@
--- F09 requisition requests and ordered approval workflow.
--- This migration deliberately has no F08 staffing-plan FK or capacity calculation.
+-- F09 requisition requests, approval workflow, and final-approval seat reservations.
+-- Requires F08 migration 148 (hr.staffing_plan_line).
 CREATE TABLE hr.recruitment_approval_policy (
   company_id uuid PRIMARY KEY REFERENCES hr.company(id),
   version integer NOT NULL CHECK (version>0),
@@ -37,6 +37,7 @@ CREATE TABLE hr.recruitment_request (
   company_id uuid NOT NULL REFERENCES hr.company(id),
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   department_id uuid NOT NULL,
+  staffing_plan_line_id uuid NOT NULL,
   branch_id uuid,
   job_title_id uuid,
   requested_headcount integer NOT NULL CHECK (requested_headcount>0),
@@ -65,6 +66,8 @@ CREATE TABLE hr.recruitment_request (
   PRIMARY KEY(company_id,id),
   UNIQUE(company_id,id,version),
   FOREIGN KEY(company_id,department_id) REFERENCES hr.organization_unit(company_id,id),
+  FOREIGN KEY(company_id,staffing_plan_line_id)
+    REFERENCES hr.staffing_plan_line(company_id,id),
   FOREIGN KEY(company_id,branch_id) REFERENCES hr.branch(company_id,id),
   FOREIGN KEY(company_id,job_title_id) REFERENCES hr.job_title(company_id,id),
   CHECK ((budget_amount IS NULL)=(budget_currency IS NULL)),
@@ -85,6 +88,81 @@ CREATE INDEX recruitment_request_scope_status_idx
   ON hr.recruitment_request(company_id,branch_id,status,created_at DESC,id);
 CREATE INDEX recruitment_request_department_idx
   ON hr.recruitment_request(company_id,department_id,created_at DESC,id);
+
+-- One durable identity per approved seat. F10/F11/F12 must carry reservation_id
+-- forward instead of creating duplicate vacancy/offer/employee headcount rows.
+CREATE TABLE hr.recruitment_headcount_reservation (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL,
+  request_id uuid NOT NULL,
+  staffing_plan_line_id uuid NOT NULL,
+  seat_ordinal integer NOT NULL CHECK (seat_ordinal>0),
+  state text NOT NULL DEFAULT 'reserved'
+    CHECK (state IN ('reserved','occupied','released')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(company_id,id),
+  UNIQUE(company_id,request_id,seat_ordinal),
+  FOREIGN KEY(company_id,request_id)
+    REFERENCES hr.recruitment_request(company_id,id),
+  FOREIGN KEY(company_id,staffing_plan_line_id)
+    REFERENCES hr.staffing_plan_line(company_id,id)
+);
+CREATE INDEX recruitment_headcount_active_line_idx
+  ON hr.recruitment_headcount_reservation(company_id,staffing_plan_line_id)
+  WHERE state IN ('reserved','occupied');
+
+CREATE FUNCTION hr.guard_recruitment_headcount_reservation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+DECLARE request_row hr.recruitment_request%ROWTYPE;
+BEGIN
+  SELECT * INTO request_row FROM hr.recruitment_request
+  WHERE company_id=NEW.company_id AND id=NEW.request_id;
+  IF NOT FOUND OR request_row.staffing_plan_line_id<>NEW.staffing_plan_line_id THEN
+    RAISE EXCEPTION 'reservation must reference its request staffing-plan line'
+      USING ERRCODE='P0409';
+  END IF;
+  IF TG_OP='INSERT' THEN
+    IF request_row.status<>'approved'
+        OR request_row.last_change_kind<>'approval'
+        OR request_row.last_changed_by<>hr.actor_id()
+        OR request_row.last_operation<>
+          NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        OR NEW.state<>'reserved' OR NEW.seat_ordinal>request_row.requested_headcount THEN
+      RAISE EXCEPTION 'seat reservations are created only with final approval'
+        USING ERRCODE='P0409';
+    END IF;
+  ELSE
+    IF NEW.company_id IS DISTINCT FROM OLD.company_id
+        OR NEW.id IS DISTINCT FROM OLD.id
+        OR NEW.request_id IS DISTINCT FROM OLD.request_id
+        OR NEW.staffing_plan_line_id IS DISTINCT FROM OLD.staffing_plan_line_id
+        OR NEW.seat_ordinal IS DISTINCT FROM OLD.seat_ordinal
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR OLD.state<>'reserved'
+        OR NEW.state NOT IN ('occupied','released') THEN
+      RAISE EXCEPTION 'reservation identity is immutable and state is one-way'
+        USING ERRCODE='P0409';
+    END IF;
+    IF NEW.state='released' AND (request_row.status<>'cancelled'
+        OR request_row.last_change_kind<>'cancel'
+        OR request_row.last_changed_by<>hr.actor_id()
+        OR request_row.last_operation<>
+          NULLIF(current_setting('hr.operation_id',true),'')::uuid) THEN
+      RAISE EXCEPTION 'only cancellation can release an unfilled seat'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  NEW.updated_at:=now();
+  RETURN NEW;
+END
+$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_headcount_reservation() FROM PUBLIC;
+CREATE TRIGGER recruitment_headcount_reservation_guard
+  BEFORE INSERT OR UPDATE ON hr.recruitment_headcount_reservation
+  FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_headcount_reservation();
+
 
 CREATE TABLE hr.recruitment_approval_step (
   company_id uuid NOT NULL,
@@ -128,7 +206,8 @@ CREATE TABLE hr.recruitment_event (
   event_type text NOT NULL CHECK (event_type IN (
     'request_created','request_updated','request_submitted','approval_approved',
     'request_approved','request_rejected','request_cancelled','request_closed',
-    'headcount_exception_approved','budget_exception_approved'
+    'headcount_exception_approved','budget_exception_approved',
+    'headcount_reserved','headcount_reservation_released'
   )),
   from_status text CHECK (from_status IS NULL OR from_status IN (
     'draft','pending_approval','approved','rejected','cancelled','closed'
@@ -275,6 +354,7 @@ BEGIN
       OR NEW.created_operation IS DISTINCT FROM OLD.created_operation
       OR NEW.created_at IS DISTINCT FROM OLD.created_at
       OR NEW.department_id IS DISTINCT FROM OLD.department_id
+      OR NEW.staffing_plan_line_id IS DISTINCT FROM OLD.staffing_plan_line_id
       OR NEW.branch_id IS DISTINCT FROM OLD.branch_id THEN
     RAISE EXCEPTION 'recruitment request identity and scope are immutable'
       USING ERRCODE='P0409';
@@ -403,6 +483,26 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_request_update() FROM PUBLIC;
+CREATE FUNCTION hr.guard_recruitment_request_insert()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+DECLARE line_department uuid;
+BEGIN
+  SELECT department_id INTO line_department
+  FROM hr.staffing_plan_line
+  WHERE company_id=NEW.company_id AND id=NEW.staffing_plan_line_id;
+  IF NOT FOUND OR line_department IS DISTINCT FROM NEW.department_id THEN
+    RAISE EXCEPTION 'request department must match its staffing-plan line'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NEW;
+END
+$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_request_insert() FROM PUBLIC;
+CREATE TRIGGER recruitment_request_insert_guard
+  BEFORE INSERT ON hr.recruitment_request
+  FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_request_insert();
+
 CREATE TRIGGER recruitment_request_update_guard
   BEFORE UPDATE ON hr.recruitment_request
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_request_update();
@@ -520,6 +620,37 @@ BEGIN
     RAISE EXCEPTION 'approved request lacks final audit event'
       USING ERRCODE='P0409';
   END IF;
+  IF NEW.status='approved' AND NOT EXISTS (
+    SELECT 1 FROM hr.recruitment_event e
+    WHERE e.company_id=NEW.company_id AND e.request_id=NEW.id
+      AND e.version=NEW.version AND e.event_type='headcount_reserved'
+      AND e.actor_id=NEW.last_changed_by AND e.operation_id=NEW.last_operation
+      AND e.to_status='approved'
+  ) THEN
+    RAISE EXCEPTION 'approved request lacks its reservation audit event'
+      USING ERRCODE='P0409';
+  END IF;
+  IF NEW.status='approved' AND (
+    SELECT count(*) FROM hr.recruitment_headcount_reservation r
+    WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
+  )<>NEW.requested_headcount THEN
+    RAISE EXCEPTION 'approved request must reserve each requested seat exactly once'
+      USING ERRCODE='P0409';
+  END IF;
+  IF NEW.status='cancelled' AND EXISTS (
+    SELECT 1 FROM hr.recruitment_headcount_reservation r
+    WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
+      AND r.state='released'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM hr.recruitment_event e
+    WHERE e.company_id=NEW.company_id AND e.request_id=NEW.id
+      AND e.version=NEW.version AND e.event_type='headcount_reservation_released'
+      AND e.actor_id=NEW.last_changed_by AND e.operation_id=NEW.last_operation
+      AND e.to_status='cancelled'
+  ) THEN
+    RAISE EXCEPTION 'released reservations lack an audit event'
+      USING ERRCODE='P0409';
+  END IF;
   IF TG_OP='UPDATE' AND NEW.last_change_kind='approval'
       AND NEW.headcount_exception_approved IS DISTINCT FROM OLD.headcount_exception_approved
       AND NOT EXISTS (
@@ -557,6 +688,7 @@ ALTER TABLE hr.recruitment_approval_policy ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_approval_level ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_approval_policy_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_request ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hr.recruitment_headcount_reservation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_approval_step ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_event ENABLE ROW LEVEL SECURITY;
 
@@ -615,6 +747,37 @@ CREATE POLICY recruitment_request_change ON hr.recruitment_request
             OR (s.actor_id=hr.actor_id()
               AND s.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid
               AND s.decision IS NOT NULL)))));
+
+CREATE FUNCTION hr.recruitment_reservation_access(
+  p_company uuid,p_request uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+  SELECT COALESCE((
+    SELECT hr.recruitment_request_has_access(
+        r.company_id,r.id,'recruitment.request.read')
+      OR hr.recruitment_any_approver_access(r.company_id,r.branch_id)
+    FROM hr.recruitment_request r
+    WHERE r.company_id=p_company AND r.id=p_request
+  ),false)
+$;
+REVOKE ALL ON FUNCTION hr.recruitment_reservation_access(uuid,uuid) FROM PUBLIC;
+CREATE POLICY recruitment_reservation_read ON hr.recruitment_headcount_reservation
+  FOR SELECT USING (hr.recruitment_reservation_access(company_id,request_id));
+CREATE POLICY recruitment_reservation_insert ON hr.recruitment_headcount_reservation
+  FOR INSERT WITH CHECK (
+    hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')
+    OR EXISTS (SELECT 1 FROM hr.recruitment_approval_step s
+      WHERE s.company_id=recruitment_headcount_reservation.company_id
+        AND s.request_id=recruitment_headcount_reservation.request_id
+        AND s.actor_id=hr.actor_id()
+        AND s.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        AND s.decision='approved'));
+CREATE POLICY recruitment_reservation_update ON hr.recruitment_headcount_reservation
+  FOR UPDATE USING (hr.recruitment_request_has_access(
+    company_id,request_id,'recruitment.request.manage'))
+  WITH CHECK (hr.recruitment_request_has_access(
+    company_id,request_id,'recruitment.request.manage'));
 
 CREATE POLICY recruitment_step_read ON hr.recruitment_approval_step
   FOR SELECT USING (hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read'));
