@@ -465,7 +465,7 @@ CREATE POLICY recruitment_interview_update ON hr.recruitment_interview FOR UPDAT
 
 CREATE POLICY recruitment_interview_evaluator_read
   ON hr.recruitment_interview_evaluator FOR SELECT USING (
-    hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
+    hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
     OR (evaluator_id=hr.actor_id()
       AND hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.evaluate'))
   );
