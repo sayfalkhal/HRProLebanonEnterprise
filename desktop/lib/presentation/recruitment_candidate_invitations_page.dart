@@ -190,7 +190,7 @@ class _RecruitmentCandidateInvitationsPageState
     }
     final confirmed = await _confirm(
       title: _invitationText(context, 'إصدار بديل؟', 'Reissue invitation?', 'Réémettre l’invitation ?'),
-      message: _invitationText(context, 'سيُبطل الخادم الدعوة السابقة ويصدر بديلاً ذرياً. لن يظهر الرمز الجديد في هذه الواجهة.', 'The server will invalidate the prior invitation and issue a replacement atomically. This UI will not reveal the new token.', 'Le serveur invalidera l’ancienne invitation et en émettra une nouvelle atomiquement. Cette interface ne révélera pas le nouveau jeton.'),
+      message: _invitationText(context, 'سيُبطل الخادم الدعوة السابقة ويصدر بديلاً ذرياً. سيُعرض الرمز الجديد مرة واحدة لمسؤول موارد بشرية مخوّل فقط.', 'The server will invalidate the prior invitation and issue a replacement atomically. The replacement token is shown once only to an authorized HR manager.', 'Le serveur invalidera l’ancienne invitation et en émettra une nouvelle atomiquement. Le jeton de remplacement est affiché une seule fois à un responsable RH autorisé.'),
     );
     if (!confirmed || !mounted) return;
     await _mutate(
@@ -398,7 +398,7 @@ class _RecruitmentCandidateInvitationsPageState
           ]),
           const SizedBox(height: 8),
           Tooltip(
-            message: _invitationText(context, 'البوابة القانونية لم تُعتمد', 'Legal approval gate is open', 'Le contrôle juridique est en attente'),
+            message: _invitationText(context, 'إرسال ملف المرشح متوقف حتى اعتماد المالك', 'Candidate profile submission remains disabled pending owner approval.', 'La soumission du profil candidat reste désactivée en attendant l’approbation du propriétaire.'),
             child: FilledButton.icon(
               key: const ValueKey('candidate-profile-submit-disabled'),
               onPressed: null,
