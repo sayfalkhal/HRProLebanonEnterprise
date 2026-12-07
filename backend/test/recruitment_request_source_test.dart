@@ -350,7 +350,7 @@ void main() {
       expect(amountValidation, contains('return value;'));
       expect(budgetMigration, contains('scale(budget_amount)<=4'));
       expect(budgetMigration, contains('budget_amount<10000000000000000'));
-      expect(budgetMigration, contains('scale((item->>\\'amount_per_seat\\')::numeric)>4'));
+      expect(budgetMigration, contains(r"scale((item->>'amount_per_seat')::numeric)>4"));
       expect(budgetMigration, contains("(item->>'amount_per_seat')::numeric>=10000000000000000"));
       expect(budgetMigration, contains('scale(amount_per_seat)<=4'));
       expect(budgetMigration, contains('amount_per_seat<10000000000000000'));
