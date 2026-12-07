@@ -41,6 +41,8 @@ void main() {
     test('actual start is explicit, same-company and advances one seat once', () {
       expect(migration,contains("NEW.status='actual_start_confirmed' AND OLD.status='accepted'"));
       expect(migration,contains('NEW.actual_start_date>CURRENT_DATE'));
+      expect(migration,contains('offer version is exhausted'));
+      expect(data,contains('version<2147483647'));
       expect(migration,contains('FOREIGN KEY(company_id,employee_id)'));
       expect(migration,contains('recruitment_headcount_reservation_seat'));
       expect(migration,contains('occupied_quantity='));
@@ -82,6 +84,7 @@ void main() {
     test('internal offer draft, submit and approval are versioned and scoped', () {
       expect(workflow,contains("i.status='consumed'"));
       expect(workflow,contains("status IN ('draft','approved') AND version=@version"));
+      expect(workflow,contains('version<2147483647'));
       expect(workflow,contains("'approval_reset'"));
       expect(workflow,contains("event:'submitted_for_approval'"));
       expect(workflow,contains("permission:'recruitment.offer.approve'"));
