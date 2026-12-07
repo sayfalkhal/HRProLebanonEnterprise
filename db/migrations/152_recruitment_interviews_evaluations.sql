@@ -445,6 +445,7 @@ ALTER TABLE hr.recruitment_interview_evaluation_event ENABLE ROW LEVEL SECURITY;
 CREATE POLICY recruitment_interview_read ON hr.recruitment_interview FOR SELECT USING (
   hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
   OR hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
+  OR hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.notes.read')
   OR (hr.recruitment_interview_is_evaluator(
       company_id,interview_id,hr.actor_id())
     AND hr.recruitment_interview_access(
