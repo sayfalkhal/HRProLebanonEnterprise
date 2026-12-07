@@ -43,9 +43,9 @@ String _invitationError(BuildContext context, Object error) => switch (error) {
 
 /// Internal F10 invitation management for one already-approved request.
 ///
-/// This page contains no candidate profile inputs and never shows or copies a
-/// one-time invitation token. The parent route should pass the F09 detail
-/// loaded for this same company and request.
+/// This page contains no candidate profile inputs. A newly-issued secret is
+/// shown once to an authorized HR manager and is never persisted or logged.
+/// The parent route should pass the F09 detail loaded for this company/request.
 class RecruitmentCandidateInvitationsPage extends ConsumerStatefulWidget {
   const RecruitmentCandidateInvitationsPage({
     super.key,
