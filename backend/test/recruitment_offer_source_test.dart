@@ -90,8 +90,8 @@ void main() {
       expect(workflow,contains('recruitment.request.manage'));
       expect(workflow,contains('_event('));
       expect(workflowRoute,contains("offers(?:/"));
-      expect(workflowRoute,contains("'submit'"));
-      expect(workflowRoute,contains("'approve'"));
+      expect(workflowRoute,contains('submit|approve'));
+      expect(workflowRoute,contains('submit|approve'));
       expect(api,contains("import 'recruitment_offer_workflow_request.dart';"));
       expect(api,contains('_recruitmentOfferWorkflowRequest.handle(request)'));
       expect(workflowRoute,isNot(contains('candidate_response')));
