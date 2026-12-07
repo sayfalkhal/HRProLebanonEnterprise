@@ -710,11 +710,9 @@ final class RecruitmentRequests {
               UPDATE hr.recruitment_budget_allocation_range a
               SET released_quantity=(a.last_seat_ordinal-a.first_seat_ordinal+1)
                 -COALESCE((
-                  SELECT count(*) FROM hr.recruitment_headcount_reservation_seat occupied
-                  WHERE occupied.company_id=a.company_id
-                    AND occupied.reservation_id=a.reservation_id
-                    AND occupied.seat_ordinal BETWEEN a.first_seat_ordinal
-                      AND a.last_seat_ordinal
+                  SELECT hr.recruitment_occupied_seat_count(
+                    a.company_id,a.reservation_id,
+                    a.first_seat_ordinal,a.last_seat_ordinal)
                 ),0)
               WHERE a.company_id=CAST(@company AS uuid)
                 AND a.reservation_id=(
