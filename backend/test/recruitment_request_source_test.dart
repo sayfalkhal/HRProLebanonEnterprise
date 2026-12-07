@@ -237,12 +237,12 @@ void main() {
         'guard_recruitment_request_insert',
         'recruitment_reservation_access',
       ]) {
-        expect(migration, contains('AS \$$delimiter\$'));
-        expect(migration, contains('\n\$delimiter\$;'));
+        expect(migration, contains(r'AS $' + delimiter + r'$'));
+        expect(migration, contains('\n' + r'$' + delimiter + r'$;'));
       }
-      expect(anyApproverFunction, contains('AS \$recruitment_any_approver_access\$'));
-      expect(activeTitleFunction, contains('AS \$recruitment_job_title_is_active\$'));
-      expect(eventPresenceGuard, contains('AS \$guard_recruitment_event_presence\$'));
+      expect(anyApproverFunction, contains(r'AS $recruitment_any_approver_access$'));
+      expect(activeTitleFunction, contains(r'AS $recruitment_job_title_is_active$'));
+      expect(eventPresenceGuard, contains(r'AS $guard_recruitment_event_presence$'));
     });
 
     test('final approval reservation writes one aggregate row per request', () {
