@@ -178,7 +178,8 @@ final class RecruitmentRequest {
     const keys = {
       'department_id','staffing_plan_line_id','job_title_id',
       'requested_headcount','reason',
-      'budget_amount','budget_currency','headcount_exception_requested',
+      'budget_amount','budget_currency','budget_allocation_ranges',
+      'headcount_exception_requested',
       'headcount_exception_reason','budget_exception_requested',
       'budget_exception_reason',
     };
@@ -192,6 +193,9 @@ final class RecruitmentRequest {
     if ((budget == null) != (currency == null)) {
       throw const FormatException('Budget amount and currency must be supplied together.');
     }
+    final allocations = _budgetAllocationRanges(
+      body['budget_allocation_ranges'],headcount,budget,
+    );
     final headcountException =
         _boolean(body['headcount_exception_requested'], 'headcount_exception_requested');
     final budgetException =
@@ -217,6 +221,7 @@ final class RecruitmentRequest {
       'reason': _text(body['reason'], 'reason', 2000, required: true),
       'budget_amount': budget,
       'budget_currency': currency,
+      'budget_allocation_ranges': allocations,
       'headcount_exception_requested': headcountException,
       'headcount_exception_reason': headcountException ? headcountReason : null,
       'budget_exception_requested': budgetException,
@@ -227,7 +232,8 @@ final class RecruitmentRequest {
   Map<String, dynamic> _editFields(Map<String, dynamic> body) {
     const keys = {
       'job_title_id','requested_headcount','reason','budget_amount',
-      'budget_currency','headcount_exception_requested',
+      'budget_currency','budget_allocation_ranges',
+      'headcount_exception_requested',
       'headcount_exception_reason','budget_exception_requested',
       'budget_exception_reason',
     };
@@ -268,6 +274,82 @@ final class RecruitmentRequest {
       'budget_exception_requested': budgetException,
       'budget_exception_reason': budgetException ? budgetReason : null,
     };
+  }
+
+  List<Map<String, dynamic>> _budgetAllocationRanges(
+    Object? value,int headcount,String? total,
+  ) {
+    if (total == null) {
+      if (value == null || value is List && value.isEmpty) return const [];
+      throw const FormatException('Budget allocation ranges require a total budget.');
+    }
+    if (value is! List || value.isEmpty) {
+      throw const FormatException('Explicit per-seat budget allocations are required.');
+    }
+    final ranges = <Map<String, dynamic>>[];
+    final amounts = <String>[];
+    for (final item in value) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Invalid budget allocation range.');
+      }
+      _onlyKeys(item, const {
+        'first_seat_ordinal','last_seat_ordinal','amount_per_seat',
+      });
+      final first = item['first_seat_ordinal'];
+      final last = item['last_seat_ordinal'];
+      final amount = _amount(item['amount_per_seat']);
+      if (first is! int || last is! int || first < 1 ||
+          last < first || last > headcount || amount == null) {
+        throw const FormatException('Invalid budget allocation range.');
+      }
+      ranges.add({
+        'first_seat_ordinal': first,
+        'last_seat_ordinal': last,
+        'amount_per_seat': amount,
+      });
+      amounts.add(amount);
+    }
+    ranges.sort((a,b) =>
+      (a['first_seat_ordinal'] as int).compareTo(b['first_seat_ordinal'] as int));
+    var nextOrdinal = 1;
+    for (final range in ranges) {
+      final first = range['first_seat_ordinal'] as int;
+      final last = range['last_seat_ordinal'] as int;
+      if (first != nextOrdinal) {
+        throw const FormatException('Budget allocation ranges must cover every seat once.');
+      }
+      nextOrdinal = last + 1;
+    }
+    if (nextOrdinal != headcount + 1) {
+      throw const FormatException('Budget allocation ranges must cover every seat once.');
+    }
+    final scale = [
+      _decimalScale(total),
+      for (final amount in amounts) _decimalScale(amount),
+    ].reduce((a,b) => a > b ? a : b);
+    BigInt scaled(String amount) {
+      final parts = amount.split('.');
+      final fraction = parts.length == 1 ? '' : parts[1];
+      final padded = fraction + List.filled(scale-fraction.length,'0').join();
+      return BigInt.parse(parts[0]) * BigInt.from(10).pow(scale) +
+          BigInt.parse(padded.isEmpty ? '0' : padded);
+    }
+    var allocated = BigInt.zero;
+    for (final range in ranges) {
+      final first = range['first_seat_ordinal'] as int;
+      final last = range['last_seat_ordinal'] as int;
+      final amount = range['amount_per_seat'] as String;
+      allocated += BigInt.from(last-first+1) * scaled(amount);
+    }
+    if (allocated != scaled(total)) {
+      throw const FormatException('Seat allocations must exactly equal total budget.');
+    }
+    return ranges;
+  }
+
+  int _decimalScale(String value) {
+    final dot = value.indexOf('.');
+    return dot < 0 ? 0 : value.length-dot-1;
   }
 
   Map<String, dynamic> _decisionFields(Map<String, dynamic> body) {
