@@ -74,8 +74,16 @@ final class RecruitmentOfferWorkflow {
       parameters:{'company':company,'request':request},
     );
     if(capabilityRows.isEmpty) throw const OperationDenied();
+    final canApprove = capabilityRows.single[1] == true;
+    final items = rows.map((row) {
+      final item = row.toColumnMap();
+      final createdBy = item.remove('created_by');
+      item['can_approve'] = canApprove &&
+          item['status'] == 'pending_approval' && createdBy != actor;
+      return item;
+    }).toList();
     return {
-      'items':rows.map((row)=>row.toColumnMap()).toList(),
+      'items':items,
       'capabilities':capabilityRows.single.toColumnMap(),
     };
   });
@@ -256,7 +264,7 @@ final class RecruitmentOfferWorkflow {
     mutate:(tx) async {
       final current=await tx.execute(
         Sql.named('''
-          SELECT status,version FROM hr.recruitment_offer
+          SELECT status,version,created_by::text FROM hr.recruitment_offer
           WHERE company_id=CAST(@company AS uuid)
             AND request_id=CAST(@request AS uuid)
             AND offer_id=CAST(@offer AS uuid)
@@ -268,6 +276,9 @@ final class RecruitmentOfferWorkflow {
       if(current.single[0]!=from || current.single[1]!=version ||
           version>=2147483647) {
         throw const OperationConflict();
+      }
+      if(to=='approved' && current.single[2]==actor) {
+        throw const OperationDenied();
       }
       final rows=await tx.execute(
         Sql.named('''
