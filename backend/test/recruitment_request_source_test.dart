@@ -2,6 +2,13 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+void _expectBefore(String source, String before, String after) {
+  final first = source.indexOf(before);
+  final last = source.indexOf(after);
+  expect(first, isNonNegative, reason: 'missing source token: $before');
+  expect(last, greaterThan(first), reason: '$after must follow $before');
+}
+
 String _section(String source, String start, String end) {
   final first = source.indexOf(start);
   expect(first, isNonNegative, reason: 'missing source start: $start');
@@ -15,6 +22,8 @@ void main() {
   final route = File('lib/src/infrastructure/recruitment_request.dart')
       .readAsStringSync();
   final api = File('lib/src/infrastructure/api.dart').readAsStringSync();
+  final operations =
+      File('lib/src/application/idempotent_operations.dart').readAsStringSync();
   final migration =
       File('../db/migrations/149_recruitment_requests_approval.sql')
           .readAsStringSync();
@@ -54,6 +63,11 @@ void main() {
     requests,
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
+  );
+  final requestRow = _section(
+    requests,
+    'Future<Map<String, dynamic>?> _requestRow(',
+    'Future<Map<String, dynamic>?> _lockedRequest(',
   );
   final currentStage = _section(
     requests,
@@ -152,6 +166,62 @@ void main() {
     'CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()',
     'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range() FROM PUBLIC;',
   );
+  final requestCreatePolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_request_create ON hr.recruitment_request',
+    'CREATE POLICY recruitment_request_change ON hr.recruitment_request',
+  );
+  final requestChangePolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_request_change ON hr.recruitment_request',
+    'CREATE FUNCTION hr.recruitment_reservation_access(',
+  );
+  final reservationReadPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_reservation_read ON hr.recruitment_headcount_reservation',
+    'CREATE POLICY recruitment_reservation_insert ON hr.recruitment_headcount_reservation',
+  );
+  final reservationInsertPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_reservation_insert ON hr.recruitment_headcount_reservation',
+    'CREATE POLICY recruitment_reservation_update ON hr.recruitment_headcount_reservation',
+  );
+  final reservationUpdatePolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_reservation_update ON hr.recruitment_headcount_reservation',
+    'CREATE POLICY recruitment_step_read ON hr.recruitment_approval_step',
+  );
+  final stepReadPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_step_read ON hr.recruitment_approval_step',
+    'CREATE POLICY recruitment_step_insert ON hr.recruitment_approval_step',
+  );
+  final stepInsertPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_step_insert ON hr.recruitment_approval_step',
+    'CREATE POLICY recruitment_step_decide ON hr.recruitment_approval_step',
+  );
+  final stepDecidePolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_step_decide ON hr.recruitment_approval_step',
+    'CREATE POLICY recruitment_event_read ON hr.recruitment_event',
+  );
+  final eventReadPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_event_read ON hr.recruitment_event',
+    'CREATE POLICY recruitment_event_insert ON hr.recruitment_event',
+  );
+  final eventInsertPolicy = _section(
+    migration,
+    'CREATE POLICY recruitment_event_insert ON hr.recruitment_event',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_event_presence()',
+  );
+  final operationApply = _section(
+    operations,
+    'Future<Map<String, dynamic>> apply({',
+    'static Future<void> acquireAuthorizationGate(',
+  );
+
   final requestGuard = _section(
     migration,
     'CREATE FUNCTION hr.guard_recruitment_request_update()',
@@ -421,6 +491,139 @@ void main() {
       expect(effectiveAllocationRangeGuard, contains('budget allocation ranges are retained for audit'));
     });
   });
+    test('detail authorization scopes request and child reads', () {
+      expect(detail, contains('_requestRow(tx, company, request)'));
+      expect(detail, contains('if (requestRow == null) throw const OperationDenied();'));
+      expect(requestRow, contains(
+        'WHERE r.company_id=CAST(@company AS uuid) AND r.id=CAST(@request AS uuid)',
+      ));
+      for (final table in [
+        'hr.recruitment_approval_step',
+        'hr.recruitment_event',
+        'hr.recruitment_headcount_reservation',
+      ]) {
+        expect(detail, contains('FROM ' + table));
+      }
+      for (final table in [
+        'FROM hr.recruitment_approval_step',
+        'FROM hr.recruitment_event',
+        'FROM hr.recruitment_headcount_reservation',
+      ]) {
+        expect(detail, contains(
+          table + '\n        WHERE company_id=CAST(@company AS uuid)\n          AND request_id=CAST(@request AS uuid)',
+        ));
+      }
+      expect(migration, contains(
+        "hr.recruitment_request_has_access(company_id,id,'recruitment.request.read')",
+      ));
+      expect(stepReadPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read')",
+      ));
+      expect(eventReadPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read')",
+      ));
+      expect(reservationReadPolicy, contains(
+        'hr.recruitment_reservation_access(company_id,request_id)',
+      ));
+    });
+
+    test('request and child-row RLS reauthorize writes by company and scope', () {
+      expect(requestCreatePolicy, contains('FOR INSERT WITH CHECK'));
+      expect(requestCreatePolicy, contains('created_by=hr.actor_id()'));
+      expect(requestCreatePolicy, contains("status='draft' AND version=1"));
+      expect(requestCreatePolicy, contains(
+        "hr.recruitment_scope_access(company_id,branch_id,'recruitment.request.manage')",
+      ));
+      expect(requestChangePolicy, contains('FOR UPDATE USING'));
+      expect(requestChangePolicy, contains('WITH CHECK (last_changed_by=hr.actor_id()'));
+      expect(requestChangePolicy, contains(
+        "hr.recruitment_request_has_access(company_id,id,'recruitment.request.manage')",
+      ));
+      expect(stepInsertPolicy, contains(
+        'FOR INSERT WITH CHECK (decision IS NULL',
+      ));
+      expect(stepInsertPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')",
+      ));
+      expect(stepDecidePolicy, contains(
+        'FOR UPDATE USING (decision IS NULL',
+      ));
+      expect(stepDecidePolicy, contains(
+        'decision IS NOT NULL AND actor_id=hr.actor_id()',
+      ));
+      expect(stepDecidePolicy, contains(
+        'hr.recruitment_request_has_access(company_id,request_id,permission)',
+      ));
+      expect(eventInsertPolicy, contains('FOR INSERT WITH CHECK (actor_id=hr.actor_id()'));
+      expect(eventInsertPolicy, contains('hr.recruitment_request_has_access(company_id,request_id'));
+      expect(eventInsertPolicy, contains(
+        "s.operation_id=NULLIF(current_setting('hr.operation_id',true),'')::uuid",
+      ));
+      expect(reservationInsertPolicy, contains('FOR INSERT WITH CHECK'));
+      expect(reservationInsertPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')",
+      ));
+      expect(reservationUpdatePolicy, contains(
+        "FOR UPDATE USING (hr.recruitment_request_has_access(",
+      ));
+      expect(reservationUpdatePolicy, contains('WITH CHECK (hr.recruitment_request_has_access('));
+    });
+
+    test('decision and close/cancel enforce expected version before writes', () {
+      expect(decide, contains("if (before['version'] != version ||"));
+      expect(decide, contains("before['status'] != 'pending_approval'"));
+      expect(closeOrCancel, contains(
+        "if (before['version'] != version || before['status'] != 'approved')",
+      ));
+      _expectBefore(
+        decide,
+        "if (before['version'] != version ||",
+        'UPDATE hr.recruitment_approval_step SET decision=@decision',
+      );
+      _expectBefore(
+        decide,
+        'await _checkReservationCapacity(',
+        'await _event(',
+      );
+      _expectBefore(
+        closeOrCancel,
+        "if (before['version'] != version || before['status'] != 'approved')",
+        'UPDATE hr.recruitment_request SET status=@status',
+      );
+      _expectBefore(
+        closeOrCancel,
+        'UPDATE hr.recruitment_request SET status=@status',
+        'await _event(',
+      );
+      expect(decide, contains("canonicalInput: jsonEncode(["));
+      expect(closeOrCancel, contains("canonicalInput: jsonEncode(["));
+    });
+
+    test('failed mutations cannot persist partial writes or success receipts', () {
+      expect(operationApply, contains('return pool.runTx(applyToTransaction);'));
+      expect(operationApply, contains('final response = await mutate(transaction);'));
+      expect(operationApply, contains(
+        'UPDATE hr.operation_receipt SET response=CAST(@response AS jsonb)',
+      ));
+      _expectBefore(
+        operationApply,
+        'final response = await mutate(transaction);',
+        'UPDATE hr.operation_receipt SET response=CAST(@response AS jsonb)',
+      );
+      for (final mutation in [decide, closeOrCancel]) {
+        expect(mutation, contains('throw const OperationConflict();'));
+        expect(mutation, contains('await _event('));
+      }
+    });
+
+    test('close semantics remain pending owner decision #720', () {
+      expect(closeOrCancel, contains("final status = action == 'close' ? 'closed' : 'cancelled';"));
+      expect(closeOrCancel, contains("if (action == 'cancel')"));
+      expect(closeOrCancel, isNot(contains("if (action == 'close')")));
+      // #720 must define the effect of closing a partially filled approved request.
+      // Do not infer that close releases unfilled seats or budget as cancel does.
+    });
+
   group('F09 API registration source contract (NOT RUN)', () {
     test('recruitment request handler is reachable from the API dispatcher', () {
       expect(api, contains("import 'recruitment_request.dart';"));
