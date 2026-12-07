@@ -74,6 +74,7 @@ void main() {
     test('read and manage permissions are explicit and scoped to the request', () {
       expect(migration, contains('recruitment.candidate_invitation.read'));
       expect(migration, contains('recruitment.candidate_invitation.manage'));
+      expect(migration, contains('CREATE OR REPLACE FUNCTION hr.recruitment_scope_access('));
       expect(migration, contains('ENABLE ROW LEVEL SECURITY'));
       expect(migration, contains('hr.recruitment_request_has_access('));
       expect(migration, contains("interval '7 days'"));
