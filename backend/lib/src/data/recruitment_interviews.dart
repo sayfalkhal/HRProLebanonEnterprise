@@ -15,24 +15,19 @@ final class RecruitmentInterviews {
   }) => pool.runTx((tx) async {
     await _setActor(tx,actor);
     final access=await tx.execute(Sql.named('''
-      SELECT (
-        hr.recruitment_request_has_access(
-          CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.request.read')
-        AND (
-          hr.recruitment_request_has_access(
-            CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.read')
-          OR hr.recruitment_request_has_access(
-            CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.assign')
+      SELECT hr.recruitment_request_has_access(
+          CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.read')
+        OR hr.recruitment_request_has_access(
+          CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.assign')
+        OR EXISTS(
+          SELECT 1 FROM hr.recruitment_interview i
+          WHERE i.company_id=CAST(@company AS uuid)
+            AND i.request_id=CAST(@request AS uuid)
+            AND hr.recruitment_interview_is_evaluator(
+              i.company_id,i.interview_id,CAST(@actor AS uuid))
+            AND hr.recruitment_interview_access(
+              i.company_id,i.interview_id,'recruitment.interview.evaluate')
         )
-      ) OR EXISTS(
-        SELECT 1 FROM hr.recruitment_interview i
-        WHERE i.company_id=CAST(@company AS uuid)
-          AND i.request_id=CAST(@request AS uuid)
-          AND hr.recruitment_interview_is_evaluator(
-            i.company_id,i.interview_id,CAST(@actor AS uuid))
-          AND hr.recruitment_interview_access(
-            i.company_id,i.interview_id,'recruitment.interview.evaluate')
-      )
     '''),parameters:{'company':company,'request':request,'actor':actor});
     if(access.isEmpty || access.single[0]!=true) throw const OperationDenied();
     final rows=await tx.execute(Sql.named('''
