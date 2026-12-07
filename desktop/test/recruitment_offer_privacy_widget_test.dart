@@ -24,11 +24,13 @@ http.Response _json(Object body, {int status = 200}) => http.Response.bytes(
 Map<String, dynamic> _offer({
   String id = 'offer-synthetic-1',
   String status = 'draft',
+  bool canApprove = false,
 }) => {
   'offer_id': id,
   'invitation_id': 'invitation-synthetic-1',
   'seat_ordinal': 1,
   'status': status,
+  'can_approve': canApprove,
   'version': 1,
   'salary_amount': '1000.00',
   'salary_currency': 'USD',
@@ -121,6 +123,59 @@ void main() {
       );
       expect(find.byIcon(Icons.add), findsNothing);
       expect(find.textContaining('1000.00'), findsNothing);
+    });
+
+    testWidgets('only per-offer server capability exposes approval', (
+      tester,
+    ) async {
+      final expectedPath =
+          '/v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/offers';
+      final transport = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, expectedPath);
+        return _json({
+          'items': [
+            _offer(
+              id: 'offer-created-by-current-actor',
+              status: 'pending_approval',
+              canApprove: false,
+            ),
+            _offer(
+              id: 'offer-created-by-another-actor',
+              status: 'pending_approval',
+              canApprove: true,
+            ),
+          ],
+          // This broad capability is insufficient for a per-offer decision.
+          'capabilities': {'can_approve': true},
+        });
+      });
+
+      await tester.pumpWidget(_app(transport));
+      await tester.pumpAndSettle();
+
+      final selfCreatedOffer = find.byKey(
+        const ValueKey('recruitment-offer-offer-created-by-current-actor'),
+      );
+      final eligibleOffer = find.byKey(
+        const ValueKey('recruitment-offer-offer-created-by-another-actor'),
+      );
+      expect(selfCreatedOffer, findsOneWidget);
+      expect(eligibleOffer, findsOneWidget);
+      expect(
+        find.descendant(
+          of: selfCreatedOffer,
+          matching: find.text('Management approval'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: eligibleOffer,
+          matching: find.text('Management approval'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }
