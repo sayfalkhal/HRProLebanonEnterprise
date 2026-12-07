@@ -3,7 +3,11 @@
 -- is inferred by dividing the requisition total.
 ALTER TABLE hr.recruitment_request
   ADD COLUMN budget_allocation_ranges jsonb NOT NULL DEFAULT '[]'::jsonb
-    CHECK (jsonb_typeof(budget_allocation_ranges)='array');
+    CHECK (jsonb_typeof(budget_allocation_ranges)='array'),
+  ADD CONSTRAINT recruitment_request_budget_precision_check
+    CHECK (budget_amount IS NULL OR
+      (budget_amount>=0 AND scale(budget_amount)<=4
+        AND budget_amount<10000000000000000));
 
 ALTER TABLE hr.recruitment_headcount_reservation
   ADD COLUMN approved_budget_amount numeric,
@@ -15,6 +19,10 @@ ALTER TABLE hr.recruitment_headcount_reservation
     CHECK ((approved_budget_amount IS NULL)=(budget_currency IS NULL)),
   ADD CONSTRAINT recruitment_reservation_budget_currency_check
     CHECK (budget_currency IS NULL OR budget_currency IN ('USD','LBP')),
+  ADD CONSTRAINT recruitment_reservation_budget_precision_check
+    CHECK (approved_budget_amount IS NULL OR
+      (approved_budget_amount>=0 AND scale(approved_budget_amount)<=4
+        AND approved_budget_amount<10000000000000000)),
   ADD CONSTRAINT recruitment_reservation_occupied_quantity_check
     CHECK (cardinality(occupied_seat_ordinals)=occupied_quantity),
   ADD CONSTRAINT recruitment_reservation_released_budget_limit
@@ -141,7 +149,9 @@ CREATE TABLE hr.recruitment_budget_allocation_range (
   staffing_plan_line_id uuid NOT NULL,
   first_seat_ordinal integer NOT NULL CHECK (first_seat_ordinal>0),
   last_seat_ordinal integer NOT NULL CHECK (last_seat_ordinal>=first_seat_ordinal),
-  amount_per_seat numeric NOT NULL CHECK (amount_per_seat>=0),
+  amount_per_seat numeric NOT NULL CHECK (
+    amount_per_seat>=0 AND scale(amount_per_seat)<=4
+    AND amount_per_seat<10000000000000000),
   budget_currency text NOT NULL CHECK (budget_currency IN ('USD','LBP')),
   released_quantity integer NOT NULL DEFAULT 0 CHECK (
     released_quantity>=0
