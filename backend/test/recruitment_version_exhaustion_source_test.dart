@@ -23,6 +23,7 @@ void main() {
       expect(recruitment, contains('static const _maxVersion = 2147483647;'));
       expect(recruitment.split('version >= _maxVersion').length - 1, 4);
       expect(recruitment, contains('actual >= _maxVersion'));
+      expect(recruitment.split('_maxVersion)').length - 1, 5);
       expect(recruitment, contains('throw const OperationConflict();'));
     });
 
