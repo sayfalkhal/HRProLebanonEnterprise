@@ -181,9 +181,7 @@ class RecruitmentRequestClient {
             : null,
       },
     );
-    return RecruitmentRequestRecord.fromJson(
-      Map<String, dynamic>.from(body['recruitment_request'] as Map),
-    );
+    return RecruitmentRequestRecord.fromJson(body);
   }
 
   Future<RecruitmentRequestDetail> submit(
