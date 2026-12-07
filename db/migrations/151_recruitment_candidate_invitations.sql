@@ -105,7 +105,8 @@ BEGIN
         OR NEW.last_operation<>operation
         OR NEW.revoked_at IS NOT NULL OR NEW.revoked_by IS NOT NULL
         OR NEW.consumed_at IS NOT NULL
-        OR NEW.replacement_invitation_id IS NOT NULL THEN
+        OR NEW.replacement_invitation_id IS NOT NULL
+        OR NEW.expires_at<=now() THEN
       RAISE EXCEPTION 'invalid candidate invitation issue'
         USING ERRCODE='23514';
     END IF;
@@ -127,6 +128,20 @@ BEGIN
     RAISE EXCEPTION 'invalid candidate invitation transition'
       USING ERRCODE='23514';
   END IF;
+  IF NEW.replacement_invitation_id IS NOT NULL THEN
+    IF NEW.status<>'revoked' OR NOT EXISTS (
+      SELECT 1 FROM hr.recruitment_candidate_invitation replacement
+      WHERE replacement.company_id=NEW.company_id
+        AND replacement.invitation_id=NEW.replacement_invitation_id
+        AND replacement.request_id=NEW.request_id
+        AND replacement.reservation_id=NEW.reservation_id
+        AND replacement.seat_ordinal=NEW.seat_ordinal
+        AND replacement.status='issued'
+    ) THEN
+      RAISE EXCEPTION 'replacement invitation must target the same reserved seat'
+        USING ERRCODE='23514';
+    END IF;
+  END IF;
   IF NEW.status='revoked' THEN
     IF NEW.revoked_at IS NULL OR NEW.revoked_by<>actor
         OR NEW.consumed_at IS NOT NULL THEN
@@ -134,7 +149,8 @@ BEGIN
         USING ERRCODE='23514';
     END IF;
   ELSIF NEW.status='consumed' THEN
-    IF NEW.consumed_at IS NULL OR NEW.revoked_at IS NOT NULL
+    IF NEW.consumed_at IS NULL OR NEW.consumed_at<now()
+        OR OLD.expires_at<=now() OR NEW.revoked_at IS NOT NULL
         OR NEW.revoked_by IS NOT NULL THEN
       RAISE EXCEPTION 'invalid candidate invitation consume'
         USING ERRCODE='23514';
