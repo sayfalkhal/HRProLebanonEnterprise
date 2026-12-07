@@ -356,6 +356,7 @@ BEGIN
         WHERE i.company_id=NEW.company_id AND i.interview_id=NEW.interview_id
           AND i.version=NEW.version AND i.last_changed_by=NEW.actor_id
           AND i.last_operation=NEW.operation_id
+          AND i.last_change_kind=NEW.event_type
       ) THEN
     RAISE EXCEPTION 'interview event does not match current version'
       USING ERRCODE='P0409';
@@ -382,6 +383,7 @@ BEGIN
         WHERE e.company_id=NEW.company_id
           AND e.evaluation_id=NEW.evaluation_id AND e.version=NEW.version
           AND e.last_changed_by=NEW.actor_id AND e.last_operation=NEW.operation_id
+          AND e.last_change_kind=NEW.event_type
       ) THEN
     RAISE EXCEPTION 'evaluation event does not match current version'
       USING ERRCODE='P0409';
@@ -402,6 +404,7 @@ BEGIN
     WHERE e.company_id=NEW.company_id AND e.interview_id=NEW.interview_id
       AND e.version=NEW.version AND e.actor_id=NEW.last_changed_by
       AND e.operation_id=NEW.last_operation
+      AND e.event_type=NEW.last_change_kind
   ) THEN
     RAISE EXCEPTION 'interview version lacks audit event' USING ERRCODE='P0409';
   END IF;
