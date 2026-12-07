@@ -218,7 +218,7 @@ void main() {
     final transport = MockClient((request) async {
       requests.add(request);
       if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
-        return _json({'items': offers});
+        return _json({'items': offers, 'capabilities': _capabilities()});
       }
       if (request.method == 'POST' && request.url.path.endsWith('/actual-start')) {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -265,6 +265,88 @@ void main() {
     expect(find.text('Accept offer'), findsNothing);
     expect(find.text('Respond to offer'), findsNothing);
     expect(find.text('Sign offer'), findsNothing);
+  });
+
+  testWidgets('editing an approved offer clears approval and requires fresh management approval', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final offers = <Map<String, dynamic>>[
+      _offer(
+        id: '123e4567-e89b-42d3-a456-426614174070',
+        status: 'approved',
+        version: 2,
+      )..['approved_by'] = '123e4567-e89b-42d3-a456-426614174071'
+       ..['approved_at'] = '2031-12-01T12:00:00Z',
+    ];
+    final transport = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
+        return _json({'items': offers, 'capabilities': _capabilities()});
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/123e4567-e89b-42d3-a456-426614174070')) {
+        expect(request.headers['if-match'], '2');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['salary_amount'], '1300.0000');
+        expect(body.containsKey('approved_by'), isFalse);
+        offers[0]['salary_amount'] = body['salary_amount'];
+        offers[0]['status'] = 'pending_approval';
+        offers[0]['version'] = 3;
+        offers[0]['approved_by'] = null;
+        offers[0]['approved_at'] = null;
+        return _json({});
+      }
+      if (request.method == 'POST' && request.url.path.endsWith('/approve')) {
+        offers[0]['status'] = 'approved';
+        offers[0]['version'] = 4;
+        offers[0]['approved_by'] = '123e4567-e89b-42d3-a456-426614174072';
+        offers[0]['approved_at'] = '2031-12-02T12:00:00Z';
+        return _json({});
+      }
+      return _json({'error': 'not_found'}, 404);
+    });
+
+    await tester.pumpWidget(_app(transport));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit (resets approval)'), findsOneWidget);
+    await tester.tap(find.text('Edit (resets approval)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit proposed terms'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).single, '1300.0000');
+    await tester.tap(find.text('Save internal offer'));
+    await tester.pumpAndSettle();
+
+    expect(offers.single['status'], 'pending_approval');
+    expect(offers.single['approved_by'], isNull);
+    expect(offers.single['approved_at'], isNull);
+    expect(find.text('Management approval'), findsOneWidget);
+    expect(find.text('Submit for internal approval'), findsNothing);
+
+    await tester.tap(find.text('Management approval'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approve internally'));
+    await tester.pumpAndSettle();
+
+    expect(offers.single['status'], 'approved');
+    expect(offers.single['approved_by'], '123e4567-e89b-42d3-a456-426614174072');
+    expect(offers.single['version'], 4);
+    expect(
+      requests.where((request) => request.method == 'PATCH' &&
+          request.url.path.endsWith('/123e4567-e89b-42d3-a456-426614174070')),
+      hasLength(1),
+    );
+    expect(
+      requests.where((request) => request.method == 'POST' &&
+          request.url.path.endsWith('/submit')),
+      isEmpty,
+    );
+    expect(
+      requests.where((request) => request.method == 'POST' &&
+          request.url.path.endsWith('/approve')),
+      hasLength(1),
+    );
   });
 
   testWidgets('server capabilities hide controls by default and keep approval separate from management', (
