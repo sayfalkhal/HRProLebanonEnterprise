@@ -385,7 +385,7 @@ void main() {
     test('cancel releases only unoccupied allocations and audits the release', () {
       expect(closeOrCancel, contains("if (action == 'cancel')"));
       expect(closeOrCancel, contains('UPDATE hr.recruitment_budget_allocation_range a'));
-      expect(closeOrCancel, contains('unnest(r.occupied_seat_ordinals)'));
+      expect(closeOrCancel, contains('hr.recruitment_occupied_seat_count('));
       expect(closeOrCancel, contains('released_quantity='));
       expect(closeOrCancel, contains('released_budget_amount='));
       expect(closeOrCancel, contains('headcount_reservation_released'));
