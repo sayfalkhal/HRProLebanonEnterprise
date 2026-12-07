@@ -237,59 +237,12 @@ void main() {
         'guard_recruitment_request_insert',
         'recruitment_reservation_access',
       ]) {
-        expect(migration, contains('AS \$delimiter\
-  });
-}
-
-/*
- * Static source assertions are mapped to F09 contracts through v1.5 and the
- * W4 reservation ledger implementation. All test sources remain NOT RUN.
- */
-));
-        expect(migration, contains('\\n\$delimiter\$;'));
+        expect(migration, contains('AS \\$$delimiter\\$'));
+        expect(migration, contains('\\n\\$$delimiter\\$;'));
       }
-      expect(anyApproverFunction, contains('AS \\$recruitment_any_approver_access\\
-  });
-}
-
-/*
- * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
- * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
- * those contracts and contains no plan-line seat identity or capability
- * projection. The matrices record the approved target and source gap.
- *
- * No source tests, checks, builds, analysis, formatting, code generation, or
- * database setup have been run. This test source is NOT RUN.
- */
-));
-      expect(activeTitleFunction, contains('AS \\$recruitment_job_title_is_active\\
-  });
-}
-
-/*
- * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
- * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
- * those contracts and contains no plan-line seat identity or capability
- * projection. The matrices record the approved target and source gap.
- *
- * No source tests, checks, builds, analysis, formatting, code generation, or
- * database setup have been run. This test source is NOT RUN.
- */
-));
-      expect(eventPresenceGuard, contains('AS \\$guard_recruitment_event_presence\\
-  });
-}
-
-/*
- * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
- * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
- * those contracts and contains no plan-line seat identity or capability
- * projection. The matrices record the approved target and source gap.
- *
- * No source tests, checks, builds, analysis, formatting, code generation, or
- * database setup have been run. This test source is NOT RUN.
- */
-));
+      expect(anyApproverFunction, contains('AS \\$recruitment_any_approver_access\\$'));
+      expect(activeTitleFunction, contains('AS \\$recruitment_job_title_is_active\\$'));
+      expect(eventPresenceGuard, contains('AS \\$guard_recruitment_event_presence\\$'));
     });
 
     test('final approval reservation writes one aggregate row per request', () {
@@ -306,11 +259,6 @@ void main() {
 }
 
 /*
- * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
- * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
- * those contracts and contains no plan-line seat identity or capability
- * projection. The matrices record the approved target and source gap.
- *
- * No source tests, checks, builds, analysis, formatting, code generation, or
- * database setup have been run. This test source is NOT RUN.
+ * Static source assertions are mapped to F09 contracts through v1.5 and the
+ * W4 reservation ledger implementation. All test sources remain NOT RUN.
  */
