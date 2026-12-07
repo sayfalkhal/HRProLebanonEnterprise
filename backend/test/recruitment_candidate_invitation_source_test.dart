@@ -42,6 +42,7 @@ void main() {
       expect(migration, contains('NEW.version<>OLD.version+1'));
       expect(migration, contains("OLD.status<>'issued'"));
       expect(migration, contains('replacement invitation must target the same reserved seat'));
+      expect(migration, contains(\"status IN ('revoked','expired')\"));
       expect(migration, contains("OLD.status IN ('revoked','expired')"));
       expect(migration, contains('replacement.status=\'issued\''));
       expect(migration, contains('NEW.status=\'consumed\''));
@@ -94,6 +95,8 @@ void main() {
       expect(api, contains('_recruitmentCandidateInvitationRequest.handle(request)'));
       expect(route, contains('recruitment.candidate_invitation.manage'));
       expect(data, contains('recruitment.candidate_invitation.manage'));
+      expect(data, contains('recruitment.request.manage'));
+      expect(data, contains('recruitment.request.read'));
     });
   });
 }
