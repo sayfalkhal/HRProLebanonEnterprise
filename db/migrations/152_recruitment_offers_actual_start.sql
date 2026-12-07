@@ -85,6 +85,26 @@ CREATE TABLE hr.recruitment_offer_event (
     REFERENCES hr.recruitment_offer(company_id,offer_id)
 );
 
+CREATE TABLE hr.recruitment_headcount_reservation_seat (
+  company_id uuid NOT NULL,
+  reservation_id uuid NOT NULL,
+  seat_ordinal integer NOT NULL CHECK (seat_ordinal>0),
+  offer_id uuid NOT NULL,
+  employee_id uuid NOT NULL,
+  actual_start_date date NOT NULL CHECK (actual_start_date<=CURRENT_DATE),
+  confirmed_by uuid NOT NULL REFERENCES hr.app_user(id),
+  operation_id uuid NOT NULL,
+  confirmed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(company_id,reservation_id,seat_ordinal),
+  UNIQUE(company_id,offer_id),
+  FOREIGN KEY(company_id,reservation_id)
+    REFERENCES hr.recruitment_headcount_reservation(company_id,reservation_id),
+  FOREIGN KEY(company_id,offer_id)
+    REFERENCES hr.recruitment_offer(company_id,offer_id),
+  FOREIGN KEY(company_id,employee_id)
+    REFERENCES hr.employee(company_id,id)
+);
+
 -- Offer permissions are scoped to the same branch/department as the requisition.
 CREATE OR REPLACE FUNCTION hr.recruitment_scope_access(
   p_company uuid,p_branch uuid,p_permission text
