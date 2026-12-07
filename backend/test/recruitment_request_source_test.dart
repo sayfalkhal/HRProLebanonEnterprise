@@ -176,6 +176,11 @@ void main() {
     'CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()',
     'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range() FROM PUBLIC;',
   );
+  final effectiveRecruitmentScopeAccess = _section(
+    seatLedgerMigration,
+    'CREATE OR REPLACE FUNCTION hr.recruitment_scope_access(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_scope_access(uuid,uuid,text) FROM PUBLIC;',
+  );
   final requestAccessFunction = _section(
     migration,
     'CREATE FUNCTION hr.recruitment_request_has_access(',
@@ -556,6 +561,26 @@ void main() {
       expect(reservationReadPolicy, contains(
         'hr.recruitment_reservation_access(company_id,request_id)',
       ));
+    });
+
+    test('effective migration153 scope helper preserves F09 permission keys', () {
+      for (final permission in [
+        'recruitment.request.read',
+        'recruitment.request.manage',
+        'recruitment.approve.hr',
+        'recruitment.approve.senior',
+        'recruitment_request.budget_exception.approve',
+      ]) {
+        expect(effectiveRecruitmentScopeAccess, contains("'$permission'"));
+      }
+      expect(
+        effectiveRecruitmentScopeAccess,
+        contains(r"p_permission ~ '^recruitment[.]approve[.]inserted[.]"),
+      );
+      expect(
+        effectiveRecruitmentScopeAccess,
+        contains('hr.recruitment_any_approver_access'),
+      );
     });
 
     test('request and child-row RLS reauthorize writes by company and scope', () {
