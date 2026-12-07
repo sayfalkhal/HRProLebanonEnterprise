@@ -85,6 +85,11 @@ class _RecruitmentCandidateInvitationsPageState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _result = null;
+    });
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() {
@@ -93,10 +98,6 @@ class _RecruitmentCandidateInvitationsPageState
       });
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     try {
       final result = await _client.list(
         token: token,
