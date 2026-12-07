@@ -804,16 +804,19 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          SizedBox(
-                            width: metricWidth,
-                            child: _QuickAccessCard(
-                              key: const ValueKey('dashboard-recruitment-requests-entry'),
-                              title: _text(context, 'طلبات التوظيف', 'Recruitment requests', 'Demandes de recrutement'),
-                              detail: _text(context, 'إنشاء الطلبات ومراجعة سجل الموافقات حسب الصلاحيات.', 'Create requests and review approval history within your access.', 'Créez des demandes et consultez l’historique des approbations selon vos accès.'),
-                              icon: Icons.work_outline,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => RecruitmentRequestsPage(company: company),
+                          RecruitmentRequestCapabilityGate(
+                            company: company,
+                            child: SizedBox(
+                              width: metricWidth,
+                              child: _QuickAccessCard(
+                                key: const ValueKey('dashboard-recruitment-requests-entry'),
+                                title: _text(context, 'طلبات التوظيف', 'Recruitment requests', 'Demandes de recrutement'),
+                                detail: _text(context, 'إنشاء الطلبات ومراجعة سجل الموافقات حسب الصلاحيات.', 'Create requests and review approval history within your access.', 'Créez des demandes et consultez l’historique des approbations selon vos accès.'),
+                                icon: Icons.work_outline,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RecruitmentRequestsPage(company: company),
+                                  ),
                                 ),
                               ),
                             ),
