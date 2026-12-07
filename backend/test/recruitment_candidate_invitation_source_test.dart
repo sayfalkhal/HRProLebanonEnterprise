@@ -1,0 +1,60 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+void main() {
+  final migration =
+      File('../db/migrations/151_recruitment_candidate_invitations.sql')
+          .readAsStringSync();
+
+  group('F10 candidate invitation source contract (NOT RUN)', () {
+    test('persists token digest and reserved-seat identity only', () {
+      expect(
+        migration,
+        contains("token_digest text NOT NULL UNIQUE CHECK (token_digest ~ '^[a-f0-9]{64}$')"),
+      );
+      expect(migration, contains('request_id uuid NOT NULL'));
+      expect(migration, contains('reservation_id uuid NOT NULL'));
+      expect(migration, contains('seat_ordinal integer NOT NULL CHECK (seat_ordinal>0)'));
+      expect(migration, contains('FOREIGN KEY(company_id,reservation_id)'));
+      expect(migration, contains(
+        'recruitment_candidate_invitation_one_issued_seat',
+      ));
+      expect(migration, isNot(contains('candidate_email')));
+      expect(migration, isNot(contains('candidate_phone')));
+      expect(migration, isNot(contains('raw_token')));
+    });
+
+    test('issue guard requires approved request and an existing reserved ordinal', () {
+      expect(migration, contains("request_status IS DISTINCT FROM 'approved'"));
+      expect(migration, contains('NEW.seat_ordinal>seat_count'));
+      expect(migration, contains("NEW.status<>'issued'"));
+      expect(migration, contains('NEW.expires_at<=now()'));
+    });
+
+    test('updates are one-way, versioned and same-seat reissue only', () {
+      expect(migration, contains('NEW.version<>OLD.version+1'));
+      expect(migration, contains("OLD.status<>'issued'"));
+      expect(migration, contains('replacement invitation must target the same reserved seat'));
+      expect(migration, contains('NEW.status=\'consumed\''));
+      expect(migration, contains('OLD.expires_at<=now()'));
+      expect(migration, contains('candidate invitation deletion is forbidden'));
+    });
+
+    test('every state version is actor/operation bound and audited', () {
+      expect(migration, contains('invitation mutation requires actor and operation'));
+      expect(migration, contains('invitation event actor/operation mismatch'));
+      expect(migration, contains('DEFERRABLE INITIALLY DEFERRED'));
+      expect(migration, contains('invitation version lacks matching audit event'));
+      expect(migration, contains('candidate invitation events are append-only'));
+    });
+
+    test('read and manage permissions are explicit and scoped to the request', () {
+      expect(migration, contains('recruitment.candidate_invitation.read'));
+      expect(migration, contains('recruitment.candidate_invitation.manage'));
+      expect(migration, contains('ENABLE ROW LEVEL SECURITY'));
+      expect(migration, contains('hr.recruitment_request_has_access('));
+      expect(migration, contains("interval '7 days'"));
+    });
+  });
+}
