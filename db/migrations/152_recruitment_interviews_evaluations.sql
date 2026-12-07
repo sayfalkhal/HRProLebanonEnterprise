@@ -157,14 +157,14 @@ REVOKE ALL ON FUNCTION hr.recruitment_interview_access(uuid,uuid,text) FROM PUBL
 CREATE FUNCTION hr.recruitment_interview_has_permissions(
   p_company uuid,p_interview uuid,p_permission_one text,p_permission_two text
 ) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $$
   SELECT COALESCE((
     SELECT hr.recruitment_request_has_access(i.company_id,i.request_id,p_permission_one)
       AND hr.recruitment_request_has_access(i.company_id,i.request_id,p_permission_two)
     FROM hr.recruitment_interview i
     WHERE i.company_id=p_company AND i.interview_id=p_interview
   ),false)
-$;
+$$;
 REVOKE ALL ON FUNCTION hr.recruitment_interview_has_permissions(uuid,uuid,text,text) FROM PUBLIC;
 
 CREATE FUNCTION hr.recruitment_interview_is_evaluator(
