@@ -51,7 +51,7 @@ bool _isIsoDate(String value) {
 }
 
 bool _isNonNegativeDecimal(String value) =>
-    RegExp(r'^(?:0|[1-9]\d{0,15})(?:\.\d{1,4})?$').hasMatch(value);
+    RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$').hasMatch(value);
 
 class StaffingPlanPage extends ConsumerStatefulWidget {
   const StaffingPlanPage({
@@ -1289,4 +1289,5 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
     );
   }
 }
+
 
