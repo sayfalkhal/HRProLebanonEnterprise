@@ -110,6 +110,16 @@ void main() {
     'Future<bool> handle(HttpRequest request) async {',
     'Map<String, dynamic> _createFields(',
   );
+  final decisionRoute = _section(
+    handler,
+    "if (id != null && action == 'decision' && request.method == 'POST')",
+    "if (id != null &&\\n          (action == 'close' || action == 'cancel')",
+  );
+  final closeRoute = _section(
+    handler,
+    "if (id != null &&\\n          (action == 'close' || action == 'cancel')",
+    "jsonReply(request.response, 405, {'error': 'method_not_allowed'});",
+  );
   final createFields = _section(
     route,
     'Map<String, dynamic> _createFields(',
@@ -576,6 +586,10 @@ void main() {
       expect(closeOrCancel, contains(
         "if (before['version'] != version || before['status'] != 'approved')",
       ));
+      expect(decisionRoute, contains('version: expectedVersion(request)'));
+      expect(decisionRoute, contains('operation: operationId(request)'));
+      expect(closeRoute, contains('version: expectedVersion(request)'));
+      expect(closeRoute, contains('operation: operationId(request)'));
       _expectBefore(
         decide,
         "if (before['version'] != version ||",
