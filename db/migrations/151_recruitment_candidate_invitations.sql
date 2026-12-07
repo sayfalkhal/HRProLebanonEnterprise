@@ -48,7 +48,8 @@ CREATE TABLE hr.recruitment_candidate_invitation_event (
   company_id uuid NOT NULL,
   invitation_id uuid NOT NULL,
   version integer NOT NULL CHECK (version>0),
-  event_type text NOT NULL CHECK (event_type IN ('issued','revoked','consumed','expired')),
+  event_type text NOT NULL CHECK (
+    event_type IN ('issued','revoked','consumed','expired','replacement_linked')),
   actor_id uuid NOT NULL REFERENCES hr.app_user(id),
   operation_id uuid NOT NULL,
   occurred_at timestamptz NOT NULL DEFAULT now(),
@@ -141,15 +142,13 @@ BEGIN
         OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
         OR NEW.created_by IS DISTINCT FROM OLD.created_by
         OR NEW.created_at IS DISTINCT FROM OLD.created_at
-        OR NEW.version<>OLD.version
-        OR NEW.updated_by IS DISTINCT FROM OLD.updated_by
-        OR NEW.updated_at IS DISTINCT FROM OLD.updated_at
-        OR NEW.last_operation IS DISTINCT FROM OLD.last_operation
+        OR OLD.version>=2147483647
+        OR NEW.version<>OLD.version+1
+        OR NEW.updated_by IS DISTINCT FROM actor
+        OR NEW.last_operation IS DISTINCT FROM operation
         OR NEW.revoked_at IS DISTINCT FROM OLD.revoked_at
         OR NEW.revoked_by IS DISTINCT FROM OLD.revoked_by
         OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at
-        OR actor IS DISTINCT FROM OLD.updated_by
-        OR operation IS DISTINCT FROM OLD.last_operation
         OR NOT EXISTS (
           SELECT 1 FROM hr.recruitment_candidate_invitation replacement
           WHERE replacement.company_id=NEW.company_id
@@ -197,6 +196,7 @@ BEGIN
       OR NEW.created_by IS DISTINCT FROM OLD.created_by
       OR NEW.created_at IS DISTINCT FROM OLD.created_at
       OR NEW.replacement_invitation_id IS DISTINCT FROM OLD.replacement_invitation_id
+      OR OLD.version>=2147483647
       OR NEW.version<>OLD.version+1
       OR NEW.updated_by<>actor OR NEW.last_operation<>operation
       OR OLD.status<>'issued' THEN
@@ -258,7 +258,12 @@ BEGIN
     WHERE e.company_id=NEW.company_id
       AND e.invitation_id=NEW.invitation_id
       AND e.version=NEW.version
-      AND e.event_type=NEW.status
+      AND e.event_type=CASE
+        WHEN TG_OP='UPDATE'
+          AND NEW.replacement_invitation_id IS DISTINCT FROM OLD.replacement_invitation_id
+          THEN 'replacement_linked'
+        ELSE NEW.status
+      END
       AND e.actor_id=NEW.updated_by
       AND e.operation_id=NEW.last_operation
   ) THEN
@@ -297,7 +302,11 @@ BEGIN
     WHERE i.company_id=NEW.company_id
       AND i.invitation_id=NEW.invitation_id;
   IF NOT FOUND OR invitation.version<>NEW.version
-      OR invitation.status<>NEW.event_type THEN
+      OR (NEW.event_type='replacement_linked'
+        AND (invitation.status NOT IN ('revoked','expired')
+          OR invitation.replacement_invitation_id IS NULL))
+      OR (NEW.event_type<>'replacement_linked'
+        AND invitation.status<>NEW.event_type) THEN
     RAISE EXCEPTION 'invitation event does not match current state'
       USING ERRCODE='23514';
   END IF;
