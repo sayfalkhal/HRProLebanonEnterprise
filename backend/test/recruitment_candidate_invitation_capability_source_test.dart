@@ -9,8 +9,14 @@ void main() {
 
   test('invitation list exposes server-derived manage capability', () {
     expect(source, contains("'capabilities': {'manage': canManage}"));
-    expect(source, contains("'recruitment.request.manage'"));
-    expect(source, contains("'recruitment.candidate_invitation.manage'"));
+    expect(
+      source,
+      contains("'recruitment.request.manage'"),
+    );
+    expect(
+      source,
+      contains("'recruitment.candidate_invitation.manage'"),
+    );
     expect(source, contains("throw const OperationDenied();"));
   });
 }
