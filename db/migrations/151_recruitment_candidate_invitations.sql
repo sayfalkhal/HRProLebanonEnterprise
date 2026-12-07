@@ -142,6 +142,7 @@ BEGIN
         OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
         OR NEW.created_by IS DISTINCT FROM OLD.created_by
         OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR OLD.version>=2147483647
         OR NEW.version<>OLD.version+1
         OR NEW.updated_by IS DISTINCT FROM actor
         OR NEW.last_operation IS DISTINCT FROM operation
@@ -195,6 +196,7 @@ BEGIN
       OR NEW.created_by IS DISTINCT FROM OLD.created_by
       OR NEW.created_at IS DISTINCT FROM OLD.created_at
       OR NEW.replacement_invitation_id IS DISTINCT FROM OLD.replacement_invitation_id
+      OR OLD.version>=2147483647
       OR NEW.version<>OLD.version+1
       OR NEW.updated_by<>actor OR NEW.last_operation<>operation
       OR OLD.status<>'issued' THEN

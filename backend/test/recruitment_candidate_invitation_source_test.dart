@@ -64,6 +64,14 @@ void main() {
       expect(data, contains("!reissuableStatuses.contains(status)"));
     });
 
+    test('reissue rejects version exhaustion before every required increment', () {
+      expect(data, contains('static const _maxInvitationVersion = 2147483647;'));
+      expect(data, contains("final requiredVersionIncrements = status == 'issued' ? 2 : 1;"));
+      expect(data, contains('version > _maxInvitationVersion - requiredVersionIncrements'));
+      expect(migration, contains("OLD.version>=2147483647"));
+      expect(migration, contains('NEW.version<>OLD.version+1'));
+    });
+
     test('every state version is actor/operation bound and audited', () {
       expect(migration, contains('invitation mutation requires actor and operation'));
       expect(migration, contains('invitation event actor/operation mismatch'));

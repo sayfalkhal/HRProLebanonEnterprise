@@ -8,6 +8,8 @@ final class RecruitmentCandidateInvitations {
   RecruitmentCandidateInvitations(this.pool)
     : operations = IdempotentOperations(pool);
 
+  static const _maxInvitationVersion = 2147483647;
+
   final Pool<void> pool;
   final IdempotentOperations operations;
 
@@ -226,6 +228,10 @@ final class RecruitmentCandidateInvitations {
       if (before['version'] != version ||
           !reissuableStatuses.contains(status) ||
           before['replacement_invitation_id'] != null) {
+        throw const OperationConflict();
+      }
+      final requiredVersionIncrements = status == 'issued' ? 2 : 1;
+      if (version > _maxInvitationVersion - requiredVersionIncrements) {
         throw const OperationConflict();
       }
 
