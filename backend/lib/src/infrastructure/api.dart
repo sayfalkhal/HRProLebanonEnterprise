@@ -28,6 +28,7 @@ import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
 import '../data/employee_goals.dart';
 import '../data/staffing_plans.dart';
+import '../data/recruitment_requests.dart';
 import '../data/training_catalog.dart';
 import '../data/training_instructors.dart';
 import '../data/training_sessions.dart';
@@ -73,6 +74,7 @@ import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
 import 'employee_goals_request.dart';
 import 'staffing_plan_request.dart';
+import 'recruitment_request.dart';
 import 'training_catalog_request.dart';
 import 'training_instructors_request.dart';
 import 'training_sessions_request.dart';
@@ -220,6 +222,10 @@ class Api {
     store,
     StaffingPlans(store.pool),
   );
+  late final _recruitmentRequest = RecruitmentRequest(
+    store,
+    RecruitmentRequests(store.pool),
+  );
   late final _trainingCatalogRequest = TrainingCatalogRequest(
     store,
     TrainingCatalog(store.pool),
@@ -325,6 +331,7 @@ class Api {
               !await _employeeTrainingRequest.handle(request) &&
               !await _employeeGoalsRequest.handle(request) &&
               !await _staffingPlanRequest.handle(request) &&
+              !await _recruitmentRequest.handle(request) &&
               !await _trainingCatalogRequest.handle(request) &&
               !await _trainingInstructorsRequest.handle(request) &&
               !await _trainingSessionsRequest.handle(request) &&
