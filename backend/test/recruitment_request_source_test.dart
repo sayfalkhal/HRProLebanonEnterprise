@@ -33,6 +33,17 @@ void main() {
   final seatLedgerMigration =
       File('../db/migrations/153_recruitment_offers_actual_start.sql')
           .readAsStringSync();
+  final offers = File('lib/src/data/recruitment_offers.dart').readAsStringSync();
+  final actualStart = _section(
+    offers,
+    'Future<Map<String, dynamic>> confirmActualStart({',
+    'Future<List<String>?> _requestBranches(',
+  );
+  final actualStartSeatGuard = _section(
+    seatLedgerMigration,
+    'CREATE FUNCTION hr.guard_recruitment_headcount_reservation_seat()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_headcount_reservation_seat()',
+  );
 
   final list = _section(
     requests,
@@ -696,6 +707,61 @@ void main() {
       }
     });
 
+  });
+
+  group('F09/F12 reservation seat identity source contract (NOT RUN)', () {
+    test('confirmed start converts the existing reservation seat exactly once', () {
+      expect(actualStart, contains('operations.apply('));
+      expect(actualStart, contains("canonicalInput: jsonEncode(["));
+      expect(actualStart, contains("'recruitment_offer.confirm_actual_start'"));
+      expect(actualStart, contains('resolveScopeBranches:'));
+      expect(actualStart, contains('FOR UPDATE OF o,h'));
+      expect(actualStart, contains("if (row[2]!='accepted' || row[3]!='approved')"));
+      expect(actualStart, contains("SET status='actual_start_confirmed'"));
+      expect(actualStart, contains('INSERT INTO hr.recruitment_offer_event('));
+      expect(actualStart, contains("'actual_start_confirmed'"));
+      expect(actualStart, contains('INSERT INTO hr.recruitment_headcount_reservation_seat('));
+      expect(actualStart, contains("'reservation':result['reservation_id']"));
+      expect(actualStart, contains("'seat':result['seat_ordinal']"));
+      expect(actualStart, contains('SET occupied_quantity=occupied_quantity+1'));
+      expect(actualStart, contains('array_append(occupied_seat_ordinals,@seat)'));
+      expect(actualStart, contains('AND reservation_id=CAST(@reservation AS uuid)'));
+      expect(actualStart, contains('AND NOT @seat=ANY(occupied_seat_ordinals)'));
+      expect(actualStart, isNot(contains('INSERT INTO hr.recruitment_headcount_reservation(')));
+
+      expect(seatLedgerMigration, contains(
+        'PRIMARY KEY(company_id,reservation_id,seat_ordinal)',
+      ));
+      expect(seatLedgerMigration, contains('UNIQUE(company_id,offer_id)'));
+      expect(seatLedgerMigration, contains('UNIQUE(company_id,employee_id)'));
+      expect(actualStartSeatGuard, contains('offer_reservation IS DISTINCT FROM NEW.reservation_id'));
+      expect(actualStartSeatGuard, contains('offer_seat IS DISTINCT FROM NEW.seat_ordinal'));
+      expect(actualStartSeatGuard, contains('NEW.employee_id IS DISTINCT FROM offer_employee'));
+    });
+
+    test('actual-start audit, seat ledger, and occupied count share the idempotent transaction', () {
+      expect(actualStart, contains('mutate: (tx) async {'));
+      expect(actualStart, contains("canonicalInput: jsonEncode(["));
+      expect(actualStart, contains('request,offer,version,employee,actualStartDate'));
+      expect(actualStart, contains('await tx.execute('));
+      _expectBefore(
+        actualStart,
+        "SET status='actual_start_confirmed'",
+        'INSERT INTO hr.recruitment_offer_event(',
+      );
+      _expectBefore(
+        actualStart,
+        'INSERT INTO hr.recruitment_offer_event(',
+        'INSERT INTO hr.recruitment_headcount_reservation_seat(',
+      );
+      _expectBefore(
+        actualStart,
+        'INSERT INTO hr.recruitment_headcount_reservation_seat(',
+        'UPDATE hr.recruitment_headcount_reservation',
+      );
+      expect(actualStart, contains("'operation':operation"));
+      expect(actualStart, contains('operation_id)'));
+    });
   });
 
   group('F09 API registration source contract (NOT RUN)', () {
