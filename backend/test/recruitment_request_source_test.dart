@@ -77,6 +77,16 @@ void main() {
     'Future<String> _createReservation(',
     'Future<void> _requireActiveTitle(',
   );
+  final reservationCapacity = _section(
+    requests,
+    'Future<void> _checkReservationCapacity(',
+    'List<Map<String, dynamic>> _allocationRanges(',
+  );
+  final updateBudgetRanges = _section(
+    requests,
+    'Future<void> _createBudgetAllocationRanges(',
+    'Future<void> _requireActiveTitle(',
+  );
 
   final handler = _section(
     route,
@@ -87,6 +97,21 @@ void main() {
     route,
     'Map<String, dynamic> _createFields(',
     'Map<String, dynamic> _editFields(',
+  );
+  final editFields = _section(
+    route,
+    'Map<String, dynamic> _editFields(',
+    'List<Map<String, dynamic>> _budgetAllocationRanges(',
+  );
+  final allocationRangeValidation = _section(
+    route,
+    'List<Map<String, dynamic>> _budgetAllocationRanges(',
+    'int _decimalScale(',
+  );
+  final amountValidation = _section(
+    route,
+    'String? _amount(',
+    'String? _currency(',
   );
   final decisionFields = _section(
     route,
@@ -99,6 +124,26 @@ void main() {
     'Map<String, dynamic> _listQuery(',
   );
 
+  final allocationInputGuard = _section(
+    budgetMigration,
+    'CREATE FUNCTION hr.guard_recruitment_budget_allocation_input()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_input()',
+  );
+  final allocationRangeGuard = _section(
+    budgetMigration,
+    'CREATE FUNCTION hr.guard_recruitment_budget_allocation_range()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range()',
+  );
+  final allocationPresenceGuard = _section(
+    budgetMigration,
+    'CREATE FUNCTION hr.guard_recruitment_budget_allocation_presence()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_presence()',
+  );
+  final budgetReservationGuard = _section(
+    budgetMigration,
+    'CREATE FUNCTION hr.guard_recruitment_budget_reservation_update()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_reservation_update()',
+  );
   final requestGuard = _section(
     migration,
     'CREATE FUNCTION hr.guard_recruitment_request_update()',
@@ -279,6 +324,81 @@ void main() {
       expect(budgetMigration, contains('recruitment_headcount_reservation_no_delete'));
     });
   });
+  group('F09 exact budget allocation and commitment source contract (NOT RUN)', () {
+    test('explicit ranges cover every seat exactly once and sum without division', () {
+      expect(allocationRangeValidation, contains('ranges.sort((a,b) =>'));
+      expect(allocationRangeValidation, contains('first != nextOrdinal'));
+      expect(allocationRangeValidation, contains('last < first'));
+      expect(allocationRangeValidation, contains('last > headcount'));
+      expect(allocationRangeValidation, contains('nextOrdinal != headcount + 1'));
+      expect(allocationRangeValidation, contains('BigInt.from(last-first+1) * scaled(amount)'));
+      expect(allocationRangeValidation, contains('if (allocated != scaled(total))'));
+      expect(allocationRangeValidation, isNot(contains('total / headcount')));
+      expect(allocationInputGuard, contains('first_ordinal<>next_ordinal'));
+      expect(allocationInputGuard, contains('last_ordinal>NEW.requested_headcount'));
+      expect(allocationInputGuard, contains('next_ordinal<>NEW.requested_headcount+1'));
+      expect(allocationInputGuard, contains('total<>NEW.budget_amount'));
+      expect(allocationInputGuard, contains('allocation ranges must cover each seat ordinal once'));
+      expect(allocationInputGuard, contains('allocation ranges must cover all seats and exactly equal the request total'));
+      expect(allocationPresenceGuard, contains('covered_quantity<>NEW.requested_headcount'));
+      expect(allocationPresenceGuard, contains('allocated_total<>NEW.budget_amount'));
+    });
+
+    test('budget totals and per-seat amounts preserve precision bounds', () {
+      expect(amountValidation, contains('parts.first.length > 16'));
+      expect(amountValidation, contains('parts[1].length > 4'));
+      expect(amountValidation, contains('return value;'));
+      expect(budgetMigration, contains('scale(budget_amount)<=4'));
+      expect(budgetMigration, contains('budget_amount<10000000000000000'));
+      expect(budgetMigration, contains('scale((item->>\\'amount_per_seat\\')::numeric)>4'));
+      expect(budgetMigration, contains("(item->>'amount_per_seat')::numeric>=10000000000000000"));
+      expect(budgetMigration, contains('scale(amount_per_seat)<=4'));
+      expect(budgetMigration, contains('amount_per_seat<10000000000000000'));
+      expect(budgetMigration, isNot(contains('numeric(20,4)')));
+    });
+
+    test('final approval checks active budget on exact line and currency', () {
+      expect(reservationCapacity, contains('hr.lock_recruitment_staffing_plan_line('));
+      expect(reservationCapacity, contains('hr.recruitment_staffing_plan_line_budget('));
+      expect(reservationCapacity, contains('budgetRows.single[1] != budgetCurrency'));
+      expect(reservationCapacity, contains('a.staffing_plan_line_id=CAST(@line AS uuid)'));
+      expect(reservationCapacity, contains('a.budget_currency=@currency'));
+      expect(reservationCapacity, contains('a.last_seat_ordinal-a.first_seat_ordinal+1-a.released_quantity'));
+      expect(reservationCapacity, contains('CAST(@budget AS numeric)+COALESCE(sum('));
+      expect(reservationCapacity, contains('>CAST(@line_budget AS numeric)'));
+      expect(reservationCapacity, contains('overrunRows.single.first == true && !allowBudgetException'));
+      expect(decide, contains('await _checkReservationCapacity('));
+      expect(decide, contains('allowBudgetException:'));
+      expect(decide, contains("permissions.add('recruitment_request.budget_exception.approve')"));
+      expect(decide, contains("'recruitment_request.budget_exception.approve'"));
+      expect(decide, contains('senior && !approveBudgetException'));
+    });
+
+    test('cancel releases only unoccupied allocations and audits the release', () {
+      expect(closeOrCancel, contains("if (action == 'cancel')"));
+      expect(closeOrCancel, contains('UPDATE hr.recruitment_budget_allocation_range a'));
+      expect(closeOrCancel, contains('unnest(r.occupied_seat_ordinals)'));
+      expect(closeOrCancel, contains('released_quantity='));
+      expect(closeOrCancel, contains('released_budget_amount='));
+      expect(closeOrCancel, contains('headcount_reservation_released'));
+      expect(allocationRangeGuard, contains('occupied_in_range'));
+      expect(allocationRangeGuard, contains('cancellation releases only unoccupied range allocations'));
+      expect(budgetReservationGuard, contains('allocated_released'));
+      expect(budgetReservationGuard, contains('budget release must match cancelled unoccupied allocations'));
+    });
+
+    test('draft PATCH validates, persists and returns allocation ranges', () {
+      expect(handler, contains("request.method == 'PATCH'"));
+      expect(handler, contains('final fields = _editFields(await _body(request));'));
+      expect(handler, contains('requests.updateDraft('));
+      expect(editFields, contains('_budgetAllocationRanges('));
+      expect(editFields, contains("'budget_allocation_ranges': allocations"));
+      expect(updateDraft, contains('budget_allocation_ranges=CAST(@budget_ranges AS jsonb)'));
+      expect(updateDraft, contains("'budget_ranges': jsonEncode(fields['budget_allocation_ranges'])"));
+      expect(updateDraft, contains('RETURNING'));
+      expect(updateDraft, contains('budget_allocation_ranges'));
+    });
+  });
   group('F09 API registration source contract (NOT RUN)', () {
     test('recruitment request handler is reachable from the API dispatcher', () {
       expect(api, contains("import 'recruitment_request.dart';"));
@@ -289,6 +409,6 @@ void main() {
 }
 
 /*
- * Static source assertions are mapped to F09 contracts through v1.5 and the
+ * Static source assertions are mapped to F09 contracts through v1.8 and the
  * W4 reservation ledger implementation. All test sources remain NOT RUN.
  */
