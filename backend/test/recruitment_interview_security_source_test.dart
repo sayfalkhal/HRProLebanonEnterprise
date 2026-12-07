@@ -92,7 +92,7 @@ void main() {
       ]) {
         expect(migration, contains('ALTER TABLE hr.$table ENABLE ROW LEVEL SECURITY'));
       }
-      expect(interviewReadPolicy, contains('company_id,request_id'));
+      expect(interviewReadPolicy, contains('company_id,interview_id'));
       expect(interviewReadPolicy, contains('hr.recruitment_interview_access'));
       expect(scopeAccess, contains('hr.can_access_branch(p_company,p_branch,p_permission)'));
       expect(scopeAccess, contains("'recruitment.interview.read'"));
@@ -141,7 +141,7 @@ void main() {
       expect(evaluationGuard, contains('NEW.evaluator_id<>actor'));
       expect(evaluationGuard, contains('actor<>OLD.evaluator_id'));
       expect(evaluationGuard, contains("OLD.status<>'draft'"));
-      expect(evaluationMutations, contains('evaluator_id=CAST(@actor AS uuid)'));
+      expect(data, contains('evaluator_id=CAST(@actor AS uuid)'));
     });
 
     test('submitted evaluations are immutable and audit versions are required', () {
