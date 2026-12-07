@@ -68,6 +68,11 @@ void main() {
     'Future<void> _event(',
     'Future<void> _setActor(',
   );
+  final createReservation = _section(
+    requests,
+    'Future<String> _createReservation(',
+    'Future<void> _requireActiveTitle(',
+  );
 
   final handler = _section(
     route,
@@ -223,15 +228,79 @@ void main() {
       expect(migration, contains('CREATE CONSTRAINT TRIGGER recruitment_request_event_presence'));
     });
 
-    test('migration functions use valid paired dollar delimiters', () {
-      for (final definition in [
-        anyApproverFunction,
-        activeTitleFunction,
-        eventPresenceGuard,
+    test('all six repaired migration functions use paired named delimiters', () {
+      for (final delimiter in [
+        'recruitment_any_approver_access',
+        'recruitment_job_title_is_active',
+        'guard_recruitment_event_presence',
+        'guard_recruitment_headcount_reservation',
+        'guard_recruitment_request_insert',
+        'recruitment_reservation_access',
       ]) {
-        expect(definition, contains(' AS $$'));
-        expect(definition.trimRight(), endsWith('$$;'));
+        expect(migration, contains('AS \$delimiter\
+  });
+}
+
+/*
+ * Static source assertions are mapped to F09 contracts through v1.5 and the
+ * W4 reservation ledger implementation. All test sources remain NOT RUN.
+ */
+));
+        expect(migration, contains('\\n\$delimiter\$;'));
       }
+      expect(anyApproverFunction, contains('AS \\$recruitment_any_approver_access\\
+  });
+}
+
+/*
+ * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
+ * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
+ * those contracts and contains no plan-line seat identity or capability
+ * projection. The matrices record the approved target and source gap.
+ *
+ * No source tests, checks, builds, analysis, formatting, code generation, or
+ * database setup have been run. This test source is NOT RUN.
+ */
+));
+      expect(activeTitleFunction, contains('AS \\$recruitment_job_title_is_active\\
+  });
+}
+
+/*
+ * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
+ * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
+ * those contracts and contains no plan-line seat identity or capability
+ * projection. The matrices record the approved target and source gap.
+ *
+ * No source tests, checks, builds, analysis, formatting, code generation, or
+ * database setup have been run. This test source is NOT RUN.
+ */
+));
+      expect(eventPresenceGuard, contains('AS \\$guard_recruitment_event_presence\\
+  });
+}
+
+/*
+ * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
+ * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
+ * those contracts and contains no plan-line seat identity or capability
+ * projection. The matrices record the approved target and source gap.
+ *
+ * No source tests, checks, builds, analysis, formatting, code generation, or
+ * database setup have been run. This test source is NOT RUN.
+ */
+));
+    });
+
+    test('final approval reservation writes one aggregate row per request', () {
+      expect(createReservation, contains('INSERT INTO hr.recruitment_headcount_reservation('));
+      expect(createReservation, contains('company_id,request_id,staffing_plan_line_id,approved_quantity'));
+      expect(createReservation, contains('CAST(@line AS uuid),@quantity'));
+      expect(createReservation, contains('RETURNING reservation_id::text'));
+      expect(createReservation, isNot(contains('for (')));
+      expect(createReservation, isNot(contains('while (')));
+      expect(createReservation, isNot(contains('generate_series')));
+      expect(createReservation, isNot(contains('_createReservations')));
     });
   });
 }
