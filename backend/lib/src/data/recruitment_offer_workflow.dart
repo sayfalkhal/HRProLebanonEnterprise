@@ -150,7 +150,7 @@ final class RecruitmentOfferWorkflow {
       );
       if(current.isEmpty) throw const OperationDenied();
       if(!{'draft','approved'}.contains(current.single[0]) ||
-          current.single[1]!=version) {
+          current.single[1]!=version || version>=2147483647) {
         throw const OperationConflict();
       }
       final rows=await tx.execute(
@@ -171,6 +171,7 @@ final class RecruitmentOfferWorkflow {
             AND request_id=CAST(@request AS uuid)
             AND offer_id=CAST(@offer AS uuid)
             AND status IN ('draft','approved') AND version=@version
+            AND version<2147483647
           RETURNING offer_id::text,request_id::text,invitation_id::text,
             reservation_id::text,seat_ordinal,salary_amount::text,
             salary_currency,pay_period,expected_start_date::text,
@@ -236,7 +237,8 @@ final class RecruitmentOfferWorkflow {
         parameters:{'company':company,'request':request,'offer':offer},
       );
       if(current.isEmpty) throw const OperationDenied();
-      if(current.single[0]!=from || current.single[1]!=version) {
+      if(current.single[0]!=from || current.single[1]!=version ||
+          version>=2147483647) {
         throw const OperationConflict();
       }
       final rows=await tx.execute(
@@ -254,6 +256,7 @@ final class RecruitmentOfferWorkflow {
             AND request_id=CAST(@request AS uuid)
             AND offer_id=CAST(@offer AS uuid)
             AND status=@from AND version=@version
+            AND version<2147483647
           RETURNING offer_id::text,request_id::text,status,approved_by::text,
             approved_at::text,version,updated_at::text
         '''),
