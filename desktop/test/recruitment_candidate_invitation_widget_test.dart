@@ -216,7 +216,18 @@ void main() {
       await tester.tap(find.text('Close'));
       await _settle(tester);
       expect(find.text('synthetic-one-time-secret'), findsNothing);
-      expect(server.methodsAndPaths.where((value) => value.contains('candidate')).length, 3);
+      expect(
+        server.methodsAndPaths
+            .where((value) => value.startsWith('POST ') && value.endsWith('/invitations'))
+            .length,
+        1,
+      );
+      expect(
+        server.methodsAndPaths
+            .where((value) => value.startsWith('GET ') && value.endsWith('/invitations'))
+            .length,
+        2,
+      );
     });
 
     testWidgets('revoke and reissue use versioned routes; replacement token is one-time', (
