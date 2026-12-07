@@ -56,6 +56,7 @@ class StaffingPlan {
     this.lines = const [],
     this.canEditPlan = false,
     this.canArchive = false,
+    this.canCreateLine = false,
   });
 
   final String id;
@@ -72,6 +73,7 @@ class StaffingPlan {
   final List<StaffingPlanLine> lines;
   final bool canEditPlan;
   final bool canArchive;
+  final bool canCreateLine;
 
   bool get isDraft => status == 'draft';
 }

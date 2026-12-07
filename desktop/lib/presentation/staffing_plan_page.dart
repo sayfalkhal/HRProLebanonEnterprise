@@ -51,7 +51,7 @@ bool _isIsoDate(String value) {
 }
 
 bool _isNonNegativeDecimal(String value) =>
-    RegExp(r'^\d+(?:\.\d+)?$').hasMatch(value);
+    RegExp(r'^(?:0|[1-9]\d{0,15})(?:\.\d{1,4})?$').hasMatch(value);
 
 class StaffingPlanPage extends ConsumerStatefulWidget {
   const StaffingPlanPage({
@@ -85,6 +85,10 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
   bool _hasMore = false;
   bool _detailLoading = false;
   bool _saving = false;
+  bool _referenceLoading = true;
+  Object? _referenceError;
+  late Map<String, String> _departmentNames;
+  late Map<String, String> _jobTitleNames;
   int _listGeneration = 0;
   int _detailGeneration = 0;
   int _offset = 0;
@@ -93,7 +97,10 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
   @override
   void initState() {
     super.initState();
+    _departmentNames = Map.of(widget.departmentNames);
+    _jobTitleNames = Map.of(widget.jobTitleNames);
     _loadPlans(reset: true);
+    _loadReferenceNames();
   }
 
   @override
@@ -109,6 +116,56 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
       _pendingOperations.putIfAbsent(key, newOperationId);
 
   void _clearOperation(String key) => _pendingOperations.remove(key);
+
+  Future<void> _loadReferenceNames() async {
+    final token = _token();
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _referenceLoading = false;
+          _referenceError = const HostError(ApiFailure.unauthorized);
+        });
+      }
+      return;
+    }
+    try {
+      final directory = await ref
+          .read(hostProvider)
+          .organizationUnits(token, widget.company.id);
+      if (!mounted) return;
+      setState(() {
+        _departmentNames = {
+          ...widget.departmentNames,
+          for (final unit in directory.items)
+            if (unit.kind.toLowerCase() == 'department' && !unit.archived)
+              unit.id: unit.name(Localizations.localeOf(context).languageCode),
+        };
+        _referenceError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _referenceError = error);
+    }
+    try {
+      final titles = await ref
+          .read(hostProvider)
+          .jobTitles(token, widget.company.id);
+      if (!mounted) return;
+      setState(() {
+        _jobTitleNames = {
+          ...widget.jobTitleNames,
+          for (final title in titles.items)
+            if (!title.archived)
+              title.id: title.name(Localizations.localeOf(context).languageCode),
+        };
+      });
+    } catch (_) {
+      // A job title is optional; an unavailable title directory must not
+      // prevent a department-scoped plan line from being created.
+    } finally {
+      if (mounted) setState(() => _referenceLoading = false);
+    }
+  }
 
   Future<void> _loadPlans({bool reset = false}) async {
     final token = _token();
@@ -241,14 +298,15 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                       ),
                       hintText: 'YYYY-MM-DD',
                     ),
-                    validator: (value) => _isIsoDate(value?.trim() ?? '')
-                        ? null
-                        : _staffingText(
-                            dialogContext,
-                            'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
-                            'Enter a valid YYYY-MM-DD date.',
-                            'Saisissez une date valide au format AAAA-MM-JJ.',
-                          ),
+                    validator: (value) {
+                      if (_isIsoDate(value?.trim() ?? '')) return null;
+                      return _staffingText(
+                        dialogContext,
+                        'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
+                        'Enter a valid YYYY-MM-DD date.',
+                        'Saisissez une date valide au format AAAA-MM-JJ.',
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -260,14 +318,28 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                       ),
                       hintText: 'YYYY-MM-DD',
                     ),
-                    validator: (value) => _isIsoDate(value?.trim() ?? '')
-                        ? null
-                        : _staffingText(
-                            dialogContext,
-                            'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
-                            'Enter a valid YYYY-MM-DD date.',
-                            'Saisissez une date valide au format AAAA-MM-JJ.',
-                          ),
+                    validator: (value) {
+                      final end = value?.trim() ?? '';
+                      if (!_isIsoDate(end)) {
+                        return _staffingText(
+                          dialogContext,
+                          'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
+                          'Enter a valid YYYY-MM-DD date.',
+                          'Saisissez une date valide au format AAAA-MM-JJ.',
+                        );
+                      }
+                      final periodStart = startController.text.trim();
+                      if (_isIsoDate(periodStart) &&
+                          end.compareTo(periodStart) < 0) {
+                        return _staffingText(
+                          dialogContext,
+                          'يجب أن يكون تاريخ الانتهاء في يوم البداية أو بعده.',
+                          'The end date must be on or after the start date.',
+                          'La date de fin doit être égale ou postérieure à la date de début.',
+                        );
+                      }
+                      return null;
+                    },
                   ),
                 ],
               ),
@@ -302,13 +374,13 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
 
   Future<StaffingPlanLineInput?> _lineDialog({StaffingPlanLine? line}) async {
     final form = GlobalKey<FormState>();
-    final department = TextEditingController(text: line?.departmentId ?? '');
-    final jobTitle = TextEditingController(text: line?.jobTitleId ?? '');
     final headcount = TextEditingController(
       text: line?.plannedHeadcount.toString() ?? '0',
     );
     final amount = TextEditingController(text: line?.budgetAmount ?? '0');
     final note = TextEditingController(text: line?.needNote ?? '');
+    String? departmentId = line?.departmentId;
+    String? jobTitleId = line?.jobTitleId;
     var currency = line?.budgetCurrency ?? 'USD';
     try {
       return await showDialog<StaffingPlanLineInput>(
@@ -329,31 +401,85 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      TextFormField(
-                        controller: department,
-                        decoration: InputDecoration(
-                          labelText: _staffingText(
-                            context, 'معرّف القسم', 'Department ID', 'ID du département',
+                      if (line == null)
+                        DropdownButtonFormField<String>(
+                          initialValue: departmentId,
+                          decoration: InputDecoration(
+                            labelText: _staffingText(
+                              context, 'القسم', 'Department', 'Département',
+                            ),
+                          ),
+                          items: [
+                            for (final option in _departmentNames.entries)
+                              DropdownMenuItem(
+                                value: option.key,
+                                child: Text(option.value),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setDialogState(() => departmentId = value),
+                          validator: (value) => value == null
+                              ? _staffingText(
+                                  context, 'اختر قسماً.', 'Select a department.',
+                                  'Sélectionnez un département.',
+                                )
+                              : null,
+                        )
+                      else
+                        InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: _staffingText(
+                              context, 'القسم', 'Department', 'Département',
+                            ),
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              _departmentNames[line.departmentId] ??
+                                  _staffingText(
+                                    context,
+                                    'القسم المحدد في هذا السطر',
+                                    'Department on this line',
+                                    'Département de cette ligne',
+                                  ),
+                            ),
                           ),
                         ),
-                        validator: (value) => value == null || value.trim().isEmpty
-                            ? _staffingText(
-                                context, 'القسم مطلوب.', 'Department is required.',
-                                'Le département est obligatoire.',
-                              )
-                            : null,
-                      ),
                       const SizedBox(height: 10),
-                      TextFormField(
-                        controller: jobTitle,
+                      DropdownButtonFormField<String?>(
+                        initialValue: jobTitleId,
                         decoration: InputDecoration(
                           labelText: _staffingText(
-                            context,
-                            'معرّف المسمى الوظيفي (اختياري)',
-                            'Job title ID (optional)',
-                            'ID du poste (facultatif)',
+                            context, 'المسمى الوظيفي (اختياري)',
+                            'Job title (optional)', 'Poste (facultatif)',
                           ),
                         ),
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(_staffingText(
+                              context, 'دون مسمى', 'No job title', 'Sans poste',
+                            )),
+                          ),
+                          if (line?.jobTitleId != null &&
+                              !_jobTitleNames.containsKey(line!.jobTitleId))
+                            DropdownMenuItem<String?>(
+                              value: line.jobTitleId,
+                              child: Text(_staffingText(
+                                context,
+                                'المسمى المحدد في هذا السطر',
+                                'Job title on this line',
+                                'Poste de cette ligne',
+                              )),
+                            ),
+                          for (final option in _jobTitleNames.entries)
+                            DropdownMenuItem<String?>(
+                              value: option.key,
+                              child: Text(option.value),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setDialogState(() => jobTitleId = value),
                       ),
                       const SizedBox(height: 10),
                       TextFormField(
@@ -424,6 +550,17 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                       TextFormField(
                         controller: note,
                         maxLines: 3,
+                        validator: (value) {
+                          final count = (value ?? '').trim().runes.length;
+                          return count <= 1000
+                              ? null
+                              : _staffingText(
+                                  context,
+                                  'يجب ألا تتجاوز الملاحظة 1000 محرف.',
+                                  'The note must contain at most 1,000 characters.',
+                                  'La note doit contenir au plus 1 000 caractères.',
+                                );
+                        },
                         decoration: InputDecoration(
                           labelText: _staffingText(
                             context, 'ملاحظة الاحتياج (اختياري)', 'Need note (optional)',
@@ -447,10 +584,8 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                   Navigator.pop(
                     dialogContext,
                     StaffingPlanLineInput(
-                      departmentId: department.text.trim(),
-                      jobTitleId: jobTitle.text.trim().isEmpty
-                          ? null
-                          : jobTitle.text.trim(),
+                      departmentId: line?.departmentId ?? departmentId!,
+                      jobTitleId: jobTitleId,
                       plannedHeadcount: int.parse(headcount.text.trim()),
                       budgetAmount: amount.text.trim(),
                       budgetCurrency: currency,
@@ -467,8 +602,6 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
         ),
       );
     } finally {
-      department.dispose();
-      jobTitle.dispose();
       headcount.dispose();
       amount.dispose();
       note.dispose();
@@ -720,14 +853,25 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
   }
 
   Widget _lineCard(StaffingPlan plan, StaffingPlanLine line) {
-    final department =
-        widget.departmentNames[line.departmentId] ?? line.departmentId;
+    final department = _departmentNames[line.departmentId] ??
+        _staffingText(
+          context,
+          'بيانات القسم غير متاحة',
+          'Department information unavailable',
+          'Informations du département indisponibles',
+        );
     final title = line.jobTitleId == null
         ? _staffingText(
             context, 'دون مسمى محدد', 'No job title specified',
             'Aucun poste précisé',
           )
-        : widget.jobTitleNames[line.jobTitleId] ?? line.jobTitleId!;
+        : _jobTitleNames[line.jobTitleId] ??
+            _staffingText(
+              context,
+              'المسمى المحدد في هذا السطر',
+              'Job title on this line',
+              'Poste de cette ligne',
+            );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -867,7 +1011,10 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                if (plan.isDraft && plan.canEditPlan)
+                if (plan.isDraft &&
+                    plan.canCreateLine &&
+                    !_referenceLoading &&
+                    _departmentNames.isNotEmpty)
                   FilledButton.icon(
                     onPressed: _saving ? null : () => _saveLine(plan),
                     icon: const Icon(Icons.add),
@@ -877,6 +1024,32 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                   ),
               ],
             ),
+            if (plan.isDraft &&
+                plan.canCreateLine &&
+                !_referenceLoading &&
+                _departmentNames.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _staffingText(
+                    context,
+                    _referenceError == null
+                        ? 'لا تتوفر قائمة الأقسام المصرح بها. لا يمكن إضافة سطر دون اختيار قسم من قائمة النطاق.'
+                        : 'تعذر تحميل قائمة الأقسام المصرح بها. لا يمكن إدخال معرّفات الأقسام يدوياً.',
+                    _referenceError == null
+                        ? 'No authorized department list is available. A line cannot be added without selecting a department from the scoped list.'
+                        : 'The authorized department list could not be loaded. Department IDs cannot be entered manually.',
+                    _referenceError == null
+                        ? 'Aucune liste de départements autorisés n’est disponible. Une ligne ne peut pas être ajoutée sans sélection dans la liste de périmètre.'
+                        : 'Impossible de charger la liste des départements autorisés. Les identifiants ne peuvent pas être saisis manuellement.',
+                  ),
+                ),
+              ),
+            if (plan.isDraft && plan.canCreateLine && _referenceLoading)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(),
+              ),
             if (plan.lines.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
