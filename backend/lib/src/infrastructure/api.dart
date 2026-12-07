@@ -38,6 +38,7 @@ import '../data/travel_expense_claim_links.dart';
 import '../data/reports_catalog.dart';
 import '../data/recruitment_requests.dart';
 import '../data/recruitment_candidate_invitations.dart';
+import '../data/recruitment_interviews.dart';
 import '../data/recruitment_offers.dart';
 import '../data/recruitment_offer_workflow.dart';
 import '../data/employee_disciplinary.dart';
@@ -86,6 +87,7 @@ import 'travel_expense_claim_links_request.dart';
 import 'reports_catalog_request.dart';
 import 'recruitment_request.dart';
 import 'recruitment_candidate_invitation_request.dart';
+import 'recruitment_interviews_request.dart';
 import 'recruitment_offer_request.dart';
 import 'recruitment_offer_workflow_request.dart';
 import 'employee_disciplinary_request.dart';
@@ -185,6 +187,10 @@ class Api {
         store,
         RecruitmentCandidateInvitations(store.pool),
       );
+  late final _recruitmentInterviewsRequest = RecruitmentInterviewsRequest(
+    store,
+    RecruitmentInterviews(store.pool),
+  );
   late final _recruitmentOfferRequest = RecruitmentOfferRequest(
     store,
     RecruitmentOffers(store.pool),
@@ -335,6 +341,7 @@ class Api {
               !await _reportsCatalogRequest.handle(request) &&
               !await _recruitmentRequest.handle(request) &&
               !await _recruitmentCandidateInvitationRequest.handle(request) &&
+              !await _recruitmentInterviewsRequest.handle(request) &&
               !await _recruitmentOfferRequest.handle(request) &&
               !await _recruitmentOfferWorkflowRequest.handle(request) &&
               !await _employeeLeaveBalanceRequest.handle(request) &&
