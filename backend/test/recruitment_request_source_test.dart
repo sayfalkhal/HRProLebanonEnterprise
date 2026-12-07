@@ -21,6 +21,9 @@ void main() {
   final budgetMigration =
       File('../db/migrations/150_recruitment_budget_allocations.sql')
           .readAsStringSync();
+  final seatLedgerMigration =
+      File('../db/migrations/153_recruitment_offers_actual_start.sql')
+          .readAsStringSync();
 
   final list = _section(
     requests,
@@ -143,6 +146,11 @@ void main() {
     budgetMigration,
     'CREATE FUNCTION hr.guard_recruitment_budget_reservation_update()',
     'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_reservation_update()',
+  );
+  final effectiveAllocationRangeGuard = _section(
+    seatLedgerMigration,
+    'CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range() FROM PUBLIC;',
   );
   final requestGuard = _section(
     migration,
@@ -398,6 +406,20 @@ void main() {
       expect(updateDraft, contains('RETURNING'));
       expect(updateDraft, contains('budget_allocation_ranges'));
     });
+
+    test('effective F12 range guard releases only unoccupied reservation seats', () {
+      expect(effectiveAllocationRangeGuard, contains('reservation_row.staffing_plan_line_id<>NEW.staffing_plan_line_id'));
+      expect(effectiveAllocationRangeGuard, contains('reservation_row.budget_currency<>NEW.budget_currency'));
+      expect(effectiveAllocationRangeGuard, contains('FROM hr.recruitment_headcount_reservation_seat s'));
+      expect(effectiveAllocationRangeGuard, contains('s.seat_ordinal BETWEEN NEW.first_seat_ordinal AND NEW.last_seat_ordinal'));
+      expect(effectiveAllocationRangeGuard, contains('NEW.released_quantity<>'));
+      expect(effectiveAllocationRangeGuard, contains('(NEW.last_seat_ordinal-NEW.first_seat_ordinal+1)-occupied_in_range'));
+      expect(effectiveAllocationRangeGuard, contains("request_row.status<>'cancelled'"));
+      expect(effectiveAllocationRangeGuard, contains('request_row.last_changed_by<>hr.actor_id()'));
+      expect(effectiveAllocationRangeGuard, contains('request_row.last_operation<>'));
+      expect(effectiveAllocationRangeGuard, contains('cancellation releases only unoccupied range allocations'));
+      expect(effectiveAllocationRangeGuard, contains('budget allocation ranges are retained for audit'));
+    });
   });
   group('F09 API registration source contract (NOT RUN)', () {
     test('recruitment request handler is reachable from the API dispatcher', () {
@@ -410,5 +432,5 @@ void main() {
 
 /*
  * Static source assertions are mapped to F09 contracts through v1.8 and the
- * W4 reservation ledger implementation. All test sources remain NOT RUN.
+ * current #706 migration153 occupied-seat ledger guard. All tests remain NOT RUN.
  */
