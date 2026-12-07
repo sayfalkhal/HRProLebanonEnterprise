@@ -221,42 +221,57 @@ final class RecruitmentCandidateInvitations {
         tx, company: company, request: request, invitation: invitation,
       );
       if (before == null) throw const OperationDenied();
-      if (before['version'] != version || before['status'] != 'issued') {
+      final status = before['status'] as String;
+      const reissuableStatuses = {'issued', 'revoked', 'expired'};
+      if (before['version'] != version ||
+          !reissuableStatuses.contains(status) ||
+          before['replacement_invitation_id'] != null) {
         throw const OperationConflict();
       }
-      final expired = !_date(before['expires_at'] as String).isAfter(DateTime.now().toUtc());
-      final oldStatus = expired ? 'expired' : 'revoked';
-      final oldRows = await tx.execute(
-        Sql.named('''
-          UPDATE hr.recruitment_candidate_invitation
-          SET status=@status,version=version+1,
-            revoked_at=CASE WHEN @status='revoked' THEN now() ELSE NULL END,
-            revoked_by=CASE WHEN @status='revoked' THEN CAST(@actor AS uuid) ELSE NULL END,
-            updated_by=CAST(@actor AS uuid),last_operation=CAST(@operation AS uuid),
-            updated_at=now()
-          WHERE company_id=CAST(@company AS uuid)
-            AND invitation_id=CAST(@invitation AS uuid)
-          RETURNING version
-        '''),
-        parameters: {
-          'status': oldStatus,
-          'actor': actor,
-          'operation': operation,
-          'company': company,
-          'invitation': invitation,
-        },
-      );
-      if (oldRows.isEmpty) throw const OperationDenied();
-      final oldVersion = oldRows.single[0] as int;
-      await _event(
-        tx,
-        company: company,
-        invitation: invitation,
-        version: oldVersion,
-        type: oldStatus,
-        actor: actor,
-        operation: operation,
-      );
+
+      var oldStatus = status;
+      var oldVersion = version;
+      if (status == 'issued') {
+        final expired = !_date(
+          before['expires_at'] as String,
+        ).isAfter(DateTime.now().toUtc());
+        oldStatus = expired ? 'expired' : 'revoked';
+        final oldRows = await tx.execute(
+          Sql.named('''
+            UPDATE hr.recruitment_candidate_invitation
+            SET status=@status,version=version+1,
+              revoked_at=CASE WHEN @status='revoked' THEN now() ELSE NULL END,
+              revoked_by=CASE WHEN @status='revoked' THEN CAST(@actor AS uuid) ELSE NULL END,
+              updated_by=CAST(@actor AS uuid),last_operation=CAST(@operation AS uuid),
+              updated_at=now()
+            WHERE company_id=CAST(@company AS uuid)
+              AND invitation_id=CAST(@invitation AS uuid)
+              AND version=@version AND status='issued'
+              AND replacement_invitation_id IS NULL
+            RETURNING version
+          '''),
+          parameters: {
+            'status': oldStatus,
+            'actor': actor,
+            'operation': operation,
+            'company': company,
+            'invitation': invitation,
+            'version': version,
+          },
+        );
+        if (oldRows.isEmpty) throw const OperationConflict();
+        oldVersion = oldRows.single[0] as int;
+        await _event(
+          tx,
+          company: company,
+          invitation: invitation,
+          version: oldVersion,
+          type: oldStatus,
+          actor: actor,
+          operation: operation,
+        );
+      }
+
       final newRows = await tx.execute(
         Sql.named('''
           INSERT INTO hr.recruitment_candidate_invitation(
@@ -293,21 +308,37 @@ final class RecruitmentCandidateInvitations {
         actor: actor,
         operation: operation,
       );
-      await tx.execute(
+      final linkedRows = await tx.execute(
         Sql.named('''
           UPDATE hr.recruitment_candidate_invitation
-          SET replacement_invitation_id=CAST(@replacement AS uuid)
+          SET replacement_invitation_id=CAST(@replacement AS uuid),
+              version=version+1,updated_by=CAST(@actor AS uuid),
+              last_operation=CAST(@operation AS uuid),updated_at=now()
           WHERE company_id=CAST(@company AS uuid)
             AND invitation_id=CAST(@invitation AS uuid)
             AND status=@old_status AND version=@old_version
+            AND replacement_invitation_id IS NULL
+          RETURNING version
         '''),
         parameters: {
           'replacement': replacementId,
+          'actor': actor,
+          'operation': operation,
           'company': company,
           'invitation': invitation,
           'old_status': oldStatus,
           'old_version': oldVersion,
         },
+      );
+      if (linkedRows.isEmpty) throw const OperationConflict();
+      await _event(
+        tx,
+        company: company,
+        invitation: invitation,
+        version: linkedRows.single[0] as int,
+        type: 'replacement_linked',
+        actor: actor,
+        operation: operation,
       );
       return replacement;
     },
@@ -322,7 +353,8 @@ final class RecruitmentCandidateInvitations {
     final rows = await tx.execute(
       Sql.named('''
         SELECT invitation_id::text,request_id::text,reservation_id::text,
-          seat_ordinal,status,expires_at::text,version
+          seat_ordinal,status,expires_at::text,version,
+          replacement_invitation_id::text
         FROM hr.recruitment_candidate_invitation
         WHERE company_id=CAST(@company AS uuid)
           AND request_id=CAST(@request AS uuid)

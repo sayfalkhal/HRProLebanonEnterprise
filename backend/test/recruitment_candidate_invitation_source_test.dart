@@ -50,6 +50,20 @@ void main() {
       expect(migration, contains('candidate invitation deletion is forbidden'));
     });
 
+    test('reissue accepts only unlinked issued or terminal invitations and audits the link', () {
+      expect(
+        data,
+        contains("const reissuableStatuses = {'issued', 'revoked', 'expired'};"),
+      );
+      expect(data, contains("before['replacement_invitation_id'] != null"));
+      expect(data, contains("type: 'replacement_linked'"));
+      expect(migration, contains("'replacement_linked'"));
+      expect(migration, contains("NEW.version<>OLD.version+1"));
+      expect(migration, contains("e.event_type=CASE"));
+      expect(migration, contains("OLD.status IN ('revoked','expired')"));
+      expect(data, contains("!reissuableStatuses.contains(status)"));
+    });
+
     test('every state version is actor/operation bound and audited', () {
       expect(migration, contains('invitation mutation requires actor and operation'));
       expect(migration, contains('invitation event actor/operation mismatch'));
