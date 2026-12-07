@@ -281,16 +281,24 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
     _RecruitmentPlanLineChoice choice,
   ) {
     final language = Localizations.localeOf(context).languageCode;
-    final department = _departments
-        .where((unit) => unit.id == choice.line.departmentId)
-        .firstOrNull
-        ?.name(language);
-    final title = choice.line.jobTitleId == null
-        ? _recruitmentText(context, 'دون مسمّى', 'No title', 'Sans intitulé')
-        : _titles
-              .where((item) => item.id == choice.line.jobTitleId)
-              .firstOrNull
-              ?.name(language);
+    String? department;
+    for (final unit in _departments) {
+      if (unit.id == choice.line.departmentId) {
+        department = unit.name(language);
+        break;
+      }
+    }
+    var title = _recruitmentText(
+      context, 'دون مسمّى', 'No title', 'Sans intitulé',
+    );
+    if (choice.line.jobTitleId != null) {
+      for (final item in _titles) {
+        if (item.id == choice.line.jobTitleId) {
+          title = item.name(language);
+          break;
+        }
+      }
+    }
     final parts = [
       choice.plan.periodStart + ' – ' + choice.plan.periodEnd,
       department,
@@ -758,6 +766,80 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
                 : _content(context, _detail!),
   );
 
+  Widget _staffingPlanLineDetails(
+    BuildContext context,
+    RecruitmentRequestRecord request,
+  ) {
+    final line = request.staffingPlanLine;
+    final lineId = request.staffingPlanLineId;
+    final periodStart = line?['period_start'] as String?;
+    final periodEnd = line?['period_end'] as String?;
+    final departmentName = line?['department_name'] as String?;
+    final jobTitleName = line?['job_title_name'] as String?;
+    final summary = [
+      if (periodStart != null && periodEnd != null)
+        '$periodStart – $periodEnd',
+      departmentName,
+      jobTitleName,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _recruitmentText(
+            context, 'سطر خطة التوظيف', 'Staffing plan line',
+            'Ligne du plan d’effectifs',
+          ),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        if (summary.isNotEmpty) Text(summary),
+        if (lineId != null)
+          Text(lineId, key: const ValueKey('recruitment-staffing-plan-line-id'),
+              textDirection: TextDirection.ltr),
+      ],
+    );
+  }
+
+  Widget _headcountReservationDetails(
+    BuildContext context,
+    Map<String, dynamic> reservation,
+  ) {
+    final reservationId = reservation['reservation_id'] as String? ?? '';
+    final planLineId = reservation['staffing_plan_line_id'] as String? ?? '';
+    final approved = reservation['approved_headcount'];
+    final released = reservation['released_unfilled_headcount'];
+    return Card(
+      key: const ValueKey('recruitment-headcount-reservation'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _recruitmentText(
+                context, 'إيصال حجز العدد', 'Headcount reservation receipt',
+                'Reçu de réservation d’effectif',
+              ),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            if (reservationId.isNotEmpty)
+              Text('Reservation: $reservationId',
+                  textDirection: TextDirection.ltr),
+            if (planLineId.isNotEmpty)
+              Text(
+                '${_recruitmentText(context, 'سطر الخطة', 'Plan line', 'Ligne du plan')}: $planLineId',
+                textDirection: TextDirection.ltr,
+              ),
+            if (approved != null)
+              Text('${_recruitmentText(context, 'العدد المعتمد', 'Approved headcount', 'Effectif approuvé')}: $approved'),
+            if (released != null)
+              Text('${_recruitmentText(context, 'المحرر غير المشغول', 'Released unfilled', 'Libéré non pourvu')}: $released'),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _content(BuildContext context, RecruitmentRequestDetail detail) {
     final request = detail.request;
     return ListView(
@@ -766,6 +848,13 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_statusLabel(context, request.status), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
+          _staffingPlanLineDetails(context, request),
+          if (detail.headcountReservation != null)
+            _headcountReservationDetails(context, detail.headcountReservation!),
+          if (request.headcountExceptionRequested)
+            Text('${_recruitmentText(context, 'استثناء العدد مطلوب', 'Headcount exception requested', 'Dérogation d’effectif demandée')}: ${request.headcountExceptionReason ?? ''}'),
+          if (request.budgetExceptionRequested)
+            Text('${_recruitmentText(context, 'استثناء الميزانية مطلوب', 'Budget exception requested', 'Dérogation budgétaire demandée')}: ${request.budgetExceptionReason ?? ''}'),
           Text('${_recruitmentText(context, 'العدد المطلوب', 'Requested headcount', 'Effectif demandé')}: ${request.requestedHeadcount}'),
           Text('${_recruitmentText(context, 'القسم', 'Department', 'Département')}: ${request.departmentId}', textDirection: TextDirection.ltr),
           if (request.jobTitleId != null) Text('${_recruitmentText(context, 'المسمّى الوظيفي', 'Job title', 'Intitulé de poste')}: ${request.jobTitleId}', textDirection: TextDirection.ltr),
