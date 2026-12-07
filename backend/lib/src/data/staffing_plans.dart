@@ -147,7 +147,7 @@ final class StaffingPlans {
         version: 1,
         details: fields,
       );
-      return _detail(tx, company: company, plan: plan);
+      return {'staffing_plan_id': plan, 'version': 1};
     },
   );
 

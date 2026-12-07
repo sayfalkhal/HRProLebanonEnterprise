@@ -21,6 +21,18 @@ CREATE INDEX staffing_plan_company_period_idx
 CREATE INDEX staffing_plan_company_status_period_idx
   ON hr.staffing_plan(company_id,status,period_start DESC,id);
 
+CREATE FUNCTION hr.deny_staffing_plan_delete()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+BEGIN
+  RAISE EXCEPTION 'staffing plans are archived, not deleted' USING ERRCODE='42501';
+END
+$;
+REVOKE ALL ON FUNCTION hr.deny_staffing_plan_delete() FROM PUBLIC;
+CREATE TRIGGER staffing_plan_no_delete
+  BEFORE DELETE ON hr.staffing_plan
+  FOR EACH ROW EXECUTE FUNCTION hr.deny_staffing_plan_delete();
+
 CREATE TABLE hr.staffing_plan_line (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL,
@@ -28,8 +40,9 @@ CREATE TABLE hr.staffing_plan_line (
   department_id uuid NOT NULL,
   job_title_id uuid,
   planned_headcount integer NOT NULL CHECK (planned_headcount >= 0),
-  budget_amount numeric(20,4) NOT NULL CHECK (
-    budget_amount >= 0 AND budget_amount=trunc(budget_amount,4)),
+  budget_amount numeric NOT NULL CHECK (
+    budget_amount >= 0 AND scale(budget_amount) <= 4
+    AND budget_amount < 10000000000000000),
   budget_currency text NOT NULL CHECK (budget_currency IN ('USD','LBP')),
   need_note text CHECK (
     need_note IS NULL OR
@@ -109,7 +122,7 @@ CREATE FUNCTION hr.staffing_plan_any_department_access(
   p_company_id uuid,p_permission text
 ) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $$
   SELECT p_permission IN ('staffing_plan.read','staffing_plan.manage')
     AND EXISTS (
       SELECT 1 FROM hr.organization_unit d
@@ -118,7 +131,7 @@ SET search_path=pg_catalog,hr AS $
         AND hr.staffing_plan_department_access(
           p_company_id,d.id,p_permission)
     )
-$;
+$$;
 REVOKE ALL ON FUNCTION hr.staffing_plan_any_department_access(uuid,text) FROM PUBLIC;
 
 CREATE FUNCTION hr.staffing_plan_is_draft(
@@ -282,7 +295,7 @@ CREATE POLICY staffing_plan_line_edit ON hr.staffing_plan_line FOR UPDATE
 
 CREATE FUNCTION hr.guard_staffing_plan()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $$
 DECLARE
   line_version_bump boolean := false;
 BEGIN
@@ -332,7 +345,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END
-$;
+$$;
 REVOKE ALL ON FUNCTION hr.guard_staffing_plan() FROM PUBLIC;
 CREATE TRIGGER staffing_plan_write_guard
   BEFORE INSERT OR UPDATE ON hr.staffing_plan

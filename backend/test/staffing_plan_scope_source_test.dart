@@ -96,15 +96,31 @@ void main() {
       expect(plans, contains('INSERT INTO hr.audit_event'));
     });
 
+    test('create uses the compact idempotency receipt', () {
+      final create = section(
+        plans,
+        'Future<Map<String, dynamic>> create({',
+        'Future<Map<String, dynamic>> changePeriod({',
+      );
+      expect(create, contains("return {'staffing_plan_id': plan, 'version': 1};"));
+      expect(create, isNot(contains('_detail(')));
+    });
+
     test('period, amount, note, and headcount validation match contract', () {
       expect(request, contains('end.compareTo(start) < 0'));
       expect(request, contains(r'{0,15}'));
       expect(request, contains(r'{1,4}'));
       expect(request, contains('trimmedNote.runes.length > 1000'));
       expect(request, contains('headcount > 2147483647'));
-      expect(migration, contains('budget_amount numeric(20,4)'));
+      expect(migration, contains('budget_amount numeric NOT NULL CHECK ('));
+      expect(migration, contains('scale(budget_amount) <= 4'));
+      expect(migration, contains('budget_amount >= 0'));
+      expect(migration, contains('budget_amount < 10000000000000000'));
       expect(migration, contains('length(need_note) BETWEEN 1 AND 1000'));
       expect(migration, contains('CHECK (period_end >= period_start)'));
+      expect(migration, contains('CREATE TRIGGER staffing_plan_no_delete'));
+      expect(migration, contains('BEFORE DELETE ON hr.staffing_plan'));
+      expect(migration, contains("RAISE EXCEPTION 'staffing plans are archived, not deleted'"));
     });
   });
 }
