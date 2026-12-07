@@ -251,7 +251,16 @@ class _RecruitmentPlanLineChoice {
   String get key => plan.id + '/' + line.id;
 }
 
-class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm> {
+class _RecruitmentRequestForm extends ConsumerStatefulWidget {
+  const _RecruitmentRequestForm({required this.company});
+  final Company company;
+
+  @override
+  ConsumerState<_RecruitmentRequestForm> createState() =>
+      _RecruitmentRequestFormState();
+}
+
+class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm> {
   final _form = GlobalKey<FormState>();
   final _headcount = TextEditingController();
   final _reason = TextEditingController();
@@ -268,6 +277,8 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
   bool _loading = true;
   bool _saving = false;
   Object? _error;
+  String? _allocationError;
+  late final List<_BudgetAllocationRangeInput> _budgetRanges;
 
   _RecruitmentPlanLineChoice? get _selectedStaffingPlanLine {
     for (final choice in _staffingPlanLines) {
@@ -310,6 +321,7 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
   @override
   void initState() {
     super.initState();
+    _budgetRanges = [_BudgetAllocationRangeInput(first: '1')];
     _loadReferences();
   }
 
@@ -320,6 +332,9 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
     _amount.dispose();
     _headcountExceptionReason.dispose();
     _budgetExceptionReason.dispose();
+    for (final range in _budgetRanges) {
+      range.dispose();
+    }
     super.dispose();
   }
 
@@ -403,11 +418,96 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
     }
   }
 
+  List<Map<String, dynamic>>? _validatedBudgetAllocationRanges() {
+    final total = _amount.text.trim();
+    if (total.isEmpty) {
+      setState(() => _allocationError = null);
+      return const [];
+    }
+    final headcount = int.tryParse(_headcount.text.trim());
+    final amountPattern = RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$');
+    if (headcount == null || headcount < 1 || !amountPattern.hasMatch(total)) {
+      setState(() => _allocationError = _recruitmentText(context, 'أدخل العدد والمبلغ أولاً بصيغة صحيحة.', 'Enter a valid headcount and total budget first.', 'Saisissez d’abord un effectif et un budget valides.'));
+      return null;
+    }
+    BigInt scaled(String value) {
+      final parts = value.split('.');
+      final fraction = parts.length == 1 ? '' : parts[1];
+      final padded = fraction.padRight(4, '0');
+      return BigInt.parse(parts[0]) * BigInt.from(10000) + BigInt.parse(padded.isEmpty ? '0' : padded);
+    }
+    final rows = <({int first, int last, String amount})>[];
+    for (final range in _budgetRanges) {
+      final first = int.tryParse(range.first.text.trim());
+      final last = int.tryParse(range.last.text.trim());
+      final amount = range.amountPerSeat.text.trim();
+      if (first == null || last == null || first < 1 || last < first || last > headcount || !amountPattern.hasMatch(amount)) {
+        setState(() => _allocationError = _recruitmentText(context, 'أكمل حدود كل نطاق ومبلغ المقعد بصيغة صحيحة.', 'Enter valid seat bounds and a per-seat amount for every range.', 'Saisissez des bornes et un montant par siège valides pour chaque plage.'));
+        return null;
+      }
+      rows.add((first: first, last: last, amount: amount));
+    }
+    rows.sort((a, b) => a.first.compareTo(b.first));
+    var next = 1;
+    var allocated = BigInt.zero;
+    for (final row in rows) {
+      if (row.first != next) {
+        setState(() => _allocationError = _recruitmentText(context, 'يجب أن تغطي النطاقات كل مقعد مرة واحدة دون فجوات أو تداخل.', 'Ranges must cover every seat exactly once, with no gaps or overlaps.', 'Les plages doivent couvrir chaque siège une seule fois, sans lacune ni chevauchement.'));
+        return null;
+      }
+      next = row.last + 1;
+      allocated += BigInt.from(row.last - row.first + 1) * scaled(row.amount);
+    }
+    if (next != headcount + 1) {
+      setState(() => _allocationError = _recruitmentText(context, 'مدّ النطاقات لتغطية العدد المطلوب كاملاً.', 'Extend the ranges to cover the full requested headcount.', 'Étendez les plages afin de couvrir tout l’effectif demandé.'));
+      return null;
+    }
+    if (allocated != scaled(total)) {
+      setState(() => _allocationError = _recruitmentText(context, 'يجب أن يساوي مجموع تخصيص المقاعد المبلغ الإجمالي بدقة، دون تقريب.', 'Seat allocations must exactly equal the total budget, with no rounding.', 'La somme des allocations par siège doit égaler exactement le budget total, sans arrondi.'));
+      return null;
+    }
+    setState(() => _allocationError = null);
+    return [for (final row in rows) {'first_seat_ordinal': row.first, 'last_seat_ordinal': row.last, 'amount_per_seat': row.amount}];
+  }
+
+  void _addBudgetRange() {
+    final previousEnd = int.tryParse(_budgetRanges.last.last.text.trim());
+    _budgetRanges.add(_BudgetAllocationRangeInput(first: previousEnd == null ? '' : '${previousEnd + 1}', last: _headcount.text.trim()));
+    setState(() => _allocationError = null);
+  }
+
+  void _removeBudgetRange(int index) {
+    if (_budgetRanges.length <= 1) return;
+    _budgetRanges.removeAt(index).dispose();
+    setState(() => _allocationError = null);
+  }
+
+  Widget _budgetAllocationEditor() {
+    if (_amount.text.trim().isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 12),
+      Text(_recruitmentText(context, 'توزيع المبلغ على المقاعد — أدخل مبلغ كل مقعد صراحةً؛ يجب أن يساوي المجموع الإجمالي.', 'Seat budget ranges — enter each per-seat amount explicitly; the exact sum must match the total.', 'Répartition par siège — saisissez explicitement chaque montant; la somme exacte doit égaler le total.')),
+      for (var index = 0; index < _budgetRanges.length; index++)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+          Expanded(child: TextFormField(key: ValueKey('recruitment-budget-range-first-$index'), controller: _budgetRanges[index].first, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _recruitmentText(context, 'من المقعد', 'First seat', 'Premier siège')), onChanged: (_) => setState(() => _allocationError = null))),
+          const SizedBox(width: 8),
+          Expanded(child: TextFormField(key: ValueKey('recruitment-budget-range-last-$index'), controller: _budgetRanges[index].last, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _recruitmentText(context, 'إلى المقعد', 'Last seat', 'Dernier siège')), onChanged: (_) => setState(() => _allocationError = null))),
+          const SizedBox(width: 8),
+          Expanded(flex: 2, child: TextFormField(key: ValueKey('recruitment-budget-range-amount-$index'), controller: _budgetRanges[index].amountPerSeat, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: _recruitmentText(context, 'مبلغ المقعد', 'Per-seat amount', 'Montant par siège')), onChanged: (_) => setState(() => _allocationError = null))),
+          if (_budgetRanges.length > 1) IconButton(tooltip: _recruitmentText(context, 'حذف النطاق', 'Remove range', 'Supprimer la plage'), onPressed: _saving ? null : () => _removeBudgetRange(index), icon: const Icon(Icons.remove_circle_outline)),
+        ])),
+      Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(key: const ValueKey('recruitment-budget-range-add'), onPressed: _saving ? null : _addBudgetRange, icon: const Icon(Icons.add), label: Text(_recruitmentText(context, 'إضافة نطاق مقاعد', 'Add seat range', 'Ajouter une plage de sièges')))),
+      if (_allocationError != null) Text(_allocationError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    ]);
+  }
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
     final selectedLine = _selectedStaffingPlanLine;
     if (token == null || selectedLine == null) return;
+    final allocationRanges = _validatedBudgetAllocationRanges();
+    if (allocationRanges == null) return;
     setState(() => _saving = true);
     try {
       await RecruitmentRequestClient(ref.read(hostProvider)).create(
@@ -421,6 +521,7 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
         reason: _reason.text.trim(),
         budgetAmount: _amount.text.trim().isEmpty ? null : _amount.text.trim(),
         budgetCurrency: _amount.text.trim().isEmpty ? null : _currency,
+        budgetAllocationRanges: allocationRanges,
         headcountExceptionRequested: _headcountExceptionRequested,
         headcountExceptionReason: _headcountExceptionRequested
             ? _headcountExceptionReason.text.trim()
@@ -495,6 +596,10 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
                       key: const ValueKey('recruitment-request-headcount'),
                       controller: _headcount,
                       keyboardType: TextInputType.number,
+                      onChanged: (value) {
+                        setState(() => _allocationError = null);
+                        if (_budgetRanges.length == 1 && _budgetRanges.first.last.text.isEmpty) _budgetRanges.first.last.text = value.trim();
+                      },
                       decoration: InputDecoration(labelText: _recruitmentText(context, 'العدد المطلوب *', 'Requested headcount *', 'Effectif demandé *')),
                       validator: (value) {
                         final count = int.tryParse(value?.trim() ?? '');
@@ -528,6 +633,10 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
                               ? null
                               : _recruitmentText(context, 'أدخل مبلغاً من 16 رقماً صحيحاً و4 منازل عشرية كحد أقصى.', 'Use up to 16 integer and 4 decimal digits.', 'Utilisez au plus 16 chiffres entiers et 4 décimales.');
                         },
+                        onChanged: (value) {
+                          setState(() => _allocationError = null);
+                          if (value.trim().isNotEmpty && _budgetRanges.length == 1 && _budgetRanges.first.last.text.isEmpty) _budgetRanges.first.last.text = _headcount.text.trim();
+                        },
                       )),
                       const SizedBox(width: 10),
                       SizedBox(width: 100, child: DropdownButtonFormField<String>(
@@ -538,6 +647,7 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
                         onChanged: _saving ? null : (value) { if (value != null) setState(() => _currency = value); },
                       )),
                     ]),
+                    _budgetAllocationEditor(),
                     CheckboxListTile(
                       key: const ValueKey('recruitment-request-headcount-exception'),
                       contentPadding: EdgeInsets.zero,
@@ -650,6 +760,23 @@ class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_Recr
         ),
     ],
   );
+}
+
+class _BudgetAllocationRangeInput {
+  _BudgetAllocationRangeInput({String first = '', String last = ''})
+      : first = TextEditingController(text: first),
+        last = TextEditingController(text: last),
+        amountPerSeat = TextEditingController();
+
+  final TextEditingController first;
+  final TextEditingController last;
+  final TextEditingController amountPerSeat;
+
+  void dispose() {
+    first.dispose();
+    last.dispose();
+    amountPerSeat.dispose();
+  }
 }
 
 class _RecruitmentRequestDetailPage extends StatefulWidget {
