@@ -121,16 +121,18 @@ final class RecruitmentOffers {
       final reservation=await tx.execute(
         Sql.named('''
           UPDATE hr.recruitment_headcount_reservation
-          SET occupied_quantity=occupied_quantity+1
+          SET occupied_quantity=occupied_quantity+1,
+            occupied_seat_ordinals=array_append(occupied_seat_ordinals,@seat)
           WHERE company_id=CAST(@company AS uuid)
             AND reservation_id=CAST(@reservation AS uuid)
             AND occupied_quantity=@occupied
             AND approved_quantity-released_quantity>@occupied
+            AND NOT @seat=ANY(occupied_seat_ordinals)
           RETURNING occupied_quantity
         '''),
         parameters:{
           'company':company,'reservation':result['reservation_id'],
-          'occupied':occupied,
+          'seat':result['seat_ordinal'],'occupied':occupied,
         },
       );
       if (reservation.isEmpty) throw const OperationDenied();
