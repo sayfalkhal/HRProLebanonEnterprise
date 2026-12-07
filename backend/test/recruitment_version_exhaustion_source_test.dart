@@ -22,6 +22,7 @@ void main() {
     test('F09 checks every draft, approval and close/cancel transition', () {
       expect(recruitment, contains('static const _maxVersion = 2147483647;'));
       expect(recruitment.split('version >= _maxVersion').length - 1, 4);
+      expect(recruitment, contains('actual >= _maxVersion'));
       expect(recruitment, contains('throw const OperationConflict();'));
     });
 
