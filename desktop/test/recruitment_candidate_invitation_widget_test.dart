@@ -163,6 +163,71 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   group('F10 invitation page (synthetic fixtures only)', () {
+    testWidgets('refresh 403 clears the previously loaded invitations and capabilities', (
+      tester,
+    ) async {
+      var listCalls = 0;
+      final transport = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.endsWith('/invitations')) {
+          listCalls++;
+          if (listCalls == 1) {
+            return _json({
+              'items': [_invitation()],
+              'capabilities': {'manage': true},
+            });
+          }
+          return _json({
+            'error': 'forbidden',
+            'items': [_invitation()],
+          }, status: 403);
+        }
+        return _json({'error': 'not_found'}, status: 404);
+      });
+
+      await tester.pumpWidget(_app(transport));
+      await _settle(tester);
+
+      expect(listCalls, 1);
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-invitation-synthetic-1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('candidate-invitation-issue')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-revoke-invitation-synthetic-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-reissue-invitation-synthetic-1')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('candidate-invitation-refresh')));
+      await _settle(tester);
+
+      expect(listCalls, 2);
+      expect(
+        find.text('You cannot access invitations for this request.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-invitation-synthetic-1')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('candidate-invitation-issue')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-revoke-invitation-synthetic-1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-invitation-reissue-invitation-synthetic-1')),
+        findsNothing,
+      );
+      expect(find.textContaining('invitation-synthetic-1'), findsNothing);
+      expect(find.textContaining('Seat 1'), findsNothing);
+      expect(find.textContaining('issued'), findsNothing);
+    });
+
     testWidgets('403 list response does not render invitation or error-body data', (
       tester,
     ) async {
