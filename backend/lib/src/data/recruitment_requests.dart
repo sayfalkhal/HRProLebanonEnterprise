@@ -21,19 +21,21 @@ final class RecruitmentRequests {
     final canCreate = await _canCreate(tx, company);
     final rows = await tx.execute(
       Sql.named('''
-        SELECT id::text,company_id::text,department_id::text,
-          staffing_plan_line_id::text,branch_id::text,
-          job_title_id::text,requested_headcount,reason,budget_amount::text,
-          budget_currency,headcount_exception_requested,headcount_exception_reason,
-          budget_exception_requested,budget_exception_reason,
-          headcount_exception_approved,budget_exception_approved,status,version,
-          created_by::text,created_at::text,updated_at::text
-        FROM hr.recruitment_request
-        WHERE company_id=CAST(@company AS uuid)
-          AND (@status::text IS NULL OR status=@status)
+        SELECT r.id::text,r.company_id::text,r.department_id::text,
+          r.staffing_plan_line_id::text,r.branch_id::text,
+          r.job_title_id::text,r.requested_headcount,r.reason,r.budget_amount::text,
+          r.budget_currency,r.headcount_exception_requested,r.headcount_exception_reason,
+          r.budget_exception_requested,r.budget_exception_reason,
+          r.headcount_exception_approved,r.budget_exception_approved,r.status,r.version,
+          r.created_by::text,r.created_at::text,r.updated_at::text,
+          hr.recruitment_staffing_line_display(r.company_id,r.id)
+            AS staffing_plan_line
+        FROM hr.recruitment_request r
+        WHERE r.company_id=CAST(@company AS uuid)
+          AND (@status::text IS NULL OR r.status=@status)
           AND hr.recruitment_request_has_access(
-            company_id,id,'recruitment.request.read')
-        ORDER BY created_at DESC,id
+            r.company_id,r.id,'recruitment.request.read')
+        ORDER BY r.created_at DESC,r.id
         LIMIT @limit OFFSET @offset
       '''),
       parameters: {
@@ -83,12 +85,11 @@ final class RecruitmentRequests {
     );
     final reservations = await tx.execute(
       Sql.named('''
-        SELECT id::text,staffing_plan_line_id::text,seat_ordinal,state,
-          created_at::text,updated_at::text
+        SELECT reservation_id::text,staffing_plan_line_id::text,
+          approved_quantity,released_quantity
         FROM hr.recruitment_headcount_reservation
         WHERE company_id=CAST(@company AS uuid)
           AND request_id=CAST(@request AS uuid)
-        ORDER BY seat_ordinal
       '''),
       parameters: {'company': company, 'request': request},
     );
@@ -98,7 +99,14 @@ final class RecruitmentRequests {
     return {
       'recruitment_request': requestRow,
       'approval_steps': [for (final row in steps) row.toColumnMap()],
-      'headcount_reservations': [for (final row in reservations) row.toColumnMap()],
+      'headcount_reservation': reservations.isEmpty
+          ? null
+          : {
+              'reservation_id': reservations.single[0],
+              'staffing_plan_line_id': reservations.single[1],
+              'approved_headcount': reservations.single[2],
+              'released_unfilled_headcount': reservations.single[3],
+            },
       'events': [for (final row in events) row.toColumnMap()],
       'capabilities': capabilities,
     };
@@ -484,6 +492,7 @@ final class RecruitmentRequests {
           await _checkReservationCapacity(
             tx,
             company: company,
+            request: request,
             line: before['staffing_plan_line_id'] as String,
             quantity: before['requested_headcount'] as int,
             allowHeadcountException:
@@ -539,15 +548,15 @@ final class RecruitmentRequests {
             'budget_exception_approved': approveBudgetException,
           },
         );
-        final reservationIds = <String>[];
+        String? reservationId;
         if (toStatus == 'approved') {
-          reservationIds.addAll(await _createReservations(
+          reservationId = await _createReservation(
             tx,
             company: company,
             request: request,
             line: before['staffing_plan_line_id'] as String,
             quantity: before['requested_headcount'] as int,
-          ));
+          );
           await _event(
             tx,
             company: company,
@@ -572,8 +581,8 @@ final class RecruitmentRequests {
             operation: operation,
             details: {
               'staffing_plan_line_id': before['staffing_plan_line_id'],
-              'reservation_ids': reservationIds,
-              'requested_headcount': before['requested_headcount'],
+              'reservation_id': reservationId,
+              'approved_headcount': before['requested_headcount'],
             },
           );
         }
@@ -607,7 +616,7 @@ final class RecruitmentRequests {
         }
         final result = rows.single.toColumnMap();
         if (toStatus == 'approved') {
-          result['headcount_reservation_ids'] = reservationIds;
+          result['headcount_reservation_id'] = reservationId;
         }
         return result;
       },
@@ -671,15 +680,16 @@ final class RecruitmentRequests {
           final released = await tx.execute(
             Sql.named('''
               UPDATE hr.recruitment_headcount_reservation
-              SET state='released'
+              SET released_quantity=approved_quantity-occupied_quantity
               WHERE company_id=CAST(@company AS uuid)
-                AND request_id=CAST(@request AS uuid) AND state='reserved'
-              RETURNING id::text
+                AND request_id=CAST(@request AS uuid)
+                AND released_quantity<approved_quantity-occupied_quantity
+              RETURNING reservation_id::text,released_quantity
             '''),
             parameters: {'company': company, 'request': request},
           );
           if (released.isNotEmpty) {
-            final ids = [for (final row in released) row[0] as String];
+            final row = released.single;
             await _event(
               tx,
               company: company,
@@ -690,9 +700,12 @@ final class RecruitmentRequests {
               to: 'cancelled',
               actor: actor,
               operation: operation,
-              details: {'reservation_ids': ids, 'released_count': ids.length},
+              details: {
+                'reservation_id': row[0],
+                'released_unfilled_headcount': row[1],
+              },
             );
-            result['released_reservation_ids'] = ids;
+            result['released_unfilled_headcount'] = row[1];
           }
         }
         await _event(
@@ -982,15 +995,32 @@ final class RecruitmentRequests {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT id::text,company_id::text,department_id::text,
-          staffing_plan_line_id::text,branch_id::text,
-          job_title_id::text,requested_headcount,reason,budget_amount::text,
-          budget_currency,headcount_exception_requested,headcount_exception_reason,
-          budget_exception_requested,budget_exception_reason,
-          headcount_exception_approved,budget_exception_approved,status,version,
-          created_by::text,created_at::text,updated_at::text
-        FROM hr.recruitment_request
-        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+        SELECT r.id::text,r.company_id::text,r.department_id::text,
+          r.staffing_plan_line_id::text,r.branch_id::text,
+          r.job_title_id::text,r.requested_headcount,r.reason,r.budget_amount::text,
+          r.budget_currency,r.headcount_exception_requested,r.headcount_exception_reason,
+          r.budget_exception_requested,r.budget_exception_reason,
+          r.headcount_exception_approved,r.budget_exception_approved,r.status,r.version,
+          r.created_by::text,r.created_at::text,r.updated_at::text,
+          CASE WHEN hr.staffing_plan_department_access(
+            l.company_id,l.department_id,'staffing_plan.read')
+            THEN l.plan_id::text END AS staffing_plan_id,
+          CASE WHEN hr.staffing_plan_department_access(
+            l.company_id,l.department_id,'staffing_plan.read')
+            THEN l.job_title_id::text END AS line_job_title_id,
+          CASE WHEN hr.staffing_plan_department_access(
+            l.company_id,l.department_id,'staffing_plan.read')
+            THEN l.planned_headcount END AS line_planned_headcount,
+          CASE WHEN hr.staffing_plan_department_access(
+            l.company_id,l.department_id,'staffing_plan.read')
+            THEN l.budget_amount::text END AS line_budget_amount,
+          CASE WHEN hr.staffing_plan_department_access(
+            l.company_id,l.department_id,'staffing_plan.read')
+            THEN l.budget_currency END AS line_budget_currency
+        FROM hr.recruitment_request r
+        JOIN hr.staffing_plan_line l
+          ON l.company_id=r.company_id AND l.id=r.staffing_plan_line_id
+        WHERE r.company_id=CAST(@company AS uuid) AND r.id=CAST(@request AS uuid)
       '''),
       parameters: {'company': company, 'request': request},
     );
@@ -1023,9 +1053,8 @@ final class RecruitmentRequests {
   ) async {
     final rows = await tx.execute(
       Sql.named('''
-        SELECT department_id::text
-        FROM hr.staffing_plan_line
-        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@line AS uuid)
+        SELECT hr.recruitment_staffing_plan_line_department(
+          CAST(@company AS uuid),CAST(@line AS uuid))::text
       '''),
       parameters: {'company': company, 'line': line},
     );
@@ -1037,6 +1066,7 @@ final class RecruitmentRequests {
   Future<void> _checkReservationCapacity(
     Session tx,{
     required String company,
+    required String request,
     required String line,
     required int quantity,
     required bool allowHeadcountException,
@@ -1044,20 +1074,18 @@ final class RecruitmentRequests {
     final lineRows = await tx.execute(
       Sql.named('''
         SELECT planned_headcount
-        FROM hr.staffing_plan_line
-        WHERE company_id=CAST(@company AS uuid) AND id=CAST(@line AS uuid)
-        FOR UPDATE
+        FROM hr.lock_recruitment_staffing_plan_line(
+          CAST(@company AS uuid),CAST(@request AS uuid))
       '''),
-      parameters: {'company': company, 'line': line},
+      parameters: {'company': company, 'request': request},
     );
     if (lineRows.isEmpty) throw const OperationConflict();
     final activeRows = await tx.execute(
       Sql.named('''
-        SELECT count(*)
+        SELECT COALESCE(sum(approved_quantity-released_quantity),0)
         FROM hr.recruitment_headcount_reservation
         WHERE company_id=CAST(@company AS uuid)
           AND staffing_plan_line_id=CAST(@line AS uuid)
-          AND state IN ('reserved','occupied')
       '''),
       parameters: {'company': company, 'line': line},
     );
@@ -1068,33 +1096,29 @@ final class RecruitmentRequests {
     }
   }
 
-  Future<List<String>> _createReservations(
+  Future<String> _createReservation(
     Session tx,{
     required String company,
     required String request,
     required String line,
     required int quantity,
   }) async {
-    final ids = <String>[];
-    for (var ordinal = 1; ordinal <= quantity; ordinal++) {
-      final rows = await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.recruitment_headcount_reservation(
-            company_id,request_id,staffing_plan_line_id,seat_ordinal)
-          VALUES(CAST(@company AS uuid),CAST(@request AS uuid),
-            CAST(@line AS uuid),@ordinal)
-          RETURNING id::text
-        '''),
-        parameters: {
-          'company': company,
-          'request': request,
-          'line': line,
-          'ordinal': ordinal,
-        },
-      );
-      ids.add(rows.single[0] as String);
-    }
-    return ids;
+    final rows = await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.recruitment_headcount_reservation(
+          company_id,request_id,staffing_plan_line_id,approved_quantity)
+        VALUES(CAST(@company AS uuid),CAST(@request AS uuid),
+          CAST(@line AS uuid),@quantity)
+        RETURNING reservation_id::text
+      '''),
+      parameters: {
+        'company': company,
+        'request': request,
+        'line': line,
+        'quantity': quantity,
+      },
+    );
+    return rows.single[0] as String;
   }
 
   Future<void> _requireActiveTitle(Session tx,String company,String title) async {

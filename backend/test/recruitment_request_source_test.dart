@@ -3,17 +3,65 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 void main() {
+  final migration = File('../db/migrations/149_recruitment_requests_approval.sql');
+  final data = File('lib/src/data/recruitment_requests.dart');
+  final handler = File('lib/src/infrastructure/recruitment_request.dart');
+
   test('all six migration function bodies use paired unique tags', () {
-    final source = File('../db/migrations/149_recruitment_requests_approval.sql')
-        .readAsStringSync();
-    for (final name in ["recruitment_any_approver_access","recruitment_job_title_is_active","guard_recruitment_event_presence","guard_recruitment_headcount_reservation","guard_recruitment_request_insert","recruitment_reservation_access"]) {
+    final source = migration.readAsStringSync();
+    for (final name in [
+      'recruitment_any_approver_access',
+      'recruitment_job_title_is_active',
+      'guard_recruitment_event_presence',
+      'guard_recruitment_headcount_reservation',
+      'guard_recruitment_request_insert',
+      'recruitment_reservation_access',
+    ]) {
       expect(
         source,
-        contains('SET search_path=pg_catalog,hr AS $'+name+'$'),
+        contains('SET search_path=pg_catalog,hr AS $' + name + r'$'),
         reason: name,
       );
-      expect(source, contains('$'+name+'$;'), reason: name);
+      expect(source, contains(r'$' + name + r'$;'), reason: name);
     }
     expect(source, isNot(contains('AS $\n')));
+  });
+
+  test('approval uses one aggregate reservation with stable seat identity', () {
+    final schema = migration.readAsStringSync();
+    final service = data.readAsStringSync();
+
+    expect(schema, contains('reservation_id uuid PRIMARY KEY'));
+    expect(schema, contains('UNIQUE(company_id,request_id)'));
+    expect(schema, contains('approved_quantity integer NOT NULL'));
+    expect(schema, contains('(reservation_id,seat_ordinal)'));
+    expect(schema, isNot(contains('seat_ordinal integer NOT NULL')));
+    expect(service, contains('_checkReservationCapacity('));
+    expect(service, contains('_createReservation('));
+    expect(service, contains('approved_quantity-released_quantity'));
+    expect(service, isNot(contains('for (var ordinal')));
+    expect(service, contains("SET released_quantity=approved_quantity-occupied_quantity"));
+    expect(service, contains("'released_unfilled_headcount': reservations.single[3]"));
+    expect(service, contains("'headcount_reservation_released'"));
+  });
+
+  test('line selection, scoped metadata, receipt, and capabilities match API contract', () {
+    final schema = migration.readAsStringSync();
+    final service = data.readAsStringSync();
+    final api = handler.readAsStringSync();
+
+    expect(api, contains("'staffing_plan_line_id'"));
+    expect(service, contains('recruitment_staffing_plan_line_department'));
+    expect(service, contains('recruitment_staffing_line_display'));
+    expect(schema, contains("p.status='draft' AND p.archived_at IS NULL"));
+    expect(service, contains("'headcount_reservation': reservations.isEmpty"));
+    expect(service, contains("'reservation_id': reservations.single[0]"));
+    expect(service, contains("'approved_headcount': reservations.single[2]"));
+    expect(service, contains("'released_unfilled_headcount': reservations.single[3]"));
+    expect(service, contains("'can_approve_headcount_exception'"));
+    expect(service, contains("'can_approve_budget_exception'"));
+    expect(service, contains("'can_create': canCreate"));
+    expect(service, isNot(contains('remaining_capacity')));
+    expect(service, isNot(contains('remaining_budget')));
   });
 }

@@ -89,28 +89,29 @@ CREATE INDEX recruitment_request_scope_status_idx
 CREATE INDEX recruitment_request_department_idx
   ON hr.recruitment_request(company_id,department_id,created_at DESC,id);
 
--- One durable identity per approved seat. F10/F11/F12 must carry reservation_id
--- forward instead of creating duplicate vacancy/offer/employee headcount rows.
+-- One aggregate reservation per approved request; the per-seat identity is the
+-- derived composite (reservation_id,seat_ordinal). Downstream records reuse it.
 CREATE TABLE hr.recruitment_headcount_reservation (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  reservation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL,
   request_id uuid NOT NULL,
   staffing_plan_line_id uuid NOT NULL,
-  seat_ordinal integer NOT NULL CHECK (seat_ordinal>0),
-  state text NOT NULL DEFAULT 'reserved'
-    CHECK (state IN ('reserved','occupied','released')),
+  approved_quantity integer NOT NULL CHECK (approved_quantity>0),
+  occupied_quantity integer NOT NULL DEFAULT 0 CHECK (occupied_quantity>=0),
+  released_quantity integer NOT NULL DEFAULT 0 CHECK (released_quantity>=0),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY(company_id,id),
-  UNIQUE(company_id,request_id,seat_ordinal),
+  UNIQUE(company_id,reservation_id),
+  UNIQUE(company_id,request_id),
   FOREIGN KEY(company_id,request_id)
     REFERENCES hr.recruitment_request(company_id,id),
   FOREIGN KEY(company_id,staffing_plan_line_id)
-    REFERENCES hr.staffing_plan_line(company_id,id)
+    REFERENCES hr.staffing_plan_line(company_id,id),
+  CHECK (occupied_quantity+released_quantity<=approved_quantity)
 );
 CREATE INDEX recruitment_headcount_active_line_idx
   ON hr.recruitment_headcount_reservation(company_id,staffing_plan_line_id)
-  WHERE state IN ('reserved','occupied');
+  WHERE approved_quantity>released_quantity;
 
 CREATE FUNCTION hr.guard_recruitment_headcount_reservation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -129,28 +130,32 @@ BEGIN
         OR request_row.last_changed_by<>hr.actor_id()
         OR request_row.last_operation<>
           NULLIF(current_setting('hr.operation_id',true),'')::uuid
-        OR NEW.state<>'reserved' OR NEW.seat_ordinal>request_row.requested_headcount THEN
-      RAISE EXCEPTION 'seat reservations are created only with final approval'
+        OR NEW.approved_quantity<>request_row.requested_headcount
+        OR NEW.occupied_quantity<>0 OR NEW.released_quantity<>0 THEN
+      RAISE EXCEPTION 'reservation is created once with final approval quantity'
         USING ERRCODE='P0409';
     END IF;
   ELSE
-    IF NEW.company_id IS DISTINCT FROM OLD.company_id
-        OR NEW.id IS DISTINCT FROM OLD.id
+    IF NEW.reservation_id IS DISTINCT FROM OLD.reservation_id
+        OR NEW.company_id IS DISTINCT FROM OLD.company_id
         OR NEW.request_id IS DISTINCT FROM OLD.request_id
         OR NEW.staffing_plan_line_id IS DISTINCT FROM OLD.staffing_plan_line_id
-        OR NEW.seat_ordinal IS DISTINCT FROM OLD.seat_ordinal
+        OR NEW.approved_quantity IS DISTINCT FROM OLD.approved_quantity
         OR NEW.created_at IS DISTINCT FROM OLD.created_at
-        OR OLD.state<>'reserved'
-        OR NEW.state NOT IN ('occupied','released') THEN
-      RAISE EXCEPTION 'reservation identity is immutable and state is one-way'
+        OR NEW.occupied_quantity IS DISTINCT FROM OLD.occupied_quantity
+        OR NEW.released_quantity<OLD.released_quantity THEN
+      RAISE EXCEPTION 'reservation identity and approved quantity are immutable'
         USING ERRCODE='P0409';
     END IF;
-    IF NEW.state='released' AND (request_row.status<>'cancelled'
-        OR request_row.last_change_kind<>'cancel'
-        OR request_row.last_changed_by<>hr.actor_id()
-        OR request_row.last_operation<>
-          NULLIF(current_setting('hr.operation_id',true),'')::uuid) THEN
-      RAISE EXCEPTION 'only cancellation can release an unfilled seat'
+    IF NEW.released_quantity IS DISTINCT FROM OLD.released_quantity
+        AND (request_row.status<>'cancelled'
+          OR request_row.last_change_kind<>'cancel'
+          OR request_row.last_changed_by<>hr.actor_id()
+          OR request_row.last_operation<>
+            NULLIF(current_setting('hr.operation_id',true),'')::uuid
+          OR NEW.released_quantity<>
+            NEW.approved_quantity-NEW.occupied_quantity) THEN
+      RAISE EXCEPTION 'cancellation releases only unoccupied approved quantity'
         USING ERRCODE='P0409';
     END IF;
   END IF;
@@ -483,14 +488,78 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_request_update() FROM PUBLIC;
+CREATE FUNCTION hr.recruitment_staffing_plan_line_department(
+  p_company uuid,p_line uuid
+) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $recruitment_staffing_plan_line_department$
+  SELECT l.department_id
+  FROM hr.staffing_plan_line l
+  JOIN hr.staffing_plan p
+    ON p.company_id=l.company_id AND p.id=l.plan_id
+  WHERE l.company_id=p_company AND l.id=p_line
+    AND p.status='draft' AND p.archived_at IS NULL
+$recruitment_staffing_plan_line_department$;
+REVOKE ALL ON FUNCTION hr.recruitment_staffing_plan_line_department(uuid,uuid) FROM PUBLIC;
+
+CREATE FUNCTION hr.lock_recruitment_staffing_plan_line(
+  p_company uuid,p_request uuid
+) RETURNS TABLE(planned_headcount integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $lock_recruitment_staffing_plan_line$
+DECLARE line_headcount integer;
+BEGIN
+  SELECT l.planned_headcount INTO line_headcount
+  FROM hr.recruitment_request r
+  JOIN hr.staffing_plan_line l
+    ON l.company_id=r.company_id AND l.id=r.staffing_plan_line_id
+  JOIN hr.staffing_plan p
+    ON p.company_id=l.company_id AND p.id=l.plan_id
+  WHERE r.company_id=p_company AND r.id=p_request
+    AND p.status='draft' AND p.archived_at IS NULL
+    AND (hr.recruitment_request_has_access(
+      r.company_id,r.id,'recruitment.request.manage')
+      OR hr.recruitment_any_approver_access(r.company_id,r.branch_id))
+  FOR UPDATE OF l,p;
+  IF NOT FOUND THEN RETURN; END IF;
+  RETURN QUERY SELECT line_headcount;
+END
+$lock_recruitment_staffing_plan_line$;
+REVOKE ALL ON FUNCTION hr.lock_recruitment_staffing_plan_line(uuid,uuid) FROM PUBLIC;
+
+CREATE FUNCTION hr.recruitment_staffing_line_display(
+  p_company uuid,p_request uuid
+) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $recruitment_staffing_line_display$
+  SELECT CASE WHEN hr.recruitment_request_has_access(
+      r.company_id,r.id,'recruitment.request.read')
+    THEN jsonb_build_object(
+      'id',l.id,'staffing_plan_id',p.id,'department_id',l.department_id,
+      'job_title_id',l.job_title_id,'planned_headcount',l.planned_headcount,
+      'budget_amount',l.budget_amount,'budget_currency',l.budget_currency,
+      'period_start',p.period_start,'period_end',p.period_end,'status',p.status)
+    ELSE NULL END
+  FROM hr.recruitment_request r
+  JOIN hr.staffing_plan_line l
+    ON l.company_id=r.company_id AND l.id=r.staffing_plan_line_id
+  JOIN hr.staffing_plan p
+    ON p.company_id=l.company_id AND p.id=l.plan_id
+  WHERE r.company_id=p_company AND r.id=p_request
+$recruitment_staffing_line_display$;
+REVOKE ALL ON FUNCTION hr.recruitment_staffing_line_display(uuid,uuid) FROM PUBLIC;
+
 CREATE FUNCTION hr.guard_recruitment_request_insert()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $guard_recruitment_request_insert$
 DECLARE line_department uuid;
 BEGIN
-  SELECT department_id INTO line_department
-  FROM hr.staffing_plan_line
-  WHERE company_id=NEW.company_id AND id=NEW.staffing_plan_line_id;
+  SELECT l.department_id INTO line_department
+  FROM hr.staffing_plan_line l
+  JOIN hr.staffing_plan p
+    ON p.company_id=l.company_id AND p.id=l.plan_id
+  WHERE l.company_id=NEW.company_id AND l.id=NEW.staffing_plan_line_id
+    AND p.status='draft' AND p.archived_at IS NULL;
   IF NOT FOUND OR line_department IS DISTINCT FROM NEW.department_id THEN
     RAISE EXCEPTION 'request department must match its staffing-plan line'
       USING ERRCODE='P0409';
@@ -633,14 +702,16 @@ BEGIN
   IF NEW.status='approved' AND (
     SELECT count(*) FROM hr.recruitment_headcount_reservation r
     WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
-  )<>NEW.requested_headcount THEN
-    RAISE EXCEPTION 'approved request must reserve each requested seat exactly once'
+      AND r.staffing_plan_line_id=NEW.staffing_plan_line_id
+      AND r.approved_quantity=NEW.requested_headcount
+  )<>1 THEN
+    RAISE EXCEPTION 'approved request must have one matching quantity reservation'
       USING ERRCODE='P0409';
   END IF;
   IF NEW.status='cancelled' AND EXISTS (
     SELECT 1 FROM hr.recruitment_headcount_reservation r
     WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
-      AND r.state='released'
+      AND r.released_quantity>0
   ) AND NOT EXISTS (
     SELECT 1 FROM hr.recruitment_event e
     WHERE e.company_id=NEW.company_id AND e.request_id=NEW.id
