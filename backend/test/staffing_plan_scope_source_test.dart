@@ -119,6 +119,13 @@ void main() {
       expect(migration, contains('length(need_note) BETWEEN 1 AND 1000'));
       expect(migration, contains('CHECK (period_end >= period_start)'));
       expect(migration, contains('CREATE TRIGGER staffing_plan_no_delete'));
+      expect(migration, contains('SET search_path=pg_catalog,hr AS $function
+      expect(migration, contains('BEFORE DELETE ON hr.staffing_plan'));
+      expect(migration, contains("RAISE EXCEPTION 'staffing plans are archived, not deleted'"));
+    });
+  });
+}
+));
       expect(migration, contains('BEFORE DELETE ON hr.staffing_plan'));
       expect(migration, contains("RAISE EXCEPTION 'staffing plans are archived, not deleted'"));
     });

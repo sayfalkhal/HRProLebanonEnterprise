@@ -23,11 +23,11 @@ CREATE INDEX staffing_plan_company_status_period_idx
 
 CREATE FUNCTION hr.deny_staffing_plan_delete()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $function$
 BEGIN
   RAISE EXCEPTION 'staffing plans are archived, not deleted' USING ERRCODE='42501';
 END
-$;
+$function$;
 REVOKE ALL ON FUNCTION hr.deny_staffing_plan_delete() FROM PUBLIC;
 CREATE TRIGGER staffing_plan_no_delete
   BEFORE DELETE ON hr.staffing_plan
