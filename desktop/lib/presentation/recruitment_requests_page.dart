@@ -598,7 +598,7 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                       keyboardType: TextInputType.number,
                       onChanged: (value) {
                         setState(() => _allocationError = null);
-                        if (_budgetRanges.length == 1 && _budgetRanges.first.last.text.isEmpty) _budgetRanges.first.last.text = value.trim();
+                        if (_budgetRanges.length == 1) _budgetRanges.first.last.text = value.trim();
                       },
                       decoration: InputDecoration(labelText: _recruitmentText(context, 'العدد المطلوب *', 'Requested headcount *', 'Effectif demandé *')),
                       validator: (value) {
@@ -629,7 +629,7 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                         validator: (value) {
                           final amount = value?.trim() ?? '';
                           if (amount.isEmpty) return null;
-                          return RegExp(r'^\d{1,16}(?:\.\d{1,4})?$').hasMatch(amount)
+                          return RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$').hasMatch(amount)
                               ? null
                               : _recruitmentText(context, 'أدخل مبلغاً من 16 رقماً صحيحاً و4 منازل عشرية كحد أقصى.', 'Use up to 16 integer and 4 decimal digits.', 'Utilisez au plus 16 chiffres entiers et 4 décimales.');
                         },
