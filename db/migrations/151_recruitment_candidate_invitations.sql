@@ -347,14 +347,20 @@ CREATE POLICY recruitment_candidate_invitation_update
       company_id,request_id,'recruitment.candidate_invitation.manage'));
 CREATE POLICY recruitment_candidate_invitation_event_read
   ON hr.recruitment_candidate_invitation_event FOR SELECT USING (
-    hr.recruitment_candidate_invitation_access(
-      company_id,invitation_id,'recruitment.candidate_invitation.read')
-    AND hr.recruitment_request_has_access(
+    (hr.recruitment_candidate_invitation_access(
       company_id,invitation_id,'recruitment.request.read')
+      AND hr.recruitment_candidate_invitation_access(
+        company_id,invitation_id,'recruitment.candidate_invitation.read'))
+    OR (hr.recruitment_candidate_invitation_access(
+      company_id,invitation_id,'recruitment.request.manage')
+      AND hr.recruitment_candidate_invitation_access(
+        company_id,invitation_id,'recruitment.candidate_invitation.manage'))
   );
 CREATE POLICY recruitment_candidate_invitation_event_insert
   ON hr.recruitment_candidate_invitation_event FOR INSERT WITH CHECK (
     actor_id=hr.actor_id()
+    AND hr.recruitment_candidate_invitation_access(
+      company_id,invitation_id,'recruitment.request.manage')
     AND hr.recruitment_candidate_invitation_access(
       company_id,invitation_id,'recruitment.candidate_invitation.manage')
   );
