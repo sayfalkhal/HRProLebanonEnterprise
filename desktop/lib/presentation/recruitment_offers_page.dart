@@ -50,6 +50,7 @@ class RecruitmentOffersPage extends ConsumerStatefulWidget {
 
 class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   List<RecruitmentOffer> _offers = const [];
+  Map<String, dynamic> _capabilities = const {};
   bool _loading = true;
   bool _saving = false;
   Object? _error;
@@ -74,12 +75,15 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
       _error = null;
     });
     try {
-      final rows = await RecruitmentOfferClient(ref.read(hostProvider)).list(
+      final result = await RecruitmentOfferClient(ref.read(hostProvider)).list(
         token: token,
         companyId: widget.company.id,
         requestId: widget.requestId,
       );
-      if (mounted) setState(() => _offers = rows);
+      if (mounted) setState(() {
+        _offers = result.offers;
+        _capabilities = result.capabilities;
+      });
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -247,7 +251,8 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
           onPressed: _loading || _saving ? null : _load,
           icon: const Icon(Icons.refresh),
         ),
-        IconButton(
+        if (_capabilities['can_manage'] == true)
+          IconButton(
           tooltip: _offerText(context, 'عرض داخلي جديد', 'New internal offer', 'Nouvelle offre interne'),
           onPressed: _loading || _saving ? null : _create,
           icon: const Icon(Icons.add),
@@ -332,27 +337,27 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (offer.status == 'draft')
+              if (offer.status == 'draft' && _capabilities['can_manage'] == true)
                 OutlinedButton(
                   onPressed: _saving ? null : () => _edit(offer),
                   child: Text(_offerText(context, 'تعديل الشروط المقترحة', 'Edit proposed terms', 'Modifier les conditions proposées')),
                 ),
-              if (offer.status == 'draft')
+              if (offer.status == 'draft' && _capabilities['can_manage'] == true)
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'submit'),
                   child: Text(_offerText(context, 'إرسال للاعتماد الداخلي', 'Submit for internal approval', 'Soumettre pour approbation interne')),
                 ),
-              if (offer.status == 'pending_approval')
+              if (offer.status == 'pending_approval' && _capabilities['can_approve'] == true)
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'approve'),
                   child: Text(_offerText(context, 'اعتماد الإدارة', 'Management approval', 'Approbation de la direction')),
                 ),
-              if (offer.status == 'approved')
+              if (offer.status == 'approved' && _capabilities['can_manage'] == true)
                 OutlinedButton(
                   onPressed: _saving ? null : () => _edit(offer),
                   child: Text(_offerText(context, 'تعديل (يعيد طلب الاعتماد)', 'Edit (resets approval)', 'Modifier (réinitialise l’approbation)')),
                 ),
-              if (offer.status == 'accepted')
+              if (offer.status == 'accepted' && _capabilities['can_confirm_actual_start'] == true)
                 FilledButton(
                   onPressed: _saving ? null : () => _confirmStart(offer),
                   child: Text(_offerText(context, 'تأكيد المباشرة الفعلية', 'Confirm actual start', 'Confirmer le début réel')),

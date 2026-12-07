@@ -25,6 +25,12 @@ class RecruitmentOffer {
       RecruitmentOffer(Map<String, dynamic>.from(value));
 }
 
+class RecruitmentOfferList {
+  const RecruitmentOfferList({required this.offers, required this.capabilities});
+  final List<RecruitmentOffer> offers;
+  final Map<String, dynamic> capabilities;
+}
+
 class RecruitmentOfferClient {
   const RecruitmentOfferClient(this.host);
   final HostClient host;
@@ -32,15 +38,21 @@ class RecruitmentOfferClient {
   String _path(String company, String request) =>
       '/v1/companies/' + company + '/recruitment/requests/' + request + '/offers';
 
-  Future<List<RecruitmentOffer>> list({
+  Future<RecruitmentOfferList> list({
     required String token, required String companyId, required String requestId,
   }) async {
     final body = await _request('GET', _path(companyId, requestId), token: token);
     final rows = body['items'];
-    if (rows is! List) throw const FormatException('Invalid offers response.');
-    return rows.map((row) => RecruitmentOffer.fromJson(
-      Map<String, dynamic>.from(row as Map),
-    )).toList(growable: false);
+    final rawCapabilities = body['capabilities'];
+    if (rows is! List || rawCapabilities is! Map) {
+      throw const FormatException('Invalid offer list response.');
+    }
+    return RecruitmentOfferList(
+      offers: rows.map((row) => RecruitmentOffer.fromJson(
+        Map<String, dynamic>.from(row as Map),
+      )).toList(growable: false),
+      capabilities: Map<String, dynamic>.from(rawCapabilities),
+    );
   }
 
   Future<Map<String, dynamic>> create({
