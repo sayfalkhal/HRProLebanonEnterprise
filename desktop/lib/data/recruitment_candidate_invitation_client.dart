@@ -48,6 +48,12 @@ class CandidateInvitation {
       );
 }
 
+class CandidateInvitationMutation {
+  const CandidateInvitationMutation({required this.invitation, this.oneTimeToken});
+  final CandidateInvitation invitation;
+  final String? oneTimeToken;
+}
+
 class CandidateInvitationList {
   const CandidateInvitationList({
     required this.items,
@@ -92,7 +98,7 @@ class RecruitmentCandidateInvitationClient {
         await _request('GET', _path(company, request), token: token),
       );
 
-  Future<CandidateInvitation> issue({
+  Future<CandidateInvitationMutation> issue({
     required String token,
     required String company,
     required String request,
@@ -109,9 +115,14 @@ class RecruitmentCandidateInvitationClient {
         'seat_ordinal': seatOrdinal,
       },
     );
-    // CandidateInvitation.fromJson copies an allowlist only; result['token']
-    // is intentionally not retained, logged, or displayed.
-    return CandidateInvitation.fromJson(result);
+    // Keep the newly-created one-time secret only in this return value. The
+    // caller may show it once to an authorized HR manager; never log or persist.
+    return CandidateInvitationMutation(
+      invitation: CandidateInvitation.fromJson(result),
+      oneTimeToken: result['token_available'] == true && result['token'] is String
+          ? result['token'] as String
+          : null,
+    );
   }
 
   Future<CandidateInvitation> revoke({
@@ -128,7 +139,7 @@ class RecruitmentCandidateInvitationClient {
         version: invitation.version,
       ));
 
-  Future<CandidateInvitation> reissue({
+  Future<CandidateInvitationMutation> reissue({
     required String token,
     required String company,
     required String request,
@@ -141,8 +152,13 @@ class RecruitmentCandidateInvitationClient {
       operationId: newOperationId(),
       version: invitation.version,
     );
-    // The one-time raw token in the response is discarded by the allowlist.
-    return CandidateInvitation.fromJson(result);
+    // Keep a replacement secret transiently for the authorized one-time receipt.
+    return CandidateInvitationMutation(
+      invitation: CandidateInvitation.fromJson(result),
+      oneTimeToken: result['token_available'] == true && result['token'] is String
+          ? result['token'] as String
+          : null,
+    );
   }
 
   Future<Map<String, dynamic>> _request(
