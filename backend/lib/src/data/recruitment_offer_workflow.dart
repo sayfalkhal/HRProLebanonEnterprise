@@ -138,6 +138,21 @@ final class RecruitmentOfferWorkflow {
     ]),
     resolveScopeBranches:(tx)=>_requestBranches(tx,company,request),
     mutate:(tx) async {
+      final current=await tx.execute(
+        Sql.named('''
+          SELECT status,version FROM hr.recruitment_offer
+          WHERE company_id=CAST(@company AS uuid)
+            AND request_id=CAST(@request AS uuid)
+            AND offer_id=CAST(@offer AS uuid)
+          FOR UPDATE
+        '''),
+        parameters:{'company':company,'request':request,'offer':offer},
+      );
+      if(current.isEmpty) throw const OperationDenied();
+      if(!{'draft','approved'}.contains(current.single[0]) ||
+          current.single[1]!=version) {
+        throw const OperationConflict();
+      }
       final rows=await tx.execute(
         Sql.named('''
           UPDATE hr.recruitment_offer
@@ -210,6 +225,20 @@ final class RecruitmentOfferWorkflow {
     ]),
     resolveScopeBranches:(tx)=>_requestBranches(tx,company,request),
     mutate:(tx) async {
+      final current=await tx.execute(
+        Sql.named('''
+          SELECT status,version FROM hr.recruitment_offer
+          WHERE company_id=CAST(@company AS uuid)
+            AND request_id=CAST(@request AS uuid)
+            AND offer_id=CAST(@offer AS uuid)
+          FOR UPDATE
+        '''),
+        parameters:{'company':company,'request':request,'offer':offer},
+      );
+      if(current.isEmpty) throw const OperationDenied();
+      if(current.single[0]!=from || current.single[1]!=version) {
+        throw const OperationConflict();
+      }
       final rows=await tx.execute(
         Sql.named('''
           UPDATE hr.recruitment_offer
