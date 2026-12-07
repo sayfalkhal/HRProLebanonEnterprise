@@ -90,8 +90,8 @@ BEGIN
     RAISE EXCEPTION 'invitation mutation requires actor and operation'
       USING ERRCODE='42501';
   END IF;
-  IF TG_OP='UPDATE' AND OLD.status='revoked'
-      AND NEW.status='revoked'
+  IF TG_OP='UPDATE' AND OLD.status IN ('revoked','expired')
+      AND NEW.status=OLD.status
       AND OLD.replacement_invitation_id IS NULL
       AND NEW.replacement_invitation_id IS NOT NULL THEN
     IF NEW.invitation_id IS DISTINCT FROM OLD.invitation_id
@@ -110,6 +110,8 @@ BEGIN
         OR NEW.revoked_at IS DISTINCT FROM OLD.revoked_at
         OR NEW.revoked_by IS DISTINCT FROM OLD.revoked_by
         OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at
+        OR actor IS DISTINCT FROM OLD.updated_by
+        OR operation IS DISTINCT FROM OLD.last_operation
         OR NOT EXISTS (
           SELECT 1 FROM hr.recruitment_candidate_invitation replacement
           WHERE replacement.company_id=NEW.company_id
@@ -279,6 +281,8 @@ CREATE POLICY recruitment_candidate_invitation_read
   ON hr.recruitment_candidate_invitation FOR SELECT USING (
     hr.recruitment_candidate_invitation_access(
       company_id,invitation_id,'recruitment.candidate_invitation.read')
+    OR hr.recruitment_candidate_invitation_access(
+      company_id,invitation_id,'recruitment.candidate_invitation.manage')
   );
 CREATE POLICY recruitment_candidate_invitation_manage
   ON hr.recruitment_candidate_invitation FOR INSERT WITH CHECK (
