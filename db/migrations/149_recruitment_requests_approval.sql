@@ -150,7 +150,7 @@ CREATE FUNCTION hr.recruitment_any_approver_access(
   p_company uuid,p_branch uuid
 ) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $recruitment_any_approver_access$
   SELECT
     CASE WHEN p_branch IS NULL THEN
       hr.can_access(p_company,'recruitment.approve.hr')
@@ -178,7 +178,7 @@ SET search_path=pg_catalog,hr AS $
           AND u.user_id=hr.actor_id()
           AND rp.permission ~ '^recruitment[.]approve[.]inserted[.]')
     END
-$;
+$recruitment_any_approver_access$;
 REVOKE ALL ON FUNCTION hr.recruitment_any_approver_access(uuid,uuid) FROM PUBLIC;
 
 CREATE FUNCTION hr.recruitment_scope_access(
@@ -248,10 +248,10 @@ CREATE FUNCTION hr.recruitment_job_title_is_active(
   p_company uuid,p_title uuid
 ) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $recruitment_job_title_is_active$
   SELECT EXISTS (SELECT 1 FROM hr.job_title t
     WHERE t.company_id=p_company AND t.id=p_title AND t.archived_at IS NULL)
-$;
+$recruitment_job_title_is_active$;
 REVOKE ALL ON FUNCTION hr.recruitment_job_title_is_active(uuid,uuid) FROM PUBLIC;
 
 CREATE FUNCTION hr.recruitment_request_branch_scope(
@@ -487,7 +487,7 @@ CREATE TRIGGER recruitment_policy_event_append_only
 
 CREATE FUNCTION hr.guard_recruitment_event_presence()
 RETURNS trigger LANGUAGE plpgsql
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $guard_recruitment_event_presence$
 DECLARE required_event text;
 BEGIN
   required_event:=CASE NEW.last_change_kind
@@ -546,7 +546,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END
-$$;
+$guard_recruitment_event_presence$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_event_presence() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER recruitment_request_event_presence
   AFTER INSERT OR UPDATE ON hr.recruitment_request
