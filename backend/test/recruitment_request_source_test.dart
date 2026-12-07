@@ -113,11 +113,11 @@ void main() {
   final decisionRoute = _section(
     handler,
     "if (id != null && action == 'decision' && request.method == 'POST')",
-    "if (id != null &&\\n          (action == 'close' || action == 'cancel')",
+    "if (id != null &&\n          (action == 'close' || action == 'cancel')",
   );
   final closeRoute = _section(
     handler,
-    "if (id != null &&\\n          (action == 'close' || action == 'cancel')",
+    "if (id != null &&\n          (action == 'close' || action == 'cancel')",
     "jsonReply(request.response, 405, {'error': 'method_not_allowed'});",
   );
   final createFields = _section(
