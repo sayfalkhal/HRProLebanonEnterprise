@@ -804,7 +804,7 @@ class CompanyDashboardPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          RecruitmentRequestCapabilityGate(
+                          RecruitmentRequestAccessGate(
                             company: company,
                             child: SizedBox(
                               width: metricWidth,
