@@ -31,6 +31,11 @@ void main() {
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
   );
+  final lockedRequest = _section(
+    requests,
+    'Future<Map<String, dynamic>?> _lockedRequest(',
+    'Future<void> _requireStaffingPlanLine(',
+  );
   final cancelReleasePath = _section(
     closeOrCancel,
     "if (action == 'cancel') {",
@@ -64,6 +69,12 @@ void main() {
       closeOrCancel,
       'final before = await _lockedRequest(tx, company, request);',
       'UPDATE hr.recruitment_request SET status=@status',
+    );
+    expect(lockedRequest, contains('FROM hr.recruitment_request'));
+    expect(lockedRequest, contains('FOR UPDATE'));
+    expect(
+      lockedRequest,
+      contains('WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)'),
     );
     _expectBefore(
       closeOrCancel,
