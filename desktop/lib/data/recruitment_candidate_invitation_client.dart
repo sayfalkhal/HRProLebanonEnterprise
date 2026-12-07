@@ -78,8 +78,8 @@ class CandidateInvitationList {
 
 /// Client for the scoped internal invitation endpoints.
 ///
-/// Raw one-time tokens are deliberately discarded. This client never exposes
-/// them to widgets, persistence, logs, or clipboard actions.
+/// Returns a newly-created raw token only for the one-time authorized HR
+/// receipt. The caller must not persist, log, copy, or reuse it after display.
 class RecruitmentCandidateInvitationClient {
   const RecruitmentCandidateInvitationClient(this.host);
 
