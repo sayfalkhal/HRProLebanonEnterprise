@@ -184,7 +184,7 @@ class _RecruitmentCandidateInvitationsPageState
 
   Future<void> _reissue(CandidateInvitation invitation) async {
     if (!_canManage ||
-        !const {'issued', 'revoked', 'expired'}.contains(invitation.status) ||
+        !['issued', 'revoked', 'expired'].contains(invitation.status) ||
         invitation.replacementInvitationId != null) {
       return;
     }
@@ -473,7 +473,7 @@ class _RecruitmentCandidateInvitationsPageState
                     icon: const Icon(Icons.block),
                   ),
                 if (_canManage &&
-                    const {'issued', 'revoked', 'expired'}.contains(invitation.status) &&
+                    ['issued', 'revoked', 'expired'].contains(invitation.status) &&
                     invitation.replacementInvitationId == null)
                   IconButton(
                     key: ValueKey('candidate-invitation-reissue-${invitation.id}'),
