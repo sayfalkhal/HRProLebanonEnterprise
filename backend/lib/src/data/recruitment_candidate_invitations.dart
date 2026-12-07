@@ -17,6 +17,20 @@ final class RecruitmentCandidateInvitations {
     required String request,
   }) => pool.runTx((tx) async {
     await _setActor(tx, actor);
+    final access = await tx.execute(
+      Sql.named('''
+        SELECT hr.recruitment_request_has_access(
+          CAST(@company AS uuid),CAST(@request AS uuid),
+          'recruitment.candidate_invitation.read')
+          OR hr.recruitment_request_has_access(
+            CAST(@company AS uuid),CAST(@request AS uuid),
+            'recruitment.candidate_invitation.manage')
+      '''),
+      parameters: {'company': company,'request': request},
+    );
+    if (access.isEmpty || access.single[0] != true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(
       Sql.named('''
         SELECT invitation_id::text,request_id::text,reservation_id::text,
