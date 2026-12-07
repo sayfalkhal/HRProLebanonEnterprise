@@ -133,6 +133,7 @@ class RecruitmentRequestClient {
     required String reason,
     String? budgetAmount,
     String? budgetCurrency,
+    required List<Map<String, dynamic>> budgetAllocationRanges,
     bool headcountExceptionRequested = false,
     String? headcountExceptionReason,
     bool budgetExceptionRequested = false,
@@ -169,6 +170,7 @@ class RecruitmentRequestClient {
         'reason': reason,
         'budget_amount': budgetAmount,
         'budget_currency': budgetCurrency,
+        'budget_allocation_ranges': budgetAllocationRanges,
         'headcount_exception_requested': headcountExceptionRequested,
         'headcount_exception_reason': headcountExceptionRequested
             ? headcountExceptionReason?.trim()
