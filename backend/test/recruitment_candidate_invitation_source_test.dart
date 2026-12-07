@@ -48,8 +48,20 @@ void main() {
       expect(migration, contains('invitation event actor/operation mismatch'));
       expect(migration, contains('DEFERRABLE INITIALLY DEFERRED'));
       expect(migration, contains('invitation version lacks matching audit event'));
-      expect(migration, contains('SET search_path=pg_catalog,hr AS $\\nBEGIN\\n  IF NOT EXISTS'));
-      expect(migration, contains('END\\n$;\\nREVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()'));
+      expect(migration, contains(
+        [
+          'SET search_path=pg_catalog,hr AS $$',
+          'BEGIN',
+          '  IF NOT EXISTS',
+        ].join('\n'),
+      ));
+      expect(migration, contains(
+        [
+          'END',
+          '$$;',
+          'REVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()',
+        ].join('\n'),
+      ));
       expect(migration, contains('candidate invitation events are append-only'));
     });
 
