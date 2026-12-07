@@ -49,7 +49,35 @@ final class RecruitmentOfferWorkflow {
       '''),
       parameters:{'company':company,'request':request},
     );
-    return {'items':rows.map((row)=>row.toColumnMap()).toList()};
+    final capabilityRows=await tx.execute(
+      Sql.named('''
+        SELECT
+          hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.request.manage')
+            AND hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.offer.manage') AS can_manage,
+          hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.request.manage')
+            AND hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.offer.approve') AS can_approve,
+          hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.request.manage')
+            AND hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.offer.manage') AS can_confirm_actual_start
+      '''),
+      parameters:{'company':company,'request':request},
+    );
+    if(capabilityRows.isEmpty) throw const OperationDenied();
+    return {
+      'items':rows.map((row)=>row.toColumnMap()).toList(),
+      'capabilities':capabilityRows.single.toColumnMap(),
+    };
   });
 
   Future<Map<String,dynamic>> create({
