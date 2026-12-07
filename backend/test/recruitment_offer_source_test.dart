@@ -81,7 +81,8 @@ void main() {
 
     test('internal offer draft, submit and approval are versioned and scoped', () {
       expect(workflow,contains("i.status='consumed'"));
-      expect(workflow,contains("status='draft' AND version=@version"));
+      expect(workflow,contains("status IN ('draft','approved') AND version=@version"));
+      expect(workflow,contains("'approval_reset'"));
       expect(workflow,contains("event:'submitted_for_approval'"));
       expect(workflow,contains("permission:'recruitment.offer.approve'"));
       expect(workflow,contains('actor:actor'));
