@@ -6,6 +6,12 @@ void main() {
   final migration =
       File('../db/migrations/151_recruitment_candidate_invitations.sql')
           .readAsStringSync();
+  final data =
+      File('lib/src/data/recruitment_candidate_invitations.dart').readAsStringSync();
+  final route = File(
+    'lib/src/infrastructure/recruitment_candidate_invitation_request.dart',
+  ).readAsStringSync();
+  final api = File('lib/src/infrastructure/api.dart').readAsStringSync();
 
   group('F10 candidate invitation source contract (NOT RUN)', () {
     test('persists token digest and reserved-seat identity only', () {
@@ -73,4 +79,20 @@ void main() {
       expect(migration, contains("interval '7 days'"));
     });
   });
+    test('tokens are cryptographically generated and only returned once', () {
+      expect(route, contains('Random.secure()'));
+      expect(route, contains('sha256.convert(utf8.encode(secret))'));
+      expect(route, contains("payload['token'] = secret"));
+      expect(route, contains("payload['token_available'] = false"));
+      expect(route, isNot(contains('candidate_email')));
+      expect(route, isNot(contains('sendEmail')));
+      expect(data, isNot(contains('token_digest::text')));
+    });
+
+    test('invitation routes are reachable through the API dispatcher', () {
+      expect(api, contains("import 'recruitment_candidate_invitation_request.dart';"));
+      expect(api, contains('_recruitmentCandidateInvitationRequest.handle(request)'));
+      expect(route, contains('recruitment.candidate_invitation.manage'));
+      expect(data, contains('recruitment.candidate_invitation.manage'));
+    });
 }
