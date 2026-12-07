@@ -78,7 +78,6 @@ void main() {
       expect(migration, contains('hr.recruitment_request_has_access('));
       expect(migration, contains("interval '7 days'"));
     });
-  });
     test('tokens are cryptographically generated and only returned once', () {
       expect(route, contains('Random.secure()'));
       expect(route, contains('sha256.convert(utf8.encode(secret))'));
@@ -95,4 +94,5 @@ void main() {
       expect(route, contains('recruitment.candidate_invitation.manage'));
       expect(data, contains('recruitment.candidate_invitation.manage'));
     });
+  });
 }
