@@ -208,6 +208,11 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF OLD.version>=2147483647 THEN
+    RAISE EXCEPTION 'offer version is exhausted'
+      USING ERRCODE='P0409';
+  END IF;
+
   IF NEW.offer_id IS DISTINCT FROM OLD.offer_id
       OR NEW.company_id IS DISTINCT FROM OLD.company_id
       OR NEW.request_id IS DISTINCT FROM OLD.request_id
