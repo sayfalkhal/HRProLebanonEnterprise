@@ -458,8 +458,82 @@ final class RecruitmentRequest {
   String? _amount(Object? value) {
     if (value == null) return null;
     if (value is! String ||
-        value.length > 64 ||
-        !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(value)) {
+        value.length > 21 ||
+        !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?
+  }
+
+  String? _currency(Object? value) {
+    if (value == null) return null;
+    if (value is! String || !{'USD','LBP'}.contains(value)) {
+      throw const FormatException('Invalid budget_currency.');
+    }
+    return value;
+  }
+
+  bool _boolean(Object? value, String name) {
+    if (value is! bool) throw FormatException('Invalid $name.');
+    return value;
+  }
+
+  String _text(Object? value,String name,int max,{bool required=false}) {
+    final raw = value ?? '';
+    if (raw is! String || raw.contains('\u0000') ||
+        raw.trim().runes.length > max ||
+        (required && raw.trim().isEmpty)) {
+      throw FormatException('Invalid $name.');
+    }
+    return raw.trim();
+  }
+
+  int _policyVersion(HttpRequest request) {
+    final value = int.tryParse(request.headers.value('if-match') ?? '');
+    if (value == null || value < 0 || value > 2147483646) {
+      throw const FormatException('Invalid policy version.');
+    }
+    return value;
+  }
+
+  Future<Map<String, dynamic>> _body(HttpRequest request) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('JSON is required.');
+    }
+    final bytes = <int>[];
+    await request.timeout(const Duration(seconds: 5)).forEach((chunk) {
+      if (bytes.length + chunk.length > 16384) {
+        throw const FormatException('Recruitment request is too large.');
+      }
+      bytes.addAll(chunk);
+    });
+    final value = jsonDecode(utf8.decode(bytes));
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Recruitment request object is required.');
+    }
+    return value;
+  }
+
+  Future<void> _emptyBody(HttpRequest request) async {
+    var hasBytes = false;
+    await request.timeout(const Duration(seconds: 5)).forEach((chunk) {
+      if (chunk.isNotEmpty) hasBytes = true;
+    });
+    if (hasBytes) throw const FormatException('Body must be empty.');
+  }
+
+  void _onlyKeys(Map<String, dynamic> body, Set<String> allowed) {
+    if (body.keys.any((key) => !allowed.contains(key))) {
+      throw const FormatException('Unexpected recruitment request field.');
+    }
+  }
+
+  void _noQuery(HttpRequest request) {
+    if (request.uri.hasQuery) throw const FormatException('Query unsupported.');
+  }
+}
+).hasMatch(value)) {
+      throw const FormatException('Invalid budget_amount.');
+    }
+    final parts = value.split('.');
+    if (parts.first.length > 16 || parts.length == 2 && parts[1].length > 4) {
       throw const FormatException('Invalid budget_amount.');
     }
     return value;
