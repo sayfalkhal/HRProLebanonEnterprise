@@ -57,7 +57,7 @@ void main() {
       expect(migration, contains('invitation version lacks matching audit event'));
       expect(migration, contains(
         [
-          'SET search_path=pg_catalog,hr AS $$',
+          r'SET search_path=pg_catalog,hr AS $',
           'BEGIN',
           '  IF NOT EXISTS',
         ].join('\n'),
@@ -65,7 +65,7 @@ void main() {
       expect(migration, contains(
         [
           'END',
-          '$$;',
+          r'$;',
           'REVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()',
         ].join('\n'),
       ));
