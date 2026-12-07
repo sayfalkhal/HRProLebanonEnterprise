@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 
 void main() {
   final migration = File('../db/migrations/149_recruitment_requests_approval.sql');
+  final budgetMigration = File('../db/migrations/150_recruitment_budget_allocations.sql');
   final data = File('lib/src/data/recruitment_requests.dart');
   final handler = File('lib/src/infrastructure/recruitment_request.dart');
 
@@ -43,6 +44,26 @@ void main() {
     expect(service, contains("SET released_quantity=approved_quantity-occupied_quantity"));
     expect(service, contains("'released_unfilled_headcount': reservations.single[3]"));
     expect(service, contains("'headcount_reservation_released'"));
+  });
+
+  test('explicit budget ranges are exact, same-line, and bounded by supplied ranges', () {
+    final schema = budgetMigration.readAsStringSync();
+    final service = data.readAsStringSync();
+    final api = handler.readAsStringSync();
+
+    expect(schema, contains('first_seat_ordinal integer NOT NULL'));
+    expect(schema, contains('last_seat_ordinal integer NOT NULL'));
+    expect(schema, contains('amount_per_seat numeric NOT NULL'));
+    expect(schema, contains('recruitment_budget_allocation_presence'));
+    expect(schema, contains('recruitment_staffing_plan_line_budget'));
+    expect(service, contains('_createBudgetAllocationRanges('));
+    expect(service, contains('budget_allocation_ranges'));
+    expect(service, contains('released_unfilled_budget_amount'));
+    expect(api, contains('first_seat_ordinal'));
+    expect(api, contains('last_seat_ordinal'));
+    expect(api, contains('amount_per_seat'));
+    expect(service, isNot(contains('for (var ordinal')));
+    expect(service, isNot(contains('remaining_budget')));
   });
 
   test('line selection, scoped metadata, receipt, and capabilities match API contract', () {
