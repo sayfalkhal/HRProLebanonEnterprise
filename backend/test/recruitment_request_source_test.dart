@@ -238,7 +238,7 @@ void main() {
         'recruitment_reservation_access',
       ]) {
         expect(migration, contains('AS \\$$delimiter\\$'));
-        expect(migration, contains('\\n\\$$delimiter\\$;'));
+        expect(migration, contains('\n\\$delimiter\\$;'));
       }
       expect(anyApproverFunction, contains('AS \\$recruitment_any_approver_access\\$'));
       expect(activeTitleFunction, contains('AS \\$recruitment_job_title_is_active\\$'));
