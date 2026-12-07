@@ -250,6 +250,7 @@ void main() {
       expect(createReservation, contains('company_id,request_id,staffing_plan_line_id,approved_quantity'));
       expect(createReservation, contains('CAST(@line AS uuid),@quantity'));
       expect(createReservation, contains('RETURNING reservation_id::text'));
+      expect(decide, contains('await _createReservation('));
       expect(createReservation, isNot(contains('for (')));
       expect(createReservation, isNot(contains('while (')));
       expect(createReservation, isNot(contains('generate_series')));
