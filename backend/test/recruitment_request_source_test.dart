@@ -17,6 +17,9 @@ void main() {
   final migration =
       File('../db/migrations/149_recruitment_requests_approval.sql')
           .readAsStringSync();
+  final budgetMigration =
+      File('../db/migrations/150_recruitment_budget_allocations.sql')
+          .readAsStringSync();
 
   final list = _section(
     requests,
@@ -255,6 +258,24 @@ void main() {
       expect(createReservation, isNot(contains('while (')));
       expect(createReservation, isNot(contains('generate_series')));
       expect(createReservation, isNot(contains('_createReservations')));
+    });
+  });
+  group('F09 budget-exception and exact-allocation source contract (NOT RUN)', () {
+    test('budget exception binds senior stage and special permission to actor', () {
+      expect(decide, contains("final senior = current['stage_key'] == 'senior';"));
+      expect(decide, contains("before['budget_exception_requested'] == true"));
+      expect(decide, contains("senior && !approveBudgetException"));
+      expect(decide, contains("'recruitment_request.budget_exception.approve'"));
+      expect(decide, contains('throw const OperationDenied();'));
+    });
+
+    test('allocation input is exact and reservation identity cannot be deleted', () {
+      expect(budgetMigration, contains("jsonb_typeof(item->'amount_per_seat')<>'string'"));
+      expect(budgetMigration, contains('scale((item->>\'amount_per_seat\')::numeric)>4'));
+      expect(budgetMigration, contains("(item->>'amount_per_seat')::numeric>=10000000000000000"));
+      expect(budgetMigration, contains('recruitment_budget_allocation_range_guard'));
+      expect(budgetMigration, contains('hr.prevent_recruitment_headcount_reservation_delete()'));
+      expect(budgetMigration, contains('recruitment_headcount_reservation_no_delete'));
     });
   });
 }
