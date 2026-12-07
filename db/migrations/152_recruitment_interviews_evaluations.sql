@@ -443,15 +443,12 @@ ALTER TABLE hr.recruitment_interview_evaluation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_interview_evaluation_event ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY recruitment_interview_read ON hr.recruitment_interview FOR SELECT USING (
-  hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read')
-  AND (
-    hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
-    OR hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
-    OR (hr.recruitment_interview_is_evaluator(
-        company_id,interview_id,hr.actor_id())
-      AND hr.recruitment_interview_access(
-        company_id,interview_id,'recruitment.interview.evaluate'))
-  )
+  hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
+  OR hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
+  OR (hr.recruitment_interview_is_evaluator(
+      company_id,interview_id,hr.actor_id())
+    AND hr.recruitment_interview_access(
+      company_id,interview_id,'recruitment.interview.evaluate'))
 );
 CREATE POLICY recruitment_interview_insert ON hr.recruitment_interview FOR INSERT WITH CHECK (
   created_by=hr.actor_id() AND last_changed_by=hr.actor_id()
