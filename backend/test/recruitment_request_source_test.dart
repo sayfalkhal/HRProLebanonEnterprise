@@ -70,6 +70,17 @@ void main() {
     expect(service, isNot(contains('remaining_budget')));
   });
 
+  test('migration150 denies reservation deletion and guards draft range precision', () {
+    final schema = budgetMigration.readAsStringSync();
+
+    expect(schema, contains('recruitment_headcount_reservation_no_delete'));
+    expect(schema, contains('prevent_recruitment_headcount_reservation_delete'));
+    expect(schema, contains(r"jsonb_typeof(item->'amount_per_seat')<>'string'"));
+    expect(schema, contains(r"scale((item->>'amount_per_seat')::numeric)>4"));
+    expect(schema, contains(r"(item->>'amount_per_seat')::numeric>=10000000000000000"));
+    expect(schema, contains(r"(item->>'amount_per_seat') !~ '^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$'"));
+  });
+
   test('line selection, scoped metadata, receipt, and capabilities match API contract', () {
     final schema = migration.readAsStringSync();
     final service = data.readAsStringSync();
