@@ -143,17 +143,24 @@ final class RecruitmentOfferWorkflow {
           UPDATE hr.recruitment_offer
           SET salary_amount=CAST(@amount AS numeric),salary_currency=@currency,
             pay_period=@period,expected_start_date=CAST(@start AS date),
-            expires_at=CAST(@expires AS timestamptz),version=version+1,
-            last_change_kind='draft_updated',last_changed_by=CAST(@actor AS uuid),
+            expires_at=CAST(@expires AS timestamptz),
+            status=CASE WHEN status='approved' THEN 'pending_approval' ELSE status END,
+            approved_by=CASE WHEN status='approved' THEN NULL ELSE approved_by END,
+            approved_at=CASE WHEN status='approved' THEN NULL ELSE approved_at END,
+            version=version+1,
+            last_change_kind=CASE WHEN status='approved'
+              THEN 'approval_reset' ELSE 'draft_updated' END,
+            last_changed_by=CAST(@actor AS uuid),
             last_operation=CAST(@operation AS uuid),updated_at=now()
           WHERE company_id=CAST(@company AS uuid)
             AND request_id=CAST(@request AS uuid)
             AND offer_id=CAST(@offer AS uuid)
-            AND status='draft' AND version=@version
+            AND status IN ('draft','approved') AND version=@version
           RETURNING offer_id::text,request_id::text,invitation_id::text,
             reservation_id::text,seat_ordinal,salary_amount::text,
             salary_currency,pay_period,expected_start_date::text,
-            expires_at::text,status,version,created_by::text,created_at::text
+            expires_at::text,status,last_change_kind,version,
+            created_by::text,created_at::text
         '''),
         parameters:{
           'amount':salaryAmount,'currency':salaryCurrency,'period':payPeriod,
@@ -165,7 +172,8 @@ final class RecruitmentOfferWorkflow {
       if(rows.isEmpty) throw const OperationDenied();
       final result=rows.single.toColumnMap();
       await _event(tx,company:company,offer:offer,
-        version:result['version'] as int,type:'draft_updated',
+        version:result['version'] as int,
+        type:result['last_change_kind'] as String,
         actor:actor,operation:operation);
       return result;
     },
