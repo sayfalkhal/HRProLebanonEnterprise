@@ -1,0 +1,247 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+String _section(String source, String start, String end) {
+  final first = source.indexOf(start);
+  expect(first, isNonNegative, reason: 'missing source start: $start');
+  final last = source.indexOf(end, first + start.length);
+  expect(last, greaterThan(first), reason: 'missing source boundary: $end');
+  return source.substring(first, last);
+}
+
+void main() {
+  final requests = File('lib/src/data/recruitment_requests.dart').readAsStringSync();
+  final route = File('lib/src/infrastructure/recruitment_request.dart')
+      .readAsStringSync();
+  final migration =
+      File('../db/migrations/149_recruitment_requests_approval.sql')
+          .readAsStringSync();
+
+  final list = _section(
+    requests,
+    'Future<Map<String, dynamic>> list({',
+    'Future<Map<String, dynamic>> detail({',
+  );
+  final create = _section(
+    requests,
+    'Future<Map<String, dynamic>> create({',
+    'Future<Map<String, dynamic>> updateDraft({',
+  );
+  final updateDraft = _section(
+    requests,
+    'Future<Map<String, dynamic>> updateDraft({',
+    'Future<Map<String, dynamic>> submit({',
+  );
+  final submit = _section(
+    requests,
+    'Future<Map<String, dynamic>> submit({',
+    'Future<Map<String, dynamic>> decide({',
+  );
+  final decide = _section(
+    requests,
+    'Future<Map<String, dynamic>> decide({',
+    'Future<Map<String, dynamic>> closeOrCancel({',
+  );
+  final closeOrCancel = _section(
+    requests,
+    'Future<Map<String, dynamic>> closeOrCancel({',
+    'Future<Map<String, dynamic>> approvalPolicy({',
+  );
+  final currentStage = _section(
+    requests,
+    'Future<Map<String, dynamic>> _currentStage(',
+    'Future<Map<String, dynamic>?> _currentStageIn(',
+  );
+  final currentStageIn = _section(
+    requests,
+    'Future<Map<String, dynamic>?> _currentStageIn(',
+    'Future<bool> _isFinalStage(',
+  );
+  final requestBranch = _section(
+    requests,
+    'Future<List<String>?> _requestBranch(',
+    'Future<Map<String, dynamic>?> _requestRow(',
+  );
+  final eventWriter = _section(
+    requests,
+    'Future<void> _event(',
+    'Future<void> _setActor(',
+  );
+
+  final handler = _section(
+    route,
+    'Future<bool> handle(HttpRequest request) async {',
+    'Map<String, dynamic> _createFields(',
+  );
+  final createFields = _section(
+    route,
+    'Map<String, dynamic> _createFields(',
+    'Map<String, dynamic> _editFields(',
+  );
+  final decisionFields = _section(
+    route,
+    'Map<String, dynamic> _decisionFields(',
+    'Map<String, dynamic> _reasonFields(',
+  );
+  final policyFields = _section(
+    route,
+    'List<Map<String, dynamic>> _policyFields(',
+    'Map<String, dynamic> _listQuery(',
+  );
+
+  final requestGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_request_update()',
+    'CREATE TRIGGER recruitment_request_update_guard',
+  );
+  final decisionGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_approval_decision()',
+    'CREATE TRIGGER recruitment_approval_decision_guard',
+  );
+  final eventPresenceGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_event_presence()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_event_presence()',
+  );
+  final anyApproverFunction = _section(
+    migration,
+    'CREATE FUNCTION hr.recruitment_any_approver_access(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_any_approver_access(uuid,uuid) FROM PUBLIC;',
+  );
+  final activeTitleFunction = _section(
+    migration,
+    'CREATE FUNCTION hr.recruitment_job_title_is_active(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_job_title_is_active(uuid,uuid) FROM PUBLIC;',
+  );
+
+  group('F09 recruitment request source contract (NOT RUN)', () {
+    test('request access is company and stored-branch scoped', () {
+      expect(handler, contains('final token = bearerToken(request);'));
+      expect(handler, contains('store.sessionUser(token)'));
+      expect(list, contains('WHERE company_id=CAST(@company AS uuid)'));
+      expect(list, contains(
+        "hr.recruitment_request_has_access(\n            company_id,id,'recruitment.request.read')",
+      ));
+      expect(create, contains("scopePermissions: const ['recruitment.request.manage']"));
+      expect(create, contains('hr.recruitment_department_branch('));
+      expect(create, contains('if (rows.isEmpty) throw const OperationDenied();'));
+      expect(requestBranch, contains('hr.recruitment_request_branch_scope('));
+      expect(requestBranch, contains('if (rows.isEmpty) throw const OperationDenied();'));
+      expect(
+        migration,
+        contains("CREATE POLICY recruitment_request_read ON hr.recruitment_request"),
+      );
+      expect(
+        migration,
+        contains("hr.recruitment_request_has_access(company_id,id,'recruitment.request.read')"),
+      );
+    });
+
+    test('submission snapshots HR, inserted levels, then terminal senior review', () {
+      expect(submit, contains("before['version'] != version"));
+      expect(submit, contains("before['status'] != 'draft'"));
+      final hrStep = submit.indexOf(
+        "VALUES(CAST(@company AS uuid),CAST(@request AS uuid),1,'hr',",
+      );
+      final insertedStages = submit.indexOf('for (final row in extras)');
+      final seniorStep = submit.indexOf(
+        "VALUES(CAST(@company AS uuid),CAST(@request AS uuid),32,'senior',",
+      );
+      expect(hrStep, isNonNegative);
+      expect(insertedStages, greaterThan(hrStep));
+      expect(seniorStep, greaterThan(insertedStages));
+      expect(currentStageIn, contains('AND decision IS NULL'));
+      expect(currentStageIn, contains('ORDER BY step_number LIMIT 1'));
+      expect(policyFields, contains('value.length > 30'));
+      expect(policyFields, contains("{'hr','senior'}.contains(stage)"));
+      expect(policyFields, contains('position < 2 || position > 31'));
+      expect(policyFields, contains('!keys.add(stage)'));
+      expect(policyFields, contains('!positions.add(position)'));
+    });
+
+    test('requester self-approval and out-of-order decisions are denied', () {
+      expect(currentStage, contains("requestRow['created_by'] == actor"));
+      expect(decide, contains("before['created_by'] == actor"));
+      expect(decide, contains("current['step_number'] != stage['step_number']"));
+      expect(decide, contains("current['permission'] != permission"));
+      expect(decisionGuard, contains('r.created_by<>hr.actor_id()'));
+      expect(decisionGuard, contains('prior.step_number<NEW.step_number'));
+      expect(decisionGuard, contains('prior.decision IS NULL'));
+      expect(decisionGuard, contains('approval step is not current or self approval is forbidden'));
+    });
+
+    test('exceptions require explicit stage, request, permission and reason', () {
+      expect(decide, contains("permissions.add('recruitment_request.budget_exception.approve')"));
+      expect(decide, contains("'recruitment_request.budget_exception.approve'"));
+      expect(decide, contains('if ((!senior && (approveHeadcountException || approveBudgetException))'));
+      expect(decide, contains("before['headcount_exception_requested'] != true"));
+      expect(decide, contains("before['budget_exception_requested'] != true"));
+      expect(decide, contains("decision == 'reject' &&"));
+      expect(decide, contains('await _hasScopePermission('));
+      expect(createFields, contains('required: headcountException'));
+      expect(createFields, contains('required: budgetException'));
+      expect(decisionFields, contains("!{'approve','reject'}.contains(decision)"));
+      expect(
+        decisionFields,
+        contains("required: decision == 'reject' ||"),
+      );
+      expect(decisionFields, contains('body[\'approve_headcount_exception\'] == true'));
+      expect(decisionFields, contains('body[\'approve_budget_exception\'] == true'));
+      expect(
+        migration,
+        contains("hr.recruitment_scope_access(\n            NEW.company_id,NEW.branch_id,'recruitment_request.budget_exception.approve')"),
+      );
+      expect(migration, contains('headcount exception requires explicit senior approval'));
+      expect(migration, contains('budget exception requires explicit special approval'));
+    });
+
+    test('version and audit records are actor and operation bound', () {
+      for (final mutation in [create, updateDraft, submit, decide, closeOrCancel]) {
+        expect(mutation, contains('operations.apply('));
+        expect(mutation, contains('canonicalInput:'));
+      }
+      expect(updateDraft, contains('final before = await _lockedRequest('));
+      expect(updateDraft, contains("before['version'] != version"));
+      expect(updateDraft, contains("before['status'] != 'draft'"));
+      expect(
+        requestGuard,
+        contains('NEW.version<>OLD.version+1'),
+      );
+      expect(requestGuard, contains('NEW.last_changed_by IS DISTINCT FROM hr.actor_id()'));
+      expect(requestGuard, contains('NEW.last_operation IS DISTINCT FROM NULLIF(current_setting'));
+      expect(eventWriter, contains(
+        'company_id,request_id,version,event_type,from_status,to_status,',
+      ));
+      expect(eventWriter, contains('actor_id,operation_id,details'));
+      expect(eventPresenceGuard, contains('e.version=NEW.version'));
+      expect(eventPresenceGuard, contains('e.actor_id=NEW.last_changed_by'));
+      expect(eventPresenceGuard, contains('e.operation_id=NEW.last_operation'));
+      expect(eventPresenceGuard, contains('e.to_status=NEW.status'));
+      expect(migration, contains('recruitment audit events are append only'));
+      expect(migration, contains('CREATE CONSTRAINT TRIGGER recruitment_request_event_presence'));
+    });
+
+    test('migration functions use valid paired dollar delimiters', () {
+      for (final definition in [
+        anyApproverFunction,
+        activeTitleFunction,
+        eventPresenceGuard,
+      ]) {
+        expect(definition, contains(' AS $$'));
+        expect(definition.trimRight(), endsWith('$$;'));
+      }
+    });
+  });
+}
+
+/*
+ * F09 v1.2 reservation/accounting and v1.4 capability source assertions are
+ * intentionally pending W4's follow-up. The reviewed W4 head a9170c3 predates
+ * those contracts and contains no plan-line seat identity or capability
+ * projection. The matrices record the approved target and source gap.
+ *
+ * No source tests, checks, builds, analysis, formatting, code generation, or
+ * database setup have been run. This test source is NOT RUN.
+ */
