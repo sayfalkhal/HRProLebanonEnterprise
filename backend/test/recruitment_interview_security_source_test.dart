@@ -35,6 +35,41 @@ void main() {
     'CREATE POLICY recruitment_interview_read',
     'CREATE POLICY recruitment_interview_insert',
   );
+  final interviewInsertPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_insert',
+    'CREATE POLICY recruitment_interview_update',
+  );
+  final interviewUpdatePolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_update',
+    'CREATE POLICY recruitment_interview_evaluator_read',
+  );
+  final interviewEventReadPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_event_read',
+    'CREATE POLICY recruitment_interview_event_insert',
+  );
+  final interviewEventInsertPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_event_insert',
+    'CREATE POLICY recruitment_interview_evaluation_read',
+  );
+  final evaluationEventReadPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluation_event_read',
+    'CREATE POLICY recruitment_interview_evaluation_event_insert',
+  );
+  final evaluationEventInsertPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluation_event_insert',
+    'GRANT SELECT,INSERT,UPDATE ON hr.recruitment_interview TO hr_app;',
+  );
+  final interviewGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_interview()',
+    'CREATE TRIGGER recruitment_interview_guard',
+  );
   final evaluatorReadPolicy = _section(
     policies,
     'CREATE POLICY recruitment_interview_evaluator_read',
@@ -108,6 +143,54 @@ void main() {
       expect(list, contains('i.request_id=CAST(@request AS uuid)'));
       expect(evaluationMutations, contains('r.branch_id::text'));
       expect(evaluationMutations, contains("'recruitment.interview.evaluate'"));
+    });
+
+    test('scheduling requires a consumed invitation for the same request and scoped write access', () {
+      expect(interviewGuard, contains('FROM hr.recruitment_candidate_invitation'));
+      expect(interviewGuard, contains('WHERE company_id=NEW.company_id'));
+      expect(interviewGuard, contains('AND request_id=NEW.request_id'));
+      expect(interviewGuard, contains('AND invitation_id=NEW.invitation_id'));
+      expect(interviewGuard, contains('FOR KEY SHARE'));
+      expect(interviewGuard, contains("invitation_status IS DISTINCT FROM 'consumed'"));
+      expect(interviewGuard, contains('interview requires a consumed same-request invitation'));
+
+      expect(interviewInsertPolicy, contains('created_by=hr.actor_id()'));
+      expect(interviewInsertPolicy, contains('last_changed_by=hr.actor_id()'));
+      expect(interviewInsertPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')",
+      ));
+      expect(interviewInsertPolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.interview.assign')",
+      ));
+      expect(interviewUpdatePolicy, contains(
+        "hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')",
+      ));
+      expect(interviewUpdatePolicy, contains(
+        "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')",
+      ));
+    });
+
+    test('interview and evaluation event RLS is permission and actor scoped', () {
+      expect(interviewEventReadPolicy, contains(
+        "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')",
+      ));
+      expect(interviewEventInsertPolicy, contains('actor_id=hr.actor_id()'));
+      expect(interviewEventInsertPolicy, contains(
+        "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')",
+      ));
+
+      expect(evaluationEventReadPolicy, contains(
+        "'recruitment.interview.notes.read'",
+      ));
+      expect(evaluationEventReadPolicy, contains('e.evaluator_id=hr.actor_id()'));
+      expect(evaluationEventReadPolicy, contains(
+        "'recruitment.interview.evaluate'",
+      ));
+      expect(evaluationEventInsertPolicy, contains('actor_id=hr.actor_id()'));
+      expect(evaluationEventInsertPolicy, contains('e.evaluator_id=hr.actor_id()'));
+      expect(evaluationEventInsertPolicy, contains(
+        "'recruitment.interview.evaluate'",
+      ));
     });
 
     test('assigned evaluators can read their schedule; interview list is scoped', () {
