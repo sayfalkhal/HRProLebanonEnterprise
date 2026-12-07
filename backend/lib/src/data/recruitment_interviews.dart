@@ -127,7 +127,9 @@ final class RecruitmentInterviews {
         FOR UPDATE
       '''),parameters:{'company':company,'request':request,'interview':interview});
       if(current.isEmpty) throw const OperationDenied();
-      if(current.single[0]!=version) throw const OperationConflict();
+      if(current.single[0]!=version || version>=2147483647) {
+        throw const OperationConflict();
+      }
       final rows=await tx.execute(Sql.named('''
         UPDATE hr.recruitment_interview
         SET starts_at=CAST(@starts AS timestamptz),
@@ -177,19 +179,22 @@ final class RecruitmentInterviews {
         FOR UPDATE
       '''),parameters:{'company':company,'request':request,'interview':interview});
       if(current.isEmpty) throw const OperationDenied();
-      if(current.single[0]!=version) throw const OperationConflict();
+      if(current.single[0]!=version || evaluators.length>2147483647-version) {
+        throw const OperationConflict();
+      }
       final assigned=[];
       var next=version;
       for(final evaluator in evaluators) {
         final changed=await tx.execute(Sql.named('''
           INSERT INTO hr.recruitment_interview_evaluator(
-            company_id,interview_id,evaluator_id,assigned_by,operation_id)
+            company_id,interview_id,evaluator_id,event_version,assigned_by,operation_id)
           VALUES(CAST(@company AS uuid),CAST(@interview AS uuid),
-            CAST(@evaluator AS uuid),CAST(@actor AS uuid),CAST(@operation AS uuid))
+            CAST(@evaluator AS uuid),@event_version,CAST(@actor AS uuid),
+            CAST(@operation AS uuid))
           RETURNING evaluator_id::text,assigned_by::text,assigned_at::text
         '''),parameters:{
           'company':company,'interview':interview,'evaluator':evaluator,
-          'actor':actor,'operation':operation,
+          'event_version':next+1,'actor':actor,'operation':operation,
         });
         if(changed.isEmpty) throw const OperationConflict();
         final update=await tx.execute(Sql.named('''
@@ -264,7 +269,8 @@ final class RecruitmentInterviews {
         FOR UPDATE
       '''),parameters:{'company':company,'interview':interview,'evaluation':evaluation});
       if(current.isEmpty) throw const OperationDenied();
-      if(current.single[0]!=version || current.single[1]!='draft') {
+      if(current.single[0]!=version || version>=2147483647 ||
+          current.single[1]!='draft') {
         throw const OperationConflict();
       }
       final rows=await tx.execute(Sql.named('''
@@ -307,7 +313,8 @@ final class RecruitmentInterviews {
         FOR UPDATE
       '''),parameters:{'company':company,'interview':interview,'evaluation':evaluation});
       if(current.isEmpty) throw const OperationDenied();
-      if(current.single[0]!=version || current.single[1]!='draft') {
+      if(current.single[0]!=version || version>=2147483647 ||
+          current.single[1]!='draft') {
         throw const OperationConflict();
       }
       final rows=await tx.execute(Sql.named('''
