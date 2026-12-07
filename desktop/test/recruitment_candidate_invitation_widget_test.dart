@@ -56,12 +56,14 @@ class _InvitationServer {
   final List<String> methodsAndPaths = [];
   Map<String, dynamic>? lastIssueBody;
   String? lastIfMatch;
+  final List<String?> ifMatches = [];
   bool replayIssue = false;
   int _nextId = 2;
 
   Future<http.Response> handle(http.Request request) async {
     methodsAndPaths.add('${request.method} ${request.url.path}');
     lastIfMatch = request.headers['if-match'];
+    ifMatches.add(lastIfMatch);
     if (request.method == 'GET' && request.url.path.endsWith('/invitations')) {
       return _json({
         'items': items,
@@ -234,7 +236,7 @@ void main() {
       expect(server.methodsAndPaths, contains(
         'POST /v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/invitations/invitation-synthetic-1/revoke',
       ));
-      expect(server.lastIfMatch, '1');
+      expect(server.ifMatches, contains('1'));
 
       await tester.tap(find.byKey(const ValueKey('candidate-invitation-reissue-invitation-synthetic-1')));
       await _settle(tester);
@@ -247,6 +249,7 @@ void main() {
       await _settle(tester);
       expect(find.text('synthetic-one-time-secret'), findsNothing);
       expect(server.methodsAndPaths.any((value) => value.endsWith('/invitation-synthetic-1/reissue')), isTrue);
+      expect(server.ifMatches, contains('2'));
     });
 
     testWidgets('profile submission stays disabled and privacy status is visible', (
