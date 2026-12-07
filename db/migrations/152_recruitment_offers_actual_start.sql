@@ -91,7 +91,7 @@ CREATE TABLE hr.recruitment_headcount_reservation_seat (
   seat_ordinal integer NOT NULL CHECK (seat_ordinal>0),
   offer_id uuid NOT NULL,
   employee_id uuid NOT NULL,
-  actual_start_date date NOT NULL CHECK (actual_start_date<=CURRENT_DATE),
+  actual_start_date date NOT NULL, -- past/today is enforced by the guard trigger
   confirmed_by uuid NOT NULL REFERENCES hr.app_user(id),
   operation_id uuid NOT NULL,
   confirmed_at timestamptz NOT NULL DEFAULT now(),
@@ -353,7 +353,8 @@ CREATE CONSTRAINT TRIGGER recruitment_offer_event_presence
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_offer_event_presence();
 
--- Count a confirmed startCREATE FUNCTION hr.guard_recruitment_headcount_reservation_seat()
+-- Count a confirmed start once per reserved seat.
+CREATE FUNCTION hr.guard_recruitment_headcount_reservation_seat()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
 DECLARE
@@ -552,8 +553,13 @@ CREATE POLICY recruitment_headcount_reservation_seat_read
 CREATE POLICY recruitment_headcount_reservation_seat_insert
   ON hr.recruitment_headcount_reservation_seat FOR INSERT WITH CHECK (
     confirmed_by=hr.actor_id()
-    AND hr.recruitment_request_has_access(
-      company_id,offer_id,'recruitment.request.manage')
+    AND EXISTS (
+      SELECT 1 FROM hr.recruitment_offer o
+      WHERE o.company_id=recruitment_headcount_reservation_seat.company_id
+        AND o.offer_id=recruitment_headcount_reservation_seat.offer_id
+        AND hr.recruitment_request_has_access(
+          o.company_id,o.request_id,'recruitment.request.manage')
+    )
     AND hr.recruitment_offer_access(
       company_id,offer_id,'recruitment.offer.manage')
   );
