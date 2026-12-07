@@ -33,7 +33,8 @@ CREATE TABLE hr.recruitment_candidate_invitation (
   CHECK ((status='revoked')=(revoked_by IS NOT NULL)),
   CHECK ((status='consumed')=(consumed_at IS NOT NULL)),
   CHECK (replacement_invitation_id IS NULL
-    OR (status='revoked' AND replacement_invitation_id<>invitation_id))
+    OR (status IN ('revoked','expired')
+      AND replacement_invitation_id<>invitation_id))
 );
 
 CREATE UNIQUE INDEX recruitment_candidate_invitation_one_issued_seat
@@ -316,28 +317,40 @@ ALTER TABLE hr.recruitment_candidate_invitation_event ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY recruitment_candidate_invitation_read
   ON hr.recruitment_candidate_invitation FOR SELECT USING (
-    hr.recruitment_candidate_invitation_access(
-      company_id,invitation_id,'recruitment.candidate_invitation.read')
-    OR hr.recruitment_candidate_invitation_access(
-      company_id,invitation_id,'recruitment.candidate_invitation.manage')
+    (hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.read')
+      AND hr.recruitment_candidate_invitation_access(
+        company_id,invitation_id,'recruitment.candidate_invitation.read'))
+    OR (hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+      AND hr.recruitment_candidate_invitation_access(
+        company_id,invitation_id,'recruitment.candidate_invitation.manage'))
   );
 CREATE POLICY recruitment_candidate_invitation_manage
   ON hr.recruitment_candidate_invitation FOR INSERT WITH CHECK (
     created_by=hr.actor_id() AND updated_by=hr.actor_id()
     AND hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+    AND hr.recruitment_request_has_access(
       company_id,request_id,'recruitment.candidate_invitation.manage')
   );
 CREATE POLICY recruitment_candidate_invitation_update
   ON hr.recruitment_candidate_invitation FOR UPDATE
-  USING (hr.recruitment_candidate_invitation_access(
-    company_id,invitation_id,'recruitment.candidate_invitation.manage'))
+  USING (hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+    AND hr.recruitment_candidate_invitation_access(
+      company_id,invitation_id,'recruitment.candidate_invitation.manage'))
   WITH CHECK (updated_by=hr.actor_id()
+    AND hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
     AND hr.recruitment_request_has_access(
       company_id,request_id,'recruitment.candidate_invitation.manage'));
 CREATE POLICY recruitment_candidate_invitation_event_read
   ON hr.recruitment_candidate_invitation_event FOR SELECT USING (
     hr.recruitment_candidate_invitation_access(
       company_id,invitation_id,'recruitment.candidate_invitation.read')
+    AND hr.recruitment_request_has_access(
+      company_id,invitation_id,'recruitment.request.read')
   );
 CREATE POLICY recruitment_candidate_invitation_event_insert
   ON hr.recruitment_candidate_invitation_event FOR INSERT WITH CHECK (
