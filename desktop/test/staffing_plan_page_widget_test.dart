@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/application/providers.dart';
@@ -10,6 +14,38 @@ class _SignedInSession extends SessionController {
   @override
   String? build() => 'synthetic-test-token';
 }
+
+http.Response _jsonResponse(Object body) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+http.Client _referenceHttpClient() => MockClient((request) async {
+  if (request.url.path.endsWith('/organization-units')) {
+    return _jsonResponse({
+      'organization_units': [
+        {
+          'id': 'department-synthetic-1',
+          'kind': 'department',
+          'code': 'ENG',
+          'name_ar': 'الهندسة',
+          'name_en': 'Engineering',
+          'name_fr': 'Ingénierie',
+          'version': 1,
+          'depth': 0,
+          'archived': false,
+        },
+      ],
+      'branches': <Object>[],
+      'can_manage': false,
+    });
+  }
+  if (request.url.path.endsWith('/job-titles')) {
+    return _jsonResponse({'job_titles': <Object>[], 'can_manage': false});
+  }
+  return http.Response('{}', 404);
+});
 
 class _StaffingPlanClientFake implements StaffingPlanClient {
   _StaffingPlanClientFake({
@@ -28,6 +64,8 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
   int detailCalls = 0;
   int updateCalls = 0;
   int createCalls = 0;
+  int createLineCalls = 0;
+  StaffingPlanLineInput? lastLineInput;
 
   @override
   Future<StaffingPlanListResult> listPlans({
@@ -98,9 +136,13 @@ class _StaffingPlanClientFake implements StaffingPlanClient {
     required int expectedPlanVersion,
     required String operationId,
     required StaffingPlanLineInput input,
-  }) async => StaffingPlanDetailResult(
-    plan: initialDetail ?? plans.first,
-  );
+  }) async {
+    createLineCalls++;
+    lastLineInput = input;
+    return StaffingPlanDetailResult(
+      plan: initialDetail ?? plans.first,
+    );
+  }
 
   @override
   Future<StaffingPlanDetailResult> updateLine({
@@ -159,7 +201,18 @@ Widget _app(
   _StaffingPlanClientFake client, {
   String languageCode = 'en',
 }) => ProviderScope(
-  overrides: [sessionProvider.overrideWith(_SignedInSession.new)],
+  overrides: [
+    sessionProvider.overrideWith(_SignedInSession.new),
+    hostProvider.overrideWith((ref) {
+      final transport = _referenceHttpClient();
+      ref.onDispose(transport.close);
+      return HostClient(
+        Uri.parse('https://server200:8788'),
+        transport,
+        allowLoopbackHttp: false,
+      );
+    }),
+  ],
   child: MaterialApp(
     locale: Locale(languageCode),
     supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
@@ -173,6 +226,34 @@ Widget _app(
     ),
   ),
 );
+
+Future<void> _openAddLine(
+  WidgetTester tester, {
+  required String departmentName,
+}) async {
+  await tester.tap(find.text('2032-01-01 – 2032-12-31').first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.add));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(departmentName).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fillAndSaveLine(
+  WidgetTester tester, {
+  String headcount = '0',
+  String amount = '0',
+  String note = '',
+}) async {
+  await tester.enterText(find.byType(TextFormField).at(0), headcount);
+  await tester.enterText(find.byType(TextFormField).at(1), amount);
+  await tester.enterText(find.byType(TextFormField).at(2), note);
+  await tester.tap(find.text('Save').last);
+  await tester.pumpAndSettle();
+}
+
 
 void main() {
   testWidgets('capabilities hide create, header edit, and archive controls', (
@@ -352,4 +433,145 @@ void main() {
     expect(client.detailCalls, 2);
     expect(find.text('2031-02-01 – 2032-12-31'), findsOneWidget);
   });
+  testWidgets('keeps line creation hidden when only header edit is allowed', (
+    tester,
+  ) async {
+    final plan = _plan(canEdit: true, canCreateLine: false);
+    await tester.pumpWidget(
+      _app(
+        _StaffingPlanClientFake(
+          plans: [plan],
+          initialDetail: plan,
+          canCreate: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2032-01-01 – 2032-12-31').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit period'), findsOneWidget);
+    expect(find.text('Add line'), findsNothing);
+  });
+
+  testWidgets('accepts int4 maximum and preserves amount/note precision', (
+    tester,
+  ) async {
+    final plan = _plan(canCreateLine: true);
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+      canCreate: false,
+    );
+    await tester.pumpWidget(_app(client));
+    await tester.pumpAndSettle();
+    await _openAddLine(tester, departmentName: 'Engineering');
+
+    final note = List<String>.filled(1000, 'م').join();
+    await _fillAndSaveLine(
+      tester,
+      headcount: '2147483647',
+      amount: '9999999999999999.9999',
+      note: note,
+    );
+
+    expect(client.createLineCalls, 1);
+    expect(client.lastLineInput?.plannedHeadcount, 2147483647);
+    expect(client.lastLineInput?.budgetAmount, '9999999999999999.9999');
+    expect(client.lastLineInput?.needNote, note);
+    expect(client.lastLineInput?.needNote?.runes.length, 1000);
+  });
+
+  testWidgets('localizes negative and overflow headcount validation', (
+    tester,
+  ) async {
+    final cases = [
+      (
+        locale: 'ar',
+        department: 'الهندسة',
+        headcount: '-1',
+        error: 'أدخل عدداً صحيحاً غير سالب.',
+      ),
+      (
+        locale: 'fr',
+        department: 'Ingénierie',
+        headcount: '2147483648',
+        error: 'L’effectif ne doit pas dépasser 2 147 483 647.',
+      ),
+    ];
+    for (final item in cases) {
+      final plan = _plan(canCreateLine: true);
+      final client = _StaffingPlanClientFake(
+        plans: [plan],
+        initialDetail: plan,
+        canCreate: false,
+      );
+      await tester.pumpWidget(
+        _app(client, languageCode: item.locale),
+      );
+      await tester.pumpAndSettle();
+      await _openAddLine(tester, departmentName: item.department);
+      await _fillAndSaveLine(tester, headcount: item.headcount);
+
+      expect(find.text(item.error), findsOneWidget);
+      expect(client.createLineCalls, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('rejects over-precision and negative budget values', (
+    tester,
+  ) async {
+    for (final amount in [
+      '10000000000000000.0000',
+      '1.12345',
+      '-0.01',
+    ]) {
+      final plan = _plan(canCreateLine: true);
+      final client = _StaffingPlanClientFake(
+        plans: [plan],
+        initialDetail: plan,
+        canCreate: false,
+      );
+      await tester.pumpWidget(_app(client));
+      await tester.pumpAndSettle();
+      await _openAddLine(tester, departmentName: 'Engineering');
+      await _fillAndSaveLine(tester, amount: amount);
+
+      expect(
+        find.text('Enter a non-negative decimal amount.'),
+        findsOneWidget,
+      );
+      expect(client.createLineCalls, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('rejects a note above 1,000 code points in French', (
+    tester,
+  ) async {
+    final plan = _plan(canCreateLine: true);
+    final client = _StaffingPlanClientFake(
+      plans: [plan],
+      initialDetail: plan,
+      canCreate: false,
+    );
+    await tester.pumpWidget(_app(client, languageCode: 'fr'));
+    await tester.pumpAndSettle();
+    await _openAddLine(tester, departmentName: 'Ingénierie');
+
+    await _fillAndSaveLine(
+      tester,
+      note: List<String>.filled(1001, 'é').join(),
+    );
+
+    expect(
+      find.text('La note doit contenir au plus 1 000 caractères.'),
+      findsOneWidget,
+    );
+    expect(client.createLineCalls, 0);
+  });
+
 }
