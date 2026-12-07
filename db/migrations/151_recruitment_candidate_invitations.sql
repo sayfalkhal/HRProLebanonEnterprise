@@ -174,6 +174,34 @@ CREATE TRIGGER recruitment_candidate_invitation_guard
   BEFORE INSERT OR UPDATE OR DELETE ON hr.recruitment_candidate_invitation
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_candidate_invitation();
 
+CREATE FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM hr.recruitment_candidate_invitation_event e
+    WHERE e.company_id=NEW.company_id
+      AND e.invitation_id=NEW.invitation_id
+      AND e.version=NEW.version
+      AND e.event_type=NEW.status
+      AND e.actor_id=NEW.updated_by
+      AND e.operation_id=NEW.last_operation
+  ) THEN
+    RAISE EXCEPTION 'invitation version lacks matching audit event'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()
+  FROM PUBLIC;
+
+CREATE CONSTRAINT TRIGGER recruitment_candidate_invitation_event_presence
+  AFTER INSERT OR UPDATE ON hr.recruitment_candidate_invitation
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION
+    hr.guard_recruitment_candidate_invitation_event_presence();
+
 CREATE FUNCTION hr.guard_recruitment_candidate_invitation_event()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
