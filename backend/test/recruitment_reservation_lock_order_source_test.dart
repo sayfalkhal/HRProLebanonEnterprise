@@ -31,6 +31,19 @@ void main() {
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
   );
+  final cancelReleasePath = _section(
+    closeOrCancel,
+    "if (action == 'cancel') {",
+    "await _event(\n          tx,\n          company: company,\n          request: request,\n          version: version + 1,\n          type: eventType",
+  );
+  final seatLedgerMigration =
+      File('../db/migrations/153_recruitment_offers_actual_start.sql')
+          .readAsStringSync();
+  final actualStartSeatGuard = _section(
+    seatLedgerMigration,
+    'CREATE FUNCTION hr.guard_recruitment_headcount_reservation_seat()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_headcount_reservation_seat()',
+  );
 
   test('actual start and cancellation serialize on the request row first', () {
     expect(
@@ -57,6 +70,26 @@ void main() {
       'final before = await _lockedRequest(tx, company, request);',
       'UPDATE hr.recruitment_budget_allocation_range a',
     );
+  });
+
+  test('cancel allocation release and audit order stays inside the cancel branch', () {
+    expect(cancelReleasePath, contains('hr.recruitment_occupied_seat_count('));
+    _expectBefore(
+      cancelReleasePath,
+      'UPDATE hr.recruitment_budget_allocation_range a',
+      'UPDATE hr.recruitment_headcount_reservation r',
+    );
+    _expectBefore(
+      cancelReleasePath,
+      'UPDATE hr.recruitment_headcount_reservation r',
+      "type: 'headcount_reservation_released'",
+    );
+    _expectBefore(
+      closeOrCancel,
+      "type: 'headcount_reservation_released'",
+      'type: eventType',
+    );
+    expect(actualStartSeatGuard, contains('offer_employee IS DISTINCT FROM NEW.employee_id'));
   });
 
   test('actual start retains the exact reservation and seat identity', () {
