@@ -97,6 +97,7 @@ CREATE TABLE hr.recruitment_headcount_reservation_seat (
   confirmed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(company_id,reservation_id,seat_ordinal),
   UNIQUE(company_id,offer_id),
+  UNIQUE(company_id,employee_id),
   FOREIGN KEY(company_id,reservation_id)
     REFERENCES hr.recruitment_headcount_reservation(company_id,reservation_id),
   FOREIGN KEY(company_id,offer_id)
@@ -227,6 +228,10 @@ BEGIN
         OR NEW.last_change_kind<>'approved'
         OR NEW.approved_by<>actor OR actor=OLD.created_by
         OR NEW.approved_at IS NULL
+        OR (NEW.salary_amount,NEW.salary_currency,NEW.pay_period,
+            NEW.expected_start_date,NEW.expires_at) IS DISTINCT FROM
+           (OLD.salary_amount,OLD.salary_currency,OLD.pay_period,
+            OLD.expected_start_date,OLD.expires_at)
         OR NEW.actual_start_date IS NOT NULL THEN
       RAISE EXCEPTION 'offer approval requires a distinct authorized actor'
         USING ERRCODE='23514';
@@ -256,6 +261,12 @@ BEGIN
         OR NEW.employee_id IS NULL
         OR NEW.actual_start_confirmed_by<>actor
         OR NEW.actual_start_confirmed_at IS NULL
+        OR (NEW.salary_amount,NEW.salary_currency,NEW.pay_period,
+            NEW.expected_start_date,NEW.expires_at,NEW.approved_by,
+            NEW.approved_at) IS DISTINCT FROM
+           (OLD.salary_amount,OLD.salary_currency,OLD.pay_period,
+            OLD.expected_start_date,OLD.expires_at,OLD.approved_by,
+            OLD.approved_at)
         OR NOT EXISTS (
           SELECT 1 FROM hr.employee e
           WHERE e.company_id=NEW.company_id AND e.id=NEW.employee_id
