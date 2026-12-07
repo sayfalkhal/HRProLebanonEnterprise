@@ -37,7 +37,8 @@ final class RecruitmentOffers {
       final rows = await tx.execute(
         Sql.named('''
           SELECT o.reservation_id::text,o.seat_ordinal,o.status,
-            r.status,h.occupied_quantity,h.approved_quantity,h.released_quantity
+            r.status,h.occupied_quantity,h.approved_quantity,h.released_quantity,
+            o.version
           FROM hr.recruitment_offer o
           JOIN hr.recruitment_request r
             ON r.company_id=o.company_id AND r.id=o.request_id
@@ -52,6 +53,9 @@ final class RecruitmentOffers {
       );
       if (rows.isEmpty) throw const OperationDenied();
       final row=rows.single;
+      if (row[7]!=version || version>=2147483647) {
+        throw const OperationConflict();
+      }
       if (row[2]!='accepted' || row[3]!='approved') {
         throw const OperationDenied();
       }
@@ -76,6 +80,7 @@ final class RecruitmentOffers {
             AND request_id=CAST(@request AS uuid)
             AND offer_id=CAST(@offer AS uuid)
             AND status='accepted' AND version=@version
+            AND version<2147483647
             AND CAST(@start AS date)<=CURRENT_DATE
           RETURNING offer_id::text,request_id::text,reservation_id::text,
             seat_ordinal,status,actual_start_date::text,employee_id::text,
