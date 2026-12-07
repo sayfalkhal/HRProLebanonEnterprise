@@ -200,6 +200,9 @@ final class RecruitmentRequest {
         _boolean(body['headcount_exception_requested'], 'headcount_exception_requested');
     final budgetException =
         _boolean(body['budget_exception_requested'], 'budget_exception_requested');
+    if (budgetException && budget == null) {
+      throw const FormatException('Budget exception requires a budget amount.');
+    }
     final headcountReason = _text(
       body['headcount_exception_reason'],'headcount_exception_reason',2000,
       required: headcountException,
@@ -254,6 +257,9 @@ final class RecruitmentRequest {
         _boolean(body['headcount_exception_requested'], 'headcount_exception_requested');
     final budgetException =
         _boolean(body['budget_exception_requested'], 'budget_exception_requested');
+    if (budgetException && budget == null) {
+      throw const FormatException('Budget exception requires a budget amount.');
+    }
     final headcountReason = _text(
       body['headcount_exception_reason'],'headcount_exception_reason',2000,
       required: headcountException,
