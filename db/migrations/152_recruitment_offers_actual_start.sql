@@ -581,3 +581,163 @@ CREATE POLICY recruitment_headcount_reservation_seat_insert
     AND hr.recruitment_offer_access(
       company_id,offer_id,'recruitment.offer.manage')
   );
+
+-- Migration150 introduced a legacy occupied ordinal array for budget release.
+-- Mirror the canonical F12 seat ledger into that array so existing checks hold,
+-- while deriving cancellation releases from the immutable seat ledger.
+CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $guard_recruitment_budget_allocation_range$
+DECLARE
+  reservation_row hr.recruitment_headcount_reservation%ROWTYPE;
+  request_row hr.recruitment_request%ROWTYPE;
+  occupied_in_range integer;
+BEGIN
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'budget allocation ranges are retained for audit'
+      USING ERRCODE='P0409';
+  END IF;
+  SELECT * INTO reservation_row
+  FROM hr.recruitment_headcount_reservation
+  WHERE company_id=NEW.company_id AND reservation_id=NEW.reservation_id;
+  IF NOT FOUND OR reservation_row.staffing_plan_line_id<>NEW.staffing_plan_line_id
+      OR reservation_row.budget_currency<>NEW.budget_currency
+      OR NEW.last_seat_ordinal>reservation_row.approved_quantity THEN
+    RAISE EXCEPTION 'allocation range must belong to its exact reservation and line'
+      USING ERRCODE='P0409';
+  END IF;
+  SELECT * INTO request_row FROM hr.recruitment_request
+  WHERE company_id=reservation_row.company_id AND id=reservation_row.request_id;
+  IF TG_OP='INSERT' THEN
+    IF request_row.status<>'approved'
+        OR request_row.last_change_kind<>'approval'
+        OR request_row.last_changed_by<>hr.actor_id()
+        OR request_row.last_operation<>
+          NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        OR NEW.released_quantity<>0 THEN
+      RAISE EXCEPTION 'budget allocation ranges are inserted at final approval'
+        USING ERRCODE='P0409';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM hr.recruitment_budget_allocation_range a
+      WHERE a.company_id=NEW.company_id AND a.reservation_id=NEW.reservation_id
+        AND a.first_seat_ordinal<=NEW.last_seat_ordinal
+        AND NEW.first_seat_ordinal<=a.last_seat_ordinal
+    ) THEN
+      RAISE EXCEPTION 'budget allocation ranges may not overlap'
+        USING ERRCODE='P0409';
+    END IF;
+  ELSE
+    IF NEW.id IS DISTINCT FROM OLD.id
+        OR NEW.company_id IS DISTINCT FROM OLD.company_id
+        OR NEW.reservation_id IS DISTINCT FROM OLD.reservation_id
+        OR NEW.staffing_plan_line_id IS DISTINCT FROM OLD.staffing_plan_line_id
+        OR NEW.first_seat_ordinal IS DISTINCT FROM OLD.first_seat_ordinal
+        OR NEW.last_seat_ordinal IS DISTINCT FROM OLD.last_seat_ordinal
+        OR NEW.amount_per_seat IS DISTINCT FROM OLD.amount_per_seat
+        OR NEW.budget_currency IS DISTINCT FROM OLD.budget_currency
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR NEW.released_quantity<OLD.released_quantity THEN
+      RAISE EXCEPTION 'approved allocation ranges are immutable except cancellation release'
+        USING ERRCODE='P0409';
+    END IF;
+    SELECT count(*) INTO occupied_in_range
+    FROM hr.recruitment_headcount_reservation_seat s
+    WHERE s.company_id=NEW.company_id AND s.reservation_id=NEW.reservation_id
+      AND s.seat_ordinal BETWEEN NEW.first_seat_ordinal AND NEW.last_seat_ordinal;
+    IF NEW.released_quantity IS DISTINCT FROM OLD.released_quantity
+        AND (request_row.status<>'cancelled'
+          OR request_row.last_change_kind<>'cancel'
+          OR request_row.last_changed_by<>hr.actor_id()
+          OR request_row.last_operation<>
+            NULLIF(current_setting('hr.operation_id',true),'')::uuid
+          OR NEW.released_quantity<>
+            (NEW.last_seat_ordinal-NEW.first_seat_ordinal+1)-occupied_in_range) THEN
+      RAISE EXCEPTION 'cancellation releases only unoccupied range allocations'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  NEW.updated_at:=now();
+  RETURN NEW;
+END
+$guard_recruitment_budget_allocation_range$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_allocation_range() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_reservation_update()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $guard_recruitment_budget_reservation_update$
+DECLARE
+  request_row hr.recruitment_request%ROWTYPE;
+  allocated_released numeric;
+BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.approved_budget_amount IS DISTINCT FROM (
+        SELECT r.budget_amount FROM hr.recruitment_request r
+        WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id)
+        OR NEW.budget_currency IS DISTINCT FROM (
+        SELECT r.budget_currency FROM hr.recruitment_request r
+        WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id)
+        OR NEW.released_budget_amount<>0
+        OR cardinality(NEW.occupied_seat_ordinals)<>0 THEN
+      RAISE EXCEPTION 'reservation budget snapshot must match the approved request'
+        USING ERRCODE='P0409';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.approved_budget_amount IS DISTINCT FROM OLD.approved_budget_amount
+      OR NEW.budget_currency IS DISTINCT FROM OLD.budget_currency THEN
+    RAISE EXCEPTION 'reservation budget snapshot is immutable'
+      USING ERRCODE='P0409';
+  END IF;
+  IF NEW.occupied_seat_ordinals IS DISTINCT FROM OLD.occupied_seat_ordinals
+      AND (cardinality(NEW.occupied_seat_ordinals)<>
+           cardinality(OLD.occupied_seat_ordinals)+1
+        OR NOT NEW.occupied_seat_ordinals @> OLD.occupied_seat_ordinals
+        OR NOT EXISTS (
+          SELECT 1 FROM hr.recruitment_offer o
+          JOIN hr.recruitment_offer_event e
+            ON e.company_id=o.company_id AND e.offer_id=o.offer_id
+              AND e.version=o.version
+          JOIN hr.recruitment_headcount_reservation_seat s
+            ON s.company_id=o.company_id AND s.offer_id=o.offer_id
+              AND s.reservation_id=o.reservation_id
+              AND s.seat_ordinal=o.seat_ordinal
+          WHERE o.company_id=NEW.company_id
+            AND o.request_id=NEW.request_id
+            AND o.reservation_id=NEW.reservation_id
+            AND o.status='actual_start_confirmed'
+            AND o.last_change_kind='actual_start_confirmed'
+            AND o.last_changed_by=hr.actor_id()
+            AND o.last_operation=
+              NULLIF(current_setting('hr.operation_id',true),'')::uuid
+            AND s.seat_ordinal=ANY(NEW.occupied_seat_ordinals)
+            AND NOT s.seat_ordinal=ANY(OLD.occupied_seat_ordinals)
+            AND e.event_type='actual_start_confirmed'
+            AND e.actor_id=hr.actor_id()
+            AND e.operation_id=
+              NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        )) THEN
+    RAISE EXCEPTION 'occupied seat identity requires one audited actual start'
+      USING ERRCODE='P0409';
+  END IF;
+  IF NEW.released_budget_amount IS DISTINCT FROM OLD.released_budget_amount THEN
+    SELECT * INTO request_row FROM hr.recruitment_request
+    WHERE company_id=NEW.company_id AND id=NEW.request_id;
+    SELECT COALESCE(sum(a.released_quantity*a.amount_per_seat),0)
+      INTO allocated_released
+    FROM hr.recruitment_budget_allocation_range a
+    WHERE a.company_id=NEW.company_id AND a.reservation_id=NEW.reservation_id;
+    IF request_row.status<>'cancelled'
+        OR request_row.last_change_kind<>'cancel'
+        OR request_row.last_changed_by<>hr.actor_id()
+        OR request_row.last_operation<>
+          NULLIF(current_setting('hr.operation_id',true),'')::uuid
+        OR NEW.released_budget_amount<>allocated_released THEN
+      RAISE EXCEPTION 'budget release must match cancelled unoccupied allocations'
+        USING ERRCODE='P0409';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$guard_recruitment_budget_reservation_update$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_reservation_update() FROM PUBLIC;
