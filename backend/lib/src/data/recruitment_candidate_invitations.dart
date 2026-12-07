@@ -19,12 +19,20 @@ final class RecruitmentCandidateInvitations {
     await _setActor(tx, actor);
     final access = await tx.execute(
       Sql.named('''
-        SELECT hr.recruitment_request_has_access(
-          CAST(@company AS uuid),CAST(@request AS uuid),
-          'recruitment.candidate_invitation.read')
-          OR hr.recruitment_request_has_access(
-            CAST(@company AS uuid),CAST(@request AS uuid),
-            'recruitment.candidate_invitation.manage')
+        SELECT (
+            hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.request.read')
+            AND hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.candidate_invitation.read'))
+          OR (
+            hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.request.manage')
+            AND hr.recruitment_request_has_access(
+              CAST(@company AS uuid),CAST(@request AS uuid),
+              'recruitment.candidate_invitation.manage'))
       '''),
       parameters: {'company': company,'request': request},
     );
@@ -64,7 +72,10 @@ final class RecruitmentCandidateInvitations {
     company: company,
     operation: operation,
     permission: 'recruitment.candidate_invitation.manage',
-    scopePermissions: const ['recruitment.candidate_invitation.manage'],
+    scopePermissions: const [
+      'recruitment.request.manage',
+      'recruitment.candidate_invitation.manage',
+    ],
     canonicalInput: jsonEncode([
       'recruitment_candidate_invitation.issue',
       request,reservation,seatOrdinal,expiresAt,
@@ -125,7 +136,10 @@ final class RecruitmentCandidateInvitations {
     company: company,
     operation: operation,
     permission: 'recruitment.candidate_invitation.manage',
-    scopePermissions: const ['recruitment.candidate_invitation.manage'],
+    scopePermissions: const [
+      'recruitment.request.manage',
+      'recruitment.candidate_invitation.manage',
+    ],
     canonicalInput: jsonEncode([
       'recruitment_candidate_invitation.revoke',request,invitation,version,
     ]),
@@ -192,7 +206,10 @@ final class RecruitmentCandidateInvitations {
     company: company,
     operation: operation,
     permission: 'recruitment.candidate_invitation.manage',
-    scopePermissions: const ['recruitment.candidate_invitation.manage'],
+    scopePermissions: const [
+      'recruitment.request.manage',
+      'recruitment.candidate_invitation.manage',
+    ],
     canonicalInput: jsonEncode([
       'recruitment_candidate_invitation.reissue',
       request,invitation,version,expiresAt,
@@ -327,7 +344,7 @@ final class RecruitmentCandidateInvitations {
         SELECT branch_id::text
         FROM hr.recruitment_request_branch_scope(
           CAST(@company AS uuid),CAST(@request AS uuid),
-          'recruitment.candidate_invitation.manage')
+          'recruitment.request.manage')
       '''),
       parameters: {'company': company,'request': request},
     );
