@@ -741,3 +741,33 @@ BEGIN
 END
 $guard_recruitment_budget_reservation_update$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_reservation_update() FROM PUBLIC;
+
+-- Expose only an occupied ordinal count to authorized request managers. This
+-- keeps cancellation functional under seat-table RLS without exposing employee IDs.
+CREATE FUNCTION hr.recruitment_occupied_seat_count(
+  p_company uuid,p_reservation uuid,p_first integer,p_last integer
+) RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $recruitment_occupied_seat_count$
+DECLARE
+  request_id uuid;
+  occupied integer;
+BEGIN
+  SELECT r.request_id INTO request_id
+  FROM hr.recruitment_headcount_reservation r
+  WHERE r.company_id=p_company AND r.reservation_id=p_reservation;
+  IF request_id IS NULL OR p_first<1 OR p_last<p_first
+      OR NOT hr.recruitment_request_has_access(
+        p_company,request_id,'recruitment.request.manage') THEN
+    RAISE EXCEPTION 'request management access is required for occupied count'
+      USING ERRCODE='42501';
+  END IF;
+  SELECT count(*) INTO occupied
+  FROM hr.recruitment_headcount_reservation_seat s
+  WHERE s.company_id=p_company AND s.reservation_id=p_reservation
+    AND s.seat_ordinal BETWEEN p_first AND p_last;
+  RETURN occupied;
+END
+$recruitment_occupied_seat_count$;
+REVOKE ALL ON FUNCTION hr.recruitment_occupied_seat_count(uuid,uuid,integer,integer)
+  FROM PUBLIC;
