@@ -858,7 +858,9 @@ final class RecruitmentRequests {
         parameters: {'company': company},
       );
       final actual = current.isEmpty ? 0 : current.single.first as int;
-      if (actual != version) throw const OperationConflict();
+      if (actual != version || actual >= _maxVersion) {
+        throw const OperationConflict();
+      }
       final next = actual + 1;
       if (current.isEmpty) {
         await tx.execute(
