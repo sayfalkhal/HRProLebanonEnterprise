@@ -23,6 +23,7 @@ import 'fleet_management.dart';
 import 'travel_request_read_page.dart';
 import 'travel_review_queue_page.dart';
 import 'recruitment_requests_page.dart';
+import 'recruitment_interviews_page.dart';
 import 'report_center_page.dart';
 import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
@@ -817,6 +818,20 @@ class CompanyDashboardPage extends ConsumerWidget {
                                   MaterialPageRoute<void>(
                                     builder: (_) => RecruitmentRequestsPage(company: company),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: metricWidth,
+                            child: _QuickAccessCard(
+                              key: const ValueKey('dashboard-recruitment-interviews-entry'),
+                              title: _text(context, 'المقابلات والتقييم', 'Interviews and evaluations', 'Entretiens et évaluations'),
+                              detail: _text(context, 'إدارة المقابلات والتقييم ضمن الصلاحيات المعتمدة.', 'Manage interviews and evaluations within approved access.', 'Gérez les entretiens et évaluations selon les accès approuvés.'),
+                              icon: Icons.event_note_outlined,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => RecruitmentInterviewsPage(company: company),
                                 ),
                               ),
                             ),

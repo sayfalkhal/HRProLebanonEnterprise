@@ -7,6 +7,8 @@ import '../data/host_client.dart';
 import '../data/recruitment_request_client.dart';
 import '../data/staffing_plan_client.dart';
 import '../data/staffing_plan_http_client.dart';
+import 'recruitment_candidate_invitations_page.dart';
+import 'recruitment_offers_page.dart';
 
 String _recruitmentText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -1047,6 +1049,46 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
           if (request.budgetAmount != null && request.budgetCurrency != null)
             Text('${request.budgetAmount} ${request.budgetCurrency}', textDirection: TextDirection.ltr),
           Text('${_recruitmentText(context, 'الإصدار', 'Version', 'Version')}: ${request.version}'),
+          if (request.status == 'approved' && detail.headcountReservation != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _recruitmentText(context, 'إجراءات التوظيف الداخلية', 'Internal recruiting actions', 'Actions de recrutement internes'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('recruitment-request-invitations-entry'),
+                  icon: const Icon(Icons.mail_outline),
+                  onPressed: _mutating ? null : () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RecruitmentCandidateInvitationsPage(
+                        company: widget.company,
+                        requestDetail: detail,
+                      ),
+                    ),
+                  ),
+                  label: Text(_recruitmentText(context, 'دعوات المرشحين', 'Candidate invitations', 'Invitations des candidats')),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('recruitment-request-offers-entry'),
+                  icon: const Icon(Icons.assignment_turned_in_outlined),
+                  onPressed: _mutating ? null : () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RecruitmentOffersPage(
+                        company: widget.company,
+                        requestId: request.id,
+                      ),
+                    ),
+                  ),
+                  label: Text(_recruitmentText(context, 'العروض الداخلية', 'Internal offers', 'Offres internes')),
+                ),
+              ],
+            ),
+          ],
         ]))),
         const SizedBox(height: 8),
         Text(_recruitmentText(context, 'مسار الموافقات', 'Approval workflow', 'Circuit d’approbation'), style: Theme.of(context).textTheme.titleMedium),
