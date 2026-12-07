@@ -48,10 +48,12 @@ Map<String, dynamic> _invitation({
 class _InvitationServer {
   _InvitationServer({
     this.manageCapability,
+    this.forbidList = false,
     List<Map<String, dynamic>> initialItems = const [],
   }) : items = initialItems.map((row) => Map<String, dynamic>.from(row)).toList();
 
   final bool? manageCapability;
+  final bool forbidList;
   final List<Map<String, dynamic>> items;
   final List<String> methodsAndPaths = [];
   Map<String, dynamic>? lastIssueBody;
@@ -65,6 +67,10 @@ class _InvitationServer {
     lastIfMatch = request.headers['if-match'];
     ifMatches.add(lastIfMatch);
     if (request.method == 'GET' && request.url.path.endsWith('/invitations')) {
+      if (forbidList) {
+        // Simulate an authorization failure whose error body must not be rendered.
+        return _json({'error': 'forbidden', 'items': items}, status: 403);
+      }
       return _json({
         'items': items,
         if (manageCapability != null)
@@ -157,6 +163,28 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   group('F10 invitation page (synthetic fixtures only)', () {
+    testWidgets('403 list response does not render invitation or error-body data', (
+      tester,
+    ) async {
+      final server = _InvitationServer(
+        forbidList: true,
+        initialItems: [_invitation()],
+      );
+      await tester.pumpWidget(_app(server));
+      await _settle(tester);
+
+      expect(server.methodsAndPaths, [
+        'GET /v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/invitations',
+      ]);
+      expect(
+        find.text('You cannot access invitations for this request.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('invitation-synthetic-1'), findsNothing);
+      expect(find.textContaining('Seat 1'), findsNothing);
+      expect(find.textContaining('issued'), findsNothing);
+    });
+
     for (final capability in <bool?>[null, false]) {
       testWidgets(
         'fails closed for manage capability $capability',
