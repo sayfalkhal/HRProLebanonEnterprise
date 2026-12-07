@@ -540,6 +540,13 @@ CREATE POLICY recruitment_offer_event_read
 CREATE POLICY recruitment_offer_event_insert
   ON hr.recruitment_offer_event FOR INSERT WITH CHECK (
     actor_id=hr.actor_id()
+    AND EXISTS (
+      SELECT 1 FROM hr.recruitment_offer o
+      WHERE o.company_id=recruitment_offer_event.company_id
+        AND o.offer_id=recruitment_offer_event.offer_id
+        AND hr.recruitment_request_has_access(
+          o.company_id,o.request_id,'recruitment.request.manage')
+    )
     AND (hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
       OR hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.approve'))
   );
