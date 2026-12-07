@@ -211,7 +211,7 @@ CREATE TRIGGER recruitment_candidate_invitation_guard
 
 CREATE FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM hr.recruitment_candidate_invitation_event e
@@ -227,7 +227,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END
-$;
+$$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()
   FROM PUBLIC;
 
