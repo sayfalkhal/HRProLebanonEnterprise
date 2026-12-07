@@ -41,6 +41,18 @@ final class RecruitmentCandidateInvitations {
     if (access.isEmpty || access.single[0] != true) {
       throw const OperationDenied();
     }
+    final canManageRows = await tx.execute(
+      Sql.named('''
+        SELECT hr.recruitment_request_has_access(
+            CAST(@company AS uuid),CAST(@request AS uuid),
+            'recruitment.request.manage')
+          AND hr.recruitment_request_has_access(
+            CAST(@company AS uuid),CAST(@request AS uuid),
+            'recruitment.candidate_invitation.manage')
+      '''),
+      parameters: {'company': company, 'request': request},
+    );
+    final canManage = canManageRows.isNotEmpty && canManageRows.single[0] == true;
     final rows = await tx.execute(
       Sql.named('''
         SELECT invitation_id::text,request_id::text,reservation_id::text,
@@ -56,6 +68,7 @@ final class RecruitmentCandidateInvitations {
     );
     return {
       'items': rows.map((row) => row.toColumnMap()).toList(),
+      'capabilities': {'manage': canManage},
     };
   });
 
