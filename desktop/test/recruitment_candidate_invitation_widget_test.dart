@@ -170,7 +170,12 @@ void main() {
     ) async {
       var listCalls = 0;
       final transport = MockClient((request) async {
-        if (request.method == 'GET' && request.url.path.endsWith('/invitations')) {
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/invitations',
+        );
+        if (request.url.path.endsWith('/invitations')) {
           listCalls++;
           if (listCalls == 1) {
             return _json({
