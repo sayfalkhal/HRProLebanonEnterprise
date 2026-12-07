@@ -260,7 +260,7 @@ class _RecruitmentCandidateInvitationsPageState
                 'Ce secret est affiché une seule fois à un responsable RH autorisé. L’application ne le conserve ni ne l’envoie, et aucune URL candidat n’existe tant que le contrôle juridique est en attente.',
               )),
               const SizedBox(height: 12),
-              SelectableText(
+              Text(
                 token,
                 key: const ValueKey('candidate-invitation-one-time-token'),
                 style: const TextStyle(fontFamily: 'monospace'),
