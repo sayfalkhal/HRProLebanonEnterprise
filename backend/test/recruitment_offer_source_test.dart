@@ -10,6 +10,11 @@ void main() {
   final route=File('lib/src/infrastructure/recruitment_offer_request.dart')
       .readAsStringSync();
   final api=File('lib/src/infrastructure/api.dart').readAsStringSync();
+  final workflow=File('lib/src/data/recruitment_offer_workflow.dart')
+      .readAsStringSync();
+  final workflowRoute=File(
+    'lib/src/infrastructure/recruitment_offer_workflow_request.dart',
+  ).readAsStringSync();
 
   group('F12 offer and actual-start source contract (NOT RUN)', () {
     test('offer terms are typed, bounded and tied to one consumed seat', () {
@@ -72,6 +77,24 @@ void main() {
       expect(route,contains('Start date must be today or earlier.'));
       expect(api,contains("import 'recruitment_offer_request.dart';"));
       expect(api,contains('_recruitmentOfferRequest.handle(request)'));
+    });
+
+    test('internal offer draft, submit and approval are versioned and scoped', () {
+      expect(workflow,contains("i.status='consumed'"));
+      expect(workflow,contains("status='draft' AND version=@version"));
+      expect(workflow,contains("event:'submitted_for_approval'"));
+      expect(workflow,contains("permission:'recruitment.offer.approve'"));
+      expect(workflow,contains('actor:actor'));
+      expect(workflow,contains('recruitment.offer.manage'));
+      expect(workflow,contains('recruitment.request.manage'));
+      expect(workflow,contains('_event('));
+      expect(workflowRoute,contains("offers(?:/"));
+      expect(workflowRoute,contains("'submit'"));
+      expect(workflowRoute,contains("'approve'"));
+      expect(api,contains("import 'recruitment_offer_workflow_request.dart';"));
+      expect(api,contains('_recruitmentOfferWorkflowRequest.handle(request)'));
+      expect(workflowRoute,isNot(contains('candidate_response')));
+      expect(workflowRoute,isNot(contains('accept')));
     });
 
     test('offers have no candidate send or response route pending legal approval', () {
