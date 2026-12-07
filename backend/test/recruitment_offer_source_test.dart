@@ -52,6 +52,12 @@ void main() {
       expect(data,contains('INSERT INTO hr.recruitment_offer_event'));
       expect(data,contains('INSERT INTO hr.recruitment_headcount_reservation_seat'));
       expect(data,contains('occupied_quantity=occupied_quantity+1'));
+      expect(data,contains('array_append(occupied_seat_ordinals,@seat)'));
+      expect(migration,contains('CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_reservation_update()'));
+      expect(migration,contains('CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_allocation_range()'));
+      expect(migration,contains('occupied seat identity requires one audited actual start'));
+      expect(data,isNot(contains('unnest(r.occupied_seat_ordinals)')));
+      expect(data,contains('FROM hr.recruitment_headcount_reservation_seat occupied'));
       expect(data,contains('recruitment_offer.confirm_actual_start'));
       expect(data,isNot(contains('payroll')));
     });
