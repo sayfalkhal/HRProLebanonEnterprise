@@ -322,6 +322,26 @@ BEGIN
     RAISE EXCEPTION 'offer version lacks matching audit event'
       USING ERRCODE='P0409';
   END IF;
+  IF NEW.status='actual_start_confirmed' AND NOT EXISTS (
+    SELECT 1 FROM hr.recruitment_headcount_reservation_seat s
+    JOIN hr.recruitment_headcount_reservation h
+      ON h.company_id=s.company_id AND h.reservation_id=s.reservation_id
+    WHERE s.company_id=NEW.company_id AND s.offer_id=NEW.offer_id
+      AND s.reservation_id=NEW.reservation_id
+      AND s.seat_ordinal=NEW.seat_ordinal
+      AND s.employee_id=NEW.employee_id
+      AND s.actual_start_date=NEW.actual_start_date
+      AND s.confirmed_by=NEW.actual_start_confirmed_by
+      AND s.operation_id=NEW.last_operation
+      AND h.occupied_quantity=(
+        SELECT count(*) FROM hr.recruitment_headcount_reservation_seat all_seats
+        WHERE all_seats.company_id=h.company_id
+          AND all_seats.reservation_id=h.reservation_id
+      )
+  ) THEN
+    RAISE EXCEPTION 'actual-start offer lacks its occupied seat and reservation count'
+      USING ERRCODE='P0409';
+  END IF;
   RETURN NULL;
 END
 $$;
@@ -332,6 +352,67 @@ CREATE CONSTRAINT TRIGGER recruitment_offer_event_presence
   AFTER INSERT OR UPDATE ON hr.recruitment_offer
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_offer_event_presence();
+
+-- Count a confirmed startCREATE FUNCTION hr.guard_recruitment_headcount_reservation_seat()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $$
+DECLARE
+  actor uuid;
+  operation uuid;
+  request_status text;
+  offer_status text;
+  offer_reservation uuid;
+  offer_seat integer;
+  offer_employee uuid;
+  offer_start date;
+  offer_actor uuid;
+  offer_operation uuid;
+  approved integer;
+  released integer;
+BEGIN
+  IF TG_OP<>'INSERT' THEN
+    RAISE EXCEPTION 'occupied reservation seats are immutable'
+      USING ERRCODE='42501';
+  END IF;
+  actor:=hr.actor_id();
+  operation:=NULLIF(current_setting('hr.operation_id',true),'')::uuid;
+  SELECT r.status,o.status,o.reservation_id,o.seat_ordinal,o.employee_id,
+      o.actual_start_date,o.actual_start_confirmed_by,o.last_operation,
+      h.approved_quantity,h.released_quantity
+    INTO request_status,offer_status,offer_reservation,offer_seat,offer_employee,
+      offer_start,offer_actor,offer_operation,approved,released
+  FROM hr.recruitment_offer o
+  JOIN hr.recruitment_request r
+    ON r.company_id=o.company_id AND r.id=o.request_id
+  JOIN hr.recruitment_headcount_reservation h
+    ON h.company_id=o.company_id AND h.reservation_id=o.reservation_id
+  WHERE o.company_id=NEW.company_id AND o.offer_id=NEW.offer_id;
+  IF actor IS NULL OR operation IS NULL
+      OR request_status IS DISTINCT FROM 'approved'
+      OR offer_status IS DISTINCT FROM 'actual_start_confirmed'
+      OR offer_reservation IS DISTINCT FROM NEW.reservation_id
+      OR offer_seat IS DISTINCT FROM NEW.seat_ordinal
+      OR offer_employee IS DISTINCT FROM NEW.employee_id
+      OR offer_start IS DISTINCT FROM NEW.actual_start_date
+      OR offer_actor IS DISTINCT FROM actor
+      OR offer_operation IS DISTINCT FROM operation
+      OR NEW.confirmed_by IS DISTINCT FROM actor
+      OR NEW.operation_id IS DISTINCT FROM operation
+      OR NEW.actual_start_date>CURRENT_DATE
+      OR NEW.seat_ordinal>approved-released THEN
+    RAISE EXCEPTION 'occupied seat must match one accepted offer and current reservation'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_headcount_reservation_seat()
+  FROM PUBLIC;
+
+CREATE TRIGGER recruitment_headcount_reservation_seat_guard
+  BEFORE INSERT OR UPDATE OR DELETE
+  ON hr.recruitment_headcount_reservation_seat
+  FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_headcount_reservation_seat();
 
 -- Count a confirmed start once, only when its exact offer/seat update and audit
 -- event are in the same transaction. Existing F09 cancellation rules remain.
@@ -376,6 +457,10 @@ BEGIN
             JOIN hr.recruitment_offer_event e
               ON e.company_id=o.company_id AND e.offer_id=o.offer_id
               AND e.version=o.version
+            JOIN hr.recruitment_headcount_reservation_seat s
+              ON s.company_id=o.company_id AND s.offer_id=o.offer_id
+              AND s.reservation_id=o.reservation_id
+              AND s.seat_ordinal=o.seat_ordinal
             WHERE o.company_id=NEW.company_id
               AND o.request_id=NEW.request_id
               AND o.reservation_id=NEW.reservation_id
@@ -425,14 +510,24 @@ ALTER TABLE hr.recruitment_offer ENABLE ROW LEVEL SECURITY;
 CREATE POLICY recruitment_offer_insert
   ON hr.recruitment_offer FOR INSERT WITH CHECK (
     created_by=hr.actor_id() AND last_changed_by=hr.actor_id()
-    AND hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
+    AND hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+    AND hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.offer.manage')
   );
 CREATE POLICY recruitment_offer_update
   ON hr.recruitment_offer FOR UPDATE
-  USING (hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
-    OR hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.approve'))
+  USING (hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+    AND (hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
+      OR hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.approve')))
   WITH CHECK (last_changed_by=hr.actor_id()
-    AND hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage'));
+    AND hr.recruitment_request_has_access(
+      company_id,request_id,'recruitment.request.manage')
+    AND (hr.recruitment_request_has_access(
+        company_id,request_id,'recruitment.offer.manage')
+      OR hr.recruitment_request_has_access(
+        company_id,request_id,'recruitment.offer.approve')));
 ALTER TABLE hr.recruitment_offer_event ENABLE ROW LEVEL SECURITY;
 CREATE POLICY recruitment_offer_event_read
   ON hr.recruitment_offer_event FOR SELECT USING (
@@ -444,5 +539,21 @@ CREATE POLICY recruitment_offer_event_read
 CREATE POLICY recruitment_offer_event_insert
   ON hr.recruitment_offer_event FOR INSERT WITH CHECK (
     actor_id=hr.actor_id()
-    AND hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
+    AND (hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
+      OR hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.approve'))
+  );
+
+ALTER TABLE hr.recruitment_headcount_reservation_seat ENABLE ROW LEVEL SECURITY;
+CREATE POLICY recruitment_headcount_reservation_seat_read
+  ON hr.recruitment_headcount_reservation_seat FOR SELECT USING (
+    hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.manage')
+    OR hr.recruitment_offer_access(company_id,offer_id,'recruitment.offer.approve')
+  );
+CREATE POLICY recruitment_headcount_reservation_seat_insert
+  ON hr.recruitment_headcount_reservation_seat FOR INSERT WITH CHECK (
+    confirmed_by=hr.actor_id()
+    AND hr.recruitment_request_has_access(
+      company_id,offer_id,'recruitment.request.manage')
+    AND hr.recruitment_offer_access(
+      company_id,offer_id,'recruitment.offer.manage')
   );
