@@ -90,6 +90,40 @@ BEGIN
     RAISE EXCEPTION 'invitation mutation requires actor and operation'
       USING ERRCODE='42501';
   END IF;
+  IF TG_OP='UPDATE' AND OLD.status='revoked'
+      AND NEW.status='revoked'
+      AND OLD.replacement_invitation_id IS NULL
+      AND NEW.replacement_invitation_id IS NOT NULL THEN
+    IF NEW.invitation_id IS DISTINCT FROM OLD.invitation_id
+        OR NEW.company_id IS DISTINCT FROM OLD.company_id
+        OR NEW.request_id IS DISTINCT FROM OLD.request_id
+        OR NEW.reservation_id IS DISTINCT FROM OLD.reservation_id
+        OR NEW.seat_ordinal IS DISTINCT FROM OLD.seat_ordinal
+        OR NEW.token_digest IS DISTINCT FROM OLD.token_digest
+        OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+        OR NEW.created_by IS DISTINCT FROM OLD.created_by
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
+        OR NEW.version<>OLD.version
+        OR NEW.updated_by IS DISTINCT FROM OLD.updated_by
+        OR NEW.updated_at IS DISTINCT FROM OLD.updated_at
+        OR NEW.last_operation IS DISTINCT FROM OLD.last_operation
+        OR NEW.revoked_at IS DISTINCT FROM OLD.revoked_at
+        OR NEW.revoked_by IS DISTINCT FROM OLD.revoked_by
+        OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at
+        OR NOT EXISTS (
+          SELECT 1 FROM hr.recruitment_candidate_invitation replacement
+          WHERE replacement.company_id=NEW.company_id
+            AND replacement.invitation_id=NEW.replacement_invitation_id
+            AND replacement.request_id=NEW.request_id
+            AND replacement.reservation_id=NEW.reservation_id
+            AND replacement.seat_ordinal=NEW.seat_ordinal
+            AND replacement.status='issued'
+        ) THEN
+      RAISE EXCEPTION 'invalid same-seat replacement link'
+        USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP='INSERT' THEN
     SELECT r.status,h.approved_quantity INTO request_status,seat_count
     FROM hr.recruitment_request r
@@ -122,6 +156,7 @@ BEGIN
       OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
       OR NEW.created_by IS DISTINCT FROM OLD.created_by
       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+      OR NEW.replacement_invitation_id IS DISTINCT FROM OLD.replacement_invitation_id
       OR NEW.version<>OLD.version+1
       OR NEW.updated_by<>actor OR NEW.last_operation<>operation
       OR OLD.status<>'issued' THEN
