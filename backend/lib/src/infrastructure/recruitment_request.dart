@@ -247,6 +247,9 @@ final class RecruitmentRequest {
     if ((budget == null) != (currency == null)) {
       throw const FormatException('Budget amount and currency must be supplied together.');
     }
+    final allocations = _budgetAllocationRanges(
+      body['budget_allocation_ranges'],headcount,budget,
+    );
     final headcountException =
         _boolean(body['headcount_exception_requested'], 'headcount_exception_requested');
     final budgetException =
@@ -269,6 +272,7 @@ final class RecruitmentRequest {
       'reason': _text(body['reason'], 'reason', 2000, required: true),
       'budget_amount': budget,
       'budget_currency': currency,
+      'budget_allocation_ranges': allocations,
       'headcount_exception_requested': headcountException,
       'headcount_exception_reason': headcountException ? headcountReason : null,
       'budget_exception_requested': budgetException,
@@ -459,7 +463,15 @@ final class RecruitmentRequest {
     if (value == null) return null;
     if (value is! String ||
         value.length > 21 ||
-        !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?
+        !RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(value)) {
+      throw const FormatException('Invalid budget_amount.');
+    }
+    final parts = value.split('.');
+    if (parts.first.length > 16 ||
+        (parts.length == 2 && parts[1].length > 4)) {
+      throw const FormatException('Invalid budget_amount.');
+    }
+    return value;
   }
 
   String? _currency(Object? value) {
