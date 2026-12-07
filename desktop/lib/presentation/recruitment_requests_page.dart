@@ -30,8 +30,8 @@ String _recruitmentError(BuildContext context, Object error) => switch (error) {
   ),
 };
 
-class RecruitmentRequestCapabilityGate extends ConsumerStatefulWidget {
-  const RecruitmentRequestCapabilityGate({
+class RecruitmentRequestAccessGate extends ConsumerStatefulWidget {
+  const RecruitmentRequestAccessGate({
     super.key,
     required this.company,
     required this.child,
@@ -41,22 +41,24 @@ class RecruitmentRequestCapabilityGate extends ConsumerStatefulWidget {
   final Widget child;
 
   @override
-  ConsumerState<RecruitmentRequestCapabilityGate> createState() =>
-      _RecruitmentRequestCapabilityGateState();
+  ConsumerState<RecruitmentRequestAccessGate> createState() =>
+      _RecruitmentRequestAccessGateState();
 }
 
-class _RecruitmentRequestCapabilityGateState
-    extends ConsumerState<RecruitmentRequestCapabilityGate> {
+class _RecruitmentRequestAccessGateState
+    extends ConsumerState<RecruitmentRequestAccessGate> {
   String? _checkedToken;
   String? _checkedCompany;
-  Future<bool>? _canCreate;
+  Future<bool>? _canAccess;
 
-  Future<bool> _loadCapability(String token) async {
+  Future<bool> _loadListAccess(String token) async {
     try {
       final result = await RecruitmentRequestClient(
         ref.read(hostProvider),
       ).list(token, widget.company.id);
-      return result.capabilities['can_create'] == true;
+      // A successful list response proves this user may open the list.
+      // Create remains gated by the response capability inside the page.
+      return true;
     } catch (_) {
       return false;
     }
@@ -67,16 +69,16 @@ class _RecruitmentRequestCapabilityGateState
     final token = ref.watch(sessionProvider);
     if (token == null) {
       _checkedToken = null;
-      _canCreate = null;
+      _canAccess = null;
       return const SizedBox.shrink();
     }
     if (_checkedToken != token || _checkedCompany != widget.company.id) {
       _checkedToken = token;
       _checkedCompany = widget.company.id;
-      _canCreate = _loadCapability(token);
+      _canAccess = _loadListAccess(token);
     }
     return FutureBuilder<bool>(
-      future: _canCreate,
+      future: _canAccess,
       builder: (context, snapshot) =>
           snapshot.data == true ? widget.child : const SizedBox.shrink(),
     );
