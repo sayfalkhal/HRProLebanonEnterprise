@@ -147,6 +147,19 @@ SET search_path=pg_catalog,hr AS $$
 $$;
 REVOKE ALL ON FUNCTION hr.recruitment_interview_access(uuid,uuid,text) FROM PUBLIC;
 
+CREATE FUNCTION hr.recruitment_interview_has_permissions(
+  p_company uuid,p_interview uuid,p_permission_one text,p_permission_two text
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $
+  SELECT COALESCE((
+    SELECT hr.recruitment_request_has_access(i.company_id,i.request_id,p_permission_one)
+      AND hr.recruitment_request_has_access(i.company_id,i.request_id,p_permission_two)
+    FROM hr.recruitment_interview i
+    WHERE i.company_id=p_company AND i.interview_id=p_interview
+  ),false)
+$;
+REVOKE ALL ON FUNCTION hr.recruitment_interview_has_permissions(uuid,uuid,text,text) FROM PUBLIC;
+
 CREATE FUNCTION hr.recruitment_interview_is_evaluator(
   p_company uuid,p_interview uuid,p_evaluator uuid
 ) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
@@ -207,8 +220,20 @@ BEGIN
     RAISE EXCEPTION 'invalid interview identity or version'
       USING ERRCODE='P0409';
   END IF;
-  IF OLD.status<>'scheduled' OR NEW.last_change_kind<>'schedule_updated' THEN
+  IF OLD.status<>'scheduled' THEN
     RAISE EXCEPTION 'invalid interview update'
+      USING ERRCODE='P0409';
+  END IF;
+  IF NEW.last_change_kind='schedule_updated' THEN
+    NULL;
+  ELSIF NEW.last_change_kind='evaluator_assigned' THEN
+    IF NEW.starts_at IS DISTINCT FROM OLD.starts_at
+        OR NEW.ends_at IS DISTINCT FROM OLD.ends_at THEN
+      RAISE EXCEPTION 'evaluator assignment cannot change schedule'
+        USING ERRCODE='P0409';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'invalid interview update kind'
       USING ERRCODE='P0409';
   END IF;
   RETURN NEW;
@@ -355,6 +380,46 @@ CREATE TRIGGER recruitment_interview_evaluation_event_guard
   BEFORE INSERT OR UPDATE OR DELETE ON hr.recruitment_interview_evaluation_event
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_interview_evaluation_event();
 
+CREATE FUNCTION hr.require_recruitment_interview_audit()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $require_recruitment_interview_audit$
+BEGIN
+  IF NOT EXISTS(
+    SELECT 1 FROM hr.recruitment_interview_event e
+    WHERE e.company_id=NEW.company_id AND e.interview_id=NEW.interview_id
+      AND e.version=NEW.version AND e.actor_id=NEW.last_changed_by
+      AND e.operation_id=NEW.last_operation
+  ) THEN
+    RAISE EXCEPTION 'interview version lacks audit event' USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$require_recruitment_interview_audit$;
+CREATE CONSTRAINT TRIGGER recruitment_interview_audit_required
+  AFTER INSERT OR UPDATE ON hr.recruitment_interview
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION hr.require_recruitment_interview_audit();
+
+CREATE FUNCTION hr.require_recruitment_interview_evaluation_audit()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $require_recruitment_interview_evaluation_audit$
+BEGIN
+  IF NOT EXISTS(
+    SELECT 1 FROM hr.recruitment_interview_evaluation_event e
+    WHERE e.company_id=NEW.company_id AND e.evaluation_id=NEW.evaluation_id
+      AND e.version=NEW.version AND e.actor_id=NEW.last_changed_by
+      AND e.operation_id=NEW.last_operation
+  ) THEN
+    RAISE EXCEPTION 'evaluation version lacks audit event' USING ERRCODE='P0409';
+  END IF;
+  RETURN NULL;
+END
+$require_recruitment_interview_evaluation_audit$;
+CREATE CONSTRAINT TRIGGER recruitment_interview_evaluation_audit_required
+  AFTER INSERT OR UPDATE ON hr.recruitment_interview_evaluation
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION hr.require_recruitment_interview_evaluation_audit();
+
 ALTER TABLE hr.recruitment_interview ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_interview_evaluator ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hr.recruitment_interview_event ENABLE ROW LEVEL SECURITY;
@@ -368,7 +433,7 @@ CREATE POLICY recruitment_interview_read ON hr.recruitment_interview FOR SELECT 
 CREATE POLICY recruitment_interview_insert ON hr.recruitment_interview FOR INSERT WITH CHECK (
   created_by=hr.actor_id() AND last_changed_by=hr.actor_id()
   AND hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')
-  AND hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
+  AND hr.recruitment_request_has_access(company_id,request_id,'recruitment.interview.assign')
 );
 CREATE POLICY recruitment_interview_update ON hr.recruitment_interview FOR UPDATE
   USING (hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.manage')
@@ -386,12 +451,8 @@ CREATE POLICY recruitment_interview_evaluator_read
 CREATE POLICY recruitment_interview_evaluator_insert
   ON hr.recruitment_interview_evaluator FOR INSERT WITH CHECK (
     assigned_by=hr.actor_id()
-    AND hr.recruitment_request_has_access(company_id,
-      (SELECT i.request_id FROM hr.recruitment_interview i
-       WHERE i.company_id=recruitment_interview_evaluator.company_id
-         AND i.interview_id=recruitment_interview_evaluator.interview_id),
-      'recruitment.request.manage')
-    AND hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
+    AND hr.recruitment_interview_has_permissions(company_id,interview_id,
+      'recruitment.request.manage','recruitment.interview.assign')
   );
 
 CREATE POLICY recruitment_interview_event_read
