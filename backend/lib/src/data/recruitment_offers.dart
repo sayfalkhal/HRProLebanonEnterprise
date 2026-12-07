@@ -34,6 +34,21 @@ final class RecruitmentOffers {
     ]),
     resolveScopeBranches: (tx) => _requestBranches(tx,company,request),
     mutate: (tx) async {
+      // Serialize against F09 cancellation before locking the offer/reservation.
+      // Both paths lock this request row first, so cancel cannot release a seat
+      // while an actual-start transaction is concurrently marking it occupied.
+      final requestLock = await tx.execute(
+        Sql.named('''
+          SELECT id
+          FROM hr.recruitment_request
+          WHERE company_id=CAST(@company AS uuid)
+            AND id=CAST(@request AS uuid)
+          FOR UPDATE
+        '''),
+        parameters: {'company':company,'request':request},
+      );
+      if (requestLock.isEmpty) throw const OperationDenied();
+
       final rows = await tx.execute(
         Sql.named('''
           SELECT o.reservation_id::text,o.seat_ordinal,o.status,
