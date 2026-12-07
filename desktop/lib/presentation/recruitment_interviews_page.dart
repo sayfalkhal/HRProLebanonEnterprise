@@ -400,7 +400,6 @@ class _EvaluationCard extends StatelessWidget {
         TextFormField(
           enabled: enabled,
           maxLines: 5,
-          maxLength: 2000,
           decoration: InputDecoration(
             labelText: _f11Text(context, 'ملاحظات سرية', 'Confidential notes', 'Notes confidentielles'),
             hintText: _f11Text(context, 'تتطلب القراءة صلاحية notes.read صريحة', 'Reading requires explicit notes.read permission', 'La lecture exige une permission notes.read explicite'),
