@@ -19,6 +19,8 @@ final class RecruitmentInterviews {
           CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.read')
         OR hr.recruitment_request_has_access(
           CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.assign')
+        OR hr.recruitment_request_has_access(
+          CAST(@company AS uuid),CAST(@request AS uuid),'recruitment.interview.notes.read')
         OR EXISTS(
           SELECT 1 FROM hr.recruitment_interview i
           WHERE i.company_id=CAST(@company AS uuid)
