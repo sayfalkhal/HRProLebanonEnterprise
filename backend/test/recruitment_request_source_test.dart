@@ -75,6 +75,11 @@ void main() {
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
   );
+  final cancelReleasePath = _section(
+    closeOrCancel,
+    "if (action == 'cancel') {",
+    "await _event(\n          tx,\n          company: company,\n          request: request,\n          version: version + 1,\n          type: eventType",
+  );
   final requestRow = _section(
     requests,
     'Future<Map<String, dynamic>?> _requestRow(',
@@ -736,7 +741,21 @@ void main() {
       expect(seatLedgerMigration, contains('UNIQUE(company_id,employee_id)'));
       expect(actualStartSeatGuard, contains('offer_reservation IS DISTINCT FROM NEW.reservation_id'));
       expect(actualStartSeatGuard, contains('offer_seat IS DISTINCT FROM NEW.seat_ordinal'));
-      expect(actualStartSeatGuard, contains('NEW.employee_id IS DISTINCT FROM offer_employee'));
+      expect(actualStartSeatGuard, contains('offer_employee IS DISTINCT FROM NEW.employee_id'));
+    });
+
+    test('cancel releases reservation quantities before release and request audit events', () {
+      expect(cancelReleasePath, contains('UPDATE hr.recruitment_budget_allocation_range a'));
+      _expectBefore(
+        cancelReleasePath,
+        'UPDATE hr.recruitment_headcount_reservation r',
+        "type: 'headcount_reservation_released'",
+      );
+      _expectBefore(
+        closeOrCancel,
+        "type: 'headcount_reservation_released'",
+        'type: eventType',
+      );
     });
 
     test('actual-start audit, seat ledger, and occupied count share the idempotent transaction', () {
