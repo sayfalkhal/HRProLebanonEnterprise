@@ -117,11 +117,13 @@ class _InvitationServer {
   }
 }
 
-Widget _app(_InvitationServer server) => ProviderScope(
+Widget _app(_InvitationServer server) =>
+    _appWithTransport(MockClient(server.handle));
+
+Widget _appWithTransport(http.Client client) => ProviderScope(
   overrides: [
     sessionProvider.overrideWith(_SignedInSession.new),
     hostProvider.overrideWith((ref) {
-      final client = MockClient(server.handle);
       ref.onDispose(client.close);
       return HostClient(
         Uri.parse('https://server.example.invalid'),
@@ -184,7 +186,7 @@ void main() {
         return _json({'error': 'not_found'}, status: 404);
       });
 
-      await tester.pumpWidget(_app(transport));
+      await tester.pumpWidget(_appWithTransport(transport));
       await _settle(tester);
 
       expect(listCalls, 1);
