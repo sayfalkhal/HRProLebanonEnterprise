@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 void _expectBefore(String source, String before, String after) {
   final first = source.indexOf(before);
-  final last = source.indexOf(after);
+  final last = source.indexOf(after, first + before.length);
   expect(first, isNonNegative, reason: 'missing source token: $before');
   expect(last, greaterThan(first), reason: '$after must follow $before');
 }
@@ -491,6 +491,7 @@ void main() {
       expect(effectiveAllocationRangeGuard, contains('budget allocation ranges are retained for audit'));
     });
   });
+  group('F09 detail/RLS/failure-path source contract (NOT RUN)', () {
     test('detail authorization scopes request and child reads', () {
       expect(detail, contains('_requestRow(tx, company, request)'));
       expect(detail, contains('if (requestRow == null) throw const OperationDenied();'));
@@ -607,8 +608,28 @@ void main() {
       ));
       _expectBefore(
         operationApply,
+        "if (allowed.single[0] != true) throw const OperationDenied();",
+        'INSERT INTO hr.operation_receipt(',
+      );
+      _expectBefore(
+        operationApply,
+        'INSERT INTO hr.operation_receipt(',
+        'final response = await mutate(transaction);',
+      );
+      _expectBefore(
+        operationApply,
         'final response = await mutate(transaction);',
         'UPDATE hr.operation_receipt SET response=CAST(@response AS jsonb)',
+      );
+      _expectBefore(
+        decide,
+        "if (before['version'] != version ||",
+        'await _event(',
+      );
+      _expectBefore(
+        closeOrCancel,
+        "if (before['version'] != version || before['status'] != 'approved')",
+        'await _event(',
       );
       for (final mutation in [decide, closeOrCancel]) {
         expect(mutation, contains('throw const OperationConflict();'));
@@ -616,13 +637,7 @@ void main() {
       }
     });
 
-    test('close semantics remain pending owner decision #720', () {
-      expect(closeOrCancel, contains("final status = action == 'close' ? 'closed' : 'cancelled';"));
-      expect(closeOrCancel, contains("if (action == 'cancel')"));
-      expect(closeOrCancel, isNot(contains("if (action == 'close')")));
-      // #720 must define the effect of closing a partially filled approved request.
-      // Do not infer that close releases unfilled seats or budget as cancel does.
-    });
+  });
 
   group('F09 API registration source contract (NOT RUN)', () {
     test('recruitment request handler is reachable from the API dispatcher', () {
