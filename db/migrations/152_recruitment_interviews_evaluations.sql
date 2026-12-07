@@ -70,6 +70,7 @@ CREATE TABLE hr.recruitment_interview_evaluator (
   company_id uuid NOT NULL,
   interview_id uuid NOT NULL,
   evaluator_id uuid NOT NULL REFERENCES hr.app_user(id),
+  event_version integer NOT NULL CHECK(event_version>0),
   assigned_by uuid NOT NULL REFERENCES hr.app_user(id),
   operation_id uuid NOT NULL,
   assigned_at timestamptz NOT NULL DEFAULT now(),
@@ -93,6 +94,12 @@ CREATE TABLE hr.recruitment_interview_event (
   FOREIGN KEY(company_id,interview_id)
     REFERENCES hr.recruitment_interview(company_id,interview_id)
 );
+
+ALTER TABLE hr.recruitment_interview_evaluator
+  ADD CONSTRAINT recruitment_interview_evaluator_event_fk
+  FOREIGN KEY(company_id,interview_id,event_version)
+  REFERENCES hr.recruitment_interview_event(company_id,interview_id,version)
+  DEFERRABLE INITIALLY DEFERRED;
 
 CREATE TABLE hr.recruitment_interview_evaluation (
   evaluation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -207,6 +214,9 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
+  IF OLD.version=2147483647 THEN
+    RAISE EXCEPTION 'interview version exhausted' USING ERRCODE='P0409';
+  END IF;
   IF NEW.interview_id IS DISTINCT FROM OLD.interview_id
       OR NEW.company_id IS DISTINCT FROM OLD.company_id
       OR NEW.request_id IS DISTINCT FROM OLD.request_id
@@ -254,7 +264,7 @@ BEGIN
     RAISE EXCEPTION 'evaluator assignment requires actor and operation'
       USING ERRCODE='42501';
   END IF;
-  IF TG_OP='DELETE' THEN
+  IF TG_OP<>'INSERT' THEN
     RAISE EXCEPTION 'evaluator assignments are append-only'
       USING ERRCODE='42501';
   END IF;
@@ -299,6 +309,9 @@ BEGIN
         USING ERRCODE='42501';
     END IF;
     RETURN NEW;
+  END IF;
+  IF OLD.version=2147483647 THEN
+    RAISE EXCEPTION 'evaluation version exhausted' USING ERRCODE='P0409';
   END IF;
   IF NEW.evaluation_id IS DISTINCT FROM OLD.evaluation_id
       OR NEW.company_id IS DISTINCT FROM OLD.company_id
@@ -428,7 +441,14 @@ ALTER TABLE hr.recruitment_interview_evaluation_event ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY recruitment_interview_read ON hr.recruitment_interview FOR SELECT USING (
   hr.recruitment_request_has_access(company_id,request_id,'recruitment.request.read')
-  AND hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
+  AND (
+    hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.read')
+    OR hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')
+    OR (hr.recruitment_interview_is_evaluator(
+        company_id,interview_id,hr.actor_id())
+      AND hr.recruitment_interview_access(
+        company_id,interview_id,'recruitment.interview.evaluate'))
+  )
 );
 CREATE POLICY recruitment_interview_insert ON hr.recruitment_interview FOR INSERT WITH CHECK (
   created_by=hr.actor_id() AND last_changed_by=hr.actor_id()
