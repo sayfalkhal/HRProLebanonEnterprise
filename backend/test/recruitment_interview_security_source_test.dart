@@ -250,8 +250,11 @@ void main() {
       expect(data, contains('FOR UPDATE'));
       expect(data, contains('await _interviewEvent('));
       expect(data, contains('await _evaluationEvent('));
-      expect(migration, contains('NEW.last_change_kind=NEW.event_type'));
-      expect(migration, contains('NEW.last_operation=NEW.operation_id'));
+      expect(migration, contains('i.last_change_kind=NEW.event_type'));
+      expect(migration, contains('e.last_change_kind=NEW.event_type'));
+      expect(migration, contains('e.event_type=NEW.last_change_kind'));
+      expect(migration, contains('i.last_operation=NEW.operation_id'));
+      expect(migration, contains('e.last_operation=NEW.operation_id'));
     });
   });
 }
