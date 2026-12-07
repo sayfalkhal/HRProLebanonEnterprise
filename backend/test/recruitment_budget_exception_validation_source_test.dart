@@ -2,18 +2,47 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+String _section(String source, String start, String end) {
+  final first = source.indexOf(start);
+  expect(first, isNonNegative, reason: 'missing source start: $start');
+  final last = source.indexOf(end, first + start.length);
+  expect(last, greaterThan(first), reason: 'missing source boundary: $end');
+  return source.substring(first, last);
+}
+
 void main() {
   final route =
       File('lib/src/infrastructure/recruitment_request.dart').readAsStringSync();
+  final createFields = _section(
+    route,
+    'Map<String, dynamic> _createFields(',
+    'Map<String, dynamic> _editFields(',
+  );
+  final editFields = _section(
+    route,
+    'Map<String, dynamic> _editFields(',
+    'List<Map<String, dynamic>> _budgetAllocationRanges(',
+  );
 
-  test('budget exception requires a submitted budget in create and draft edit', () {
+  test('create requires a submitted budget for budget exceptions', () {
     expect(
-      route.split('if (budgetException && budget == null)').length - 1,
-      2,
+      createFields,
+      contains('if (budgetException && budget == null)'),
     );
     expect(
-      route,
-      contains("Budget exception requires a budget amount."),
+      createFields,
+      contains('Budget exception requires a budget amount.'),
+    );
+  });
+
+  test('draft edit requires a submitted budget for budget exceptions', () {
+    expect(
+      editFields,
+      contains('if (budgetException && budget == null)'),
+    );
+    expect(
+      editFields,
+      contains('Budget exception requires a budget amount.'),
     );
   });
 
