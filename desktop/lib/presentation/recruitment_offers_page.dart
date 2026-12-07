@@ -349,7 +349,8 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
                   onPressed: _saving ? null : () => _transition(offer, 'submit'),
                   child: Text(_offerText(context, 'إرسال للاعتماد الداخلي', 'Submit for internal approval', 'Soumettre pour approbation interne')),
                 ),
-              if (offer.status == 'pending_approval' && _capabilities['can_approve'] == true)
+              if (offer.status == 'pending_approval' &&
+                  offer.json['can_approve'] == true)
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'approve'),
                   child: Text(_offerText(context, 'اعتماد الإدارة', 'Management approval', 'Approbation de la direction')),
