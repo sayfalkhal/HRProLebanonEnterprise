@@ -252,6 +252,30 @@ void main() {
       expect(server.ifMatches, contains('2'));
     });
 
+    test('replay response does not expose a recoverable token', () async {
+      final server = _InvitationServer(manageCapability: true)
+        ..replayIssue = true;
+      final transport = MockClient(server.handle);
+      final client = RecruitmentCandidateInvitationClient(
+        HostClient(
+          Uri.parse('https://server.example.invalid'),
+          transport,
+          allowLoopbackHttp: false,
+        ),
+      );
+      final result = await client.issue(
+        token: 'synthetic-session-token',
+        company: 'company-synthetic-1',
+        request: 'request-synthetic-1',
+        reservationId: 'reservation-synthetic-1',
+        seatOrdinal: 1,
+      );
+
+      expect(result.oneTimeToken, isNull);
+      expect(result.invitation.status, 'issued');
+      transport.close();
+    });
+
     testWidgets('profile submission stays disabled and privacy status is visible', (
       tester,
     ) async {
