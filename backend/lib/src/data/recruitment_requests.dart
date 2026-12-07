@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 
 final class RecruitmentRequests {
+  static const _maxVersion = 2147483647;
   RecruitmentRequests(this.pool) : operations = IdempotentOperations(pool);
 
   final Pool<void> pool;
@@ -237,7 +238,8 @@ final class RecruitmentRequests {
     mutate: (tx) async {
       final before = await _lockedRequest(tx, company, request);
       if (before == null) throw const OperationDenied();
-      if (before['version'] != version || before['status'] != 'draft') {
+      if (before['version'] != version || before['status'] != 'draft' ||
+          version >= _maxVersion) {
         throw const OperationConflict();
       }
       final title = fields['job_title_id'] as String?;
@@ -318,7 +320,8 @@ final class RecruitmentRequests {
     mutate: (tx) async {
       final before = await _lockedRequest(tx, company, request);
       if (before == null) throw const OperationDenied();
-      if (before['version'] != version || before['status'] != 'draft') {
+      if (before['version'] != version || before['status'] != 'draft' ||
+          version >= _maxVersion) {
         throw const OperationConflict();
       }
       final extras = await tx.execute(
@@ -439,7 +442,7 @@ final class RecruitmentRequests {
         if (before == null) throw const OperationDenied();
         if (before['version'] != version ||
             before['status'] != 'pending_approval' ||
-            before['created_by'] == actor) {
+            before['created_by'] == actor || version >= _maxVersion) {
           throw const OperationConflict();
         }
         final current = await _currentStageIn(tx, company, request);
@@ -677,7 +680,8 @@ final class RecruitmentRequests {
       mutate: (tx) async {
         final before = await _lockedRequest(tx, company, request);
         if (before == null) throw const OperationDenied();
-        if (before['version'] != version || before['status'] != 'approved') {
+        if (before['version'] != version || before['status'] != 'approved' ||
+            version >= _maxVersion) {
           throw const OperationConflict();
         }
         final rows = await tx.execute(
