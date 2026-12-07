@@ -42,7 +42,7 @@ void main() {
       expect(migration, contains('NEW.version<>OLD.version+1'));
       expect(migration, contains("OLD.status<>'issued'"));
       expect(migration, contains('replacement invitation must target the same reserved seat'));
-      expect(migration, contains(\"status IN ('revoked','expired')\"));
+      expect(migration, contains("status IN ('revoked','expired')"));
       expect(migration, contains("OLD.status IN ('revoked','expired')"));
       expect(migration, contains('replacement.status=\'issued\''));
       expect(migration, contains('NEW.status=\'consumed\''));
