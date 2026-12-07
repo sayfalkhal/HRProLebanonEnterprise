@@ -102,6 +102,7 @@ void main() {
       expect(scopeAccess, contains('hr.can_access_branch(p_company,p_branch,p_permission)'));
       expect(scopeAccess, contains("'recruitment.interview.read'"));
       expect(scopeAccess, contains("'recruitment.interview.assign'"));
+      expect(scopeAccess, contains("'recruitment.request.read'"));
       expect(data, contains('hr.recruitment_request_branch_scope('));
       expect(list, contains('i.company_id=CAST(@company AS uuid)'));
       expect(list, contains('i.request_id=CAST(@request AS uuid)'));
@@ -122,6 +123,7 @@ void main() {
       expect(evaluatorReadPolicy, contains(
         "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.assign')",
       ));
+      expect(evaluatorReadPolicy, contains('OR (evaluator_id=hr.actor_id()')); 
       expect(evaluatorReadPolicy, contains('evaluator_id=hr.actor_id()'));
       expect(evaluatorReadPolicy, contains("'recruitment.interview.evaluate'"));
       expect(evaluatorReadPolicy, isNot(contains("'recruitment.interview.read'")));
