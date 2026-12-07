@@ -175,14 +175,23 @@ final class HostStaffingPlanClient implements StaffingPlanClient {
     return getPlan(token: token, companyId: companyId, planId: planId);
   }
 
-  Map<String, Object?> _lineBody(StaffingPlanLineInput input) => {
-    'department_id': input.departmentId,
-    'job_title_id': input.jobTitleId,
-    'planned_headcount': input.plannedHeadcount,
-    'budget_amount': input.budgetAmount,
-    'budget_currency': input.budgetCurrency,
-    'need_note': input.needNote,
-  };
+  Map<String, Object?> _lineBody(StaffingPlanLineInput input) {
+    if (input.plannedHeadcount < 0 || input.plannedHeadcount > 2147483647) {
+      throw ArgumentError.value(
+        input.plannedHeadcount,
+        'plannedHeadcount',
+        'Must be between 0 and 2,147,483,647.',
+      );
+    }
+    return {
+      'department_id': input.departmentId,
+      'job_title_id': input.jobTitleId,
+      'planned_headcount': input.plannedHeadcount,
+      'budget_amount': input.budgetAmount,
+      'budget_currency': input.budgetCurrency,
+      'need_note': input.needNote,
+    };
+  }
 
   StaffingPlanDetailResult _detailFromJson(Map<String, dynamic> body) {
     final plan = Map<String, dynamic>.from(body['staffing_plan'] as Map);

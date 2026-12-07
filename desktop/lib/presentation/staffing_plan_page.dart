@@ -492,13 +492,22 @@ class _StaffingPlanPageState extends ConsumerState<StaffingPlanPage> {
                         ),
                         validator: (value) {
                           final parsed = int.tryParse(value?.trim() ?? '');
-                          return parsed != null && parsed >= 0
-                              ? null
-                              : _staffingText(
-                                  context, 'أدخل عدداً صحيحاً غير سالب.',
-                                  'Enter a non-negative whole number.',
-                                  'Saisissez un entier positif ou nul.',
-                                );
+                          if (parsed == null || parsed < 0) {
+                            return _staffingText(
+                              context, 'أدخل عدداً صحيحاً غير سالب.',
+                              'Enter a non-negative whole number.',
+                              'Saisissez un entier positif ou nul.',
+                            );
+                          }
+                          if (parsed > 2147483647) {
+                            return _staffingText(
+                              context,
+                              'يجب ألا يتجاوز العدد 2,147,483,647.',
+                              'Headcount must not exceed 2,147,483,647.',
+                              'L’effectif ne doit pas dépasser 2 147 483 647.',
+                            );
+                          }
+                          return null;
                         },
                       ),
                       const SizedBox(height: 10),
