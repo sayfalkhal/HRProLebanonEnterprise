@@ -17,6 +17,19 @@ class RecruitmentRequestRecord {
   String get reason => json['reason'] as String? ?? '';
   String? get budgetAmount => json['budget_amount'] as String?;
   String? get budgetCurrency => json['budget_currency'] as String?;
+  String? get staffingPlanLineId => json['staffing_plan_line_id'] as String?;
+  Map<String, dynamic>? get staffingPlanLine =>
+      json['staffing_plan_line'] is Map
+          ? Map<String, dynamic>.from(json['staffing_plan_line'] as Map)
+          : null;
+  bool get headcountExceptionRequested =>
+      json['headcount_exception_requested'] == true;
+  String? get headcountExceptionReason =>
+      json['headcount_exception_reason'] as String?;
+  bool get budgetExceptionRequested =>
+      json['budget_exception_requested'] == true;
+  String? get budgetExceptionReason =>
+      json['budget_exception_reason'] as String?;
   Map<String, dynamic> get capabilities =>
       json['capabilities'] is Map
           ? Map<String, dynamic>.from(json['capabilities'] as Map)
@@ -32,12 +45,14 @@ class RecruitmentRequestDetail {
     required this.approvalSteps,
     required this.events,
     required this.capabilities,
+    this.headcountReservation,
   });
 
   final RecruitmentRequestRecord request;
   final List<Map<String, dynamic>> approvalSteps;
   final List<Map<String, dynamic>> events;
   final Map<String, dynamic> capabilities;
+  final Map<String, dynamic>? headcountReservation;
 
   factory RecruitmentRequestDetail.fromJson(Map<String, dynamic> value) =>
       RecruitmentRequestDetail(
@@ -53,6 +68,9 @@ class RecruitmentRequestDetail {
         capabilities: value['capabilities'] is Map
             ? Map<String, dynamic>.from(value['capabilities'] as Map)
             : const {},
+        headcountReservation: value['headcount_reservation'] is Map
+            ? Map<String, dynamic>.from(value['headcount_reservation'] as Map)
+            : null,
       );
 }
 
@@ -108,29 +126,57 @@ class RecruitmentRequestClient {
     String token,
     String company,
     String operationId, {
+    required String staffingPlanLineId,
     required String departmentId,
     String? jobTitleId,
     required int requestedHeadcount,
     required String reason,
     String? budgetAmount,
     String? budgetCurrency,
+    bool headcountExceptionRequested = false,
+    String? headcountExceptionReason,
+    bool budgetExceptionRequested = false,
+    String? budgetExceptionReason,
   }) async {
+    if (headcountExceptionRequested &&
+        (headcountExceptionReason == null ||
+            headcountExceptionReason.trim().isEmpty)) {
+      throw ArgumentError.value(
+        headcountExceptionReason,
+        'headcountExceptionReason',
+        'A reason is required when requesting a headcount exception.',
+      );
+    }
+    if (budgetExceptionRequested &&
+        (budgetExceptionReason == null ||
+            budgetExceptionReason.trim().isEmpty)) {
+      throw ArgumentError.value(
+        budgetExceptionReason,
+        'budgetExceptionReason',
+        'A reason is required when requesting a budget exception.',
+      );
+    }
     final body = await _request(
       'POST',
       _path(company),
       token: token,
       operationId: operationId,
       body: {
+        'staffing_plan_line_id': staffingPlanLineId,
         'department_id': departmentId,
         'job_title_id': jobTitleId,
         'requested_headcount': requestedHeadcount,
         'reason': reason,
         'budget_amount': budgetAmount,
         'budget_currency': budgetCurrency,
-        'headcount_exception_requested': false,
-        'headcount_exception_reason': null,
-        'budget_exception_requested': false,
-        'budget_exception_reason': null,
+        'headcount_exception_requested': headcountExceptionRequested,
+        'headcount_exception_reason': headcountExceptionRequested
+            ? headcountExceptionReason?.trim()
+            : null,
+        'budget_exception_requested': budgetExceptionRequested,
+        'budget_exception_reason': budgetExceptionRequested
+            ? budgetExceptionReason?.trim()
+            : null,
       },
     );
     return RecruitmentRequestRecord.fromJson(
