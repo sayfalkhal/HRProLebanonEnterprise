@@ -257,6 +257,10 @@ void main() {
       (request) => request.url.path.endsWith('/actual-start'),
     );
     expect(actualStart.method, 'POST');
+    expect(
+      actualStart.url.path,
+      '/v1/companies/123e4567-e89b-42d3-a456-426614174020/recruitment/requests/123e4567-e89b-42d3-a456-426614174010/offers/123e4567-e89b-42d3-a456-426614174031/actual-start',
+    );
     expect(actualStart.headers['x-operation-id'], isNotEmpty);
     final actualBody = jsonDecode(actualStart.body) as Map<String, dynamic>;
     expect(actualBody.keys.toSet(), {'version', 'employee_id', 'actual_start_date'});
