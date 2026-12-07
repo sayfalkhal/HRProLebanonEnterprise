@@ -351,7 +351,7 @@ class _ScheduleCard extends StatelessWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: FilledButton.icon(
-            onPressed: enabled ? () {} : null,
+            onPressed: null,
             icon: const Icon(Icons.add_task_outlined),
             label: Text(_f11Text(context, 'حفظ الموعد', 'Save schedule', 'Enregistrer le planning')),
           ),
@@ -414,12 +414,12 @@ class _EvaluationCard extends StatelessWidget {
           runSpacing: 8,
           children: [
             FilledButton.icon(
-              onPressed: enabled ? () {} : null,
+              onPressed: null,
               icon: const Icon(Icons.save_outlined),
               label: Text(_f11Text(context, 'حفظ المسودة', 'Save draft', 'Enregistrer le brouillon')),
             ),
             OutlinedButton.icon(
-              onPressed: enabled ? () {} : null,
+              onPressed: null,
               icon: const Icon(Icons.send_outlined),
               label: Text(_f11Text(context, 'إرسال التقييم', 'Submit assessment', 'Envoyer l’évaluation')),
             ),
