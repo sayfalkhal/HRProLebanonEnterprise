@@ -147,7 +147,7 @@ class _RecruitmentCandidateInvitationsPageState
     if (token == null) return;
     setState(() => _mutating = true);
     try {
-      await _client.issue(
+      final mutation = await _client.issue(
         token: token,
         company: widget.company.id,
         request: _requestId,
@@ -155,12 +155,8 @@ class _RecruitmentCandidateInvitationsPageState
         seatOrdinal: seat,
       );
       if (!mounted) return;
-      _showMessage(_invitationText(
-        context,
-        'أُنشئت الدعوة. لم يُعرض الرمز أو يُرسل؛ بوابة المرشح ما زالت متوقفة حتى اعتماد الخصوصية.',
-        'Invitation created. Its token was not displayed or sent; candidate access remains blocked pending privacy approval.',
-        'Invitation créée. Son jeton n’a pas été affiché ni envoyé ; l’accès candidat reste bloqué jusqu’à l’approbation de confidentialité.',
-      ));
+      await _showOneTimeReceipt(mutation.oneTimeToken);
+      if (!mounted) return;
       await _load();
     } catch (error) {
       if (mounted) _showMessage(_invitationError(context, error));
@@ -207,23 +203,79 @@ class _RecruitmentCandidateInvitationsPageState
     );
   }
 
-  Future<void> _mutate(Future<CandidateInvitation> Function() action) async {
+  Future<void> _mutate<T>(Future<T> Function() action) async {
     setState(() => _mutating = true);
     try {
-      await action();
+      final result = await action();
       if (!mounted) return;
-      _showMessage(_invitationText(
-        context,
-        'تم تحديث حالة الدعوة وتسجيل العملية.',
-        'Invitation updated and the action was audited.',
-        'Invitation mise à jour et action auditée.',
-      ));
+      if (result is CandidateInvitationMutation) {
+        await _showOneTimeReceipt(result.oneTimeToken);
+        if (!mounted) return;
+      } else {
+        _showMessage(_invitationText(
+          context,
+          'تم تحديث حالة الدعوة وتسجيل العملية.',
+          'Invitation updated and the action was audited.',
+          'Invitation mise à jour et action auditée.',
+        ));
+      }
       await _load();
     } catch (error) {
       if (mounted) _showMessage(_invitationError(context, error));
     } finally {
       if (mounted) setState(() => _mutating = false);
     }
+  }
+
+  Future<void> _showOneTimeReceipt(String? token) async {
+    if (token == null) {
+      _showMessage(_invitationText(
+        context,
+        'لا يتوفر الرمز في إعادة المحاولة. أصدر بديلاً عند الحاجة.',
+        'The token is unavailable on replay. Reissue the invitation if needed.',
+        'Le jeton n’est pas disponible lors d’une répétition. Réémettez l’invitation si nécessaire.',
+      ));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_invitationText(
+          context,
+          'إيصال دعوة لمرة واحدة',
+          'One-time invitation receipt',
+          'Reçu d’invitation à usage unique',
+        )),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_invitationText(
+                context,
+                'يعرض هذا الرمز مرة واحدة لمسؤول مخوّل. لن يُحفظ أو يُرسل من التطبيق، ولا يوجد رابط مرشح حتى اعتماد البوابة القانونية.',
+                'This secret is shown once to an authorized HR manager. The app does not save or send it, and no candidate URL exists while the legal gate is pending.',
+                'Ce secret est affiché une seule fois à un responsable RH autorisé. L’application ne le conserve ni ne l’envoie, et aucune URL candidat n’existe tant que le contrôle juridique est en attente.',
+              )),
+              const SizedBox(height: 12),
+              SelectableText(
+                token,
+                key: const ValueKey('candidate-invitation-one-time-token'),
+                style: const TextStyle(fontFamily: 'monospace'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_invitationText(context, 'إغلاق', 'Close', 'Fermer')),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<bool> _confirm({required String title, required String message}) async =>
