@@ -5,6 +5,8 @@ import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/recruitment_request_client.dart';
+import '../data/staffing_plan_client.dart';
+import '../data/staffing_plan_http_client.dart';
 
 String _recruitmentText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -27,6 +29,59 @@ String _recruitmentError(BuildContext context, Object error) => switch (error) {
     context, 'تعذّر تحميل طلبات التوظيف أو حفظها.', 'Recruitment requests could not be loaded or saved.', 'Impossible de charger ou d’enregistrer les demandes de recrutement.',
   ),
 };
+
+class RecruitmentRequestCapabilityGate extends ConsumerStatefulWidget {
+  const RecruitmentRequestCapabilityGate({
+    super.key,
+    required this.company,
+    required this.child,
+  });
+
+  final Company company;
+  final Widget child;
+
+  @override
+  ConsumerState<RecruitmentRequestCapabilityGate> createState() =>
+      _RecruitmentRequestCapabilityGateState();
+}
+
+class _RecruitmentRequestCapabilityGateState
+    extends ConsumerState<RecruitmentRequestCapabilityGate> {
+  String? _checkedToken;
+  String? _checkedCompany;
+  Future<bool>? _canCreate;
+
+  Future<bool> _loadCapability(String token) async {
+    try {
+      final result = await RecruitmentRequestClient(
+        ref.read(hostProvider),
+      ).list(token, widget.company.id);
+      return result.capabilities['can_create'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final token = ref.watch(sessionProvider);
+    if (token == null) {
+      _checkedToken = null;
+      _canCreate = null;
+      return const SizedBox.shrink();
+    }
+    if (_checkedToken != token || _checkedCompany != widget.company.id) {
+      _checkedToken = token;
+      _checkedCompany = widget.company.id;
+      _canCreate = _loadCapability(token);
+    }
+    return FutureBuilder<bool>(
+      future: _canCreate,
+      builder: (context, snapshot) =>
+          snapshot.data == true ? widget.child : const SizedBox.shrink(),
+    );
+  }
+}
 
 class RecruitmentRequestsPage extends ConsumerStatefulWidget {
   const RecruitmentRequestsPage({super.key, required this.company});
@@ -184,27 +239,65 @@ class _RecruitmentRequestsPageState extends ConsumerState<RecruitmentRequestsPag
   }
 }
 
-class _RecruitmentRequestForm extends ConsumerStatefulWidget {
-  const _RecruitmentRequestForm({required this.company});
-  final Company company;
+class _RecruitmentPlanLineChoice {
+  const _RecruitmentPlanLineChoice({
+    required this.plan,
+    required this.line,
+  });
 
-  @override
-  ConsumerState<_RecruitmentRequestForm> createState() => _RecruitmentRequestFormState();
+  final StaffingPlan plan;
+  final StaffingPlanLine line;
+
+  String get key => plan.id + '/' + line.id;
 }
 
-class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm> {
+class _Recruitmentclass _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm> {
   final _form = GlobalKey<FormState>();
   final _headcount = TextEditingController();
   final _reason = TextEditingController();
   final _amount = TextEditingController();
-  String? _departmentId;
-  String? _jobTitleId;
+  final _headcountExceptionReason = TextEditingController();
+  final _budgetExceptionReason = TextEditingController();
+  String? _staffingPlanLineKey;
   String _currency = 'USD';
+  bool _headcountExceptionRequested = false;
+  bool _budgetExceptionRequested = false;
+  List<_RecruitmentPlanLineChoice> _staffingPlanLines = const [];
   List<OrganizationUnit> _departments = const [];
   List<JobTitleRecord> _titles = const [];
   bool _loading = true;
   bool _saving = false;
   Object? _error;
+
+  _RecruitmentPlanLineChoice? get _selectedStaffingPlanLine {
+    for (final choice in _staffingPlanLines) {
+      if (choice.key == _staffingPlanLineKey) return choice;
+    }
+    return null;
+  }
+
+  String _staffingLineLabel(
+    BuildContext context,
+    _RecruitmentPlanLineChoice choice,
+  ) {
+    final language = Localizations.localeOf(context).languageCode;
+    final department = _departments
+        .where((unit) => unit.id == choice.line.departmentId)
+        .firstOrNull
+        ?.name(language);
+    final title = choice.line.jobTitleId == null
+        ? _recruitmentText(context, 'دون مسمّى', 'No title', 'Sans intitulé')
+        : _titles
+              .where((item) => item.id == choice.line.jobTitleId)
+              .firstOrNull
+              ?.name(language);
+    final parts = [
+      choice.plan.periodStart + ' – ' + choice.plan.periodEnd,
+      department,
+      title,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty);
+    return parts.join(' · ');
+  }
 
   @override
   void initState() {
@@ -217,50 +310,117 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
     _headcount.dispose();
     _reason.dispose();
     _amount.dispose();
+    _headcountExceptionReason.dispose();
+    _budgetExceptionReason.dispose();
     super.dispose();
   }
 
   Future<void> _loadReferences() async {
     final token = ref.read(sessionProvider);
     if (token == null) {
-      setState(() { _loading = false; _error = const HostError(ApiFailure.unauthorized); });
+      setState(() {
+        _loading = false;
+        _error = const HostError(ApiFailure.unauthorized);
+      });
       return;
     }
     try {
       final host = ref.read(hostProvider);
-      final results = await Future.wait([
-        host.organizationUnits(token, widget.company.id),
-        host.jobTitles(token, widget.company.id),
-      ]);
+      final units = await host.organizationUnits(token, widget.company.id);
+      final titles = await host.jobTitles(token, widget.company.id);
+      final activeDepartments = units.items
+          .where((unit) => unit.kind == 'department' && !unit.archived)
+          .toList();
+      final activeTitles = titles.items.where((title) => !title.archived).toList();
+      final staffingClient = HostStaffingPlanClient(host);
+      final choices = <_RecruitmentPlanLineChoice>[];
+      var offset = 0;
+      const pageSize = 200;
+      while (offset <= 100000) {
+        final planPage = await staffingClient.listPlans(
+          token: token,
+          companyId: widget.company.id,
+          status: 'draft',
+          limit: pageSize,
+          offset: offset,
+        );
+        final plans = planPage.plans
+            .where((plan) => plan.status == 'draft')
+            .toList(growable: false);
+        for (var index = 0; index < plans.length; index += 20) {
+          final batch = plans.skip(index).take(20);
+          final details = await Future.wait(batch.map((plan) =>
+              staffingClient.getPlan(
+                token: token,
+                companyId: widget.company.id,
+                planId: plan.id,
+              )));
+          for (final detail in details) {
+            for (final line in detail.plan.lines) {
+              final activeDepartment = activeDepartments.any(
+                (unit) => unit.id == line.departmentId,
+              );
+              final activeTitle = line.jobTitleId == null ||
+                  activeTitles.any((title) => title.id == line.jobTitleId);
+              if (activeDepartment && activeTitle) {
+                choices.add(
+                  _RecruitmentPlanLineChoice(
+                    plan: detail.plan,
+                    line: line,
+                  ),
+                );
+              }
+            }
+          }
+        }
+        if (planPage.plans.length < pageSize) break;
+        offset += planPage.plans.length;
+        if (planPage.plans.isEmpty) break;
+      }
       if (!mounted) return;
-      final units = results[0] as OrganizationDirectoryResult;
-      final titles = results[1] as JobTitleDirectoryResult;
       setState(() {
-        _departments = units.items.where((unit) => unit.kind == 'department' && !unit.archived).toList();
-        _titles = titles.items.where((title) => !title.archived).toList();
+        _departments = activeDepartments;
+        _titles = activeTitles;
+        _staffingPlanLines = choices;
         _loading = false;
+        _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() { _error = error; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _error = error;
+          _loading = false;
+        });
+      }
     }
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
-    if (token == null || _departmentId == null) return;
+    final selectedLine = _selectedStaffingPlanLine;
+    if (token == null || selectedLine == null) return;
     setState(() => _saving = true);
     try {
       await RecruitmentRequestClient(ref.read(hostProvider)).create(
         token,
         widget.company.id,
         newOperationId(),
-        departmentId: _departmentId!,
-        jobTitleId: _jobTitleId,
+        staffingPlanLineId: selectedLine.line.id,
+        departmentId: selectedLine.line.departmentId,
+        jobTitleId: selectedLine.line.jobTitleId,
         requestedHeadcount: int.parse(_headcount.text.trim()),
         reason: _reason.text.trim(),
         budgetAmount: _amount.text.trim().isEmpty ? null : _amount.text.trim(),
         budgetCurrency: _amount.text.trim().isEmpty ? null : _currency,
+        headcountExceptionRequested: _headcountExceptionRequested,
+        headcountExceptionReason: _headcountExceptionRequested
+            ? _headcountExceptionReason.text.trim()
+            : null,
+        budgetExceptionRequested: _budgetExceptionRequested,
+        budgetExceptionReason: _budgetExceptionRequested
+            ? _budgetExceptionReason.text.trim()
+            : null,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -281,24 +441,47 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                   key: _form,
                   child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     DropdownButtonFormField<String>(
-                      key: const ValueKey('recruitment-request-department'),
-                      initialValue: _departmentId,
-                      decoration: InputDecoration(labelText: _recruitmentText(context, 'القسم *', 'Department *', 'Département *')),
-                      items: [for (final unit in _departments) DropdownMenuItem(value: unit.id, child: Text(unit.name(Localizations.localeOf(context).languageCode)))],
-                      onChanged: _saving ? null : (value) => setState(() => _departmentId = value),
-                      validator: (value) => value == null ? _recruitmentText(context, 'اختر القسم.', 'Select a department.', 'Sélectionnez un département.') : null,
-                    ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String?>(
-                      key: const ValueKey('recruitment-request-title'),
-                      initialValue: _jobTitleId,
-                      decoration: InputDecoration(labelText: _recruitmentText(context, 'المسمّى الوظيفي (اختياري)', 'Job title (optional)', 'Intitulé de poste (facultatif)')),
+                      key: const ValueKey('recruitment-request-staffing-plan-line'),
+                      initialValue: _staffingPlanLineKey,
+                      decoration: InputDecoration(
+                        labelText: _recruitmentText(
+                          context,
+                          'سطر خطة التوظيف *',
+                          'Staffing plan line *',
+                          'Ligne du plan de recrutement *',
+                        ),
+                      ),
                       items: [
-                        DropdownMenuItem(value: null, child: Text(_recruitmentText(context, 'بدون مسمّى', 'No title', 'Sans intitulé'))),
-                        for (final title in _titles) DropdownMenuItem(value: title.id, child: Text(title.name(Localizations.localeOf(context).languageCode))),
+                        for (final choice in _staffingPlanLines)
+                          DropdownMenuItem(
+                            value: choice.key,
+                            child: Text(_staffingLineLabel(context, choice)),
+                          ),
                       ],
-                      onChanged: _saving ? null : (value) => setState(() => _jobTitleId = value),
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _staffingPlanLineKey = value),
+                      validator: (value) => value == null
+                          ? _recruitmentText(
+                              context,
+                              'اختر سطراً متاحاً من خطة التوظيف.',
+                              'Select an available staffing plan line.',
+                              'Sélectionnez une ligne disponible du plan.',
+                            )
+                          : null,
                     ),
+                    if (_staffingPlanLines.isEmpty && !_loading)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _recruitmentText(
+                            context,
+                            'لا توجد أسطر خطة متاحة ضمن نطاقك.',
+                            'No staffing plan lines are available in your scope.',
+                            'Aucune ligne de plan n’est disponible dans votre périmètre.',
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 10),
                     TextFormField(
                       key: const ValueKey('recruitment-request-headcount'),
@@ -347,6 +530,101 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                         onChanged: _saving ? null : (value) { if (value != null) setState(() => _currency = value); },
                       )),
                     ]),
+                    CheckboxListTile(
+                      key: const ValueKey('recruitment-request-headcount-exception'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _headcountExceptionRequested,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _headcountExceptionRequested = value == true,
+                            ),
+                      title: Text(_recruitmentText(
+                        context,
+                        'طلب استثناء للعدد',
+                        'Request a headcount exception',
+                        'Demander une exception d’effectif',
+                      )),
+                    ),
+                    if (_headcountExceptionRequested)
+                      TextFormField(
+                        key: const ValueKey('recruitment-request-headcount-exception-reason'),
+                        controller: _headcountExceptionReason,
+                        maxLength: 1000,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: _recruitmentText(
+                            context,
+                            'سبب استثناء العدد *',
+                            'Headcount exception reason *',
+                            'Motif de l’exception d’effectif *',
+                          ),
+                        ),
+                        validator: (value) =>
+                            !_headcountExceptionRequested ||
+                                (value != null && value.trim().isNotEmpty)
+                            ? null
+                            : _recruitmentText(
+                                context,
+                                'أدخل سبب استثناء العدد.',
+                                'Enter a headcount exception reason.',
+                                'Saisissez le motif de l’exception d’effectif.',
+                              ),
+                      ),
+                    CheckboxListTile(
+                      key: const ValueKey('recruitment-request-budget-exception'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _budgetExceptionRequested,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _budgetExceptionRequested = value == true,
+                            ),
+                      title: Text(_recruitmentText(
+                        context,
+                        'طلب استثناء للميزانية',
+                        'Request a budget exception',
+                        'Demander une exception de budget',
+                      )),
+                    ),
+                    if (_budgetExceptionRequested)
+                      TextFormField(
+                        key: const ValueKey('recruitment-request-budget-exception-reason'),
+                        controller: _budgetExceptionReason,
+                        maxLength: 1000,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: _recruitmentText(
+                            context,
+                            'سبب استثناء الميزانية *',
+                            'Budget exception reason *',
+                            'Motif de l’exception de budget *',
+                          ),
+                        ),
+                        validator: (value) =>
+                            !_budgetExceptionRequested ||
+                                (value != null && value.trim().isNotEmpty)
+                            ? null
+                            : _recruitmentText(
+                                context,
+                                'أدخل سبب استثناء الميزانية.',
+                                'Enter a budget exception reason.',
+                                'Saisissez le motif de l’exception de budget.',
+                              ),
+                      ),
+                    if (_budgetExceptionRequested &&
+                        _amount.text.trim().isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _recruitmentText(
+                            context,
+                            'أدخل مبلغ الطلب عند طلب استثناء الميزانية.',
+                            'Enter the request amount when asking for a budget exception.',
+                            'Saisissez le montant demandé pour solliciter une exception de budget.',
+                          ),
+                        ),
+                      ),
                     if (_error != null) Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(_recruitmentError(context, _error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -356,7 +634,7 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
     ),
     actions: [
       TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(_recruitmentText(context, 'إلغاء', 'Cancel', 'Annuler'))),
-      if (!_loading && _departments.isNotEmpty)
+      if (!_loading && _staffingPlanLines.isNotEmpty)
         FilledButton(
           key: const ValueKey('recruitment-request-save'),
           onPressed: _saving ? null : _save,
