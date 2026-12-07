@@ -1,0 +1,240 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+String _section(String source, String start, String end) {
+  final first = source.indexOf(start);
+  expect(first, isNonNegative, reason: 'missing source start: $start');
+  final last = source.indexOf(end, first + start.length);
+  expect(last, greaterThan(first), reason: 'missing source boundary: $end');
+  return source.substring(first, last);
+}
+
+void main() {
+  final migration =
+      File('../db/migrations/152_recruitment_interviews_evaluations.sql')
+          .readAsStringSync();
+  final data = File('lib/src/data/recruitment_interviews.dart')
+      .readAsStringSync();
+  final route = File('lib/src/infrastructure/recruitment_interviews_request.dart')
+      .readAsStringSync();
+  final api = File('lib/src/infrastructure/api.dart').readAsStringSync();
+
+  final scopeAccess = _section(
+    migration,
+    'CREATE OR REPLACE FUNCTION hr.recruitment_scope_access(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_scope_access',
+  );
+  final policies = _section(
+    migration,
+    'CREATE POLICY recruitment_interview_read',
+    'GRANT SELECT,INSERT,UPDATE ON hr.recruitment_interview TO hr_app;',
+  );
+  final interviewReadPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_read',
+    'CREATE POLICY recruitment_interview_insert',
+  );
+  final evaluatorInsertPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluator_insert',
+    'CREATE POLICY recruitment_interview_event_read',
+  );
+  final evaluationReadPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluation_read',
+    'CREATE POLICY recruitment_interview_evaluation_insert',
+  );
+  final evaluationInsertPolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluation_insert',
+    'CREATE POLICY recruitment_interview_evaluation_update',
+  );
+  final evaluationUpdatePolicy = _section(
+    policies,
+    'CREATE POLICY recruitment_interview_evaluation_update',
+    'CREATE POLICY recruitment_interview_evaluation_event_read',
+  );
+  final evaluatorGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_interview_evaluator()',
+    'CREATE TRIGGER recruitment_interview_evaluator_guard',
+  );
+  final evaluationGuard = _section(
+    migration,
+    'CREATE FUNCTION hr.guard_recruitment_interview_evaluation()',
+    'CREATE TRIGGER recruitment_interview_evaluation_guard',
+  );
+  final list = _section(
+    data,
+    'Future<Map<String,dynamic>> list({',
+    'Future<Map<String,dynamic>> evaluations({',
+  );
+  final evaluations = _section(
+    data,
+    'Future<Map<String,dynamic>> evaluations({',
+    'Future<Map<String,dynamic>> create({',
+  );
+  final evaluationMutations = _section(
+    data,
+    'Future<Map<String,dynamic>> _evaluationMutation({',
+    'Future<List<String>?> _requestBranches(',
+  );
+
+  group('F11 interview security source contract (NOT RUN)', () {
+    test('company and branch access is enforced by RLS and scoped requests', () {
+      for (final table in [
+        'recruitment_interview',
+        'recruitment_interview_evaluator',
+        'recruitment_interview_event',
+        'recruitment_interview_evaluation',
+        'recruitment_interview_evaluation_event',
+      ]) {
+        expect(migration, contains('ALTER TABLE hr.$table ENABLE ROW LEVEL SECURITY'));
+      }
+      expect(interviewReadPolicy, contains('company_id,request_id'));
+      expect(interviewReadPolicy, contains('hr.recruitment_interview_access'));
+      expect(scopeAccess, contains('hr.can_access_branch(p_company,p_branch,p_permission)'));
+      expect(scopeAccess, contains("'recruitment.interview.read'"));
+      expect(scopeAccess, contains("'recruitment.interview.assign'"));
+      expect(data, contains('hr.recruitment_request_branch_scope('));
+      expect(list, contains('i.company_id=CAST(@company AS uuid)'));
+      expect(list, contains('i.request_id=CAST(@request AS uuid)'));
+      expect(evaluationMutations, contains('r.branch_id::text'));
+      expect(evaluationMutations, contains("'recruitment.interview.evaluate'"));
+    });
+
+    test('assigned evaluators can read their schedule; interview list is scoped', () {
+      expect(interviewReadPolicy, contains('hr.recruitment_interview_is_evaluator('));
+      expect(interviewReadPolicy, contains('hr.actor_id()'));
+      expect(interviewReadPolicy, contains("'recruitment.interview.evaluate'"));
+      expect(list, contains('hr.recruitment_interview_is_evaluator('));
+      expect(list, contains("CAST(@actor AS uuid)"));
+      expect(list, contains("'recruitment.interview.evaluate'"));
+    });
+
+    test('confidential notes require explicit notes.read or assigned evaluation scope', () {
+      expect(scopeAccess, contains("'recruitment.interview.notes.read'"));
+      expect(evaluationReadPolicy, contains(
+        "hr.recruitment_interview_access(company_id,interview_id,'recruitment.interview.notes.read')",
+      ));
+      expect(evaluationReadPolicy, contains('evaluator_id=hr.actor_id()'));
+      expect(evaluationReadPolicy, contains("'recruitment.interview.evaluate'"));
+      expect(evaluations, contains('e.confidential_notes'));
+      expect(list, contains("'recruitment.interview.notes.read'"));
+      expect(list, isNot(contains('confidential_notes')));
+      expect(evaluatorInsertPolicy, contains(
+        "hr.recruitment_interview_has_permissions(company_id,interview_id,\n      'recruitment.request.manage','recruitment.interview.assign')",
+      ));
+    });
+
+    test('only the assigned evaluator can create or change their own draft', () {
+      expect(evaluationInsertPolicy, contains('evaluator_id=hr.actor_id()'));
+      expect(evaluationInsertPolicy, contains('created_by=hr.actor_id()'));
+      expect(evaluationInsertPolicy, contains(
+        'hr.recruitment_interview_is_evaluator(company_id,interview_id,hr.actor_id())',
+      ));
+      expect(evaluationInsertPolicy, contains("'recruitment.interview.evaluate'"));
+      expect(evaluationUpdatePolicy, contains('USING (evaluator_id=hr.actor_id()'));
+      expect(evaluationUpdatePolicy, contains("status='draft'"));
+      expect(evaluationUpdatePolicy, contains('WITH CHECK (evaluator_id=hr.actor_id()'));
+      expect(evaluationGuard, contains('NEW.evaluator_id<>actor'));
+      expect(evaluationGuard, contains('actor<>OLD.evaluator_id'));
+      expect(evaluationGuard, contains("OLD.status<>'draft'"));
+      expect(evaluationMutations, contains('evaluator_id=CAST(@actor AS uuid)'));
+    });
+
+    test('submitted evaluations are immutable and audit versions are required', () {
+      expect(evaluationGuard, contains('submitted evaluations are immutable'));
+      expect(evaluationGuard, contains("NEW.status='submitted'"));
+      expect(evaluationGuard, contains("OLD.status<>'draft'"));
+      expect(migration, contains('recruitment_interview_evaluator_event_fk'));
+      expect(migration, contains('DEFERRABLE INITIALLY DEFERRED'));
+      expect(migration, contains('interview version lacks audit event'));
+      expect(migration, contains('evaluation version lacks audit event'));
+      expect(migration, contains('CREATE CONSTRAINT TRIGGER recruitment_interview_audit_required'));
+      expect(migration, contains('CREATE CONSTRAINT TRIGGER recruitment_interview_evaluation_audit_required'));
+    });
+
+    test('interviews, assignments, evaluations, and audit events cannot be deleted', () {
+      expect(evaluatorGuard, contains("IF TG_OP<>'INSERT' THEN"));
+      expect(evaluatorGuard, contains('evaluator assignments are append-only'));
+      expect(evaluationGuard, contains("IF TG_OP='DELETE' THEN"));
+      expect(migration, contains('interviews are archived, not deleted'));
+      expect(migration, contains('evaluations are archived, not deleted'));
+      expect(migration, contains('interview events are append-only'));
+      expect(migration, contains('evaluation events are append-only'));
+      for (final table in [
+        'recruitment_interview',
+        'recruitment_interview_evaluator',
+        'recruitment_interview_event',
+        'recruitment_interview_evaluation',
+        'recruitment_interview_evaluation_event',
+      ]) {
+        expect(migration, contains('BEFORE INSERT OR UPDATE OR DELETE ON hr.$table'));
+      }
+    });
+
+    test('routes do not expose candidate profile data or candidate endpoints', () {
+      expect(route, contains('/interviews'));
+      expect(route, contains('evaluators|evaluations'));
+      expect(route, isNot(contains('/candidates')));
+      expect(route, isNot(contains('candidate_response')));
+      for (final personalField in [
+        'candidate_name',
+        'candidate_email',
+        'candidate_phone',
+        'consent_text',
+      ]) {
+        expect(route, isNot(contains(personalField)));
+        expect(migration, isNot(contains(personalField)));
+      }
+    });
+
+    test('scores remain individual, without a computed aggregate or threshold', () {
+      expect(migration, contains('score integer NOT NULL CHECK(score BETWEEN 0 AND 100)'));
+      expect(evaluations, contains('e.score'));
+      for (final derivedScore in [
+        'avg(e.score)',
+        'sum(e.score)',
+        'average_score',
+        'aggregate_score',
+        'minimum_score',
+        'score_threshold',
+      ]) {
+        expect(data, isNot(contains(derivedScore)));
+        expect(migration, isNot(contains(derivedScore)));
+      }
+      expect(data, isNot(contains('HAVING')));
+    });
+
+    test('interview routes are registered through the authenticated API dispatcher', () {
+      expect(api, contains("import '../data/recruitment_interviews.dart';"));
+      expect(api, contains("import 'recruitment_interviews_request.dart';"));
+      expect(api, contains('_recruitmentInterviewsRequest.handle(request)'));
+      expect(route, contains('store.sessionUser(token)'));
+    });
+
+    test('evaluator assignments bind to immutable interview audit versions', () {
+      expect(migration, contains('event_version integer NOT NULL CHECK(event_version>0)'));
+      expect(migration, contains('ADD CONSTRAINT recruitment_interview_evaluator_event_fk'));
+      expect(migration, contains(
+        'REFERENCES hr.recruitment_interview_event(company_id,interview_id,version)',
+      ));
+      expect(evaluatorGuard, contains("IF TG_OP<>'INSERT' THEN"));
+      expect(data, contains("'event_version':next+1"));
+      expect(data, contains("last_change_kind='evaluator_assigned'"));
+      expect(data, contains("type:'evaluator_assigned'"));
+    });
+
+    test('versioned mutations use idempotency and exact audit events', () {
+      expect(data, contains('operations.apply('));
+      expect(data, contains('canonicalInput:jsonEncode('));
+      expect(data, contains('FOR UPDATE'));
+      expect(data, contains('await _interviewEvent('));
+      expect(data, contains('await _evaluationEvent('));
+      expect(migration, contains('NEW.last_change_kind=NEW.event_type'));
+      expect(migration, contains('NEW.last_operation=NEW.operation_id'));
+    });
+  });
+}
