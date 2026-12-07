@@ -114,7 +114,7 @@ CREATE INDEX recruitment_headcount_active_line_idx
 
 CREATE FUNCTION hr.guard_recruitment_headcount_reservation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $guard_recruitment_headcount_reservation$
 DECLARE request_row hr.recruitment_request%ROWTYPE;
 BEGIN
   SELECT * INTO request_row FROM hr.recruitment_request
@@ -157,7 +157,7 @@ BEGIN
   NEW.updated_at:=now();
   RETURN NEW;
 END
-$;
+$guard_recruitment_headcount_reservation$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_headcount_reservation() FROM PUBLIC;
 CREATE TRIGGER recruitment_headcount_reservation_guard
   BEFORE INSERT OR UPDATE ON hr.recruitment_headcount_reservation
@@ -485,7 +485,7 @@ $$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_request_update() FROM PUBLIC;
 CREATE FUNCTION hr.guard_recruitment_request_insert()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $guard_recruitment_request_insert$
 DECLARE line_department uuid;
 BEGIN
   SELECT department_id INTO line_department
@@ -497,7 +497,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END
-$;
+$guard_recruitment_request_insert$;
 REVOKE ALL ON FUNCTION hr.guard_recruitment_request_insert() FROM PUBLIC;
 CREATE TRIGGER recruitment_request_insert_guard
   BEFORE INSERT ON hr.recruitment_request
@@ -752,7 +752,7 @@ CREATE FUNCTION hr.recruitment_reservation_access(
   p_company uuid,p_request uuid
 ) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path=pg_catalog,hr AS $
+SET search_path=pg_catalog,hr AS $recruitment_reservation_access$
   SELECT COALESCE((
     SELECT hr.recruitment_request_has_access(
         r.company_id,r.id,'recruitment.request.read')
@@ -760,7 +760,7 @@ SET search_path=pg_catalog,hr AS $
     FROM hr.recruitment_request r
     WHERE r.company_id=p_company AND r.id=p_request
   ),false)
-$;
+$recruitment_reservation_access$;
 REVOKE ALL ON FUNCTION hr.recruitment_reservation_access(uuid,uuid) FROM PUBLIC;
 CREATE POLICY recruitment_reservation_read ON hr.recruitment_headcount_reservation
   FOR SELECT USING (hr.recruitment_reservation_access(company_id,request_id));
