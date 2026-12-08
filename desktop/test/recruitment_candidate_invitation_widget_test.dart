@@ -249,7 +249,7 @@ void main() {
         'GET /v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/invitations',
       ]);
       expect(
-        find.text('You cannot access invitations for this request.'),
+        find.text('This action or data is unavailable for the current request state or your access. Invitation records remain retained; return to the request and refresh before continuing.'),
         findsOneWidget,
       );
       expect(find.textContaining('invitation-synthetic-1'), findsNothing);
