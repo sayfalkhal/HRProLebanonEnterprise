@@ -189,9 +189,9 @@ class RecruitmentReferralClient {
       request.body = jsonEncode(body);
     }
     try {
-      final response = await http.Response.fromStream(
-        await host.client.send(request),
-      ).timeout(const Duration(seconds: 12));
+      final response = await (() async {
+        return http.Response.fromStream(await host.client.send(request));
+      })().timeout(const Duration(seconds: 12));
       if (response.statusCode == 401) {
         throw const HostError(ApiFailure.unauthorized);
       }
