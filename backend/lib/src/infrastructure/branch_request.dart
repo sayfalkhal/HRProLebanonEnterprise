@@ -28,6 +28,9 @@ final class BranchRequest {
       jsonReply(res, 401, {'error': 'unauthorized'});
       return true;
     }
+    if (request.uri.hasQuery) {
+      throw const FormatException('Branch query parameters are not supported');
+    }
     try {
       if (request.method == 'GET' && branch == null) {
         final result = await branches.list(actor, company);
