@@ -17,16 +17,25 @@ final class EmployeeTrainingRequest {
     '/v1/companies/($directoryUuid)/employees/($directoryUuid)/training(?:/($directoryUuid)(?:/(status|history))?)?\$',
     caseSensitive: false,
   );
+  static final _linkableResultsRoute = RegExp(
+    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/training/linkable-results\$',
+    caseSensitive: false,
+  );
   static const _types = {'internal', 'external', 'other'};
   static const _statuses = {'planned', 'in_progress', 'completed', 'cancelled'};
 
   Future<bool> handle(HttpRequest request) async {
+    final linkableResultsMatch =
+        _linkableResultsRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
-    if (match == null || match.end != request.uri.path.length) return false;
-    final company = match.group(1)!.toLowerCase();
-    final employee = match.group(2)!.toLowerCase();
-    final record = match.group(3)?.toLowerCase();
-    final action = match.group(4);
+    final routeMatch = linkableResultsMatch ?? match;
+    if (routeMatch == null || routeMatch.end != request.uri.path.length) {
+      return false;
+    }
+    final company = routeMatch.group(1)!.toLowerCase();
+    final employee = routeMatch.group(2)!.toLowerCase();
+    final record = match?.group(3)?.toLowerCase();
+    final action = match?.group(4);
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -34,6 +43,20 @@ final class EmployeeTrainingRequest {
       return true;
     }
     try {
+      if (linkableResultsMatch != null) {
+        if (request.method != 'GET') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        jsonReply(request.response, 200, {
+          'results': await training.linkableResults(
+            actor: actor,
+            company: company,
+            employee: employee,
+          ),
+        });
+        return true;
+      }
       if (request.method == 'GET' && record == null) {
         jsonReply(request.response, 200, {
           'training': await training.list(
