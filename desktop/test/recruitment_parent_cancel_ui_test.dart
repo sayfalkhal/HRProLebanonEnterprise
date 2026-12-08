@@ -27,7 +27,6 @@ const _companyId = '123e4567-e89b-42d3-a456-426614174020';
 const _requestId = '123e4567-e89b-42d3-a456-426614174010';
 const _reservationId = '123e4567-e89b-42d3-a456-426614174012';
 const _invitationId = '123e4567-e89b-42d3-a456-426614174011';
-const _offerId = '123e4567-e89b-42d3-a456-426614174031';
 
 const _company = Company(_companyId, 'SYN', {
   'ar': 'شركة اختبارية',
@@ -54,6 +53,29 @@ class _ParentRequestDetail {
           'approved_headcount': 1,
         },
       });
+
+  static Widget page(http.Client transport, Locale locale, String status) =>
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedInSession.new),
+          hostProvider.overrideWith((ref) {
+            ref.onDispose(transport.close);
+            return HostClient(
+              Uri.parse('https://synthetic-host.example'),
+              transport,
+              allowLoopbackHttp: false,
+            );
+          }),
+        ],
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
+          home: RecruitmentCandidateInvitationsPage(
+            company: _company,
+            requestDetail: build(status),
+          ),
+        ),
+      );
 }
 
 Map<String, dynamic> _invitation() => {
@@ -67,8 +89,12 @@ Map<String, dynamic> _invitation() => {
   'created_at': '2032-01-01T12:00:00.000Z',
 };
 
-Map<String, dynamic> _offer({String status = 'pending_approval'}) => {
-  'offer_id': _offerId,
+Map<String, dynamic> _offer({
+  required String id,
+  String status = 'pending_approval',
+  Object? canApprove,
+}) => {
+  'offer_id': id,
   'request_id': _requestId,
   'invitation_id': _invitationId,
   'reservation_id': _reservationId,
@@ -85,9 +111,28 @@ Map<String, dynamic> _offer({String status = 'pending_approval'}) => {
   'actual_start_date': null,
   'employee_id': null,
   'created_by': '123e4567-e89b-42d3-a456-426614174013',
+  if (canApprove != null) 'can_approve': canApprove,
 };
 
-Widget _invitationApp(http.Client transport, Locale locale) => ProviderScope(
+Map<String, dynamic> _offerList({
+  required List<Map<String, dynamic>> offers,
+  required Object? canManage,
+  required Object? canApprove,
+  required Object? canConfirmActualStart,
+}) => {
+  'items': offers,
+  'capabilities': {
+    'can_manage': canManage,
+    'can_approve': canApprove,
+    'can_confirm_actual_start': canConfirmActualStart,
+  },
+};
+
+Widget _offerApp(
+  http.Client transport,
+  Locale locale, {
+  String parentStatus = 'approved',
+}) => ProviderScope(
   overrides: [
     sessionProvider.overrideWith(_SignedInSession.new),
     hostProvider.overrideWith((ref) {
@@ -102,47 +147,17 @@ Widget _invitationApp(http.Client transport, Locale locale) => ProviderScope(
   child: MaterialApp(
     locale: locale,
     supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
-    home: RecruitmentCandidateInvitationsPage(
+    home: RecruitmentOffersPage(
       company: _company,
-      requestDetail: _ParentRequestDetail.build('cancelled'),
+      requestId: _requestId,
+      parentRequestStatus: parentStatus,
     ),
   ),
 );
 
-Widget _offerApp(http.Client transport, Locale locale) => ProviderScope(
-  overrides: [
-    sessionProvider.overrideWith(_SignedInSession.new),
-    hostProvider.overrideWith((ref) {
-      ref.onDispose(transport.close);
-      return HostClient(
-        Uri.parse('https://synthetic-host.example'),
-        transport,
-        allowLoopbackHttp: false,
-      );
-    }),
-  ],
-  child: MaterialApp(
-    locale: locale,
-    supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
-    home: RecruitmentOffersPage(company: _company, requestId: _requestId),
-  ),
-);
-
-Map<String, dynamic> _offerList({
-  required bool canApprove,
-  Map<String, dynamic>? offer,
-}) => {
-  'items': [offer ?? _offer()],
-  'capabilities': {
-    'can_manage': false,
-    'can_approve': canApprove,
-    'can_confirm_actual_start': false,
-  },
-};
-
 void main() {
   testWidgets(
-    'F10 cancelled parent retains invitation rows, blocks mutations, and localizes the notice',
+    'F10 cancelled parent retains invitation history, blocks mutations, and localizes the notice',
     (tester) async {
       const cases = <MapEntry<Locale, String>>[
         MapEntry(
@@ -173,7 +188,9 @@ void main() {
           return _json({'error': 'not_found'}, 404);
         });
 
-        await tester.pumpWidget(_invitationApp(client, testCase.key));
+        await tester.pumpWidget(
+          _ParentRequestDetail.page(client, testCase.key, 'cancelled'),
+        );
         await tester.pumpAndSettle();
 
         expect(find.textContaining(testCase.value), findsOneWidget);
@@ -201,28 +218,31 @@ void main() {
   );
 
   testWidgets(
-    'F12 forbidden mutation refreshes capabilities and preserves the offer in AR EN FR',
+    'F12 denial persistently blocks actions even when refreshed API capabilities remain true',
     (tester) async {
       const cases = <MapEntry<Locale, Map<String, String>>>[
         MapEntry(Locale('en'), {
           'action': 'Management approval',
           'confirm': 'Approve internally',
           'status': 'Pending management approval',
-          'notice': 'This action is unavailable for the current request state or your access',
+          'notice': 'Offer actions are paused',
+          'error': 'This action is unavailable for the current request state or your access',
           'salary': '1250.5000 USD / Monthly',
         }),
         MapEntry(Locale('ar'), {
           'action': 'اعتماد الإدارة',
           'confirm': 'اعتماد داخلي',
           'status': 'بانتظار اعتماد الإدارة',
-          'notice': 'هذا الإجراء غير متاح وفق حالة الطلب أو صلاحياتك',
+          'notice': 'الإجراءات متوقفة مؤقتاً',
+          'error': 'هذا الإجراء غير متاح وفق حالة الطلب أو صلاحياتك',
           'salary': '1250.5000 USD / شهري',
         }),
         MapEntry(Locale('fr'), {
           'action': 'Approbation de la direction',
           'confirm': 'Approuver en interne',
           'status': 'En attente de l’approbation',
-          'notice': 'Cette action n’est pas disponible selon l’état de la demande ou vos droits',
+          'notice': 'Les actions sur l’offre sont suspendues',
+          'error': 'Cette action n’est pas disponible selon l’état de la demande ou vos droits',
           'salary': '1250.5000 USD / Mensuel',
         }),
       ];
@@ -232,7 +252,15 @@ void main() {
         final client = MockClient((request) async {
           if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
             listReads += 1;
-            return _json(_offerList(canApprove: listReads == 1));
+            return _json(_offerList(
+              offers: [
+                _offer(id: '123e4567-e89b-42d3-a456-426614174031',
+                    canApprove: true),
+              ],
+              canManage: false,
+              canApprove: true,
+              canConfirmActualStart: false,
+            ));
           }
           if (request.method == 'POST' &&
               request.url.path.endsWith('/approve')) {
@@ -256,6 +284,7 @@ void main() {
         expect(find.text(testCase.value['status']!), findsOneWidget);
         expect(find.text(testCase.value['salary']!), findsOneWidget);
         expect(find.textContaining(testCase.value['notice']!), findsOneWidget);
+        expect(find.textContaining(testCase.value['error']!), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -264,14 +293,22 @@ void main() {
   );
 
   testWidgets(
-    'F12 conflict followed by refresh failure keeps the previously loaded offer row',
+    'F12 transient 409 refresh failure keeps the previously loaded offer but actions stay blocked',
     (tester) async {
       var listReads = 0;
       final client = MockClient((request) async {
         if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
           listReads += 1;
           if (listReads == 1) {
-            return _json(_offerList(canApprove: true));
+            return _json(_offerList(
+              offers: [
+                _offer(id: '123e4567-e89b-42d3-a456-426614174032',
+                    canApprove: true),
+              ],
+              canManage: false,
+              canApprove: true,
+              canConfirmActualStart: false,
+            ));
           }
           return _json({'error': 'temporarily_unavailable'}, 503);
         }
@@ -293,7 +330,135 @@ void main() {
       expect(listReads, 2);
       expect(find.textContaining('Pending management approval'), findsOneWidget);
       expect(find.text('1250.5000 USD / Monthly'), findsOneWidget);
+      expect(find.text('Management approval'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'F12 GET 401 and 403 clear loaded rows and all mutation capabilities',
+    (tester) async {
+      for (final status in [401, 403]) {
+        var listReads = 0;
+        final client = MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
+            listReads += 1;
+            if (listReads == 1) {
+              return _json(_offerList(
+                offers: [
+                  _offer(
+                    id: '123e4567-e89b-42d3-a456-426614174033',
+                    status: 'draft',
+                    canApprove: true,
+                  ),
+                ],
+                canManage: true,
+                canApprove: true,
+                canConfirmActualStart: true,
+              ));
+            }
+            return _json({'error': status == 401 ? 'unauthorized' : 'forbidden'}, status);
+          }
+          return _json({'error': 'not_found'}, 404);
+        });
+
+        await tester.pumpWidget(_offerApp(client, const Locale('en')));
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('New internal offer'), findsOneWidget);
+        expect(find.text('1250.5000 USD / Monthly'), findsOneWidget);
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+
+        expect(listReads, 2);
+        expect(find.text('1250.5000 USD / Monthly'), findsNothing);
+        expect(find.byTooltip('New internal offer'), findsNothing);
+        expect(find.text('Retry'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'F12 capability and per-offer approvals require direct boolean fields',
+    (tester) async {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
+          return _json({
+            'items': [
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174034',
+                status: 'draft',
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174035',
+                status: 'pending_approval',
+                canApprove: {'can_approve': true},
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174036',
+                status: 'accepted',
+              ),
+            ],
+            'capabilities': {
+              'can_manage': {'can_manage': true},
+              'can_approve': true,
+              'can_confirm_actual_start': {'can_confirm_actual_start': true},
+            },
+          });
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await tester.pumpWidget(_offerApp(client, const Locale('en')));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('New internal offer'), findsNothing);
+      expect(find.text('Submit for internal approval'), findsNothing);
+      expect(find.text('Management approval'), findsNothing);
+      expect(find.text('Confirm actual start'), findsNothing);
+      expect(find.textContaining('Offer actions are unavailable'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'F12 direct booleans map management, per-offer approval, and actual-start actions',
+    (tester) async {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
+          return _json(_offerList(
+            offers: [
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174037',
+                status: 'draft',
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174038',
+                status: 'pending_approval',
+                canApprove: true,
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174039',
+                status: 'accepted',
+              ),
+            ],
+            canManage: true,
+            canApprove: false,
+            canConfirmActualStart: true,
+          ));
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await tester.pumpWidget(_offerApp(client, const Locale('en')));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('New internal offer'), findsOneWidget);
+      expect(find.text('Edit proposed terms'), findsOneWidget);
+      expect(find.text('Management approval'), findsOneWidget);
+      expect(find.text('Confirm actual start'), findsOneWidget);
     },
   );
 }
