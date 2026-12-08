@@ -44,6 +44,10 @@ class _CompanyProfileState extends ConsumerState<CompanyProfile> {
   String? previousPayload;
   Object? problem;
 
+  bool get _readOnly =>
+      widget.readOnly ||
+      (widget.company != null && !widget.company!.canManage);
+
   @override
   void initState() {
     super.initState();
@@ -69,7 +73,7 @@ class _CompanyProfileState extends ConsumerState<CompanyProfile> {
   }
 
   Future<void> save() async {
-    if (busy || widget.readOnly || !form.currentState!.validate()) return;
+    if (busy || _readOnly || !form.currentState!.validate()) return;
     final token = ref.read(sessionProvider);
     if (token == null) {
       setState(() => problem = const HostError(ApiFailure.unauthorized));
@@ -106,7 +110,7 @@ class _CompanyProfileState extends ConsumerState<CompanyProfile> {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
     final labels = _labels(s);
-    final readOnly = widget.readOnly;
+    final readOnly = _readOnly;
     String? validate(String key, String? value) {
       final entered = (value ?? '').trim();
       if (key.startsWith('name_') && entered.isEmpty) return s.requiredField;
