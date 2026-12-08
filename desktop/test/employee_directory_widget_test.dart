@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/data/windows_file_dialog.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/employee_directory.dart';
 import 'package:http/http.dart' as http;
@@ -15,11 +16,65 @@ class _SignedIn extends SessionController {
   String? build() => 'employee-test-session';
 }
 
+class _PrintFileRecorder implements EmployeePrintFiles {
+  var saveCalls = 0;
+
+  @override
+  Future<bool> saveAndOpen(String suggestedName, List<int> bytes) async {
+    saveCalls++;
+    return true;
+  }
+}
+
 http.Response _json(Object value, int code) => http.Response.bytes(
   utf8.encode(jsonEncode(value)),
   code,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
+
+const _correctionBranchId = '10000000-0000-4000-a000-000000000081';
+const _correctionUnitId = '20000000-0000-4000-a000-000000000082';
+
+Map<String, dynamic> _correctionCandidate({
+  required String id,
+  required String employeeNo,
+  required int version,
+  String? branchId = _correctionBranchId,
+}) => {
+  'employee_id': id,
+  'employee_no': employeeNo,
+  'employee_version': version,
+  'branch_id': branchId,
+  'organization_unit_id': _correctionUnitId,
+  'organization_unit_code': 'HR',
+  'organization_unit_name_ar': 'الموارد البشرية',
+  'organization_unit_name_en': 'People Operations',
+  'organization_unit_name_fr': 'Ressources humaines',
+};
+
+Map<String, dynamic> _employeeDirectoryResponse({
+  required bool canCorrect,
+}) => {
+  'employees': <Map<String, dynamic>>[],
+  'branches': [
+    {
+      'id': _correctionBranchId,
+      'code': 'NORTH',
+      'name_ar': 'فرع الشمال',
+      'name_en': 'North branch',
+      'name_fr': 'Succursale Nord',
+      'version': 1,
+      'archived': false,
+      'can_manage_employees': false,
+      'can_read_sensitive': false,
+      'can_create_employee': false,
+    },
+  ],
+  'organization_units': <Map<String, dynamic>>[],
+  'can_manage': false,
+  'can_read_sensitive': false,
+  'can_correct_organization_link': canCorrect,
+};
 
 void main() {
   const company = Company('company-id', 'LB01', {
@@ -28,10 +83,16 @@ void main() {
     'fr': 'Société test',
   });
 
-  Widget app(HostClient client, Locale locale) => ProviderScope(
+  Widget app(
+    HostClient client,
+    Locale locale, {
+    EmployeePrintFiles? printFiles,
+  }) => ProviderScope(
     overrides: [
       sessionProvider.overrideWith(_SignedIn.new),
       hostProvider.overrideWithValue(client),
+      if (printFiles != null)
+        employeePrintFilesProvider.overrideWithValue(printFiles),
     ],
     child: MaterialApp(
       locale: locale,
@@ -46,6 +107,7 @@ void main() {
     MockClient client, {
     Locale locale = const Locale('en'),
     Size size = const Size(1024, 768),
+    EmployeePrintFiles? printFiles,
   }) async {
     addTearDown(client.close);
     await tester.binding.setSurfaceSize(size);
@@ -58,6 +120,7 @@ void main() {
           allowLoopbackHttp: false,
         ),
         locale,
+        printFiles: printFiles,
       ),
     );
     await tester.pumpAndSettle();
@@ -96,6 +159,12 @@ void main() {
               'name_fr': 'Succursale Nord',
               'version': 1,
               'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+              'can_manage_employees': true,
+              'can_read_sensitive': true,
+              'can_create_employee': true,
             },
           ],
           'organization_units': [
@@ -160,6 +229,8 @@ void main() {
         'organization_unit_id': null,
         'version': 1,
         'personal': saved!['personal'],
+        'can_manage': true,
+        'can_read_sensitive': true,
       };
       rows.add(record);
       return _json({'employee': record}, 201);
@@ -168,6 +239,11 @@ void main() {
     await open(tester, client);
     expect(find.text('No employees have been added yet.'), findsOneWidget);
     await tester.tap(find.text('Add employee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('employee-branch')));
+    await tester.pumpAndSettle();
+    expect(find.text('No branch'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('employee-name-ar')),
@@ -517,6 +593,177 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('branch-only create exposes only create-capable branches', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method != 'GET') {
+        fail('The branch create options test must not submit an employee.');
+      }
+      if (request.url.path.endsWith('/job-titles')) {
+        return _json({'job_titles': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      if (request.url.path.endsWith('/grades')) {
+        return _json({'grades': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      if (request.url.path.endsWith('/employment-types')) {
+        return _json({'employment_types': <Map<String, dynamic>>[], 'can_manage': false}, 200);
+      }
+      return _json({
+        'employees': <Map<String, dynamic>>[],
+        'branches': [
+          {
+            'id': 'branch-create-a',
+            'code': 'A01',
+            'name_ar': 'فرع ألف',
+            'name_en': 'Branch Alpha',
+            'name_fr': 'Succursale Alpha',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+          {
+            'id': 'branch-create-b',
+            'code': 'B02',
+            'name_ar': 'فرع باء',
+            'name_en': 'Branch Beta',
+            'name_fr': 'Succursale Beta',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': false,
+            'can_read_sensitive': false,
+            'can_create_employee': false,
+          },
+          {
+            'id': 'branch-create-old',
+            'code': 'OLD',
+            'name_ar': 'فرع مؤرشف',
+            'name_en': 'Archived Branch',
+            'name_fr': 'Succursale archivée',
+            'version': 1,
+            'archived': true,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+        ],
+        'organization_units': <Map<String, dynamic>>[],
+        'can_manage': false,
+        'can_read_sensitive': false,
+      }, 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('Add employee'), findsOneWidget);
+    await tester.tap(find.text('Add employee'));
+    await tester.pumpAndSettle();
+    final branchField = find.byKey(const ValueKey('employee-branch'));
+    expect(branchField, findsOneWidget);
+    await tester.tap(branchField);
+    await tester.pumpAndSettle();
+    expect(find.text('Branch Alpha · A01'), findsOneWidget);
+    expect(find.text('Branch Beta · B02'), findsNothing);
+    expect(find.text('Archived Branch · OLD'), findsNothing);
+    expect(find.text('No branch'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('row capabilities gate edit and sensitive actions per employee', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method != 'GET') {
+        fail('The capability test must not submit changes.');
+      }
+      return _json({
+        'employees': [
+          {
+            'id': 'employee-branch-reader',
+            'employee_no': 'EMP-000101',
+            'status': 'active',
+            'hire_date': '2020-01-01',
+            'branch_id': 'branch-reader',
+            'organization_unit_id': null,
+            'version': 1,
+            'personal': null,
+            'can_manage': false,
+            'can_read_sensitive': false,
+          },
+          {
+            'id': 'employee-branch-manager',
+            'employee_no': 'EMP-000102',
+            'status': 'active',
+            'hire_date': '2021-01-01',
+            'branch_id': 'branch-manager',
+            'organization_unit_id': null,
+            'version': 2,
+            'personal': {'name_en': 'Sensitive Branch Employee'},
+            'can_manage': true,
+            'can_read_sensitive': true,
+          },
+        ],
+        'branches': [
+          {
+            'id': 'branch-reader',
+            'code': 'READ',
+            'name_ar': 'فرع القراءة',
+            'name_en': 'Reader Branch',
+            'name_fr': 'Succursale lecteur',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': false,
+            'can_read_sensitive': false,
+            'can_create_employee': false,
+          },
+          {
+            'id': 'branch-manager',
+            'code': 'MGR',
+            'name_ar': 'فرع الإدارة',
+            'name_en': 'Manager Branch',
+            'name_fr': 'Succursale gestionnaire',
+            'version': 1,
+            'archived': false,
+            'can_manage_employees': true,
+            'can_read_sensitive': true,
+            'can_create_employee': true,
+          },
+        ],
+        'organization_units': <Map<String, dynamic>>[],
+        'can_manage': false,
+        'can_read_sensitive': false,
+      }, 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('EMP-000101'), findsOneWidget);
+    expect(find.text('Sensitive Branch Employee'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>).at(0));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit profile'), findsNothing);
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Transfer employee'), findsNothing);
+    expect(find.text('Print employee file'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Transfer employee'), findsOneWidget);
+    expect(find.text('Compensation'), findsOneWidget);
+    expect(find.text('Print employee file'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('manager assigns one schedule to the selected employee group', (
     tester,
   ) async {
@@ -530,6 +777,8 @@ void main() {
         'hire_date': '2020-01-01',
         'version': 2,
         'personal': {'name_en': 'Synthetic One'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
       {
         'id': employeeTwo,
@@ -538,6 +787,8 @@ void main() {
         'hire_date': '2021-01-01',
         'version': 4,
         'personal': {'name_en': 'Synthetic Two'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
     ];
     Map<String, dynamic>? submitted;
@@ -612,6 +863,8 @@ void main() {
         'hire_date': '2020-01-01',
         'version': 2,
         'personal': {'name_en': 'Synthetic One'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
       {
         'id': employeeTwo,
@@ -620,6 +873,8 @@ void main() {
         'hire_date': '2021-01-01',
         'version': 4,
         'personal': {'name_en': 'Synthetic Two'},
+        'can_manage': true,
+        'can_read_sensitive': true,
       },
     ];
     Map<String, dynamic>? submitted;
@@ -688,6 +943,8 @@ void main() {
               'organization_unit_id': null,
               'version': 1,
               'personal': null,
+              'can_manage': true,
+              'can_read_sensitive': false,
             },
           ],
           'can_manage': true,
@@ -759,6 +1016,8 @@ void main() {
               'email': 'synthetic@example.test',
               'identity_number': 'SYN-ID-001',
             },
+            'can_manage': false,
+            'can_read_sensitive': true,
           },
         ],
         'branches': [],
@@ -797,6 +1056,359 @@ void main() {
     await tester.pumpAndSettle();
     expect(paths.where((path) => path.endsWith('/documents')), hasLength(1));
     expect(find.text('synthetic-contract.pdf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('correction panel requires the dedicated capability', (
+    tester,
+  ) async {
+    var correctionListRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        correctionListRequests++;
+        return _json({'corrections': [], 'next_cursor': null}, 200);
+      }
+      expect(request.url.path, '/v1/companies/company-id/employees');
+      return _json(_employeeDirectoryResponse(canCorrect: false), 200);
+    });
+    await open(tester, client);
+
+    expect(
+      find.byKey(const ValueKey('employee-organization-link-corrections')),
+      findsNothing,
+    );
+    expect(correctionListRequests, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('capability panel shows only minimal eligible candidate data', (
+    tester,
+  ) async {
+    var correctionListRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        correctionListRequests++;
+        expect(request.url.queryParameters['limit'], '50');
+        expect(request.url.queryParameters['cursor'], isNull);
+        return _json({
+          'corrections': [
+            {
+              ..._correctionCandidate(
+                id: '30000000-0000-4000-a000-000000000083',
+                employeeNo: 'SAFE-ARCH-0001',
+                version: 9,
+              ),
+              'personal': {'name_en': 'RAW_PRIVATE_EMPLOYEE_MARKER'},
+            },
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(
+      find.byKey(const ValueKey('employee-organization-link-corrections')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    expect(find.textContaining('North branch · NORTH'), findsOneWidget);
+    expect(find.textContaining('People Operations · HR'), findsOneWidget);
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+    expect(correctionListRequests, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company-level candidate shows localized no-branch label', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000088',
+              employeeNo: 'SAFE-COMPANY-0001',
+              version: 3,
+              branchId: null,
+            ),
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(find.text('Company-level · no branch'), findsOneWidget);
+    await tester.tap(find.text('Correct link'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Company-level · no branch'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('SAFE-COMPANY-0001'), findsWidgets);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('correction list pages and refresh restarts at the first page', (
+    tester,
+  ) async {
+    final cursors = <String?>[];
+    var pageOneCalls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        final cursor = request.url.queryParameters['cursor'];
+        cursors.add(cursor);
+        if (cursor == 'opaque-page-two') {
+          return _json({
+            'corrections': [
+              _correctionCandidate(
+                id: '30000000-0000-4000-a000-000000000085',
+                employeeNo: 'SAFE-ARCH-0002',
+                version: 5,
+              ),
+            ],
+            'next_cursor': null,
+          }, 200);
+        }
+        pageOneCalls++;
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000084',
+              employeeNo: 'SAFE-ARCH-0001',
+              version: 4,
+            ),
+          ],
+          'next_cursor': pageOneCalls == 1 ? 'opaque-page-two' : null,
+        }, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SAFE-ARCH-0002'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(cursors, [null, 'opaque-page-two', null]);
+    expect(find.textContaining('SAFE-ARCH-0001'), findsOneWidget);
+    expect(find.textContaining('SAFE-ARCH-0002'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reason validates UTF-8 bytes and submits versioned request', (
+    tester,
+  ) async {
+    Map<String, dynamic>? submitted;
+    Map<String, String>? submitHeaders;
+    var corrected = false;
+    var pageOneCalls = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        pageOneCalls++;
+        return _json({
+          'corrections': corrected
+              ? <Map<String, dynamic>>[]
+              : [
+                  _correctionCandidate(
+                    id: '30000000-0000-4000-a000-000000000086',
+                    employeeNo: 'SAFE-ARCH-0003',
+                    version: 12,
+                  ),
+                ],
+          'next_cursor': null,
+        }, 200);
+      }
+      if (request.method == 'POST') {
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/' +
+              '30000000-0000-4000-a000-000000000086/organization-link-correction',
+        );
+        submitted = jsonDecode(request.body) as Map<String, dynamic>;
+        submitHeaders = request.headers;
+        corrected = true;
+        return _json({'message': 'corrected'}, 200);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    await tester.tap(find.text('Correct link'));
+    await tester.pumpAndSettle();
+    final reasonField = find.byType(TextField).last;
+    final confirm = find.widgetWithText(FilledButton, 'Confirm correction');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(reasonField, 'é' * 251);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    final validReason = 'é' * 250;
+    await tester.enterText(reasonField, validReason);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(submitted, {'reason': validReason});
+    expect(submitHeaders?['if-match'], '12');
+    expect(
+      submitHeaders?['x-operation-id'],
+      matches(RegExp(r'^[0-9a-f-]{36}$')),
+    );
+    expect(pageOneCalls, 2);
+    expect(find.textContaining('SAFE-ARCH-0003'), findsNothing);
+    expect(
+      find.text(
+        'The organization unit link was corrected and the list refreshed.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('conflict and denial show generic correction feedback', (
+    tester,
+  ) async {
+    var submissions = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/organization-link-corrections')) {
+        return _json({
+          'corrections': [
+            _correctionCandidate(
+              id: '30000000-0000-4000-a000-000000000087',
+              employeeNo: 'SAFE-ARCH-0004',
+              version: 6,
+            ),
+          ],
+          'next_cursor': null,
+        }, 200);
+      }
+      if (request.method == 'POST') {
+        submissions++;
+        return _json({
+          'error': submissions == 1 ? 'conflict' : 'forbidden',
+          'private_marker': 'RAW_PRIVATE_EMPLOYEE_MARKER',
+        }, submissions == 1 ? 409 : 403);
+      }
+      return _json(_employeeDirectoryResponse(canCorrect: true), 200);
+    });
+    await open(tester, client);
+
+    Future<void> submitReason() async {
+      await tester.tap(find.text('Correct link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Verified correction reason',
+      );
+      await tester.tap(find.text('Confirm correction'));
+      await tester.pumpAndSettle();
+    }
+
+    await submitReason();
+    expect(
+      find.text(
+        'The employee changed or is no longer eligible. Refresh the list and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await submitReason();
+    expect(
+      find.text('You do not have permission for this action.'),
+      findsOneWidget,
+    );
+    expect(find.text('RAW_PRIVATE_EMPLOYEE_MARKER'), findsNothing);
+    expect(submissions, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('disciplinary load failure aborts employee PDF save and open', (
+    tester,
+  ) async {
+    const employeeId = 'synthetic-print-employee';
+    const employeeNo = 'SYN-PRINT-001';
+    var disciplinaryReads = 0;
+    final files = _PrintFileRecorder();
+    final client = MockClient((request) async {
+      expect(request.headers['authorization'], 'Bearer employee-test-session');
+      final path = request.url.path;
+      if (path == '/v1/companies/company-id/employees') {
+        return _json({
+          'employees': [
+            {
+              'id': employeeId,
+              'company_id': company.id,
+              'employee_no': employeeNo,
+              'status': 'active',
+              'hire_date': '2021-01-10',
+              'branch_id': null,
+              'organization_unit_id': null,
+              'version': 1,
+              'personal': {'name_en': 'Synthetic Print Employee'},
+              'can_manage': false,
+              'can_read_sensitive': true,
+            },
+          ],
+          'branches': <Map<String, dynamic>>[],
+          'organization_units': <Map<String, dynamic>>[],
+          'can_manage': false,
+          'can_read_sensitive': true,
+        }, 200);
+      }
+      if (path.endsWith('/disciplinary')) {
+        disciplinaryReads++;
+        return _json({'error': 'synthetic_forbidden'}, 403);
+      }
+      if (path.endsWith('/compensation')) return _json({'history': []}, 200);
+      if (path.endsWith('/promotions')) return _json({'promotions': []}, 200);
+      if (path.endsWith('/work-schedules')) return _json({'changes': []}, 200);
+      if (path.endsWith('/contracts')) return _json({'contracts': []}, 200);
+      if (path.endsWith('/documents')) return _json({'documents': []}, 200);
+      if (path.endsWith('/leaves')) return _json({'leaves': []}, 200);
+      if (path.endsWith('/loans')) return _json({'loans': []}, 200);
+      if (path.endsWith('/assets')) return _json({'assets': []}, 200);
+      if (path.endsWith('/performance')) return _json({'reviews': []}, 200);
+      if (path.endsWith('/training')) return _json({'training': []}, 200);
+      if (path.endsWith('/history')) return _json({'history': []}, 200);
+      fail('Unexpected employee print request: ${request.method} $path');
+    });
+
+    await open(tester, client, printFiles: files);
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    final printFile = find.text('Print employee file');
+    expect(printFile, findsOneWidget);
+    await tester.tap(printFile);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('A PDF will include the employee profile'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(disciplinaryReads, 1);
+    expect(files.saveCalls, 0);
+    expect(
+      find.text('You cannot read all employee records; no PDF was created.'),
+      findsOneWidget,
+    );
+    expect(find.text('synthetic_forbidden'), findsNothing);
+    expect(find.text(employeeNo), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

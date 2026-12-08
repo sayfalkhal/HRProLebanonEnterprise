@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:postgres/postgres.dart';
 
+import '../application/idempotent_operations.dart';
 import '../application/work_schedule_on_date.dart';
 import '../security/field_cipher.dart';
 
@@ -106,10 +107,567 @@ Future<Map<String, Map<String, dynamic>>> readScheduleHolidays(
   required String company,
   required String from,
   required String to,
+  String? employee,
+}) async {
+  if (employee != null) {
+    final resolved = await readScheduleHolidaysByEmployee(
+      tx,
+      company: company,
+      employees: [employee],
+      from: from,
+      to: to,
+    );
+    return resolved[employee] ?? <String, Map<String, dynamic>>{};
+  }
+  return _readCompanyScheduleHolidays(tx, company: company, from: from, to: to);
+}
+
+Future<Map<String, Map<String, Map<String, dynamic>>>>
+readScheduleHolidaysByEmployee(
+  Session tx, {
+  required String company,
+  required List<String> employees,
+  required String from,
+  required String to,
+}) async {
+  if (employees.isEmpty) return {};
+  final base = await _readCompanyScheduleHolidays(
+    tx,
+    company: company,
+    from: from,
+    to: to,
+  );
+  final selectedEmployees = await tx.execute(
+    Sql.named('''
+      SELECT e.id::text,e.branch_id::text,e.created_at::text
+      FROM hr.employee e
+      WHERE e.company_id=CAST(@company AS uuid)
+        AND e.id=ANY(CAST(@employees AS uuid[]))
+      FOR KEY SHARE
+    '''),
+    parameters: {'company': company, 'employees': employees},
+  );
+  final branchByEmployee = {
+    for (final row in selectedEmployees) row[0] as String: row[1] as String?,
+  };
+  final createdAtByEmployee = {
+    for (final row in selectedEmployees) row[0] as String: row[2] as String,
+  };
+  if (branchByEmployee.length != employees.toSet().length) {
+    throw const OperationConflict();
+  }
+  final holidayRows = await tx.execute(
+    Sql.named('''
+      SELECT h.id::text,h.holiday_on::text
+      FROM hr.attendance_company_holiday h
+      WHERE h.company_id=CAST(@company AS uuid)
+        AND h.holiday_on BETWEEN CAST(@from AS date) AND CAST(@to AS date)
+        AND (h.archived_at IS NULL OR h.holiday_on <=
+          (h.archived_at AT TIME ZONE 'Asia/Beirut')::date)
+      ORDER BY h.holiday_on,h.id
+    '''),
+    parameters: {'company': company, 'from': from, 'to': to},
+  );
+  if (holidayRows.isEmpty) {
+    return {for (final employee in employees) employee: {}};
+  }
+  final hiddenTypeRule = await tx.execute(
+    Sql.named('''
+      SELECT hr.attendance_has_hidden_type_holiday_rule(
+        CAST(@company AS uuid),CAST(@employees AS uuid[]),
+        CAST(@from AS date),CAST(@to AS date))
+    '''),
+    parameters: {
+      'company': company,
+      'employees': employees,
+      'from': from,
+      'to': to,
+    },
+  );
+  if (hiddenTypeRule.single[0] == true) {
+    throw const OperationDenied();
+  }
+  final employmentTypeRows = await tx.execute(
+    Sql.named('''
+      SELECT id::text,employee_id::text,employment_type_id::text,
+        effective_from::text
+      FROM hr.employee_employment_type_assignment
+      WHERE company_id=CAST(@company AS uuid)
+        AND employee_id=ANY(CAST(@employees AS uuid[]))
+        AND effective_from<=CAST(@to AS date)
+      ORDER BY employee_id,effective_from DESC,created_at DESC,id DESC
+    '''),
+    parameters: {'company': company, 'employees': employees, 'to': to},
+  );
+  final employmentTypesByEmployee = <String, List<List<dynamic>>>{};
+  for (final row in employmentTypeRows) {
+    (employmentTypesByEmployee[row[1] as String] ??= []).add(row.toList());
+  }
+  final ruleRows = await tx.execute(
+    Sql.named('''
+      SELECT r.id::text,r.holiday_id::text,r.branch_id::text,
+        r.employee_id::text,r.employment_type_id::text,
+        r.effective_from::text,r.applicability,r.reason_ciphertext,
+        r.created_by::text,r.created_at::text
+      FROM hr.attendance_holiday_applicability_rule r
+      JOIN hr.attendance_company_holiday h
+        ON h.company_id=r.company_id AND h.id=r.holiday_id
+      WHERE r.company_id=CAST(@company AS uuid)
+        AND h.holiday_on BETWEEN CAST(@from AS date) AND CAST(@to AS date)
+        AND r.effective_from<=h.holiday_on
+      ORDER BY r.holiday_id,r.effective_from DESC,r.created_at DESC,r.id DESC
+    '''),
+    parameters: {'company': company, 'from': from, 'to': to},
+  );
+  final rulesByHoliday = <String, List<List<dynamic>>>{};
+  for (final row in ruleRows) {
+    (rulesByHoliday[row[1] as String] ??= []).add(row.toList());
+  }
+  final periodRows = await tx.execute(
+    Sql.named('''
+      SELECT p.id::text,p.starts_on::text,p.ends_on::text,
+        latest.event,latest.id::text,latest.f26_holiday_snapshot_version,
+        latest.created_at::text
+      FROM hr.attendance_period p
+      JOIN LATERAL (
+        SELECT e.id,e.event,e.f26_holiday_snapshot_version,e.created_at
+        FROM hr.attendance_period_event e
+        WHERE e.company_id=p.company_id AND e.period_id=p.id
+        ORDER BY e.sequence DESC LIMIT 1
+      ) latest ON true
+      WHERE p.company_id=CAST(@company AS uuid)
+        AND p.starts_on<=CAST(@to AS date) AND p.ends_on>=CAST(@from AS date)
+    '''),
+    parameters: {'company': company, 'from': from, 'to': to},
+  );
+  final closedEventByDate = <String, Map<String, dynamic>>{};
+  for (final row in periodRows) {
+    if (row[3] != 'closed') continue;
+    final start = DateTime.parse('${row[1]}T00:00:00Z');
+    final end = DateTime.parse('${row[2]}T00:00:00Z');
+    for (var day = start; !day.isAfter(end); day = day.add(const Duration(days: 1))) {
+      final key = '${day.year.toString().padLeft(4, '0')}-'
+          '${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      closedEventByDate[key] = {
+        'period_id': row[0],
+        'event_id': row[4],
+        'snapshot_version': row[5],
+        'created_at': row[6],
+      };
+    }
+  }
+  final f26CloseEventIds = closedEventByDate.values
+      .where((event) => event['snapshot_version'] == 1)
+      .map((event) => event['event_id'] as String)
+      .toSet()
+      .toList(growable: false);
+  final snapshotSetRows = f26CloseEventIds.isEmpty
+      ? null
+      : await tx.execute(
+          Sql.named('''
+            SELECT ss.employee_id::text,ss.close_event_id::text,
+              ss.branch_id_at_close::text,ss.expected_row_count,
+              array_to_json(ss.expected_holiday_ids)::text,
+              ss.expected_row_count=(
+                SELECT count(*) FROM hr.attendance_period_holiday_snapshot s
+                WHERE s.company_id=ss.company_id
+                  AND s.period_id=ss.period_id
+                  AND s.close_event_id=ss.close_event_id
+                  AND s.employee_id=ss.employee_id)
+              AND NOT EXISTS (
+                SELECT 1 FROM unnest(ss.expected_holiday_ids) expected(holiday_id)
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM hr.attendance_period_holiday_snapshot s
+                  WHERE s.company_id=ss.company_id
+                    AND s.period_id=ss.period_id
+                    AND s.close_event_id=ss.close_event_id
+                    AND s.employee_id=ss.employee_id
+                    AND s.holiday_id=expected.holiday_id)) AS complete
+            FROM hr.attendance_period_holiday_snapshot_set ss
+            WHERE ss.company_id=CAST(@company AS uuid)
+              AND ss.employee_id=ANY(CAST(@employees AS uuid[]))
+              AND ss.close_event_id=ANY(CAST(@events AS uuid[]))
+          '''),
+          parameters: {
+            'company': company,
+            'employees': employees,
+            'events': f26CloseEventIds,
+          },
+        );
+  final snapshotSetsByKey = {
+    for (final row in snapshotSetRows ?? const [])
+      '${row[0]}:${row[1]}': {
+        'branch_id_at_close': row[2],
+        'expected_row_count': row[3],
+        'expected_holiday_ids':
+            (jsonDecode(row[4] as String) as List).cast<String>().toSet(),
+        'complete': row[5] == true,
+      },
+  };
+  final snapshotRows = await tx.execute(
+    Sql.named('''
+      SELECT s.employee_id::text,s.holiday_id::text,s.holiday_on::text,
+        s.branch_id_at_close::text,s.base_applicability,s.applicability,
+        s.work_required,s.applicability_source,s.rule_id::text,
+        s.rule_effective_from::text,s.close_event_id::text,
+        s.employment_type_id_at_close::text,
+        s.employment_type_assignment_id_at_close::text,
+        s.employment_type_effective_from_at_close::text,
+        s.expected_rule_source_count
+      FROM hr.attendance_period_holiday_snapshot s
+      WHERE s.company_id=CAST(@company AS uuid)
+        AND s.employee_id=ANY(CAST(@employees AS uuid[]))
+        AND s.holiday_on BETWEEN CAST(@from AS date) AND CAST(@to AS date)
+    '''),
+    parameters: {'company': company, 'employees': employees, 'from': from, 'to': to},
+  );
+  final snapshotSourceRows = await tx.execute(
+    Sql.named('''
+            SELECT src.employee_id::text,src.holiday_id::text,
+              src.close_event_id::text,src.rule_id::text,src.source_kind,
+              src.effective_from::text,src.applicability
+            FROM hr.attendance_period_holiday_snapshot_rule_source src
+            JOIN hr.attendance_period_holiday_snapshot s
+              ON s.company_id=src.company_id
+              AND s.close_event_id=src.close_event_id
+              AND s.employee_id=src.employee_id
+              AND s.holiday_id=src.holiday_id
+            WHERE src.company_id=CAST(@company AS uuid)
+              AND src.employee_id=ANY(CAST(@employees AS uuid[]))
+              AND s.holiday_on BETWEEN CAST(@from AS date) AND CAST(@to AS date)
+            ORDER BY src.employee_id,src.holiday_id,src.close_event_id,
+              src.source_kind,src.rule_id
+          '''),
+    parameters: {
+      'company': company,
+      'employees': employees,
+      'from': from,
+      'to': to,
+    },
+  );
+  final ruleSourcesByKey = <String, List<Map<String, dynamic>>>{};
+  for (final row in snapshotSourceRows) {
+    final key = '${row[0]}:${row[1]}:${row[2]}';
+    (ruleSourcesByKey[key] ??= <Map<String, dynamic>>[]).add({
+      'rule_id': row[3],
+      'source_kind': row[4],
+      'effective_from': row[5],
+      'applicability': row[6],
+    });
+  }
+  for (final row in snapshotRows) {
+    final key = '${row[0]}:${row[1]}:${row[10]}';
+    final sources = ruleSourcesByKey[key] ?? const <Map<String, dynamic>>[];
+    final expectedSources = row[14] as int?;
+    if (expectedSources == null) {
+      if (sources.isNotEmpty) throw const OperationConflict();
+      continue;
+    }
+    if (sources.length != expectedSources ||
+        sources.any((source) => source['applicability'] != row[5])) {
+      throw const OperationConflict();
+    }
+    if (expectedSources == 1 &&
+        (sources.single['rule_id'] != row[8] ||
+            sources.single['effective_from'] != row[9])) {
+      throw const OperationConflict();
+    }
+    final sourceKinds = sources.map((source) => source['source_kind']).toSet();
+    final validShape = switch (row[7]) {
+      'company' => expectedSources == 0 && sourceKinds.isEmpty,
+      'combined' => expectedSources == 2 &&
+          sourceKinds.length == 2 &&
+          sourceKinds.contains('branch') &&
+          sourceKinds.contains('employment_type'),
+      'branch' || 'employee' || 'employment_type' => expectedSources == 1 &&
+          sourceKinds.length == 1 && sourceKinds.contains(row[7]),
+      _ => false,
+    };
+    if (!validShape) throw const OperationConflict();
+  }
+  final snapshotByKey = {
+    for (final row in snapshotRows)
+      '${row[0]}:${row[1]}:${row[10]}': row.toList(),
+  };
+  final branchChanges = await tx.execute(
+    Sql.named('''
+      SELECT h.employee_id::text,
+        (h.occurred_at AT TIME ZONE 'Asia/Beirut')::date::text
+      FROM hr.employee_history h
+      WHERE h.company_id=CAST(@company AS uuid)
+        AND h.employee_id=ANY(CAST(@employees AS uuid[]))
+        AND 'branch_id'=ANY(h.changed_fields)
+        AND (h.occurred_at AT TIME ZONE 'Asia/Beirut')::date>=CAST(@from AS date)
+      ORDER BY h.employee_id,h.occurred_at,h.id
+    '''),
+    parameters: {'company': company, 'employees': employees, 'from': from},
+  );
+  final branchChangeDates = <String, Set<String>>{};
+  for (final row in branchChanges) {
+    (branchChangeDates[row[0] as String] ??= <String>{}).add(row[1] as String);
+  }
+
+  final result = <String, Map<String, Map<String, dynamic>>>{};
+  for (final employee in employees) {
+    final branch = branchByEmployee[employee];
+    final byDay = <String, Map<String, dynamic>>{};
+    for (final entry in base.entries) {
+      final date = entry.key;
+      final holidaysForDay = <String, dynamic>{};
+      for (final scope in const ['company_holiday', 'public_reference']) {
+        final source = entry.value[scope];
+        if (source is! Map<String, dynamic>) continue;
+        final holidayId = source['id'] as String;
+        final closedEvent = closedEventByDate[date];
+        final closeEventId = closedEvent?['event_id'] as String?;
+        final snapshot = closeEventId == null
+            ? null
+            : snapshotByKey['$employee:$holidayId:$closeEventId'];
+        final snapshotSet = closeEventId == null
+            ? null
+            : snapshotSetsByKey['$employee:$closeEventId'];
+        Map<String, dynamic> resolved = Map<String, dynamic>.from(source);
+        if (closedEvent != null && closedEvent['snapshot_version'] == 1) {
+          if (snapshotSet == null) {
+            final employeeCreated = DateTime.parse(createdAtByEmployee[employee]!);
+            final eventCreated = DateTime.parse(closedEvent['created_at'] as String);
+            if (!employeeCreated.isAfter(eventCreated)) {
+              throw const OperationConflict();
+            }
+            resolved
+              ..['base_applicability_status'] = source['applicability_status']
+              ..['applicability_status'] = source['applicability_status']
+              ..['applicability_source'] = 'company'
+              ..['applicability_rule_id'] = null
+              ..['applicability_effective_from'] = null
+              ..['holiday_branch_id_snapshot'] = null;
+          } else if (snapshotSet['complete'] != true) {
+            throw const OperationConflict();
+          } else if ((snapshotSet['expected_holiday_ids'] as Set<String>)
+              .contains(holidayId)) {
+            if (snapshot == null) throw const OperationConflict();
+            resolved
+              ..['base_applicability_status'] = snapshot[4]
+              ..['applicability_status'] = snapshot[5]
+              ..['work_required'] = snapshot[6]
+              ..['applicability_source'] = snapshot[7]
+              ..['applicability_rule_id'] = snapshot[8]
+              ..['applicability_effective_from'] = snapshot[9]
+              ..['holiday_branch_id_snapshot'] = snapshot[3]
+              ..['employment_type_id_at_close'] = snapshot[11]
+              ..['employment_type_assignment_id_at_close'] = snapshot[12]
+              ..['employment_type_effective_from_at_close'] = snapshot[13]
+              ..['applicability_rule_sources'] =
+                  ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
+                      const <Map<String, dynamic>>[];
+          } else {
+            // A marked close snapshots the exact holiday calendar for every
+            // employee in its roster. Only post-close employees may use the
+            // baseline without a marker; a rostered employee with an
+            // unexpected holiday is incomplete/corrupt history.
+            throw const OperationConflict();
+          }
+        } else if (snapshot != null) {
+          resolved
+            ..['base_applicability_status'] = snapshot[4]
+            ..['applicability_status'] = snapshot[5]
+            ..['work_required'] = snapshot[6]
+            ..['applicability_source'] = snapshot[7]
+            ..['applicability_rule_id'] = snapshot[8]
+            ..['applicability_effective_from'] = snapshot[9]
+            ..['holiday_branch_id_snapshot'] = snapshot[3]
+            ..['employment_type_id_at_close'] = snapshot[11]
+            ..['employment_type_assignment_id_at_close'] = snapshot[12]
+            ..['employment_type_effective_from_at_close'] = snapshot[13]
+            ..['applicability_rule_sources'] =
+                ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
+                    const <Map<String, dynamic>>[];
+        } else if (closedEvent == null) {
+          final baseStatus = source['applicability_status'] as String;
+          final rules = rulesByHoliday[holidayId] ?? const <List<dynamic>>[];
+          final directRule = rules.cast<List<dynamic>?>().firstWhere(
+            (rule) => rule![3] == employee,
+            orElse: () => null,
+          );
+          final branchRule = branch == null
+              ? null
+              : rules.cast<List<dynamic>?>().firstWhere(
+                  (rule) => rule![2] == branch,
+                  orElse: () => null,
+                );
+          final typeAssignments =
+              employmentTypesByEmployee[employee] ?? const <List<dynamic>>[];
+          final typeAssignment = typeAssignments.cast<List<dynamic>?>().firstWhere(
+            (assignment) => assignment![3].compareTo(date) <= 0,
+            orElse: () => null,
+          );
+          final employmentTypeId = typeAssignment?[2] as String?;
+          final employmentTypeRule = employmentTypeId == null
+              ? null
+              : rules.cast<List<dynamic>?>().firstWhere(
+                  (rule) => rule![4] == employmentTypeId,
+                  orElse: () => null,
+                );
+          final hasAnyEffectiveTypeRule = rules.any(
+            (rule) => rule[4] != null,
+          );
+          resolved
+            ..['employment_type_id_at_close'] = employmentTypeId
+            ..['employment_type_assignment_id_at_close'] = typeAssignment?[0]
+            ..['employment_type_effective_from_at_close'] = typeAssignment?[3];
+          if (directRule != null && baseStatus != 'review_required') {
+            resolved
+              ..['base_applicability_status'] = baseStatus
+              ..['applicability_status'] = directRule[6]
+              ..['applicability_source'] = 'employee'
+              ..['applicability_rule_id'] = directRule[0]
+              ..['applicability_effective_from'] = directRule[5]
+              ..['holiday_branch_id_snapshot'] = branch
+              ..['applicability_rule_sources'] = [
+                {
+                  'rule_id': directRule[0],
+                  'source_kind': 'employee',
+                  'effective_from': directRule[5],
+                  'applicability': directRule[6],
+                },
+              ];
+          } else if (baseStatus != 'review_required') {
+            if (employmentTypeId == null && hasAnyEffectiveTypeRule) {
+              throw const OperationConflict();
+            }
+            if (branchRule != null && employmentTypeRule != null &&
+                branchRule[6] != employmentTypeRule[6]) {
+              throw const OperationConflict();
+            }
+            final hasLaterBranchMutation =
+                (branchChangeDates[employee] ?? const <String>{}).any(
+                  (changedOn) => changedOn.compareTo(date) >= 0,
+                );
+            if (hasLaterBranchMutation) {
+              final mayApply = await tx.execute(
+                Sql.named('''
+                  SELECT hr.attendance_holiday_branch_rule_may_apply(
+                    CAST(@company AS uuid),CAST(@employee AS uuid),
+                    CAST(@holiday AS uuid),CAST(@holiday_on AS date))
+                '''),
+                parameters: {
+                  'company': company,
+                  'employee': employee,
+                  'holiday': holidayId,
+                  'holiday_on': date,
+                },
+              );
+              if (mayApply.single[0] == true) {
+                throw const OperationConflict();
+              }
+            }
+            if (branchRule != null && employmentTypeRule != null) {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = branchRule[6]
+                ..['applicability_source'] = 'combined'
+                ..['applicability_rule_id'] = null
+                ..['applicability_effective_from'] = null
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': branchRule[0],
+                    'source_kind': 'branch',
+                    'effective_from': branchRule[5],
+                    'applicability': branchRule[6],
+                  },
+                  {
+                    'rule_id': employmentTypeRule[0],
+                    'source_kind': 'employment_type',
+                    'effective_from': employmentTypeRule[5],
+                    'applicability': employmentTypeRule[6],
+                  },
+                ];
+            } else if (branchRule != null) {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = branchRule[6]
+                ..['applicability_source'] = 'branch'
+                ..['applicability_rule_id'] = branchRule[0]
+                ..['applicability_effective_from'] = branchRule[5]
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': branchRule[0],
+                    'source_kind': 'branch',
+                    'effective_from': branchRule[5],
+                    'applicability': branchRule[6],
+                  },
+                ];
+            } else if (employmentTypeRule != null) {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = employmentTypeRule[6]
+                ..['applicability_source'] = 'employment_type'
+                ..['applicability_rule_id'] = employmentTypeRule[0]
+                ..['applicability_effective_from'] = employmentTypeRule[5]
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = [
+                  {
+                    'rule_id': employmentTypeRule[0],
+                    'source_kind': 'employment_type',
+                    'effective_from': employmentTypeRule[5],
+                    'applicability': employmentTypeRule[6],
+                  },
+                ];
+            } else {
+              resolved
+                ..['base_applicability_status'] = baseStatus
+                ..['applicability_status'] = baseStatus
+                ..['applicability_source'] = 'company'
+                ..['applicability_rule_id'] = null
+                ..['applicability_effective_from'] = null
+                ..['holiday_branch_id_snapshot'] = branch
+                ..['applicability_rule_sources'] = const [];
+            }
+          } else {
+            // Preserve the employee's roster branch for a later close
+            // snapshot without resolving an unreviewed public reference.
+            resolved
+              ..['base_applicability_status'] = baseStatus
+              ..['applicability_status'] = baseStatus
+              ..['applicability_source'] = 'company'
+              ..['applicability_rule_id'] = null
+              ..['applicability_effective_from'] = null
+              ..['holiday_branch_id_snapshot'] = branch
+              ..['applicability_rule_sources'] = const [];
+          }
+        } else {
+          // Existing closed periods predate F26 snapshots; retain the company
+          // baseline rather than applying newly introduced scoped rules.
+          resolved
+            ..['base_applicability_status'] = source['applicability_status']
+            ..['applicability_status'] = source['applicability_status']
+            ..['applicability_source'] = 'company'
+            ..['applicability_rule_id'] = null
+            ..['applicability_effective_from'] = null
+            ..['holiday_branch_id_snapshot'] = null
+            ..['applicability_rule_sources'] = const [];
+        }
+        holidaysForDay[scope] = resolved;
+      }
+      if (holidaysForDay.isNotEmpty) byDay[date] = holidaysForDay;
+    }
+    result[employee] = byDay;
+  }
+  return result;
+}
+
+Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(
+  Session tx, {
+  required String company,
+  required String from,
+  required String to,
 }) async {
   final rows = await tx.execute(
     Sql.named('''
-      SELECT h.holiday_on::text,h.name_ar,h.name_en,h.name_fr,
+      SELECT h.id::text,h.holiday_on::text,h.name_ar,h.name_en,h.name_fr,
         CASE WHEN h.holiday_scope='company' THEN h.work_required
           ELSE COALESCE(review.work_required,false) END,
         h.holiday_scope,h.source_reference,h.public_source_scope,
@@ -133,20 +691,26 @@ Future<Map<String, Map<String, dynamic>>> readScheduleHolidays(
   );
   final byDay = <String, Map<String, dynamic>>{};
   for (final row in rows) {
-    final date = row[0] as String;
-    final scope = row[5] as String;
+    final date = row[1] as String;
+    final scope = row[6] as String;
     (byDay[date] ??= {})[
           scope == 'company' ? 'company_holiday' : 'public_reference'
-        ] = {
-      'name_ar': row[1],
-      'name_en': row[2],
-      'name_fr': row[3],
-      'work_required': row[4] == true,
+        ] = <String, dynamic>{
+      'id': row[0],
+      'name_ar': row[2],
+      'name_en': row[3],
+      'name_fr': row[4],
+      'work_required': row[5] == true,
       'holiday_scope': scope,
-      'source_reference': row[6] as String,
-      'public_source_scope': row[7] as String,
-      'public_date_status': row[8] as String,
-      'applicability_status': row[9] as String,
+      'source_reference': row[7] as String,
+      'public_source_scope': row[8] as String,
+      'public_date_status': row[9] as String,
+      'applicability_status': row[10] as String,
+      'base_applicability_status': row[10] as String,
+      'applicability_source': 'company',
+      'applicability_rule_id': null,
+      'applicability_effective_from': null,
+      'holiday_branch_id_snapshot': null,
     };
   }
   return byDay;

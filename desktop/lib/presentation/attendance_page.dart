@@ -19,6 +19,11 @@ String _attendanceText(BuildContext context, String ar, String en, String fr) =>
 String _dateOnly(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+const _attendancePunchPageSize = 200;
+const _attendancePunchMaxOffset = 100000;
+
+enum _HolidayContextIssue { denied, conflict, unavailable }
+
 String _localTimestamp(DateTime value) {
   final offset = value.timeZoneOffset;
   final sign = offset.isNegative ? '-' : '+';
@@ -48,9 +53,29 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   late final TextEditingController _to;
   List<EmployeeRecord> _employees = [];
   List<BranchRecord> _branches = [];
+  List<EmploymentTypeRecord> _employmentTypes = [];
+  bool _employmentTypesUnavailable = false;
+  Map<String, EmployeeBranchCapabilities> _employeeBranchCapabilities = {};
   List<Map<String, dynamic>> _events = [];
+  var _eventsHasMore = false;
+  int? _eventsNextOffset;
+  var _eventsPageLoading = false;
+  String? _eventsPageError;
+  var _punchesRequestGeneration = 0;
+  String? _punchesFrom;
+  String? _punchesTo;
+  String? _punchesEmployeeId;
   List<Map<String, dynamic>> _devices = [];
   List<Map<String, dynamic>> _holidays = [];
+  String _holidayContext = 'company';
+  String? _holidayContextTargetId;
+  bool _holidayLoading = false;
+  _HolidayContextIssue? _holidayLoadIssue;
+  int _holidayRequestGeneration = 0;
+  String? _holidaySessionToken;
+  _AttendanceHolidayRuleDraft? _pendingHolidayRuleDraft;
+  String? _pendingHolidayRuleDraftKey;
+  String? _pendingHolidayRuleOperationId;
   List<Map<String, dynamic>> _nightWindows = [];
   final Map<String, List<Map<String, dynamic>>> _deviceMappings = {};
   final Map<String, List<Map<String, dynamic>>> _deviceLogs = {};
@@ -58,6 +83,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String? _loadingDeviceLogsFor;
   List<Map<String, dynamic>> _unmapped = [];
   List<Map<String, dynamic>> _corrections = [];
+  var _unmappedLoading = true;
+  var _correctionsLoading = true;
+  var _unmappedLoaded = false;
+  var _correctionsLoaded = false;
+  String? _unmappedBranchId;
+  String? _correctionsBranchId;
+  var _unmappedPage = 1;
+  var _correctionsPage = 1;
+  var _unmappedTotal = 0;
+  var _correctionsTotal = 0;
+  var _unmappedTotalPages = 0;
+  var _correctionsTotalPages = 0;
   List<Map<String, dynamic>> _periods = [];
   List<Map<String, dynamic>> _overtimeRequests = [];
   Map<String, dynamic>? _report;
@@ -74,6 +111,228 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   var _canManage = false;
   var _canReadSensitive = false;
   String? _error;
+
+  List<BranchRecord> get _holidayRuleBranches => _branches.where((branch) {
+    final capabilities = _employeeBranchCapabilities[branch.id];
+    return !branch.archived &&
+        ((_canManage && _canReadSensitive) ||
+            (capabilities?.canManageEmployees == true &&
+                capabilities?.canReadSensitive == true));
+  }).toList();
+
+  List<EmployeeRecord> get _holidayRuleEmployees => _employees.where((employee) {
+    return employee.status != 'archived' &&
+        (_canReadSensitive || employee.canReadSensitive) &&
+        _employeeCanManage(employee);
+  }).toList();
+
+  bool get _canShowHolidayCalendar =>
+      _canReadSensitive ||
+      _holidayRuleBranches.isNotEmpty ||
+      _holidayRuleEmployees.isNotEmpty;
+
+  bool get _canManageHolidayRuleContext {
+    if (_holidayContext == 'employment_type') {
+      return _canManage &&
+          _canReadSensitive &&
+          _holidayRuleEmploymentTypes.any(
+            (type) => type.id == _holidayContextTargetId,
+          );
+    }
+    if (_holidayContext == 'branch') {
+      return _holidayRuleBranches.any(
+        (branch) => branch.id == _holidayContextTargetId,
+      );
+    }
+    if (_holidayContext == 'employee') {
+      return _holidayRuleEmployees.any(
+        (employee) => employee.id == _holidayContextTargetId,
+      );
+    }
+    return false;
+  }
+
+  List<EmploymentTypeRecord> get _holidayRuleEmploymentTypes =>
+      _canManage && _canReadSensitive
+      ? _employmentTypes
+            .where(
+              (type) =>
+                  type.companyId == widget.company.id && !type.archived,
+            )
+            .toList()
+      : const [];
+
+  bool get _canReadAnyAttendance =>
+      _canReadSensitive || _branches.any((branch) => branch.canReadAttendance);
+  bool get _canManageAnyAttendance =>
+      (_canManage && _canReadSensitive) ||
+      _branches.any((branch) =>
+          branch.canManageAttendance && branch.canReadAttendance);
+  bool get _canUseAllBranches => _canManage && _canReadSensitive;
+  bool _branchCanRead(String? branchId) => branchId == null
+      ? _canReadSensitive
+      : (_canReadSensitive ||
+            _branches.any((branch) =>
+                branch.id == branchId && branch.canReadAttendance));
+  bool _branchCanManage(String? branchId) => branchId == null
+      ? (_canManage && _canReadSensitive)
+      : (_canManage && _canReadSensitive) ||
+            _branches.any((branch) =>
+                branch.id == branchId &&
+                branch.canManageAttendance &&
+                branch.canReadAttendance);
+  bool _employeeCanRead(EmployeeRecord employee) =>
+      _canReadSensitive || employee.canReadSensitive;
+  bool _employeeCanManage(EmployeeRecord employee) =>
+      (_canManage && _canReadSensitive) ||
+      (employee.canManage && employee.canReadSensitive);
+  bool _deviceCanRead(Map<String, dynamic> device) =>
+      _canReadSensitive || device['can_read_attendance'] == true;
+  bool _deviceCanManage(Map<String, dynamic> device) =>
+      (_canManage && _canReadSensitive) ||
+      (device['can_manage_attendance'] == true &&
+          device['can_read_attendance'] == true);
+  bool _overtimeCanManage(Map<String, dynamic> request) {
+    final employee = _employees
+        .where((item) => item.id == request['employee_id'])
+        .firstOrNull;
+    return employee != null && _employeeCanManage(employee);
+  }
+  bool _eventCanRead(Map<String, dynamic> event) {
+    if (_canReadSensitive) return true;
+    final employeeId = event['employee_id'] as String?;
+    if (employeeId != null) {
+      final employee = _employees
+          .where((item) => item.id == employeeId)
+          .firstOrNull;
+      if (employee == null || !_employeeCanRead(employee)) return false;
+    }
+    final branchIds = <String>{
+      if (event['branch_id'] is String) event['branch_id'] as String,
+      if (event['employee_branch_id'] is String)
+        event['employee_branch_id'] as String,
+    };
+    return branchIds.isNotEmpty && branchIds.every(_branchCanRead);
+  }
+  bool _eventCanManage(Map<String, dynamic> event) {
+    if (_canManage && _canReadSensitive) return true;
+    final sourceBranch = event['branch_id'] as String?;
+    final employeeBranch = event['employee_branch_id'] as String?;
+    if (sourceBranch != null &&
+        employeeBranch != null &&
+        sourceBranch != employeeBranch) {
+      return false;
+    }
+    final employeeId = event['employee_id'] as String?;
+    if (employeeId != null) {
+      final employee = _employees
+          .where((item) => item.id == employeeId)
+          .firstOrNull;
+      if (employee == null || !_employeeCanManage(employee)) return false;
+    }
+    final branchIds = <String>{
+      if (event['branch_id'] is String) event['branch_id'] as String,
+      if (event['employee_branch_id'] is String)
+        event['employee_branch_id'] as String,
+    };
+    return branchIds.isNotEmpty && branchIds.every(_branchCanManage);
+  }
+
+  Future<void> _loadUnmapped({int page = 1}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      if (mounted) setState(() => _unmappedLoading = false);
+      return;
+    }
+    final branchId = _unmappedBranchId;
+    setState(() {
+      _unmappedLoading = true;
+      _unmappedLoaded = false;
+    });
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .unmappedAttendanceEvents(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            page: page,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _unmappedBranchId) {
+        setState(() {
+          _unmapped = result.items.where(_eventCanRead).toList();
+          _unmappedPage = result.page;
+          _unmappedTotal = result.total;
+          _unmappedTotalPages = result.totalPages;
+          _unmappedLoaded = true;
+        });
+      }
+    } catch (error) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _unmappedBranchId) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    } finally {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _unmappedBranchId) {
+        setState(() => _unmappedLoading = false);
+      }
+    }
+  }
+
+  Future<void> _loadCorrections({int page = 1}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      if (mounted) setState(() => _correctionsLoading = false);
+      return;
+    }
+    final branchId = _correctionsBranchId;
+    setState(() {
+      _correctionsLoading = true;
+      _correctionsLoaded = false;
+    });
+    try {
+      final result = await ref
+          .read(hostProvider)
+          .attendanceCorrections(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            page: page,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
+        setState(() {
+          _corrections = result.items.where(_eventCanRead).toList();
+          _correctionsPage = result.page;
+          _correctionsTotal = result.total;
+          _correctionsTotalPages = result.totalPages;
+          _correctionsLoaded = true;
+        });
+      }
+    } catch (error) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    } finally {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          branchId == _correctionsBranchId) {
+        setState(() => _correctionsLoading = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -96,62 +355,263 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _load() async {
+    final generation = ++_punchesRequestGeneration;
+    _holidayRequestGeneration++;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (_holidaySessionToken != token) {
+      _holidaySessionToken = token;
+      _holidayContext = 'company';
+      _holidayContextTargetId = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    }
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _employees = [];
+          _branches = [];
+          _employmentTypes = [];
+          _employmentTypesUnavailable = false;
+          _employeeBranchCapabilities = {};
+          _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+          _eventsPageLoading = false;
+          _eventsPageError = null;
+          _punchesFrom = from;
+          _punchesTo = to;
+          _punchesEmployeeId = null;
+          _devices = [];
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+          _holidayContext = 'company';
+          _holidayContextTargetId = null;
+          _pendingHolidayRuleDraft = null;
+          _pendingHolidayRuleDraftKey = null;
+          _pendingHolidayRuleOperationId = null;
+          _nightWindows = [];
+          _unmapped = [];
+          _corrections = [];
+          _unmappedLoaded = false;
+          _correctionsLoaded = false;
+          _unmappedBranchId = null;
+          _correctionsBranchId = null;
+          _unmappedTotal = 0;
+          _correctionsTotal = 0;
+          _unmappedTotalPages = 0;
+          _correctionsTotalPages = 0;
+          _unmappedPage = 1;
+          _correctionsPage = 1;
+          _deviceMappings.clear();
+          _deviceLogs.clear();
+          _loadingMappingsFor = null;
+          _loadingDeviceLogsFor = null;
+          _periods = [];
+          _overtimeRequests = [];
+          _report = null;
+          _companyReport = null;
+          _reportLoading = false;
+          _companyReportLoading = false;
+          _reportEmployeeId = null;
+          _reportBranchId = null;
+          _canManage = false;
+          _canReadSensitive = false;
+          _error = null;
+          _loading = false;
+          _unmappedLoading = false;
+          _correctionsLoading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
+      _employees = [];
+      _branches = [];
+      _employeeBranchCapabilities = {};
+      _events = [];
+      _eventsHasMore = false;
+      _eventsNextOffset = null;
+      _eventsPageLoading = false;
+      _eventsPageError = null;
+      _punchesFrom = from;
+      _punchesTo = to;
+      _punchesEmployeeId = null;
+      _devices = [];
+      _holidays = [];
+      _holidayLoading = false;
+      _holidayLoadIssue = null;
+      _nightWindows = [];
+      _unmapped = [];
+      _corrections = [];
+      _unmappedLoading = true;
+      _correctionsLoading = true;
+      _unmappedLoaded = false;
+      _correctionsLoaded = false;
+      _unmappedPage = 1;
+      _correctionsPage = 1;
+      _unmappedTotal = 0;
+      _correctionsTotal = 0;
+      _unmappedTotalPages = 0;
+      _correctionsTotalPages = 0;
+      _deviceMappings.clear();
+      _deviceLogs.clear();
+      _loadingMappingsFor = null;
+      _loadingDeviceLogsFor = null;
+      _periods = [];
+      _overtimeRequests = [];
+      _report = null;
       _companyReport = null;
+      _reportLoading = false;
+      _companyReportLoading = false;
+      _canManage = false;
+      _canReadSensitive = false;
     });
     try {
-      final directory = await ref
-          .read(hostProvider)
-          .employees(token, widget.company.id);
-      final devices = await ref
-          .read(hostProvider)
-          .attendanceDevices(token, widget.company.id);
-      final holidays = await ref
-          .read(hostProvider)
-          .attendanceHolidays(token, widget.company.id);
-      final nightWindows = await ref
-          .read(hostProvider)
-          .attendanceNightWindows(token, widget.company.id);
-      final events = await ref
-          .read(hostProvider)
-          .attendancePunches(
+      final host = ref.read(hostProvider);
+      final directory = await host.employees(token, widget.company.id);
+      final branchDirectory = await host.listBranches(token, widget.company.id);
+      final branches = branchDirectory.items.where((b) => !b.archived).toList();
+      var employmentTypes = <EmploymentTypeRecord>[];
+      var employmentTypesUnavailable = false;
+      if (directory.canManage && directory.canReadSensitive) {
+        try {
+          final typeDirectory = await host.employmentTypes(
             token,
             widget.company.id,
-            from: _from.text.trim(),
-            to: _to.text.trim(),
           );
-      final corrections = await ref
-          .read(hostProvider)
-          .attendanceCorrections(token, widget.company.id);
-      final periods = await ref
-          .read(hostProvider)
-          .attendancePeriods(token, widget.company.id);
-      final unmapped = await ref
-          .read(hostProvider)
-          .unmappedAttendanceEvents(token, widget.company.id);
-      if (mounted) {
+          employmentTypes = typeDirectory.items;
+        } catch (_) {
+          employmentTypes = [];
+          employmentTypesUnavailable = true;
+        }
+      }
+      final branchOnly = !directory.canReadSensitive;
+      final readableBranches = branches
+          .where((branch) => branch.canReadAttendance)
+          .toList();
+      String? chooseBranch(String? selected) {
+        if (selected != null &&
+            branches.any((branch) =>
+                branch.id == selected &&
+                (directory.canReadSensitive || branch.canReadAttendance))) {
+          return selected;
+        }
+        return branchOnly ? readableBranches.firstOrNull?.id : null;
+      }
+
+      final selectedBranch = chooseBranch(_correctionsBranchId);
+      final selectedUnmappedBranch = chooseBranch(_unmappedBranchId);
+      final reportBranch = chooseBranch(_reportBranchId);
+      final reportEmployee = directory.items
+              .where((employee) =>
+                  employee.id == _reportEmployeeId &&
+                  employee.canReadSensitive)
+              .firstOrNull
+              ?.id ??
+          directory.items
+              .where((employee) => employee.canReadSensitive)
+              .firstOrNull
+              ?.id;
+      final devices = await host.attendanceDevices(token, widget.company.id);
+      final nightWindows = directory.canReadSensitive
+          ? await host.attendanceNightWindows(token, widget.company.id)
+          : <Map<String, dynamic>>[];
+      final punchPage = branchOnly && reportEmployee == null
+          ? null
+          : await host.attendancePunches(
+              token,
+              widget.company.id,
+              from: from,
+              to: to,
+              employeeId: branchOnly ? reportEmployee : null,
+              limit: _attendancePunchPageSize,
+              offset: 0,
+            );
+      final punchEmployeeId = branchOnly ? reportEmployee : null;
+      final emptyQueue = (
+        items: <Map<String, dynamic>>[],
+        page: 1,
+        pageSize: 50,
+        total: 0,
+        totalPages: 0,
+        branchId: null as String?,
+      );
+      final corrections = branchOnly && selectedBranch == null
+          ? emptyQueue
+          : await host.attendanceCorrections(
+              token,
+              widget.company.id,
+              branchId: selectedBranch,
+            );
+      final unmapped = branchOnly && selectedUnmappedBranch == null
+          ? emptyQueue
+          : await host.unmappedAttendanceEvents(
+              token,
+              widget.company.id,
+              branchId: selectedUnmappedBranch,
+            );
+      final periods = directory.canReadSensitive
+          ? await host.attendancePeriods(token, widget.company.id)
+          : <Map<String, dynamic>>[];
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
         setState(() {
           _employees = directory.items;
-          _branches = directory.branches;
-          _reportEmployeeId ??= directory.items.firstOrNull?.id;
-          _devices = devices;
-          _holidays = holidays;
-          _nightWindows = nightWindows;
-          _events = events;
-          _unmapped = unmapped;
-          _corrections = corrections;
-          _periods = periods;
+          _branches = branches;
+          _employmentTypes = employmentTypes;
+          _employmentTypesUnavailable = employmentTypesUnavailable;
+          _employeeBranchCapabilities = directory.branchCapabilities;
+          _reportEmployeeId = reportEmployee;
+          _reportBranchId = reportBranch;
+          _correctionsBranchId = selectedBranch;
+          _unmappedBranchId = selectedUnmappedBranch;
           _canManage = directory.canManage;
           _canReadSensitive = directory.canReadSensitive;
+          _devices = devices;
+          _holidays = [];
+          _holidayLoadIssue = null;
+          _nightWindows = nightWindows;
+          _events = (punchPage?.events ?? const <Map<String, dynamic>>[])
+              .where(_eventCanRead)
+              .toList();
+          _eventsHasMore = punchPage?.hasMore ?? false;
+          _eventsNextOffset = punchPage?.nextOffset;
+          _eventsPageError = null;
+          _eventsPageLoading = false;
+          _punchesFrom = from;
+          _punchesTo = to;
+          _punchesEmployeeId = punchEmployeeId;
+          _unmapped = unmapped.items.where(_eventCanRead).toList();
+          _unmappedPage = unmapped.page;
+          _unmappedTotal = unmapped.total;
+          _unmappedTotalPages = unmapped.totalPages;
+          _unmappedLoaded = true;
+          _corrections = corrections.items.where(_eventCanRead).toList();
+          _correctionsPage = corrections.page;
+          _correctionsTotal = corrections.total;
+          _correctionsTotalPages = corrections.totalPages;
+          _correctionsLoaded = true;
+          _periods = periods;
         });
+        await _loadHolidayContext();
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
         setState(() {
+          _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+          _eventsPageLoading = false;
+          _eventsPageError = null;
           _error = error is HostError && error.reason == ApiFailure.forbidden
               ? _attendanceText(
                   context,
@@ -168,14 +628,280 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _punchesRequestGeneration) {
+        setState(() {
+          _loading = false;
+          _unmappedLoading = false;
+          _correctionsLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadHolidayContext() async {
+    final generation = ++_holidayRequestGeneration;
+    final token = ref.read(sessionProvider);
+    final selectedContext = _holidayContext;
+    final selectedTargetId = _holidayContextTargetId;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+        });
+      }
+      return;
+    }
+
+    String? branchId;
+    String? employeeId;
+    if (selectedContext == 'company') {
+      if (!_canReadSensitive) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+    } else if (selectedContext == 'employment_type') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (_employmentTypesUnavailable) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_canManage ||
+          !_canReadSensitive ||
+          !_holidayRuleEmploymentTypes.any(
+            (type) => type.id == selectedTargetId,
+          )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+    } else if (selectedContext == 'branch') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_holidayRuleBranches.any((branch) => branch.id == selectedTargetId)) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+      branchId = selectedTargetId;
+    } else if (selectedContext == 'employee') {
+      if (selectedTargetId == null) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = null;
+          });
+        }
+        return;
+      }
+      if (!_holidayRuleEmployees.any(
+        (employee) => employee.id == selectedTargetId,
+      )) {
+        if (mounted) {
+          setState(() {
+            _holidays = [];
+            _holidayLoading = false;
+            _holidayLoadIssue = _HolidayContextIssue.denied;
+          });
+        }
+        return;
+      }
+      employeeId = selectedTargetId;
+    } else {
+      if (mounted) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = _HolidayContextIssue.denied;
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _holidays = [];
+      _holidayLoading = true;
+      _holidayLoadIssue = null;
+    });
+    try {
+      final holidays = await ref
+          .read(hostProvider)
+          .attendanceHolidays(
+            token,
+            widget.company.id,
+            branchId: branchId,
+            employeeId: employeeId,
+            employmentTypeId: selectedContext == 'employment_type'
+                ? selectedTargetId
+                : null,
+          );
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _holidayRequestGeneration &&
+          _holidayContext == selectedContext &&
+          _holidayContextTargetId == selectedTargetId) {
+        setState(() {
+          _holidays = holidays;
+          _holidayLoading = false;
+          _holidayLoadIssue = null;
+        });
+      }
+    } catch (error) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          generation == _holidayRequestGeneration &&
+          _holidayContext == selectedContext &&
+          _holidayContextTargetId == selectedTargetId) {
+        setState(() {
+          _holidays = [];
+          _holidayLoading = false;
+          _holidayLoadIssue = switch (error) {
+            HostError(reason: ApiFailure.forbidden) =>
+              _HolidayContextIssue.denied,
+            HostError(reason: ApiFailure.conflict) =>
+              _HolidayContextIssue.conflict,
+            _ => _HolidayContextIssue.unavailable,
+          };
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMorePunchEvents() async {
+    final nextOffset = _eventsNextOffset;
+    final token = ref.read(sessionProvider);
+    final from = _punchesFrom;
+    final to = _punchesTo;
+    final generation = _punchesRequestGeneration;
+    if (token == null ||
+        from == null ||
+        to == null ||
+        !_eventsHasMore ||
+        nextOffset == null ||
+        nextOffset > _attendancePunchMaxOffset ||
+        _loading ||
+        _working ||
+        _eventsPageLoading) {
+      return;
+    }
+    final employeeId = _punchesEmployeeId;
+    setState(() {
+      _eventsPageLoading = true;
+      _eventsPageError = null;
+    });
+    try {
+      final page = await ref
+          .read(hostProvider)
+          .attendancePunches(
+            token,
+            widget.company.id,
+            from: from,
+            to: to,
+            employeeId: employeeId,
+            limit: _attendancePunchPageSize,
+            offset: nextOffset,
+          );
+      if (!mounted ||
+          generation != _punchesRequestGeneration ||
+          token != ref.read(sessionProvider)) {
+        return;
+      }
+      final events = page.events.where(_eventCanRead).toList();
+      setState(() {
+        _events = [..._events, ...events];
+        _eventsHasMore = page.hasMore;
+        _eventsNextOffset = page.nextOffset;
+      });
+    } catch (error) {
+      if (!mounted ||
+          generation != _punchesRequestGeneration ||
+          token != ref.read(sessionProvider)) {
+        return;
+      }
+      final denied = error is HostError && error.reason == ApiFailure.forbidden;
+      setState(() {
+        _eventsPageError = denied
+            ? _attendanceText(
+                context,
+                'تغيّرت صلاحية عرض الحضور. حدّث الصفحة لإعادة تحميل السجل.',
+                'Attendance access changed. Refresh to reload the history.',
+                'L’accès aux présences a changé. Actualisez pour recharger le journal.',
+              )
+            : _attendanceText(
+                context,
+                'تعذّر تحميل المزيد من الحركات. حاول مجدداً.',
+                'Could not load more movements. Try again.',
+                'Impossible de charger davantage de mouvements. Réessayez.',
+              );
+        if (denied) {
+          _events = [];
+          _eventsHasMore = false;
+          _eventsNextOffset = null;
+        }
+      });
+    } finally {
+      if (mounted &&
+          generation == _punchesRequestGeneration &&
+          token == ref.read(sessionProvider)) {
+        setState(() => _eventsPageLoading = false);
+      }
     }
   }
 
   Future<void> _loadReport() async {
     final employee = _reportEmployeeId;
     final token = ref.read(sessionProvider);
-    if (token == null || employee == null || _reportLoading) return;
+    final selectedEmployee = _employees
+        .where((item) => item.id == employee)
+        .firstOrNull;
+    if (token == null ||
+        employee == null ||
+        selectedEmployee == null ||
+        !_employeeCanRead(selectedEmployee) ||
+        _reportLoading) return;
     setState(() {
       _reportLoading = true;
       _reportError = null;
@@ -200,14 +926,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             from: _from.text.trim(),
             to: _to.text.trim(),
           );
-      if (mounted) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          _reportEmployeeId == employee) {
         setState(() {
           _report = report;
           _overtimeRequests = overtimeRequests;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          ref.read(sessionProvider) == token &&
+          _reportEmployeeId == employee) {
         setState(() {
           _reportError = _attendanceText(
             context,
@@ -218,13 +948,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _reportLoading = false);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _reportLoading = false);
+      }
     }
   }
 
   Future<void> _loadCompanyReport({int page = 1}) async {
     final token = ref.read(sessionProvider);
-    if (token == null || _companyReportLoading) return;
+    if (token == null ||
+        _companyReportLoading ||
+        (!_canReadSensitive &&
+            (_reportBranchId == null || !_branchCanRead(_reportBranchId)))) return;
     setState(() {
       _companyReportLoading = true;
       _companyReportError = null;
@@ -242,9 +977,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             page: page,
             branchId: _reportBranchId,
           );
-      if (mounted) setState(() => _companyReport = report);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _companyReport = report);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && ref.read(sessionProvider) == token) {
         setState(() {
           _companyReportError = _attendanceText(
             context,
@@ -255,12 +992,17 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _companyReportLoading = false);
+      if (mounted && ref.read(sessionProvider) == token) {
+        setState(() => _companyReportLoading = false);
+      }
     }
   }
 
   Future<void> _requestOvertime(Map<String, dynamic> day) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final employee = _employees
+        .where((item) => item.id == _reportEmployeeId)
+        .firstOrNull;
+    if (employee == null || !_employeeCanManage(employee) || _working) return;
     final potential =
         day['overtime_reviewable_minutes'] as int? ??
         (day['overtime_before_minutes'] as int? ?? 0) +
@@ -272,8 +1014,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
-    final employee = _reportEmployeeId;
-    if (token == null || employee == null) return;
+    final employeeId = _reportEmployeeId;
+    if (token == null || employeeId == null) return;
     setState(() => _working = true);
     try {
       await ref
@@ -282,7 +1024,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             token,
             widget.company.id,
             newOperationId(),
-            employeeId: employee,
+            employeeId: employeeId,
             workDate: day['date'] as String,
             requestedMinutes: value.minutes,
             reason: value.reason,
@@ -314,7 +1056,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _decideOvertime(Map<String, dynamic> request) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final employee = _employees
+        .where((item) => item.id == request['employee_id'])
+        .firstOrNull;
+    if (employee == null || !_employeeCanManage(employee) || _working) return;
     final value = await showDialog<_OvertimeDecisionValue>(
       context: context,
       builder: (_) => _OvertimeDecisionDialog(request: request),
@@ -369,12 +1114,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _manualPunch() async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final eligibleEmployees = _employees
+        .where(_employeeCanManage)
+        .toList();
+    if (!_canManageAnyAttendance || _working || eligibleEmployees.isEmpty) {
       return;
     }
     final value = await showDialog<_ManualPunchValue>(
       context: context,
-      builder: (_) => _ManualPunchDialog(employees: _employees),
+      builder: (_) => _ManualPunchDialog(employees: eligibleEmployees),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -425,10 +1173,22 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _correctEvent(Map<String, dynamic> event) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_eventCanManage(event) || _working) return;
     final value = await showDialog<_CorrectionValue>(
       context: context,
-      builder: (_) => _AttendanceCorrectionDialog(event: event),
+      builder: (_) => _AttendanceCorrectionDialog(
+        event: event,
+        directionLabels: {
+          for (final direction in [
+            'in',
+            'out',
+            'break_start',
+            'break_end',
+            'unknown',
+          ])
+            direction: _directionLabel(direction),
+        },
+      ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -465,7 +1225,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+        ).showSnackBar(SnackBar(content: Text(_correctionErrorText(error))));
       }
     } finally {
       if (mounted) setState(() => _working = false);
@@ -473,13 +1233,26 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _assignUnmappedEvent(Map<String, dynamic> event) async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final eligibleEmployees = _employees.where((employee) {
+      if (!_employeeCanManage(employee)) return false;
+      final employeeBranch = employee.branchId;
+      final sourceBranch = event['branch_id'] as String?;
+      if (_canUseAllBranches) return true;
+      return sourceBranch != null && employeeBranch == sourceBranch;
+    }).toList();
+    if (event['can_assign'] != true ||
+        !_eventCanManage(event) ||
+        _working ||
+        eligibleEmployees.isEmpty) {
       return;
     }
     final value = await showDialog<_AssignmentValue>(
       context: context,
       builder: (_) =>
-          _AttendanceAssignmentDialog(employees: _employees, event: event),
+          _AttendanceAssignmentDialog(
+            employees: eligibleEmployees,
+            event: event,
+          ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -526,7 +1299,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     Map<String, dynamic> correction,
     String decision,
   ) async {
-    if (!_canManage || correction['can_decide'] != true || _working) return;
+    if (correction['can_decide'] != true || _working) return;
     final reason = await showDialog<String>(
       context: context,
       builder: (_) => _AttendanceReasonDialog(
@@ -566,7 +1339,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+        ).showSnackBar(SnackBar(content: Text(_correctionErrorText(error))));
       }
     } finally {
       if (mounted) setState(() => _working = false);
@@ -609,10 +1382,18 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _registerDevice() async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_canManageAnyAttendance || _working) return;
+    final companyScope = _canManage && _canReadSensitive;
+    final allowedBranches = _branches
+        .where((branch) => branch.canManageAttendance && branch.canReadAttendance)
+        .toList();
     final value = await showDialog<_AttendanceDeviceDraft>(
       context: context,
-      builder: (_) => _AttendanceDeviceDialog(branches: _branches),
+      builder: (_) => _AttendanceDeviceDialog(
+        branches: companyScope ? _branches : allowedBranches,
+        allowNoBranch: companyScope,
+        initialBranchId: companyScope ? null : allowedBranches.firstOrNull?.id,
+      ),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -660,7 +1441,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _editDeviceCommunication(Map<String, dynamic> device) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_deviceCanManage(device) || _working) return;
     final value = await showDialog<_AttendanceDeviceCommunicationDraft>(
       context: context,
       builder: (_) => _AttendanceDeviceCommunicationDialog(device: device),
@@ -708,7 +1489,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _testDeviceConnection(Map<String, dynamic> device) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    if (!_deviceCanManage(device) || _working) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -814,6 +1595,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     if (_deviceMappings.containsKey(deviceId) || _loadingMappingsFor != null) {
       return;
     }
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (device == null || !_deviceCanRead(device)) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() => _loadingMappingsFor = deviceId);
@@ -837,6 +1620,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     if (_deviceLogs.containsKey(deviceId) || _loadingDeviceLogsFor != null) {
       return;
     }
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (device == null || !_deviceCanRead(device)) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() => _loadingDeviceLogsFor = deviceId);
@@ -857,12 +1642,22 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _mapDeviceEmployee(String deviceId) async {
-    if (!_canManage || !_canReadSensitive || _working || _employees.isEmpty) {
+    final device = _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    final employees = _employees.where((employee) {
+      if (!_employeeCanManage(employee)) return false;
+      if (_canUseAllBranches) return true;
+      return device?['branch_id'] != null &&
+          employee.branchId == device?['branch_id'];
+    }).toList();
+    if (device == null ||
+        !_deviceCanManage(device) ||
+        _working ||
+        employees.isEmpty) {
       return;
     }
     final value = await showDialog<_AttendanceDeviceMappingDraft>(
       context: context,
-      builder: (_) => _AttendanceDeviceMappingDialog(employees: _employees),
+      builder: (_) => _AttendanceDeviceMappingDialog(employees: employees),
     );
     if (value == null || !mounted) return;
     final token = ref.read(sessionProvider);
@@ -886,6 +1681,158 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  String _holidayContextIssueText(_HolidayContextIssue issue) => switch (issue) {
+    _HolidayContextIssue.denied => _attendanceText(
+      context,
+      'ما عندك صلاحية لعرض انطباق العطلة بهذا النطاق.',
+      'You do not have permission to view holiday applicability in this scope.',
+      'Vous n’avez pas l’autorisation de consulter l’applicabilité à cette portée.',
+    ),
+    _HolidayContextIssue.conflict => _attendanceText(
+      context,
+      'تعذّر تحميل انطباق العطلة بسبب تعارض. لم يتم استخدام نطاق بديل.',
+      'Holiday applicability could not be loaded because of a conflict. No alternate scope was used.',
+      'L’applicabilité n’a pas pu être chargée en raison d’un conflit. Aucun autre périmètre n’a été utilisé.',
+    ),
+    _HolidayContextIssue.unavailable => _attendanceText(
+      context,
+      'تعذّر تحميل انطباق العطلة لهذا النطاق.',
+      'Could not load holiday applicability for this scope.',
+      'Impossible de charger l’applicabilité des jours fériés pour ce périmètre.',
+    ),
+  };
+
+  String _holidayRuleWriteErrorText(Object error) => switch (error) {
+    HostError(reason: ApiFailure.forbidden) => _attendanceText(
+      context,
+      'ما عندك صلاحية لإدارة انطباق العطلة بهذا النطاق.',
+      'You do not have permission to manage holiday applicability in this scope.',
+      'Vous n’avez pas l’autorisation de gérer l’applicabilité à cette portée.',
+    ),
+    HostError(reason: ApiFailure.conflict) => _attendanceText(
+      context,
+      'تعذّر حفظ القاعدة بسبب تعارض أو فترة حضور مقفلة. بقيت بيانات النموذج محفوظة.',
+      'The rule could not be saved because of a conflict or closed attendance period. Your form values were kept.',
+      'La règle n’a pas pu être enregistrée en raison d’un conflit ou d’une période de présence clôturée. Les valeurs du formulaire sont conservées.',
+    ),
+    _ => _attendanceText(
+      context,
+      'تعذّر حفظ قاعدة انطباق العطلة.',
+      'Could not save the holiday applicability rule.',
+      'Impossible d’enregistrer la règle d’applicabilité.',
+    ),
+  };
+
+  bool _holidayHasResolvedApplicability(Map<String, dynamic> holiday) =>
+      holiday['applicability_status'] == 'applicable' ||
+      holiday['applicability_status'] == 'not_applicable';
+
+  Future<void> _createHolidayApplicabilityRule(
+    Map<String, dynamic> holiday,
+  ) async {
+    if (!_canManageHolidayRuleContext ||
+        !_holidayHasResolvedApplicability(holiday) ||
+        _working) {
+      return;
+    }
+    final contextKey = '$_holidayContext|$_holidayContextTargetId|${holiday['id']}';
+    final selectedContext = _holidayContext;
+    final selectedTargetId = _holidayContextTargetId;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    final initial = _pendingHolidayRuleDraftKey == contextKey
+        ? _pendingHolidayRuleDraft
+        : null;
+    final value = await showDialog<_AttendanceHolidayRuleDraft>(
+      context: context,
+      builder: (_) => _AttendanceHolidayRuleDialog(
+        holiday: holiday,
+        initial: initial,
+      ),
+    );
+    if (value == null || !mounted) return;
+    if (ref.read(sessionProvider) != token ||
+        _holidayContext != selectedContext ||
+        _holidayContextTargetId != selectedTargetId ||
+        !_canManageHolidayRuleContext) {
+      return;
+    }
+    final branchId = selectedContext == 'branch'
+        ? selectedTargetId
+        : null;
+    final employeeId = selectedContext == 'employee'
+        ? selectedTargetId
+        : null;
+    final employmentTypeId = selectedContext == 'employment_type'
+        ? selectedTargetId
+        : null;
+    final pendingDraft = _pendingHolidayRuleDraft;
+    final isRetryOfSameRequest =
+        _pendingHolidayRuleDraftKey == contextKey &&
+        pendingDraft?.effectiveFrom == value.effectiveFrom &&
+        pendingDraft?.applicability == value.applicability &&
+        pendingDraft?.reason == value.reason &&
+        _pendingHolidayRuleOperationId != null;
+    final operationId = isRetryOfSameRequest
+        ? _pendingHolidayRuleOperationId!
+        : newOperationId();
+    setState(() {
+      _pendingHolidayRuleDraft = value;
+      _pendingHolidayRuleDraftKey = contextKey;
+      _pendingHolidayRuleOperationId = operationId;
+      _working = true;
+    });
+    try {
+      await ref
+          .read(hostProvider)
+          .createAttendanceHolidayApplicabilityRule(
+            token,
+            widget.company.id,
+            holiday['id'] as String,
+            operationId,
+            branchId: branchId,
+            employeeId: employeeId,
+            employmentTypeId: employmentTypeId,
+            effectiveFrom: value.effectiveFrom,
+            applicability: value.applicability,
+            reason: value.reason,
+          );
+      if (!mounted) return;
+      setState(() {
+        _pendingHolidayRuleDraft = null;
+        _pendingHolidayRuleDraftKey = null;
+        _pendingHolidayRuleOperationId = null;
+      });
+      await _loadHolidayContext();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _attendanceText(
+                context,
+                'تمت إضافة قاعدة انطباق العطلة.',
+                'Holiday applicability rule added.',
+                'Règle d’applicabilité du jour férié ajoutée.',
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _pendingHolidayRuleDraft = value;
+          _pendingHolidayRuleDraftKey = contextKey;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_holidayRuleWriteErrorText(error))),
+        );
       }
     } finally {
       if (mounted) setState(() => _working = false);
@@ -1144,7 +2091,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             _attendanceText(
               context,
@@ -1570,7 +2517,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   Future<void> _importFile({String? deviceId}) async {
-    if (!_canManage || !_canReadSensitive || _working) return;
+    final device = deviceId == null
+        ? null
+        : _devices.where((item) => item['id'] == deviceId).firstOrNull;
+    if (_working ||
+        (deviceId == null && !(_canManage && _canReadSensitive)) ||
+        (deviceId != null &&
+            (device == null || !_deviceCanManage(device)))) return;
     final deviceExport = deviceId != null;
     setState(() => _working = true);
     try {
@@ -1585,8 +2538,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       if (validRows.isEmpty) {
         throw const FormatException('attendance_rows_missing');
       }
+      final importEmployees = device == null || _canUseAllBranches
+          ? _employees
+          : _employees.where((employee) =>
+                employee.branchId == device['branch_id'] &&
+                _employeeCanManage(employee));
       final employeeByNumber = {
-        for (final employee in _employees)
+        for (final employee in importEmployees)
           employee.employeeNo.toUpperCase(): employee,
       };
       final unmapped = validRows
@@ -1778,7 +2736,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (_canManage && _canReadSensitive)
+              if (_canManageAnyAttendance)
                 FilledButton.tonalIcon(
                   key: const ValueKey('attendance-device-add'),
                   onPressed: _working ? null : _registerDevice,
@@ -1816,7 +2774,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               ),
             )
           else
-            ..._devices.map((device) {
+            ..._devices.where(_deviceCanRead).map((device) {
               final id = device['id'] as String;
               final mappings = _deviceMappings[id];
               final target = [
@@ -1988,9 +2946,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     })
                   else if (_deviceLogs[id] == null)
                     const SizedBox.shrink(),
-                  if (_canManage &&
-                      _canReadSensitive &&
-                      device['archived'] != true)
+                  if (_deviceCanManage(device) && device['archived'] != true)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       child: Wrap(
@@ -2071,7 +3027,184 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     ),
   );
 
-  Widget _attendanceHolidaysCard() => Card(
+  String _holidayApplicabilityLabel(Object? value) => switch (value) {
+    'applicable' => _attendanceText(
+      context,
+      'منطبقة',
+      'Applicable',
+      'Applicable',
+    ),
+    'not_applicable' => _attendanceText(
+      context,
+      'غير منطبقة',
+      'Not applicable',
+      'Non applicable',
+    ),
+    _ => _attendanceText(context, 'غير محسومة', 'Unresolved', 'Non résolue'),
+  };
+
+  String _holidayApplicabilitySourceLabel(Object? value) => switch (value) {
+    'company' => _attendanceText(
+      context,
+      'قرار الشركة',
+      'Company baseline',
+      'Décision de l’entreprise',
+    ),
+    'branch' => _attendanceText(
+      context,
+      'قاعدة الفرع',
+      'Branch rule',
+      'Règle de la succursale',
+    ),
+    'employee' => _attendanceText(
+      context,
+      'قاعدة الموظف',
+      'Employee rule',
+      'Règle de l’employé',
+    ),
+    'combined' => _attendanceText(
+      context,
+      'قواعد الفرع ونوع التوظيف مجتمعة',
+      'Combined branch and employment-type rules',
+      'Règles combinées de succursale et de type d’emploi',
+    ),
+    _ => _attendanceText(
+      context,
+      'مصدر القرار',
+      'Decision source',
+      'Source de la décision',
+    ),
+  };
+
+  String _holidayHistoryKindLabel(Object? value) => switch (value) {
+    'company_review' => _attendanceText(
+      context,
+      'مراجعة الشركة',
+      'Company review',
+      'Révision de l’entreprise',
+    ),
+    'branch_rule' => _attendanceText(
+      context,
+      'قاعدة الفرع',
+      'Branch rule',
+      'Règle de la succursale',
+    ),
+    'employee_rule' => _attendanceText(
+      context,
+      'قاعدة الموظف',
+      'Employee rule',
+      'Règle de l’employé',
+    ),
+    _ => _attendanceText(
+      context,
+      'سجل الانطباق',
+      'Applicability history',
+      'Historique d’applicabilité',
+    ),
+  };
+
+  Widget _holidayHistoryExpansion(
+    Map<String, dynamic> holiday,
+    List<Map<String, dynamic>> history,
+  ) => ExpansionTile(
+    key: ValueKey('attendance-holiday-history-${holiday['id']}'),
+    title: Text(
+      _attendanceText(
+        context,
+        'سجل القواعد (${history.length})',
+        'Rule history (${history.length})',
+        'Historique des règles (${history.length})',
+      ),
+    ),
+    children: [
+      for (final entry in history)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.history),
+          title: Text(
+            '${_holidayHistoryKindLabel(entry['kind'])} · ${_holidayApplicabilityLabel(entry['applicability'])}',
+          ),
+          subtitle: Text(
+            [
+              if (entry['effective_from'] is String)
+                '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${entry['effective_from']}',
+              if (entry['created_at'] is String)
+                '${_attendanceText(context, 'سُجّل', 'Recorded', 'Enregistré')} ${entry['created_at']}',
+              if (entry['reason'] is String &&
+                  (entry['reason'] as String).trim().isNotEmpty)
+                '${_attendanceText(context, 'السبب', 'Reason', 'Motif')}: ${entry['reason']}',
+            ].join(' · '),
+          ),
+        ),
+    ],
+  );
+
+  Future<void> _selectHolidayContext(String? value) async {
+    if (value == null || value == _holidayContext || _working) return;
+    setState(() {
+      _holidayContext = value;
+      _holidayContextTargetId = null;
+      _holidays = [];
+      _holidayLoadIssue = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    });
+    await _loadHolidayContext();
+  }
+
+  Future<void> _selectHolidayContextTarget(String? value) async {
+    if (value == _holidayContextTargetId || _working) return;
+    setState(() {
+      _holidayContextTargetId = value;
+      _holidays = [];
+      _holidayLoadIssue = null;
+      _pendingHolidayRuleDraft = null;
+      _pendingHolidayRuleDraftKey = null;
+      _pendingHolidayRuleOperationId = null;
+    });
+    await _loadHolidayContext();
+  }
+
+  Widget _attendanceHolidaysCard() {
+    final ruleBranches = _holidayRuleBranches;
+    final ruleEmployees = _holidayRuleEmployees;
+    final ruleEmploymentTypes = _holidayRuleEmploymentTypes;
+    final contextItems = <DropdownMenuItem<String>>[
+      if (_canReadSensitive)
+        DropdownMenuItem(
+          value: 'company',
+          child: Text(_attendanceText(context, 'الشركة', 'Company', 'Entreprise')),
+        ),
+      if (ruleBranches.isNotEmpty)
+        DropdownMenuItem(
+          value: 'branch',
+          child: Text(_attendanceText(context, 'فرع', 'Branch', 'Succursale')),
+        ),
+      if (ruleEmployees.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employee',
+          child: Text(_attendanceText(context, 'موظف', 'Employee', 'Employé')),
+        ),
+      if (ruleEmploymentTypes.isNotEmpty)
+        DropdownMenuItem(
+          value: 'employment_type',
+          child: Text(
+            _attendanceText(
+              context,
+              'نوع التوظيف',
+              'Employment type',
+              'Type d’emploi',
+            ),
+          ),
+        ),
+    ];
+    final contextValue = contextItems.any(
+      (item) => item.value == _holidayContext,
+    )
+        ? _holidayContext
+        : null;
+    return Card(
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -2092,7 +3225,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (_canManage && _canReadSensitive)
+              if (_holidayContext == 'company' &&
+                  _canManage &&
+                  _canReadSensitive)
                 Wrap(
                   spacing: 8,
                   children: [
@@ -2142,6 +3277,199 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 ),
             ],
           ),
+          DropdownButtonFormField<String>(
+            key: const ValueKey('attendance-holiday-context'),
+            initialValue: contextValue,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _attendanceText(
+                context,
+                'نطاق تقويم العطل',
+                'Holiday calendar context',
+                'Contexte du calendrier des jours fériés',
+              ),
+            ),
+            items: contextItems,
+            onChanged: _working ? null : _selectHolidayContext,
+          ),
+          if (_holidayContext == 'branch') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-branch'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleBranches.any(
+                  (branch) => branch.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'الفرع',
+                    'Branch',
+                    'Succursale',
+                  ),
+                ),
+                items: [
+                  for (final branch in ruleBranches)
+                    DropdownMenuItem(
+                      value: branch.id,
+                      child: Text(
+                        '${branch.code} · ${branch.names[Localizations.localeOf(context).languageCode] ?? branch.names['en'] ?? branch.code}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext == 'employee') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employee'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmployees.any(
+                  (employee) => employee.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'الموظف',
+                    'Employee',
+                    'Employé',
+                  ),
+                ),
+                items: [
+                  for (final employee in ruleEmployees)
+                    DropdownMenuItem(
+                      value: employee.id,
+                      child: Text(employee.employeeNo),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext == 'employment_type') ...[
+            const SizedBox(height: 8),
+            KeyedSubtree(
+              key: const ValueKey('attendance-holiday-target-employment-type'),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('attendance-holiday-context-target'),
+                initialValue: ruleEmploymentTypes.any(
+                  (type) => type.id == _holidayContextTargetId,
+                )
+                    ? _holidayContextTargetId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _attendanceText(
+                    context,
+                    'نوع التوظيف',
+                    'Employment type',
+                    'Type d’emploi',
+                  ),
+                ),
+                items: [
+                  for (final type in ruleEmploymentTypes)
+                    DropdownMenuItem(
+                      value: type.id,
+                      child: Text(
+                        type.name(
+                          Localizations.localeOf(context).languageCode,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _working ? null : _selectHolidayContextTarget,
+              ),
+            ),
+          ],
+          if (_holidayContext != 'company' && contextValue != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تغيّر القاعدة الانطباق فقط؛ إعداد الدوام يحدد توقع العمل ولا يغيّر قرار العطلة.',
+                  'Scoped rules change applicability only; schedules determine expected work and do not change the holiday decision.',
+                  'Les règles ciblées modifient uniquement l’applicabilité ; les horaires déterminent le travail attendu sans modifier la décision sur le jour férié.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (contextValue == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'اختر نطاقاً متاحاً لعرض تقويم العطل.',
+                  'Select an available context to view the holiday calendar.',
+                  'Sélectionnez un contexte disponible pour afficher le calendrier.',
+                ),
+              ),
+            ),
+          if (_employmentTypesUnavailable &&
+              _canManage &&
+              _canReadSensitive)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _attendanceText(
+                  context,
+                  'تعذّر تحميل كتالوج أنواع التوظيف. يبقى تقويم الشركة متاحاً.',
+                  'Could not load the employment type catalogue. The company calendar remains available.',
+                  'Impossible de charger le catalogue des types d’emploi. Le calendrier de l’entreprise reste disponible.',
+                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (_holidayContext != 'company' &&
+              contextValue != null &&
+              _holidayContextTargetId == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _holidayContext == 'branch'
+                    ? _attendanceText(
+                        context,
+                        'اختر فرعاً لعرض قواعده.',
+                        'Select a branch to view its rules.',
+                        'Sélectionnez une succursale pour afficher ses règles.',
+                      )
+                    : _holidayContext == 'employment_type'
+                    ? _attendanceText(
+                        context,
+                        'اختر نوع التوظيف لعرض قواعده.',
+                        'Select an employment type to view its rules.',
+                        'Sélectionnez un type d’emploi pour afficher ses règles.',
+                      )
+                    : _attendanceText(
+                        context,
+                        'اختر موظفاً لعرض قواعده.',
+                        'Select an employee to view their rules.',
+                        'Sélectionnez un employé pour afficher ses règles.',
+                      ),
+              ),
+            ),
+          if (_holidayLoading) const LinearProgressIndicator(),
+          if (_holidayLoadIssue case final issue?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                _holidayContextIssueText(issue),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           const SizedBox(height: 6),
           Text(
             _attendanceText(
@@ -2161,22 +3489,42 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (_holidays.isEmpty)
+          if (!_holidayLoading &&
+              _holidayLoadIssue == null &&
+              _holidays.isEmpty &&
+              contextValue != null &&
+              (_holidayContext == 'company' ||
+                  _holidayContextTargetId != null))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                _attendanceText(
-                  context,
-                  'ما في عطل مسجلة.',
-                  'No company holidays recorded.',
-                  'Aucun jour férié enregistré.',
-                ),
+                _holidayContext == 'company'
+                    ? _attendanceText(
+                        context,
+                        'ما في عطل مسجلة.',
+                        'No company holidays recorded.',
+                        'Aucun jour férié enregistré.',
+                      )
+                    : _attendanceText(
+                        context,
+                        'ما في عطلات لهذا النطاق.',
+                        'No holidays for this context.',
+                        'Aucun jour férié pour ce contexte.',
+                      ),
               ),
             )
-          else
+          else if (_holidays.isNotEmpty)
             ..._holidays.map((holiday) {
               final isPublicReference =
                   holiday['holiday_scope'] == 'public_reference';
+              final scoped = _holidayContext != 'company';
+              final rawHistory = holiday['applicability_rule_history'];
+              final history = rawHistory is List
+                  ? rawHistory
+                        .whereType<Map>()
+                        .map((entry) => Map<String, dynamic>.from(entry))
+                        .toList()
+                  : <Map<String, dynamic>>[];
               final subtitle = <String>[
                 if (isPublicReference) ...[
                   _applicabilityStatusLabel(
@@ -2198,15 +3546,27 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   holiday['work_required'] == true
                       ? _attendanceText(
                           context,
-                          'الدوام مطلوب',
-                          'Work required',
-                          'Travail requis',
+                          scoped
+                              ? 'أساس الشركة: الدوام مطلوب'
+                              : 'الدوام مطلوب',
+                          scoped
+                              ? 'Company baseline: work required'
+                              : 'Work required',
+                          scoped
+                              ? 'Référence de l’entreprise : travail requis'
+                              : 'Travail requis',
                         )
                       : _attendanceText(
                           context,
-                          'بلا دوام مجدول',
-                          'No work scheduled',
-                          'Aucun travail prévu',
+                          scoped
+                              ? 'أساس الشركة: لا دوام مجدول'
+                              : 'بلا دوام مجدول',
+                          scoped
+                              ? 'Company baseline: no work scheduled'
+                              : 'No work scheduled',
+                          scoped
+                              ? 'Référence de l’entreprise : aucun travail prévu'
+                              : 'Aucun travail prévu',
                         ),
                 ],
                 if (isPublicReference &&
@@ -2216,55 +3576,102 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     (holiday['applicability_review_reason'] as String)
                         .isNotEmpty)
                   '${_attendanceText(context, 'سبب المراجعة', 'Review reason', 'Motif de révision')}: ${holiday['applicability_review_reason']}',
+                if (scoped) ...[
+                  _holidayApplicabilityLabel(holiday['applicability_status']),
+                  _holidayApplicabilitySourceLabel(
+                    holiday['applicability_source'],
+                  ),
+                  if (holiday['applicability_source'] != 'combined' &&
+                      holiday['applicability_effective_from'] is String)
+                    '${_attendanceText(context, 'ساري من', 'Effective from', 'En vigueur le')} ${holiday['applicability_effective_from']}',
+                ],
               ].join(' · ');
-              return ListTile(
-                key: ValueKey('attendance-holiday-${holiday['id']}'),
-                leading: const Icon(Icons.event_outlined),
-                title: Text(
-                  '${holiday['holiday_on']} · ${_holidayName(holiday)}',
-                ),
-                subtitle: Text(subtitle),
-                trailing: _canManage && _canReadSensitive
-                    ? Wrap(
-                        spacing: 4,
-                        children: [
-                          if (isPublicReference)
-                            IconButton(
-                              key: ValueKey(
-                                'attendance-holiday-review-${holiday['id']}',
-                              ),
-                              tooltip: _attendanceText(
-                                context,
-                                'مراجعة انطباقها على الشركة',
-                                'Review company applicability',
-                                'Vérifier l’applicabilité',
-                              ),
-                              onPressed: _working
-                                  ? null
-                                  : () => _reviewHolidayApplicability(holiday),
-                              icon: const Icon(Icons.fact_check_outlined),
-                            ),
+              final companyActions = _holidayContext == 'company' &&
+                      _canManage &&
+                      _canReadSensitive
+                  ? Wrap(
+                      spacing: 4,
+                      children: [
+                        if (isPublicReference)
                           IconButton(
+                            key: ValueKey(
+                              'attendance-holiday-review-${holiday['id']}',
+                            ),
                             tooltip: _attendanceText(
                               context,
-                              'أرشفة',
-                              'Archive',
-                              'Archiver',
+                              'مراجعة انطباقها على الشركة',
+                              'Review company applicability',
+                              'Vérifier l’applicabilité',
                             ),
                             onPressed: _working
                                 ? null
-                                : () => _archiveHoliday(holiday),
-                            icon: const Icon(Icons.archive_outlined),
+                                : () => _reviewHolidayApplicability(holiday),
+                            icon: const Icon(Icons.fact_check_outlined),
                           ),
-                        ],
-                      )
-                    : null,
+                        IconButton(
+                          tooltip: _attendanceText(
+                            context,
+                            'أرشفة',
+                            'Archive',
+                            'Archiver',
+                          ),
+                          onPressed: _working
+                              ? null
+                              : () => _archiveHoliday(holiday),
+                          icon: const Icon(Icons.archive_outlined),
+                        ),
+                      ],
+                    )
+                  : null;
+              final ruleAction = scoped &&
+                      _canManageHolidayRuleContext &&
+                      _holidayHasResolvedApplicability(holiday)
+                  ? IconButton(
+                      key: ValueKey(
+                        'attendance-holiday-rule-add-${holiday['id']}',
+                      ),
+                      tooltip: _attendanceText(
+                        context,
+                        'إضافة قاعدة انطباق',
+                        'Add applicability rule',
+                        'Ajouter une règle d’applicabilité',
+                      ),
+                      onPressed: _working
+                          ? null
+                          : () => _createHolidayApplicabilityRule(holiday),
+                      icon: const Icon(Icons.add_task),
+                    )
+                  : null;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    key: ValueKey('attendance-holiday-${holiday['id']}'),
+                    leading: const Icon(Icons.event_outlined),
+                    title: Text(
+                      '${holiday['holiday_on']} · ${_holidayName(holiday)}',
+                    ),
+                    subtitle: Text(subtitle),
+                    trailing: companyActions == null && ruleAction == null
+                        ? null
+                        : Wrap(
+                            spacing: 4,
+                            children: [
+                              if (ruleAction != null) ruleAction,
+                              if (companyActions != null) companyActions,
+                            ],
+                          ),
+                  ),
+                  if (scoped && history.isNotEmpty)
+                    _holidayHistoryExpansion(holiday, history),
+                ],
               );
             }),
         ],
       ),
     ),
   );
+  }
 
   String _errorText(Object error) =>
       error is HostError && error.reason == ApiFailure.forbidden
@@ -2280,6 +3687,16 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           'Could not save attendance movements.',
           'Impossible d’enregistrer les mouvements.',
         );
+
+  String _correctionErrorText(Object error) =>
+      error is HostError && error.reason == ApiFailure.conflict
+      ? _attendanceText(
+          context,
+          'تعارض طلب الحضور مع السجلات الحالية. حدّث البيانات وراجع الطلب قبل إعادة المحاولة؛ الحركة الأصلية لم تتغير.',
+          'The attendance request conflicts with current records. Refresh and review the request before retrying; the original movement is unchanged.',
+          'La demande de présence est en conflit avec les dossiers actuels. Actualisez et vérifiez la demande avant de réessayer ; le mouvement original reste inchangé.',
+        )
+      : _errorText(error);
 
   String _deviceConnectionStatusLabel(String? status) => switch (status) {
     'not_configured' => _attendanceText(
@@ -2343,6 +3760,44 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     _ => _attendanceText(context, 'غير معروفة', 'Unknown', 'Inconnue'),
   };
 
+  Widget _branchFilter({
+    required String key,
+    required String label,
+    required String? selected,
+    required bool includeAll,
+    required ValueChanged<String?>? onChanged,
+  }) {
+    final branches = _branches
+        .where((branch) => _canReadSensitive || branch.canReadAttendance)
+        .toList();
+    final effectiveValue = selected ?? (includeAll ? 'all' : branches.firstOrNull?.id);
+    return SizedBox(
+      width: 240,
+      child: DropdownButtonFormField<String>(
+        key: ValueKey(key),
+        initialValue: effectiveValue,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          if (includeAll)
+            DropdownMenuItem(
+              value: 'all',
+              child: Text(
+                _attendanceText(context, 'كل فروع الشركة', 'All branches', 'Toutes les branches'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          for (final branch in branches)
+            DropdownMenuItem(
+              value: branch.id,
+              child: Text(branch.code, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
   Widget _companyReportCard() {
     final report = _companyReport;
     final employees = report?['employees'] as List<dynamic>? ?? const [];
@@ -2380,42 +3835,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SizedBox(
-                  width: 280,
-                  child: DropdownButtonFormField<String>(
-                    key: const ValueKey('attendance-company-report-branch'),
-                    initialValue: _reportBranchId ?? 'all',
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: _attendanceText(
-                        context,
-                        'الفرع',
-                        'Branch',
-                        'Branche',
-                      ),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'all',
-                        child: Text(
-                          _attendanceText(
-                            context,
-                            'كل فروع الشركة',
-                            'All branches',
-                            'Toutes les branches',
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      for (final branch in _branches)
-                        DropdownMenuItem(
-                          value: branch.id,
-                          child: Text(
-                            branch.code,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
+                if (_canReadSensitive ||
+                    _branches.any((branch) => branch.canReadAttendance))
+                  _branchFilter(
+                    key: 'attendance-company-report-branch',
+                    label: _attendanceText(context, 'الفرع', 'Branch', 'Branche'),
+                    selected: _reportBranchId,
+                    includeAll: _canReadSensitive,
                     onChanged: _companyReportLoading
                         ? null
                         : (value) => setState(() {
@@ -2425,7 +3851,6 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                             _companyReport = null;
                           }),
                   ),
-                ),
                 FilledButton.icon(
                   onPressed: _companyReportLoading
                       ? null
@@ -2535,7 +3960,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ),
                       trailing: const Icon(Icons.open_in_new),
                       onTap: () {
-                        _reportEmployeeId = employee['employee_id'] as String;
+                        final employeeId = employee['employee_id'] as String;
+                        final record = _employees
+                            .where((item) => item.id == employeeId)
+                            .firstOrNull;
+                        if (record == null || !_employeeCanRead(record)) return;
+                        _reportEmployeeId = employeeId;
                         _report = null;
                         _loadReport();
                       },
@@ -2580,8 +4010,30 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
     );
   }
 
+  Widget _attendanceQueueStatus(String label, {bool loading = false}) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          if (loading) ...[
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(child: Text(label)),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider, (previous, next) {
+      if (previous != next) _load();
+    });
     final strings = _attendanceText(
       context,
       'الحضور والانصراف',
@@ -2599,6 +4051,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         _employees.any((employee) => employee.id == _reportEmployeeId)
         ? _reportEmployeeId
         : null;
+    final selectedReportRecord = _employees
+        .where((employee) => employee.id == selectedReportEmployee)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         title: Text(strings),
@@ -2628,6 +4083,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
+                  if (_loading) ...[
+                    const SizedBox(height: 10),
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppLocalizations.of(context)!.attendanceInitialLoading,
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     _attendanceText(
@@ -2638,11 +4101,15 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _attendanceHolidaysCard(),
-                  const SizedBox(height: 12),
-                  _attendanceNightWindowCard(),
-                  const SizedBox(height: 12),
-                  _attendanceDevicesCard(),
+                  if (_canShowHolidayCalendar) ...[
+                    _attendanceHolidaysCard(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_canReadSensitive) ...[
+                    _attendanceNightWindowCard(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_canReadAnyAttendance) _attendanceDevicesCard(),
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 12,
@@ -2691,9 +4158,10 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           ),
                         ),
                       ),
-                      if (_canManage && _canReadSensitive)
+                      if (_canManageAnyAttendance)
                         OutlinedButton.icon(
-                          onPressed: _working || _employees.isEmpty
+                          onPressed: _working ||
+                                  !_employees.any(_employeeCanManage)
                               ? null
                               : _manualPunch,
                           icon: const Icon(Icons.add_circle_outline),
@@ -2735,7 +4203,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (!_loading && _error == null && _canReadSensitive)
+                  if (!_loading && _error == null && _canReadAnyAttendance)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -2773,7 +4241,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                       ),
                                     ),
                                     items: [
-                                      for (final employee in _employees)
+                                      for (final employee in _employees.where(
+                                        _employeeCanRead,
+                                      ))
                                         DropdownMenuItem(
                                           value: employee.id,
                                           child: Text(employee.employeeNo),
@@ -2781,10 +4251,21 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                     ],
                                     onChanged: _reportLoading
                                         ? null
-                                        : (value) => setState(() {
-                                            _reportEmployeeId = value;
-                                            _report = null;
-                                          }),
+                                        : (value) {
+                                            setState(() {
+                                              _reportEmployeeId = value;
+                                              _report = null;
+                                              _events = [];
+                                              _punchesRequestGeneration++;
+                                              _eventsHasMore = false;
+                                              _eventsNextOffset = null;
+                                              _eventsPageLoading = false;
+                                              _eventsPageError = null;
+                                              _overtimeRequests = [];
+                                              _reportError = null;
+                                            });
+                                            if (!_canReadSensitive) _load();
+                                          },
                                   ),
                                 ),
                                 FilledButton.icon(
@@ -3215,7 +4696,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                                   as int? ??
                                               0;
                                           final canRequest =
-                                              _canManage &&
+                                              selectedReportRecord != null &&
+                                              _employeeCanManage(selectedReportRecord) &&
                                               potential > 0 &&
                                               (day['status'] == 'scheduled' ||
                                                   day['status'] ==
@@ -3551,7 +5033,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                                         overtime,
                                                       ),
                                                       if (overtime['can_decide'] ==
-                                                          true)
+                                                              true &&
+                                                          _overtimeCanManage(overtime))
                                                         Align(
                                                           alignment:
                                                               AlignmentDirectional
@@ -3626,7 +5109,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         ),
                       ),
                     ),
-                  if (!_loading && _error == null && _canReadSensitive)
+                  if (!_loading && _error == null && _canReadAnyAttendance)
                     _companyReportCard(),
                   if (_working) const LinearProgressIndicator(),
                   if (_error != null)
@@ -3636,7 +5119,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         child: Text(_error!),
                       ),
                     ),
-                  if (_error == null && !_canReadSensitive && !_loading)
+                  if (_error == null && !_canReadAnyAttendance && !_loading)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -3650,7 +5133,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         ),
                       ),
                     ),
-                  if (!_loading && _error == null && _canReadSensitive) ...[
+                  if (!_loading && _error == null && _canReadAnyAttendance) ...[
                     Wrap(
                       spacing: 12,
                       runSpacing: 12,
@@ -3658,9 +5141,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'كل الحركات',
-                            'Movements',
-                            'Mouvements',
+                            'الحركات المحمّلة',
+                            'Loaded movements',
+                            'Mouvements chargés',
                           ),
                           value: '${_events.length}',
                           icon: Icons.punch_clock_outlined,
@@ -3668,9 +5151,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'مكررة',
-                            'Duplicates',
-                            'Doublons',
+                            'المكررة ضمن المحمّل',
+                            'Duplicates in loaded rows',
+                            'Doublons dans les lignes chargées',
                           ),
                           value: '$duplicates',
                           icon: Icons.content_copy_outlined,
@@ -3678,9 +5161,9 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         _AttendanceMetric(
                           label: _attendanceText(
                             context,
-                            'غير معيّنة',
-                            'Unmapped',
-                            'Non associés',
+                            'غير المعيّنة المحمّلة',
+                            'Loaded unmapped rows',
+                            'Lignes non associées chargées',
                           ),
                           value: '$unmapped',
                           icon: Icons.person_search_outlined,
@@ -3688,6 +5171,46 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    if (_canReadSensitive ||
+                        _branches.any((branch) => branch.canReadAttendance))
+                      _branchFilter(
+                        key: 'attendance-unmapped-branch',
+                        label: _attendanceText(
+                          context,
+                          'فرع الحركات غير المعيّنة',
+                          'Unmapped queue branch',
+                          'Branche des mouvements non associés',
+                        ),
+                        selected: _unmappedBranchId,
+                        includeAll: _canReadSensitive,
+                        onChanged: (value) {
+                          setState(() {
+                            _unmappedBranchId = value == null || value == 'all'
+                                ? null
+                                : value;
+                            _unmapped = [];
+                            _unmappedLoading = true;
+                            _unmappedLoaded = false;
+                            _unmappedPage = 1;
+                            _unmappedTotal = 0;
+                            _unmappedTotalPages = 0;
+                          });
+                          _loadUnmapped();
+                        },
+                      ),
+                    if (_unmappedLoading && _unmapped.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.attendanceQueueLoading,
+                        loading: true,
+                      ),
+                    if (!_unmappedLoading &&
+                        _unmappedLoaded &&
+                        _unmapped.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.unmappedQueueEmpty,
+                      ),
+                    if (_unmappedLoading && _unmapped.isNotEmpty)
+                      const LinearProgressIndicator(),
                     if (_unmapped.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -3720,7 +5243,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Assign employee',
                                   'Associer un employé',
                                 ),
-                                onAssign: _canManage && _canReadSensitive
+                                onAssign: _unmapped[index]['can_assign'] == true &&
+                                        _eventCanManage(_unmapped[index])
                                     ? () =>
                                           _assignUnmappedEvent(_unmapped[index])
                                     : null,
@@ -3729,8 +5253,85 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                           ],
                         ),
                       ),
+                      if (_unmappedTotalPages > 1)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.attendanceQueuePage(
+                                _unmappedTotal,
+                                _unmappedPage,
+                                _unmappedTotalPages,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed:
+                                  _unmappedLoading || _unmappedPage <= 1
+                                  ? null
+                                  : () => _loadUnmapped(page: _unmappedPage - 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendancePreviousPage,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: _unmappedLoading ||
+                                      _unmappedPage >= _unmappedTotalPages
+                                  ? null
+                                  : () => _loadUnmapped(page: _unmappedPage + 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendanceNextPage,
+                              ),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 18),
                     ],
+                    if (_canReadSensitive ||
+                        _branches.any((branch) => branch.canReadAttendance))
+                      _branchFilter(
+                        key: 'attendance-corrections-branch',
+                        label: _attendanceText(
+                          context,
+                          'فرع طلبات التصحيح',
+                          'Correction queue branch',
+                          'Branche des demandes de correction',
+                        ),
+                        selected: _correctionsBranchId,
+                        includeAll: _canReadSensitive,
+                        onChanged: (value) {
+                          setState(() {
+                            _correctionsBranchId = value == null || value == 'all'
+                                ? null
+                                : value;
+                            _corrections = [];
+                            _correctionsLoading = true;
+                            _correctionsLoaded = false;
+                            _correctionsPage = 1;
+                            _correctionsTotal = 0;
+                            _correctionsTotalPages = 0;
+                          });
+                          _loadCorrections();
+                        },
+                      ),
+                    if (_correctionsLoading && _corrections.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.attendanceQueueLoading,
+                        loading: true,
+                      ),
+                    if (!_correctionsLoading &&
+                        _correctionsLoaded &&
+                        _corrections.isEmpty)
+                      _attendanceQueueStatus(
+                        AppLocalizations.of(context)!.correctionQueueEmpty,
+                      ),
+                    if (_correctionsLoading && _corrections.isNotEmpty)
+                      const LinearProgressIndicator(),
                     if (_corrections.isNotEmpty) ...[
                       Text(
                         _attendanceText(
@@ -3754,6 +5355,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                               if (index > 0) const Divider(height: 1),
                               _AttendanceCorrectionTile(
                                 correction: _corrections[index],
+                                directionLabel: _directionLabel,
                                 statusLabel: _correctionStatusLabel(
                                   _corrections[index]['status'] as String,
                                 ),
@@ -3775,22 +5377,65 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Unmapped employee',
                                   'Employé non associé',
                                 ),
-                                onApprove: () => _decideCorrection(
-                                  _corrections[index],
-                                  'approved',
-                                ),
-                                onReject: () => _decideCorrection(
-                                  _corrections[index],
-                                  'rejected',
-                                ),
+                                onApprove:
+                                    _corrections[index]['can_decide'] == true
+                                    ? () => _decideCorrection(
+                                        _corrections[index],
+                                        'approved',
+                                      )
+                                    : null,
+                                onReject:
+                                    _corrections[index]['can_decide'] == true
+                                    ? () => _decideCorrection(
+                                        _corrections[index],
+                                        'rejected',
+                                      )
+                                    : null,
                               ),
                             ],
                           ],
                         ),
                       ),
+                      if (_correctionsTotalPages > 1)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.attendanceQueuePage(
+                                _correctionsTotal,
+                                _correctionsPage,
+                                _correctionsTotalPages,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed:
+                                  _correctionsLoading || _correctionsPage <= 1
+                                  ? null
+                                  : () => _loadCorrections(page: _correctionsPage - 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendancePreviousPage,
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: _correctionsLoading ||
+                                      _correctionsPage >= _correctionsTotalPages
+                                  ? null
+                                  : () => _loadCorrections(page: _correctionsPage + 1),
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.attendanceNextPage,
+                              ),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 18),
                     ],
-                    if (_periods.isNotEmpty || _canManage) ...[
+                    if (_canReadSensitive && (_periods.isNotEmpty || _canManage)) ...[
                       Text(
                         _attendanceText(
                           context,
@@ -3843,7 +5488,14 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    if (_events.isEmpty)
+                    if (_eventsPageError != null && _events.isEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(22),
+                          child: Text(_eventsPageError!),
+                        ),
+                      )
+                    else if (_events.isEmpty)
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(22),
@@ -3903,12 +5555,78 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                                   'Request correction',
                                   'Demander une correction',
                                 ),
-                                onCorrect: _canManage && _canReadSensitive
+                                onCorrect: _eventCanManage(_events[index])
                                     ? () => _correctEvent(_events[index])
                                     : null,
                               ),
                             ],
                           ],
+                        ),
+                      ),
+                    if (_eventsPageError != null && _events.isNotEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(_eventsPageError!),
+                        ),
+                      ),
+                    if (_eventsHasMore &&
+                        _eventsNextOffset != null &&
+                        _eventsNextOffset! <= _attendancePunchMaxOffset)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: _eventsPageLoading || _loading || _working
+                              ? null
+                              : _loadMorePunchEvents,
+                          icon: _eventsPageLoading
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  _eventsPageError == null
+                                      ? Icons.expand_more
+                                      : Icons.refresh,
+                                ),
+                          label: Text(
+                            _eventsPageLoading
+                                ? _attendanceText(
+                                    context,
+                                    'جارٍ تحميل المزيد',
+                                    'Loading more',
+                                    'Chargement en cours',
+                                  )
+                                : _eventsPageError == null
+                                ? _attendanceText(
+                                    context,
+                                    'تحميل المزيد',
+                                    'Load more',
+                                    'Charger plus',
+                                  )
+                                : _attendanceText(
+                                    context,
+                                    'إعادة المحاولة',
+                                    'Retry',
+                                    'Réessayer',
+                                  ),
+                          ),
+                        ),
+                      ),
+                    if (_eventsHasMore &&
+                        _eventsNextOffset != null &&
+                        _eventsNextOffset! > _attendancePunchMaxOffset)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 8),
+                        child: Text(
+                          _attendanceText(
+                            context,
+                            'بلغ سجل الحركات حد التصفح. ضيّق الفترة لعرض سجلات أقدم.',
+                            'This history reached the paging limit. Narrow the date range to view earlier records.',
+                            'Cette période a atteint la limite de navigation. Réduisez la période pour consulter des archives plus anciennes.',
+                          ),
                         ),
                       ),
                   ],
@@ -4168,6 +5886,7 @@ class _AttendanceEventTile extends StatelessWidget {
 class _AttendanceCorrectionTile extends StatelessWidget {
   const _AttendanceCorrectionTile({
     required this.correction,
+    required this.directionLabel,
     required this.statusLabel,
     required this.approveLabel,
     required this.rejectLabel,
@@ -4177,7 +5896,8 @@ class _AttendanceCorrectionTile extends StatelessWidget {
   });
   final Map<String, dynamic> correction;
   final String statusLabel, approveLabel, rejectLabel, unknownEmployee;
-  final VoidCallback onApprove, onReject;
+  final String Function(String) directionLabel;
+  final VoidCallback? onApprove, onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -4185,26 +5905,29 @@ class _AttendanceCorrectionTile extends StatelessWidget {
     final from = DateTime.parse(correction['previous_at'] as String).toLocal();
     final to = DateTime.parse(correction['proposed_at'] as String).toLocal();
     final changed =
-        '${_dateOnly(from)} ${TimeOfDay.fromDateTime(from).format(context)} ${correction['previous_direction']} '
-        '→ ${_dateOnly(to)} ${TimeOfDay.fromDateTime(to).format(context)} ${correction['proposed_direction']}';
+        '${_dateOnly(from)} ${TimeOfDay.fromDateTime(from).format(context)} ${directionLabel(correction['previous_direction'] as String)} '
+        '→ ${_dateOnly(to)} ${TimeOfDay.fromDateTime(to).format(context)} ${directionLabel(correction['proposed_direction'] as String)}';
     return ListTile(
       leading: const CircleAvatar(child: Icon(Icons.edit_note_outlined)),
       title: Text('$employee · $statusLabel'),
       subtitle: Text('$changed\n${correction['reason']}'),
       isThreeLine: true,
-      trailing: correction['can_decide'] == true
+      trailing: correction['can_decide'] == true &&
+              (onApprove != null || onReject != null)
           ? Wrap(
               children: [
-                IconButton(
-                  tooltip: approveLabel,
-                  onPressed: onApprove,
-                  icon: const Icon(Icons.check_circle_outline),
-                ),
-                IconButton(
-                  tooltip: rejectLabel,
-                  onPressed: onReject,
-                  icon: const Icon(Icons.cancel_outlined),
-                ),
+                if (onApprove != null)
+                  IconButton(
+                    tooltip: approveLabel,
+                    onPressed: onApprove,
+                    icon: const Icon(Icons.check_circle_outline),
+                  ),
+                if (onReject != null)
+                  IconButton(
+                    tooltip: rejectLabel,
+                    onPressed: onReject,
+                    icon: const Icon(Icons.cancel_outlined),
+                  ),
               ],
             )
           : Chip(label: Text(statusLabel)),
@@ -4304,8 +6027,12 @@ class _CorrectionValue {
 }
 
 class _AttendanceCorrectionDialog extends StatefulWidget {
-  const _AttendanceCorrectionDialog({required this.event});
+  const _AttendanceCorrectionDialog({
+    required this.event,
+    required this.directionLabels,
+  });
   final Map<String, dynamic> event;
+  final Map<String, String> directionLabels;
   @override
   State<_AttendanceCorrectionDialog> createState() =>
       _AttendanceCorrectionDialogState();
@@ -4365,6 +6092,7 @@ class _AttendanceCorrectionDialogState
             ),
             const SizedBox(height: 12),
             TextField(
+              key: const ValueKey('attendance-correction-timestamp'),
               controller: _at,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -4378,6 +6106,7 @@ class _AttendanceCorrectionDialogState
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              key: const ValueKey('attendance-correction-direction'),
               initialValue: _direction,
               decoration: InputDecoration(
                 labelText: _attendanceText(
@@ -4395,13 +6124,17 @@ class _AttendanceCorrectionDialogState
                   'break_end',
                   'unknown',
                 ])
-                  DropdownMenuItem(value: key, child: Text(key)),
+                  DropdownMenuItem(
+                    value: key,
+                    child: Text(widget.directionLabels[key] ?? key),
+                  ),
               ],
               onChanged: (value) =>
                   setState(() => _direction = value ?? 'unknown'),
             ),
             const SizedBox(height: 12),
             TextField(
+              key: const ValueKey('attendance-correction-reason'),
               controller: _reason,
               onChanged: (_) => setState(() {}),
               maxLength: 1000,
@@ -4424,6 +6157,7 @@ class _AttendanceCorrectionDialogState
           child: Text(_attendanceText(context, 'إلغاء', 'Cancel', 'Annuler')),
         ),
         FilledButton(
+          key: const ValueKey('attendance-correction-submit'),
           onPressed: timestampValid && _reason.text.trim().isNotEmpty
               ? () => Navigator.pop(
                   context,
@@ -5414,6 +7148,249 @@ class _AttendanceHolidayDialogState extends State<_AttendanceHolidayDialog> {
   );
 }
 
+class _AttendanceHolidayRuleDraft {
+  const _AttendanceHolidayRuleDraft({
+    required this.effectiveFrom,
+    required this.applicability,
+    required this.reason,
+  });
+
+  final String effectiveFrom;
+  final String applicability;
+  final String reason;
+}
+
+class _AttendanceHolidayRuleDialog extends StatefulWidget {
+  const _AttendanceHolidayRuleDialog({
+    required this.holiday,
+    this.initial,
+  });
+
+  final Map<String, dynamic> holiday;
+  final _AttendanceHolidayRuleDraft? initial;
+
+  @override
+  State<_AttendanceHolidayRuleDialog> createState() =>
+      _AttendanceHolidayRuleDialogState();
+}
+
+class _AttendanceHolidayRuleDialogState
+    extends State<_AttendanceHolidayRuleDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _effectiveFrom;
+  late final TextEditingController _reason;
+  late String _applicability;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    final holidayOn = widget.holiday['holiday_on'];
+    _effectiveFrom = TextEditingController(
+      text: initial?.effectiveFrom ??
+          (holidayOn is String ? holidayOn : ''),
+    );
+    _reason = TextEditingController(text: initial?.reason ?? '');
+    final baseline = widget.holiday['applicability_status'];
+    _applicability = initial?.applicability ??
+        (baseline == 'applicable' || baseline == 'not_applicable'
+            ? baseline as String
+            : 'not_applicable');
+  }
+
+  @override
+  void dispose() {
+    _effectiveFrom.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  bool _isStrictDate(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
+    final parts = value.split('-').map((part) => int.tryParse(part)).toList();
+    if (parts.any((part) => part == null)) return false;
+    final year = parts[0]!;
+    final month = parts[1]!;
+    final day = parts[2]!;
+    if (year < 1) return false;
+    final parsed = DateTime(year, month, day);
+    return parsed.year == year && parsed.month == month && parsed.day == day;
+  }
+
+  bool _isAllowedEffectiveDate(String value) {
+    final holidayOn = widget.holiday['holiday_on'];
+    return _isStrictDate(value) &&
+        holidayOn is String &&
+        _isStrictDate(holidayOn) &&
+        value.compareTo(holidayOn) <= 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        _attendanceText(
+          context,
+          'قاعدة انطباق محددة النطاق',
+          'Scoped applicability rule',
+          'Règle d’applicabilité ciblée',
+        ),
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${widget.holiday['holiday_on']} · ${_attendanceHolidayName(context, widget.holiday)}',
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _attendanceText(
+                    context,
+                    'تغيّر هذه القاعدة الانطباق لهذا الفرع أو الموظف فقط. إعداد الدوام يحدد توقع العمل. لا تُحسب بدلات أو حقوق قانونية.',
+                    'This rule changes applicability only for this branch or employee. Schedules determine expected work. No legal rights or premiums are calculated.',
+                    'Cette règle modifie uniquement l’applicabilité pour cette succursale ou cet employé. Les horaires déterminent le travail attendu. Aucun droit ni supplément légal n’est calculé.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey(
+                    'attendance-holiday-rule-effective-from',
+                  ),
+                  controller: _effectiveFrom,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'ساري من (YYYY-MM-DD)',
+                      'Effective from (YYYY-MM-DD)',
+                      'En vigueur le (AAAA-MM-JJ)',
+                    ),
+                  ),
+                  validator: (value) {
+                    final effectiveFrom = value?.trim() ?? '';
+                    if (!_isStrictDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.',
+                        'Enter a real date in YYYY-MM-DD format.',
+                        'Saisissez une date réelle au format AAAA-MM-JJ.',
+                      );
+                    }
+                    if (!_isAllowedEffectiveDate(effectiveFrom)) {
+                      return _attendanceText(
+                        context,
+                        'لا يمكن أن يكون تاريخ سريان القاعدة بعد تاريخ العطلة.',
+                        'The rule effective date cannot be later than the holiday date.',
+                        'La date d’effet de la règle ne peut pas être postérieure au jour férié.',
+                      );
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey(
+                    'attendance-holiday-rule-applicability',
+                  ),
+                  initialValue: _applicability,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'الانطباق',
+                      'Applicability',
+                      'Applicabilité',
+                    ),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'applicable',
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'ينطبق',
+                          'Applicable',
+                          'Applicable',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'not_applicable',
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'لا ينطبق',
+                          'Not applicable',
+                          'Non applicable',
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _applicability = value ?? 'not_applicable',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('attendance-holiday-rule-reason'),
+                  controller: _reason,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    labelText: _attendanceText(
+                      context,
+                      'سبب القاعدة',
+                      'Rule reason',
+                      'Motif de la règle',
+                    ),
+                  ),
+                  validator: (value) => (value?.trim() ?? '').isNotEmpty
+                      ? null
+                      : _attendanceText(
+                          context,
+                          'اكتب سبب القاعدة.',
+                          'Enter a reason for the rule.',
+                          'Saisissez le motif de la règle.',
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('attendance-holiday-rule-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(_attendanceText(context, 'إلغاء', 'Cancel', 'Annuler')),
+        ),
+        FilledButton(
+          key: const ValueKey('attendance-holiday-rule-submit'),
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(
+              _AttendanceHolidayRuleDraft(
+                effectiveFrom: _effectiveFrom.text.trim(),
+                applicability: _applicability,
+                reason: _reason.text.trim(),
+              ),
+            );
+          },
+          child: Text(
+            _attendanceText(context, 'حفظ القاعدة', 'Save rule', 'Enregistrer'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AttendanceHolidayApplicabilityDraft {
   const _AttendanceHolidayApplicabilityDraft({
     required this.applicability,
@@ -5465,8 +7442,8 @@ class _AttendanceHolidayApplicabilityDialogState
       title: Text(
         _attendanceText(
           context,
-          'مراجعة انطباق العطلة على الشركة',
-          'Review holiday applicability',
+          'مراجعة الانطباق',
+          'Review applicability',
           'Vérifier l’applicabilité du jour férié',
         ),
       ),
@@ -5486,9 +7463,9 @@ class _AttendanceHolidayApplicabilityDialogState
                 Text(
                   _attendanceText(
                     context,
-                    'المصدر يثبت التاريخ ونطاقه فقط. القرار خاص بهذه الشركة ويُسجّل مع السبب. لا يُحسب بدل قانوني.',
-                    'The source records the date and its scope. This decision is specific to this company and is saved with its reason. No legal premium is calculated.',
-                    'La source établit la date et sa portée. Cette décision concerne cette entreprise et son motif est enregistré. Aucune majoration légale n’est calculée.',
+                    'المصدر يثبت التاريخ ونطاق المرجع. سجّل قرار الانطباق لهذا النطاق مع سببه. لا يُحسب بدل قانوني.',
+                    'The source records the date and reference scope. Record the applicability decision for this scope with its reason. No legal premium is calculated.',
+                    'La source établit la date et la portée de la référence. Enregistrez la décision d’applicabilité pour ce périmètre avec son motif. Aucune majoration légale n’est calculée.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -5498,9 +7475,9 @@ class _AttendanceHolidayApplicabilityDialogState
                   decoration: InputDecoration(
                     labelText: _attendanceText(
                       context,
-                      'قرار الشركة',
-                      'Company decision',
-                      'Décision de l’entreprise',
+                      'قرار الانطباق',
+                      'Applicability decision',
+                      'Décision d’applicabilité',
                     ),
                   ),
                   items: [
@@ -5509,9 +7486,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'ينطبق على الشركة',
-                          'Applicable to this company',
-                          'Applicable à cette entreprise',
+                          'ينطبق',
+                          'Applicable',
+                          'Applicable',
                         ),
                       ),
                     ),
@@ -5520,9 +7497,9 @@ class _AttendanceHolidayApplicabilityDialogState
                       child: Text(
                         _attendanceText(
                           context,
-                          'لا ينطبق على الشركة',
-                          'Not applicable to this company',
-                          'Non applicable à cette entreprise',
+                          'لا ينطبق',
+                          'Not applicable',
+                          'Non applicable',
                         ),
                       ),
                     ),
@@ -5545,9 +7522,9 @@ class _AttendanceHolidayApplicabilityDialogState
                     title: Text(
                       _attendanceText(
                         context,
-                        'الدوام مطلوب في هذه الشركة',
-                        'Work is scheduled by this company',
-                        'Le travail est prévu par cette entreprise',
+                        'الدوام مجدول في هذا النطاق',
+                        'Work is scheduled in this scope',
+                        'Le travail est prévu dans ce périmètre',
                       ),
                     ),
                   ),
@@ -5642,8 +7619,14 @@ class _AttendanceDeviceDraft {
 }
 
 class _AttendanceDeviceDialog extends StatefulWidget {
-  const _AttendanceDeviceDialog({required this.branches});
+  const _AttendanceDeviceDialog({
+    required this.branches,
+    required this.allowNoBranch,
+    this.initialBranchId,
+  });
   final List<BranchRecord> branches;
+  final bool allowNoBranch;
+  final String? initialBranchId;
 
   @override
   State<_AttendanceDeviceDialog> createState() =>
@@ -5659,6 +7642,12 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
   final _port = TextEditingController();
   String _manufacturer = 'generic';
   String? _branchId;
+
+  @override
+  void initState() {
+    super.initState();
+    _branchId = widget.initialBranchId;
+  }
 
   @override
   void dispose() {
@@ -5828,23 +7817,30 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
                 decoration: InputDecoration(
                   labelText: _attendanceText(
                     context,
-                    'الفرع (اختياري)',
-                    'Branch (optional)',
-                    'Succursale (facultative)',
+                    widget.allowNoBranch
+                        ? 'الفرع (اختياري)'
+                        : 'الفرع',
+                    widget.allowNoBranch
+                        ? 'Branch (optional)'
+                        : 'Branch',
+                    widget.allowNoBranch
+                        ? 'Succursale (facultative)'
+                        : 'Branche',
                   ),
                 ),
                 items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(
-                      _attendanceText(
-                        context,
-                        'بدون فرع',
-                        'No branch',
-                        'Sans succursale',
+                  if (widget.allowNoBranch)
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(
+                        _attendanceText(
+                          context,
+                          'بدون فرع',
+                          'No branch',
+                          'Sans succursale',
+                        ),
                       ),
                     ),
-                  ),
                   for (final branch in widget.branches.where(
                     (item) => !item.archived,
                   ))
@@ -5854,6 +7850,14 @@ class _AttendanceDeviceDialogState extends State<_AttendanceDeviceDialog> {
                     ),
                 ],
                 onChanged: (value) => setState(() => _branchId = value),
+                validator: (value) => !widget.allowNoBranch && value == null
+                    ? _attendanceText(
+                        context,
+                        'اختر فرعاً.',
+                        'Select a branch.',
+                        'Sélectionnez une branche.',
+                      )
+                    : null,
               ),
             ],
           ),

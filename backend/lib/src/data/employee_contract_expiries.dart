@@ -13,55 +13,33 @@ final class EmployeeContractExpiries {
   Future<Map<String, dynamic>> list({
     required String actor,
     required String company,
+    required List<int> sessionDigest,
+    int limit = 100,
+    Map<String, dynamic>? cursor,
   }) => pool.runTx((tx) async {
+    await tx.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await _actor(tx, actor);
-    final permission = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
-    );
-    if (permission.single[0] != true) throw const OperationDenied();
-    final settings = await tx.execute(
-      Sql.named('''
-        SELECT notice_days FROM hr.contract_expiry_settings
-        WHERE company_id=CAST(@company AS uuid)
-      '''),
-      parameters: {'company': company},
-    );
-    final noticeDays = settings.isEmpty ? 30 : settings.single[0] as int;
     final rows = await tx.execute(
       Sql.named('''
-        SELECT e.id::text,e.employee_no,c.id::text,c.contract_type,
-          c.ends_on::text,
-          (c.ends_on-(now() AT TIME ZONE 'Asia/Beirut')::date)::integer AS days_remaining
-        FROM hr.employee_contract c
-        JOIN hr.employee e ON e.company_id=c.company_id AND e.id=c.employee_id
-        WHERE c.company_id=CAST(@company AS uuid)
-          AND c.contract_type='fixed_term' AND c.status='signed'
-          AND c.ends_on >= (now() AT TIME ZONE 'Asia/Beirut')::date
-          AND c.ends_on <= (now() AT TIME ZONE 'Asia/Beirut')::date
-            + CAST(@days AS integer)
-          AND e.archived_at IS NULL
-        ORDER BY c.ends_on,e.employee_no,c.id
-        LIMIT 500
+        SELECT hr.contract_expiry_alert_page(
+          CAST(@company AS uuid),@session_digest,@limit,CAST(@cursor AS jsonb)
+        )::text
       '''),
-      parameters: {'company': company, 'days': noticeDays},
+      parameters: {
+        'company': company,
+        'session_digest': sessionDigest,
+        'limit': limit,
+        'cursor': cursor == null ? null : jsonEncode(cursor),
+      },
     );
-    return {
-      'notice_days': noticeDays,
-      'contracts': [
-        for (final row in rows)
-          {
-            'employee_id': row[0],
-            'employee_no': row[1],
-            'contract_id': row[2],
-            'contract_type': row[3],
-            'ends_on': row[4],
-            'days_remaining': row[5],
-          },
-      ],
-    };
+    final response = jsonDecode(rows.single[0] as String) as Map<String, dynamic>;
+    final nextCursor = response['next_cursor'];
+    if (nextCursor is Map<String, dynamic>) {
+      response['next_cursor'] = base64Url
+          .encode(utf8.encode(jsonEncode(nextCursor)))
+          .replaceAll('=', '');
+    }
+    return response;
   });
 
   Future<Map<String, dynamic>> configure({

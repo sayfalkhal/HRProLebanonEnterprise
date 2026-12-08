@@ -136,14 +136,33 @@ final class EmployeeWorkScheduleRequest {
       final employee = match.group(2)!.toLowerCase();
       final oneDay = match.group(3) != null;
       if (request.method == 'GET') {
-        jsonReply(request.response, 200, {
-          'changes': await schedules.history(
-            actor: actor,
-            company: company,
-            employee: employee,
-            oneDay: oneDay,
-          ),
-        });
+        late final ({int limit, String? cursor}) pagination;
+        try {
+          pagination = _historyPagination(request.uri);
+        } on FormatException {
+          jsonReply(request.response, 400, {
+            'error': 'invalid_schedule_history_query',
+          });
+          return true;
+        }
+        try {
+          jsonReply(
+            request.response,
+            200,
+            await schedules.history(
+              actor: actor,
+              company: company,
+              employee: employee,
+              oneDay: oneDay,
+              limit: pagination.limit,
+              cursor: pagination.cursor,
+            ),
+          );
+        } on InvalidScheduleHistoryQuery {
+          jsonReply(request.response, 400, {
+            'error': 'invalid_schedule_history_query',
+          });
+        }
         return true;
       }
       if (request.method == 'POST') {
@@ -199,6 +218,35 @@ final class EmployeeWorkScheduleRequest {
     return true;
   }
 
+  ({int limit, String? cursor}) _historyPagination(Uri uri) {
+    const defaultLimit = 100;
+    final parameters = uri.queryParametersAll;
+    if (parameters.keys.any((key) => !{'limit', 'cursor'}.contains(key))) {
+      throw const FormatException('Unsupported schedule history query');
+    }
+    final limitValues = parameters['limit'];
+    final limit = limitValues == null
+        ? defaultLimit
+        : limitValues.length != 1
+        ? null
+        : int.tryParse(limitValues.single);
+    if (limit == null || limit < 1 || limit > 100) {
+      throw const FormatException('Invalid schedule history limit');
+    }
+    final cursorValues = parameters['cursor'];
+    if (cursorValues == null) return (limit: limit, cursor: null);
+    if (cursorValues.length != 1) {
+      throw const FormatException('Invalid schedule history cursor');
+    }
+    final cursor = cursorValues.single;
+    if (cursor.isEmpty ||
+        cursor.length > 4096 ||
+        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(cursor)) {
+      throw const FormatException('Invalid schedule history cursor');
+    }
+    return (limit: limit, cursor: cursor);
+  }
+
   Future<Map<String, dynamic>> _readCalendar(
     HttpRequest request,
     String actor,
@@ -244,6 +292,43 @@ final class EmployeeWorkScheduleRequest {
       throw const FormatException('Invalid one-day schedule action');
     }
     return value;
+  }
+
+  Map<String, Object?> parseShiftRequestChange(
+    String effectiveOn,
+    Map<String, dynamic> change,
+  ) {
+    final reason = _text(change['reason'], required: true);
+    final kind = change['override_kind'];
+    if (kind == 'rest') {
+      if (change.keys.toSet().difference({'override_kind', 'reason'}).isNotEmpty) {
+        throw const FormatException('Invalid shift request change fields');
+      }
+      return {'override_kind': 'rest', 'reason': reason};
+    }
+    if (kind != 'work' ||
+        change.keys.toSet().difference({'override_kind', 'schedule', 'reason'}).isNotEmpty ||
+        change['schedule'] is! Map<String, dynamic>) {
+      throw const FormatException('Invalid shift request change');
+    }
+    final schedule = change['schedule'] as Map<String, dynamic>;
+    const scheduleFields = {
+      'name','type','start_time','end_time','ends_next_day','break_policy',
+      'grace_minutes','before_shift_grace_minutes','after_shift_grace_minutes',
+      'rounding_interval_minutes','rounding_mode','minimum_overtime_minutes',
+      'overtime_multipliers','segments','rotation_weeks','breaks',
+      'required_work_minutes',
+    };
+    if (schedule.keys.any((field) => !scheduleFields.contains(field))) {
+      throw const FormatException('Unsupported shift request schedule field');
+    }
+    final normalizedSchedule = _oneDaySchedule(schedule, effectiveOn)
+      ..remove('reason');
+    return {
+      'override_kind': 'work',
+      'reason': reason,
+      'schedule': normalizedSchedule,
+    };
   }
 
   Map<String, Object?> _oneDaySchedule(Map<String, dynamic> body, String date) {

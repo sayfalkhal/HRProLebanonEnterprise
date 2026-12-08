@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:postgres/postgres.dart';
 
+import '../application/idempotent_operations.dart';
 import '../security/passwords.dart';
 
 typedef Account = ({String id, String passwordHash, bool enabled});
@@ -35,6 +36,15 @@ class Store {
     final token = base64UrlEncode(randomBytes(32)).replaceAll('=', '');
     final deadline = DateTime.now().toUtc().add(sessionLifetime);
     await pool.runTx((tx) async {
+      await _actor(tx, userId);
+      await IdempotentOperations.acquireAuthorizationGate(
+        tx,
+        AuthorizationGate(
+          company: null,
+          actorIds: [userId],
+          mode: AuthorizationGateMode.exclusive,
+        ),
+      );
       if (await tx
           .execute(
             Sql.named('''
@@ -52,7 +62,6 @@ class Store {
           .then((r) => r.isEmpty)) {
         throw StateError('Account unavailable');
       }
-      await _actor(tx, userId);
       await _audit(tx, userId, 'auth.login');
     });
     return token;
@@ -70,8 +79,39 @@ class Store {
     return rows.isEmpty ? null : rows.single[0] as String;
   }
 
+  Future<bool> reauthenticate({
+    required String token,
+    required String userId,
+    required String password,
+    required Passwords passwords,
+  }) async {
+    final rows = await pool.execute(
+      Sql.named('''
+        SELECT u.password_hash FROM hr.session s
+        JOIN hr.app_user u ON u.id=s.user_id
+        WHERE s.token_digest=@digest AND s.user_id=CAST(@user AS uuid)
+          AND s.revoked_at IS NULL AND s.expires_at>now()
+          AND u.disabled_at IS NULL
+      '''),
+      parameters: {'digest': _digest(token), 'user': userId},
+    );
+    return rows.isNotEmpty &&
+        await passwords.verify(password, rows.single[0] as String);
+  }
+
+  Uint8List sessionDigestForToken(String token) => _digest(token);
+
   Future<void> revoke(String token, String userId) async {
     await pool.runTx((tx) async {
+      await _actor(tx, userId);
+      await IdempotentOperations.acquireAuthorizationGate(
+        tx,
+        AuthorizationGate(
+          company: null,
+          actorIds: [userId],
+          mode: AuthorizationGateMode.exclusive,
+        ),
+      );
       final updated = await tx.execute(
         Sql.named('''
         UPDATE hr.session SET revoked_at=now()
@@ -81,7 +121,6 @@ class Store {
         parameters: {'digest': _digest(token), 'id': userId},
       );
       if (updated.isNotEmpty) {
-        await _actor(tx, userId);
         await _audit(tx, userId, 'auth.logout');
       }
     });
@@ -93,7 +132,12 @@ class Store {
     await _actor(tx, userId);
     final rows = await tx.execute("""
       SELECT id::text,code,name_ar,name_en,name_fr,version,tax_number,registration_number,
-        nssf_number,address,phone,currency,version,hr.can_access(id,'company.manage') AS can_manage,\n        (hr.can_access(id,'organization.read') OR hr.can_access(id,'organization.manage')) AS can_read_organization,\n        hr.can_access(id,'organization.manage') AS can_manage_organization
+        nssf_number,address,phone,currency,version,
+        hr.can_access(id,'company.manage') AS can_manage,
+        hr.can_access(id,'employee.manage') AS can_manage_employees,
+        hr.can_access(id,'employee.read_sensitive') AS can_read_sensitive,
+        (hr.can_access(id,'organization.read') OR hr.can_access(id,'organization.manage')) AS can_read_organization,
+        hr.can_access(id,'organization.manage') AS can_manage_organization
       FROM hr.company ORDER BY code
     """);
     final creator = await tx.execute(

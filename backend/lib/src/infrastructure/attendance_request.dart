@@ -83,8 +83,26 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'holidays' &&
           request.method == 'GET') {
+        final branchValue = request.uri.queryParameters['branch_id'];
+        final employeeValue = request.uri.queryParameters['employee_id'];
+        final employmentTypeValue =
+            request.uri.queryParameters['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length >
+            1) {
+          throw const FormatException('Choose one holiday scope');
+        }
         jsonReply(request.response, 200, {
-          'holidays': await attendance.holidays(actor: actor, company: company),
+          'holidays': await attendance.holidays(
+            actor: actor,
+            company: company,
+            branch: branchValue == null ? null : _uuid(branchValue),
+            employee: employeeValue == null ? null : _uuid(employeeValue),
+            employmentType: employmentTypeValue == null
+                ? null
+                : _uuid(employmentTypeValue),
+          ),
         });
         return true;
       }
@@ -193,6 +211,42 @@ final class AttendanceRequest {
           reason: _text(body['reason'], 500, required: true),
         );
         jsonReply(request.response, 201, {'review': result});
+        return true;
+      }
+      if (segments.length == 3 &&
+          segments[0] == 'holidays' &&
+          segments[2] == 'applicability-rules' &&
+          request.method == 'POST') {
+        final body = await _body(request);
+        final branchValue = body['branch_id'];
+        final employeeValue = body['employee_id'];
+        final employmentTypeValue = body['employment_type_id'];
+        if ([branchValue, employeeValue, employmentTypeValue]
+                .where((value) => value != null)
+                .length !=
+            1) {
+          throw const FormatException('Choose one holiday rule target');
+        }
+        final applicability = body['applicability'];
+        if (applicability is! String ||
+            !{'applicable', 'not_applicable'}.contains(applicability)) {
+          throw const FormatException('Invalid holiday applicability');
+        }
+        final result = await attendance.createHolidayApplicabilityRule(
+          actor: actor,
+          company: company,
+          holiday: _uuid(segments[1]),
+          branch: branchValue == null ? null : _uuid(branchValue),
+          employee: employeeValue == null ? null : _uuid(employeeValue),
+          employmentType: employmentTypeValue == null
+              ? null
+              : _uuid(employmentTypeValue),
+          operation: operationId(request),
+          effectiveFrom: _date(body['effective_from'], 'effective_from'),
+          applicability: applicability,
+          reason: _text(body['reason'], 500, required: true),
+        );
+        jsonReply(request.response, 201, {'rule': result});
         return true;
       }
       if (segments.length == 2 &&
@@ -502,24 +556,61 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'punches' &&
           request.method == 'GET') {
-        final query = request.uri.queryParameters;
-        final from = _date(query['from'], 'from');
-        final to = _date(query['to'], 'to');
+        final query = request.uri.queryParametersAll;
+        const allowedQueryParameters = {
+          'from',
+          'to',
+          'employee',
+          'limit',
+          'offset',
+        };
+        if (query.keys.any((key) => !allowedQueryParameters.contains(key))) {
+          throw const FormatException('Unsupported attendance query parameter');
+        }
+        String? queryValue(String name) {
+          final values = query[name];
+          if (values == null) return null;
+          if (values.length != 1) {
+            throw FormatException('Repeated attendance query parameter: $name');
+          }
+          return values.single;
+        }
+
+        final from = _date(queryValue('from'), 'from');
+        final to = _date(queryValue('to'), 'to');
         if (to.compareTo(from) < 0 ||
             DateTime.parse(to).difference(DateTime.parse(from)).inDays > 62) {
           throw const FormatException('Invalid attendance range');
         }
-        final employee = query['employee'];
+        final employee = queryValue('employee');
         if (employee != null) _uuid(employee);
-        jsonReply(request.response, 200, {
-          'events': await attendance.list(
+        final limit = _nonNegativeQueryInteger(
+          queryValue('limit'),
+          'limit',
+          fallback: 10000,
+          minimum: 1,
+          maximum: 10000,
+        );
+        final offset = _nonNegativeQueryInteger(
+          queryValue('offset'),
+          'offset',
+          fallback: 0,
+          minimum: 0,
+          maximum: 100000,
+        );
+        jsonReply(
+          request.response,
+          200,
+          await attendance.list(
             actor: actor,
             company: company,
             from: from,
             to: to,
             employee: employee,
+            limit: limit,
+            offset: offset,
           ),
-        });
+        );
         return true;
       }
       if (segments.length == 1 &&
@@ -541,9 +632,21 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'unmapped' &&
           request.method == 'GET') {
-        jsonReply(request.response, 200, {
-          'events': await attendance.unmapped(actor: actor, company: company),
-        });
+        final query = request.uri.queryParameters;
+        final rawBranch = query['branch_id'];
+        final result = await attendance.unmapped(
+          actor: actor,
+          company: company,
+          branch: rawBranch == null || rawBranch.isEmpty ? null : _uuid(rawBranch),
+          page: _integer(query['page'], 'page', fallback: 1, maximum: 10000),
+          pageSize: _integer(
+            query['page_size'],
+            'page_size',
+            fallback: 50,
+            maximum: 100,
+          ),
+        );
+        jsonReply(request.response, 200, result);
         return true;
       }
       if (segments.length == 1 &&
@@ -731,12 +834,21 @@ final class AttendanceRequest {
       if (segments.length == 1 &&
           segments[0] == 'corrections' &&
           request.method == 'GET') {
-        jsonReply(request.response, 200, {
-          'corrections': await attendance.corrections(
-            actor: actor,
-            company: company,
+        final query = request.uri.queryParameters;
+        final rawBranch = query['branch_id'];
+        final result = await attendance.corrections(
+          actor: actor,
+          company: company,
+          branch: rawBranch == null || rawBranch.isEmpty ? null : _uuid(rawBranch),
+          page: _integer(query['page'], 'page', fallback: 1, maximum: 10000),
+          pageSize: _integer(
+            query['page_size'],
+            'page_size',
+            fallback: 50,
+            maximum: 100,
           ),
-        });
+        );
+        jsonReply(request.response, 200, result);
         return true;
       }
       if (segments.length == 1 &&
@@ -830,6 +942,8 @@ final class AttendanceRequest {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'attendance_conflict'});
+    } on AttendanceResourceNotFound {
+      jsonReply(request.response, 404, {'error': 'not_found'});
     } on AttendanceReportTooLarge {
       jsonReply(request.response, 413, {
         'error': 'attendance_report_too_large',
@@ -890,6 +1004,24 @@ final class AttendanceRequest {
     if (value == null) return fallback;
     final parsed = value is String ? int.tryParse(value) : null;
     if (parsed == null || parsed < 1 || parsed > maximum) {
+      throw FormatException('Invalid $name');
+    }
+    return parsed;
+  }
+
+  int _nonNegativeQueryInteger(
+    String? value,
+    String name, {
+    required int fallback,
+    required int minimum,
+    required int maximum,
+  }) {
+    if (value == null) return fallback;
+    if (!RegExp(r'^(?:0|[1-9][0-9]*)$').hasMatch(value)) {
+      throw FormatException('Invalid $name');
+    }
+    final parsed = int.tryParse(value);
+    if (parsed == null || parsed < minimum || parsed > maximum) {
       throw FormatException('Invalid $name');
     }
     return parsed;

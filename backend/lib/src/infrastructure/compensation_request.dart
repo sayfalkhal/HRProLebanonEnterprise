@@ -115,7 +115,7 @@ final class CompensationRequest {
       if (request.method == 'POST') {
         final body = await _body(request);
         final effectiveFrom = _date(body['effective_from']);
-        final salary = _salary(body['salary']);
+        final salary = parseSalary(body['salary']);
         final created = await compensation.add(
           actor: actor,
           company: company,
@@ -157,7 +157,7 @@ final class CompensationRequest {
     return value;
   }
 
-  Map<String, dynamic> _salary(Object? value) {
+  static Map<String, dynamic> parseSalary(Object? value) {
     if (value is! Map<String, dynamic>) {
       throw const FormatException('Invalid salary information');
     }

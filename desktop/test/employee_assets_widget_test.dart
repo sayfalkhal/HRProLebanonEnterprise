@@ -153,4 +153,225 @@ void main() {
     expect(find.textContaining('SYNTH-ASSET-01'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  Map<String, dynamic> assignedAsset({
+    String status = 'assigned',
+    int version = 4,
+  }) => {
+    'id': 'synthetic-asset-id',
+    'asset_type': 'equipment',
+    'assigned_on': '2026-11-30',
+    'expected_return_on': '2026-12-15',
+    'status': status,
+    'version': version,
+    'details': {
+      'name': 'Synthetic monitor',
+      'asset_tag': 'SYNTH-MON-02',
+      'serial_number': '',
+      'model': '',
+      'note': 'Synthetic custody fixture',
+    },
+  };
+
+  Future<void> pumpAssetsDialog(
+    WidgetTester tester,
+    http.Client client, {
+    bool canManage = true,
+    Locale locale = const Locale('en'),
+  }) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AssetSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => EmployeeAssetsDialog(
+                      company: company,
+                      employee: employee,
+                      canManage: canManage,
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+  }
+
+  void statusTransitionCase(
+    String status,
+    String actionLabel,
+    String statusLabel,
+  ) {
+    testWidgets('records $status and refreshes asset and history', (
+      tester,
+    ) async {
+      var current = assignedAsset();
+      var listLoads = 0;
+      var historyLoads = 0;
+      Map<String, dynamic>? sent;
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/assets') && request.method == 'GET') {
+          listLoads++;
+          expect(
+            request.url.path,
+            '/v1/companies/company-id/employees/employee-id/' + 'assets',
+          );
+          return http.Response(
+            jsonEncode({'assets': [current]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/assets/synthetic-asset-id/status') &&
+            request.method == 'PATCH') {
+          expect(
+            request.url.path,
+            '/v1/companies/company-id/employees/employee-id/' +
+                'assets/synthetic-asset-id/status',
+          );
+          expect(request.headers['if-match'], '4');
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          current = assignedAsset(status: status, version: 5);
+          return http.Response(
+            jsonEncode({'asset': current}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/assets/synthetic-asset-id/history') &&
+            request.method == 'GET') {
+          historyLoads++;
+          expect(
+            request.url.path,
+            '/v1/companies/company-id/employees/employee-id/' +
+                'assets/synthetic-asset-id/history',
+          );
+          return http.Response(
+            jsonEncode({
+              'history': [
+                {
+                  'action': status,
+                  'occurred_at': '2026-12-02T10:15:00Z',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        throw StateError(
+          'Unexpected synthetic request: ${request.method} ${request.url.path}',
+        );
+      });
+      addTearDown(client.close);
+
+      await pumpAssetsDialog(tester, client);
+      await tester.tap(find.text(actionLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(sent, {'status': status, 'note': ''});
+      expect(
+        listLoads,
+        2,
+        reason: 'The list refreshes after the status update.',
+      );
+      expect(find.text(statusLabel), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
+
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      expect(find.text('Asset history'), findsOneWidget);
+      expect(find.text(statusLabel), findsWidgets);
+      expect(find.text('2026-12-02T10:15:00Z'), findsOneWidget);
+      expect(historyLoads, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  statusTransitionCase('returned', 'Return', 'Returned');
+  statusTransitionCase('lost', 'Lost', 'Lost');
+  statusTransitionCase('damaged', 'Damaged', 'Damaged');
+
+  testWidgets('read-only view keeps history but hides mutation controls', (
+    tester,
+  ) async {
+    final asset = assignedAsset();
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      return http.Response(
+        jsonEncode({'assets': [asset]}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await pumpAssetsDialog(tester, client, canManage: false);
+
+    final assignButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Assign asset'),
+    );
+    expect(assignButton.onPressed, isNull);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Return'), findsNothing);
+    expect(find.text('Lost'), findsNothing);
+    expect(find.text('Damaged'), findsNothing);
+  });
+
+  testWidgets('Arabic custody controls use localized RTL labels', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      return http.Response(
+        jsonEncode({'assets': [assignedAsset()]}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    await pumpAssetsDialog(
+      tester,
+      client,
+      locale: const Locale('ar'),
+    );
+
+    expect(find.text('إرجاع'), findsOneWidget);
+    expect(find.text('مفقود'), findsOneWidget);
+    expect(find.text('تالف'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('إرجاع'))),
+      TextDirection.rtl,
+    );
+  });
 }

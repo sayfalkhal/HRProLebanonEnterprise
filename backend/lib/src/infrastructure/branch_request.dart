@@ -67,8 +67,14 @@ final class BranchRequest {
     } on OperationConflict {
       jsonReply(res, 409, {'error': 'operation_conflict'});
     } on ServerException catch (error) {
-      if (error.code != '23505' && error.code != 'P0409') rethrow;
-      jsonReply(res, 409, {'error': 'branch_conflict'});
+      switch (error.code) {
+        case 'P0410':
+          jsonReply(res, 409, {'error': 'branch_has_active_employees'});
+        case '23505' || 'P0409':
+          jsonReply(res, 409, {'error': 'branch_conflict'});
+        default:
+          rethrow;
+      }
     }
     return true;
   }

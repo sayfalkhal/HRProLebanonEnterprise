@@ -12,6 +12,7 @@ import 'branch_directory.dart';
 import 'employee_compensation.dart';
 import 'employee_loans.dart';
 import 'employee_assets.dart';
+import 'employee_benefits.dart';
 import 'employee_performance.dart';
 import 'employee_training.dart';
 import 'employee_disciplinary.dart';
@@ -32,6 +33,17 @@ String _t(BuildContext context, String ar, String en, String fr) =>
       _ => en,
     };
 
+String _employmentClassificationLabel(BuildContext context, String value) =>
+    switch (value) {
+      'full_time' => _t(context, 'دوام كامل', 'Full-time', 'Temps plein'),
+      'part_time' => _t(context, 'دوام جزئي', 'Part-time', 'Temps partiel'),
+      'fixed_term' =>
+        _t(context, 'محدّد المدة', 'Fixed-term', 'À durée déterminée'),
+      'temporary' => _t(context, 'مؤقت', 'Temporary', 'Temporaire'),
+      'contractor' => _t(context, 'متعاقد', 'Contractor', 'Contractuel'),
+      _ => value,
+    };
+
 class EmployeeDirectoryPage extends ConsumerStatefulWidget {
   const EmployeeDirectoryPage({required this.company, super.key});
   final Company company;
@@ -45,25 +57,219 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   var _query = '';
   var _busy = false;
   final Set<String> _selectedEmployeeIds = {};
+  var _correctionLoading = false;
+  var _correctionLoaded = false;
+  var _correctionInitialRequested = false;
+  List<EmployeeOrganizationLinkCorrectionCandidate> _correctionCandidates = [];
+  String? _correctionNextCursor;
+  Object? _correctionError;
 
-  Future<void> _create() async {
-    final directory = ref.read(employeesProvider(widget.company.id)).value;
-    if (directory == null) return;
-    final fields = await showDialog<Map<String, Object?>>(
+  Future<void> _loadOrganizationLinkCorrections({String? cursor}) async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    setState(() {
+      _correctionLoading = true;
+      _correctionError = null;
+      if (cursor == null) {
+        _correctionCandidates = [];
+        _correctionNextCursor = null;
+      }
+    });
+    try {
+      final page = await ref
+          .read(hostProvider)
+          .employeeOrganizationLinkCorrections(
+            token,
+            widget.company.id,
+            cursor: cursor,
+          );
+      if (!mounted) return;
+      setState(() {
+        _correctionCandidates = [..._correctionCandidates, ...page.items];
+        _correctionNextCursor = page.nextCursor;
+        _correctionLoaded = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _correctionError = error);
+    } finally {
+      if (mounted) setState(() => _correctionLoading = false);
+    }
+  }
+
+  String _correctionBranchLabel(
+    EmployeeDirectoryResult directory,
+    String? branchId,
+    String locale,
+  ) {
+    if (branchId == null) {
+      return _t(
+        context,
+        'على مستوى الشركة · بلا فرع',
+        'Company-level · no branch',
+        'Niveau société · sans succursale',
+      );
+    }
+    final branch = directory.branches
+        .where((branch) => branch.id == branchId)
+        .firstOrNull;
+    return branch == null
+        ? branchId
+        : '${branch.names[locale] ?? branch.names['en'] ?? branch.code} · ${branch.code}';
+  }
+
+  Future<void> _correctOrganizationLink(
+    EmployeeOrganizationLinkCorrectionCandidate candidate,
+    EmployeeDirectoryResult directory,
+  ) async {
+    if (_busy || !directory.canCorrectOrganizationLink) return;
+    final locale = Localizations.localeOf(context).languageCode;
+    final branchName = _correctionBranchLabel(
+      directory,
+      candidate.branchId,
+      locale,
+    );
+    final reason = await showDialog<String>(
       context: context,
-      builder: (_) => _EmployeeForm(
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+      builder: (_) => _OrganizationLinkCorrectionDialog(
+        candidate: candidate,
+        branchName: branchName,
+        locale: locale,
       ),
     );
-    if (fields == null || !mounted) return;
+    if (reason == null || !mounted) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     setState(() => _busy = true);
     try {
       await ref
           .read(hostProvider)
-          .createEmployee(token, widget.company.id, newOperationId(), fields);
+          .correctEmployeeOrganizationLink(
+            token,
+            widget.company.id,
+            candidate,
+            newOperationId(),
+            reason.trim(),
+          );
+      if (!mounted) return;
+      ref.invalidate(employeesProvider(widget.company.id));
+      await _loadOrganizationLinkCorrections();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'تم تصحيح رابط الوحدة التنظيمية وتحديث القائمة.',
+              'The organization unit link was corrected and the list refreshed.',
+              'Le lien avec l’unité organisationnelle a été corrigé et la liste actualisée.',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is HostError &&
+              error.reason == ApiFailure.forbidden
+          ? AppLocalizations.of(context)!.accessDenied
+          : error is HostError && error.reason == ApiFailure.conflict
+          ? _t(
+              context,
+              'تغيّرت بيانات الموظف أو لم يعد مؤهلاً. حدّث القائمة وحاول مجدداً.',
+              'The employee changed or is no longer eligible. Refresh the list and try again.',
+              'Le dossier a changé ou n’est plus admissible. Actualisez la liste puis réessayez.',
+            )
+          : AppLocalizations.of(context)!.serverUnavailable;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      await _loadOrganizationLinkCorrections();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _create() async {
+    final directory = ref.read(employeesProvider(widget.company.id)).value;
+    if (directory == null) return;
+    final canCreateWithoutBranch =
+        directory.canManage && directory.canReadSensitive;
+    final createBranches = directory.branches.where((branch) {
+      return !branch.archived &&
+          (directory.branchCapabilities[branch.id]?.canCreateEmployee ??
+              false);
+    }).toList();
+    if (!canCreateWithoutBranch && createBranches.isEmpty) return;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    late final JobTitleDirectoryResult titles;
+    late final GradeDirectoryResult grades;
+    late final EmploymentTypeDirectoryResult employmentTypes;
+    try {
+      titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+      titles = (items: const [], canManage: false);
+    }
+    try {
+      grades = await ref.read(hostProvider).grades(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
+      grades = (items: const [], canManage: false);
+    }
+    try {
+      employmentTypes = await ref
+          .read(hostProvider)
+          .employmentTypes(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+      employmentTypes = (items: const [], canManage: false);
+    }
+    if (!mounted) return;
+    final fields = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _EmployeeForm(
+        branches: createBranches,
+        allowNoBranch: canCreateWithoutBranch,
+        organizationUnits: directory.organizationUnits
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (canCreateWithoutBranch || unit.branchId != null),
+            )
+            .toList(),
+        jobTitles: titles.items,
+        canManageJobTitles: titles.canManage,
+        grades: grades.items,
+        canManageGrades: grades.canManage,
+        employmentTypes: employmentTypes.items,
+        canManageEmploymentTypes: employmentTypes.canManage,
+      ),
+    );
+    if (fields == null || !mounted) return;
+    final titleId = fields.remove('_job_title_id') as String?;
+    final titleEffectiveFrom =
+        fields.remove('_job_title_effective_from') as String?;
+    final gradeId = fields.remove('_grade_id') as String?;
+    final gradeEffectiveFrom =
+        fields.remove('_grade_effective_from') as String?;
+    final employmentTypeId = fields.remove('_employment_type_id') as String?;
+    final employmentTypeEffectiveFrom =
+        fields.remove('_employment_type_effective_from') as String?;
+    setState(() => _busy = true);
+    try {
+      await ref.read(hostProvider).createEmployee(
+            token,
+            widget.company.id,
+            newOperationId(),
+            fields,
+            jobTitleId: titleId,
+            jobTitleEffectiveFrom: titleEffectiveFrom,
+            gradeId: gradeId,
+            gradeEffectiveFrom: gradeEffectiveFrom,
+            employmentTypeId: employmentTypeId,
+            employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
+          );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
@@ -91,31 +297,124 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _editEmployee(EmployeeRecord employee) async {
     final directory = ref.read(employeesProvider(widget.company.id)).value;
     if (directory == null) return;
+    if (!employee.canManage || !employee.canReadSensitive) return;
+    final canEditWithoutBranch =
+        directory.canManage && directory.canReadSensitive;
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    late final JobTitleDirectoryResult titles;
+    late final GradeDirectoryResult grades;
+    late final EmploymentTypeDirectoryResult employmentTypes;
+    var assignments = <JobTitleAssignment>[];
+    var gradeAssignments = <GradeAssignment>[];
+    var employmentTypeAssignments = <EmploymentTypeAssignment>[];
+    try {
+      titles = await ref.read(hostProvider).jobTitles(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+      titles = (items: const [], canManage: false);
+    }
+    try {
+      grades = await ref.read(hostProvider).grades(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
+      grades = (items: const [], canManage: false);
+    }
+    try {
+      employmentTypes = await ref
+          .read(hostProvider)
+          .employmentTypes(token, widget.company.id);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+      employmentTypes = (items: const [], canManage: false);
+    }
+    try {
+      assignments = await ref
+          .read(hostProvider)
+          .employeeJobTitleAssignments(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showJobTitleError(error);
+    }
+    try {
+      gradeAssignments = await ref
+          .read(hostProvider)
+          .employeeGrades(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showGradeError(error);
+    }
+    try {
+      employmentTypeAssignments = await ref
+          .read(hostProvider)
+          .employeeEmploymentTypes(token, widget.company.id, employee);
+    } catch (error) {
+      if (mounted) _showEmploymentTypeError(error);
+    }
+    if (!mounted) return;
     final fields = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeForm(
         employee: employee,
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+        branches: directory.branches.where((branch) {
+          final capabilities = directory.branchCapabilities[branch.id];
+          return !branch.archived &&
+              capabilities?.canManageEmployees == true &&
+              capabilities?.canReadSensitive == true;
+        }).toList(),
+        allowNoBranch: canEditWithoutBranch,
+        organizationUnits: directory.organizationUnits
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (canEditWithoutBranch ||
+                      unit.branchId != null ||
+                      unit.id == employee.organizationUnitId),
+            )
+            .toList(),
+        jobTitles: titles.items,
+        canManageJobTitles: titles.canManage,
+        jobTitleAssignments: assignments,
+        grades: grades.items,
+        canManageGrades: grades.canManage,
+        gradeAssignments: gradeAssignments,
+        employmentTypes: employmentTypes.items,
+        canManageEmploymentTypes: employmentTypes.canManage,
+        employmentTypeAssignments: employmentTypeAssignments,
       ),
     );
     if (fields == null || !mounted) return;
-    final token = ref.read(sessionProvider);
-    if (token == null) return;
+    final titleId = fields.remove('_job_title_id') as String?;
+    final titleEffectiveFrom =
+        fields.remove('_job_title_effective_from') as String?;
+    final gradeId = fields.remove('_grade_id') as String?;
+    final gradeEffectiveFrom =
+        fields.remove('_grade_effective_from') as String?;
+    final employmentTypeId = fields.remove('_employment_type_id') as String?;
+    final employmentTypeEffectiveFrom =
+        fields.remove('_employment_type_effective_from') as String?;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(hostProvider)
-          .updateEmployee(
+      await ref.read(hostProvider).updateEmployee(
             token,
             widget.company.id,
             employee,
             newOperationId(),
             fields,
+            sourceBranchId: employee.branchId,
+            jobTitleId: titleId,
+            jobTitleEffectiveFrom: titleEffectiveFrom,
+            gradeId: gradeId,
+            gradeEffectiveFrom: gradeEffectiveFrom,
+            employmentTypeId: employmentTypeId,
+            employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         final message =
             error is HostError && error.reason == ApiFailure.conflict
@@ -135,6 +434,47 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _showJobTitleError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل المسميات الوظيفية.',
+            'Could not load the job title catalogue.',
+            'Impossible de charger le catalogue des postes.',
+          );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showGradeError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل الدرجات.',
+            'Could not load the grade catalogue.',
+            'Impossible de charger le catalogue des grades.',
+          );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showEmploymentTypeError(Object error) {
+    if (!mounted) return;
+    final message = error is HostError && error.reason == ApiFailure.forbidden
+        ? AppLocalizations.of(context)!.accessDenied
+        : _t(
+            context,
+            'تعذّر تحميل دليل أنواع التوظيف.',
+            'Could not load the employment type catalogue.',
+            'Impossible de charger le catalogue des types d’emploi.',
+          );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _changeStatus(EmployeeRecord employee, String status) async {
@@ -162,17 +502,26 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
             employee,
             newOperationId(),
             status,
+            sourceBranchId: employee.branchId,
             rehireDate: rehireDate,
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               error is HostError && error.reason == ApiFailure.conflict
                   ? s.companyConflict
+                  : error is HostError &&
+                        error.reason == ApiFailure.forbidden
+                  ? s.accessDenied
                   : s.serverUnavailable,
             ),
           ),
@@ -187,12 +536,26 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     EmployeeRecord employee,
     EmployeeDirectoryResult directory,
   ) async {
+    if (!employee.canManage) return;
     final placement = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (_) => _EmployeeTransferDialog(
         employee: employee,
-        branches: directory.branches,
-        organizationUnits: directory.organizationUnits,
+        allowNoBranch: directory.canManage,
+        branches: directory.branches.where((branch) {
+          return !branch.archived &&
+              directory.branchCapabilities[branch.id]?.canManageEmployees ==
+                  true;
+        }).toList(),
+        organizationUnits: directory.organizationUnits
+            .where(
+              (unit) =>
+                  !unit.archived &&
+                  (directory.canManage ||
+                      unit.branchId != null ||
+                      unit.id == employee.organizationUnitId),
+            )
+            .toList(),
       ),
     );
     if (placement == null || !mounted) return;
@@ -212,6 +575,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
           );
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
+      if (mounted &&
+          error is HostError &&
+          (error.reason == ApiFailure.conflict ||
+              error.reason == ApiFailure.forbidden)) {
+        ref.invalidate(employeesProvider(widget.company.id));
+      }
       if (mounted) {
         final message =
             error is HostError && error.reason == ApiFailure.conflict
@@ -281,12 +650,20 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       ref.invalidate(employeesProvider(widget.company.id));
     } catch (error) {
       if (mounted) {
+        if (error is HostError &&
+            (error.reason == ApiFailure.conflict ||
+                error.reason == ApiFailure.forbidden)) {
+          ref.invalidate(employeesProvider(widget.company.id));
+        }
         final s = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               error is HostError && error.reason == ApiFailure.conflict
                   ? s.companyConflict
+                  : error is HostError &&
+                        error.reason == ApiFailure.forbidden
+                  ? s.accessDenied
                   : s.serverUnavailable,
             ),
           ),
@@ -369,7 +746,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         employee: employee,
         branches: directory.branches,
         organizationUnits: directory.organizationUnits,
-        canReadSensitive: directory.canReadSensitive,
+        canReadSensitive: employee.canReadSensitive,
       ),
     );
   }
@@ -624,6 +1001,16 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         company: widget.company,
         employee: employee,
         canManage: canManage,
+      ),
+    );
+  }
+
+  Future<void> _benefits(EmployeeRecord employee) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EmployeeBenefitsDialog(
+        company: widget.company,
+        employee: employee,
       ),
     );
   }
@@ -988,6 +1375,145 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     }
   }
 
+  Widget _organizationLinkCorrectionPanel(
+    EmployeeDirectoryResult directory,
+    String locale,
+  ) {
+    if (!_correctionInitialRequested) {
+      _correctionInitialRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_correctionLoaded && !_correctionLoading) {
+          _loadOrganizationLinkCorrections();
+        }
+      });
+    }
+    final s = AppLocalizations.of(context)!;
+    return Card(
+      key: const ValueKey('employee-organization-link-corrections'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _t(
+                context,
+                'تصحيح روابط الوحدات للموظفين المؤرشفين',
+                'Archived employee unit link corrections',
+                'Correction des liens d’unité des salariés archivés',
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _t(
+                context,
+                'تظهر هنا السجلات المؤهلة فقط. يبقى الموظف مؤرشفاً ومنتهي الخدمة بعد تصحيح الرابط.',
+                'Only eligible records appear here. Employees remain archived and terminated after the link is corrected.',
+                'Seuls les dossiers admissibles sont affichés. Le salarié reste archivé et sorti après la correction du lien.',
+              ),
+            ),
+            if (_correctionLoading && _correctionCandidates.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_correctionError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _correctionError is HostError &&
+                        (_correctionError as HostError).reason ==
+                            ApiFailure.forbidden
+                    ? s.accessDenied
+                    : s.serverUnavailable,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: _correctionLoading
+                      ? null
+                      : () => _loadOrganizationLinkCorrections(),
+                  child: Text(s.retry),
+                ),
+              ),
+            ],
+            if (!_correctionLoading &&
+                _correctionError == null &&
+                _correctionLoaded &&
+                _correctionCandidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _t(
+                    context,
+                    'لا توجد روابط مؤهلة للتصحيح.',
+                    'No eligible links need correction.',
+                    'Aucun lien admissible ne nécessite de correction.',
+                  ),
+                ),
+              ),
+            for (final candidate in _correctionCandidates)
+              Builder(
+                builder: (context) {
+                  final branchName = _correctionBranchLabel(
+                    directory,
+                    candidate.branchId,
+                    locale,
+                  );
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${_t(context, 'الرقم الوظيفي', 'Employee number', 'Matricule')} ${candidate.employeeNo}',
+                    ),
+                    subtitle: Text(
+                      '$branchName\n${candidate.organizationUnitName(locale)} · ${candidate.organizationUnitCode}',
+                    ),
+                    isThreeLine: true,
+                    trailing: OutlinedButton(
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                _correctOrganizationLink(candidate, directory),
+                      child: Text(
+                        _t(
+                          context,
+                          'تصحيح الرابط',
+                          'Correct link',
+                          'Corriger le lien',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (_correctionLoading && _correctionCandidates.isNotEmpty)
+              const LinearProgressIndicator(),
+            if (_correctionNextCursor != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _correctionLoading || _busy
+                      ? null
+                      : () => _loadOrganizationLinkCorrections(
+                          cursor: _correctionNextCursor,
+                        ),
+                  icon: const Icon(Icons.expand_more),
+                  label: Text(
+                    _t(
+                      context,
+                      'تحميل المزيد',
+                      'Load more',
+                      'Afficher la suite',
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
@@ -1011,7 +1537,13 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
           ),
           IconButton(
             tooltip: s.refresh,
-            onPressed: () => ref.invalidate(provider),
+            onPressed: () {
+              ref.invalidate(provider);
+              final directory = ref.read(provider).value;
+              if (directory?.canCorrectOrganizationLink == true) {
+                _loadOrganizationLinkCorrections();
+              }
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -1065,7 +1597,13 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                             ),
                           ),
                           if (result.value case final data?
-                              when data.canManage && data.canReadSensitive)
+                              when (data.canManage && data.canReadSensitive) ||
+                                  data.branches.any(
+                                    (branch) =>
+                                        data.branchCapabilities[branch.id]
+                                            ?.canCreateEmployee ==
+                                        true,
+                                  ))
                             FilledButton.icon(
                               onPressed: _busy ? null : _create,
                               icon: const Icon(Icons.person_add_alt_1),
@@ -1122,6 +1660,14 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                   ),
                 ),
               ),
+              if (result.value case final data?
+                  when data.canCorrectOrganizationLink)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
+                  sliver: SliverToBoxAdapter(
+                    child: _organizationLinkCorrectionPanel(data, locale),
+                  ),
+                ),
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
                 sliver: result.when(
@@ -1423,17 +1969,22 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                 } else if (value == 'transfer') {
                                   _transferEmployee(employee, directory);
                                 } else if (value == 'compensation') {
-                                  _compensation(employee, directory.canManage);
+                                  _compensation(
+                                    employee,
+                                    employee.canManage,
+                                  );
                                 } else if (value == 'promotion') {
                                   _promoteEmployee(
                                     employee,
-                                    directory.canManage,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'work_schedule' ||
                                     value == 'one_day_schedule') {
                                   _changeWorkSchedule(
                                     employee,
-                                    directory.canManage,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
                                     oneDay: value == 'one_day_schedule',
                                   );
                                 } else if (value == 'print_card') {
@@ -1441,27 +1992,53 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                     employee,
                                     card: true,
                                     canReadSensitive:
-                                        directory.canReadSensitive,
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'print_file') {
                                   _printEmployee(
                                     employee,
                                     card: false,
                                     canReadSensitive:
-                                        directory.canReadSensitive,
+                                        employee.canReadSensitive,
                                   );
                                 } else if (value == 'loans') {
-                                  _loans(employee, directory.canManage);
+                                  _loans(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'assets') {
-                                  _assets(employee, directory.canManage);
+                                  _assets(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
+                                } else if (value == 'benefits') {
+                                  _benefits(employee);
                                 } else if (value == 'performance') {
-                                  _performance(employee, directory.canManage);
+                                  _performance(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'training') {
-                                  _training(employee, directory.canManage);
+                                  _training(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'disciplinary') {
-                                  _disciplinary(employee, directory.canManage);
+                                  _disciplinary(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'profile_photo') {
-                                  _profilePhoto(employee, directory.canManage);
+                                  _profilePhoto(
+                                    employee,
+                                    employee.canManage &&
+                                        employee.canReadSensitive,
+                                  );
                                 } else if (value == 'archive') {
                                   _archive(employee);
                                 } else {
@@ -1469,9 +2046,18 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                 }
                               },
                               itemBuilder: (_) => [
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'terminated' &&
-                                    directory.branches.isNotEmpty)
+                                    (directory.canManage ||
+                                        directory.branches.any(
+                                          (branch) =>
+                                              !branch.archived &&
+                                              directory
+                                                      .branchCapabilities[
+                                                          branch.id]
+                                                      ?.canManageEmployees ==
+                                                  true,
+                                        )))
                                   PopupMenuItem(
                                     value: 'transfer',
                                     child: Text(
@@ -1483,8 +2069,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive)
+                                if (employee.canManage &&
+                                    employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'edit',
                                     child: Text(
@@ -1496,18 +2082,19 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                PopupMenuItem(
-                                  value: 'history',
-                                  child: Text(
-                                    _t(
-                                      context,
-                                      'السجل الوظيفي',
-                                      'History',
-                                      'Historique',
+                                if (employee.canReadSensitive)
+                                  PopupMenuItem(
+                                    value: 'history',
+                                    child: Text(
+                                      _t(
+                                        context,
+                                        'السجل الوظيفي',
+                                        'History',
+                                        'Historique',
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'compensation',
                                     child: Text(
@@ -1519,8 +2106,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'promotion',
@@ -1533,8 +2120,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'work_schedule',
@@ -1547,8 +2134,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
-                                    directory.canReadSensitive &&
+                                if (employee.canManage &&
+                                    employee.canReadSensitive &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'one_day_schedule',
@@ -1558,7 +2145,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       )!.oneDaySchedule,
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'print_card',
                                     child: Text(
@@ -1570,7 +2157,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'print_file',
                                     child: Text(
@@ -1582,7 +2169,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'profile_photo',
                                     child: Text(
@@ -1594,7 +2181,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'loans',
                                     child: Text(
@@ -1606,7 +2193,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'assets',
                                     child: Text(
@@ -1618,7 +2205,19 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
+                                  PopupMenuItem(
+                                    value: 'benefits',
+                                    child: Text(
+                                      _t(
+                                        context,
+                                        'المزايا والتغطية',
+                                        'Benefits and coverage',
+                                        'Avantages et couverture',
+                                      ),
+                                    ),
+                                  ),
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'performance',
                                     child: Text(
@@ -1630,7 +2229,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'training',
                                     child: Text(
@@ -1642,7 +2241,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canReadSensitive)
+                                if (employee.canReadSensitive)
                                   PopupMenuItem(
                                     value: 'disciplinary',
                                     child: Text(
@@ -1654,7 +2253,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status == 'active')
                                   PopupMenuItem(
                                     value: 'suspended',
@@ -1667,7 +2266,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'active')
                                   PopupMenuItem(
                                     value: 'active',
@@ -1680,7 +2279,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage &&
+                                if (employee.canManage &&
                                     employee.status != 'terminated')
                                   PopupMenuItem(
                                     value: 'terminated',
@@ -1693,7 +2292,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       ),
                                     ),
                                   ),
-                                if (directory.canManage)
+                                if (employee.canManage)
                                   PopupMenuItem(
                                     value: 'archive',
                                     child: Text(
@@ -1722,15 +2321,156 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   }
 }
 
+class _OrganizationLinkCorrectionDialog extends StatefulWidget {
+  const _OrganizationLinkCorrectionDialog({
+    required this.candidate,
+    required this.branchName,
+    required this.locale,
+  });
+
+  final EmployeeOrganizationLinkCorrectionCandidate candidate;
+  final String branchName, locale;
+
+  @override
+  State<_OrganizationLinkCorrectionDialog> createState() =>
+      _OrganizationLinkCorrectionDialogState();
+}
+
+class _OrganizationLinkCorrectionDialogState
+    extends State<_OrganizationLinkCorrectionDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  int get _reasonBytes => utf8.encode(_reason.text.trim()).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = widget.candidate;
+    final reasonValid = _reasonBytes >= 1 && _reasonBytes <= 500;
+    final branchUnit = widget.locale == 'ar'
+        ? 'الفرع'
+        : widget.locale == 'fr'
+        ? 'Succursale'
+        : 'Branch';
+    return AlertDialog(
+      title: Text(
+        _t(
+          context,
+          'تصحيح رابط الوحدة التنظيمية',
+          'Correct organization unit link',
+          'Corriger le lien de l’unité organisationnelle',
+        ),
+      ),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${_t(context, 'الرقم الوظيفي', 'Employee number', 'Matricule')} ${candidate.employeeNo}',
+              ),
+              const SizedBox(height: 4),
+              Text('$branchUnit: ${widget.branchName}'),
+              Text(
+                '${_t(context, 'الوحدة الحالية', 'Current unit', 'Unité actuelle')}: ${candidate.organizationUnitName(widget.locale)} · ${candidate.organizationUnitCode}',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _t(
+                  context,
+                  'سيُمسح رابط الوحدة الحالية فقط. سيبقى الموظف منتهي الخدمة ومؤرشفاً في الشركة والفرع نفسيهما. تبقى بقية بياناته وسجلاته السابقة كما هي، ويُسجّل هذا الإجراء في السجل والتدقيق. هذا الإجراء لا ينقل الموظف.',
+                  'Only the current unit link will be cleared. The employee remains terminated and archived in the same company and branch. Other fields and prior records remain unchanged, and this action is recorded in history and audit. This does not transfer the employee.',
+                  'Seul le lien avec l’unité actuelle sera supprimé. Le salarié reste sorti et archivé dans la même société et la même succursale. Les autres données et les dossiers antérieurs restent inchangés; l’action est inscrite dans l’historique et l’audit. Cette action ne transfère pas le salarié.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reason,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 5,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: _t(
+                    context,
+                    'سبب التصحيح',
+                    'Reason for correction',
+                    'Motif de la correction',
+                  ),
+                  helperText: _t(
+                    context,
+                    'مطلوب؛ من 1 إلى 500 بايت UTF-8 بعد إزالة المسافات الطرفية.',
+                    'Required; 1 to 500 UTF-8 bytes after trimming.',
+                    'Obligatoire; de 1 à 500 octets UTF-8 après suppression des espaces externes.',
+                  ),
+                  errorText: _reasonBytes > 500
+                      ? _t(
+                          context,
+                          'يجب ألا يتجاوز السبب 500 بايت UTF-8.',
+                          'The reason must be no more than 500 UTF-8 bytes.',
+                          'Le motif ne doit pas dépasser 500 octets UTF-8.',
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(_t(context, 'إلغاء', 'Cancel', 'Annuler')),
+        ),
+        FilledButton(
+          onPressed: reasonValid
+              ? () => Navigator.pop(context, _reason.text.trim())
+              : null,
+          child: Text(
+            _t(context, 'تأكيد التصحيح', 'Confirm correction', 'Confirmer la correction'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _EmployeeForm extends StatefulWidget {
   const _EmployeeForm({
     this.employee,
     this.branches = const [],
+    this.allowNoBranch = true,
     this.organizationUnits = const [],
+    this.jobTitles = const [],
+    this.canManageJobTitles = false,
+    this.jobTitleAssignments = const [],
+    this.grades = const [],
+    this.canManageGrades = false,
+    this.gradeAssignments = const [],
+    this.employmentTypes = const [],
+    this.canManageEmploymentTypes = false,
+    this.employmentTypeAssignments = const [],
   });
   final EmployeeRecord? employee;
   final List<BranchRecord> branches;
+  final bool allowNoBranch;
   final List<OrganizationUnit> organizationUnits;
+  final List<JobTitleRecord> jobTitles;
+  final bool canManageJobTitles;
+  final List<JobTitleAssignment> jobTitleAssignments;
+  final List<GradeRecord> grades;
+  final bool canManageGrades;
+  final List<GradeAssignment> gradeAssignments;
+  final List<EmploymentTypeRecord> employmentTypes;
+  final bool canManageEmploymentTypes;
+  final List<EmploymentTypeAssignment> employmentTypeAssignments;
   @override
   State<_EmployeeForm> createState() => _EmployeeFormState();
 }
@@ -1738,11 +2478,13 @@ class _EmployeeForm extends StatefulWidget {
 class _EmployeeTransferDialog extends StatefulWidget {
   const _EmployeeTransferDialog({
     required this.employee,
+    required this.allowNoBranch,
     required this.branches,
     required this.organizationUnits,
   });
 
   final EmployeeRecord employee;
+  final bool allowNoBranch;
   final List<BranchRecord> branches;
   final List<OrganizationUnit> organizationUnits;
 
@@ -1768,7 +2510,11 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
     final units = widget.organizationUnits
-        .where((unit) => unit.branchId == null || unit.branchId == _branchId)
+        .where(
+          (unit) =>
+              (widget.allowNoBranch || unit.branchId != null) &&
+              (unit.branchId == null || unit.branchId == _branchId),
+        )
         .toList();
     final selectedUnit = units.any((unit) => unit.id == _organizationUnitId)
         ? _organizationUnitId
@@ -1794,12 +2540,18 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
                 ),
               ),
               items: [
-                DropdownMenuItem(
-                  value: '',
-                  child: Text(
-                    _t(context, 'من دون فرع', 'No branch', 'Sans succursale'),
+                if (widget.allowNoBranch)
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(
+                      _t(
+                        context,
+                        'من دون فرع',
+                        'No branch',
+                        'Sans succursale',
+                      ),
+                    ),
                   ),
-                ),
                 for (final branch in widget.branches)
                   DropdownMenuItem(
                     value: branch.id,
@@ -1811,11 +2563,15 @@ class _EmployeeTransferDialogState extends State<_EmployeeTransferDialog> {
               ],
               onChanged: (value) => setState(() {
                 _branchId = value == null || value.isEmpty ? null : value;
-                if (!widget.organizationUnits.any(
+                final currentUnitIsKnown = widget.organizationUnits.any(
+                  (unit) => unit.id == _organizationUnitId,
+                );
+                final currentUnitMatchesBranch = widget.organizationUnits.any(
                   (unit) =>
                       unit.id == _organizationUnitId &&
                       (unit.branchId == null || unit.branchId == _branchId),
-                )) {
+                );
+                if (currentUnitIsKnown && !currentUnitMatchesBranch) {
                   _organizationUnitId = null;
                 }
               }),
@@ -2032,6 +2788,15 @@ class _EmployeeFormState extends State<_EmployeeForm> {
   String? _organizationUnitId;
   String _employmentType = '';
   String _attendanceMethod = 'not_tracked';
+  String? _jobTitleId;
+  late DateTime _jobTitleEffectiveFrom;
+  bool _jobTitleDateEdited = false;
+  String? _gradeId;
+  late DateTime _gradeEffectiveFrom;
+  bool _gradeDateEdited = false;
+  String? _managedEmploymentTypeId;
+  late DateTime _employmentTypeEffectiveFrom;
+  bool _employmentTypeDateEdited = false;
 
   @override
   void initState() {
@@ -2043,6 +2808,44 @@ class _EmployeeFormState extends State<_EmployeeForm> {
       _hireDate = DateTime.parse(employee.hireDate);
       _branchId = employee.branchId;
       _organizationUnitId = employee.organizationUnitId;
+      final assignedTitleId = employee.jobTitleAssignment?.jobTitleId;
+      _jobTitleId = widget.jobTitles.any(
+        (title) => title.id == assignedTitleId && !title.archived,
+      )
+          ? assignedTitleId
+          : null;
+      _jobTitleEffectiveFrom = DateTime.tryParse(
+            employee.jobTitleAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
+      final assignedGradeId = employee.gradeAssignment?.gradeId;
+      _gradeId = widget.grades.any(
+        (grade) => grade.id == assignedGradeId && !grade.archived,
+      )
+          ? assignedGradeId
+          : null;
+      _gradeEffectiveFrom = DateTime.tryParse(
+            employee.gradeAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
+      final assignedEmploymentTypeId =
+          employee.employmentTypeAssignment?.employmentTypeId;
+      _managedEmploymentTypeId = widget.employmentTypes.any(
+        (type) => type.id == assignedEmploymentTypeId && !type.archived,
+      )
+          ? assignedEmploymentTypeId
+          : null;
+      _employmentTypeEffectiveFrom = DateTime.tryParse(
+            employee.employmentTypeAssignment?.effectiveFrom ?? '',
+          ) ??
+          _hireDate;
+    } else {
+      if (!widget.allowNoBranch && widget.branches.isNotEmpty) {
+        _branchId = widget.branches.first.id;
+      }
+      _jobTitleEffectiveFrom = _hireDate;
+      _gradeEffectiveFrom = _hireDate;
+      _employmentTypeEffectiveFrom = _hireDate;
     }
     if (personal != null) {
       _nameAr.text = personal['name_ar'] as String? ?? '';
@@ -2230,7 +3033,67 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           _birthDate = picked;
         } else {
           _hireDate = picked;
+          if (widget.employee == null && !_jobTitleDateEdited) {
+            _jobTitleEffectiveFrom = picked;
+          }
+          if (widget.employee == null && !_gradeDateEdited) {
+            _gradeEffectiveFrom = picked;
+          }
+          if (widget.employee == null && !_employmentTypeDateEdited) {
+            _employmentTypeEffectiveFrom = picked;
+          }
         }
+      });
+    }
+  }
+
+  String _jobTitleDate(DateTime value) => _date(value);
+
+  Future<void> _pickJobTitleEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _jobTitleEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _jobTitleEffectiveFrom = picked;
+        _jobTitleDateEdited = true;
+      });
+    }
+  }
+
+  String _gradeDate(DateTime value) => _date(value);
+
+  Future<void> _pickGradeEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _gradeEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _gradeEffectiveFrom = picked;
+        _gradeDateEdited = true;
+      });
+    }
+  }
+
+  String _employmentTypeDate(DateTime value) => _date(value);
+
+  Future<void> _pickEmploymentTypeEffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _employmentTypeEffectiveFrom,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _employmentTypeEffectiveFrom = picked;
+        _employmentTypeDateEdited = true;
       });
     }
   }
@@ -2372,17 +3235,18 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                       labelText: _t(context, 'الفرع', 'Branch', 'Succursale'),
                     ),
                     items: [
-                      DropdownMenuItem(
-                        value: '',
-                        child: Text(
-                          _t(
-                            context,
-                            'من دون فرع',
-                            'No branch',
-                            'Sans succursale',
+                      if (widget.allowNoBranch)
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(
+                            _t(
+                              context,
+                              'من دون فرع',
+                              'No branch',
+                              'Sans succursale',
+                            ),
                           ),
                         ),
-                      ),
                       for (final branch in widget.branches)
                         DropdownMenuItem(
                           value: branch.id,
@@ -2463,6 +3327,210 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                     ),
                   ),
                 ),
+                if (_jobTitle.text.trim().isNotEmpty &&
+                    widget.employee?.jobTitleAssignment == null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 4, bottom: 8),
+                    child: Text(
+                      _t(
+                        context,
+                        'المسمّى القديم محفوظ كما هو حتى يتم تعيين مسمّى مُدار.',
+                        'Legacy title is retained until a managed title is assigned.',
+                        'L’ancien intitulé est conservé jusqu’à l’attribution d’un poste géré.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (widget.canManageJobTitles) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-job-title'),
+                    initialValue: _jobTitleId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'المسمّى الوظيفي المُدار',
+                        'Managed job title',
+                        'Poste géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final title in widget.jobTitles.where(
+                        (title) => !title.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: title.id,
+                          child: Text('${title.name(locale)} · ${title.code}'),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current = widget.employee?.jobTitleAssignment;
+                        _jobTitleEffectiveFrom = next == current?.jobTitleId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _jobTitleDateEdited = false;
+                      }
+                      _jobTitleId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey('employee-job-title-effective-date'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان المسمّى المُدار',
+                        'Managed title effective date',
+                        'Date d’effet du poste géré',
+                      ),
+                    ),
+                    subtitle: Text(_jobTitleDate(_jobTitleEffectiveFrom)),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickJobTitleEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.jobTitleAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل المسميات المُدارة',
+                            'Managed title history',
+                            'Historique des postes gérés',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment in widget.jobTitleAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
+                if (widget.canManageGrades) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-grade'),
+                    initialValue: _gradeId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'الدرجة الوظيفية المُدارة',
+                        'Managed grade',
+                        'Grade géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final grade in widget.grades.where(
+                        (grade) => !grade.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: grade.id,
+                          child: Text('${grade.name(locale)} · ${grade.code}'),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current = widget.employee?.gradeAssignment;
+                        _gradeEffectiveFrom = next == current?.gradeId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _gradeDateEdited = false;
+                      }
+                      _gradeId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey('employee-grade-effective-date'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان الدرجة',
+                        'Grade effective date',
+                        'Date d’effet du grade',
+                      ),
+                    ),
+                    subtitle: Text(_gradeDate(_gradeEffectiveFrom)),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickGradeEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.gradeAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل الدرجات',
+                            'Grade history',
+                            'Historique des grades',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment in widget.gradeAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
                 DropdownButtonFormField<String>(
                   key: const ValueKey('employee-employment-type'),
                   initialValue: _employmentType,
@@ -2520,6 +3588,123 @@ class _EmployeeFormState extends State<_EmployeeForm> {
                   onChanged: (value) =>
                       setState(() => _employmentType = value ?? ''),
                 ),
+                if (_employmentType.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 4, bottom: 8),
+                    child: Text(
+                      _t(
+                        context,
+                        'قيمة نوع التوظيف القديمة محفوظة بشكل منفصل عن النوع المُدار.',
+                        'The legacy employment type remains stored separately from the managed type.',
+                        'L’ancien type d’emploi reste enregistré séparément du type géré.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (widget.canManageEmploymentTypes) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('employee-managed-employment-type'),
+                    initialValue: _managedEmploymentTypeId ?? '',
+                    decoration: InputDecoration(
+                      labelText: _t(
+                        context,
+                        'نوع التوظيف المُدار',
+                        'Managed employment type',
+                        'Type d’emploi géré',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(
+                          _t(
+                            context,
+                            'من دون تغيير',
+                            'No change',
+                            'Sans changement',
+                          ),
+                        ),
+                      ),
+                      for (final type in widget.employmentTypes.where(
+                        (type) => !type.archived,
+                      ))
+                        DropdownMenuItem(
+                          value: type.id,
+                          child: Text(
+                            '${type.name(locale)} · ${_employmentClassificationLabel(context, type.classification)} · ${type.code}',
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      final next = value == null || value.isEmpty
+                          ? null
+                          : value;
+                      if (next != null) {
+                        final current =
+                            widget.employee?.employmentTypeAssignment;
+                        _employmentTypeEffectiveFrom =
+                            next == current?.employmentTypeId
+                            ? DateTime.tryParse(current!.effectiveFrom) ??
+                                  DateUtils.dateOnly(DateTime.now())
+                            : DateUtils.dateOnly(DateTime.now());
+                        _employmentTypeDateEdited = false;
+                      }
+                      _managedEmploymentTypeId = next;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    key: const ValueKey(
+                      'employee-employment-type-effective-date',
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      _t(
+                        context,
+                        'تاريخ سريان نوع التوظيف المُدار',
+                        'Managed employment type effective date',
+                        'Date d’effet du type d’emploi géré',
+                      ),
+                    ),
+                    subtitle: Text(
+                      _employmentTypeDate(_employmentTypeEffectiveFrom),
+                    ),
+                    trailing: IconButton(
+                      tooltip: _t(
+                        context,
+                        'اختيار التاريخ',
+                        'Choose date',
+                        'Choisir la date',
+                      ),
+                      onPressed: _pickEmploymentTypeEffectiveDate,
+                      icon: const Icon(Icons.calendar_month),
+                    ),
+                  ),
+                ],
+                if (widget.employmentTypeAssignments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _t(
+                            context,
+                            'سجل أنواع التوظيف',
+                            'Employment type history',
+                            'Historique des types d’emploi',
+                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        for (final assignment
+                            in widget.employmentTypeAssignments)
+                          Text(
+                            '${assignment.name(locale)} · ${_employmentClassificationLabel(context, assignment.classification)} · ${assignment.effectiveFrom}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                      ],
+                    ),
+                  ),
                 TextFormField(
                   key: const ValueKey('employee-work-location'),
                   controller: _workLocation,
@@ -3654,6 +4839,35 @@ class _EmployeeFormState extends State<_EmployeeForm> {
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(context, <String, Object?>{
+              if (_managedEmploymentTypeId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.employmentTypeAssignment
+                              ?.employmentTypeId !=
+                          _managedEmploymentTypeId ||
+                      widget.employee!.employmentTypeAssignment?.effectiveFrom !=
+                          _employmentTypeDate(_employmentTypeEffectiveFrom))) ...{
+                '_employment_type_id': _managedEmploymentTypeId,
+                '_employment_type_effective_from':
+                    _employmentTypeDate(_employmentTypeEffectiveFrom),
+              },
+              if (_gradeId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.gradeAssignment?.gradeId != _gradeId ||
+                      widget.employee!.gradeAssignment?.effectiveFrom !=
+                          _gradeDate(_gradeEffectiveFrom))) ...{
+                '_grade_id': _gradeId,
+                '_grade_effective_from': _gradeDate(_gradeEffectiveFrom),
+              },
+              if (_jobTitleId != null &&
+                  (widget.employee == null ||
+                      widget.employee!.jobTitleAssignment?.jobTitleId !=
+                          _jobTitleId ||
+                      widget.employee!.jobTitleAssignment?.effectiveFrom !=
+                          _jobTitleDate(_jobTitleEffectiveFrom))) ...{
+                '_job_title_id': _jobTitleId,
+                '_job_title_effective_from':
+                    _jobTitleDate(_jobTitleEffectiveFrom),
+              },
               'employee_no': _number.text.trim().isEmpty
                   ? widget.employee?.employeeNo
                   : _number.text.trim().toUpperCase(),

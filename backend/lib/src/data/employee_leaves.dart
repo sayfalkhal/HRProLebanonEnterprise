@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
+import '../application/leave_balance_configuration.dart';
 import '../security/field_cipher.dart';
+import 'schedule_timeline.dart';
 
 final class EmployeeLeaves {
   EmployeeLeaves(this.pool, this.cipher)
@@ -20,7 +22,7 @@ final class EmployeeLeaves {
     required String employee,
   }) => pool.runTx((tx) async {
     await _actor(tx, actor);
-    await _requireSensitive(tx, company);
+    await _requireSensitive(tx, company, employee);
     final rows = await tx.execute(
       Sql.named('''
         SELECT id::text,leave_type,starts_on::text,ends_on::text,status,version,
@@ -228,6 +230,55 @@ final class EmployeeLeaves {
       '''),
       parameters: {'company': company, 'starts': startsOn, 'ends': endsOn},
     );
+    final eventEmployeeIds = events
+        .map((row) => row[1] as String)
+        .toSet()
+        .toList(growable: false);
+    final holidayApplicabilityByEmployee = <Map<String, dynamic>>[];
+    if (eventEmployeeIds.isNotEmpty && holidayRows.isNotEmpty) {
+      final decisionsByEmployee = await readScheduleHolidaysByEmployee(
+        tx,
+        company: company,
+        employees: eventEmployeeIds,
+        from: startsOn,
+        to: endsOn,
+      );
+      final visibleHolidayIds = {
+        for (final row in holidayRows) row[0] as String,
+      };
+      for (final employee in eventEmployeeIds) {
+        final employeeDecisions = decisionsByEmployee[employee] ?? const {};
+        for (final dateEntry in employeeDecisions.entries) {
+          for (final holiday in dateEntry.value.values) {
+            if (holiday is! Map<String, dynamic> ||
+                !visibleHolidayIds.contains(holiday['id'])) {
+              continue;
+            }
+            holidayApplicabilityByEmployee.add({
+              'employee_id': employee,
+              'holiday_id': holiday['id'],
+              'holiday_on': dateEntry.key,
+              'holiday_scope': holiday['holiday_scope'],
+              'base_applicability': holiday['base_applicability_status'],
+              'applicability': holiday['applicability_status'],
+              'applicability_source': holiday['applicability_source'],
+              'rule_id': holiday['applicability_rule_id'],
+              'rule_effective_from':
+                  holiday['applicability_effective_from'],
+              'branch_id_at_snapshot':
+                  holiday['holiday_branch_id_snapshot'],
+              'employment_type_id_at_close':
+                  holiday['employment_type_id_at_close'],
+              'employment_type_assignment_id_at_close':
+                  holiday['employment_type_assignment_id_at_close'],
+              'employment_type_effective_from_at_close':
+                  holiday['employment_type_effective_from_at_close'],
+              'work_required': holiday['work_required'],
+            });
+          }
+        }
+      }
+    }
     return {
       'days': [
         for (final row in dailyCounts)
@@ -262,6 +313,7 @@ final class EmployeeLeaves {
                 : row[8] ?? 'review_required',
           },
       ],
+      'holiday_applicability_by_employee': holidayApplicabilityByEmployee,
       'page': boundedPage,
       'page_size': pageSize,
       'total': total,
@@ -299,6 +351,188 @@ final class EmployeeLeaves {
         },
     ];
   });
+
+  Future<List<Map<String, dynamic>>> leaveBalancePolicies({
+    required String actor,
+    required String company,
+    String? leaveType,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    await _requireSensitive(tx, company);
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT id::text,leave_type,version,effective_from::text,
+          configuration,created_by::text,created_at::text
+        FROM hr.company_leave_balance_policy
+        WHERE company_id=CAST(@company AS uuid)
+          AND (CAST(@leave_type AS text) IS NULL OR leave_type=@leave_type)
+        ORDER BY leave_type,version DESC
+      '''),
+      parameters: {'company': company, 'leave_type': leaveType},
+    );
+    return [
+      for (final row in rows)
+        {
+          'id': row[0],
+          'leave_type': row[1],
+          'version': row[2],
+          'effective_from': row[3],
+          'configuration': row[4],
+          'created_by': row[5],
+          'created_at': row[6],
+        },
+    ];
+  });
+
+  Future<Map<String, dynamic>> createLeaveBalancePolicy({
+    required String actor,
+    required String company,
+    required String operation,
+    required String leaveType,
+    required String effectiveFrom,
+    required Map<String, dynamic> configuration,
+  }) {
+    final rules = LeaveBalanceRule.parse(configuration);
+    LeaveBalanceRule.validateEffectiveBoundary(effectiveFrom, rules);
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'company.leave.balance.policy.create',
+        leaveType,
+        effectiveFrom,
+        configuration,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company);
+        await tx.execute(
+          Sql.named('''
+            SELECT pg_advisory_xact_lock(hashtextextended(
+              CAST(@company AS text) || ':' || @leave_type,0))
+          '''),
+          parameters: {'company': company, 'leave_type': leaveType},
+        );
+        await _validateLeaveBalanceSelectors(tx, company, rules);
+        final versions = await tx.execute(
+          Sql.named('''
+            SELECT COALESCE(MAX(version),0)+1,MAX(effective_from)::text,
+              (SELECT configuration FROM hr.company_leave_balance_policy
+                WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
+                ORDER BY effective_from DESC,version DESC LIMIT 1)
+            FROM hr.company_leave_balance_policy
+            WHERE company_id=CAST(@company AS uuid) AND leave_type=@leave_type
+          '''),
+          parameters: {'company': company, 'leave_type': leaveType},
+        );
+        final version = versions.single[0] as int;
+        final latestEffectiveFrom = versions.single[1] as String?;
+        if (latestEffectiveFrom != null &&
+            effectiveFrom.compareTo(latestEffectiveFrom) <= 0) {
+          throw const OperationConflict();
+        }
+        final previousConfiguration = versions.single[2];
+        if (previousConfiguration != null) {
+          final parsedPrevious = LeaveBalanceRule.parse(
+            previousConfiguration is Map<String, dynamic>
+                ? previousConfiguration
+                : jsonDecode(previousConfiguration as String),
+          );
+          LeaveBalanceRule.validateEffectiveBoundary(
+            effectiveFrom,
+            parsedPrevious,
+            priorAnchor: latestEffectiveFrom,
+          );
+        }
+        final id = _uuidV4();
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.company_leave_balance_policy(
+              company_id,id,leave_type,version,effective_from,
+              configuration,created_by)
+            VALUES(CAST(@company AS uuid),CAST(@id AS uuid),@leave_type,
+              @version,CAST(@effective_from AS date),CAST(@configuration AS jsonb),
+              CAST(@actor AS uuid))
+          '''),
+          parameters: {
+            'company': company,
+            'id': id,
+            'leave_type': leaveType,
+            'version': version,
+            'effective_from': effectiveFrom,
+            'configuration': jsonEncode(configuration),
+            'actor': actor,
+          },
+        );
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.audit_event(company_id,user_id,action,details)
+            VALUES(CAST(@company AS uuid),CAST(@actor AS uuid),
+              'company.leave_balance_policy_created',CAST(@details AS jsonb))
+          '''),
+          parameters: {
+            'company': company,
+            'actor': actor,
+            'details': jsonEncode({
+              'leave_type': leaveType,
+              'version': version,
+              'effective_from': effectiveFrom,
+            }),
+          },
+        );
+        return {
+          'id': id,
+          'leave_type': leaveType,
+          'version': version,
+          'effective_from': effectiveFrom,
+          'configuration': configuration,
+        };
+      },
+    );
+  }
+
+  Future<void> _validateLeaveBalanceSelectors(
+    Session tx,
+    String company,
+    List<LeaveBalanceRule> rules,
+  ) async {
+    for (final rule in rules) {
+      final selectorId = rule.selectorId;
+      if (selectorId == null) continue;
+      final query = switch (rule.selectorKind) {
+        'employee' => '''
+          SELECT id FROM hr.employee
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        'grade' => '''
+          SELECT id FROM hr.employee_grade
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        'employment_type' => '''
+          SELECT id FROM hr.employment_type
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
+        'contract' => '''
+          SELECT c.id FROM hr.employee_contract c
+          JOIN hr.employee e
+            ON e.company_id=c.company_id AND e.id=c.employee_id
+          WHERE c.company_id=CAST(@company AS uuid)
+            AND c.id=CAST(@id AS uuid) AND e.archived_at IS NULL
+        ''',
+        _ => throw const LeaveBalanceConfiguration(),
+      };
+      final rows = await tx.execute(
+        Sql.named(query),
+        parameters: {'company': company, 'id': selectorId},
+      );
+      if (rows.isEmpty) throw const OperationConflict();
+    }
+  }
 
   Future<Map<String, dynamic>> setLeavePayPolicy({
     required String actor,
@@ -388,6 +622,8 @@ final class EmployeeLeaves {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.leave.request',
       employee,
@@ -398,7 +634,7 @@ final class EmployeeLeaves {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
           SELECT id FROM hr.employee
@@ -498,6 +734,8 @@ final class EmployeeLeaves {
     company: company,
     operation: operation,
     permission: 'employee.manage',
+    scopeEmployee: employee,
+    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
     canonicalInput: jsonEncode([
       'employee.leave.status',
       employee,
@@ -506,7 +744,7 @@ final class EmployeeLeaves {
       status,
     ]),
     mutate: (tx) async {
-      await _requireSensitive(tx, company);
+      await _requireSensitive(tx, company, employee);
       final rows = await tx.execute(
         Sql.named('''
           SELECT leave_type,starts_on::text,ends_on::text,status,version,
@@ -581,12 +819,16 @@ final class EmployeeLeaves {
     );
   }
 
-  Future<void> _requireSensitive(Session tx, String company) async {
+  Future<void> _requireSensitive(
+    Session tx,
+    String company, [
+    String? employee,
+  ]) async {
     final rows = await tx.execute(
-      Sql.named(
-        "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')",
-      ),
-      parameters: {'company': company},
+      Sql.named(employee == null
+          ? "SELECT hr.can_access(CAST(@company AS uuid),'employee.read_sensitive')"
+          : "SELECT hr.employee_has_access(CAST(@company AS uuid),CAST(@employee AS uuid),'employee.read_sensitive')"),
+      parameters: {'company': company, if (employee != null) 'employee': employee},
     );
     if (rows.single[0] != true) throw const OperationDenied();
   }

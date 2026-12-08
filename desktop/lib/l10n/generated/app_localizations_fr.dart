@@ -157,6 +157,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le code est déjà utilisé ou la succursale a changé. Actualisez puis réessayez.';
 
   @override
+  String get branchHasActiveEmployees =>
+      'Cette succursale a encore des employés actifs affectés. Réaffectez-les avant de l’archiver.';
+
+  @override
   String get addCompany => 'Créer une société';
 
   @override
@@ -270,6 +274,43 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get organizationConflict =>
       'Le code existe, le parent a changé ou des unités enfants sont actives. Actualisez puis réessayez.';
+
+  @override
+  String get organizationUnitHasActiveEmployees =>
+      'Cette unité organisationnelle a encore des employés actifs affectés. Réaffectez-les avant de l’archiver.';
+
+  @override
+  String get organizationMoveSubtreeTitle =>
+      'Déplacer la sous-arborescence organisationnelle';
+
+  @override
+  String get organizationMoveSubtreeConfirmation =>
+      'Cette action déplace cette unité et toutes ses unités descendantes vers '
+      'l’agence sélectionnée. Les employés ne sont pas déplacés. Transférez '
+      'd’abord les affectations courantes admissibles via Répertoire des '
+      'employés → Transférer un employé (F16). Demandez à un administrateur '
+      'autorisé comment résoudre tout lien d’un ancien employé avant de continuer.';
+
+  @override
+  String get organizationMoveSubtreeAction => 'Déplacer la structure';
+
+  @override
+  String get organizationSubtreeHasCurrentAssignments =>
+      'Des affectations courantes d’employés subsistent dans cette structure. '
+      'Transférez les employés admissibles via Répertoire des employés → '
+      'Transférer un employé (F16). Demandez à un administrateur autorisé '
+      'comment résoudre les liens courants d’anciens employés, puis actualisez '
+      'et réessayez. Le déplacement ne modifie pas les affectations des employés.';
+
+  @override
+  String get organizationRefreshAndRetry =>
+      'La structure organisationnelle a changé ou le déplacement entre en '
+      'conflit avec sa structure. Actualisez le répertoire puis réessayez.';
+
+  @override
+  String get organizationSubtreeTooLarge =>
+      'Cette structure organisationnelle est trop grande pour être déplacée en '
+      'une seule requête. Contactez votre administrateur.';
 
   @override
   String get dailyOvertimeMinimum =>
@@ -450,6 +491,35 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get attendanceInitialLoading =>
+      'Chargement des présences…';
+
+  @override
+  String get attendanceQueueLoading =>
+      'Chargement de la file…';
+
+  @override
+  String get unmappedQueueEmpty =>
+      'Aucun mouvement de présence non associé n’est disponible pour cette succursale.';
+
+  @override
+  String get correctionQueueEmpty =>
+      'Aucune demande de correction de présence n’est disponible pour cette succursale.';
+
+  @override
+  String get attendancePreviousPage =>
+      'Page précédente';
+
+  @override
+  String get attendanceNextPage =>
+      'Page suivante';
+
+  @override
+  String attendanceQueuePage(int total, int page, int pages) {
+    return '$total · $page / $pages';
+  }
+
+  @override
   String get workScheduleOverlap =>
       'L’horaire proposé chevauche un autre service.';
 
@@ -462,4 +532,58 @@ class AppLocalizationsFr extends AppLocalizations {
   String workCalendarOverlap(String dates) {
     return 'Chevauchement avec le $dates';
   }
+
+  @override
+  String get employeeDocumentListFailed =>
+      'Impossible de charger les documents du personnel. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentUploadFailed =>
+      'Impossible de téléverser le document. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentDownloadFailed =>
+      'Impossible de télécharger le document. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get employeeDocumentSaveFailed =>
+      'Impossible d’enregistrer le document à l’emplacement choisi. Choisissez un autre emplacement et réessayez.';
+
+  @override
+  String get employeeDocumentArchiveFailed =>
+      'Impossible d’archiver le document. Il reste dans la liste ; réessayez lorsque la connexion sera disponible.';
+
+  @override
+  String get employeeDocumentConflict =>
+      'Le document a changé. Actualisez la liste avant de réessayer.';
+
+  @override
+  String get employeeDocumentUploadConflict =>
+      'Le dossier du salarié a changé. Rouvrez-le avant le téléversement.';
+
+  @override
+  String get employeeDocumentArchiveConflict =>
+      'Le document a changé et n’a pas été archivé. Il reste dans la liste ; actualisez avant de réessayer.';
+
+  @override
+  String get employeeDocumentArchiveDenied =>
+      'Vous n’avez pas le droit d’archiver ce document. Il reste dans la liste.';
+
+  @override
+  String get employeeDocumentInvalidUpload =>
+      'Ce fichier ne peut pas être téléversé. Choisissez un PDF, JPG ou PNG valide de 10 Mo maximum.';
+
+  @override
+  String get employeeDocumentFileOpenFailed =>
+      'Impossible de lire le fichier choisi. Sélectionnez-le à nouveau ou vérifiez les accès.';
+
+  @override
+  String get contractExpiryUpcoming => 'Contrats arrivant prochainement à échéance';
+
+  @override
+  String get contractExpiryLoadMore => 'Charger la suite';
+
+  @override
+  String get contractExpiryLoadFailed =>
+      'Impossible de charger les alertes d’expiration des contrats. Actualisez ou réessayez de charger la suite.';
 }

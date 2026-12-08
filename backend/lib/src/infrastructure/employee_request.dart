@@ -16,14 +16,43 @@ final class EmployeeRequest {
     '/v1/companies/($directoryUuid)/employees(?:/($directoryUuid)(?:/(status|history|transfer))?)?\$',
     caseSensitive: false,
   );
+  static final _bulkRoute = RegExp(
+    '/v1/companies/($directoryUuid)/employees/bulk\$',
+    caseSensitive: false,
+  );
+  static final _organizationLinkCorrectionsRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/employees/organization-link-corrections$',
+    caseSensitive: false,
+  );
+  static final _organizationLinkCorrectionRoute = RegExp(
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/organization-link-correction$',
+    caseSensitive: false,
+  );
   static final _employeeNo = RegExp(r'^[A-Z0-9_-]{2,32}$');
 
   Future<bool> handle(HttpRequest request) async {
+    final bulkMatch = _bulkRoute.matchAsPrefix(request.uri.path);
+    final correctionListMatch =
+        _organizationLinkCorrectionsRoute.matchAsPrefix(request.uri.path);
+    final correctionMatch =
+        _organizationLinkCorrectionRoute.matchAsPrefix(request.uri.path);
     final match = _route.matchAsPrefix(request.uri.path);
-    if (match == null || match.end != request.uri.path.length) return false;
-    final company = match.group(1)!.toLowerCase();
-    final employee = match.group(2)?.toLowerCase();
-    final action = match.group(3);
+    if ((bulkMatch == null || bulkMatch.end != request.uri.path.length) &&
+        (correctionListMatch == null ||
+            correctionListMatch.end != request.uri.path.length) &&
+        (correctionMatch == null ||
+            correctionMatch.end != request.uri.path.length) &&
+        (match == null || match.end != request.uri.path.length)) {
+      return false;
+    }
+    final company = (bulkMatch?.group(1) ??
+            correctionListMatch?.group(1) ??
+            correctionMatch?.group(1) ??
+            match!.group(1)!)
+        .toLowerCase();
+    final employee = (correctionMatch?.group(2) ?? match?.group(2))
+        ?.toLowerCase();
+    final action = match?.group(3);
     final token = bearerToken(request);
     final actor = token == null ? null : await store.sessionUser(token);
     if (actor == null) {
@@ -31,6 +60,189 @@ final class EmployeeRequest {
       return true;
     }
     try {
+      if (correctionListMatch != null) {
+        if (request.method != 'GET') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        final allowedQueryKeys = {'limit', 'cursor'};
+        if (request.uri.queryParametersAll.keys.any(
+          (key) => !allowedQueryKeys.contains(key),
+        ) || request.uri.queryParametersAll.values.any(
+          (values) => values.length != 1,
+        )) {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+          return true;
+        }
+        final rawLimit = request.uri.queryParameters['limit'];
+        final limit = rawLimit == null
+            ? 50
+            : RegExp(r'^[0-9]{1,3}$').hasMatch(rawLimit)
+            ? int.tryParse(rawLimit)
+            : null;
+        if (limit == null || limit < 1 || limit > 100) {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+          return true;
+        }
+        try {
+          final page = await employees.listOrganizationLinkCorrections(
+            actor: actor,
+            company: company,
+            sessionDigest: store.sessionDigestForToken(token!),
+            limit: limit,
+            cursor: request.uri.queryParameters['cursor'],
+          );
+          jsonReply(request.response, 200, page);
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_cursor'});
+        }
+        return true;
+      }
+      if (correctionMatch != null) {
+        if (request.method != 'POST') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        try {
+          final body = await _correctionBody(request);
+          final reasonValue = body['reason'];
+          if (reasonValue is! String || reasonValue.contains('\u0000')) {
+            throw const FormatException('Invalid reason');
+          }
+          final reason = reasonValue.trim();
+          final reasonBytes = utf8.encode(reason);
+          if (reasonBytes.isEmpty || reasonBytes.length > 500) {
+            throw const FormatException('Invalid reason');
+          }
+          final result = await employees.correctArchivedOrganizationLink(
+            actor: actor,
+            company: company,
+            employee: employee!,
+            operation: operationId(request),
+            version: expectedVersion(request),
+            reason: reason,
+            sessionDigest: store.sessionDigestForToken(token!),
+          );
+          jsonReply(request.response, 200, result);
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+        }
+        return true;
+      }
+      if (bulkMatch != null) {
+        if (request.method != 'POST') {
+          jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+          return true;
+        }
+        try {
+          final payload = await _bulkBody(request);
+          final mode = payload['mode'];
+          if (mode is! String || !{'create', 'update'}.contains(mode)) {
+            throw const FormatException('Invalid bulk mode');
+          }
+          final rawRows = payload['rows'];
+          if (rawRows is! List || rawRows.isEmpty || rawRows.length > 500) {
+            throw const FormatException('Invalid bulk rows');
+          }
+          final allowedEnvelopeKeys = {'mode', 'rows'};
+          if (payload.keys.any((key) => !allowedEnvelopeKeys.contains(key))) {
+            throw const FormatException('Invalid bulk envelope');
+          }
+          const fieldKeys = {
+            'employee_no',
+            'hire_date',
+            'branch_id',
+            'organization_unit_id',
+            'personal',
+            'job_title_id',
+            'job_title_effective_from',
+            'grade_id',
+            'grade_effective_from',
+            'employment_type_id',
+            'employment_type_effective_from',
+          };
+          final seenOperations = <String>{};
+          final seenEmployees = <String>{};
+          final parsedRows = <Map<String, dynamic>>[];
+          for (final rawRow in rawRows) {
+            if (rawRow is! Map<String, dynamic>) {
+              throw const FormatException('Invalid bulk row');
+            }
+            final allowedKeys = {
+              'operation_id',
+              ...fieldKeys,
+              if (mode == 'update') 'employee_id',
+              if (mode == 'update') 'expected_version',
+            };
+            if (rawRow.keys.any((key) => !allowedKeys.contains(key))) {
+              throw const FormatException('Invalid bulk row fields');
+            }
+            final operation = rawRow['operation_id'];
+            if (operation is! String ||
+                !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(operation)) {
+              throw const FormatException('Invalid operation ID');
+            }
+            final normalizedOperation = operation.toLowerCase();
+            if (!seenOperations.add(normalizedOperation)) {
+              throw const FormatException('Duplicate operation ID');
+            }
+            String? employeeId;
+            int? version;
+            if (mode == 'update') {
+              final rawEmployee = rawRow['employee_id'];
+              if (rawEmployee is! String ||
+                  !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(rawEmployee)) {
+                throw const FormatException('Invalid employee ID');
+              }
+              employeeId = rawEmployee.toLowerCase();
+              if (!seenEmployees.add(employeeId)) {
+                throw const FormatException('Duplicate employee target');
+              }
+              final rawVersion = rawRow['expected_version'];
+              if (rawVersion is! int || rawVersion < 1) {
+                throw const FormatException('Invalid expected version');
+              }
+              version = rawVersion;
+            }
+            final fields = await _fields(
+              request,
+              suppliedData: rawRow,
+              requireDestinationBranch: mode == 'update',
+            );
+            if (mode == 'update' && fields.employeeNo == null) {
+              throw const FormatException('Employee number is required');
+            }
+            parsedRows.add({
+              'operation_id': normalizedOperation,
+              if (employeeId != null) 'employee_id': employeeId,
+              if (version != null) 'expected_version': version,
+              'employee_no': fields.employeeNo,
+              'hire_date': fields.hireDate,
+              'branch_id': fields.branch,
+              'organization_unit_id': fields.organizationUnit,
+              'personal': fields.personal,
+              'job_title_id': fields.jobTitle,
+              'job_title_effective_from': fields.jobTitleEffectiveFrom,
+              'grade_id': fields.grade,
+              'grade_effective_from': fields.gradeEffectiveFrom,
+              'employment_type_id': fields.employmentType,
+              'employment_type_effective_from':
+                  fields.employmentTypeEffectiveFrom,
+            });
+          }
+          final results = await employees.bulk(
+            actor: actor,
+            company: company,
+            sessionDigest: store.sessionDigestForToken(token!),
+            mode: mode,
+            rows: parsedRows,
+          );
+          jsonReply(request.response, 200, {'results': results});
+        } on FormatException {
+          jsonReply(request.response, 400, {'error': 'invalid_request'});
+        }
+        return true;
+      }
       if (request.method == 'GET' && employee == null) {
         final result = await employees.list(actor, company);
         jsonReply(request.response, 200, {
@@ -39,6 +251,7 @@ final class EmployeeRequest {
           'organization_units': result.organizationUnits,
           'can_manage': result.canManage,
           'can_read_sensitive': result.canReadSensitive,
+          'can_correct_organization_link': result.canCorrectOrganizationLink,
         });
         return true;
       }
@@ -59,12 +272,22 @@ final class EmployeeRequest {
           branch: input.branch,
           organizationUnit: input.organizationUnit,
           personal: input.personal,
+          jobTitle: input.jobTitle,
+          jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
+          grade: input.grade,
+          gradeEffectiveFrom: input.gradeEffectiveFrom,
+          employmentType: input.employmentType,
+          employmentTypeEffectiveFrom: input.employmentTypeEffectiveFrom,
         );
         jsonReply(request.response, 201, {'employee': record});
         return true;
       }
       if (request.method == 'PUT' && employee != null && action == null) {
-        final input = await _fields(request);
+        final input = await _fields(
+          request,
+          requireSourceBranch: true,
+          requireDestinationBranch: true,
+        );
         final employeeNo = input.employeeNo;
         if (employeeNo == null) {
           throw const FormatException(
@@ -80,8 +303,15 @@ final class EmployeeRequest {
           employeeNo: employeeNo,
           hireDate: input.hireDate,
           branch: input.branch,
+          expectedSourceBranch: input.sourceBranch,
           organizationUnit: input.organizationUnit,
           personal: input.personal,
+          jobTitle: input.jobTitle,
+          jobTitleEffectiveFrom: input.jobTitleEffectiveFrom,
+          grade: input.grade,
+          gradeEffectiveFrom: input.gradeEffectiveFrom,
+          employmentType: input.employmentType,
+          employmentTypeEffectiveFrom: input.employmentTypeEffectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -103,12 +333,20 @@ final class EmployeeRequest {
           return value.toLowerCase();
         }
 
+        if (!body.containsKey('source_branch_id')) {
+          throw const FormatException('Expected source branch is required');
+        }
+        if (!body.containsKey('branch_id')) {
+          throw const FormatException('Target branch is required');
+        }
+
         final record = await employees.transfer(
           actor: actor,
           company: company,
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: optionalId('source_branch_id'),
           branch: optionalId('branch_id'),
           organizationUnit: optionalId('organization_unit_id'),
         );
@@ -139,6 +377,8 @@ final class EmployeeRequest {
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: _optionalId(body, 'source_branch_id'),
+          expectedSourceBranchProvided: body.containsKey('source_branch_id'),
           status: status,
           rehireDate: rehireDate,
         );
@@ -146,12 +386,21 @@ final class EmployeeRequest {
         return true;
       }
       if (request.method == 'DELETE' && employee != null && action == null) {
+        String? expectedSourceBranch;
+        var expectedSourceBranchProvided = false;
+        if (request.headers.contentType?.mimeType == 'application/json') {
+          final body = await _body(request);
+          expectedSourceBranchProvided = body.containsKey('source_branch_id');
+          expectedSourceBranch = _optionalId(body, 'source_branch_id');
+        }
         await employees.archive(
           actor: actor,
           company: company,
           employee: employee,
           operation: operationId(request),
           version: expectedVersion(request),
+          expectedSourceBranch: expectedSourceBranch,
+          expectedSourceBranchProvided: expectedSourceBranchProvided,
         );
         request.response.statusCode = 204;
         return true;
@@ -163,6 +412,8 @@ final class EmployeeRequest {
       jsonReply(request.response, 409, {'error': 'employee_conflict'});
     } on ServerException catch (error) {
       switch (error.code) {
+        case '42501':
+          jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
         case '23514' || '22023' || '22P02' || '22007':
@@ -179,12 +430,30 @@ final class EmployeeRequest {
       String? employeeNo,
       String hireDate,
       String? branch,
+      String? sourceBranch,
       String? organizationUnit,
+      String? jobTitle,
+      String? jobTitleEffectiveFrom,
+      String? grade,
+      String? gradeEffectiveFrom,
+      String? employmentType,
+      String? employmentTypeEffectiveFrom,
       Map<String, dynamic> personal,
     })
   >
-  _fields(HttpRequest request) async {
-    final data = await _body(request);
+  _fields(
+    HttpRequest request, {
+    bool requireSourceBranch = false,
+    bool requireDestinationBranch = false,
+    Map<String, dynamic>? suppliedData,
+  }) async {
+    final data = suppliedData ?? await _body(request);
+    if (requireSourceBranch && !data.containsKey('source_branch_id')) {
+      throw const FormatException('Expected source branch is required');
+    }
+    if (requireDestinationBranch && !data.containsKey('branch_id')) {
+      throw const FormatException('Target branch is required');
+    }
     String? optionalId(String key) {
       final value = data[key];
       if (value == null || value == '') return null;
@@ -208,6 +477,66 @@ final class EmployeeRequest {
     if (hireDate is! String ||
         !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(hireDate)) {
       throw const FormatException('Invalid hire date');
+    }
+    final jobTitle = optionalId('job_title_id');
+    final rawJobTitleDate = data['job_title_effective_from'];
+    String? jobTitleEffectiveFrom;
+    if (rawJobTitleDate != null && rawJobTitleDate != '') {
+      if (rawJobTitleDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawJobTitleDate)) {
+        throw const FormatException('Invalid job title effective date');
+      }
+      final parsedJobTitleDate = DateTime.tryParse(rawJobTitleDate);
+      if (parsedJobTitleDate == null ||
+          parsedJobTitleDate.toIso8601String().substring(0, 10) !=
+              rawJobTitleDate) {
+        throw const FormatException('Invalid job title effective date');
+      }
+      jobTitleEffectiveFrom = rawJobTitleDate;
+    }
+    if (jobTitle == null && jobTitleEffectiveFrom != null) {
+      throw const FormatException(
+        'A job title is required with an effective date',
+      );
+    }
+    final grade = optionalId('grade_id');
+    final rawGradeDate = data['grade_effective_from'];
+    String? gradeEffectiveFrom;
+    if (rawGradeDate != null && rawGradeDate != '') {
+      if (rawGradeDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawGradeDate)) {
+        throw const FormatException('Invalid grade effective date');
+      }
+      final parsedGradeDate = DateTime.tryParse(rawGradeDate);
+      if (parsedGradeDate == null ||
+          parsedGradeDate.toIso8601String().substring(0, 10) != rawGradeDate) {
+        throw const FormatException('Invalid grade effective date');
+      }
+      gradeEffectiveFrom = rawGradeDate;
+    }
+    if (grade == null && gradeEffectiveFrom != null) {
+      throw const FormatException('A grade is required with an effective date');
+    }
+    final employmentType = optionalId('employment_type_id');
+    final rawEmploymentTypeDate = data['employment_type_effective_from'];
+    String? employmentTypeEffectiveFrom;
+    if (rawEmploymentTypeDate != null && rawEmploymentTypeDate != '') {
+      if (rawEmploymentTypeDate is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEmploymentTypeDate)) {
+        throw const FormatException('Invalid employment type effective date');
+      }
+      final parsedEmploymentTypeDate = DateTime.tryParse(rawEmploymentTypeDate);
+      if (parsedEmploymentTypeDate == null ||
+          parsedEmploymentTypeDate.toIso8601String().substring(0, 10) !=
+              rawEmploymentTypeDate) {
+        throw const FormatException('Invalid employment type effective date');
+      }
+      employmentTypeEffectiveFrom = rawEmploymentTypeDate;
+    }
+    if (employmentType == null && employmentTypeEffectiveFrom != null) {
+      throw const FormatException(
+        'An employment type is required with an effective date',
+      );
     }
     final parsedDate = DateTime.tryParse(hireDate);
     if (parsedDate == null ||
@@ -452,7 +781,14 @@ final class EmployeeRequest {
       employeeNo: employeeNo,
       hireDate: hireDate,
       branch: optionalId('branch_id'),
+      sourceBranch: optionalId('source_branch_id'),
       organizationUnit: optionalId('organization_unit_id'),
+      jobTitle: jobTitle,
+      jobTitleEffectiveFrom: jobTitleEffectiveFrom,
+      grade: grade,
+      gradeEffectiveFrom: gradeEffectiveFrom,
+      employmentType: employmentType,
+      employmentTypeEffectiveFrom: employmentTypeEffectiveFrom,
       personal: personal,
     );
   }
@@ -588,6 +924,24 @@ final class EmployeeRequest {
     return {'name': name, 'relationship': relationship, 'phone': phone};
   }
 
+  Future<Map<String, dynamic>> _bulkBody(HttpRequest request) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('JSON is required');
+    }
+    final bytes = <int>[];
+    await for (final chunk in request) {
+      if (bytes.length + chunk.length > 8 * 1024 * 1024) {
+        throw const FormatException('Payload too large');
+      }
+      bytes.addAll(chunk);
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid object');
+    }
+    return decoded;
+  }
+
   Future<Map<String, dynamic>> _body(HttpRequest request) async {
     if (request.headers.contentType?.mimeType != 'application/json') {
       throw const FormatException('JSON is required');
@@ -604,5 +958,35 @@ final class EmployeeRequest {
       throw const FormatException('Invalid object');
     }
     return data;
+  }
+
+  Future<Map<String, dynamic>> _correctionBody(HttpRequest request) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('JSON is required');
+    }
+    final bytes = <int>[];
+    await request.timeout(const Duration(seconds: 5)).forEach((chunk) {
+      if (bytes.length + chunk.length > 8192) {
+        throw const FormatException('Payload too large');
+      }
+      bytes.addAll(chunk);
+    });
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded.length != 1 ||
+        !decoded.containsKey('reason')) {
+      throw const FormatException('Invalid correction object');
+    }
+    return decoded;
+  }
+
+  String? _optionalId(Map<String, dynamic> body, String key) {
+    final value = body[key];
+    if (value == null || value == '') return null;
+    if (value is! String ||
+        !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(value)) {
+      throw FormatException('Invalid $key');
+    }
+    return value.toLowerCase();
   }
 }

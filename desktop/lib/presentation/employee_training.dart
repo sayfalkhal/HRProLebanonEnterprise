@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,6 +39,9 @@ class _EmployeeTrainingDialogState
   var _loading = true;
   String? _error;
   List<Map<String, dynamic>> _records = [];
+  int _loadGeneration = 0;
+  final Map<String, String> _pendingStatusOperations = {};
+  final Map<String, String> _activeStatusSignatureByRecord = {};
 
   @override
   void initState() {
@@ -45,30 +50,53 @@ class _EmployeeTrainingDialogState
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _records = [];
+          _error = _trainingText(
+            context,
+            'انتهت الجلسة. سجّل الدخول مجدداً.',
+            'Your session expired. Sign in again.',
+            'Votre session a expiré. Reconnectez-vous.',
+          );
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
+      _records = [];
     });
     try {
       final rows = await ref
           .read(hostProvider)
           .employeeTraining(token, widget.company.id, widget.employee);
-      if (mounted) setState(() => _records = rows);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _records = rows);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(
-          () => _error = _trainingText(
-            context,
-            'تعذّر تحميل سجل التدريب. تحقق من صلاحيات البيانات الحساسة.',
-            'Could not load training records. Check sensitive-data access.',
-            'Impossible de charger les formations. Vérifiez les accès.',
-          ),
+          () {
+            _records = [];
+            _error = _trainingText(
+              context,
+              'تعذّر تحميل سجل التدريب. تحقق من صلاحيات البيانات الحساسة.',
+              'Could not load training records. Check sensitive-data access.',
+              'Impossible de charger les formations. Vérifiez les accès.',
+            );
+          },
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -91,6 +119,24 @@ class _EmployeeTrainingDialogState
     if (note == null) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
+    final recordId = record['id'] as String;
+    final signature = jsonEncode([
+      widget.company.id,
+      widget.employee.id,
+      recordId,
+      record['version'],
+      status,
+      note,
+    ]);
+    final previousSignature = _activeStatusSignatureByRecord[recordId];
+    if (previousSignature != null && previousSignature != signature) {
+      _pendingStatusOperations.remove(previousSignature);
+    }
+    _activeStatusSignatureByRecord[recordId] = signature;
+    final operation = _pendingStatusOperations.putIfAbsent(
+      signature,
+      newOperationId,
+    );
     try {
       await ref
           .read(hostProvider)
@@ -99,22 +145,42 @@ class _EmployeeTrainingDialogState
             widget.company.id,
             widget.employee,
             record,
-            newOperationId(),
+            operation,
             status,
             note,
           );
+      _pendingStatusOperations.remove(signature);
+      if (_activeStatusSignatureByRecord[recordId] == signature) {
+        _activeStatusSignatureByRecord.remove(recordId);
+      }
       if (mounted) await _load();
-    } catch (_) {
+    } catch (error) {
+      final conflict = error is HostError &&
+          error.reason == ApiFailure.conflict;
+      if (conflict) {
+        _pendingStatusOperations.remove(signature);
+        if (_activeStatusSignatureByRecord[recordId] == signature) {
+          _activeStatusSignatureByRecord.remove(recordId);
+        }
+      }
+      if (conflict && mounted) await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _trainingText(
-                context,
-                'تعذّر تحديث حالة التدريب.',
-                'Could not update the training status.',
-                'Impossible de modifier le statut.',
-              ),
+              conflict
+                  ? _trainingText(
+                      context,
+                      'تغيّر سجل التدريب. تم تحديث القائمة؛ راجع الحالة الحالية وحاول مجدداً.',
+                      'The training record changed. The list was refreshed; review its current status and retry.',
+                      'La formation a changé. La liste a été actualisée; vérifiez son état puis réessayez.',
+                    )
+                  : _trainingText(
+                      context,
+                      'تعذّر تحديث حالة التدريب. يمكنك إعادة المحاولة دون تغيير الملاحظة.',
+                      'Could not update the training status. Retry without changing the note to reuse the request safely.',
+                      'Impossible de modifier le statut. Réessayez sans modifier la note pour réutiliser la demande.',
+                    ),
             ),
           ),
         );
@@ -333,6 +399,7 @@ class _TrainingRecordCard extends StatelessWidget {
     final details = Map<String, dynamic>.from(record['details'] as Map);
     final status = record['status'] as String;
     final statusText = switch (status) {
+      'planned' => _trainingText(context, 'مخطط', 'Planned', 'Planifiée'),
       'in_progress' => _trainingText(
         context,
         'قيد التنفيذ',
@@ -341,13 +408,27 @@ class _TrainingRecordCard extends StatelessWidget {
       ),
       'completed' => _trainingText(context, 'مكتمل', 'Completed', 'Terminée'),
       'cancelled' => _trainingText(context, 'ملغى', 'Cancelled', 'Annulée'),
-      _ => _trainingText(context, 'مخطط', 'Planned', 'Planifiée'),
+      _ => _trainingText(
+        context,
+        'حالة غير متاحة',
+        'Status unavailable',
+        'Statut indisponible',
+      ),
     };
     final typeText = switch (record['training_type']) {
       'internal' => _trainingText(context, 'داخلي', 'Internal', 'Interne'),
       'external' => _trainingText(context, 'خارجي', 'External', 'Externe'),
-      _ => _trainingText(context, 'أخرى', 'Other', 'Autre'),
+      'other' => _trainingText(context, 'أخرى', 'Other', 'Autre'),
+      _ => _trainingText(
+        context,
+        'نوع التدريب غير متاح',
+        'Training type unavailable',
+        'Type de formation indisponible',
+      ),
     };
+    final linkedSessionResult = record['status'] == 'completed' &&
+        record['session_result_id'] is String &&
+        (record['session_result_id'] as String).isNotEmpty;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -364,7 +445,23 @@ class _TrainingRecordCard extends StatelessWidget {
                   '${details['course_name']} · $typeText',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                Chip(label: Text(statusText)),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    Chip(label: Text(statusText)),
+                    if (linkedSessionResult)
+                      Chip(
+                        label: Text(
+                          _trainingText(
+                            context,
+                            'نتيجة جلسة مراجعة',
+                            'Reviewed session outcome',
+                            'Résultat de session validé',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             Text(

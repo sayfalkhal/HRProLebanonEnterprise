@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/application/providers.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
+import 'package:hrpro_desktop/data/windows_file_dialog.dart';
 import 'package:hrpro_desktop/l10n/generated/app_localizations.dart';
 import 'package:hrpro_desktop/presentation/payroll_periods_page.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +15,18 @@ import 'package:http/testing.dart';
 class _PayrollPeriodsSession extends SessionController {
   @override
   String? build() => 'payroll-periods-test-session';
+}
+
+class _RecordingAccountingExportFiles implements AccountingExportFiles {
+  String? savedName;
+  List<int>? savedBytes;
+
+  @override
+  Future<bool> saveCsv(String suggestedName, List<int> bytes) async {
+    savedName = suggestedName;
+    savedBytes = [...bytes];
+    return true;
+  }
 }
 
 void main() {
@@ -46,8 +60,8 @@ void main() {
     var approvedLegalDeductionImported = false;
     var calculationDone = false;
     var recalculationDone = false;
-    var correctionRequested = false;
-    var correctionApproved = false;
+    final corrections = <Map<String, dynamic>>[];
+    var failFirstCorrectionDecision = true;
     var correctiveRunCreated = false;
     var runStatus = 'draft';
     final transitions = <Map<String, dynamic>>[];
@@ -369,25 +383,7 @@ void main() {
                   : [],
               'issues': [],
               'transitions': transitions,
-              'corrections': correctionRequested
-                  ? [
-                      {
-                        'id': 'synthetic-correction-id',
-                        'requested_by': 'synthetic-user-id',
-                        'status': correctionApproved ? 'approved' : 'pending',
-                        'decided_by': correctionApproved
-                            ? 'synthetic-approver-id'
-                            : null,
-                        'decided_at': correctionApproved
-                            ? '2026-12-01T12:05:00Z'
-                            : null,
-                        'corrective_run_id': correctionApproved
-                            ? 'synthetic-corrective-run-id'
-                            : null,
-                        'reason': 'Synthetic reason to correct locked payroll',
-                      },
-                    ]
-                  : [],
+              'corrections': corrections,
               'attendance': attendanceImported
                   ? [
                       {
@@ -625,32 +621,53 @@ void main() {
         expect(request.headers['x-operation-id'], isNotEmpty);
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['reason'], 'Synthetic reason to correct locked payroll');
-        correctionRequested = true;
+        final correction = <String, dynamic>{
+          'id': 'synthetic-correction-${corrections.length + 1}',
+          'run_id': 'synthetic-run-id',
+          'requested_by': 'synthetic-user-id',
+          'status': 'pending',
+          'decided_by': null,
+          'decided_at': null,
+          'corrective_run_id': null,
+          'reason': body['reason'],
+        };
+        corrections.add(correction);
         return http.Response(
-          jsonEncode({
-            'correction': {
-              'id': 'synthetic-correction-id',
-              'run_id': 'synthetic-run-id',
-              'status': 'pending',
-            },
-          }),
+          jsonEncode({'correction': correction}),
           201,
         );
       }
       if (request.url.path.endsWith('/decision') && request.method == 'POST') {
         expect(request.headers['x-operation-id'], isNotEmpty);
-        expect(jsonDecode(request.body)['decision'], 'approved');
-        correctionApproved = true;
-        correctiveRunCreated = true;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final correctionId = request.url.path.split('/').lastWhere(
+          (segment) => segment.startsWith('synthetic-correction-'),
+        );
+        expect(
+          ['approved', 'rejected'],
+          contains(body['decision']),
+        );
+        if (body['decision'] == 'rejected' &&
+            failFirstCorrectionDecision) {
+          failFirstCorrectionDecision = false;
+          return http.Response(
+            jsonEncode({'error': 'synthetic-private-decision-detail'}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final correction = corrections.singleWhere(
+          (item) => item['id'] == correctionId,
+        );
+        correction['status'] = body['decision'];
+        correction['decided_by'] = 'synthetic-approver-id';
+        correction['decided_at'] = '2026-12-01T12:05:00Z';
+        if (body['decision'] == 'approved') {
+          correction['corrective_run_id'] = 'synthetic-corrective-run-id';
+          correctiveRunCreated = true;
+        }
         return http.Response(
-          jsonEncode({
-            'correction': {
-              'id': 'synthetic-correction-id',
-              'run_id': 'synthetic-run-id',
-              'status': 'approved',
-              'corrective_run_id': 'synthetic-corrective-run-id',
-            },
-          }),
+          jsonEncode({'correction': correction}),
           200,
         );
       }
@@ -727,6 +744,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nssf-policy-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tax-policy-brackets')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tax-fx-ratio')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('nssf-policy-employer-rate')),
       findsOneWidget,
@@ -748,6 +767,17 @@ void main() {
           .controller!
           .text,
       isEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nssf-policy-save')),
+    );
+    await tester.tap(find.byKey(const ValueKey('nssf-policy-save')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Enter currency, rate, dates, an HTTPS legal source, and eligible earning codes.',
+      ),
+      findsOneWidget,
     );
     await tester.ensureVisible(
       find.byKey(const ValueKey('absence-policy-effective-date')),
@@ -1072,6 +1102,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(calculationDone, isTrue);
+    expect(
+      find.byKey(
+        const ValueKey('payroll-import-attendance-synthetic-run-id'),
+      ),
+      findsNothing,
+    );
+    for (final key in [
+      'payroll-commissions-synthetic-run-id',
+      'payroll-bonuses-synthetic-run-id',
+      'payroll-incentives-synthetic-run-id',
+      'payroll-earnings-synthetic-run-id',
+      'payroll-custom-deductions-synthetic-run-id',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
     expect(find.text('SYN-01 · base_salary'), findsOneWidget);
     expect(
       find.textContaining('Contract salary normalized to the payroll period'),
@@ -1220,20 +1265,81 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('payroll-correction-submit')));
     await tester.pumpAndSettle();
-    expect(correctionRequested, isTrue);
+    expect(corrections, hasLength(1));
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+      findsNothing,
+    );
     expect(
       find.byKey(
-        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+        const ValueKey('payroll-correction-request-synthetic-run-id'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byKey(
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
       ),
       findsOneWidget,
     );
     await tester.tap(
       find.byKey(
-        const ValueKey('payroll-correction-approve-synthetic-correction-id'),
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(correctionApproved, isTrue);
+    expect(
+      find.text(
+        'Could not decide the correction. A separate approver from the requester is required.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Correction request: Pending'), findsOneWidget);
+    expect(find.text('Run 2'), findsNothing);
+    expect(find.text('synthetic-private-decision-detail'), findsNothing);
+
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-reject-synthetic-correction-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(corrections.single['status'], 'rejected');
+    expect(
+      find.text('Correction request: Rejected'),
+      findsOneWidget,
+    );
+    expect(find.text('Run 2'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-synthetic-run-id')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-request-synthetic-run-id'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-correction-reason')),
+      'Synthetic reason to correct locked payroll',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-correction-submit')));
+    await tester.pumpAndSettle();
+    expect(corrections, hasLength(2));
+    expect(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-2'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(
+        const ValueKey('payroll-correction-approve-synthetic-correction-2'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(correctiveRunCreated, isTrue);
     expect(find.text('Run 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1393,6 +1499,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(900, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var retryCreated = false;
+    var retryRequestCount = 0;
     final period = {
       'id': 'retry-period-id',
       'name': 'Retry payroll period',
@@ -1495,6 +1602,7 @@ void main() {
       }
       if (request.url.path.endsWith('/validation-run-id/revalidate')) {
         expect(request.headers['x-operation-id'], isNotEmpty);
+        retryRequestCount++;
         retryCreated = true;
         return http.Response(
           jsonEncode({
@@ -1517,7 +1625,10 @@ void main() {
               'run': {'id': 'validation-run-id', 'status': 'validation'},
               'lines': [],
               'issues': [
-                {'code': 'no_approved_contract', 'employee_no': 'SYN-01'},
+                {
+                  'code': 'compensation_change_during_period',
+                  'employee_no': 'SYN-01',
+                },
               ],
               'transitions': [],
               'attendance': [],
@@ -1547,6 +1658,7 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('fr'),
           home: const PayrollPeriodsPage(company: company),
         ),
       ),
@@ -1561,7 +1673,12 @@ void main() {
       find.byKey(const ValueKey('payroll-run-validation-run-id')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('SYN-01 · No approved contract'), findsOneWidget);
+    expect(
+      find.text(
+        'SYN-01 · La rémunération change pendant la période. Scindez la période à la date d’effet.',
+      ),
+      findsOneWidget,
+    );
     await tester.ensureVisible(
       find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
     );
@@ -1574,9 +1691,535 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(retryCreated, isTrue);
-    expect(find.text('Run 1'), findsOneWidget);
-    expect(find.text('Run 2'), findsOneWidget);
-    expect(find.textContaining('Follow-up retry run 2'), findsOneWidget);
+    expect(retryRequestCount, 1);
+    expect(
+      find.byKey(const ValueKey('payroll-run-validation-run-id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('payroll-run-retry-run-id')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nouvelle tentative 2'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-revalidate-validation-run-id')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('records payroll installments and saves an accounting export', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const period = {
+      'id': 'f35-period-id',
+      'name': 'Synthetic F35 settlement',
+      'frequency': 'monthly',
+      'starts_on': '2026-12-01',
+      'ends_on': '2026-12-31',
+    };
+    const employee = {
+      'id': 'f35-employee-id',
+      'employee_no': 'SYN-F35',
+      'name_en': 'Synthetic F35 employee',
+    };
+    var runStatus = 'locked';
+    var paidMinor = 0;
+    var voucherNo = 0;
+    var paymentStatus = 'unpaid';
+    var paymentRequests = 0;
+    var detailsFetches = 0;
+    var exportPosts = 0;
+    var exportGets = 0;
+    final recordedPayments = <Map<String, dynamic>>[];
+    final accountingBytes = utf8.encode(
+      '\uFEFFrun_number,period_start,period_end,employee_number,line_number,code,line_kind,currency,amount_minor,source_kind,source_id\n'
+      '1,2026-12-01,2026-12-31,SYN-F35,1,base_salary,earning,USD,10000,contract,synthetic-source-id\n',
+    );
+    final accountingDigest = sha256.convert(accountingBytes).toString();
+    final savedExport = _RecordingAccountingExportFiles();
+
+    Map<String, dynamic> runDetails() => {
+      'run': {
+        'id': 'f35-run-id',
+        'status': runStatus,
+        'frequency': 'monthly',
+        'starts_on': '2026-12-01',
+        'ends_on': '2026-12-31',
+        'corrects_run_id': null,
+        'salary_proration_basis': null,
+        'payment_status': paymentStatus,
+      },
+      'lines': [
+        {
+          'employee_id': employee['id'],
+          'employee_no': employee['employee_no'],
+          'line_no': 1,
+          'code': 'base_salary',
+          'kind': 'earning',
+          'currency': 'USD',
+          'amount_minor': '10000',
+          'source_kind': 'contract',
+          'source_id': 'synthetic-source-id',
+          'calculation_method': 'synthetic_fixed_amount',
+        },
+      ],
+      'employees': [employee],
+      'issues': <Map<String, dynamic>>[],
+      'transitions': <Map<String, dynamic>>[],
+      'attendance': <Map<String, dynamic>>[],
+      'totals': {
+        'USD': {
+          'earnings_minor': '10000',
+          'employer_contributions_minor': '0',
+          'employer_cost_minor': '10000',
+          'deductions_minor': '0',
+          'net_minor': '10000',
+          'paid_minor': '$paidMinor',
+          'outstanding_minor': '${10000 - paidMinor}',
+        },
+      },
+      'payments': recordedPayments,
+      'corrections': <Map<String, dynamic>>[],
+      'income_tax': <Map<String, dynamic>>[],
+      'commissions': <Map<String, dynamic>>[],
+      'bonuses': <Map<String, dynamic>>[],
+      'incentives': <Map<String, dynamic>>[],
+      'earnings': <Map<String, dynamic>>[],
+      'custom_deductions': <Map<String, dynamic>>[],
+      'approved_legal_deductions': <Map<String, dynamic>>[],
+    };
+
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/payroll/absence-deduction-policies') ||
+          path.endsWith('/payroll/lateness-deduction-policies') ||
+          path.endsWith('/payroll/early-departure-deduction-policies') ||
+          path.endsWith('/payroll/nssf-deduction-policies') ||
+          path.endsWith('/payroll/income-tax-policies') ||
+          path.endsWith('/payroll/night-shift-allowance-policies')) {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-fx-rates')) {
+        return http.Response(
+          jsonEncode({'rates': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path == '/v1/companies/company-id/payroll/periods') {
+        return http.Response(
+          jsonEncode({
+            'periods': [period],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/f35-period-id/runs')) {
+        return http.Response(
+          jsonEncode({
+            'runs': [
+              {
+                'id': 'f35-run-id',
+                'period_id': 'f35-period-id',
+                'run_number': 1,
+                'status': runStatus,
+                'payment_status': paymentStatus,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/f35-run-id/payment') && request.method == 'POST') {
+        expect(request.headers['x-operation-id'], isNotEmpty);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final payments = (body['payments'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(payments, hasLength(1));
+        final payment = payments.single;
+        expect(payment['currency'], 'USD');
+        expect(payment['method'], 'cash');
+        expect(
+          payment['amount_minor'],
+          voucherNo == 0 ? '4000' : '6000',
+        );
+        expect(
+          payment['paid_on'],
+          matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')),
+        );
+        expect(
+          payment['reference'],
+          voucherNo == 0
+              ? 'Synthetic first installment'
+              : 'Synthetic final installment',
+        );
+        paymentRequests++;
+        paidMinor += int.parse(payment['amount_minor'] as String);
+        voucherNo++;
+        paymentStatus = paidMinor == 10000 ? 'paid' : 'partially_paid';
+        if (paymentStatus == 'paid') runStatus = 'paid';
+        recordedPayments.add({
+          'id': 'f35-payment-$voucherNo',
+          'voucher_no': voucherNo,
+          'currency': payment['currency'],
+          'amount_minor': payment['amount_minor'],
+          'method': payment['method'],
+          'paid_on': payment['paid_on'],
+          'reference': payment['reference'],
+        });
+        return http.Response(
+          jsonEncode({
+            'payment': {
+              'run_id': 'f35-run-id',
+              'status': paymentStatus,
+              'voucher_no': voucherNo,
+              'payments': [
+                {
+                  'id': 'f35-payment-$voucherNo',
+                  'voucher_no': voucherNo,
+                  'currency': payment['currency'],
+                  'amount_minor': payment['amount_minor'],
+                  'method': payment['method'],
+                  'paid_on': payment['paid_on'],
+                },
+              ],
+              'paid_minor': {'USD': '$paidMinor'},
+              'outstanding_minor': {'USD': '${10000 - paidMinor}'},
+              'transition_no': paymentStatus == 'paid' ? 3 : null,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/f35-run-id/accounting-export')) {
+        if (request.method == 'POST') {
+          expect(request.headers['x-operation-id'], isNotEmpty);
+          exportPosts++;
+          runStatus = 'accounting_exported';
+          return http.Response(
+            jsonEncode({
+              'export': {
+                'id': 'f35-export-id',
+                'file_name': 'payroll_2026-12-01_run_1_accounting.csv',
+                'sha256': accountingDigest,
+                'row_count': 1,
+                'status': 'accounting_exported',
+                'transition_no': 4,
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        exportGets++;
+        return http.Response(
+          jsonEncode({
+            'export': {
+              'id': 'f35-export-id',
+              'file_name': 'payroll_2026-12-01_run_1_accounting.csv',
+              'sha256': accountingDigest,
+              'row_count': 1,
+              'status': 'accounting_exported',
+              'content_base64': base64Encode(accountingBytes),
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/f35-run-id')) {
+        detailsFetches++;
+        return http.Response(
+          jsonEncode({'details': runDetails()}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+          accountingExportFilesProvider.overrideWithValue(savedExport),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: company),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic F35 settlement'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payroll-run-f35-run-id')));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment status: Unpaid'), findsOneWidget);
+    expect(
+      find.textContaining('Paid: 0.00 · Outstanding: 100.00'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-payment-record-f35-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-payment-record-f35-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payroll-payment-date')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('payroll-payment-reference')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-amount-USD')),
+      '10001',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Amount exceeds the outstanding balance.'),
+      findsOneWidget,
+    );
+    expect(paymentRequests, 0);
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-amount-USD')),
+      '0',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a positive amount.'), findsOneWidget);
+    expect(paymentRequests, 0);
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-amount-USD')),
+      '4000',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-method')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cash').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-reference')),
+      'Synthetic first installment',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-submit')));
+    await tester.pumpAndSettle();
+    expect(paymentRequests, 1);
+    expect(find.text('Payment status: Partially paid'), findsOneWidget);
+    expect(
+      find.textContaining('Paid: 40.00 · Outstanding: 60.00'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Voucher #1 · USD 40.00 · Cash'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Reference: Synthetic first installment'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-payment-record-f35-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-payment-record-f35-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payroll-payment-date')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-amount-USD')),
+      '6000',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-method')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cash').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('payroll-payment-reference')),
+      'Synthetic final installment',
+    );
+    await tester.tap(find.byKey(const ValueKey('payroll-payment-submit')));
+    await tester.pumpAndSettle();
+    expect(paymentRequests, 2);
+    expect(find.text('Payment status: Paid'), findsOneWidget);
+    expect(
+      find.textContaining('Paid: 100.00 · Outstanding: 0.00'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Voucher #2 · USD 60.00 · Cash'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('payroll-payment-record-f35-run-id')),
+      findsNothing,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payroll-accounting-export-f35-run-id')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('payroll-accounting-export-f35-run-id')),
+    );
+    await tester.pumpAndSettle();
+    expect(exportPosts, 1);
+    expect(exportGets, 1);
+    expect(detailsFetches, 4);
+    expect(savedExport.savedName, 'payroll_2026-12-01_run_1_accounting.csv');
+    expect(savedExport.savedBytes, accountingBytes);
+    expect(find.text('Accounting CSV saved.'), findsOneWidget);
+    expect(find.text('Exported to accounting'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps payroll policy history read-only for non-managers', (
+    tester,
+  ) async {
+    const readOnlyCompany = Company('company-id', 'LB01', {
+      'ar': 'شركة اختبار',
+      'en': 'Test company',
+      'fr': 'Société test',
+    });
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/payroll/nssf-deduction-policies')) {
+        return http.Response(
+          jsonEncode({
+            'policies': [
+              {
+                'effective_from': '2026-01-01',
+                'currency': 'LBP',
+                'employee_rate_basis_points': 100,
+                'employer_rate_basis_points': null,
+                'wage_base_cap_minor': null,
+                'legal_reference': 'SYNTHETIC_NSSF_HISTORY_REF',
+                'legal_reviewed_on': '2026-01-02',
+                'eligible_earning_codes': ['base_salary'],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-policies')) {
+        return http.Response(
+          jsonEncode({
+            'policies': [
+              {
+                'effective_from': '2026-01-01',
+                'legal_reference': 'SYNTHETIC_TAX_HISTORY_REF',
+                'eligible_earning_codes': ['base_salary'],
+                'exempt_earning_codes': ['synthetic_exempt_code'],
+                'piecework_rate_basis_points': null,
+                'legal_reviewed_on': '2026-01-02',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-fx-rates')) {
+        return http.Response(
+          jsonEncode({
+            'rates': [
+              {
+                'tax_month': '2026-01-01',
+                'currency': 'USD',
+                'lbp_per_currency_unit_numerator': 89500,
+                'lbp_per_currency_unit_denominator': 1,
+                'rate_source_reference': 'SYNTHETIC_FX_HISTORY_REF',
+                'reviewed_on': '2026-01-02',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/periods')) {
+        return http.Response(
+          jsonEncode({'periods': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/payroll/income-tax-policies') ||
+          path.endsWith('/payroll/nssf-deduction-policies') ||
+          path.endsWith('/payroll/night-shift-allowance-policies') ||
+          path.endsWith('/payroll/absence-deduction-policies') ||
+          path.endsWith('/payroll/lateness-deduction-policies') ||
+          path.endsWith('/payroll/early-departure-deduction-policies')) {
+        return http.Response(
+          jsonEncode({'policies': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      fail('Unexpected payroll request: ${request.method} ${request.url}');
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_PayrollPeriodsSession.new),
+          hostProvider.overrideWithValue(
+            HostClient(
+              Uri.parse('https://server200:8788'),
+              client,
+              allowLoopbackHttp: false,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PayrollPeriodsPage(company: readOnlyCompany),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final key in [
+      'nssf-policy-effective-date',
+      'nssf-policy-rate',
+      'nssf-policy-save',
+      'tax-policy-effective-date',
+      'tax-policy-brackets',
+      'tax-policy-save',
+      'tax-fx-month',
+      'tax-fx-ratio',
+      'tax-fx-save',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing);
+    }
+    expect(find.textContaining('SYNTHETIC_NSSF_HISTORY_REF'), findsOneWidget);
+    expect(find.textContaining('SYNTHETIC_TAX_HISTORY_REF'), findsOneWidget);
+    expect(find.textContaining('SYNTHETIC_FX_HISTORY_REF'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

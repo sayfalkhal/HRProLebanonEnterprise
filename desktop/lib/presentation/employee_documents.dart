@@ -7,6 +7,7 @@ import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
 import '../data/windows_file_dialog.dart';
+import '../l10n/generated/app_localizations.dart';
 
 String _documentText(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -14,6 +15,87 @@ String _documentText(BuildContext context, String ar, String en, String fr) =>
       'fr' => fr,
       _ => en,
     };
+
+enum _DocumentOperation { list, upload, download, archive }
+
+String _documentOperationFailure(
+  BuildContext context,
+  _DocumentOperation operation,
+  HostError error,
+) {
+  final strings = AppLocalizations.of(context)!;
+  if (operation == _DocumentOperation.upload &&
+      error.code == 'invalid_document') {
+    return strings.employeeDocumentInvalidUpload;
+  }
+  return switch (error.reason) {
+    ApiFailure.invalidCredentials || ApiFailure.unauthorized =>
+      strings.sessionExpired,
+    ApiFailure.forbidden => operation == _DocumentOperation.archive
+        ? strings.employeeDocumentArchiveDenied
+        : strings.accessDenied,
+    ApiFailure.rateLimited => strings.rateLimited,
+    ApiFailure.conflict => switch (operation) {
+      _DocumentOperation.upload => strings.employeeDocumentUploadConflict,
+      _DocumentOperation.archive => strings.employeeDocumentArchiveConflict,
+      _ => strings.employeeDocumentConflict,
+    },
+    ApiFailure.unavailable => switch (operation) {
+      _DocumentOperation.list => strings.employeeDocumentListFailed,
+      _DocumentOperation.upload => strings.employeeDocumentUploadFailed,
+      _DocumentOperation.download => strings.employeeDocumentDownloadFailed,
+      _DocumentOperation.archive => strings.employeeDocumentArchiveFailed,
+    },
+  };
+}
+
+String _documentUnexpectedFailure(
+  BuildContext context,
+  _DocumentOperation operation,
+) {
+  final strings = AppLocalizations.of(context)!;
+  return switch (operation) {
+    _DocumentOperation.list => strings.employeeDocumentListFailed,
+    _DocumentOperation.upload => strings.employeeDocumentUploadFailed,
+    _DocumentOperation.download => strings.employeeDocumentDownloadFailed,
+    _DocumentOperation.archive => strings.employeeDocumentArchiveFailed,
+  };
+}
+
+bool _isValidDocumentFile(PickedEmployeeDocument file) {
+  if (file.bytes.isEmpty || file.bytes.length > 10 * 1024 * 1024) {
+    return false;
+  }
+  final extension = file.name.split('.').last.toLowerCase();
+  return switch (file.contentType) {
+    'application/pdf' =>
+      extension == 'pdf' &&
+          file.bytes.length >= 5 &&
+          file.bytes[0] == 0x25 &&
+          file.bytes[1] == 0x50 &&
+          file.bytes[2] == 0x44 &&
+          file.bytes[3] == 0x46 &&
+          file.bytes[4] == 0x2d,
+    'image/jpeg' =>
+      (extension == 'jpg' || extension == 'jpeg') &&
+          file.bytes.length >= 3 &&
+          file.bytes[0] == 0xff &&
+          file.bytes[1] == 0xd8 &&
+          file.bytes[2] == 0xff,
+    'image/png' =>
+      extension == 'png' &&
+          file.bytes.length >= 8 &&
+          file.bytes[0] == 0x89 &&
+          file.bytes[1] == 0x50 &&
+          file.bytes[2] == 0x4e &&
+          file.bytes[3] == 0x47 &&
+          file.bytes[4] == 0x0d &&
+          file.bytes[5] == 0x0a &&
+          file.bytes[6] == 0x1a &&
+          file.bytes[7] == 0x0a,
+    _ => false,
+  };
+}
 
 class EmployeeDocumentsPage extends ConsumerStatefulWidget {
   const EmployeeDocumentsPage({required this.company, super.key});
@@ -30,8 +112,6 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   List<Map<String, dynamic>> _documents = [];
   bool _loadingEmployees = true;
   bool _loadingDocuments = false;
-  bool _canManage = false;
-  bool _canReadSensitive = false;
   String? _error;
 
   @override
@@ -42,7 +122,18 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
 
   Future<void> _loadEmployees() async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
+    if (token == null) {
+      if (!mounted) return;
+      setState(() {
+        _employees = [];
+        _selected = null;
+        _documents = [];
+        _loadingEmployees = false;
+        _loadingDocuments = false;
+        _error = null;
+      });
+      return;
+    }
     final previousId = _selected?.id;
     setState(() {
       _loadingEmployees = true;
@@ -60,23 +151,33 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
       setState(() {
         _employees = directory.items;
         _selected = employee;
-        _canManage = directory.canManage;
-        _canReadSensitive = directory.canReadSensitive;
         _loadingEmployees = false;
       });
-      if (employee != null && directory.canReadSensitive) {
+      if (employee != null && employee.canReadSensitive) {
         await _loadDocuments(employee);
       } else {
-        setState(() => _documents = []);
+        setState(() {
+          _documents = [];
+          _loadingDocuments = false;
+        });
+      }
+    } on HostError catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = _documentOperationFailure(
+            context,
+            _DocumentOperation.list,
+            error,
+          );
+          _loadingEmployees = false;
+        });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = _documentText(
+          _error = _documentUnexpectedFailure(
             context,
-            'تعذّر تحميل قائمة الموظفين.',
-            'Could not load the employee list.',
-            'Impossible de charger la liste du personnel.',
+            _DocumentOperation.list,
           );
           _loadingEmployees = false;
         });
@@ -86,36 +187,59 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
 
   Future<void> _loadDocuments(EmployeeRecord employee) async {
     final token = ref.read(sessionProvider);
-    if (token == null) return;
-    setState(() {
-      _loadingDocuments = true;
-      _documents = [];
-      _error = null;
-    });
+    if (mounted && _selected?.id == employee.id) {
+      setState(() {
+        _documents = [];
+        _loadingDocuments = true;
+        _error = null;
+      });
+    }
+    if (token == null || !employee.canReadSensitive) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loadingDocuments = false);
+      }
+      return;
+    }
     try {
       final records = await ref
           .read(hostProvider)
           .employeeDocuments(token, widget.company.id, employee);
-      if (mounted) setState(() => _documents = records);
-    } catch (_) {
-      if (mounted) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _documents = records);
+      }
+    } on HostError catch (error) {
+      if (mounted && _selected?.id == employee.id) {
         setState(() {
-          _error = _documentText(
+          _error = _documentOperationFailure(
             context,
-            'تعذّر تحميل الوثائق. تحتاج إلى صلاحية البيانات الحساسة.',
-            'Could not load documents. Sensitive-data access is required.',
-            'Impossible de charger les documents. L’accès aux données sensibles est requis.',
+            _DocumentOperation.list,
+            error,
+          );
+        });
+      }
+    } catch (_) {
+      if (mounted && _selected?.id == employee.id) {
+        setState(() {
+          _error = _documentUnexpectedFailure(
+            context,
+            _DocumentOperation.list,
           );
         });
       }
     } finally {
-      if (mounted) setState(() => _loadingDocuments = false);
+      if (mounted && _selected?.id == employee.id) {
+        setState(() => _loadingDocuments = false);
+      }
     }
   }
 
   Future<void> _upload() async {
     final employee = _selected;
-    if (employee == null) return;
+    if (employee == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) =>
@@ -127,7 +251,9 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   Future<void> _download(Map<String, dynamic> document) async {
     final token = ref.read(sessionProvider);
     final employee = _selected;
-    if (token == null || employee == null) return;
+    if (token == null || employee == null || !employee.canReadSensitive) return;
+    late final String fileName;
+    late final List<int> bytes;
     try {
       final payload = await ref
           .read(hostProvider)
@@ -137,21 +263,45 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
             employee,
             document['id'] as String,
           );
-      final bytes = base64Decode(payload['content_base64'] as String);
-      await ref
-          .read(employeeDocumentFilesProvider)
-          .save(payload['file_name'] as String, bytes);
+      fileName = payload['file_name'] as String;
+      bytes = base64Decode(payload['content_base64'] as String);
+    } on HostError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _documentOperationFailure(
+                context,
+                _DocumentOperation.download,
+                error,
+              ),
+            ),
+          ),
+        );
+      }
+      return;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _documentText(
-                context,
-                'تعذّر تنزيل الوثيقة أو حفظها.',
-                'Could not download or save the document.',
-                'Impossible de télécharger ou d’enregistrer le document.',
-              ),
+              _documentUnexpectedFailure(context, _DocumentOperation.download),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    try {
+      await ref
+          .read(employeeDocumentFilesProvider)
+          .save(fileName, bytes);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.employeeDocumentSaveFailed,
             ),
           ),
         );
@@ -162,7 +312,12 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
   Future<void> _archive(Map<String, dynamic> document) async {
     final employee = _selected;
     final token = ref.read(sessionProvider);
-    if (employee == null || token == null) return;
+    if (employee == null ||
+        token == null ||
+        !employee.canManage ||
+        !employee.canReadSensitive) {
+      return;
+    }
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -206,17 +361,26 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
             newOperationId(),
           );
       if (mounted) await _loadEmployees();
+    } on HostError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _documentOperationFailure(
+                context,
+                _DocumentOperation.archive,
+                error,
+              ),
+            ),
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _documentText(
-                context,
-                'تعذّرت أرشفة الوثيقة؛ ربما تغيّر السجل أو الصلاحية.',
-                'Could not archive the document. It may have changed or access may be missing.',
-                'Impossible d’archiver le document. Il a peut-être changé ou l’accès manque.',
-              ),
+              _documentUnexpectedFailure(context, _DocumentOperation.archive),
             ),
           ),
         );
@@ -288,8 +452,13 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            setState(() => _selected = value);
-                            if (_canReadSensitive) _loadDocuments(value);
+                            setState(() {
+                              _selected = value;
+                              _documents = [];
+                              _error = null;
+                              _loadingDocuments = true;
+                            });
+                            _loadDocuments(value);
                           }
                         },
                       ),
@@ -297,7 +466,9 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed:
-                          !_canManage || !_canReadSensitive || employee == null
+                          employee == null ||
+                                  !employee.canManage ||
+                                  !employee.canReadSensitive
                           ? null
                           : _upload,
                       icon: const Icon(Icons.upload_file_outlined),
@@ -321,9 +492,9 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                     'Aucun employé disponible.',
                   ),
                 ),
-              if (!_canReadSensitive &&
-                  !_loadingEmployees &&
-                  _employees.isNotEmpty)
+              if (employee != null &&
+                  !employee.canReadSensitive &&
+                  !_loadingEmployees)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
@@ -356,7 +527,7 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
                   _error == null &&
                   _documents.isEmpty &&
                   employee != null &&
-                  _canReadSensitive)
+                  employee.canReadSensitive)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
                   child: Card(
@@ -376,7 +547,8 @@ class _EmployeeDocumentsPageState extends ConsumerState<EmployeeDocumentsPage> {
               for (final document in _documents)
                 _EmployeeDocumentCard(
                   document: document,
-                  canManage: _canManage && _canReadSensitive,
+                  canManage: employee?.canManage == true &&
+                      employee?.canReadSensitive == true,
                   onDownload: () => _download(document),
                   onArchive: () => _archive(document),
                 ),
@@ -552,15 +724,20 @@ class _EmployeeDocumentDialogState
           _error = null;
         });
       }
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () => _error = AppLocalizations.of(
+            context,
+          )!.employeeDocumentInvalidUpload,
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = _documentText(
+          () => _error = AppLocalizations.of(
             context,
-            'تعذّر فتح الملف. اختر PDF أو JPG أو PNG أقل من 10 MB.',
-            'Could not open the file. Choose a PDF, JPG or PNG under 10 MB.',
-            'Impossible d’ouvrir le fichier. Choisissez un PDF, JPG ou PNG de moins de 10 Mo.',
-          ),
+          )!.employeeDocumentFileOpenFailed,
         );
       }
     }
@@ -599,6 +776,14 @@ class _EmployeeDocumentDialogState
           'Choose a file first.',
           'Choisissez d’abord un fichier.',
         ),
+      );
+      return;
+    }
+    if (!_isValidDocumentFile(file)) {
+      setState(
+        () => _error = AppLocalizations.of(
+          context,
+        )!.employeeDocumentInvalidUpload,
       );
       return;
     }
@@ -649,29 +834,19 @@ class _EmployeeDocumentDialogState
     } on HostError catch (error) {
       if (mounted) {
         setState(
-          () => _error = error.reason == ApiFailure.conflict
-              ? _documentText(
-                  context,
-                  'تغيّر ملف الموظف. أعد فتح الصفحة قبل الرفع.',
-                  'The employee file changed. Reopen before uploading.',
-                  'Le dossier a changé. Rouvrez-le avant le téléversement.',
-                )
-              : _documentText(
-                  context,
-                  'تعذّر رفع الوثيقة. تحقق من الصلاحيات والاتصال.',
-                  'Could not upload the document. Check access and connection.',
-                  'Impossible de téléverser le document. Vérifiez les accès et la connexion.',
-                ),
+          () => _error = _documentOperationFailure(
+            context,
+            _DocumentOperation.upload,
+            error,
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = _documentText(
+          () => _error = _documentUnexpectedFailure(
             context,
-            'تعذّر حفظ الوثيقة. تحقق من حجمها ونوعها.',
-            'Could not save the document. Check its size and file type.',
-            'Impossible d’enregistrer le document. Vérifiez sa taille et son type.',
+            _DocumentOperation.upload,
           ),
         );
       }

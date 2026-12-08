@@ -21,6 +21,21 @@ class HostError implements Exception {
   final ({String date, String start, String end})? scheduleOverlap;
 }
 
+String? _expenseClaimLimitErrorCode(Object? value) {
+  const codes = {
+    'expense_claim_limit_exceeded',
+    'expense_claim_limit_setup_required',
+    'expense_claim_limit_ambiguous',
+  };
+  return value is String && codes.contains(value) ? value : null;
+}
+
+bool _isExpenseClaimTransitionRequest(String method, String path) =>
+    method == 'POST' &&
+    RegExp(
+      r'^/v1/companies/[^/]+/employees/[^/]+/expense-claims/[^/]+/(?:submit|resubmit)$',
+    ).hasMatch(path);
+
 class Company {
   const Company(
     this.id,
@@ -28,11 +43,15 @@ class Company {
     this.names, {
     this.version = 1,
     this.canManage = false,
+    this.canManageEmployees = false,
+    this.canReadSensitive = false,
     this.profile = const {},
     this.canReadOrganization = false,
   });
   final int version;
   final bool canManage;
+  final bool canManageEmployees;
+  final bool canReadSensitive;
   final bool canReadOrganization;
   final Map<String, String> profile;
   static const profileKeys = [
@@ -56,6 +75,8 @@ class Company {
     },
     version: row['version'] as int? ?? 1,
     canManage: row['can_manage'] == true,
+    canManageEmployees: row['can_manage_employees'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
     canReadOrganization:
         row['can_read_organization'] == true ||
         row['can_manage_organization'] == true,
@@ -67,6 +88,425 @@ class Company {
 
   String name(String locale) => names[locale] ?? names['en'] ?? code;
 }
+
+typedef AttendancePunchPage = ({
+  List<Map<String, dynamic>> events,
+  int limit,
+  int offset,
+  bool hasMore,
+  int? nextOffset,
+});
+
+class TravelReviewQueueRecord {
+  const TravelReviewQueueRecord({
+    required this.id,
+    required this.employeeId,
+    required this.branchId,
+    required this.destination,
+    required this.businessPurpose,
+    required this.departureOn,
+    required this.returnOn,
+    required this.estimatedAmount,
+    required this.estimatedCurrency,
+    required this.version,
+    required this.currentStep,
+  });
+
+  final String id, employeeId, destination, businessPurpose;
+  final String departureOn, returnOn;
+  final String? branchId, estimatedAmount, estimatedCurrency;
+  final int version, currentStep;
+
+  factory TravelReviewQueueRecord.fromJson(Map<String, dynamic> json) =>
+      TravelReviewQueueRecord(
+        id: json['id'] as String,
+        employeeId: json['employee_id'] as String,
+        branchId: json['branch_id'] as String?,
+        destination: json['destination'] as String,
+        businessPurpose: json['business_purpose'] as String,
+        departureOn: json['departure_on'] as String,
+        returnOn: json['return_on'] as String,
+        estimatedAmount: json['estimated_amount'] as String?,
+        estimatedCurrency: json['estimated_currency'] as String?,
+        version: json['version'] as int,
+        currentStep: json['current_step'] as int,
+      );
+}
+
+class TravelReviewQueueResult {
+  const TravelReviewQueueResult({
+    required this.requests,
+    required this.canReview,
+  });
+
+  final List<TravelReviewQueueRecord> requests;
+  final bool canReview;
+
+  factory TravelReviewQueueResult.fromJson(Map<String, dynamic> json) =>
+      TravelReviewQueueResult(
+        requests: (json['requests'] as List)
+            .map(
+              (row) => TravelReviewQueueRecord.fromJson(
+                Map<String, dynamic>.from(row as Map),
+              ),
+            )
+            .toList(),
+        canReview: Map<String, dynamic>.from(json['capabilities'] as Map)
+                ['can_review'] ==
+            true,
+      );
+}
+
+typedef ReportsCatalogResult = ({
+  bool canReadAttendance,
+  bool canReadPayroll,
+});
+
+class TrainingCatalogCapabilities {
+  const TrainingCatalogCapabilities({
+    required this.canRead,
+    required this.canManage,
+    this.canManageCompany = false,
+    required this.canEnroll,
+    required this.canRecordAttendance,
+    required this.canReview,
+    required this.canExport,
+  });
+
+  final bool canRead, canManage, canManageCompany, canEnroll, canRecordAttendance, canReview, canExport;
+
+  factory TrainingCatalogCapabilities.fromJson(Map<String, dynamic> json) =>
+      TrainingCatalogCapabilities(
+        canRead: json['can_read'] == true,
+        canManage: json['can_manage'] == true,
+        canManageCompany: json['can_manage_company'] == true,
+        canEnroll: json['can_enroll'] == true,
+        canRecordAttendance: json['can_record_attendance'] == true,
+        canReview: json['can_review'] == true,
+        canExport: json['can_export'] == true,
+      );
+}
+
+class TrainingProviderRecord {
+  const TrainingProviderRecord({
+    required this.id,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final int version;
+
+  factory TrainingProviderRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingProviderRecord(
+        id: json['id'] as String,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingCourseRecord {
+  const TrainingCourseRecord({
+    required this.id,
+    required this.providerId,
+    required this.code,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.descriptionAr,
+    required this.descriptionEn,
+    required this.descriptionFr,
+    this.trainingType,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+    this.canSetType = false,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId, code, descriptionAr, descriptionEn, descriptionFr;
+  final TrainingCourseType? trainingType;
+  final int version;
+  final bool canSetType;
+
+  factory TrainingCourseRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingCourseRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        code: json['code'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        descriptionAr: json['description_ar'] as String?,
+        descriptionEn: json['description_en'] as String?,
+        descriptionFr: json['description_fr'] as String?,
+        trainingType: json['training_type'] == null
+            ? null
+            : TrainingCourseType.values.byName(json['training_type'] as String),
+        canSetType: json['can_set_type'] == true,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingInstructorRecord {
+  const TrainingInstructorRecord({
+    required this.id,
+    required this.providerId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.nameFr,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, nameAr, nameEn, nameFr, status, createdAt, updatedAt;
+  final String? providerId;
+  final int version;
+
+  factory TrainingInstructorRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingInstructorRecord(
+        id: json['id'] as String,
+        providerId: json['provider_id'] as String?,
+        nameAr: json['name_ar'] as String,
+        nameEn: json['name_en'] as String,
+        nameFr: json['name_fr'] as String,
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+
+  String name(String locale) => switch (locale) {
+    'ar' => nameAr,
+    'fr' => nameFr,
+    _ => nameEn,
+  };
+}
+
+class TrainingProvidersResult {
+  const TrainingProvidersResult({
+    required this.providers,
+    required this.capabilities,
+  });
+
+  final List<TrainingProviderRecord> providers;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+class TrainingCoursesResult {
+  const TrainingCoursesResult({
+    required this.courses,
+    required this.capabilities,
+  });
+
+  final List<TrainingCourseRecord> courses;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+class TrainingSessionRecord {
+  const TrainingSessionRecord({
+    required this.id,
+    required this.courseId,
+    required this.branchId,
+    required this.deliveryMode,
+    required this.location,
+    required this.startsAt,
+    required this.endsAt,
+    required this.capacity,
+    this.trainingType,
+    required this.status,
+    required this.version,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id, courseId, deliveryMode, startsAt, endsAt, status;
+  final String? branchId, location;
+  final TrainingCourseType? trainingType;
+  final int? capacity;
+  final int version;
+  final String createdAt, updatedAt;
+
+  factory TrainingSessionRecord.fromJson(Map<String, dynamic> json) =>
+      TrainingSessionRecord(
+        id: json['id'] as String,
+        courseId: json['course_id'] as String,
+        branchId: json['branch_id'] as String?,
+        deliveryMode: json['delivery_mode'] as String,
+        location: json['location'] as String?,
+        startsAt: json['starts_at'] as String,
+        endsAt: json['ends_at'] as String,
+        capacity: json['capacity'] as int?,
+        trainingType: json['training_type'] == null
+            ? null
+            : TrainingCourseType.values.byName(json['training_type'] as String),
+        status: json['status'] as String,
+        version: json['version'] as int,
+        createdAt: json['created_at'] as String,
+        updatedAt: json['updated_at'] as String,
+      );
+}
+
+class TrainingSessionsResult {
+  const TrainingSessionsResult({
+    required this.sessions,
+    required this.capabilities,
+  });
+
+  final List<TrainingSessionRecord> sessions;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingDeliveryMode { in_person, remote, hybrid }
+
+enum TrainingSessionStatus { draft, scheduled, cancelled, completed }
+
+class TrainingInstructorsResult {
+  const TrainingInstructorsResult({
+    required this.instructors,
+    required this.capabilities,
+  });
+
+  final List<TrainingInstructorRecord> instructors;
+  final TrainingCatalogCapabilities capabilities;
+}
+
+enum TrainingProviderStatus { active, archived }
+
+enum TrainingCourseStatus { draft, active, archived }
+
+enum TrainingCourseType { internal, external, other }
+
+enum TrainingInstructorStatus { active, archived }
+
+class CompanyRoleDefinition {
+  const CompanyRoleDefinition({
+    required this.roleCode,
+    required this.title,
+    required this.permissions,
+  });
+
+  final String roleCode, title;
+  final List<String> permissions;
+
+  factory CompanyRoleDefinition.fromJson(Map<String, dynamic> row) =>
+      CompanyRoleDefinition(
+        roleCode: row['role_code'] as String,
+        title: row['title'] as String,
+        permissions: (row['permissions'] as List).cast<String>(),
+      );
+}
+
+class CompanyMemberRoles {
+  const CompanyMemberRoles({
+    required this.userId,
+    required this.username,
+    required this.disabled,
+    required this.roles,
+    required this.roleVersion,
+  });
+
+  final String userId, username;
+  final bool disabled;
+  final List<String> roles;
+  final int roleVersion;
+
+  factory CompanyMemberRoles.fromJson(Map<String, dynamic> row) =>
+      CompanyMemberRoles(
+        userId: row['user_id'] as String,
+        username: row['username'] as String,
+        disabled: row['disabled'] as bool? ?? false,
+        roles: (row['roles'] as List).cast<String>(),
+        roleVersion: row['role_version'] as int,
+      );
+
+  CompanyMemberRoles withRoles(List<String> nextRoles, int nextVersion) =>
+      CompanyMemberRoles(
+        userId: userId,
+        username: username,
+        disabled: disabled,
+        roles: nextRoles,
+        roleVersion: nextVersion,
+      );
+}
+
+class BranchMemberRoleAssignment {
+  const BranchMemberRoleAssignment({
+    required this.userId,
+    required this.username,
+    required this.disabled,
+    required this.roles,
+    required this.version,
+  });
+
+  final String userId, username;
+  final bool disabled;
+  final List<String> roles;
+  final int version;
+
+  factory BranchMemberRoleAssignment.fromJson(Map<String, dynamic> row) =>
+      BranchMemberRoleAssignment(
+        userId: row['user_id'] as String,
+        username: row['username'] as String,
+        disabled: row['disabled'] as bool? ?? false,
+        roles: (row['roles'] as List).cast<String>(),
+        version: row['version'] as int,
+      );
+
+  BranchMemberRoleAssignment withRoles(List<String> nextRoles, int nextVersion) =>
+      BranchMemberRoleAssignment(
+        userId: userId,
+        username: username,
+        disabled: disabled,
+        roles: nextRoles,
+        version: nextVersion,
+      );
+}
+
+typedef CompanyRoleDirectoryResult = ({
+  List<CompanyRoleDefinition> roles,
+  bool canManage,
+});
+
+typedef CompanyMemberDirectoryResult = ({
+  List<CompanyMemberRoles> members,
+  bool canManage,
+});
+
+typedef BranchRoleAssignmentsResult = ({
+  String branchId,
+  List<BranchMemberRoleAssignment> assignments,
+  List<CompanyRoleDefinition> roles,
+  bool canManage,
+});
 
 class OrganizationUnit {
   const OrganizationUnit({
@@ -117,11 +557,20 @@ class EmployeeRecord {
     this.branchId,
     this.organizationUnitId,
     this.personal,
+    this.canManage = false,
+    this.canReadSensitive = false,
+    this.jobTitleAssignment,
+    this.gradeAssignment,
+    this.employmentTypeAssignment,
   });
   final String id, employeeNo, status, hireDate;
   final int version;
   final String? branchId, organizationUnitId;
   final Map<String, dynamic>? personal;
+  final bool canManage, canReadSensitive;
+  final JobTitleAssignment? jobTitleAssignment;
+  final GradeAssignment? gradeAssignment;
+  final EmploymentTypeAssignment? employmentTypeAssignment;
 
   factory EmployeeRecord.fromJson(Map<String, dynamic> row) => EmployeeRecord(
     id: row['id'] as String,
@@ -132,15 +581,560 @@ class EmployeeRecord {
     branchId: row['branch_id'] as String?,
     organizationUnitId: row['organization_unit_id'] as String?,
     personal: row['personal'] as Map<String, dynamic>?,
+    canManage: row['can_manage'] == true,
+    canReadSensitive: row['can_read_sensitive'] == true,
+    jobTitleAssignment: row['job_title_assignment'] == null
+        ? null
+        : JobTitleAssignment.fromJson(
+            Map<String, dynamic>.from(row['job_title_assignment'] as Map),
+          ),
+    gradeAssignment: row['grade_assignment'] == null
+        ? null
+        : GradeAssignment.fromJson(
+            Map<String, dynamic>.from(row['grade_assignment'] as Map),
+          ),
+    employmentTypeAssignment: row['employment_type_assignment'] == null
+        ? null
+        : EmploymentTypeAssignment.fromJson(
+            Map<String, dynamic>.from(
+              row['employment_type_assignment'] as Map,
+            ),
+          ),
   );
+}
+
+class EmployeeBatchRowResult {
+  const EmployeeBatchRowResult({
+    required this.rowIndex,
+    required this.status,
+    this.outcome,
+    this.employeeId,
+    this.errorCode,
+  });
+
+  final int rowIndex;
+  final String status;
+  final String? outcome;
+  final String? employeeId;
+  final String? errorCode;
+
+  String get effectiveStatus {
+    if (status == 'replayed' && outcome != null) return outcome!;
+    return switch (errorCode) {
+      'employee_conflict' => 'conflict',
+      'invalid_employee' => 'invalid',
+      _ => status,
+    };
+  }
+
+  factory EmployeeBatchRowResult.fromJson(Map<String, dynamic> json) {
+    final rowIndex = json['row_index'];
+    final status = json['status'];
+    final outcome = json['outcome'];
+    final employeeId = json['employee_id'];
+    final errorCode = json['error'];
+    if (rowIndex is! int ||
+        status is! String ||
+        (outcome != null && outcome is! String) ||
+        (employeeId != null && employeeId is! String) ||
+        (errorCode != null && errorCode is! String)) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    return EmployeeBatchRowResult(
+      rowIndex: rowIndex,
+      status: status,
+      outcome: outcome as String?,
+      employeeId: employeeId as String?,
+      errorCode: errorCode as String?,
+    );
+  }
+}
+
+class JobTitleRecord {
+  const JobTitleRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory JobTitleRecord.fromJson(Map<String, dynamic> row) =>
+      JobTitleRecord(
+        id: row['id'] as String,
+        companyId: row['company_id'] as String,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        version: row['version'] as int,
+        archived: row['archived'] as bool? ?? false,
+      );
+}
+
+typedef JobTitleDirectoryResult = ({
+  List<JobTitleRecord> items,
+  bool canManage,
+});
+
+class GradeRecord {
+  const GradeRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory GradeRecord.fromJson(Map<String, dynamic> row) => GradeRecord(
+    id: row['id'] as String,
+    companyId: row['company_id'] as String,
+    code: row['code'] as String,
+    names: {
+      for (final lang in ['ar', 'en', 'fr'])
+        if (row['name_$lang'] is String &&
+            (row['name_$lang'] as String).isNotEmpty)
+          lang: row['name_$lang'] as String,
+    },
+    version: row['version'] as int,
+    archived: row['archived'] as bool? ?? false,
+  );
+}
+
+typedef GradeDirectoryResult = ({List<GradeRecord> items, bool canManage});
+
+class EmploymentTypeRecord {
+  const EmploymentTypeRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.classification,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code, classification;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmploymentTypeRecord.fromJson(Map<String, dynamic> row) =>
+      EmploymentTypeRecord(
+        id: row['id'] as String,
+        companyId: row['company_id'] as String,
+        code: row['code'] as String,
+        classification: row['classification'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        version: row['version'] as int,
+        archived: row['archived'] as bool? ?? false,
+      );
+}
+
+typedef EmploymentTypeDirectoryResult = ({
+  List<EmploymentTypeRecord> items,
+  bool canManage,
+});
+
+class EmploymentTypeAssignment {
+  const EmploymentTypeAssignment({
+    required this.id,
+    required this.employmentTypeId,
+    required this.code,
+    required this.classification,
+    required this.effectiveFrom,
+    this.createdAt,
+    required this.employeeVersion,
+    required this.names,
+  });
+
+  final String id, employmentTypeId, code, classification, effectiveFrom;
+  final String? createdAt;
+  final int employeeVersion;
+  final Map<String, String> names;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmploymentTypeAssignment.fromJson(Map<String, dynamic> row) =>
+      EmploymentTypeAssignment(
+        id: row['id'] as String,
+        employmentTypeId: row['employment_type_id'] as String,
+        code: row['code'] as String,
+        classification: row['classification'] as String,
+        effectiveFrom: row['effective_from'] as String,
+        createdAt: row['created_at'] as String?,
+        employeeVersion: row['employee_version'] as int,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+      );
+}
+
+class GradeAssignment {
+  const GradeAssignment({
+    required this.gradeId,
+    required this.effectiveFrom,
+    this.createdAt,
+    required this.employeeVersion,
+    required this.code,
+    required this.names,
+  });
+
+  final String gradeId, effectiveFrom, code;
+  final String? createdAt;
+  final int employeeVersion;
+  final Map<String, String> names;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory GradeAssignment.fromJson(Map<String, dynamic> row) =>
+      GradeAssignment(
+        gradeId: row['grade_id'] as String,
+        effectiveFrom: row['effective_from'] as String,
+        createdAt: row['created_at'] as String?,
+        employeeVersion: row['employee_version'] as int,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+      );
+}
+
+class JobTitleAssignment {
+  const JobTitleAssignment({
+    required this.jobTitleId,
+    required this.effectiveFrom,
+    this.createdAt,
+    required this.employeeVersion,
+    required this.names,
+  });
+
+  final String jobTitleId, effectiveFrom;
+  final String? createdAt;
+  final int employeeVersion;
+  final Map<String, String> names;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? jobTitleId;
+
+  factory JobTitleAssignment.fromJson(Map<String, dynamic> row) =>
+      JobTitleAssignment(
+        jobTitleId: row['job_title_id'] as String,
+        effectiveFrom: row['effective_from'] as String,
+        createdAt: row['created_at'] as String?,
+        employeeVersion: row['employee_version'] as int,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+      );
 }
 
 typedef EmployeeDirectoryResult = ({
   List<EmployeeRecord> items,
   List<BranchRecord> branches,
   List<OrganizationUnit> organizationUnits,
+  Map<String, EmployeeBranchCapabilities> branchCapabilities,
   bool canManage,
   bool canReadSensitive,
+  bool canCorrectOrganizationLink,
+});
+
+typedef EmployeeExpenseClaimsDirectory = ({
+  List<Map<String, dynamic>> claims,
+  bool canRead,
+  bool canCreateDraft,
+  bool canReviseDraft,
+  bool canWithdrawDraft,
+  bool canSubmit,
+  bool canReview,
+});
+
+final class ExpenseClaimCategoryChoice {
+  const ExpenseClaimCategoryChoice({
+    required this.id,
+    required this.code,
+    required this.labelAr,
+    required this.labelEn,
+    required this.labelFr,
+  });
+
+  final String id;
+  final String code;
+  final String labelAr;
+  final String labelEn;
+  final String labelFr;
+
+  String label(String locale) => switch (locale) {
+    'ar' => labelAr,
+    'fr' => labelFr,
+    _ => labelEn,
+  };
+}
+
+typedef ExpenseClaimCategoryChoices = ({
+  List<ExpenseClaimCategoryChoice> choices,
+  bool canReadChoices,
+  bool canConfigure,
+});
+
+typedef ExpenseClaimCurrencyChoices = ({
+  List<String> choices,
+  bool canReadChoices,
+  bool canConfigure,
+});
+
+class MyExpenseClaimsResult {
+  const MyExpenseClaimsResult({
+    required this.claims,
+    required this.capabilities,
+    this.employeeVersion,
+  });
+
+  final List<Map<String, dynamic>> claims;
+  final Map<String, dynamic> capabilities;
+  final int? employeeVersion;
+
+  factory MyExpenseClaimsResult.fromJson(Map<String, dynamic> json) {
+    final rawClaims = json['claims'];
+    final rawCapabilities = json['capabilities'];
+    final rawEmployeeVersion = json['employee_version'];
+    if (rawClaims is! List || rawCapabilities is! Map ||
+        (rawEmployeeVersion != null && rawEmployeeVersion is! int)) {
+      throw const FormatException('Invalid self-service expense claims response');
+    }
+    return MyExpenseClaimsResult(
+      claims: [
+        for (final value in rawClaims)
+          _myExpenseClaimMetadata(value as Map),
+      ],
+      capabilities: _myExpenseClaimCapabilities(rawCapabilities),
+      employeeVersion: rawEmployeeVersion as int?,
+    );
+  }
+}
+
+Map<String, dynamic> _myExpenseClaimCapabilities(Map source) {
+  const fields = [
+    'can_read',
+    'can_create_draft',
+    'can_revise_draft',
+    'can_withdraw_draft',
+    'can_submit',
+    'can_review',
+    'can_resubmit',
+    'can_correct',
+  ];
+  return {
+    for (final field in fields)
+      if (source[field] is bool) field: source[field],
+  };
+}
+
+class MyExpenseClaimChoices {
+  const MyExpenseClaimChoices({
+    required this.categories,
+    required this.currencies,
+    required this.canReadChoices,
+  });
+
+  final List<ExpenseClaimCategoryChoice> categories;
+  final List<String> currencies;
+  final bool canReadChoices;
+}
+
+Map<String, dynamic> _myExpenseClaimMetadata(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = ['id', 'status', 'version', 'current_revision', 'created_at', 'updated_at'];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
+Map<String, dynamic> _myExpenseClaimDetail(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const headerFields = [
+    'id', 'status', 'version', 'current_revision', 'created_at', 'updated_at',
+  ];
+  const revisionFields = [
+    'revision', 'incurred_on', 'amount', 'currency', 'category_id',
+    'project_reference', 'cost_center_id', 'purpose', 'created_at',
+  ];
+  const historyFields = ['version', 'event', 'created_at'];
+  const cycleFields = ['cycle', 'revision', 'status', 'limit', 'steps'];
+  const limitFields = [
+    'kind', 'amount', 'match_kind', 'effective_on',
+  ];
+  const stepFields = ['step_number', 'decision', 'reason', 'decided_at'];
+  final rawClaim = row['claim'];
+  final rawRevisions = row['revisions'];
+  final rawHistory = row['history'];
+  final rawCycles = row['review_cycles'];
+  final rawCapabilities = row['capabilities'];
+  if (rawClaim is! Map || rawRevisions is! List || rawHistory is! List ||
+      rawCycles is! List || rawCapabilities is! Map) {
+    throw const FormatException('Invalid self-service expense claim detail');
+  }
+  return {
+    'claim': _pickFields(Map<String, dynamic>.from(rawClaim), headerFields),
+    'revisions': [
+      for (final value in rawRevisions)
+        _pickFields(Map<String, dynamic>.from(value as Map), revisionFields),
+    ],
+    'history': [
+      for (final value in rawHistory)
+        _pickFields(Map<String, dynamic>.from(value as Map), historyFields),
+    ],
+    'review_cycles': [
+      for (final value in rawCycles)
+        if (value is Map)
+          () {
+            final cycle = Map<String, dynamic>.from(value);
+            final limit = cycle['limit'];
+            final steps = cycle['steps'];
+            return {
+              ..._pickFields(cycle, cycleFields),
+              if (limit is Map)
+                'limit': _pickFields(Map<String, dynamic>.from(limit), limitFields),
+              if (steps is List)
+                'steps': [
+                  for (final step in steps)
+                    if (step is Map)
+                      _pickFields(Map<String, dynamic>.from(step), stepFields),
+                ],
+            };
+          }(),
+    ],
+    'capabilities': _myExpenseClaimCapabilities(rawCapabilities),
+  };
+}
+
+Map<String, dynamic> _pickFields(
+  Map<String, dynamic> source,
+  List<String> fields,
+) => {
+  for (final field in fields)
+    if (source.containsKey(field)) field: source[field],
+};
+
+Map<String, dynamic> _expenseClaimMetadata(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = [
+    'id',
+    'status',
+    'version',
+    'current_revision',
+    'branch_id_at_submission',
+    'submitted_by',
+    'created_at',
+    'updated_at',
+  ];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
+Map<String, dynamic> _expenseClaimMutationReceipt(Map source) {
+  final row = Map<String, dynamic>.from(source);
+  const fields = ['id', 'status', 'version', 'revision'];
+  return {
+    for (final field in fields)
+      if (row.containsKey(field)) field: row[field],
+  };
+}
+
+class EmployeeOrganizationLinkCorrectionCandidate {
+  const EmployeeOrganizationLinkCorrectionCandidate({
+    required this.employeeId,
+    required this.employeeNo,
+    required this.employeeVersion,
+    required this.branchId,
+    required this.organizationUnitId,
+    required this.organizationUnitCode,
+    required this.organizationUnitNames,
+  });
+
+  final String employeeId, employeeNo, organizationUnitId;
+  final String? branchId;
+  final String organizationUnitCode;
+  final int employeeVersion;
+  final Map<String, String> organizationUnitNames;
+
+  String organizationUnitName(String locale) =>
+      organizationUnitNames[locale] ??
+      organizationUnitNames['en'] ??
+      organizationUnitCode;
+
+  factory EmployeeOrganizationLinkCorrectionCandidate.fromJson(
+    Map<String, dynamic> row,
+  ) => EmployeeOrganizationLinkCorrectionCandidate(
+    employeeId: row['employee_id'] as String,
+    employeeNo: row['employee_no'] as String,
+    employeeVersion: row['employee_version'] as int,
+    branchId: row['branch_id'] as String?,
+    organizationUnitId: row['organization_unit_id'] as String,
+    organizationUnitCode: row['organization_unit_code'] as String,
+    organizationUnitNames: {
+      for (final lang in ['ar', 'en', 'fr'])
+        if (row['organization_unit_name_$lang'] is String)
+          lang: row['organization_unit_name_$lang'] as String,
+    },
+  );
+}
+
+typedef EmployeeOrganizationLinkCorrectionPage = ({
+  List<EmployeeOrganizationLinkCorrectionCandidate> items,
+  String? nextCursor,
+});
+
+typedef EmployeeBranchCapabilities = ({
+  bool canManageEmployees,
+  bool canReadSensitive,
+  bool canCreateEmployee,
+});
+
+typedef AttendanceQueuePage = ({
+  List<Map<String, dynamic>> items,
+  int page,
+  int pageSize,
+  int total,
+  int totalPages,
+  String? branchId,
 });
 
 class CompanyDashboard {
@@ -208,21 +1202,57 @@ class HostClient {
   final http.Client client;
   final bool allowLoopbackHttp;
 
-  Future<List<Map<String, dynamic>>> attendancePunches(
+  Future<AttendancePunchPage> attendancePunches(
     String token,
     String company, {
     required String from,
     required String to,
+    String? employeeId,
+    int limit = 10000,
+    int offset = 0,
   }) async {
+    if (limit < 1 || limit > 10000 || offset < 0 || offset > 100000) {
+      throw ArgumentError('Attendance punch pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/punches',
       token: token,
-      queryParameters: {'from': from, 'to': to},
+      queryParameters: {
+        'from': from,
+        'to': to,
+        'employee': ?employeeId,
+        'limit': '$limit',
+        'offset': '$offset',
+      },
     );
-    return (body['events'] as List)
+    final events = (body['events'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+    final responseLimit = body['limit'];
+    final responseOffset = body['offset'];
+    final hasMore = body['has_more'];
+    final rawNextOffset = body['next_offset'];
+    if (responseLimit != limit ||
+        responseOffset != offset ||
+        hasMore is! bool ||
+        (rawNextOffset != null && rawNextOffset is! int) ||
+        events.length > limit) {
+      throw const FormatException('Invalid attendance punch page.');
+    }
+    final nextOffset = rawNextOffset as int?;
+    if ((hasMore &&
+            (nextOffset != offset + events.length || events.isEmpty)) ||
+        (!hasMore && nextOffset != null)) {
+      throw const FormatException('Invalid attendance punch continuation.');
+    }
+    return (
+      events: events,
+      limit: limit,
+      offset: offset,
+      hasMore: hasMore,
+      nextOffset: nextOffset,
+    );
   }
 
   Future<Map<String, dynamic>> attendanceReport(
@@ -331,18 +1361,33 @@ class HostClient {
     return Map<String, dynamic>.from(body['overtime'] as Map);
   }
 
-  Future<List<Map<String, dynamic>>> unmappedAttendanceEvents(
+  Future<AttendanceQueuePage> unmappedAttendanceEvents(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/unmapped',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['events'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['events'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<List<Map<String, dynamic>>> attendanceDevices(
@@ -361,12 +1406,26 @@ class HostClient {
 
   Future<List<Map<String, dynamic>>> attendanceHolidays(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    String? employeeId,
+    String? employmentTypeId,
+  }) async {
+    final targets = [branchId, employeeId, employmentTypeId]
+        .whereType<String>()
+        .length;
+    if (targets > 1) {
+      throw ArgumentError('Choose one holiday applicability context.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/holidays',
       token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+        if (employeeId != null) 'employee_id': employeeId,
+        if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+      },
     );
     return (body['holidays'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
@@ -464,6 +1523,41 @@ class HostClient {
       },
     );
     return Map<String, dynamic>.from(body['review'] as Map);
+  }
+
+  Future<Map<String, dynamic>> createAttendanceHolidayApplicabilityRule(
+    String token,
+    String company,
+    String holidayId,
+    String operation, {
+    String? branchId,
+    String? employeeId,
+    String? employmentTypeId,
+    required String effectiveFrom,
+    required String applicability,
+    required String reason,
+  }) async {
+    final targets = [branchId, employeeId, employmentTypeId]
+        .whereType<String>()
+        .length;
+    if (targets != 1) {
+      throw ArgumentError('Choose exactly one holiday applicability target.');
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/attendance/holidays/$holidayId/applicability-rules',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        if (branchId != null) 'branch_id': branchId,
+        if (employeeId != null) 'employee_id': employeeId,
+        if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+        'effective_from': effectiveFrom,
+        'applicability': applicability,
+        'reason': reason,
+      },
+    );
+    return Map<String, dynamic>.from(body['rule'] as Map);
   }
 
   Future<Map<String, dynamic>> importAttendancePublicHolidayCalendar(
@@ -684,18 +1778,33 @@ class HostClient {
           ))['result']
           as Map<String, dynamic>;
 
-  Future<List<Map<String, dynamic>>> attendanceCorrections(
+  Future<AttendanceQueuePage> attendanceCorrections(
     String token,
-    String company,
-  ) async {
+    String company, {
+    String? branchId,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
     final body = await _request(
       'GET',
       '/v1/companies/$company/attendance/corrections',
       token: token,
+      queryParameters: {
+        'page': '$page',
+        'page_size': '$pageSize',
+        'branch_id': ?branchId,
+      },
     );
-    return (body['corrections'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    return (
+      items: (body['corrections'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+      page: body['page'] as int,
+      pageSize: body['page_size'] as int,
+      total: body['total'] as int,
+      totalPages: body['total_pages'] as int,
+      branchId: body['branch_id'] as String?,
+    );
   }
 
   Future<void> requestAttendanceCorrection(
@@ -785,6 +1894,253 @@ class HostClient {
     );
   }
 
+  Future<List<Map<String, dynamic>>> fleetVehicles(
+    String token,
+    String company, {
+    String? branchId,
+    String? status,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+        if (status != null) 'status': status,
+      },
+    );
+    return (body['vehicles'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> fleetVehicle(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
+  Future<Map<String, dynamic>> createFleetVehicle(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
+  Future<Map<String, dynamic>> updateFleetVehicle(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'PATCH',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['vehicle'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetAssignments(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/assignments',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetAssignment(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/assignments',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['assignment'] as Map);
+  }
+
+  Future<Map<String, dynamic>> returnFleetAssignment(
+    String token,
+    String company,
+    Map<String, dynamic> assignment,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'PATCH',
+      '/v1/companies/$company/fleet/assignments/${assignment['id']}/return',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${assignment['version']}',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['assignment'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetServiceRecords(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/service-records',
+      token: token,
+    );
+    return (body['service_records'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetServiceRecord(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/service-records',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['service_record'] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fleetExpenseRecords(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/expense-records',
+      token: token,
+    );
+    return (body['expense_records'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> fleetVehicleHistory(
+    String token,
+    String company,
+    String vehicleId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/history',
+      token: token,
+    );
+    return (body['history'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createFleetExpenseRecord(
+    String token,
+    String company,
+    String vehicleId,
+    int vehicleVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/fleet/vehicles/$vehicleId/expense-records',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$vehicleVersion',
+      },
+      body: fields,
+    );
+    return Map<String, dynamic>.from(body['expense_record'] as Map);
+  }
+
+  Future<Map<String, dynamic>> fleetSummary(
+    String token,
+    String company, {
+    String? from,
+    String? to,
+    String? branchId,
+  }) =>
+      _request(
+        'GET',
+        '/v1/companies/$company/fleet/reports/summary',
+        token: token,
+        queryParameters: {
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+          if (branchId != null) 'branch_id': branchId,
+        },
+      );
+
+  Future<bool> fleetCanManage(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/fleet/capabilities',
+      token: token,
+      queryParameters: {if (branchId != null) 'branch_id': branchId},
+    );
+    final rawCapabilities = body['capabilities'];
+    if (rawCapabilities is! Map) return false;
+    return Map<String, dynamic>.from(rawCapabilities)['can_manage'] == true;
+  }
+
   Future<String> signIn(String name, String password) async {
     final body = await _request(
       'POST',
@@ -803,6 +2159,124 @@ class HostClient {
         .map((row) => Company.fromJson(row as Map<String, dynamic>))
         .toList();
     return (items: items, canCreate: body['can_create'] == true);
+  }
+
+  Future<CompanyRoleDirectoryResult> companyRoles(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/roles',
+      token: token,
+    );
+    return (
+      roles: (body['roles'] as List)
+          .map(
+            (row) =>
+                CompanyRoleDefinition.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<CompanyMemberDirectoryResult> companyMembers(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/members',
+      token: token,
+    );
+    return (
+      members: (body['members'] as List)
+          .map(
+            (row) =>
+                CompanyMemberRoles.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<BranchRoleAssignmentsResult> branchRoleAssignments(
+    String token,
+    String company,
+    String branch,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/branches/$branch/role-assignments',
+      token: token,
+    );
+    return (
+      branchId: body['branch_id'] as String,
+      assignments: (body['assignments'] as List)
+          .map(
+            (row) => BranchMemberRoleAssignment.fromJson(
+              row as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+      roles: (body['roles'] as List)
+          .map(
+            (row) => CompanyRoleDefinition.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<BranchMemberRoleAssignment> updateBranchMemberRoles(
+    String token,
+    String company,
+    String branch,
+    BranchMemberRoleAssignment member,
+    String operation,
+    List<String> roles,
+  ) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/branches/$branch/members/${member.userId}/roles',
+      token: token,
+      body: {'roles': roles},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${member.version}',
+      },
+    );
+    if (body['branch_id'] != branch || body['user_id'] != member.userId) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return member.withRoles(
+      (body['roles'] as List).cast<String>(),
+      body['version'] as int,
+    );
+  }
+
+  Future<CompanyMemberRoles> updateCompanyMemberRoles(
+    String token,
+    String company,
+    CompanyMemberRoles member,
+    String operation,
+    List<String> roles,
+  ) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/members/${member.userId}/roles',
+      token: token,
+      body: {'roles': roles},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${member.roleVersion}',
+      },
+    );
+    return member.withRoles(
+      (body['roles'] as List).cast<String>(),
+      body['role_version'] as int,
+    );
   }
 
   Future<void> writeCompany(
@@ -908,18 +2382,78 @@ class HostClient {
       '/v1/companies/$company/employees',
       token: token,
     );
+    final branchRows = (body['branches'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     return (
       items: (body['employees'] as List)
           .map((row) => EmployeeRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
-      branches: (body['branches'] as List? ?? const [])
-          .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
+      branches: branchRows
+          .map(BranchRecord.fromJson)
           .toList(),
+      branchCapabilities: {
+        for (final row in branchRows)
+          row['id'] as String: (
+            canManageEmployees: row['can_manage_employees'] == true,
+            canReadSensitive: row['can_read_sensitive'] == true,
+            canCreateEmployee: row['can_create_employee'] == true,
+          ),
+      },
       organizationUnits: (body['organization_units'] as List? ?? const [])
           .map((row) => OrganizationUnit.fromJson(row as Map<String, dynamic>))
           .toList(),
       canManage: body['can_manage'] == true,
       canReadSensitive: body['can_read_sensitive'] == true,
+      canCorrectOrganizationLink:
+          body['can_correct_organization_link'] == true,
+    );
+  }
+
+  Future<EmployeeOrganizationLinkCorrectionPage>
+  employeeOrganizationLinkCorrections(
+    String token,
+    String company, {
+    String? cursor,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/organization-link-corrections',
+      token: token,
+      queryParameters: {'limit': '50', 'cursor': ?cursor},
+    );
+    final items = (body['corrections'] as List)
+        .map(
+          (row) => EmployeeOrganizationLinkCorrectionCandidate.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
+    final nextCursor = body['next_cursor'];
+    if (nextCursor != null && (nextCursor is! String || nextCursor.isEmpty)) {
+      throw const FormatException('Invalid correction cursor.');
+    }
+    if (items.length > 50 || (nextCursor != null && items.isEmpty)) {
+      throw const FormatException('Invalid correction page.');
+    }
+    return (items: items, nextCursor: nextCursor as String?);
+  }
+
+  Future<void> correctEmployeeOrganizationLink(
+    String token,
+    String company,
+    EmployeeOrganizationLinkCorrectionCandidate candidate,
+    String operation,
+    String reason,
+  ) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/employees/${candidate.employeeId}/organization-link-correction',
+      token: token,
+      body: {'reason': reason},
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${candidate.employeeVersion}',
+      },
     );
   }
 
@@ -932,35 +2466,253 @@ class HostClient {
     return CompanyDashboard.fromJson(body);
   }
 
-  Future<void> createEmployee(
+  Future<EmployeeRecord> createEmployee(
     String token,
     String company,
     String operation,
-    Map<String, Object?> fields,
-  ) async {
-    await _request(
+    Map<String, Object?> fields, {
+    String? jobTitleId,
+    String? jobTitleEffectiveFrom,
+    String? gradeId,
+    String? gradeEffectiveFrom,
+    String? employmentTypeId,
+    String? employmentTypeEffectiveFrom,
+  }) async {
+    final bodyFields = <String, Object?>{
+      ...fields,
+      if (jobTitleId != null) 'job_title_id': jobTitleId,
+      if (jobTitleEffectiveFrom != null)
+        'job_title_effective_from': jobTitleEffectiveFrom,
+      if (gradeId != null) 'grade_id': gradeId,
+      if (gradeEffectiveFrom != null)
+        'grade_effective_from': gradeEffectiveFrom,
+      if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+      if (employmentTypeEffectiveFrom != null)
+        'employment_type_effective_from': employmentTypeEffectiveFrom,
+    };
+    final body = await _request(
       'POST',
       '/v1/companies/$company/employees',
       token: token,
-      body: fields,
+      body: bodyFields,
       headers: {'x-operation-id': operation},
+    );
+    return EmployeeRecord.fromJson(
+      Map<String, dynamic>.from(body['employee'] as Map),
     );
   }
 
-  Future<void> updateEmployee(
+  Future<EmployeeRecord> updateEmployee(
     String token,
     String company,
     EmployeeRecord employee,
     String operation,
-    Map<String, Object?> fields,
-  ) async {
-    await _request(
+    Map<String, Object?> fields, {
+    String? sourceBranchId,
+    String? jobTitleId,
+    String? jobTitleEffectiveFrom,
+    String? gradeId,
+    String? gradeEffectiveFrom,
+    String? employmentTypeId,
+    String? employmentTypeEffectiveFrom,
+  }) async {
+    final bodyFields = <String, Object?>{
+      ...fields,
+      'source_branch_id': sourceBranchId ?? employee.branchId,
+      if (jobTitleId != null) 'job_title_id': jobTitleId,
+      if (jobTitleEffectiveFrom != null)
+        'job_title_effective_from': jobTitleEffectiveFrom,
+      if (gradeId != null) 'grade_id': gradeId,
+      if (gradeEffectiveFrom != null)
+        'grade_effective_from': gradeEffectiveFrom,
+      if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+      if (employmentTypeEffectiveFrom != null)
+        'employment_type_effective_from': employmentTypeEffectiveFrom,
+    };
+    final body = await _request(
       'PUT',
       '/v1/companies/$company/employees/${employee.id}',
       token: token,
-      body: fields,
+      body: bodyFields,
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
+    return EmployeeRecord.fromJson(
+      Map<String, dynamic>.from(body['employee'] as Map),
+    );
+  }
+
+  Future<List<EmployeeBatchRowResult>> batchEmployees(
+    String token,
+    String company, {
+    required String mode,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    if ((mode != 'create' && mode != 'update') ||
+        rows.isEmpty ||
+        rows.length > 500) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+    }
+    final operations = <String>{};
+    final targets = <String>{};
+    for (final row in rows) {
+      final operation = row['operation_id'];
+      if (operation is! String || !operations.add(operation)) {
+        throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+      }
+      if (mode == 'update') {
+        final employeeId = row['employee_id'];
+        if (employeeId is! String || !targets.add(employeeId)) {
+          throw const HostError(ApiFailure.unavailable, code: 'batch_invalid');
+        }
+      }
+    }
+    final request = <String, Object?>{'mode': mode, 'rows': rows};
+    if (utf8.encode(jsonEncode(request)).length > 8 * 1024 * 1024) {
+      throw const HostError(ApiFailure.unavailable, code: 'batch_too_large');
+    }
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/bulk',
+      token: token,
+      body: request,
+    );
+    final rawResults = body['results'];
+    if (rawResults is! List || rawResults.length != rows.length) {
+      throw const FormatException('employee_batch_result_invalid');
+    }
+    final results = <EmployeeBatchRowResult>[];
+    const statuses = {'created', 'updated', 'replayed', 'invalid', 'conflict'};
+    for (var index = 0; index < rawResults.length; index++) {
+      final raw = rawResults[index];
+      if (raw is! Map) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      final result = EmployeeBatchRowResult.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+      if (result.rowIndex != index || !statuses.contains(result.status)) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if (result.status == 'replayed') {
+        if ((result.outcome != null &&
+                !{'invalid', 'conflict'}.contains(result.outcome)) ||
+            (result.outcome == null && result.errorCode != null) ||
+            (result.outcome != null && result.employeeId != null)) {
+          throw const FormatException('employee_batch_result_invalid');
+        }
+      } else if (result.outcome != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'created' || result.status == 'updated') &&
+          result.errorCode != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      if ((result.status == 'invalid' || result.status == 'conflict') &&
+          result.employeeId != null) {
+        throw const FormatException('employee_batch_result_invalid');
+      }
+      results.add(result);
+    }
+    return results;
+  }
+
+  Future<JobTitleDirectoryResult> jobTitles(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/job-titles',
+      token: token,
+    );
+    return (
+      items: (body['job_titles'] as List)
+          .map((row) => JobTitleRecord.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<List<JobTitleAssignment>> employeeJobTitleAssignments(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/job-titles',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => JobTitleAssignment.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<GradeDirectoryResult> grades(String token, String company) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/grades',
+      token: token,
+    );
+    return (
+      items: (body['grades'] as List)
+          .map((row) => GradeRecord.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<List<GradeAssignment>> employeeGrades(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/grades',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map((row) => GradeAssignment.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<EmploymentTypeDirectoryResult> employmentTypes(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employment-types',
+      token: token,
+    );
+    return (
+      items: (body['employment_types'] as List)
+          .map(
+            (row) => EmploymentTypeRecord.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<List<EmploymentTypeAssignment>> employeeEmploymentTypes(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/employment-types',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map(
+          (row) => EmploymentTypeAssignment.fromJson(
+            row as Map<String, dynamic>,
+          ),
+        )
+        .toList();
   }
 
   Future<void> transferEmployee(
@@ -975,7 +2727,11 @@ class HostClient {
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/transfer',
       token: token,
-      body: {'branch_id': branchId, 'organization_unit_id': organizationUnitId},
+      body: {
+        'source_branch_id': employee.branchId,
+        'branch_id': branchId,
+        'organization_unit_id': organizationUnitId,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -986,13 +2742,18 @@ class HostClient {
     EmployeeRecord employee,
     String operation,
     String status, {
+    required String? sourceBranchId,
     String? rehireDate,
   }) async {
     await _request(
       'PATCH',
       '/v1/companies/$company/employees/${employee.id}/status',
       token: token,
-      body: {'status': status, 'hire_date': ?rehireDate},
+      body: {
+        'source_branch_id': sourceBranchId,
+        'status': status,
+        'hire_date': ?rehireDate,
+      },
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1007,6 +2768,7 @@ class HostClient {
       'DELETE',
       '/v1/companies/$company/employees/${employee.id}',
       token: token,
+      body: {'source_branch_id': employee.branchId},
       headers: {'x-operation-id': operation, 'if-match': '${employee.version}'},
     );
   }
@@ -1092,8 +2854,10 @@ class HostClient {
     String operation, {
     required int version,
     required String effectiveFrom,
-    required String newTitle,
+    required String? newTitle,
     required String reason,
+    String? jobTitleId,
+    Map<String, Object?>? salary,
   }) async {
     final body = await _request(
       'POST',
@@ -1101,8 +2865,10 @@ class HostClient {
       token: token,
       body: {
         'effective_from': effectiveFrom,
-        'new_title': newTitle,
+        if (jobTitleId == null && newTitle != null) 'new_title': newTitle,
         'reason': reason,
+        if (jobTitleId != null) 'job_title_id': jobTitleId,
+        if (salary != null) 'salary': salary,
       },
       headers: {'x-operation-id': operation, 'if-match': '$version'},
     );
@@ -1259,6 +3025,58 @@ class HostClient {
         .toList();
   }
 
+  Future<Map<String, dynamic>> employeeContractEligibilityEvents(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    Map<String, dynamic> contract,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/contracts/${contract['id']}/eligibility-events',
+      token: token,
+    );
+    final rawEvents = body['events'];
+    final version = body['version'];
+    if (rawEvents is! List || version is! int || version < 0) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return {
+      'version': version,
+      'events': rawEvents
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList(),
+    };
+  }
+
+  Future<Map<String, dynamic>> addEmployeeContractEligibilityEvent(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    Map<String, dynamic> contract,
+    String operation,
+    int version, {
+    required String eligibility,
+    required String effectiveOn,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/contracts/${contract['id']}/eligibility-events',
+      token: token,
+      body: {'eligibility': eligibility, 'effective_on': effectiveOn},
+      headers: {'x-operation-id': operation, 'if-match': '$version'},
+    );
+    final event = body['event'];
+    final newVersion = body['version'];
+    if (event is! Map || newVersion is! int || newVersion < 1) {
+      throw const HostError(ApiFailure.unavailable);
+    }
+    return {
+      'event': Map<String, dynamic>.from(event),
+      'version': newVersion,
+    };
+  }
+
   Future<Map<String, dynamic>> addEmployeeContractRevision(
     String token,
     String company,
@@ -1341,12 +3159,21 @@ class HostClient {
 
   Future<Map<String, dynamic>> employeeContractExpiries(
     String token,
-    String company,
-  ) async {
+    String company, {
+    int limit = 100,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > 500 || cursor?.isEmpty == true) {
+      throw ArgumentError('Contract expiry pagination is out of range.');
+    }
     final body = await _request(
       'GET',
       '/v1/companies/$company/contract-expiries',
       token: token,
+      queryParameters: {
+        'limit': '$limit',
+        if (cursor != null) 'cursor': cursor,
+      },
     );
     return Map<String, dynamic>.from(body);
   }
@@ -1529,6 +3356,186 @@ class HostClient {
       'units_per_payroll_period': unitsPerPayrollPeriod,
       'effective_from': effectiveFrom,
     },
+  );
+
+  Future<List<Map<String, dynamic>>> companyLeaveBalancePolicies(
+    String token,
+    String company, {
+    String? leaveType,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      queryParameters: {
+        if (leaveType != null) 'leave_type': leaveType,
+      },
+    );
+    return (body['policies'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createCompanyLeaveBalancePolicy(
+    String token,
+    String company, {
+    required String operationId,
+    required String leaveType,
+    required String effectiveFrom,
+    required Map<String, dynamic> configuration,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/leaves/balance-policies',
+      token: token,
+      headers: {'x-operation-id': operationId},
+      body: {
+        'leave_type': leaveType,
+        'effective_from': effectiveFrom,
+        'configuration': configuration,
+      },
+    );
+    return Map<String, dynamic>.from(body['policy'] as Map);
+  }
+
+  Future<Map<String, dynamic>> employeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String leaveType,
+    required String asOf,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances',
+    token: token,
+    queryParameters: {'leave_type': leaveType, 'as_of': asOf},
+  );
+
+  Future<Map<String, dynamic>> accrueEmployeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required int ledgerVersion,
+    required String leaveType,
+    required String throughDate,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/accruals',
+    token: token,
+    headers: {
+      'x-operation-id': operationId,
+      'if-match': '$ledgerVersion',
+    },
+    body: {'leave_type': leaveType, 'through_date': throughDate},
+  );
+
+  Future<Map<String, dynamic>> employeeLeaveBalanceAllocationCandidates(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String leaveType,
+    required String effectiveOn,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/allocation-candidates',
+    token: token,
+    queryParameters: {
+      'leave_type': leaveType,
+      'effective_on': effectiveOn,
+    },
+  );
+
+  Future<Map<String, dynamic>> adjustEmployeeLeaveBalance(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required int ledgerVersion,
+    required String leaveType,
+    required String amount,
+    required String unit,
+    required String effectiveOn,
+    required Map<String, String> source,
+    required String reason,
+    List<Map<String, String>>? allocations,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/adjustments',
+    token: token,
+    headers: {
+      'x-operation-id': operationId,
+      'if-match': '$ledgerVersion',
+    },
+    body: {
+      'leave_type': leaveType,
+      'amount': amount,
+      'unit': unit,
+      'effective_on': effectiveOn,
+      'source': source,
+      'reason': reason,
+      if (allocations != null) 'allocations': allocations,
+    },
+  );
+
+  Future<Map<String, dynamic>> prepareEmployeeLeaveBalanceOpening(
+    String token,
+    String company,
+    EmployeeRecord employee, {
+    required String operationId,
+    required String leaveType,
+    required String amount,
+    required String unit,
+    required String effectiveOn,
+    required Map<String, String> source,
+    required String reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports',
+    token: token,
+    headers: {'x-operation-id': operationId},
+    body: {
+      'leave_type': leaveType,
+      'amount': amount,
+      'unit': unit,
+      'effective_on': effectiveOn,
+      'source': source,
+      'reason': reason,
+    },
+  );
+
+  Future<List<Map<String, dynamic>>> employeeLeaveBalanceOpeningRequests(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports',
+      token: token,
+    );
+    return (body['requests'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> reviewEmployeeLeaveBalanceOpening(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String requestId, {
+    required String decision,
+    required int ledgerVersion,
+    required String operationId,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/leave-balances/opening-imports/$requestId/review',
+    token: token,
+    headers: {
+      'if-match': '$ledgerVersion',
+      'x-operation-id': operationId,
+    },
+    body: {'decision': decision},
   );
 
   Future<List<Map<String, dynamic>>> companyNightShiftAllowancePolicies(
@@ -2284,6 +4291,579 @@ class HostClient {
         .toList();
   }
 
+  Future<EmployeeExpenseClaimsDirectory> employeeExpenseClaims(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims',
+      token: token,
+    );
+    final rawClaims = body['claims'];
+    final rawCapabilities = body['capabilities'];
+    if (rawClaims is! List || rawCapabilities is! Map) {
+      throw const FormatException('Invalid expense claims response');
+    }
+    final capabilities = Map<String, dynamic>.from(rawCapabilities);
+    return (
+      claims: [
+        for (final row in rawClaims)
+          _expenseClaimMetadata(row as Map),
+      ],
+      canRead: capabilities['can_read'] == true,
+      canCreateDraft: capabilities['can_create_draft'] == true,
+      canReviseDraft: capabilities['can_revise_draft'] == true,
+      canWithdrawDraft: capabilities['can_withdraw_draft'] == true,
+      canSubmit: capabilities['can_submit'] == true,
+      canReview: capabilities['can_review'] == true,
+    );
+  }
+
+  Future<MyExpenseClaimsResult> myExpenseClaims(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claims',
+      token: token,
+    );
+    return MyExpenseClaimsResult.fromJson(body);
+  }
+
+  Future<MyExpenseClaimChoices> myExpenseClaimChoices(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claim-choices',
+      token: token,
+    );
+    final rawCategories = body['categories'];
+    final rawCurrencies = body['currencies'];
+    final capabilities = body['capabilities'];
+    if (rawCategories is! List || rawCurrencies is! List ||
+        capabilities is! Map || capabilities['can_read_choices'] is! bool) {
+      throw const FormatException('Invalid self-service expense choices');
+    }
+    return MyExpenseClaimChoices(
+      categories: [
+        for (final value in rawCategories)
+          _expenseClaimCategoryChoice(Map<String, dynamic>.from(value as Map)),
+      ],
+      currencies: [
+        for (final value in rawCurrencies)
+          _expenseClaimCurrencyCode(value as String),
+      ],
+      canReadChoices: capabilities['can_read_choices'] == true,
+    );
+  }
+
+  Future<Map<String, dynamic>> createMyExpenseClaimDraft(
+    String token,
+    String company,
+    int employeeVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$employeeVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> myExpenseClaimDetail(
+    String token,
+    String company,
+    String claimId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/my-expense-claims/$claimId',
+      token: token,
+    );
+    return _myExpenseClaimDetail(body);
+  }
+
+  Future<Map<String, dynamic>> reviseMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _myExpenseClaimMutation(
+    token, company, claimId, 'revisions', claimVersion, operation, fields,
+  );
+
+  Future<Map<String, dynamic>> correctMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _myExpenseClaimMutation(
+    token, company, claimId, 'corrections', claimVersion, operation, fields,
+  );
+
+  Future<Map<String, dynamic>> submitMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required bool resubmit,
+  }) => _myExpenseClaimMutation(
+    token, company, claimId, resubmit ? 'resubmit' : 'submit',
+    claimVersion, operation, const {},
+  );
+
+  Future<Map<String, dynamic>> withdrawMyExpenseClaim(
+    String token,
+    String company,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims/$claimId/withdraw',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> _myExpenseClaimMutation(
+    String token,
+    String company,
+    String claimId,
+    String action,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/my-expense-claims/$claimId/$action',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<ExpenseClaimCategoryChoices> expenseClaimDraftCategories(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['categories'];
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    if (raw is! List) throw const FormatException('Invalid expense categories');
+    final choices = <ExpenseClaimCategoryChoice>[];
+    for (final value in raw) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      if (row.containsKey('active') && row['active'] is! bool) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (row['active'] == false) continue;
+      choices.add(_expenseClaimCategoryChoice(row));
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  Future<ExpenseClaimCurrencyChoices> expenseClaimDraftCurrencies(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-currencies',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final raw = body['currencies'];
+    if (raw is! List) throw const FormatException('Invalid expense currencies');
+    final capabilities = _expenseClaimChoiceCapabilities(body['capabilities']);
+    final choices = <String>[];
+    for (final value in raw) {
+      if (value is String) {
+        choices.add(_expenseClaimCurrencyCode(value));
+        continue;
+      }
+      if (value is Map) {
+        final row = Map<String, dynamic>.from(value);
+        if (row.containsKey('active') && row['active'] is! bool) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        if (row['active'] == false) continue;
+        final currency = row['currency'];
+        if (currency is! String) {
+          throw const FormatException('Invalid expense currency choice');
+        }
+        choices.add(_expenseClaimCurrencyCode(currency));
+        continue;
+      }
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return (
+      choices: choices,
+      canReadChoices: capabilities.$1,
+      canConfigure: capabilities.$2,
+    );
+  }
+
+  (bool, bool) _expenseClaimChoiceCapabilities(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    final capabilities = Map<String, dynamic>.from(value);
+    if (capabilities['can_read_choices'] is! bool ||
+        capabilities['can_configure'] is! bool) {
+      throw const FormatException('Invalid expense choice capabilities');
+    }
+    return (
+      capabilities['can_read_choices'] as bool,
+      capabilities['can_configure'] as bool,
+    );
+  }
+
+  ExpenseClaimCategoryChoice _expenseClaimCategoryChoice(
+    Map<String, dynamic> row,
+  ) {
+    final id = row['id'];
+    final code = row['code'];
+    final labelAr = row['label_ar'];
+    final labelEn = row['label_en'];
+    final labelFr = row['label_fr'];
+    if (id is! String ||
+        code is! String ||
+        labelAr is! String ||
+        labelEn is! String ||
+        labelFr is! String) {
+      throw const FormatException('Invalid expense category choice');
+    }
+    return ExpenseClaimCategoryChoice(
+      id: id,
+      code: code,
+      labelAr: labelAr,
+      labelEn: labelEn,
+      labelFr: labelFr,
+    );
+  }
+
+  String _expenseClaimCurrencyCode(String value) {
+    if (!RegExp(r'^[A-Z]{3}$').hasMatch(value)) {
+      throw const FormatException('Invalid expense currency choice');
+    }
+    return value;
+  }
+
+  Future<Map<String, dynamic>> employeeExpenseClaimDetail(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body);
+  }
+
+  Future<Set<String>> activeExpenseClaimCategoryIds(
+    String token,
+    String company, {
+    required String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/expense-claim-categories',
+      token: token,
+      queryParameters: branchId == null ? null : {'branch_id': branchId},
+    );
+    final capabilities = body['capabilities'];
+    if (capabilities is! Map || capabilities['can_read_choices'] != true) {
+      throw const HostError(ApiFailure.forbidden);
+    }
+    final rows = body['categories'];
+    if (rows is! List) {
+      throw const FormatException('Invalid expense category choices');
+    }
+    final ids = <String>{};
+    for (final value in rows) {
+      if (value is! Map) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      final row = Map<String, dynamic>.from(value);
+      final id = row['id'];
+      final active = row['active'];
+      if (id is! String ||
+          (row.containsKey('active') && active is! bool)) {
+        throw const FormatException('Invalid expense category choice');
+      }
+      if (active != false) ids.add(id);
+    }
+    return ids;
+  }
+
+  Future<Map<String, dynamic>> createEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${employee.version}',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> reviseEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/revisions',
+      token: token,
+      body: fields,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> withdrawEmployeeExpenseClaimDraft(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/withdraw',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$claimVersion',
+      },
+    );
+    return _expenseClaimMutationReceipt(body['claim'] as Map);
+  }
+
+  Future<Map<String, dynamic>> expenseClaimCategories(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-categories',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCategory(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? categoryId,
+    int? version,
+  }) => _request(
+    categoryId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-categories${categoryId == null ? '' : '/$categoryId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimCurrencies(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-currencies',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimCurrency(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? currency,
+    int? version,
+  }) => _request(
+    currency == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-currencies${currency == null ? '' : '/$currency'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewPolicy(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-policies',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
+  Future<Map<String, dynamic>> saveExpenseClaimReviewPolicy(
+    String token,
+    String company,
+    String operation,
+    Map<String, Object?> fields, {
+    String? policyId,
+    int? version,
+  }) => _request(
+    policyId == null ? 'POST' : 'PATCH',
+    '/v1/companies/$company/expense-claim-review-policies${policyId == null ? '' : '/$policyId'}',
+    token: token,
+    body: fields,
+    headers: {
+      'x-operation-id': operation,
+      if (version != null) 'if-match': '$version',
+    },
+  );
+
+  Future<Map<String, dynamic>> submitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/submit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> resubmitEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/resubmit',
+    token: token,
+    body: const {},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> correctEmployeeExpenseClaim(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String claimId,
+    int claimVersion,
+    String operation,
+    Map<String, Object?> fields,
+  ) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/expense-claims/$claimId/corrections',
+    token: token,
+    body: fields,
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> reviewExpenseClaim(
+    String token,
+    String company,
+    String employeeId,
+    String claimId,
+    int claimVersion,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/$employeeId/expense-claims/$claimId/review',
+    token: token,
+    body: {'decision': decision, 'reason': reason},
+    headers: {'x-operation-id': operation, 'if-match': '$claimVersion'},
+  );
+
+  Future<Map<String, dynamic>> expenseClaimReviewQueue(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/expense-claim-review-queue',
+    token: token,
+    queryParameters: {if (branchId != null) 'branch_id': branchId},
+  );
+
   Future<List<Map<String, dynamic>>> employeeAssets(
     String token,
     String company,
@@ -2449,6 +5029,335 @@ class HostClient {
     return (body['training'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+  }
+
+  Future<TrainingProvidersResult> trainingProviders(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/providers',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingProvidersResult(
+      providers: (body['providers'] as List)
+          .map(
+            (row) => TrainingProviderRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<void> createTrainingProvider(
+    String token,
+    String company,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/providers',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingProvider(
+    String token,
+    String company,
+    String providerId,
+    int version,
+    String operation, {
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingProviderStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/providers/$providerId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<TrainingCoursesResult> trainingCourses(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/courses',
+      token: token,
+    );
+    final capabilities = TrainingCatalogCapabilities.fromJson(
+      Map<String, dynamic>.from(body['capabilities'] as Map),
+    );
+    return TrainingCoursesResult(
+      courses: (body['courses'] as List)
+          .map(
+            (row) => TrainingCourseRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: capabilities,
+    );
+  }
+
+  Future<TrainingInstructorsResult> trainingInstructors(
+    String token,
+    String company, {
+    String? providerId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      queryParameters: {
+        if (providerId != null) 'provider_id': providerId,
+      },
+    );
+    return TrainingInstructorsResult(
+      instructors: (body['instructors'] as List)
+          .map(
+            (row) => TrainingInstructorRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingInstructor(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/instructors',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingInstructor(
+    String token,
+    String company,
+    String instructorId,
+    int version,
+    String operation, {
+    required String? providerId,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required TrainingInstructorStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/instructors/$instructorId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'provider_id': providerId,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> createTrainingCourse(
+    String token,
+    String company,
+    String operation, {
+    required String? providerId,
+    required String? code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+    required String? descriptionAr,
+    required String? descriptionEn,
+    required String? descriptionFr,
+    required TrainingCourseType trainingType,
+    required TrainingCourseStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/courses',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'provider_id': providerId,
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+        'description_ar': descriptionAr,
+        'description_en': descriptionEn,
+        'description_fr': descriptionFr,
+        'training_type': trainingType.name,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> setTrainingCourseType(
+    String token,
+    String company,
+    TrainingCourseRecord course,
+    String operation, {
+    required TrainingCourseType trainingType,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/courses/${course.id}/type',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${course.version}',
+      },
+      body: {'training_type': trainingType.name},
+    );
+  }
+
+  Future<TrainingSessionsResult> trainingSessions(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+      },
+    );
+    return TrainingSessionsResult(
+      sessions: (body['sessions'] as List)
+          .map(
+            (row) => TrainingSessionRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      capabilities: TrainingCatalogCapabilities.fromJson(
+        Map<String, dynamic>.from(body['capabilities'] as Map),
+      ),
+    );
+  }
+
+  Future<void> createTrainingSession(
+    String token,
+    String company,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/training/sessions',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
+        'status': status.name,
+      },
+    );
+  }
+
+  Future<void> updateTrainingSession(
+    String token,
+    String company,
+    String sessionId,
+    int version,
+    String operation, {
+    required String courseId,
+    required String? branchId,
+    required TrainingDeliveryMode deliveryMode,
+    required String? location,
+    required String startsAt,
+    required String endsAt,
+    required int? capacity,
+    required TrainingSessionStatus status,
+  }) async {
+    await _request(
+      'PATCH',
+      '/v1/companies/$company/training/sessions/$sessionId',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '$version',
+      },
+      body: {
+        'course_id': courseId,
+        'branch_id': branchId,
+        'delivery_mode': deliveryMode.name,
+        'location': location,
+        'starts_at': startsAt,
+        'ends_at': endsAt,
+        'capacity': capacity,
+        'status': status.name,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> recordEmployeeTraining(
@@ -2672,6 +5581,368 @@ class HostClient {
     return (body['history'] as List).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> employeeServiceHistory(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/service-history',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> createEmployeeServiceEvent(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation,
+    int serviceHistoryVersion, {
+    required String eventType,
+    required String effectiveOn,
+    required String reason,
+    required String sourceKind,
+    required String sourceReference,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/service-history/events',
+    token: token,
+    body: {
+      'event_type': eventType,
+      'effective_on': effectiveOn,
+      'reason': reason,
+      'source': {'kind': sourceKind, 'reference': sourceReference},
+    },
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$serviceHistoryVersion',
+    },
+  );
+
+  Future<Map<String, dynamic>> employeeBenefitsCatalog(
+    String token,
+    String company, {
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/benefits/catalog',
+    token: token,
+    queryParameters: {
+      if (branchId != null) 'branch_id': branchId,
+    },
+  );
+
+  Future<Map<String, dynamic>> createBenefitProvider(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/providers',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> updateBenefitProvider(
+    String token,
+    String company,
+    String providerId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/providers/$providerId',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitProviderStatus(
+    String token,
+    String company,
+    String providerId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/providers/$providerId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> createBenefitCoverageCategory(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/coverage-categories',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> updateBenefitCoverageCategory(
+    String token,
+    String company,
+    String categoryId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/coverage-categories/$categoryId',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitCoverageCategoryStatus(
+    String token,
+    String company,
+    String categoryId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/coverage-categories/$categoryId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> createBenefitPlan(
+    String token,
+    String company,
+    String operation, {
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/plans',
+    token: token,
+    headers: {'x-operation-id': operation},
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> createBenefitPlanVersion(
+    String token,
+    String company,
+    String planId,
+    String operation, {
+    required int version,
+    required Map<String, dynamic> fields,
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/benefits/plans/$planId/versions',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: fields,
+  );
+
+  Future<Map<String, dynamic>> setBenefitPlanStatus(
+    String token,
+    String company,
+    String planId,
+    String operation, {
+    required int version,
+    required String status,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/benefits/plans/$planId/status',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$version',
+    },
+    body: {'status': status},
+  );
+
+  Future<Map<String, dynamic>> employeeBenefits(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/benefits',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> employeeBenefitHistory(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+  ) => _request(
+    'GET',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/history',
+    token: token,
+  );
+
+  Future<Map<String, dynamic>> requestEmployeeBenefit(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation, {
+    required String planId,
+    required String effectiveFrom,
+    required int employeeVersion,
+    List<Map<String, String>> dependents = const [],
+    List<String> documentIds = const [],
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/benefits',
+    token: token,
+    body: {
+      'plan_id': planId,
+      'effective_from': effectiveFrom,
+      if (dependents.isNotEmpty) 'dependents': dependents,
+      if (documentIds.isNotEmpty) 'document_ids': documentIds,
+    },
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$employeeVersion',
+    },
+  );
+
+  Future<Map<String, dynamic>> reviseEmployeeBenefit(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String operation, {
+    required String planId,
+    required String effectiveFrom,
+    required int enrollmentVersion,
+    List<Map<String, String>> dependents = const [],
+    List<String> documentIds = const [],
+  }) => _request(
+    'POST',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/revisions',
+    token: token,
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$enrollmentVersion',
+    },
+    body: {
+      'plan_id': planId,
+      'effective_from': effectiveFrom,
+      if (dependents.isNotEmpty) 'dependents': dependents,
+      if (documentIds.isNotEmpty) 'document_ids': documentIds,
+    },
+  );
+
+  Future<Map<String, dynamic>> downloadEmployeeBenefitDocument(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String documentId,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/documents/$documentId/download',
+      token: token,
+    );
+    return Map<String, dynamic>.from(body['document'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setEmployeeBenefitStatus(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String enrollmentId,
+    String operation, {
+    required String status,
+    required String effectiveOn,
+    required String reason,
+    required int enrollmentVersion,
+  }) => _request(
+    'PATCH',
+    '/v1/companies/$company/employees/${employee.id}/benefits/$enrollmentId/status',
+    token: token,
+    body: {'status': status, 'effective_on': effectiveOn, 'reason': reason},
+    headers: {
+      'x-operation-id': operation,
+      'if-match': '$enrollmentVersion',
+    },
+  );
+
+  Future<Map<String, dynamic>> exportEmployeeBenefits(
+    String token,
+    String company, {
+    required String asOf,
+    String? branchId,
+  }) => _request(
+    'GET',
+    '/v1/companies/$company/benefits/enrollments/export',
+    token: token,
+    queryParameters: {
+      'as_of': asOf,
+      if (branchId != null) 'branch_id': branchId,
+    },
+  );
+
+  Future<TravelReviewQueueResult> travelReviewQueue(
+    String token,
+    String company, {
+    String? branchId,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/travel/review-queue',
+      token: token,
+      queryParameters: {
+        if (branchId != null) 'branch_id': branchId,
+      },
+    );
+    return TravelReviewQueueResult.fromJson(body);
+  }
+
+  Future<void> decideTravelRequest(
+    String token,
+    String company,
+    String requestId,
+    int version,
+    String operation, {
+    required String decision,
+    required String? reason,
+  }) async {
+    await _request(
+      'POST',
+      '/v1/companies/$company/travel/requests/$requestId/decision',
+      token: token,
+      headers: {
+        'if-match': '$version',
+        'x-operation-id': operation,
+      },
+      body: {
+        'decision': decision,
+        'reason': reason,
+      },
+    );
+  }
+
   Future<void> signOut(String token) async =>
       _request('DELETE', '/v1/session', token: token);
 
@@ -2689,6 +5960,58 @@ class HostClient {
           .map((row) => BranchRecord.fromJson(row as Map<String, dynamic>))
           .toList(),
       canManage: body['can_manage'] as bool,
+    );
+  }
+
+  Future<ReportsCatalogResult> reportsCatalog(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/reports/catalog',
+      token: token,
+    );
+    final rows = body['reports'];
+    if (rows is! List) {
+      throw const FormatException('Invalid report catalog response');
+    }
+    var attendanceFound = false;
+    var payrollFound = false;
+    var canReadAttendance = false;
+    var canReadPayroll = false;
+    for (final raw in rows) {
+      if (raw is! Map) {
+        throw const FormatException('Invalid report catalog row');
+      }
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['id'];
+      final rawCapabilities = row['capabilities'];
+      if (id != 'attendance' && id != 'payroll') continue;
+      if (rawCapabilities is! Map) {
+        throw const FormatException('Invalid report catalog capability');
+      }
+      final canRead = Map<String, dynamic>.from(rawCapabilities)['can_read'] == true;
+      if (id == 'attendance') {
+        if (attendanceFound) {
+          throw const FormatException('Duplicate attendance report catalog row');
+        }
+        attendanceFound = true;
+        canReadAttendance = canRead;
+      } else {
+        if (payrollFound) {
+          throw const FormatException('Duplicate payroll report catalog row');
+        }
+        payrollFound = true;
+        canReadPayroll = canRead;
+      }
+    }
+    if (!attendanceFound || !payrollFound) {
+      throw const FormatException('Incomplete report catalog response');
+    }
+    return (
+      canReadAttendance: canReadAttendance,
+      canReadPayroll: canReadPayroll,
     );
   }
 
@@ -2762,12 +6085,30 @@ class HostClient {
       if (response.statusCode == 403) {
         throw const HostError(ApiFailure.forbidden);
       }
+      if (response.statusCode == 400) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'invalid_document'}) {
+            code = 'invalid_document';
+          } else if (body case {'error': 'invalid_expense_claim'}) {
+            code = 'invalid_expense_claim';
+          }
+        } on FormatException {
+          // Preserve the existing generic failure for legacy 400 responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
+      }
       if (response.statusCode == 409) {
         String? code;
         ({String date, String start, String end})? overlap;
         try {
           final body = jsonDecode(utf8.decode(response.bodyBytes));
-          if (body case {'error': final String errorCode}) code = errorCode;
+          if (body case {'error': final String errorCode}) {
+            code = _isExpenseClaimTransitionRequest(method, path)
+                ? _expenseClaimLimitErrorCode(errorCode)
+                : errorCode;
+          }
           if (body case {
             'error': 'work_schedule_overlap',
             'date': final String date,
@@ -2784,6 +6125,32 @@ class HostClient {
           code: code,
           scheduleOverlap: overlap,
         );
+      }
+      if (response.statusCode == 422) {
+        String? code;
+        if (_isExpenseClaimTransitionRequest(method, path)) {
+          try {
+            final body = jsonDecode(utf8.decode(response.bodyBytes));
+            if (body case {'error': final Object errorCode}) {
+              code = _expenseClaimLimitErrorCode(errorCode);
+            }
+          } on FormatException {
+            // Keep unknown or malformed claim-transition errors generic.
+          }
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
+      }
+      if (response.statusCode == 413) {
+        String? code;
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body case {'error': 'organization_subtree_too_large'}) {
+            code = 'organization_subtree_too_large';
+          }
+        } on FormatException {
+          // Preserve the generic unavailable result for non-JSON responses.
+        }
+        throw HostError(ApiFailure.unavailable, code: code);
       }
       if (response.statusCode == 204) return const {};
       if (response.statusCode != 200 && response.statusCode != 201) {

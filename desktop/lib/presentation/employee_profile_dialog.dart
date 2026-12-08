@@ -1,9 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/providers.dart';
 import '../data/branch_record.dart';
 import '../data/host_client.dart';
+import '../data/travel_request_client.dart';
+import 'employee_expense_claims.dart';
+import 'employee_leave_balance_view.dart';
+import 'employee_travel_requests_page.dart';
 
 String _profileText(String locale, String ar, String en, String fr) =>
     locale == 'ar'
@@ -11,6 +17,17 @@ String _profileText(String locale, String ar, String en, String fr) =>
     : locale == 'fr'
     ? fr
     : en;
+
+String _employmentClassificationLabel(String locale, String value) =>
+    switch (value) {
+      'full_time' => _profileText(locale, 'دوام كامل', 'Full-time', 'Temps plein'),
+      'part_time' => _profileText(locale, 'دوام جزئي', 'Part-time', 'Temps partiel'),
+      'fixed_term' =>
+        _profileText(locale, 'محدّد المدة', 'Fixed-term', 'À durée déterminée'),
+      'temporary' => _profileText(locale, 'مؤقت', 'Temporary', 'Temporaire'),
+      'contractor' => _profileText(locale, 'متعاقد', 'Contractor', 'Contractuel'),
+      _ => value,
+    };
 
 final class EmployeeProfileDialog extends ConsumerStatefulWidget {
   const EmployeeProfileDialog({
@@ -149,16 +166,67 @@ final class _EmployeeProfileDialogState
       'Historique du dossier',
       Icons.history,
     ),
+    _ProfileTab(
+      'Service History',
+      'سجل الخدمة',
+      'Historique de service',
+      Icons.timeline,
+    ),
+    _ProfileTab(
+      'Leave Balance',
+      'رصيد الإجازة',
+      'Solde de congé',
+      Icons.account_balance_wallet_outlined,
+    ),
+    _ProfileTab(
+      'Expense Claims',
+      'مطالبات المصاريف',
+      'Notes de frais',
+      Icons.receipt_long_outlined,
+    ),
   ];
 
   late final TabController _controller;
   final Map<int, Future<Object>> _recordFutures = {};
+  bool _serviceEventSaving = false;
+  String? _pendingServiceEventDraft;
+  String? _pendingServiceEventOperation;
+  bool _canManageTravelRequests = false;
 
   @override
   void initState() {
     super.initState();
     _controller = TabController(length: _tabs.length, vsync: this)
       ..addListener(_onSelectionChanged);
+    if (widget.canReadSensitive) _loadTravelRequestAccess();
+  }
+
+  Future<void> _loadTravelRequestAccess() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) return;
+    try {
+      final result = await TravelRequestClient(ref.read(hostProvider)).list(
+        token,
+        widget.company.id,
+        employeeId: widget.employee.id,
+      );
+      if (mounted) {
+        setState(() => _canManageTravelRequests = result.capabilities.canManage);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _canManageTravelRequests = false);
+    }
+  }
+
+  void _openTravelRequests() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => EmployeeTravelRequestsPage(
+          company: widget.company,
+          employee: widget.employee,
+        ),
+      ),
+    );
   }
 
   @override
@@ -182,7 +250,11 @@ final class _EmployeeProfileDialogState
     });
   }
 
-  bool _isRemote(int index) => index == 3 || index == 4 || index >= 9;
+  bool _isRemote(int index) =>
+      index == 3 ||
+      index == 4 ||
+      (index >= 9 && index <= 21) ||
+      index == 23;
 
   Future<Object> _fetchTab(int index) async {
     final token = ref.read(sessionProvider);
@@ -205,6 +277,8 @@ final class _EmployeeProfileDialogState
       18 => host.employeeTraining(token, company, employee),
       19 => host.employeeDisciplinaryRecords(token, company, employee),
       20 => host.employeeHistory(token, company, employee),
+      21 => host.employeeServiceHistory(token, company, employee),
+      23 => host.employeeExpenseClaims(token, company, employee),
       _ => throw StateError('No remote data source for employee tab $index'),
     };
   }
@@ -252,6 +326,18 @@ final class _EmployeeProfileDialogState
                       ],
                     ),
                   ),
+                  if (_canManageTravelRequests)
+                    IconButton(
+                      key: const ValueKey('employee-profile-travel-requests'),
+                      tooltip: _profileText(
+                        locale,
+                        'طلبات السفر',
+                        'Travel requests',
+                        'Demandes de déplacement',
+                      ),
+                      onPressed: _openTravelRequests,
+                      icon: const Icon(Icons.flight_outlined),
+                    ),
                   IconButton(
                     tooltip: _profileText(locale, 'إغلاق', 'Close', 'Fermer'),
                     onPressed: () => Navigator.pop(context),
@@ -297,6 +383,12 @@ final class _EmployeeProfileDialogState
       return _locked(locale);
     }
     if (index == 3) return _employmentTab(locale);
+    if (index == 22) {
+      return EmployeeLeaveBalanceView(
+        company: widget.company,
+        employee: widget.employee,
+      );
+    }
     if (_isRemote(index)) return _remoteBody(index, locale);
     final personal = widget.employee.personal;
     if (index != 3 && personal == null) return _locked(locale);
@@ -558,6 +650,36 @@ final class _EmployeeProfileDialogState
           _string(person['probation_end_date']),
         ),
       ],
+      if (widget.employee.jobTitleAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'المسمّى المُدار',
+            'Managed job title',
+            'Poste géré',
+          ),
+          '${widget.employee.jobTitleAssignment!.name(locale)} · ${widget.employee.jobTitleAssignment!.effectiveFrom}',
+        ),
+      if (widget.employee.gradeAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'الدرجة الوظيفية',
+            'Grade',
+            'Grade',
+          ),
+          '${widget.employee.gradeAssignment!.name(locale)} · ${widget.employee.gradeAssignment!.effectiveFrom}',
+        ),
+      if (widget.employee.employmentTypeAssignment != null)
+        _ProfileFieldValue(
+          _profileText(
+            locale,
+            'نوع التوظيف المُدار',
+            'Managed employment type',
+            'Type d’emploi géré',
+          ),
+          '${widget.employee.employmentTypeAssignment!.name(locale)} · ${_employmentClassificationLabel(locale, widget.employee.employmentTypeAssignment!.classification)} · ${widget.employee.employmentTypeAssignment!.effectiveFrom}',
+        ),
       _ProfileFieldValue(
         _profileText(locale, 'الفرع', 'Branch', 'Succursale'),
         _placementName(widget.branches, widget.employee.branchId, locale),
@@ -632,17 +754,28 @@ final class _EmployeeProfileDialogState
     future: _recordFutures[index],
     builder: (context, snapshot) {
       if (snapshot.hasError) {
+        final expenseClaimsDenied =
+            index == 23 &&
+            snapshot.error is HostError &&
+            (snapshot.error! as HostError).reason == ApiFailure.forbidden;
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _profileText(
-                  locale,
-                  'تعذّر تحميل السجلات.',
-                  'Records could not be loaded.',
-                  'Impossible de charger les dossiers.',
-                ),
+                expenseClaimsDenied
+                    ? _profileText(
+                        locale,
+                        'لا تملك صلاحية الوصول إلى مطالبات المصاريف.',
+                        'You are not authorized to access expense claims.',
+                        'Vous n’êtes pas autorisé à consulter les notes de frais.',
+                      )
+                    : _profileText(
+                        locale,
+                        'تعذّر تحميل السجلات.',
+                        'Records could not be loaded.',
+                        'Impossible de charger les dossiers.',
+                      ),
               ),
               TextButton.icon(
                 onPressed: () {
@@ -668,6 +801,20 @@ final class _EmployeeProfileDialogState
   );
 
   Widget _recordsForTab(int index, Object data, String locale) {
+    if (index == 21) {
+      return _serviceHistory(
+        Map<String, dynamic>.from(data as Map),
+        locale,
+      );
+    }
+    if (index == 23) {
+      return EmployeeExpenseClaimsView(
+        company: widget.company,
+        employee: widget.employee,
+        organizationUnits: widget.organizationUnits,
+        directory: data as EmployeeExpenseClaimsDirectory,
+      );
+    }
     if (index == 3) {
       final results = data as List<Object>;
       return Column(
@@ -755,6 +902,542 @@ final class _EmployeeProfileDialogState
       detailsFields: _remoteDetailFields(index),
     );
   }
+
+  Widget _serviceHistory(Map<String, dynamic> response, String locale) {
+    final rawEvents = response['events'];
+    final rawVersion = response['version'];
+    if (rawEvents is! List || rawVersion is! int ||
+        rawEvents.any((value) => value is! Map)) {
+      return _invalidServiceHistory(locale);
+    }
+    final events = <Map<String, dynamic>>[
+      for (final value in rawEvents)
+        Map<String, dynamic>.from(value as Map),
+    ]..sort((a, b) {
+      final aVersion = a['event_version'] as int? ?? 0;
+      final bVersion = b['event_version'] as int? ?? 0;
+      return aVersion.compareTo(bVersion);
+    });
+    if (!_serviceHistoryEventsValid(events, rawVersion)) {
+      return _invalidServiceHistory(locale);
+    }
+    final hasUnknownEvent = events.any(
+      (event) => !_knownServiceEventTypes.contains(event['event_type']),
+    );
+    final nextEventType = hasUnknownEvent ? null : _nextServiceEventType(events);
+    final lastEffectiveOn = events.isEmpty
+        ? null
+        : _string(events.last['effective_on']);
+    final canWrite = widget.employee.canManage &&
+        widget.employee.canReadSensitive;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _profileText(
+                locale,
+                'أحداث الخدمة المسجلة',
+                'Recorded service events',
+                'Événements de service enregistrés',
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (canWrite && nextEventType != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('employee-service-history-add-event'),
+                  onPressed: _serviceEventSaving
+                      ? null
+                      : () => _addServiceEvent(
+                          rawVersion,
+                          events,
+                          nextEventType,
+                        ),
+                  icon: _serviceEventSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add),
+                  label: Text(
+                    _profileText(
+                      locale,
+                      'تسجيل ${_serviceEventLabel(locale, nextEventType)}',
+                      'Record ${_serviceEventLabel(locale, nextEventType)}',
+                      'Enregistrer : ${_serviceEventLabel(locale, nextEventType)}',
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (events.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              _profileText(
+                locale,
+                'لا توجد أحداث خدمة مسجلة.',
+                'No service events have been recorded.',
+                'Aucun événement de service enregistré.',
+              ),
+            ),
+          )
+        else if (nextEventType == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              _profileText(
+                locale,
+                'تعذر تحديد الحدث التالي من سجل الخدمة. لا يمكن إضافة حدث حتى تتم مراجعة السجل.',
+                'The next event cannot be determined from this service history. Review the history before adding an event.',
+                'Impossible de déterminer le prochain événement. Vérifiez l’historique avant toute nouvelle saisie.',
+              ),
+            ),
+          ),
+        for (final event in events)
+          _serviceEventCard(locale, event),
+        if (lastEffectiveOn != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _profileText(
+                locale,
+                'يجب أن يكون تاريخ الحدث التالي بعد $lastEffectiveOn.',
+                'The next event date must be after $lastEffectiveOn.',
+                'La prochaine date doit être postérieure au $lastEffectiveOn.',
+              ),
+              textDirection: TextDirection.ltr,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _invalidServiceHistory(String locale) => Center(
+    child: Text(
+      _profileText(
+        locale,
+        'استجابة سجل الخدمة غير صالحة.',
+        'The service history response is invalid.',
+        'La réponse de l’historique de service est invalide.',
+      ),
+    ),
+  );
+
+  bool _serviceHistoryEventsValid(
+    List<Map<String, dynamic>> events,
+    int version,
+  ) {
+    if (version != events.length) return false;
+    String? expectedType = 'service_started';
+    DateTime? previousDate;
+    for (var index = 0; index < events.length; index++) {
+      final event = events[index];
+      final eventType = event['event_type'];
+      final eventVersion = event['event_version'];
+      final effectiveOn = event['effective_on'];
+      final reason = event['reason'];
+      final source = event['source'];
+      if (eventType is! String ||
+          (_knownServiceEventTypes.contains(eventType) &&
+              expectedType != null && eventType != expectedType) ||
+          eventVersion != index + 1 ||
+          effectiveOn is! String ||
+          reason is! String ||
+          source is! Map ||
+          source['kind'] is! String ||
+          source['reference'] is! String ||
+          event['created_at'] is! String ||
+          event['created_by'] is! String) {
+        return false;
+      }
+      final date = DateTime.tryParse(effectiveOn);
+      if (date == null ||
+          _formatDate(date) != effectiveOn ||
+          (previousDate != null && !date.isAfter(previousDate))) {
+        return false;
+      }
+      previousDate = date;
+      expectedType = switch (eventType) {
+        'service_started' => 'terminated',
+        'terminated' => 'rehired',
+        'rehired' => 'terminated',
+        _ => null,
+      };
+    }
+    return true;
+  }
+
+  Widget _serviceEventCard(String locale, Map<String, dynamic> event) {
+    final source = event['source'] is Map
+        ? Map<String, dynamic>.from(event['source'] as Map)
+        : const <String, dynamic>{};
+    final createdAt = _string(event['created_at']);
+    final createdBy = _string(event['created_by']);
+    final eventVersion = event['event_version'];
+    final reason = _string(event['reason']);
+    final sourceKind = _string(source['kind']);
+    final sourceReference = _string(source['reference']);
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.event_note_outlined),
+        title: Text(
+          _serviceEventLabel(locale, _string(event['event_type'])),
+        ),
+        subtitle: Text([
+          '${_profileText(locale, 'تاريخ السريان', 'Effective date', 'Date d’effet')}: ${_string(event['effective_on'])}',
+          if (reason.isNotEmpty)
+            '${_profileText(locale, 'السبب', 'Reason', 'Motif')}: $reason',
+          if (sourceKind.isNotEmpty || sourceReference.isNotEmpty)
+            '${_profileText(locale, 'المصدر', 'Source', 'Source')}: $sourceKind · $sourceReference',
+          if (createdAt.isNotEmpty || createdBy.isNotEmpty)
+            '${_profileText(locale, 'سُجّل', 'Recorded', 'Enregistré')}: $createdAt · $createdBy',
+          if (eventVersion != null) 'v$eventVersion',
+        ].join('\n')),
+      ),
+    );
+  }
+
+  String? _nextServiceEventType(List<Map<String, dynamic>> events) {
+    if (events.isEmpty) return 'service_started';
+    return switch (_string(events.last['event_type'])) {
+      'service_started' => 'terminated',
+      'terminated' => 'rehired',
+      'rehired' => 'terminated',
+      _ => null,
+    };
+  }
+
+  String _serviceEventLabel(String locale, String eventType) => switch (
+    eventType,
+  ) {
+    'service_started' => _profileText(
+      locale,
+      'بداية الخدمة',
+      'Service start',
+      'Début de service',
+    ),
+    'terminated' => _profileText(
+      locale,
+      'إنهاء الخدمة',
+      'Service termination',
+      'Fin de service',
+    ),
+    'rehired' => _profileText(
+      locale,
+      'إعادة التوظيف',
+      'Rehire',
+      'Réembauche',
+    ),
+    _ => _profileText(
+      locale,
+      'حدث خدمة غير معروف',
+      'Unknown service event',
+      'Événement de service inconnu',
+    ),
+  };
+
+  static const _knownServiceEventTypes = {
+    'service_started',
+    'terminated',
+    'rehired',
+  };
+
+  Future<void> _addServiceEvent(
+    int serviceHistoryVersion,
+    List<Map<String, dynamic>> events,
+    String eventType,
+  ) async {
+    final token = ref.read(sessionProvider);
+    if (token == null || _serviceEventSaving) return;
+    final lastEffectiveOn = events.isEmpty
+        ? null
+        : _string(events.last['effective_on']);
+    final draft = await _showServiceEventDialog(
+      eventType,
+      lastEffectiveOn,
+    );
+    if (draft == null || !mounted) return;
+    final signature = jsonEncode({
+      'event_type': eventType,
+      'effective_on': draft.effectiveOn,
+      'reason': draft.reason,
+      'source': {
+        'kind': draft.sourceKind,
+        'reference': draft.sourceReference,
+      },
+    });
+    if (_pendingServiceEventDraft != signature ||
+        _pendingServiceEventOperation == null) {
+      _pendingServiceEventDraft = signature;
+      _pendingServiceEventOperation = newOperationId();
+    }
+    final operation = _pendingServiceEventOperation!;
+    setState(() => _serviceEventSaving = true);
+    try {
+      await ref
+          .read(hostProvider)
+          .createEmployeeServiceEvent(
+            token,
+            widget.company.id,
+            widget.employee,
+            operation,
+            serviceHistoryVersion,
+            eventType: eventType,
+            effectiveOn: draft.effectiveOn,
+            reason: draft.reason,
+            sourceKind: draft.sourceKind,
+            sourceReference: draft.sourceReference,
+          );
+      _pendingServiceEventDraft = null;
+      _pendingServiceEventOperation = null;
+      if (!mounted) return;
+      setState(() {
+        _recordFutures.remove(21);
+        _serviceEventSaving = false;
+      });
+      _loadRemoteTab(21);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _serviceEventSaving = false);
+      if (error is HostError && error.reason == ApiFailure.conflict) {
+        _pendingServiceEventDraft = null;
+        _pendingServiceEventOperation = null;
+        setState(() {
+          _recordFutures.remove(21);
+        });
+        _loadRemoteTab(21);
+      }
+      final message = error is HostError &&
+              error.reason == ApiFailure.conflict
+          ? _profileText(
+              Localizations.localeOf(context).languageCode,
+              'تغيّر سجل الخدمة. أُعيد تحميله؛ راجعه ثم أعد المحاولة.',
+              'The service history changed. It was reloaded; review it before retrying.',
+              'L’historique a changé. Il a été rechargé ; vérifiez-le avant de réessayer.',
+            )
+          : error is HostError && error.reason == ApiFailure.forbidden
+          ? _profileText(
+              Localizations.localeOf(context).languageCode,
+              'لا تملك صلاحية تسجيل حدث الخدمة.',
+              'You are not authorized to record a service event.',
+              'Vous n’êtes pas autorisé à enregistrer un événement.',
+            )
+          : _profileText(
+              Localizations.localeOf(context).languageCode,
+              'تعذّر تسجيل الحدث. يمكنك إعادة المحاولة بالقيم نفسها.',
+              'The event could not be recorded. Retry with the same values.',
+              'Impossible d’enregistrer l’événement. Réessayez avec les mêmes valeurs.',
+            );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
+
+  Future<_ServiceEventDraft?> _showServiceEventDialog(
+    String eventType,
+    String? lastEffectiveOn,
+  ) async {
+    DateTime? effectiveDate;
+    final locale = Localizations.localeOf(context).languageCode;
+    DateTime? previousDate;
+    if (lastEffectiveOn != null) {
+      previousDate = DateTime.tryParse(lastEffectiveOn);
+      if (previousDate == null) return null;
+    }
+    final firstDate = previousDate == null
+        ? DateTime(1)
+        : DateTime(previousDate.year, previousDate.month, previousDate.day + 1);
+    if (firstDate.isAfter(DateTime(9999, 12, 31))) return null;
+    final reasonController = TextEditingController();
+    final sourceKindController = TextEditingController();
+    final sourceReferenceController = TextEditingController();
+    try {
+      return await showDialog<_ServiceEventDraft>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(_profileText(
+              locale,
+              'تسجيل ${_serviceEventLabel(locale, eventType)}',
+              'Record ${_serviceEventLabel(locale, eventType)}',
+              'Enregistrer : ${_serviceEventLabel(locale, eventType)}',
+            )),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(_profileText(
+                        locale,
+                        'تاريخ السريان *',
+                        'Effective date *',
+                        'Date d’effet *',
+                      )),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('employee-service-event-effective-date'),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: previousDate == null
+                              ? DateTime.now()
+                              : firstDate,
+                          firstDate: firstDate,
+                          lastDate: DateTime(9999, 12, 31),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => effectiveDate = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(
+                        effectiveDate == null
+                            ? _profileText(
+                                locale,
+                                'اختر التاريخ',
+                                'Choose a date',
+                                'Choisir une date',
+                              )
+                            : _formatDate(effectiveDate!),
+                      ),
+                    ),
+                    TextField(
+                      key: const ValueKey('employee-service-event-reason'),
+                      controller: reasonController,
+                      maxLines: 3,
+                      maxLength: 4000,
+                      decoration: InputDecoration(
+                        labelText: _profileText(
+                          locale,
+                          'السبب *',
+                          'Reason *',
+                          'Motif *',
+                        ),
+                      ),
+                    ),
+                    TextField(
+                      key: const ValueKey('employee-service-event-source-kind'),
+                      controller: sourceKindController,
+                      maxLength: 64,
+                      decoration: InputDecoration(
+                        labelText: _profileText(
+                          locale,
+                          'نوع المصدر *',
+                          'Source kind *',
+                          'Type de source *',
+                        ),
+                      ),
+                    ),
+                    TextField(
+                      key: const ValueKey('employee-service-event-source-reference'),
+                      controller: sourceReferenceController,
+                      maxLength: 1024,
+                      decoration: InputDecoration(
+                        labelText: _profileText(
+                          locale,
+                          'مرجع المصدر *',
+                          'Source reference *',
+                          'Référence de la source *',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_profileText(locale, 'إلغاء', 'Cancel', 'Annuler')),
+              ),
+              FilledButton(
+                key: const ValueKey('employee-service-event-submit'),
+                onPressed: () {
+                  final reason = reasonController.text.trim();
+                  final sourceKind = sourceKindController.text.trim();
+                  final sourceReference = sourceReferenceController.text.trim();
+                  final payload = jsonEncode({
+                    'event_type': eventType,
+                    'effective_on': effectiveDate == null
+                        ? ''
+                        : _formatDate(effectiveDate!),
+                    'reason': reason,
+                    'source': {
+                      'kind': sourceKind,
+                      'reference': sourceReference,
+                    },
+                  });
+                  if (effectiveDate == null ||
+                      reason.isEmpty ||
+                      sourceKind.isEmpty ||
+                      sourceReference.isEmpty ||
+                      reason.runes.length > 4000 ||
+                      sourceKind.runes.length > 64 ||
+                      sourceReference.runes.length > 1024 ||
+                      utf8.encode(payload).length > 8192) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(_profileText(
+                          locale,
+                          'تحقق من التاريخ والسبب ونوع المصدر ومرجعه وحدود الطول.',
+                          'Check the date, reason, source kind, source reference, and length limits.',
+                          'Vérifiez la date, le motif, le type et la référence de la source ainsi que les limites de longueur.',
+                        )),
+                      ),
+                    );
+                    return;
+                  }
+                  final picked = effectiveDate!;
+                  if (previousDate != null &&
+                      !picked.isAfter(previousDate)) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(_profileText(
+                          locale,
+                          'يجب أن يكون التاريخ بعد الحدث السابق.',
+                          'The date must be after the previous event.',
+                          'La date doit être postérieure à l’événement précédent.',
+                        )),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(
+                    dialogContext,
+                    _ServiceEventDraft(
+                      effectiveOn: _formatDate(picked),
+                      reason: reason,
+                      sourceKind: sourceKind,
+                      sourceReference: sourceReference,
+                    ),
+                  );
+                },
+                child: Text(_profileText(locale, 'حفظ', 'Save', 'Enregistrer')),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      reasonController.dispose();
+      sourceKindController.dispose();
+      sourceReferenceController.dispose();
+    }
+  }
+
+  static String _formatDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   Widget _recordList(
     String locale,
@@ -1366,6 +2049,20 @@ final class _ProfileTab {
   final bool sensitive;
 
   String label(String locale) => _profileText(locale, ar, en, fr);
+}
+
+final class _ServiceEventDraft {
+  const _ServiceEventDraft({
+    required this.effectiveOn,
+    required this.reason,
+    required this.sourceKind,
+    required this.sourceReference,
+  });
+
+  final String effectiveOn;
+  final String reason;
+  final String sourceKind;
+  final String sourceReference;
 }
 
 final class _ProfileField {
