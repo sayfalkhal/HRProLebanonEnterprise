@@ -129,6 +129,22 @@ BEGIN
     RAISE EXCEPTION 'invitation mutation requires actor and operation'
       USING ERRCODE='42501';
   END IF;
+  IF TG_OP='INSERT' THEN
+    SELECT r.status INTO request_status
+    FROM hr.recruitment_request r
+    WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id
+    FOR UPDATE;
+  ELSE
+    SELECT r.status INTO request_status
+    FROM hr.recruitment_request r
+    WHERE r.company_id=OLD.company_id AND r.id=OLD.request_id
+    FOR UPDATE;
+  END IF;
+  IF request_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'candidate invitation parent request is not approved'
+      USING ERRCODE='P0409';
+  END IF;
+
   IF TG_OP='UPDATE' AND OLD.status IN ('revoked','expired')
       AND NEW.status=OLD.status
       AND OLD.replacement_invitation_id IS NULL
@@ -163,22 +179,6 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  IF TG_OP='INSERT' THEN
-    SELECT r.status INTO request_status
-    FROM hr.recruitment_request r
-    WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id
-    FOR UPDATE;
-  ELSE
-    SELECT r.status INTO request_status
-    FROM hr.recruitment_request r
-    WHERE r.company_id=OLD.company_id AND r.id=OLD.request_id
-    FOR UPDATE;
-  END IF;
-  IF request_status IS DISTINCT FROM 'approved' THEN
-    RAISE EXCEPTION 'candidate invitation parent request is not approved'
-      USING ERRCODE='P0409';
-  END IF;
-
   IF TG_OP='INSERT' THEN
     SELECT h.approved_quantity INTO seat_count
     FROM hr.recruitment_headcount_reservation h
