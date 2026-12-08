@@ -1,9 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:postgres/postgres.dart';
-
-import '../application/idempotent_operations.dart';
 import '../data/recruitment_interviews.dart';
 import '../data/store.dart';
 import 'directory_input.dart';
@@ -24,115 +21,12 @@ final class RecruitmentInterviewsRequest {
   Future<bool> handle(HttpRequest request) async {
     final match=_route.matchAsPrefix(request.uri.path);
     if(match==null || match.end!=request.uri.path.length) return false;
-    final company=match.group(1)!.toLowerCase();
-    final requestId=match.group(2)!.toLowerCase();
-    final interview=match.group(3)?.toLowerCase();
-    final action=match.group(4)?.toLowerCase();
-    final evaluation=match.group(5)?.toLowerCase();
-    final submit=match.group(6)?.toLowerCase();
-    final token=bearerToken(request);
-    final actor=token==null?null:await store.sessionUser(token);
-    if(actor==null) {
-      jsonReply(request.response,401,{'error':'unauthorized'});
-      return true;
-    }
-    try {
-      _noQuery(request);
-      if(interview==null && action==null && request.method=='GET') {
-        jsonReply(request.response,200,await interviews.list(
-          actor:actor,company:company,request:requestId,
-        ));
-        return true;
-      }
-      if(interview==null && action==null && request.method=='POST') {
-        final fields=_scheduleFields(await _body(request));
-        jsonReply(request.response,201,await interviews.create(
-          actor:actor,company:company,request:requestId,
-          invitation:fields['invitation_id'] as String,
-          startsAt:fields['starts_at'] as String,
-          endsAt:fields['ends_at'] as String,
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      if(interview!=null && action==null && request.method=='PATCH') {
-        final fields=_scheduleFields(await _body(request),includeInvitation:false);
-        jsonReply(request.response,200,await interviews.reschedule(
-          actor:actor,company:company,request:requestId,interview:interview,
-          version:expectedVersion(request),
-          startsAt:fields['starts_at'] as String,
-          endsAt:fields['ends_at'] as String,
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      if(interview!=null && action=='evaluators' && evaluation==null &&
-          request.method=='POST') {
-        final ids=_evaluatorFields(await _body(request));
-        jsonReply(request.response,200,await interviews.assignEvaluators(
-          actor:actor,company:company,request:requestId,interview:interview,
-          version:expectedVersion(request),evaluators:ids,
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      if(interview!=null && action=='evaluations' && evaluation==null &&
-          request.method=='GET') {
-        jsonReply(request.response,200,await interviews.evaluations(
-          actor:actor,company:company,request:requestId,interview:interview,
-        ));
-        return true;
-      }
-      if(interview!=null && action=='evaluations' && evaluation==null &&
-          request.method=='POST') {
-        final fields=_evaluationFields(await _body(request));
-        jsonReply(request.response,201,await interviews.createEvaluation(
-          actor:actor,company:company,request:requestId,interview:interview,
-          score:fields['score'] as int,notes:fields['confidential_notes'] as String,
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      if(interview!=null && action=='evaluations' && evaluation!=null &&
-          submit==null && request.method=='PATCH') {
-        final fields=_evaluationFields(await _body(request));
-        jsonReply(request.response,200,await interviews.updateEvaluation(
-          actor:actor,company:company,request:requestId,interview:interview,
-          evaluation:evaluation,version:expectedVersion(request),
-          score:fields['score'] as int,notes:fields['confidential_notes'] as String,
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      if(interview!=null && action=='evaluations' && evaluation!=null &&
-          submit=='submit' && request.method=='POST') {
-        await _emptyBody(request);
-        jsonReply(request.response,200,await interviews.submitEvaluation(
-          actor:actor,company:company,request:requestId,interview:interview,
-          evaluation:evaluation,version:expectedVersion(request),
-          operation:operationId(request),
-        ));
-        return true;
-      }
-      jsonReply(request.response,405,{'error':'method_not_allowed'});
-    } on OperationDenied {
-      jsonReply(request.response,403,{'error':'forbidden'});
-    } on OperationConflict {
-      jsonReply(request.response,409,{'error':'recruitment_interview_conflict'});
-    } on FormatException {
-      jsonReply(request.response,400,{'error':'invalid_recruitment_interview'});
-    } on ServerException catch(error) {
-      switch(error.code) {
-        case '42501':
-          jsonReply(request.response,403,{'error':'forbidden'});
-        case 'P0409' || '23505':
-          jsonReply(request.response,409,{'error':'recruitment_interview_conflict'});
-        case '23503' || '23514' || '22P02' || '22007' || '22023' || '22003':
-          jsonReply(request.response,400,{'error':'invalid_recruitment_interview'});
-        default:
-          rethrow;
-      }
-    }
+
+    // No interview route may read or write candidate-linked data until the
+    // owner-approved legal purpose, consent, and controller gate is enabled.
+    jsonReply(request.response,403,{
+      'error':'recruitment_interview_legal_approval_required',
+    });
     return true;
   }
 
