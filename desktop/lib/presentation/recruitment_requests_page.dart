@@ -1081,6 +1081,7 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
                       builder: (_) => RecruitmentOffersPage(
                         company: widget.company,
                         requestId: request.id,
+                        parentRequestStatus: request.status,
                       ),
                     ),
                   ),
