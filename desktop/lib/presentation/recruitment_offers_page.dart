@@ -24,8 +24,8 @@ String _offerStatus(BuildContext context, String status) => switch (status) {
 
 String _offerError(BuildContext context, Object error) => switch (error) {
   HostError(reason: ApiFailure.unauthorized) => _offerText(context, 'انتهت الجلسة. سجّل الدخول مجدداً.', 'Your session ended. Sign in again.', 'Votre session a expiré. Reconnectez-vous.'),
-  HostError(reason: ApiFailure.forbidden) => _offerText(context, 'لا تملك صلاحية هذا الإجراء ضمن الشركة أو الفرع المحدد.', 'You are not authorized for this action in the selected company or branch.', 'Vous n’êtes pas autorisé à effectuer cette action dans cette société ou cette succursale.'),
-  HostError(reason: ApiFailure.conflict) => _offerText(context, 'تغيّر العرض. حدّث القائمة قبل المتابعة.', 'The offer changed. Refresh the list before continuing.', 'L’offre a changé. Actualisez la liste avant de continuer.'),
+  HostError(reason: ApiFailure.forbidden) => _offerText(context, 'هذا الإجراء غير متاح وفق حالة الطلب أو صلاحياتك. بقي سجل العرض كما هو؛ حدّث القائمة قبل المتابعة.', 'This action is unavailable for the current request state or your access. The offer record remains unchanged; refresh the list before continuing.', 'Cette action n’est pas disponible selon l’état de la demande ou vos droits. L’offre reste inchangée ; actualisez la liste avant de continuer.'),
+  HostError(reason: ApiFailure.conflict) => _offerText(context, 'لم يُطبّق الإجراء لأن العرض أو الطلب ربما تغيّر. بقيت سجلات العروض وحالاتها كما هي؛ حدّث القائمة قبل المتابعة.', 'The action was not applied because the offer or request may have changed. Offer records and statuses remain unchanged; refresh the list before continuing.', 'L’action n’a pas été appliquée car l’offre ou la demande a peut-être changé. Les offres et leurs statuts restent inchangés ; actualisez la liste avant de continuer.'),
   _ => _offerText(context, 'تعذّر تحميل العروض أو حفظها.', 'Offers could not be loaded or saved.', 'Impossible de charger ou d’enregistrer les offres.'),
 };
 
@@ -91,6 +91,16 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
     }
   }
 
+  bool _requiresCapabilityRefresh(Object error) =>
+      error is HostError &&
+      (error.reason == ApiFailure.forbidden ||
+          error.reason == ApiFailure.conflict);
+
+  Future<void> _recoverAfterMutationError(Object error) async {
+    _showError(error);
+    if (_requiresCapabilityRefresh(error)) await _load();
+  }
+
   Future<void> _create() async {
     final values = await showDialog<_OfferFields>(
       context: context,
@@ -114,7 +124,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
       );
       await _load();
     } catch (error) {
-      if (mounted) _showError(error);
+      if (mounted) await _recoverAfterMutationError(error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -229,7 +239,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
       await action();
       await _load();
     } catch (error) {
-      if (mounted) _showError(error);
+      if (mounted) await _recoverAfterMutationError(error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -261,27 +271,41 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
     ),
     body: _loading && _offers.isEmpty
         ? const Center(child: CircularProgressIndicator())
-        : _error != null
-            ? Center(child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_offerError(context, _error!), textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load,
-                    child: Text(_offerText(context, 'إعادة المحاولة', 'Retry', 'Réessayer'))),
-                ],
-              ))
-            : _offers.isEmpty
-                ? Center(child: Text(_offerText(context,
+        : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_capabilities['can_manage'] != true)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(_offerText(context, 'الإجراءات غير متاحة', 'Offer actions are unavailable', 'Les actions sur l’offre ne sont pas disponibles')),
+                    subtitle: Text(_offerText(
+                      context,
+                      'قد تمنع حالة الطلب الحالية أو صلاحياتك هذه الإجراءات. تبقى سجلات العروض وحالاتها محفوظة؛ حدّث القائمة قبل المتابعة.',
+                      'The current request state or your access may block these actions. Offer records and statuses remain available; refresh the list before continuing.',
+                      'L’état actuel de la demande ou vos droits peuvent bloquer ces actions. Les offres et leurs statuts restent disponibles ; actualisez la liste avant de continuer.',
+                    )),
+                  ),
+                ),
+              if (_error != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.error_outline),
+                    title: Text(_offerError(context, _error!), textAlign: TextAlign.start),
+                    trailing: TextButton(
+                      onPressed: _loading || _saving ? null : _load,
+                      child: Text(_offerText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+                    ),
+                  ),
+                ),
+              if (_offers.isEmpty && _error == null)
+                Center(child: Text(_offerText(context,
                     'لا توجد عروض داخلية لهذا الطلب.',
                     'No internal offers for this request.',
-                    'Aucune offre interne pour cette demande.')))
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      for (final offer in _offers) _offerCard(offer),
-                    ],
-                  ),
+                    'Aucune offre interne pour cette demande.'))),
+              for (final offer in _offers) _offerCard(offer),
+            ],
+          ),
   );
 
   Widget _offerCard(RecruitmentOffer offer) => Card(
