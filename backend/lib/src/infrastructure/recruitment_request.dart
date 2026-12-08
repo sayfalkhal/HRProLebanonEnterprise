@@ -155,6 +155,10 @@ final class RecruitmentRequest {
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
+    } on RecruitmentRequestCloseBlocked {
+      jsonReply(request.response, 409, {
+        'error': 'recruitment_request_close_blocked_by_open_assignment',
+      });
     } on OperationConflict {
       jsonReply(request.response, 409, {'error': 'recruitment_request_conflict'});
     } on FormatException {
