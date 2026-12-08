@@ -151,10 +151,94 @@ class TravelRequestDetailResult {
   const TravelRequestDetailResult({
     required this.request,
     required this.revisions,
+    this.capabilities = const TravelRequestDetailCapabilities(canRead: false, canManage: false, canReview: false),
   });
 
   final TravelRequestRecord request;
   final List<TravelRequestRevisionRecord> revisions;
+  final TravelRequestDetailCapabilities capabilities;
+}
+
+class TravelRequestDetailCapabilities {
+  const TravelRequestDetailCapabilities({
+    required this.canRead,
+    required this.canManage,
+    required this.canReview,
+  });
+
+  final bool canRead;
+  final bool canManage;
+  final bool canReview;
+
+  factory TravelRequestDetailCapabilities.fromJson(Map<String, dynamic> json) =>
+      TravelRequestDetailCapabilities(
+        canRead: json['can_read'] == true,
+        canManage: json['can_manage'] == true,
+        canReview: json['can_review'] == true,
+      );
+}
+
+class TravelExpenseClaimLink {
+  const TravelExpenseClaimLink({
+    required this.id,
+    required this.claimId,
+    required this.claimStatus,
+    required this.claimVersion,
+    required this.claimRevision,
+    required this.linkedAt,
+    required this.linkedBy,
+    required this.approvedTravelRevision,
+    required this.reviewRequired,
+  });
+
+  final String id;
+  final String claimId;
+  final String claimStatus;
+  final int claimVersion;
+  final int claimRevision;
+  final String linkedAt;
+  final String linkedBy;
+  final int approvedTravelRevision;
+  final bool reviewRequired;
+
+  factory TravelExpenseClaimLink.fromJson(Map<String, dynamic> json) =>
+      TravelExpenseClaimLink(
+        id: json['id'] as String,
+        claimId: json['claim_id'] as String,
+        claimStatus: json['claim_status'] as String,
+        claimVersion: json['claim_version'] as int,
+        claimRevision: json['claim_revision'] as int,
+        linkedAt: json['linked_at'] as String,
+        linkedBy: json['linked_by'] as String,
+        approvedTravelRevision: json['approved_travel_revision'] as int,
+        reviewRequired: json['review_required'] as bool,
+      );
+}
+
+class TravelExpenseClaimLinksResult {
+  const TravelExpenseClaimLinksResult({
+    required this.links,
+    required this.canLink,
+  });
+
+  final List<TravelExpenseClaimLink> links;
+  final bool canLink;
+
+  factory TravelExpenseClaimLinksResult.fromJson(Map<String, dynamic> json) {
+    final capabilities = Map<String, dynamic>.from(
+      json['capabilities'] as Map,
+    );
+    return TravelExpenseClaimLinksResult(
+      links: (json['links'] as List)
+          .map(
+            (row) => TravelExpenseClaimLink.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      canLink: capabilities['can_link'] == true,
+    );
+  }
 }
 
 class TravelScopeBranch {
@@ -256,8 +340,45 @@ class TravelRequestClient {
                 Map<String, dynamic>.from(row as Map),
               ))
           .toList(),
+      capabilities: TravelRequestDetailCapabilities.fromJson(
+        Map<String, dynamic>.from((json['capabilities'] as Map?) ?? const {}),
+      ),
     );
   }
+
+  Future<TravelExpenseClaimLinksResult> expenseClaimLinks(
+    String token,
+    String companyId,
+    String requestId,
+  ) async => TravelExpenseClaimLinksResult.fromJson(
+    await _request(
+      'GET',
+      '/v1/companies/$companyId/travel/requests/$requestId/expense-claims',
+      token: token,
+    ),
+  );
+
+  Future<Map<String, dynamic>> linkExpenseClaim(
+    String token,
+    String companyId,
+    String requestId,
+    int travelVersion,
+    String operationId, {
+    required String claimId,
+    required int claimVersion,
+  }) => _request(
+    'POST',
+    '/v1/companies/$companyId/travel/requests/$requestId/expense-claims',
+    token: token,
+    headers: {
+      'if-match': '$travelVersion',
+      'x-operation-id': operationId,
+    },
+    body: {
+      'claim_id': claimId,
+      'claim_version': claimVersion,
+    },
+  );
 
   Future<void> create(
     String token,
