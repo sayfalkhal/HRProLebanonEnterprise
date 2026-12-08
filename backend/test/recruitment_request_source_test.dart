@@ -753,5 +753,5 @@ void main() {
 
 /*
  * Static source assertions are mapped to F09 contracts through v1.8 and the
- * current #706 migration153 occupied-seat ledger guard. All tests remain NOT RUN.
+ * #733/#739 migration153 close/cancel settlement guard. All tests remain NOT RUN.
  */
