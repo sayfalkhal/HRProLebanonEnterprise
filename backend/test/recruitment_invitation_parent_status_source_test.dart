@@ -172,8 +172,8 @@ void main() {
       expect(invitationChildLock, contains('FOR UPDATE'));
       _expectBefore(
         migration,
-        'CREATE TRIGGER a_recruitment_request_invitation_child_lock',
         'CREATE FUNCTION hr.guard_recruitment_request_invitation_children()',
+        'CREATE TRIGGER a_recruitment_request_invitation_child_lock',
       );
     });
 
