@@ -66,6 +66,7 @@ final class EmployeeTraining {
     required String endsOn,
     required int durationHours,
     required Map<String, dynamic> details,
+    String? sessionResultId,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -83,6 +84,7 @@ final class EmployeeTraining {
       endsOn,
       durationHours,
       cipher.fingerprint(jsonEncode(details)),
+      if (sessionResultId != null) sessionResultId,
     ]),
     mutate: (tx) async {
       await _requireSensitive(tx, company, employee);
@@ -100,34 +102,75 @@ final class EmployeeTraining {
         },
       );
       if (employees.isEmpty) throw const OperationConflict();
+      if (sessionResultId != null) {
+        final results = await tx.execute(
+          Sql.named('''
+            SELECT id FROM hr.training_result
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@session_result AS uuid)
+              AND review_status='approved'
+            FOR SHARE
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'session_result': sessionResultId,
+          },
+        );
+        if (results.isEmpty) throw const OperationConflict();
+        final linkedRecords = await tx.execute(
+          Sql.named('''
+            SELECT id FROM hr.employee_training_record
+            WHERE company_id=CAST(@company AS uuid)
+              AND employee_id=CAST(@employee AS uuid)
+              AND session_result_id=CAST(@session_result AS uuid)
+            LIMIT 1
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'session_result': sessionResultId,
+          },
+        );
+        if (linkedRecords.isNotEmpty) throw const OperationConflict();
+      }
       final id = _uuidV4();
       final encrypted = await cipher.encrypt(
         details,
         company: company,
         employee: employee,
       );
-      await tx.execute(
-        Sql.named('''
-          INSERT INTO hr.employee_training_record(id,company_id,employee_id,
-            training_type,status,starts_on,ends_on,duration_hours,
-            payload_ciphertext,created_by)
-          VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@employee AS uuid),
-            @type,@status,CAST(@starts AS date),CAST(@ends AS date),@hours,
-            @payload,CAST(@actor AS uuid))
-        '''),
-        parameters: {
-          'id': id,
-          'company': company,
-          'employee': employee,
-          'type': trainingType,
-          'status': status,
-          'starts': startsOn,
-          'ends': endsOn,
-          'hours': durationHours,
-          'payload': encrypted,
-          'actor': actor,
-        },
-      );
+      try {
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO hr.employee_training_record(id,company_id,employee_id,
+              training_type,status,starts_on,ends_on,duration_hours,
+              payload_ciphertext,created_by,session_result_id)
+            VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@employee AS uuid),
+              @type,@status,CAST(@starts AS date),CAST(@ends AS date),@hours,
+              @payload,CAST(@actor AS uuid),CAST(@session_result AS uuid))
+          '''),
+          parameters: {
+            'id': id,
+            'company': company,
+            'employee': employee,
+            'type': trainingType,
+            'status': status,
+            'starts': startsOn,
+            'ends': endsOn,
+            'hours': durationHours,
+            'payload': encrypted,
+            'actor': actor,
+            'session_result': sessionResultId,
+          },
+        );
+      } on ServerException catch (error) {
+        if (sessionResultId != null && error.code == '23505') {
+          throw const OperationConflict();
+        }
+        rethrow;
+      }
       await _history(
         tx,
         actor: actor,
@@ -136,7 +179,11 @@ final class EmployeeTraining {
         training: id,
         action: 'recorded',
         version: 1,
-        details: {'action': 'recorded', 'status': status},
+        details: {
+          'action': 'recorded',
+          'status': status,
+          if (sessionResultId != null) 'session_result_id': sessionResultId,
+        },
       );
       await _audit(
         tx,
@@ -155,6 +202,7 @@ final class EmployeeTraining {
         'duration_hours': durationHours,
         'version': 1,
         'created_at': DateTime.now().toUtc().toIso8601String(),
+        'session_result_id': sessionResultId,
         'details': details,
       };
     },
@@ -189,7 +237,8 @@ final class EmployeeTraining {
       final rows = await tx.execute(
         Sql.named('''
           SELECT training_type,status,starts_on::text,ends_on::text,
-            duration_hours,version,created_at::text,payload_ciphertext
+            duration_hours,version,created_at::text,payload_ciphertext,
+            session_result_id::text
           FROM hr.employee_training_record
           WHERE company_id=CAST(@company AS uuid)
             AND employee_id=CAST(@employee AS uuid)
@@ -264,6 +313,7 @@ final class EmployeeTraining {
         'duration_hours': rows.single[4],
         'version': nextVersion,
         'created_at': rows.single[6],
+        'session_result_id': rows.single[8],
         'details': details,
       };
     },
