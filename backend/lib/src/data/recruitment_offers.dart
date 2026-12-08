@@ -39,7 +39,7 @@ final class RecruitmentOffers {
       // while an actual-start transaction is concurrently marking it occupied.
       final requestLock = await tx.execute(
         Sql.named('''
-          SELECT id
+          SELECT status
           FROM hr.recruitment_request
           WHERE company_id=CAST(@company AS uuid)
             AND id=CAST(@request AS uuid)
@@ -47,7 +47,9 @@ final class RecruitmentOffers {
         '''),
         parameters: {'company':company,'request':request},
       );
-      if (requestLock.isEmpty) throw const OperationDenied();
+      if (requestLock.isEmpty || requestLock.single[0]!='approved') {
+        throw const OperationDenied();
+      }
 
       final rows = await tx.execute(
         Sql.named('''
