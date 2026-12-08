@@ -1,4 +1,4 @@
-# بروتوكول الإدارة المتوازية — مسودة قرار المالك 2026-12-08
+# بروتوكول الإدارة المتوازية — قرار المالك 2026-12-08
 
 ## التفويض
 - عدة فرق متوازية حسب عدد الجلسات المتاحة فعلياً؛ لكل فريق مدير واحد وثلاثة عمال كحد أقصى. المدير يدير ويحدد العقود والملفات ويراجع ويسلم فقط، لا يكتب كوداً وظيفياً. لا يدّعي إطلاق عمال غير متاحين.
@@ -15,6 +15,9 @@
 - الوقت المقدر حسب الحجم: 5–15 / 15–30 / 30–45 / 45–60 دقيقة؛ ما يتجاوز ساعة يقسم إلى أجزاء واضحة قابلة للمراجعة. لا تعطي ساعة لتعديل ثلاث دقائق. يشمل الوقت تجهيز البيئة المحلي المسموح (نسخ مصدر، صلاحيات، أدوات موجودة دون build/test/migration)، التوزيع، التنفيذ، المراجعة وهامش مفاجآت. لا تشغيل بيئة الاختبار الفعلية قبل إذن المالك.
 - توقف كل أعمال التنفيذ عند انتهاء الوقت المخصص، وبحد أقصى 60 دقيقة من بدء التكليف، ثم 5 دقائق إضافية للتقرير فقط. تسليم مبكر فور الانتهاء. تمديد أو مدير جديد بتفويض المالك فقط. توقف مبكر عند عائق جوهري لا يمكن حله داخل النطاق. لا انتقال تلقائي إلى مهمة أخرى. لكل مهمة جلسات نظيفة وسياق محدود وhandoff مكتوب.
 - التقرير: Task ID، المدير والعمال الفعليون، الوقت (تجهيز/تنفيذ/مراجعة)، base/head SHA، الفرع، قائمة diff، معايير القبول وما تحقق بالمراجعة، الاختبارات المكتوبة NOT RUN، المتبقي والمشاكل والأدلة، توصية الدمج أو الاستكمال. المدير وحده ينشره. المالك/منسقه يراجع، يصلح الصغير بتفويض واضح، يعيد الكبير للمدير. لا دمج تلقائي. لا ادعاء قبول وظيفي.
+
+## التقارير — سياسة ملزمة
+- ممنوع التقارير الدورية وتحديثات الحالة والنسب والرسائل المتكررة وheartbeat والتقارير المجدولة ولوحة المتابعة. تقرير نهائي واحد لكل مهمة عند إنجازها أو انتهاء مهلة التنفيذ (+5 دقائق للتقرير). الاستثناء الوحيد إشعار واحد عند عائق أمني/صلاحية أو قرار ضروري من المالك لا يمكن الاستمرار بدونه. العمال لا يرسلون تقارير GitHub؛ يسلمون للمدير محلياً.
 
 ## القيود
 - **Mandatory model configuration (owner decision): `Luna 6 High`.** Applies to the manager M and all workers W1–W3 in each team for planning, implementation, review, coordination and resumed sessions. Confirm the selected model and High reasoning from session settings or reliable platform metadata whenever available, and record the evidence at assignment and handoff. Do not silently switch models or lower reasoning. Under the owner-approved exception in [Issue #121](https://github.com/sayfalkhal/HRProLebanonEnterprise/issues/121#issuecomment-7368023053), the owner's explicit confirmation of Luna 6 High is accepted when runtime metadata is unavailable; record `OWNER-CONFIRMED / RUNTIME UNVERIFIED` and do not claim technical verification. Missing runtime metadata alone is not a blocker. If reliable evidence contradicts the owner-confirmed configuration, or shows the required configuration cannot actually be selected, block only the affected role and request a new owner decision. Do not infer model identity from worker self-report alone or use an unapproved alternative.
