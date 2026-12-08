@@ -349,7 +349,15 @@ void main() {
                   _offer(
                     id: '123e4567-e89b-42d3-a456-426614174033',
                     status: 'draft',
+                  ),
+                  _offer(
+                    id: '123e4567-e89b-42d3-a456-426614174040',
+                    status: 'pending_approval',
                     canApprove: true,
+                  ),
+                  _offer(
+                    id: '123e4567-e89b-42d3-a456-426614174041',
+                    status: 'accepted',
                   ),
                 ],
                 canManage: true,
@@ -366,13 +374,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('New internal offer'), findsOneWidget);
-        expect(find.text('1250.5000 USD / Monthly'), findsOneWidget);
+        expect(find.text('Management approval'), findsOneWidget);
+        expect(find.text('Confirm actual start'), findsOneWidget);
+        expect(find.text('1250.5000 USD / Monthly'), findsWidgets);
         await tester.tap(find.byTooltip('Refresh'));
         await tester.pumpAndSettle();
 
         expect(listReads, 2);
         expect(find.text('1250.5000 USD / Monthly'), findsNothing);
         expect(find.byTooltip('New internal offer'), findsNothing);
+        expect(find.text('Management approval'), findsNothing);
+        expect(find.text('Confirm actual start'), findsNothing);
         expect(find.text('Retry'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -461,4 +473,52 @@ void main() {
       expect(find.text('Confirm actual start'), findsOneWidget);
     },
   );
+  testWidgets(
+    'F12 cancelled parent preserves offer rows and blocks follow-on actions',
+    (tester) async {
+      final client = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.endsWith('/offers')) {
+          return _json(_offerList(
+            offers: [
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174042',
+                status: 'draft',
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174043',
+                status: 'pending_approval',
+                canApprove: true,
+              ),
+              _offer(
+                id: '123e4567-e89b-42d3-a456-426614174044',
+                status: 'accepted',
+              ),
+            ],
+            canManage: true,
+            canApprove: true,
+            canConfirmActualStart: true,
+          ));
+        }
+        return _json({'error': 'not_found'}, 404);
+      });
+
+      await tester.pumpWidget(
+        _offerApp(client, const Locale('en'), parentStatus: 'cancelled'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(
+          'Existing offer records and statuses remain available for review',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('1250.5000 USD / Monthly'), findsWidgets);
+      expect(find.byTooltip('New internal offer'), findsNothing);
+      expect(find.text('Submit for internal approval'), findsNothing);
+      expect(find.text('Management approval'), findsNothing);
+      expect(find.text('Confirm actual start'), findsNothing);
+    },
+  );
+
 }
