@@ -159,19 +159,22 @@ void main() {
   testWidgets(
     'F10 cancelled parent retains invitation history, blocks mutations, and localizes the notice',
     (tester) async {
-      const cases = <MapEntry<Locale, String>>[
-        MapEntry(
-          Locale('en'),
-          'Invitation records and statuses remain available for review',
-        ),
-        MapEntry(
-          Locale('ar'),
-          'تبقى سجلات الدعوات وحالاتها محفوظة للعرض',
-        ),
-        MapEntry(
-          Locale('fr'),
-          'Les invitations et leurs statuts restent consultables',
-        ),
+      const cases = <MapEntry<Locale, Map<String, String>>>[
+        MapEntry(Locale('en'), {
+          'notice': 'Invitation records and statuses remain available for review',
+          'inviteTooltip': 'Invite reserved seat',
+          'revokeTooltip': 'Revoke',
+        }),
+        MapEntry(Locale('ar'), {
+          'notice': 'تبقى سجلات الدعوات وحالاتها محفوظة للعرض',
+          'inviteTooltip': 'دعوة مقعد',
+          'revokeTooltip': 'إلغاء',
+        }),
+        MapEntry(Locale('fr'), {
+          'notice': 'Les invitations et leurs statuts restent consultables',
+          'inviteTooltip': 'Inviter pour un siège réservé',
+          'revokeTooltip': 'Révoquer',
+        }),
       ];
 
       for (final testCase in cases) {
@@ -193,7 +196,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining(testCase.value), findsOneWidget);
+        expect(find.textContaining(testCase.value['notice']!), findsOneWidget);
         expect(
           find.textContaining(
             testCase.key.languageCode == 'ar'
@@ -204,8 +207,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byTooltip('Invite reserved seat'), findsNothing);
-        expect(find.byTooltip('Revoke'), findsNothing);
+        expect(find.byTooltip(testCase.value['inviteTooltip']!), findsNothing);
+        expect(find.byTooltip(testCase.value['revokeTooltip']!), findsNothing);
         expect(
           requests.where((request) => request.method != 'GET'),
           isEmpty,
