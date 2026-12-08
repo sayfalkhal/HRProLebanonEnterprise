@@ -25,6 +25,8 @@ import 'travel_review_queue_page.dart';
 import 'report_center_page.dart';
 import 'training_catalog_page.dart';
 import 'training_sessions_page.dart';
+import 'staffing_plan_page.dart';
+import '../data/staffing_plan_http_client.dart';
 import 'f44_goal_management_page.dart';
 import 'performance_cycles_page.dart';
 import 'employee_shift_requests_page.dart';
@@ -111,6 +113,28 @@ final _trainingSessionsAccessProvider = FutureProvider.autoDispose
           capabilities.canRecordAttendance ||
           capabilities.canReview;
     });
+final _staffingPlanAccessProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, companyId) async {
+      final token = ref.watch(sessionProvider);
+      if (token == null) return false;
+      final client = HostStaffingPlanClient(ref.watch(hostProvider));
+      try {
+        await client.listPlans(
+          token: token,
+          companyId: companyId,
+          limit: 1,
+          offset: 0,
+        );
+        return true;
+      } on HostError catch (error) {
+        if (error.reason == ApiFailure.forbidden ||
+            error.reason == ApiFailure.unauthorized) {
+          return false;
+        }
+        rethrow;
+      }
+    });
+
 String _text(BuildContext context, String ar, String en, String fr) =>
     switch (Localizations.localeOf(context).languageCode) {
       'ar' => ar,
@@ -474,6 +498,15 @@ class CompanyDashboardPage extends ConsumerWidget {
                                   ),
                                 ),
                               ),
+                            ),
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) => _staffingPlanEntry(
+                              context,
+                              ref,
+                              company,
+                              ref.watch(_staffingPlanAccessProvider(company.id)),
+                              metricWidth: metricWidth,
                             ),
                           ),
                           Consumer(
@@ -1039,6 +1072,45 @@ Widget _organizationEntry(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => OrganizationDirectory(company: company),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink(),
+  orElse: () => const SizedBox.shrink(),
+);
+
+Widget _staffingPlanEntry(
+  BuildContext context,
+  WidgetRef ref,
+  Company company,
+  AsyncValue<bool> access, {
+  required double metricWidth,
+}) => access.maybeWhen(
+  data: (allowed) => allowed
+      ? SizedBox(
+          width: metricWidth,
+          child: _QuickAccessCard(
+            key: const ValueKey('dashboard-staffing-plan-entry'),
+            title: _text(
+              context,
+              'خطة القوى العاملة',
+              'Staffing plan',
+              'Plan de recrutement',
+            ),
+            detail: _text(
+              context,
+              'تخطيط العدد والمبالغ حسب الفترة والقسم ضمن صلاحياتك.',
+              'Plan headcount and budget inputs by period and department within your access.',
+              'Planifiez les effectifs et les montants par période et département selon vos accès.',
+            ),
+            icon: Icons.groups_2_outlined,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StaffingPlanPage(
+                  company: company,
+                  client: HostStaffingPlanClient(ref.read(hostProvider)),
+                ),
               ),
             ),
           ),
