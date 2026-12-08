@@ -63,6 +63,9 @@ final class EmployeeTrainingRequest {
         if (hours is! int || hours < 0 || hours > 10000) {
           throw const FormatException('Invalid duration');
         }
+        final sessionResultId = _optionalSessionResultId(
+          body['session_result_id'],
+        );
         final created = await training.record(
           actor: actor,
           company: company,
@@ -74,6 +77,7 @@ final class EmployeeTrainingRequest {
           startsOn: starts,
           endsOn: ends,
           durationHours: hours,
+          sessionResultId: sessionResultId,
           details: _details(body['details']),
         );
         jsonReply(request.response, 201, {'training': created});
@@ -129,6 +133,15 @@ final class EmployeeTrainingRequest {
       }
     }
     return true;
+  }
+
+  String? _optionalSessionResultId(Object? value) {
+    if (value == null) return null;
+    if (value is! String ||
+        !RegExp('^$directoryUuid\$', caseSensitive: false).hasMatch(value)) {
+      throw const FormatException('Invalid session result ID');
+    }
+    return value.toLowerCase();
   }
 
   Map<String, dynamic> _details(Object? value) {
