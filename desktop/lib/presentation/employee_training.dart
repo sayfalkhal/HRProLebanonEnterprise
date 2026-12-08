@@ -599,7 +599,9 @@ class _TrainingRecordFormState extends ConsumerState<_TrainingRecordForm> {
   @override
   void initState() {
     super.initState();
-    _loadLinkableResults();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadLinkableResults();
+    });
   }
 
   Future<void> _loadLinkableResults() async {
@@ -806,6 +808,7 @@ class _TrainingRecordFormState extends ConsumerState<_TrainingRecordForm> {
               else if (_linkableResults.isNotEmpty)
                 DropdownButtonFormField<String>(
                   initialValue: _selectedSessionResultId,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: _trainingText(
                       context,
