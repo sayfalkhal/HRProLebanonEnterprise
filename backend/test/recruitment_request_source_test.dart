@@ -64,6 +64,11 @@ void main() {
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
   );
+  final capabilities = _section(
+    requests,
+    'Future<Map<String, bool>> _capabilities(',
+    'Future<Map<String, dynamic>> _currentStage(',
+  );
   final requestRow = _section(
     requests,
     'Future<Map<String, dynamic>?> _requestRow(',
@@ -487,8 +492,8 @@ void main() {
       expect(decide, contains('senior && !approveBudgetException'));
     });
 
-    test('cancel releases only unoccupied allocations and audits the release', () {
-      expect(closeOrCancel, contains("if (action == 'cancel')"));
+    test('cancel and close release only unoccupied allocations and audit the release', () {
+      expect(closeOrCancel, contains("if (action == 'cancel' || action == 'close')"));
       expect(closeOrCancel, contains('UPDATE hr.recruitment_budget_allocation_range a'));
       expect(closeOrCancel, contains('hr.recruitment_occupied_seat_count('));
       expect(closeOrCancel, contains('released_quantity='));
@@ -534,8 +539,9 @@ void main() {
       expect(closeOrCancel, contains("if (action == 'close' &&"));
       expect(closeOrCancel, contains('await _hasOpenUnoccupiedSeatPath(tx, company, request)'));
       expect(closeOrCancel, contains('throw const RecruitmentRequestCloseBlocked();'));
-      expect(closeOrCancel, contains("'can_close': status == 'approved' && manage && !closeBlockedByOpenAssignment"));
-      expect(closeOrCancel, contains("'close_blocked_by_open_assignment': closeBlockedByOpenAssignment"));
+      expect(capabilities, contains("'can_close': status == 'approved' && manage && !closeBlockedByOpenAssignment"));
+      expect(capabilities, contains("'close_blocked_by_open_assignment': closeBlockedByOpenAssignment"));
+      expect(capabilities, contains('final closeBlockedByOpenAssignment = status == \'approved\' && manage'));
       expect(unresolvedSeatPathGuard, contains('NOT (i.seat_ordinal=ANY($4))'));
       expect(unresolvedSeatPathGuard, contains("i.status=''consumed''"));
       expect(unresolvedSeatPathGuard, contains("i.status=''issued'' AND i.expires_at>now()"));
@@ -549,7 +555,7 @@ void main() {
       expect(effectiveReservationGuard, contains("request_row.status NOT IN ('cancelled','closed')"));
       expect(effectiveReservationGuard, contains("request_row.status='closed'"));
       expect(effectiveReservationGuard, contains("request_row.last_change_kind<>'close'"));
-      expect(effectiveReservationGuard, contains('NEW.released_quantity<>NEW.approved_quantity-NEW.occupied_quantity'));
+      expect(effectiveReservationGuard, contains('NEW.released_quantity<>\\n            NEW.approved_quantity-NEW.occupied_quantity'));
       expect(effectiveReservationGuard, contains('NEW.released_budget_amount<>allocated_released'));
       expect(effectiveReservationGuard, contains('budget release must match closed/cancelled unoccupied allocations'));
     });
