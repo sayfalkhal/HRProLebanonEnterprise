@@ -1,0 +1,1866 @@
+{
+  "purpose": "Preserve exact published branch tips before consolidation. This is a reference inventory, not proof of runtime acceptance or backup of unpublished work.",
+  "branch_count": 465,
+  "refs": [
+    {
+      "ref": "refs/heads/batch/B002",
+      "sha": "b865a4442d771a2dfd631b5b4202b66dded83397"
+    },
+    {
+      "ref": "refs/heads/batch/B003",
+      "sha": "2c1a6c91b560d6913a902205497a8750fcd900cb"
+    },
+    {
+      "ref": "refs/heads/batch/B004",
+      "sha": "e44e5b68040eb9173fbf3778e64b7f522d284cf3"
+    },
+    {
+      "ref": "refs/heads/batch/B005",
+      "sha": "1b15c641c4e744aae7dcb43db896bb6042cee1ea"
+    },
+    {
+      "ref": "refs/heads/batch/B006",
+      "sha": "eb9653bd8b5a6f07a6cc7aec62876078e1ef2098"
+    },
+    {
+      "ref": "refs/heads/batch/B009",
+      "sha": "846c453fb9696ebc4e676a1359fa77cc2739c5b0"
+    },
+    {
+      "ref": "refs/heads/batch/B010",
+      "sha": "0036bda363927e9888a9ae3893b67be87a38e88d"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f08-409-conflict",
+      "sha": "3bf1624f04e03c80e069b411c8e61e2b2c2c26ed"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f09-budget-exception-amount-ui",
+      "sha": "093015d617619a16126b0493266b83df2e522a2b"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f09-close-ui-followup",
+      "sha": "29c14f654ed15a5c8b40acfa6488796d37915a8a"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f10-clear-on-reload",
+      "sha": "956eca3d8dc21b97b736d0f4758c48e124e15948"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f10-get403-test",
+      "sha": "3717e52d979918970fd271b442976239c73b0595"
+    },
+    {
+      "ref": "refs/heads/codex/m2-f12-actual-start-route-test",
+      "sha": "fbf07b626c7d13656a62b87b7e014774c3599473"
+    },
+    {
+      "ref": "refs/heads/development",
+      "sha": "bbc0f05ea9f8f36dc8751571a0b56240035b9193"
+    },
+    {
+      "ref": "refs/heads/docs/development-baseline-v1",
+      "sha": "4921adb9c6aa937d7ab22cea01a76815c80c2bb9"
+    },
+    {
+      "ref": "refs/heads/docs/live-dashboard-governance",
+      "sha": "6cdc2b85dbea4afadd7e06cfd14cee3ffbe6d42a"
+    },
+    {
+      "ref": "refs/heads/docs/manager-continuity-protocol",
+      "sha": "3dd03dfa1fb8751f5d3c6f459580b9896bd6d582"
+    },
+    {
+      "ref": "refs/heads/docs/mandatory-high-model",
+      "sha": "5ca78d61f8eec30fa06192e24f12cdedfaa03317"
+    },
+    {
+      "ref": "refs/heads/docs/owner-final-test-gate",
+      "sha": "2b6f9e91374fb9f5ec8a319a406960e5dbcdd20e"
+    },
+    {
+      "ref": "refs/heads/docs/simple-project-dashboard",
+      "sha": "55fd6ac180cb63c86cf90749e17e9254809dbedd"
+    },
+    {
+      "ref": "refs/heads/gh-pages",
+      "sha": "b2306bb2bf049de16d49099b8aeca945f5391ede"
+    },
+    {
+      "ref": "refs/heads/integration/m2-f08-f12-0036bda-20261208",
+      "sha": "f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc"
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "ec2c2dd5912ffa690d0c2eea700738e8cf373a7e"
+    },
+    {
+      "ref": "refs/heads/repair/m2-f09-desktop-close-ui",
+      "sha": "29c14f654ed15a5c8b40acfa6488796d37915a8a"
+    },
+    {
+      "ref": "refs/heads/repair/m2-f12-cancel-guard-stack",
+      "sha": "b8b5e8159e197850a39d050fd8f8da8b74ed3e76"
+    },
+    {
+      "ref": "refs/heads/task/B002-W1-F04",
+      "sha": "4531f0bc4ab2576d3a7b3a0f6f93851d672a11ec"
+    },
+    {
+      "ref": "refs/heads/task/B002-W2-F04",
+      "sha": "665f9f2e2a1b10bbf401ed75ae93f658df3e7b44"
+    },
+    {
+      "ref": "refs/heads/task/B002-W3-F04",
+      "sha": "dda7e7b19b6b61cbb0d147d5f9edba9b373a48b6"
+    },
+    {
+      "ref": "refs/heads/task/B003-W1-F04-grades",
+      "sha": "58cdb3b5fab4b13c3cbf9811b66c00a8341809ce"
+    },
+    {
+      "ref": "refs/heads/task/B003-W2-F04-grades",
+      "sha": "386ebdf30f89a153b84f0e99361790a687a37487"
+    },
+    {
+      "ref": "refs/heads/task/B003-W3-F04-grades",
+      "sha": "2d25e033f2917ef03ebb3f47c82f933eda1bb900"
+    },
+    {
+      "ref": "refs/heads/task/B004-W1-F05",
+      "sha": "074a279702275a07516a9ed590df3aa33fb3ceaa"
+    },
+    {
+      "ref": "refs/heads/task/B004-W2-F05",
+      "sha": "fc694bac7e2c3fc20ac465bca617d54bf68c562c"
+    },
+    {
+      "ref": "refs/heads/task/B004-W3-F05",
+      "sha": "df3c1621054ea92dbf58949ddbd48b512e8412b9"
+    },
+    {
+      "ref": "refs/heads/task/B005-W1-F07",
+      "sha": "0c461a9c4dd266d8848058695ceda36840f53757"
+    },
+    {
+      "ref": "refs/heads/task/B005-W2-F07",
+      "sha": "e07cb471b5a96b55ed82f8c338860dc474c690fd"
+    },
+    {
+      "ref": "refs/heads/task/B005-W3-F07",
+      "sha": "2a1cb8f558f1a4256d357ec6e090e8801359a6f7"
+    },
+    {
+      "ref": "refs/heads/task/B006-W1-F16",
+      "sha": "1bed6760b3c95648058394311989dd7f9fca40fe"
+    },
+    {
+      "ref": "refs/heads/task/B006-W2-F16",
+      "sha": "3a03031ff36b8187a04562dbfeb766dc61c025e2"
+    },
+    {
+      "ref": "refs/heads/task/B006-W3-F16",
+      "sha": "2059c284dcfad3af59632961ae6e53a2df8d6b5f"
+    },
+    {
+      "ref": "refs/heads/task/B008-W1-F03-subtree-move",
+      "sha": "f4525c1735cae5d1799616f50dffd4b216e11dcc"
+    },
+    {
+      "ref": "refs/heads/task/B008-W1-F07-s2",
+      "sha": "caa05d9bc06dd296b00aa62d4c18ebe3c425c5c1"
+    },
+    {
+      "ref": "refs/heads/task/B008-W1-F07-s3",
+      "sha": "e09b1b44cc0368ee5f2d623daf97f7390b441527"
+    },
+    {
+      "ref": "refs/heads/task/B008-W1-F07-s4",
+      "sha": "44093d3f2d45a86da5b3bfafe70ac308508fa81d"
+    },
+    {
+      "ref": "refs/heads/task/B008-W1-T01-field-key-acl",
+      "sha": "3cb591e7bd88419c25dda9d113055665067eadcb"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F07-dashboard-entry",
+      "sha": "19bd96ae98590e3b5c276f4f44245879d3f55dbb"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F07-employee",
+      "sha": "8410e1262ff7d806646c89e0b8181ffd5113f8ab"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F07-slice3-row-gates",
+      "sha": "e3ef2e9633643a8255fe6da2c816a6f36f3ade62"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F07-slice4-attendance",
+      "sha": "c04bef4a765355a9fcd3147353231f935e210be4"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F24-readonly-affordances",
+      "sha": "b4c089dbb2627325325788fe52abd39f5d49097b"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F34-source-tests",
+      "sha": "45da8eb97977f455139348555cc56dc467b29286"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F35-widget-tests",
+      "sha": "c1d8c39962e134e7c938f148367a1752222cfa4e"
+    },
+    {
+      "ref": "refs/heads/task/B008-W2-F37-permission-ui",
+      "sha": "b7ee2bd261bdd7821b4bd9858a6e304039d812d7"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F03-subtree-tests",
+      "sha": "9339cacdbaf4b78649eb4d947b54c70da42ca0a5"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F07-child-tests",
+      "sha": "510181537605fc78b46872ce07e59ee843d120ef"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F07-receipts",
+      "sha": "e2a462da6e76c6e53e33b1a08dc3d72c40597d92"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F21-punch-pagination-tests",
+      "sha": "66002eff94572383877eb0a2b10888c73722db0f"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F23-cross-period-tests",
+      "sha": "ac7edcdca6285284e42c2566df19ffaf40f82629"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F24-readonly-schedule-widget-tests",
+      "sha": "c949d0c5d33e18b27c68de74e5db69912ffaa519"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F24-schedule-history-pagination-tests",
+      "sha": "d6c020b00af4bfd7e7e5258232fd4b994f785ab2"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-F26-holiday-review-tests",
+      "sha": "b65c8380dd315e3a731f55bdcc12855f9a1bee29"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-L01-expiry-pagination-tests",
+      "sha": "1f87fd1c65c4d8862387f3c8328a181793465249"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-L04-document-tests",
+      "sha": "bf2acc5a4295918d0c4061b65005eb29e7c970c7"
+    },
+    {
+      "ref": "refs/heads/task/B008-W3-L07-import-tests",
+      "sha": "7157bff8d370f643c6a907b554471d4637da9e73"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F26-employment-type",
+      "sha": "ba5067e2f141f211f26b015741d2254a577b697d"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F26-employment-type-clean",
+      "sha": "097cdf1c49cfb553c581be8f60c5ffaad55d08a2"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F26-holiday-v2",
+      "sha": "989bb6c94b396fa908d3c44c2d1c7e6768c39812"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F28-balance-policy-foundation",
+      "sha": "9800e533900fbf28bf3496a400909c173d2ddfd3"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F38-benefits-backend",
+      "sha": "00b1923fea8bd094a951088e17e11dc28e950de8"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-F39-self-approval",
+      "sha": "c54f2836eb17199620c0c656cadcfb44939df3d5"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-L06-readonly-tests",
+      "sha": "f636eea246efb43a7c4bdc18131866a6958bd3b5"
+    },
+    {
+      "ref": "refs/heads/task/B009-W1-L06-validation-tests",
+      "sha": "40d7752264b1bb8c1bc6e31810709cf7fb4974e6"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F26-employment-type-ui",
+      "sha": "70a52a0abc3d6c99bc6d130cec28b69cf1c49a57"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F26-holiday-applicability-ui",
+      "sha": "03f851f709cb037269ee9ac28d78e434223bf60c"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F26-holiday-tests",
+      "sha": "bd6892f36fa58d227ef3a7f7e55158f6f25d195f"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F26-holiday-validation-tests",
+      "sha": "f9815a0ad1fbac9c8d4664525aef6a09f89be148"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F28-leave-balance-policy-ui",
+      "sha": "094ebed3f373c91609852dc37a2435837a5f9888"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F28-permission-widget-regressions",
+      "sha": "1b2fcfd7994af0647bb131566e37cac8e23a905f"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F38-benefits-desktop",
+      "sha": "4d6211a1b16a9ebd7f7a361dd4b715977271bc4b"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-F41-service-history-ui",
+      "sha": "5012c8fb7c8166a0792c4f7b5cfcbf9906101561"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-L06-disciplinary-tests",
+      "sha": "6c1e5087953da01b7bc44c84dd6cb59b0edc9fcd"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-L06-form-validation",
+      "sha": "829a15dc2116327f04f4eb1ca2a697091ba86c7e"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-L06-pdf-test-source",
+      "sha": "b24834dc852942e66419103adebf62b53ad527fa"
+    },
+    {
+      "ref": "refs/heads/task/B009-W2-L06-print-auth-failure",
+      "sha": "cc4565199c56667943cc46402e1bb36dc0c19f3d"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F26-regression-tests",
+      "sha": "8dec609fcf23328c2a83f3780903fe289bcd40e6"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F28-balance-policy-tests",
+      "sha": "8be63654ec37bfdce995c4b73e6a88d924746f5e"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F38-benefits-api-tests",
+      "sha": "7011c53587c2ed91b4f9dabbd1d93e317e43a786"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F39-loan-self-approval-tests",
+      "sha": "cd64038545485ef46330035348cccbabf1d0c3b8"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F40-locked-run-correction-tests",
+      "sha": "29118fd700139734a6884c8559042922c0ea01fa"
+    },
+    {
+      "ref": "refs/heads/task/B009-W3-F41-service-history-matrix",
+      "sha": "9a8af3ab094034273209522aa1383ee03d7c041e"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F28-F43-source-coverage",
+      "sha": "a44faa09c7e0abfda9ad04a8a060d312ef6ac0b4"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F41-dispatch",
+      "sha": "f400ea86d8d2c8d85f4dfc2c7c32ce4031a159a0"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F42-limit-messages",
+      "sha": "afb4ceffb71bb0ee7d148c86f4296ba63bdae96a"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F43-dispatch",
+      "sha": "7ad4beade9cb89a727a2880e8e9ebcf6ebb1d234"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F43-link-dispatch",
+      "sha": "36e2dbe15cff042dd1eb1d9d60638cb69a7c9dce"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F44-dispatch",
+      "sha": "ed996cfe8abb5fa32c2be828bf31e19b0046ea9f"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F45-cycle-ui",
+      "sha": "17f43e533a42b8e88491f58e5b1a2d1cb1111b8e"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F47-patch-contract-source",
+      "sha": "868a463547a9c14b62102e31f64079220dde3f0e"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-F48-report-catalog-dispatch",
+      "sha": "8567b35a6ae24e65e5645850d47da3af19236972"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-sync-team-protocol",
+      "sha": "c9997c566900542446608165bf74f2b0bf6d0487"
+    },
+    {
+      "ref": "refs/heads/task/B010-M-T07-reauth-cleanup",
+      "sha": "a2c2cc94336cebcdd25ed514baedf719c1edcfc9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-490-training-type",
+      "sha": "560e09d8f12c7173552237f4ebf99b15e51f7ba6"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-499-lot-metadata",
+      "sha": "5878b79453e346193e393fe1cf6b3c966301ca2a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-514-training-session-lifecycle",
+      "sha": "b82335f50358af86b548443284e96db1cf9db859"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F25-approval-apply-817695",
+      "sha": "c31049a74d3ff7167bf651db9e4a3ee809b2b5bd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F25-shift-requests",
+      "sha": "eed23b2a411ebe53ef5de2f4f8eea313e10bb47b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F26-combined-snapshot-sources",
+      "sha": "84f5fded5fbd9017b58c54c86b86dee19a6243ec"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F28-allocation-candidates",
+      "sha": "fb09c5b392d3e6c423d86f161fb950e9d8c5ddf9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F28-contract-eligibility",
+      "sha": "60b92673215c77528424a27255ae8568ba2f3022"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F28-engine",
+      "sha": "110cfe040b22f057bce9df84259c20c4d7e08a10"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F28-exact-route-match",
+      "sha": "0f4f51b0ca7548271b3d287c5380f4ea8a1d28f6"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F28-lot-allocation",
+      "sha": "db98b32bb442e43c0541a48aa7e6401e9e802743"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F41-EOS-source-audit",
+      "sha": "40a4b593a0bcf113afa8c7d3cdd6135e35ff466c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F41-policy-source",
+      "sha": "c0682cea89cbacaee0e7af02a99437d2e3e481d0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-category-code-update",
+      "sha": "5e6a29e70936d5769bf4183df9b2d68296e9a2d7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-claims-foundation",
+      "sha": "35d86704bbb429b1dde7605ddb231fbf3e482532"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-currency-create-version",
+      "sha": "c1ab8c961428f4946f825f0d587be5da171e849e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-exact-transition-path",
+      "sha": "e5d0d8043c0a487e0d79bdbb6975b4cc6e084e68"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-identity-scope-lock",
+      "sha": "d621acee188aae437d3467129d4c9872c14e364e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-self-choice-lock",
+      "sha": "fe96e62b3ca8ee1deeec1fb9131ae3bbc8f61e81"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-self-choices",
+      "sha": "465166e7108987fec26d7269072ddf337ca23a07"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-self-claim-lock",
+      "sha": "399b6c4d0db4df97822322e411b9919dbd4abe83"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-self-service",
+      "sha": "a41b9ac4a6ba06a5f4cf869d4fdc2f1ac18ed778"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F42-travel-claim-link",
+      "sha": "a090a2739f84dedb6493e3cab102c43bac53585d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F43-subject-reviewer-separation",
+      "sha": "ba641fd45f9b614dd396b5b2415b87cdb65fdd62"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F43-travel-detail",
+      "sha": "47558c4b8396fd79bd760317a8874983f844a634"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F44-active-goal-employees",
+      "sha": "ad180e341126f87bf33f7be0b4dce92ec06703bd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F44-goal-response-projection",
+      "sha": "5467592da8a5643b9da3fb342cc55395a740f4d7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F44-goals",
+      "sha": "b5efebb98b1fe9b481408dfcd8294e4f8136b81e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F44-scope-contract-correction",
+      "sha": "5460cba19f90a112f0ba7c6b56221fe7ca9285fe"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F45-cycle-foundation",
+      "sha": "924328bf13b0dca47fed478b35824ddb46c1022f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-attendance-status-validation",
+      "sha": "cb5e6c5198e0fbe6941f330f2f3ad66d4c6bac47"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-audit-followup",
+      "sha": "0155ced68d6318287e7abefb463fe26e85ef341f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-catalog-event-presence",
+      "sha": "63068bd68fd37fc6a8d5a59c543bfb891d074e40"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-company-session-manage",
+      "sha": "79f7e5fc60538207f7a21f58fe16cfbe6adeea09"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-employee-scope-lock",
+      "sha": "c03408b9230017079935e20502c0fe04842c4c7a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-instructor-assignment-ui",
+      "sha": "5b3687972f1497788c04829ac34caab58460c557"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-post142-audit",
+      "sha": "c1c3d0715c74143a0fd2da3a36e4f7fdef0472ac"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-result-registration-lock-order",
+      "sha": "619777e5fc52462b1dfba9029d8402abb2128296"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-session-branch-move-scope",
+      "sha": "39ded0e1162bb3f572b44445251acf526755fb84"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-session-instructor-panel",
+      "sha": "718e92731a83c9345f1961955f23cb9b217cd531"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-session-lifecycle-audit",
+      "sha": "0ab91d7ba76090151293ff17ab441873b1f0f141"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F46-source-identity-coverage",
+      "sha": "66cc4b19ea1bdaa182f1397a6745de09c390fc7e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F47-fuel-service-type",
+      "sha": "82f2f73ece228b16ae61ec7305e6e92dc3fecb2e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F47-scalar-query-keys",
+      "sha": "557ef3b12409b5777616cd10ade0cad6f4bb0f0e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W1-F49-identity-binding",
+      "sha": "7a7d03e7a674870c4cd1ae6489e8d235fb245126"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F25-null-identities",
+      "sha": "67c3dfdfa56be156d6612ef9ec420c5b6d552f15"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F25-review-queue-ui",
+      "sha": "1e5715a4368df0d8ff33b35af4d9a6d1b472c900"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F25-shift-requests",
+      "sha": "1d5a91d2eb0dee2fb703fac394f445e1c142e94a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-accrual-results-ui",
+      "sha": "dbc58b5fdc667d5b8217fc2d77357d0f402026fd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-adjustment-allocation-ui",
+      "sha": "12d0d1e655e825729f44f3e4ed57b4a6c1750c10"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-contract-eligibility-stacked",
+      "sha": "62dcf9bd5c9ab53dee906ce11f8080f418d23c93"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-contract-eligibility-ui",
+      "sha": "fbdb796360b3f9734ffa13ab6bb21462d6b53240"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-contract-selector-guidance",
+      "sha": "cb1879cd107dae48507070c72291746273b59271"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-lot-receipt-ui",
+      "sha": "1a57cfabafb6220e865c544813b647629a18cd92"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-opening-workflow",
+      "sha": "d45218627dbf19a748341ea0b981e9f815b5d21e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-serializer-parity",
+      "sha": "32a405979a500916a25a9a4ad7d64208b3ae8a01"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F28-ui",
+      "sha": "3c954adf28f54a6dcc5397ae9216fba60a766fa1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-eos-date-order-source",
+      "sha": "9b8ce2c5474767a827f274a29ab0895d63f3f505"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-eos-hash-validation",
+      "sha": "027196ab9e5ecb66a80122da9f00ded6ffb4fd53"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-EOS-policy-source-audit",
+      "sha": "72397543fe89e039ce93f760d831d9496e29aaa3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-eos-read-retry-source",
+      "sha": "ba3e23efb63acf5a66e2b10b35668d724458445e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-eos-source-ui",
+      "sha": "81a519c5aac2f9a9ae0b078c53edaa6af84b057f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F41-eos-text-rune-limit",
+      "sha": "7c57a72a863274a8aa622b849b470ef16fa49c26"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-active-choice-selectors",
+      "sha": "519fdea7500ced7b576e6a88ba0a55dd69d367bf"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-category-code-label",
+      "sha": "8162c57403afcc806eeaafad05fa9e15791a100c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-correction-roundtrip",
+      "sha": "9ac972e53402d0ade42c6506a6532e5f6698ce89"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-current-coverage-audit",
+      "sha": "e5f629dc964a0d6a49aee01401392f04a23561a3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-current-revision-created-at",
+      "sha": "ab82f71249cdf59a006d17c4641f6f1107872f4e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-detail-audit-2",
+      "sha": "d764c6e49e91633ba858280aed5d9bfba2435377"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-detail-dto-audit",
+      "sha": "426242827c3718c5372c9f3614a6c966a01b3178"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-expense-claims-ui",
+      "sha": "2b0199a68cd4a5c9b9a51d072ce678f5889ee995"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-history-record-version",
+      "sha": "fd0f4d814e36ac5d9c7f8fd7c1bbcdd624b5e1b8"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-inactive-category-labels",
+      "sha": "eef334ead0415d0031198685b90ac1c4868595e1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-inactive-cost-center",
+      "sha": "8eba5ae4ebd6b39081076b2f16e4db7852e07033"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-initial-list-error-state",
+      "sha": "f6aabb43d5d017bcbb2503ae307510cde127441d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-limit-error-codes",
+      "sha": "246d7b78cca23bc49f74943a23c6649060811bbf"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-limits-ui",
+      "sha": "382f119310d205e84d571b5dbc497b7aa8b5d636"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-list-detail-audit",
+      "sha": "7c7b9f10dd39dc41d7fbdd57344a7efbd895f150"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-rejected-self-correction",
+      "sha": "8873c7b3e4a9a66254325eeb0555be29f05f12e1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-self-review-history",
+      "sha": "dfd33cdf0f06324f2ce459683fd4c348989a12af"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-self-revision-history",
+      "sha": "736495a9b29a786132427debd981574ef9cbc922"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-self-service-ui",
+      "sha": "deadc48cde206852e139d53fa93738e7f1c5b9cb"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-stage2-ui",
+      "sha": "709edd1a009e618798f4a846256d5b0de743b4f9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-stage2-ui-clean",
+      "sha": "6cf064db89b0e007975825e73e6e4fa9bb6da812"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F42-unknown-decision-ui",
+      "sha": "2fd708c7c869c6f0d59d8ead73217ee5407ea7ff"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-approval-reason-label",
+      "sha": "5701256af1be06d80194e64ca24c09875ea0893d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-approval-step-revision",
+      "sha": "2da489040f00de5badea5b4512bca30c41f8d6b9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-current-revision-marker",
+      "sha": "cb5b819dffbd5996796bd3be563f11ce29f127fb"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-decision-time-label",
+      "sha": "27ae56a41d8831eab2143ee49509ec3ecb369d4e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-decision-time-test-precision",
+      "sha": "a5450888a58311d56b32a9780d4c072b4cd0116a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-detail-status-ui",
+      "sha": "83390f93798c2a0b865a1681511226ec270b6f6d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-empty-history-coverage",
+      "sha": "a61146510638b5837c3b17c6e0c461ac75560837"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-estimate-revision-history",
+      "sha": "08a971720dfa0e8c6472857031cc5d7a069dfc13"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-history-provenance",
+      "sha": "f6ad349f6c1af3fdb60746ba80ae7c093380c082"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-link-widget-regression",
+      "sha": "62067d2d368ee5163f38c4ac4360f94d98288426"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-policy-branch-refresh",
+      "sha": "9662b18419d62981dcb68743a08cf5a0845b3d55"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-policy-load-retry",
+      "sha": "14f741cb5a8e1df5fd33d943bab986a9602a30d0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-read-status-fallback",
+      "sha": "f515011126b456be63384ca2b36ce28acb967c71"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-recorded-branch-history",
+      "sha": "5fe4ff60b840dea97ed79c9cfa636b52fe4b6913"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-review-queue-case-normalization",
+      "sha": "a287968697e81f542b9b09794b00f86cd652f736"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-review-queue-read-retry-source",
+      "sha": "b54c13748ce067bc3656b37188efa7059e65d2a9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-review-queue-ui",
+      "sha": "8385dc257e08a2586d9bd2f3945f61f03e917f8e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-revision-org-references",
+      "sha": "07436f90f6f4c308185f1c177f24d8e832d2226c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-travel-request-list-retry",
+      "sha": "85fc8b90b530f581af2ab723a43666bc80923a87"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F43-travel-request-ui",
+      "sha": "f4530f1b94e1de26507a541c341be66bbe985fc7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F44-goal-conflict-refresh",
+      "sha": "93771a96eba6d061d50befbc6fbc8ca2265c8171"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F44-goal-ui-review",
+      "sha": "8d4662caa13b2efbc8208228dacaa861f31a292d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F44-unknown-decision-fallback",
+      "sha": "fee04467414bf6e6626363131b7d2736bdf1f5d1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-catalog-length-validation",
+      "sha": "552c9a54de7c367403f5709b971c5a71d33ec2f1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-company-session-scope",
+      "sha": "5633bd868f77bf83e36ea8f6c088b0d28c57e014"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-course-catalog-ux",
+      "sha": "b8325df2ceadde07fb7553d615b6358df903480b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-explicit-course-type",
+      "sha": "e0fed69f501a770832ae00ced6569a8375b9d7ce"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-instructor-catalog-ui",
+      "sha": "48db9203b79214a3b9459c4a1decfd0dbe162709"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-registration-entry-ui",
+      "sha": "ca8fe43f4edd4b66b2c3d383dee4ddcd59561803"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-registration-state-ui",
+      "sha": "c0f5203576471b71096491dfa4d5c427c8471d6e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-session-schedule-ui",
+      "sha": "8ed76b296d55bbeea620f72a0eabb0746089eac8"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F46-training-catalog-ui",
+      "sha": "63ea961f64b3fb502316b29abf7cdf24f505a2c9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F49-bind-retry-source",
+      "sha": "0a89ff577414195edbcabdafd68784a1abf4b7c9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W2-F49-identity-binding-ui",
+      "sha": "38371b2ce079e5758e7993e26449ae334f2d0e58"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F25-approval-source",
+      "sha": "bbf54876bf59cd184e389068b7bd962836a5c907"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F25-shift-requests-source",
+      "sha": "9ef6626f0eba0a86b70d810d05b1fa8bbf5b79e2"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F26-combined-source",
+      "sha": "f5426ad2d2f8cd23beccab7740742e82d3690aa9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-allocation-candidate-tests",
+      "sha": "96c998f15a1c2d9825d3bb9bb4da0ed3dc839be1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-allocation-contract-tests",
+      "sha": "e389735dce470a29092f2b860572faafec805f24"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-engine-tests",
+      "sha": "a29934f0d9ad9f8a6afa85e3a1208a4792c7edac"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-lot-allocation-source",
+      "sha": "47ee53f5948c5551e56c6bddcb86b72820a278eb"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-lot-dates-source",
+      "sha": "ee1ef530951e7a466cd797fb97a9d12e35067e24"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-lot-source-tests",
+      "sha": "c6d453ef07a107b0a4a039bd417deb2ad4b35f1f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-runtime-grants",
+      "sha": "3a0275e4a56f5b0a568998435f8881390a9daf45"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F28-sources",
+      "sha": "08c63a39a484f3eb2c2b8f06180b9d30119747d3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F29-leave-scope-source",
+      "sha": "8566d852d54177d863035e1e13cdb6e540275d02"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F41-eos-source-tests",
+      "sha": "c59856b3d82df741d32cc96e6266c7da636a00a2"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-category-code-source",
+      "sha": "ae67bfd29b2ead45e82131dc1d60df719f0dcf4f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-category-null-source",
+      "sha": "48e58b945445f0f19d64d2fea151cd24687f57af"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-choice-disabled-predicate-fix",
+      "sha": "6db7ff9e9a03c7397687727c08c38209d2045f11"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-claim-detail-access",
+      "sha": "b5b06b81d96da114320c02fb1006a2e303f7c833"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-config-race-tests",
+      "sha": "f6ff01ace6542a789dde805ed5f55745de7eaa98"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-config-tests",
+      "sha": "e86b441ceb8ed4787fb2055b58889e077aca4198"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-currency-version-source",
+      "sha": "4f20e0d6c44261708623862043902d3cd4560379"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-exact-route-source-test",
+      "sha": "3a946895af7337ef844aef711ce08ae98eeaee40"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-host-client-errors",
+      "sha": "edcea11a2fae797d08963d07d0e8a4e9e77f6388"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-inactive-category-labels",
+      "sha": "d37d51dc27667fd4545b9d4f3a388959c15c776e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-lifecycle-source",
+      "sha": "4f20e0d6c44261708623862043902d3cd4560379"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-limits-source",
+      "sha": "5fc827d74f44b409b489fcd296cb929a4ac8e34e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-refresh-selected-detail-source",
+      "sha": "d79f73bbd27445b991c2aa29a0541debcfb763eb"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-self-choice-negative-source",
+      "sha": "11daad688226375c4df35ee8ace31a46482fad28"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-self-dispatch-boundaries",
+      "sha": "ac12158148b902971176ba6c0f6b56f02a05ef1c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-self-service-negative-source",
+      "sha": "d60168d904ac8dad82135d584511b83f9ad0f23a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-self-service-ui-test",
+      "sha": "5cb971388b5735be211f1c7f2e0b92eeb62648b9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-source-tests",
+      "sha": "ea6067e5afe0871eccba9bef778ddf08338964a7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F42-unknown-decision-coverage",
+      "sha": "0221a25a940b970a6cb415b9ddc23d45d3a6926d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-claim-links-tests",
+      "sha": "3306518adb418dc6f3abccefaf94aea81b90997b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-create-branch-source",
+      "sha": "6cd40e45f6c341d2699141e66fc9dc57876e4ebc"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-detail-snapshot-source-test",
+      "sha": "ae23a25b70a38cb892b4303ffd8bc715716f1a88"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-detail-status-widget",
+      "sha": "d06343059379ec9818badf34ad1f773d32fe0268"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-dual-role-restore-source",
+      "sha": "3fb733e96309e69ff5870721bb7e369c03f20372"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-known-decision-matrix-pin",
+      "sha": "46f2ee776f39926e7efcf5bd49c8546a092cebb0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-known-decision-widget",
+      "sha": "763f3f463b8008adb0571b17c22a738f07dfeb32"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-policy-branch-refresh-test",
+      "sha": "628dd3ea21316e2b8a29d553329e1b6280b87f8b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-read-path-source",
+      "sha": "0d26a8b5f3ad00a4d69219582dde90e1c7c45c69"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-request-refresh-generation-test",
+      "sha": "e7bf5ec967559dc55067edd6f559aa10ec30740a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-stored-scope-source",
+      "sha": "a5627a01da9053692b3bc40068f3fb3afeac054d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-stored-scope-tests",
+      "sha": "86d2e43bcedc281d046c400dc139c69615c242d8"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-subject-reviewer-source-test",
+      "sha": "8b9e0aff08445e375f51afd2bbc3f4fede74f196"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F43-travel-approval-tests",
+      "sha": "b5802854f72ff0aebc12e58c4f688fecc294e03f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-active-goal-source-test",
+      "sha": "15691b1ef06b520b13c2b84efb909242cfe86a1a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-actual-review-source",
+      "sha": "2a6473658499e26c107b34679faa8a44b02d6403"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-collection-capability-source",
+      "sha": "248cf338df3da3141e2b782918f7745f98d57715"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-goal-conflict-refresh-source",
+      "sha": "fc11fe3ff77e507aa93fd99fd403ff6c90ce79b3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-goal-history-source-tests",
+      "sha": "e3af43cb0670c991c09dd32b3fca12be848ed6a5"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F44-goal-response-projection-source",
+      "sha": "5c610caf9d656c8b076fb749808bdd2679ca9b0c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F45-subject-event-source",
+      "sha": "8f19f37700f257869406aa01400d74e49158351d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-catalog-length-validation-test",
+      "sha": "0fe190ca8d9ddd8a49ca7a40caa21d874e91f1af"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-catalog-status-source",
+      "sha": "fffaa8f9b40e6fdada92177d41f1598c844a5397"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-lifecycle-matrix-pin-64c8",
+      "sha": "0de87ace7e39a97a481137b39c8ca6ac9c69786a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-linked-provider-fallback-test",
+      "sha": "4a5cf9a88a745a1d96671a333ba641d9b2b00aa3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-registration-state-ui-source",
+      "sha": "879321d8895a6f4aebf5239475560815fa5997d9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-session-lifecycle-contract-source",
+      "sha": "5adbac955a9890d1f43fcb11270b9e0e35c32ecc"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-session-lifecycle-source",
+      "sha": "c29b4cc4e9939bdc90295806899bd5f1ca21fd5c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-training-session-result-source",
+      "sha": "35405aa160f208b04045145eed63f131cec5598e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F46-training-type-source",
+      "sha": "5830a08bcd689e3f355cef654611aee1b2363a88"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-capability-api-tests",
+      "sha": "adf2900d6b470584459932adaeef2bda23a2c511"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-child-read-isolation",
+      "sha": "ab5fc5dc2ed5e49e8da03eb15b01c69064e78e0d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-fleet-enum-source",
+      "sha": "66288c8a5aa8e0837e93671f5618c2e3c36a47ca"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-fleet-query-source",
+      "sha": "92635e13ebd94e1239d7a9dd73a80a4d950e7184"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-read-isolation-tests",
+      "sha": "4b5d74a357bed460b79a13f7d76c19b6ea81971a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F47-unknown-status-widget",
+      "sha": "9046b153796c2a487bb5ec162561df5475045c9c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F48-report-catalog-api-tests",
+      "sha": "bb11d60144316e69afbe5b3799b2e7f24a8ce8be"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-F49-identity-source",
+      "sha": "ceabaf45c9ec2998cff90aadd1c10c20830cdcb9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-T07-auth-localized-source",
+      "sha": "81508cbbe862ef78b8bab9b91bd2bf482e12d4cf"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-T07-backup-key-zeroize-source",
+      "sha": "8e2421ea47f0a6e4c3a053fe6ec97e7102e88737"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-T07-host-backup-source",
+      "sha": "03039a8492bb0070ee64a465a84a8694e8d65a38"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-T07-installer-source",
+      "sha": "6d05e16d65451a91bdd8f635768cc826b709ee24"
+    },
+    {
+      "ref": "refs/heads/task/B010-W3-T07-restore-temp-acl-source",
+      "sha": "bf61079f5bcc96e85f5ab8576248b68593fe530b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F28-contract-scope",
+      "sha": "b3d8b46f308b17459f28e8c6dc40b6ed45df6c5a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F42-limits",
+      "sha": "cb5f985cacab66c474aecb940844c634a7f846f1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F42-workflow-foundation",
+      "sha": "7b58afbe6163a2ff4cf72f1d8149ad48d2ae694b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-amendment-branch-guard",
+      "sha": "5a8d0a9c19d4469e0bf71135803479b032598e5a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-decision-label",
+      "sha": "fc8c9c528f7d4259976d77fd0769418a34efe3ae"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-detail-snapshot",
+      "sha": "160060749e12801bbf89a93b5a73c949081aea83"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-dual-role-rejection",
+      "sha": "424a37de96a12603f4f80a1735344a88b2dc8a16"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-read-path",
+      "sha": "33f6019fe036d2b74af608257216a4e630f7afdf"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-refresh-generation",
+      "sha": "373620fca23c6edb6261129387d2505c4f9fdcda"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-revision-kind",
+      "sha": "66ed63a5c7a4e3b720ae1f882fc34e525a23df3b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-scope-read-forward",
+      "sha": "88ce80636d92f5acb94d6dc14a961b716503ecfd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-subject-refresh-generation",
+      "sha": "4dd7a87f482a1425d34137f16294d947d206cc7a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F43-travel-request-api",
+      "sha": "2c7b7823dc74ee727d5663ab3746ca5b6519f6dc"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F44-actual-decimal-input-source",
+      "sha": "933a2cdaa78c42bcf0a5cbc574605dd7530f6b1c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F44-invalid-calendar-date-coverage",
+      "sha": "5a971d19b38e850c0dd69e35c631734f68415c41"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F45-dispatch",
+      "sha": "37e2cbe399dfb2144e866b6cf5cfc7dcfd966b4e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F45-subject-event-required",
+      "sha": "75a360de1355be7dbbd4ae9762a5970c4625084d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F46-registration-read-lock",
+      "sha": "a7910de304a051a5cd72b03e38a67fb491c26222"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F46-training-link-field",
+      "sha": "a37ec88c3c97b26fdf0408b3067b8a213d36f75a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F47-expected-return-coverage",
+      "sha": "99f72629881d299b98066e3dfade0394c27b10b2"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F47-fleet-capabilities",
+      "sha": "2703c56fa3a0fb3510e334e4eec53ac26df0b282"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F47-fleet-foundation",
+      "sha": "4ffe877533e79bbaed2c87f418495d2900f46396"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-F48-report-catalog",
+      "sha": "6990a6c66a24f70d563c8c94dc146df5600cb5ed"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-T07-backup-key-zeroize",
+      "sha": "23a7ea965bf4bcd2e53d5f4a80f1caca82900b0a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-T07-backup-restore",
+      "sha": "5a2d58652ecfdf25564ff837c01767402cecf34c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-T07-installer",
+      "sha": "5a2d58652ecfdf25564ff837c01767402cecf34c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-T07-reauth",
+      "sha": "9a6f1d777669937c0a0ad9cfcba1d2bac79f5e78"
+    },
+    {
+      "ref": "refs/heads/task/B010-W4-T07-restore-temp-acl",
+      "sha": "b6176715ebe1f19e48cad82690f0bf03b9f2cd73"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F25-policy-snapshot-ui",
+      "sha": "5277f630aa4cebcff38404366bde648e9af36c06"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F26-combined-source-label",
+      "sha": "505d00b57122e566d5029f70b9a668f90cab4116"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F28-lot-dates",
+      "sha": "1d0400a6ce35312668db0d63d0e9de40834cd7fe"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F41-unknown-event-ui",
+      "sha": "682eab4f063ed1180c623dea0d3a5cbd1813a6bc"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F42-claim-enum-fallbacks",
+      "sha": "0637dd6481d1ec9da481417a7fee163ca56dda60"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F42-rejection-reason-limit",
+      "sha": "235f010a007ecb288ea0807e0661fe46be5e1a8a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F42-submit-options-ui",
+      "sha": "63b08cebc8e3d5d782a5c41c556a0dba1d609fe5"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-approval-policy-ui",
+      "sha": "27a591f6ffd21f016f13b64198080b5759400f07"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-approved-amendment-ui",
+      "sha": "bfedff184de667be9cf9d689e80423c2254bcc00"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-link-stale-response",
+      "sha": "b9c6d645579c5c9f602a013395ae4769798d383f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-review-employee-identity",
+      "sha": "1bba4fdcb2e0c2a856c81ba06c1187495f8a4fe1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-review-reason-runes",
+      "sha": "b983e783567a642f020139af0373129f3b99daf9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-status-contract",
+      "sha": "58d480c108320042e5fd30a1fd6dedbf7eb46f72"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-travel-claim-link-ui",
+      "sha": "df2c8c4389a26b30ae230bcf4c8b06ff085615a1"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-travel-read-ui",
+      "sha": "a05bd077f41f204c8924699c5a3e54a03320d958"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F43-travel-status-fallback",
+      "sha": "0af104c3fc62198642c783bbf2dec5740e3050b4"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-enum-fallbacks",
+      "sha": "8f6e17e38e1c022ed1e4a109a05a3e73c6f2deb7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-fresh-active-employee-choices",
+      "sha": "90a49b3db3ed22ee9c391c43ad82b53f0dd62e55"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-goal-history-ui",
+      "sha": "27240deff98becfd5c48a4cec17e03a29403bf21"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-goal-ui",
+      "sha": "4291638394808676cae951364f991e084763f364"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-history-duplicate-actuals",
+      "sha": "33e8fbad13cebc373192b2608962f1c057533cbd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F44-history-note",
+      "sha": "c278ba579dfd8e36d3cfc5be83c78f403c90833d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F45-event-locales",
+      "sha": "2c54bdc97374fe2971a0be169d18552a4d9214c3"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-assigned-instructor-status",
+      "sha": "40ee7d89da96563c71a67765e6ab852645d326d0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-branch-label-fallback",
+      "sha": "0f1eafa6833078517d5ad673127bd33c73cbc31f"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-course-provider-fallback",
+      "sha": "7601a224e0ce1da48780938bf15bbbe9df0dd199"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-course-type-session-picker",
+      "sha": "9bd59526487fc7b43e4b82fa849b8efffddb2780"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-instructor-status-label",
+      "sha": "7c3b9fb9f4ea062fa3fa929085016f75ae947e44"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-legacy-record-fallback",
+      "sha": "c1b10724cadea755870bc9200b95c8978c800790"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-linked-history-ui",
+      "sha": "6f10b65ec88900a14ca47df62a5ec086f735272e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-registration-conflict-coverage",
+      "sha": "5ec7a4f8131fb5634f6791fc68630bbe2f31ec3a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-registration-entry",
+      "sha": "371dd33815db8ba643bf77d5359ececb73b67487"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-registration-entry-en-locale",
+      "sha": "488d2bf705d76f60c885e16076a0b0bcbcc35f67"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-registration-ui",
+      "sha": "eb021270e877e4767a59b80f60ad9744a06645f6"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-review-timestamp-ui",
+      "sha": "c7c7700bafbd81932c2ae0d453e7f79633312f06"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-session-branch-label",
+      "sha": "d6c2f08dffce8dc8d87cb5b0d1a979427954f833"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-session-mode-label",
+      "sha": "0b06008083eb767ef8c1cff1e7b02bb7034867fd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-session-status-label",
+      "sha": "42de1c6518062d570ded403a2b8b03b44348d62c"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-training-results-ui",
+      "sha": "26ae69620c4212a055f7551e7adef9636a895187"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-training-retry-recovery",
+      "sha": "49352b55b02dd335473bdae50ca7867d69dc1e8b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F46-training-status-display",
+      "sha": "4aa4e0780395ac47ce6952fc6442b0b3d8c283c4"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-assignment-history-ui",
+      "sha": "c528845d77eb377410629a876b8539c780cda0dc"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-assignment-note-display",
+      "sha": "220beb2d348b7bb91c49072e928edd1a9aca88af"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-corrected-parent-label",
+      "sha": "1357b8bf507cb1eb1a34bb746827ef480e0d519e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-detail-notes",
+      "sha": "d49debb5c0a4488fdd5edd25df3f19f175ae62ee"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-empty-service-attachments",
+      "sha": "051bec48e45800db1348e6de145de72a38c463df"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-empty-state-locales",
+      "sha": "0bc689f06633ebe61739697bb97407d861241c2e"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-expense-attachment-count",
+      "sha": "7dc5869827244f0b29732bf15afddaa56a34ce52"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-expiry-date-coverage",
+      "sha": "6418b3b5e0ae232317a3904bdd248dbb002051e0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-fleet-ui",
+      "sha": "e00039385ff59f64bca0bdc2c0f1bb35e534661b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-fleet-ui-audit",
+      "sha": "06319e47cb0348e9baffd93d96184759da247a44"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-history-retry",
+      "sha": "b433f2964082e5a4dd182e77f7e8bdf60b5466ae"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-history-retry-locales",
+      "sha": "63f6696997b1b39c89652fae08413a8efda3e228"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-service-attachment-count",
+      "sha": "e3a5c3d1247340bab6b44d22204993d36daa9c50"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-service-expense-facts-ui",
+      "sha": "c0f1628422a74b0b091c727a8649ed43a09c5a2b"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-status-filter-coverage",
+      "sha": "8deb323f7b7f315b3940432e808bdbc49a602b52"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-status-filter-traceability",
+      "sha": "ad309671b5d323325355a8ca9582533fcb67fbf7"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-summary-filter-state",
+      "sha": "3cf6926adc33d278fd659dd484420f53504cec5d"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-unknown-status",
+      "sha": "58db1c3218dd5e95632d46f50698c9badd72fb94"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-unknown-status-fallback",
+      "sha": "615f1e6edb85b3b278dcc8879af6430e451c4777"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-date-details-ui",
+      "sha": "31805f40d8a8b3efeb098dc88e81a438f7065787"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-edit",
+      "sha": "efde81ba69920bd3c37f1780d2b461d6ff28c0bd"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-facts-ui",
+      "sha": "715a1287309dfbaafa883a7f9f69c349ba2f1a04"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-id-facts-ui",
+      "sha": "78376d9dd48894a4a4a2b54952d53b35f7f5caa0"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-scope-ui",
+      "sha": "b4fe4943695eddeacb919301ed931112bce779d6"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F47-vehicle-status-filter",
+      "sha": "c78043de7dce4537a69a84810ec86cb874c47462"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F48-report-center",
+      "sha": "88d3ca015249fa636d8f494dcf8e8f5af8cfb868"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F49-bind-receipt-fix",
+      "sha": "e88d7802f8c6e1d2ea91d158d277296259f5941a"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-F49-identity-binding-sources",
+      "sha": "ff7514327a5a94aaf2aae022e26c5a0c528aa090"
+    },
+    {
+      "ref": "refs/heads/task/B010-W5-T07-installer-validation-ui",
+      "sha": "2063dfe8a5312604ee283e49226171924fce14a9"
+    },
+    {
+      "ref": "refs/heads/task/B010-W6-F42-capability-projection",
+      "sha": "d8e510ffa991f26feb9404d0eaf8325012f1cf08"
+    },
+    {
+      "ref": "refs/heads/task/B010-w6-f42-stale-detail",
+      "sha": "503adeb22d1489b04b0392400374a2f2c328a943"
+    },
+    {
+      "ref": "refs/heads/task/B010-W6-F47-correction-integrity",
+      "sha": "765ede53d090a490df70a8c2fef340da4bf2745d"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-M2-ui-navigation",
+      "sha": "7d0b2be934992b371a26dd6b52ab8452a2e53689"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W1-F08-backend",
+      "sha": "564c0e50c77740922420e4356342df53f06cd83f"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W1-F09-close-db-guard",
+      "sha": "0fd6143f2041c01cb714b1b57361f01efc0ea424"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W1-F10-cancel-guards",
+      "sha": "38e62b2e4503698300bea96b225fc14c1a230c9d"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W2-F08-desktop",
+      "sha": "e82932e30ad9b1652f146e3ff8418d9739f66b3a"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W2-F09-desktop",
+      "sha": "9afe1580580b2de85f533059730324f1e108e72d"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W2-F10-F12-cancel-guard-ui",
+      "sha": "bcec9e8facd11fe16825c7972e5cb36930277721"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F08-security-tests",
+      "sha": "9298347c966e5ecef6e70a6ec1df4d8b58f8a439"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F09-close-source-test",
+      "sha": "f718444e31b4de9a3dcd8309449b482d30e26db7"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F10-parent-status-source-test",
+      "sha": "fe08c2b98e918fc67fc516a7f7346aea65142455"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F11-desktop-ui",
+      "sha": "6e9de992d22bb7c4bc9d47c086786b36c80101e3"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F11-widget-tests",
+      "sha": "067280eb42b377b4c3e7faefb729fc87a4b6711b"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F12-parent-status-source-test",
+      "sha": "cc008e5e408abfe29af16659554c1f58fbf0a41b"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F12-parent-status-source-test-rebase",
+      "sha": "2fb1b30aa41fb04e0c5ee058fce08659316ddcce"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F12-parent-status-source-test-rebase2",
+      "sha": "24bebcf40e30c8fc015e29d4187ec0555818864a"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W3-F12-parent-status-source-test-rebase3",
+      "sha": "04aa45feca079fb57574cd5f85d08d67b73631bb"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F08-F09-version-guards",
+      "sha": "23c91e05b06a8f50d2a45bcc6237d96ce104301e"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F09-budget-exception-validation",
+      "sha": "d5aee49bc98924e1ad34990ac110969c54c5eacd"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F09-close-release",
+      "sha": "29f5d1620afb0ad472bbdded2a5e5dcaf1a496e2"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F09-close-release-stack",
+      "sha": "9fd557009c48a5c5b2a717a99c9e8781a4196ff3"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F09-F12-reservation-lock",
+      "sha": "ff5bdebcf63ac8baea011aeb63995a5fc976dd64"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F10-desktop",
+      "sha": "ec0f376dbaef2a374696001e2c863818578fb8d1"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F10-desktop-tests",
+      "sha": "1e39841ef9a9798c85ec5f333b92aa0db7a61249"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F10-F12-backend",
+      "sha": "f9062966c9af1b34463bd7b9b0ddecb8bf72c0a1"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F10-invitations",
+      "sha": "3fd8496d13b424f5ff0a9acf6233bf4023a9ad7e"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F11-interviews",
+      "sha": "22f9581288f17b2d7e24e8cc7e7c09b2d88306cd"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F11-legal-gate",
+      "sha": "78c5dffa5faa046dcef2a6981286ee1977138302"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F12-actual-start",
+      "sha": "caa5cc1ec166837003a78315843fd7181f19b73d"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W4-F12-cancel-guard",
+      "sha": "b8b5e8159e197850a39d050fd8f8da8b74ed3e76"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W5-F08-desktop-review-tests",
+      "sha": "1927ae93d8675cbe96a2219fb801317a08be40a8"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W5-F10-F12-clear-stale-state",
+      "sha": "9867e35ceb12717b52935c61138eacc1173ca2e2"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W5-F10-F12-source-test-sidecar",
+      "sha": "40640e65169424708bc375a47a18466344213249"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W5-parent-cancel-ui-tests",
+      "sha": "0b3192383a47d1eed468cb252626ab838c90e591"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F09-cancel-event-order-tests",
+      "sha": "3fb94323ecad98551b97937ec32cc6da44ba443f"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F09-seat-identity-source-tests",
+      "sha": "b4ace968f1d45f7d1b476fcb9efdcf48ba4b58ca"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-test-coverage-followup",
+      "sha": "d2ef946c0574db2f3dda72d21ff0c347c01d584f"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-tests",
+      "sha": "65a7d79bc7b2fea3d275d8da51c4394666ea6441"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-tests-16f279",
+      "sha": "deb9ee390b9af885cc01fc3abd3e75ae37007039"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-tests-1cab",
+      "sha": "69f48de71f57fa6cc0760d1e70ec8f4229b2f339"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-tests-aa6",
+      "sha": "fc49268c45e9dfc83e6a9eec336812b3912c0e66"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F11-source-tests-head502",
+      "sha": "63cbfb12c8ea627b42c3149c901ce3eec9d1902c"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F12-desktop",
+      "sha": "30a364e53841c07f0d35b3fd0a99f7b895a3154e"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F12-desktop-tests",
+      "sha": "70e656dd8817ed207fd05641c5e2d76efd1899cc"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-F12-offer-capabilities",
+      "sha": "dc36186612be4a292b026c265e841ec47db42d9c"
+    },
+    {
+      "ref": "refs/heads/task/B011-M2-W6-independent-review",
+      "sha": "038785f5f4f0ec79fdc6c4691777e67a9c882bb0"
+    },
+    {
+      "ref": "refs/heads/task/F41-service-history-foundation",
+      "sha": "7a47078a412ebe9f2e480bed2f3962c7be86aa22"
+    },
+    {
+      "ref": "refs/heads/task/F41-W3-service-history-tests",
+      "sha": "cf77323300fe0599b0eb5223a78aa811418bf172"
+    },
+    {
+      "ref": "refs/heads/task/M2-F13-staff-referrals",
+      "sha": "f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc"
+    },
+    {
+      "ref": "refs/heads/task/M2-W1-F13-api",
+      "sha": "f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc"
+    },
+    {
+      "ref": "refs/heads/task/M2-W4-F13-db",
+      "sha": "f0e2c456d5dacf8c15a01625202e33f6e1fdf0fc"
+    },
+    {
+      "ref": "refs/heads/task/M2-W5-F13-ui",
+      "sha": "23072273281ccc81e7d9d54fef7a1fe62c9c1043"
+    },
+    {
+      "ref": "refs/heads/task/P2-W1-F06-receipt-fix",
+      "sha": "9a9011943606fac5b19719cd1ebca7722ff852fb"
+    },
+    {
+      "ref": "refs/heads/task/P2-W1-L01-expiry-api",
+      "sha": "8e372d6ae0b4070a3db57ebc380406d956e295fa"
+    },
+    {
+      "ref": "refs/heads/task/P2-W2-F03-subtree-ui",
+      "sha": "ea9853120679d8e6bb321848856202341a1f30c3"
+    },
+    {
+      "ref": "refs/heads/task/P2-W2-L01-expiry-paging",
+      "sha": "32f99e541b88ee230466e69a8dc68162fc5e212b"
+    },
+    {
+      "ref": "refs/heads/task/P2-W2-L01-expiry-widget-tests",
+      "sha": "96740a53b44a6029a3953c7560de04b1a5c5c413"
+    },
+    {
+      "ref": "refs/heads/task/P2-W2-L04-error-ui",
+      "sha": "adf8e6380fcb9cd67cc0c30b091a1bd12f75fd48"
+    },
+    {
+      "ref": "refs/heads/task/P2-W3-L07-atomic-tests",
+      "sha": "331606f4f67742c2d7e56f0cdd38ba8dc4e55eae"
+    },
+    {
+      "ref": "refs/heads/task/P2-W3-L07-parser-boundaries",
+      "sha": "06d615cfe4ef4757b272293bf59ccbc2d5fbdbe1"
+    },
+    {
+      "ref": "refs/heads/task/P3-W1-F23-cross-period",
+      "sha": "5fcd399b9e4f721d7c3ce49c7128528c674b6619"
+    },
+    {
+      "ref": "refs/heads/task/P3-W1-F24-history-cursor",
+      "sha": "810317151fc7e5ccaa1b6751ff2ae20404a4aeb8"
+    },
+    {
+      "ref": "refs/heads/task/P3-W1-F26-company-guard",
+      "sha": "d37ff2f1967de45c3bd6e03d2104b8e8798dd99b"
+    },
+    {
+      "ref": "refs/heads/task/P3-W2-F21-localized-queue-states",
+      "sha": "c228d7c15239ae9ca255cda4c2d5f670d1a2a939"
+    },
+    {
+      "ref": "refs/heads/task/P3-W2-F21-punch-history-pagination",
+      "sha": "0f8d14c1ac927eb2f22df3c578454f591224e8b0"
+    },
+    {
+      "ref": "refs/heads/task/P3-W2-L07-batch-ui",
+      "sha": "f39b5bb24ccce526774c84fa4cf6246ae758ba29"
+    },
+    {
+      "ref": "refs/heads/task/P3-W3-L07-batch-ui-tests",
+      "sha": "885abfad0a5f7675684c76b14b69cf0dd548e9bf"
+    },
+    {
+      "ref": "refs/heads/task/P5-W3-T01-audit-denial-tests",
+      "sha": "ea094de7ffd73ea56fc4bc2b480ec5790d101804"
+    },
+    {
+      "ref": "refs/heads/task/P5-W3-T01-host-acl-coverage",
+      "sha": "5d0b12b0cdbf44257189a46270ef3fd8fbcf440e"
+    },
+    {
+      "ref": "refs/heads/unified-review",
+      "sha": "f38f7cecf9c95c5053ee6b39f6983b013d1a1ec9"
+    }
+  ]
+}
