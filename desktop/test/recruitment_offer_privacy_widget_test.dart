@@ -70,6 +70,62 @@ Widget _app(http.Client client) => ProviderScope(
 
 void main() {
   group('F12 offer page privacy (synthetic fixtures only)', () {
+    testWidgets('refresh 403 clears previously loaded offers and capabilities', (
+      tester,
+    ) async {
+      var listCalls = 0;
+      final expectedPath =
+          '/v1/companies/company-synthetic-1/recruitment/requests/request-synthetic-1/offers';
+      final transport = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, expectedPath);
+        listCalls++;
+        if (listCalls == 1) {
+          return _json({
+            'items': [_offer()],
+            'capabilities': {'can_manage': true},
+          });
+        }
+        return _json({
+          'error': 'forbidden',
+          'items': [_offer(id: 'offer-from-error-body')],
+          'capabilities': {'can_manage': true},
+        }, status: 403);
+      });
+
+      await tester.pumpWidget(_app(transport));
+      await tester.pumpAndSettle();
+
+      expect(listCalls, 1);
+      expect(
+        find.byKey(const ValueKey('recruitment-offer-offer-synthetic-1')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Refresh'), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+
+      expect(listCalls, 2);
+      expect(
+        find.text(
+          'This action is unavailable for the current request state or your access. The offer record remains unchanged; refresh the list before continuing.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('recruitment-offer-offer-synthetic-1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('recruitment-offer-offer-from-error-body')),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.textContaining('1000.00'), findsNothing);
+    });
+
     testWidgets('only per-offer server capability exposes approval', (
       tester,
     ) async {
