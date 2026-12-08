@@ -54,6 +54,59 @@ final class EmployeeTraining {
     ];
   });
 
+  Future<List<Map<String, dynamic>>> linkableResults({
+    required String actor,
+    required String company,
+    required String employee,
+  }) => pool.runTx((tx) async {
+    await _actor(tx, actor);
+    final access = await tx.execute(
+      Sql.named('''
+        SELECT hr.employee_has_access(CAST(@company AS uuid),
+            CAST(@employee AS uuid),'employee.manage')
+          AND hr.employee_has_access(CAST(@company AS uuid),
+            CAST(@employee AS uuid),'employee.read_sensitive')
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (access.single[0] != true) throw const OperationDenied();
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT r.id::text,r.session_id::text,s.starts_at::text,s.ends_at::text,
+          c.id::text,c.name_ar,c.name_en,c.name_fr
+        FROM hr.training_result r
+        JOIN hr.training_session s
+          ON s.company_id=r.company_id AND s.id=r.session_id
+        LEFT JOIN hr.training_course c
+          ON c.company_id=s.company_id AND c.id=s.course_id
+        WHERE r.company_id=CAST(@company AS uuid)
+          AND r.employee_id=CAST(@employee AS uuid)
+          AND r.review_status='approved'
+          AND NOT EXISTS (
+            SELECT 1 FROM hr.employee_training_record et
+            WHERE et.company_id=r.company_id
+              AND et.employee_id=r.employee_id
+              AND et.session_result_id=r.id
+          )
+        ORDER BY s.starts_at DESC,r.id
+        LIMIT 100
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    return [
+      for (final row in rows)
+        {
+          'id': row[0],
+          'session_id': row[1],
+          'starts_at': row[2],
+          'ends_at': row[3],
+          'course_name': row[4] == null
+              ? null
+              : {'ar': row[5], 'en': row[6], 'fr': row[7]},
+        },
+    ];
+  });
+
   Future<Map<String, dynamic>> record({
     required String actor,
     required String company,
