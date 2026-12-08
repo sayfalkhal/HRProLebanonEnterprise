@@ -47,7 +47,7 @@ void main() {
       );
       final lookup = sourceSection(
         record,
-        'SELECT id FROM hr.training_result',
+        'final results = await tx.execute(',
         'final linkedRecords = await tx.execute(',
       );
 
@@ -127,7 +127,7 @@ void main() {
       );
       final lookup = sourceSection(
         record,
-        'SELECT id FROM hr.training_result',
+        'final results = await tx.execute(',
         'final linkedRecords = await tx.execute(',
       );
       final readPolicy = sourceSection(
@@ -170,6 +170,16 @@ void main() {
       expect(insertAndHistory, contains("changed: 'training'"));
       expect(response, contains("'session_result_id': sessionResultId"));
       expect(response, contains("'details': details"));
+    });
+
+    test('status response preserves the existing session result relation', () {
+      final status = sourceSection(
+        data,
+        'Future<Map<String, dynamic>> setStatus({',
+        'Future<List<Map<String, dynamic>>> history({',
+      );
+      expect(status, contains('session_result_id::text'));
+      expect(status, contains("'session_result_id': rows.single[8]"));
     });
 
     test('out-of-scope or unapproved results use the existing generic conflict response', () {
