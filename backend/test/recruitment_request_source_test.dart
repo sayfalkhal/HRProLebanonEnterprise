@@ -73,21 +73,44 @@ void main() {
   test('migration153 blocks direct close with unresolved unoccupied paths', () {
     final schema = File('../db/migrations/153_recruitment_offers_actual_start.sql')
         .readAsStringSync();
-    final guardStart = schema.indexOf(
-      'CREATE FUNCTION hr.guard_recruitment_request_close_open_path()',
-    );
-    expect(guardStart, isNonNegative);
-    expect(schema, contains("NEW.status='closed'"));
-    expect(schema, contains(
-      'hr.recruitment_unresolved_seat_path_exists(\n        NEW.company_id,NEW.id) IS DISTINCT FROM false',
-    ));
-    expect(schema, contains(
+    const functionStart =
+        'CREATE FUNCTION hr.guard_recruitment_request_close_open_path()';
+    const revoke =
+        'REVOKE ALL ON FUNCTION hr.guard_recruitment_request_close_open_path() FROM PUBLIC;';
+    const triggerStart =
+        'CREATE TRIGGER recruitment_request_close_open_path_guard';
+    const triggerEnd =
+        'FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_request_close_open_path();';
+
+    final functionAt = schema.indexOf(functionStart);
+    final revokeAt = schema.indexOf(revoke, functionAt);
+    final triggerAt = schema.indexOf(triggerStart, revokeAt);
+    final triggerEndAt = schema.indexOf(triggerEnd, triggerAt);
+    expect(functionAt, isNonNegative);
+    expect(revokeAt, greaterThan(functionAt));
+    expect(triggerAt, greaterThan(revokeAt));
+    expect(triggerEndAt, greaterThan(triggerAt));
+
+    final guard = schema.substring(functionAt, revokeAt);
+    final trigger = schema.substring(triggerAt, triggerEndAt + triggerEnd.length);
+    final closedTransition =
+        guard.indexOf("OLD.status IS DISTINCT FROM NEW.status AND NEW.status='closed'");
+    final unresolvedPath =
+        guard.indexOf('hr.recruitment_unresolved_seat_path_exists(', closedTransition);
+    final deny = guard.indexOf(
       "RAISE EXCEPTION 'request close blocked by unresolved unoccupied seat path'",
-    ));
-    expect(schema, contains('CREATE TRIGGER recruitment_request_close_open_path_guard'));
-    expect(schema, contains('BEFORE UPDATE ON hr.recruitment_request'));
-    expect(schema, contains('EXECUTE FUNCTION hr.guard_recruitment_request_close_open_path()'));
+      unresolvedPath,
+    );
+    expect(closedTransition, isNonNegative);
+    expect(unresolvedPath, greaterThan(closedTransition));
+    expect(deny, greaterThan(unresolvedPath));
+    expect(
+      guard,
+      contains('NEW.company_id,NEW.id) IS DISTINCT FROM false'),
+    );
+    expect(trigger, contains('BEFORE UPDATE ON hr.recruitment_request'));
   });
+
 
   test('migration150 denies reservation deletion and guards draft range precision', () {
     final schema = budgetMigration.readAsStringSync();
