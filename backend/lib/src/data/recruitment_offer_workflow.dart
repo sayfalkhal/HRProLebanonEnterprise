@@ -51,20 +51,28 @@ final class RecruitmentOfferWorkflow {
     );
     final capabilityRows=await tx.execute(
       Sql.named('''
-        SELECT
-          hr.recruitment_request_has_access(
+        WITH request_state AS (
+          SELECT status='approved' AS is_approved
+          FROM hr.recruitment_request
+          WHERE company_id=CAST(@company AS uuid)
+            AND id=CAST(@request AS uuid)
+        )
+        SELECT COALESCE((SELECT is_approved FROM request_state),false)
+            AND hr.recruitment_request_has_access(
               CAST(@company AS uuid),CAST(@request AS uuid),
               'recruitment.request.manage')
             AND hr.recruitment_request_has_access(
               CAST(@company AS uuid),CAST(@request AS uuid),
               'recruitment.offer.manage') AS can_manage,
-          hr.recruitment_request_has_access(
+          COALESCE((SELECT is_approved FROM request_state),false)
+            AND hr.recruitment_request_has_access(
               CAST(@company AS uuid),CAST(@request AS uuid),
               'recruitment.request.manage')
             AND hr.recruitment_request_has_access(
               CAST(@company AS uuid),CAST(@request AS uuid),
               'recruitment.offer.approve') AS can_approve,
-          hr.recruitment_request_has_access(
+          COALESCE((SELECT is_approved FROM request_state),false)
+            AND hr.recruitment_request_has_access(
               CAST(@company AS uuid),CAST(@request AS uuid),
               'recruitment.request.manage')
             AND hr.recruitment_request_has_access(
@@ -113,6 +121,7 @@ final class RecruitmentOfferWorkflow {
     ]),
     resolveScopeBranches:(tx)=>_requestBranches(tx,company,request),
     mutate:(tx) async {
+      await _lockApprovedRequest(tx,company,request);
       final rows=await tx.execute(
         Sql.named('''
           INSERT INTO hr.recruitment_offer(
@@ -174,6 +183,7 @@ final class RecruitmentOfferWorkflow {
     ]),
     resolveScopeBranches:(tx)=>_requestBranches(tx,company,request),
     mutate:(tx) async {
+      await _lockApprovedRequest(tx,company,request);
       final current=await tx.execute(
         Sql.named('''
           SELECT status,version FROM hr.recruitment_offer
@@ -262,6 +272,7 @@ final class RecruitmentOfferWorkflow {
     ]),
     resolveScopeBranches:(tx)=>_requestBranches(tx,company,request),
     mutate:(tx) async {
+      await _lockApprovedRequest(tx,company,request);
       final current=await tx.execute(
         Sql.named('''
           SELECT status,version,created_by::text FROM hr.recruitment_offer
@@ -313,6 +324,23 @@ final class RecruitmentOfferWorkflow {
       return result;
     },
   );
+
+  Future<void> _lockApprovedRequest(
+    Session tx,String company,String request,
+  ) async {
+    final rows=await tx.execute(
+      Sql.named('''
+        SELECT status FROM hr.recruitment_request
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@request AS uuid)
+        FOR UPDATE
+      '''),
+      parameters:{'company':company,'request':request},
+    );
+    if(rows.isEmpty || rows.single[0]!='approved') {
+      throw const OperationDenied();
+    }
+  }
 
   Future<List<String>?> _requestBranches(
     Session tx,String company,String request,
