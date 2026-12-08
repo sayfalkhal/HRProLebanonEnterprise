@@ -100,6 +100,7 @@ final class RecruitmentCandidateInvitations {
     ),
     onReplay: onReplay,
     mutate: (tx) async {
+      await _lockApprovedRequest(tx, company, request);
       final rows = await tx.execute(
         Sql.named('''
           INSERT INTO hr.recruitment_candidate_invitation(
@@ -160,6 +161,7 @@ final class RecruitmentCandidateInvitations {
     ]),
     resolveScopeBranches: (tx) => _requestBranches(tx,company,request),
     mutate: (tx) async {
+      await _lockApprovedRequest(tx, company, request);
       final before = await _lockedInvitation(
         tx, company: company, request: request, invitation: invitation,
       );
@@ -232,6 +234,7 @@ final class RecruitmentCandidateInvitations {
     resolveScopeBranches: (tx) => _requestBranches(tx,company,request),
     onReplay: onReplay,
     mutate: (tx) async {
+      await _lockApprovedRequest(tx, company, request);
       final before = await _lockedInvitation(
         tx, company: company, request: request, invitation: invitation,
       );
@@ -362,6 +365,23 @@ final class RecruitmentCandidateInvitations {
       return replacement;
     },
   );
+
+  Future<void> _lockApprovedRequest(
+    Session tx,String company,String request,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT status
+        FROM hr.recruitment_request
+        WHERE company_id=CAST(@company AS uuid)
+          AND id=CAST(@request AS uuid)
+        FOR UPDATE
+      '''),
+      parameters: {'company': company, 'request': request},
+    );
+    if (rows.isEmpty) throw const OperationDenied();
+    if (rows.single[0] != 'approved') throw const OperationConflict();
+  }
 
   Future<Map<String, dynamic>?> _lockedInvitation(
     Session tx, {
