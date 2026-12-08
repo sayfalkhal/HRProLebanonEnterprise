@@ -210,6 +210,24 @@ $recruitment_unresolved_seat_path_exists$;
 REVOKE ALL ON FUNCTION hr.recruitment_unresolved_seat_path_exists(uuid,uuid)
   FROM PUBLIC;
 
+CREATE FUNCTION hr.guard_recruitment_request_close_open_path()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $guard_recruitment_request_close_open_path$
+BEGIN
+  IF OLD.status IS DISTINCT FROM NEW.status AND NEW.status='closed'
+      AND hr.recruitment_unresolved_seat_path_exists(
+        NEW.company_id,NEW.id) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'request close blocked by unresolved unoccupied seat path'
+      USING ERRCODE='P0409';
+  END IF;
+  RETURN NEW;
+END
+$guard_recruitment_request_close_open_path$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_request_close_open_path() FROM PUBLIC;
+CREATE TRIGGER recruitment_request_close_open_path_guard
+  BEFORE UPDATE ON hr.recruitment_request
+  FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_request_close_open_path();
+
 CREATE FUNCTION hr.guard_recruitment_offer()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
