@@ -181,8 +181,7 @@ BEGIN
   SELECT reservation_id,occupied_seat_ordinals
     INTO reservation,occupied
   FROM hr.recruitment_headcount_reservation
-  WHERE company_id=p_company AND request_id=p_request
-  FOR UPDATE;
+  WHERE company_id=p_company AND request_id=p_request;
   IF NOT FOUND THEN
     RETURN true;
   END IF;
