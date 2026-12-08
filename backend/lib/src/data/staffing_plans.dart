@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 
 final class StaffingPlans {
+  static const _maxVersion = 2147483647;
   StaffingPlans(this.pool) : operations = IdempotentOperations(pool);
 
   final Pool<void> pool;
@@ -336,7 +337,7 @@ final class StaffingPlans {
       _requireDraftVersion(current, version);
       final previous = await tx.execute(
         Sql.named('''
-          SELECT department_id::text
+          SELECT department_id::text,version
           FROM hr.staffing_plan_line
           WHERE company_id=CAST(@company AS uuid)
             AND plan_id=CAST(@plan AS uuid) AND id=CAST(@line AS uuid)
@@ -345,6 +346,9 @@ final class StaffingPlans {
         parameters: {'company': company, 'plan': plan, 'line': line},
       );
       if (previous.isEmpty) throw const OperationDenied();
+      if ((previous.single[1] as int) >= _maxVersion) {
+        throw const OperationConflict();
+      }
       if (previous.single[0] != fields['department_id']) {
         throw const FormatException('Department cannot be changed.');
       }
@@ -641,7 +645,8 @@ final class StaffingPlans {
   }
 
   int _requireDraftVersion(({int version, String status}) current, int expected) {
-    if (current.version != expected || current.status != 'draft') {
+    if (current.version != expected || current.status != 'draft' ||
+        current.version >= _maxVersion) {
       throw const OperationConflict();
     }
     return current.version;

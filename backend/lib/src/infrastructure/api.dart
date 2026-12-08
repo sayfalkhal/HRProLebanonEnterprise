@@ -27,7 +27,6 @@ import '../data/employee_service_history.dart';
 import '../data/employee_eos_policy_sources.dart';
 import '../data/employee_training.dart';
 import '../data/employee_goals.dart';
-import '../data/staffing_plans.dart';
 import '../data/training_catalog.dart';
 import '../data/training_instructors.dart';
 import '../data/training_sessions.dart';
@@ -37,6 +36,12 @@ import '../data/training_results.dart';
 import '../data/travel_requests.dart';
 import '../data/travel_expense_claim_links.dart';
 import '../data/reports_catalog.dart';
+import '../data/staffing_plans.dart';
+import '../data/recruitment_requests.dart';
+import '../data/recruitment_candidate_invitations.dart';
+import '../data/recruitment_interviews.dart';
+import '../data/recruitment_offers.dart';
+import '../data/recruitment_offer_workflow.dart';
 import '../data/employee_disciplinary.dart';
 import '../data/employee_profile_photos.dart';
 import '../data/employee_benefits.dart';
@@ -72,7 +77,6 @@ import 'employee_service_history_request.dart';
 import 'employee_eos_policy_sources_request.dart';
 import 'employee_training_request.dart';
 import 'employee_goals_request.dart';
-import 'staffing_plan_request.dart';
 import 'training_catalog_request.dart';
 import 'training_instructors_request.dart';
 import 'training_sessions_request.dart';
@@ -82,6 +86,12 @@ import 'training_results_request.dart';
 import 'travel_requests_request.dart';
 import 'travel_expense_claim_links_request.dart';
 import 'reports_catalog_request.dart';
+import 'staffing_plan_request.dart';
+import 'recruitment_request.dart';
+import 'recruitment_candidate_invitation_request.dart';
+import 'recruitment_interviews_request.dart';
+import 'recruitment_offer_request.dart';
+import 'recruitment_offer_workflow_request.dart';
 import 'employee_disciplinary_request.dart';
 import 'employee_profile_photo_request.dart';
 import 'employee_benefit_request.dart';
@@ -170,6 +180,32 @@ class Api {
     store,
     ReportsCatalog(store.pool),
   );
+  late final _staffingPlanRequest = StaffingPlanRequest(
+    store,
+    StaffingPlans(store.pool),
+  );
+  late final _recruitmentRequest = RecruitmentRequest(
+    store,
+    RecruitmentRequests(store.pool),
+  );
+  late final _recruitmentCandidateInvitationRequest =
+      RecruitmentCandidateInvitationRequest(
+        store,
+        RecruitmentCandidateInvitations(store.pool),
+      );
+  late final _recruitmentInterviewsRequest = RecruitmentInterviewsRequest(
+    store,
+    RecruitmentInterviews(store.pool),
+  );
+  late final _recruitmentOfferRequest = RecruitmentOfferRequest(
+    store,
+    RecruitmentOffers(store.pool),
+  );
+  late final _recruitmentOfferWorkflowRequest =
+      RecruitmentOfferWorkflowRequest(
+        store,
+        RecruitmentOfferWorkflow(store.pool),
+      );
   late final _employeeLeaveBalanceRequest = EmployeeLeaveBalanceRequest(
     store,
     EmployeeLeaveBalanceEngine(store.pool, fieldCipher),
@@ -215,10 +251,6 @@ class Api {
   late final _employeeGoalsRequest = EmployeeGoalsRequest(
     store,
     EmployeeGoals(store.pool, fieldCipher),
-  );
-  late final _staffingPlanRequest = StaffingPlanRequest(
-    store,
-    StaffingPlans(store.pool),
   );
   late final _trainingCatalogRequest = TrainingCatalogRequest(
     store,
@@ -313,6 +345,12 @@ class Api {
               !await _payrollRequest.handle(request) &&
               !await _expenseClaimRequest.handle(request) &&
               !await _reportsCatalogRequest.handle(request) &&
+              !await _staffingPlanRequest.handle(request) &&
+              !await _recruitmentRequest.handle(request) &&
+              !await _recruitmentCandidateInvitationRequest.handle(request) &&
+              !await _recruitmentInterviewsRequest.handle(request) &&
+              !await _recruitmentOfferRequest.handle(request) &&
+              !await _recruitmentOfferWorkflowRequest.handle(request) &&
               !await _employeeLeaveBalanceRequest.handle(request) &&
               !await _employeeLeaveRequest.handle(request) &&
               !await _employeeLoanRequest.handle(request) &&
@@ -324,7 +362,6 @@ class Api {
               !await _employeeServiceHistoryRequest.handle(request) &&
               !await _employeeTrainingRequest.handle(request) &&
               !await _employeeGoalsRequest.handle(request) &&
-              !await _staffingPlanRequest.handle(request) &&
               !await _trainingCatalogRequest.handle(request) &&
               !await _trainingInstructorsRequest.handle(request) &&
               !await _trainingSessionsRequest.handle(request) &&
