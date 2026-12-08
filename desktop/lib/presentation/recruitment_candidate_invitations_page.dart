@@ -23,9 +23,9 @@ String _invitationError(BuildContext context, Object error) => switch (error) {
   ),
   HostError(reason: ApiFailure.forbidden) => _invitationText(
     context,
-    'لا تملك صلاحية الوصول إلى دعوات هذا الطلب.',
-    'You cannot access invitations for this request.',
-    'Vous ne pouvez pas accéder aux invitations de cette demande.',
+    'الإجراء أو البيانات غير متاحة وفق حالة الطلب أو صلاحياتك. تبقى سجلات الدعوات محفوظة؛ ارجع إلى الطلب وحدّثه قبل المتابعة.',
+    'This action or data is unavailable for the current request state or your access. Invitation records remain retained; return to the request and refresh before continuing.',
+    'Cette action ou ces données ne sont pas disponibles selon l’état de la demande ou vos droits. Les invitations sont conservées ; revenez à la demande et actualisez-la avant de continuer.',
   ),
   HostError(reason: ApiFailure.conflict) => _invitationText(
     context,
@@ -94,6 +94,8 @@ class _RecruitmentCandidateInvitationsPageState
     if (token == null) {
       setState(() {
         _loading = false;
+        _requestOrInvitationChanged = true;
+        _result = null;
         _error = const HostError(ApiFailure.unauthorized);
       });
       return;
@@ -111,7 +113,15 @@ class _RecruitmentCandidateInvitationsPageState
       if (!mounted) return;
       setState(() => _result = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) setState(() {
+        _error = error;
+        if (error is HostError &&
+            (error.reason == ApiFailure.forbidden ||
+                error.reason == ApiFailure.unauthorized)) {
+          _requestOrInvitationChanged = true;
+          _result = null;
+        }
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -227,7 +237,9 @@ class _RecruitmentCandidateInvitationsPageState
       await _load();
     } catch (error) {
       if (!mounted) return;
-      if (error is HostError && error.reason == ApiFailure.conflict) {
+      if (error is HostError &&
+          (error.reason == ApiFailure.conflict ||
+              error.reason == ApiFailure.forbidden)) {
         setState(() => _requestOrInvitationChanged = true);
         await _load();
         if (mounted) _showMessage(_invitationError(context, error));
@@ -483,6 +495,17 @@ class _RecruitmentCandidateInvitationsPageState
     }
     return Column(
       children: [
+        if (_error != null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.error_outline),
+              title: Text(_invitationError(context, _error!)),
+              trailing: TextButton(
+                onPressed: _loading || _mutating ? null : _load,
+                child: Text(_invitationText(context, 'إعادة المحاولة', 'Retry', 'Réessayer')),
+              ),
+            ),
+          ),
         for (final invitation in items)
           Card(
             child: ListTile(
