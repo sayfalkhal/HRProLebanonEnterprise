@@ -25,4 +25,4 @@ Base: batch/B010@038785f5f4f0ec79fdc6c4691777e67a9c882bb0. Source reviewed at [#
 
 ## Status
 
-The F09 source test has explicit assertions for exact contiguous range coverage/sum, precision bounds, same-line/currency active commitments and exception gating, unoccupied-only cancellation release, PATCH parsing/persistence/return, and the effective migration 153 occupied-seat ledger guard. The test assertions pin v1.7/v1.8 contracts and remain **NOT RUN**. No checks, builds, analysis, formatting, code generation, DB setup, or application verification were run.
+The F09 source test has explicit assertions for exact contiguous range coverage/sum, precision bounds, same-line/currency active commitments and exception gating, unoccupied-only cancel/close release, open-path close blockers, PATCH parsing/persistence/return, and the effective migration 153 close/cancel settlement guards. The test assertions pin v1.7/v1.8 contracts and remain **NOT RUN**. No checks, builds, analysis, formatting, code generation, DB setup, or application verification were run.
