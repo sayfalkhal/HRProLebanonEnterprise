@@ -378,7 +378,9 @@ int? payrollSalaryAmountMinor({
     case ('weekly', 'weekly'):
       return salaryMinor;
     case ('biweekly', 'weekly'):
-      return salaryMinor * 2;
+      final amount = BigInt.from(salaryMinor) * BigInt.two;
+      if (amount > BigInt.from(0x7fffffffffffffff)) return null;
+      return amount.toInt();
     default:
       return null;
   }
@@ -717,6 +719,9 @@ PayrollLine? calculateApprovedLeaveDeduction({
   final roundedMinor =
       (numerator * BigInt.two + denominator) ~/ (denominator * BigInt.two);
   if (roundedMinor == BigInt.zero) return null;
+  if (roundedMinor > BigInt.from(0x7fffffffffffffff)) {
+    throw RangeError('Approved leave deduction exceeds the supported amount');
+  }
   return PayrollLine(
     code: 'unpaid_leave_$leaveType',
     kind: PayrollLineKind.deduction,
@@ -832,3 +837,4 @@ PayrollLine? calculateEarlyDepartureDeduction({
     sourceId: attendancePeriodId,
   );
 }
+
