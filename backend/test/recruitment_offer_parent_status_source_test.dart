@@ -269,34 +269,3 @@ void main() {
  * Service and direct SQL paths are checked as source assertions only.
  * Luna 6 High configuration: UNVERIFIED; runtime is UNVERIFIED. Tests remain NOT RUN.
  */
-,
-      ));
-      expect(requestOfferChildLock, contains(
-        '\lock_offer_children_before_request_exit\$;',
-      ));
-      expect(requestOfferChildLock, contains('ORDER BY o.offer_id'));
-      expect(requestOfferChildLock, contains('FOR UPDATE'));
-      _expectBefore(
-        migration,
-        'CREATE TRIGGER a_recruitment_request_offer_child_lock',
-        'CREATE TRIGGER recruitment_request_close_open_path_guard',
-      );
-    });
-
-    test('request cancellation preserves linked offer status without child cancellation', () {
-      expect(requestCloseOrCancel, contains("action == 'cancel'"));
-      expect(requestCloseOrCancel, contains("status = action == 'close' ? 'closed' : 'cancelled'"));
-      expect(requestCloseOrCancel, isNot(contains('UPDATE hr.recruitment_offer')));
-      expect(requestCloseOrCancel, isNot(contains('DELETE FROM hr.recruitment_offer')));
-      expect(requestCloseOrCancel, isNot(contains("status='withdrawn'")));
-      expect(requestCloseOrCancel, isNot(contains("status='rejected'")));
-    });
-  });
-}
-
-/*
- * Owner-approved #736 option 2: cancellation/release retains linked offer rows
- * and statuses; later F12 mutations require an approved parent request.
- * Service and direct SQL paths are checked as source assertions only.
- * Luna 6 High configuration: UNVERIFIED; runtime is UNVERIFIED. Tests remain NOT RUN.
- */
