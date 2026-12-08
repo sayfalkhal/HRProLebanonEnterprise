@@ -274,7 +274,22 @@ class RecruitmentRequestClient {
         throw const HostError(ApiFailure.forbidden);
       }
       if (response.statusCode == 409) {
-        throw const HostError(ApiFailure.conflict);
+        Object? decodedError;
+        try {
+          decodedError = jsonDecode(utf8.decode(response.bodyBytes));
+        } on FormatException {
+          decodedError = null;
+        }
+        final errorCode = decodedError is Map<String, dynamic>
+            ? decodedError['error']
+            : null;
+        throw HostError(
+          ApiFailure.conflict,
+          code: errorCode ==
+                  'recruitment_request_close_blocked_by_open_assignment'
+              ? errorCode as String
+              : null,
+        );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw const HostError(ApiFailure.unavailable);
