@@ -25,16 +25,16 @@ void main() {
     test('decision remains pending-only, version-locked, and idempotent', () {
       expect(decide, contains('operations.apply('));
       expect(
-        decide,
-        contains("'employee.leave.status',\n      employee,\n      leave,\n      version,\n      status,"),
+        compact,
+        contains("'employee.leave.status',employee,leave,version,status,"),
       );
       expect(
-        decide,
-        contains('AND id=CAST(@leave AS uuid) AND version=@version FOR UPDATE'),
+        compact,
+        contains('ANDid=CAST(@leaveASuuid)ANDversion=@versionFORUPDATE'),
       );
       expect(
-        decide,
-        contains("if (rows.isEmpty || rows.single[3] != 'pending') {\n        throw const OperationConflict();"),
+        compact,
+        contains("if(rows.isEmpty||rows.single[3]!='pending'){throwconstOperationConflict();"),
       );
       expect(
         operations,
