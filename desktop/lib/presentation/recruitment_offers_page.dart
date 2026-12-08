@@ -31,17 +31,18 @@ String _offerError(BuildContext context, Object error) => switch (error) {
 
 /// F12 internal offer workspace. Supply the company and a readable F09 request ID.
 ///
-/// Proposed navigation hook: open RecruitmentOffersPage(company: company,
-/// requestId: request.id) from the request detail's internal actions.
+/// The request status comes from the already-loaded F09 detail DTO.
 class RecruitmentOffersPage extends ConsumerStatefulWidget {
   const RecruitmentOffersPage({
     super.key,
     required this.company,
     required this.requestId,
+    this.parentRequestStatus = 'unknown',
   });
 
   final Company company;
   final String requestId;
+  final String parentRequestStatus;
 
   @override
   ConsumerState<RecruitmentOffersPage> createState() =>
@@ -53,7 +54,22 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   Map<String, dynamic> _capabilities = const {};
   bool _loading = true;
   bool _saving = false;
+  bool _mutationsBlocked = false;
   Object? _error;
+
+  bool get _parentApproved => widget.parentRequestStatus == 'approved';
+  bool get _canManage =>
+      _parentApproved &&
+      !_mutationsBlocked &&
+      _canManage;
+  bool get _canApprove =>
+      _parentApproved &&
+      !_mutationsBlocked &&
+      _canApprove;
+  bool get _canConfirmActualStart =>
+      _parentApproved &&
+      !_mutationsBlocked &&
+      _canConfirmActualStart;
 
   @override
   void initState() {
@@ -66,6 +82,9 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
     if (token == null) {
       if (mounted) setState(() {
         _loading = false;
+        _mutationsBlocked = true;
+        _offers = const [];
+        _capabilities = const {};
         _error = const HostError(ApiFailure.unauthorized);
       });
       return;
@@ -85,7 +104,16 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
         _capabilities = result.capabilities;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) setState(() {
+        _error = error;
+        if (error is HostError &&
+            (error.reason == ApiFailure.forbidden ||
+                error.reason == ApiFailure.unauthorized)) {
+          _mutationsBlocked = true;
+          _offers = const [];
+          _capabilities = const {};
+        }
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -97,11 +125,18 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
           error.reason == ApiFailure.conflict);
 
   Future<void> _recoverAfterMutationError(Object error) async {
+    if (_requiresCapabilityRefresh(error) && mounted) {
+      setState(() {
+        _mutationsBlocked = true;
+        _capabilities = const {};
+      });
+    }
     _showError(error);
-    if (_requiresCapabilityRefresh(error)) await _load();
+    if (_requiresCapabilityRefresh(error) && mounted) await _load();
   }
 
   Future<void> _create() async {
+    if (!_canManage) return;
     final values = await showDialog<_OfferFields>(
       context: context,
       builder: (_) => const _OfferForm(),
@@ -131,6 +166,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   }
 
   Future<void> _edit(RecruitmentOffer offer) async {
+    if (!_canManage) return;
     final values = await showDialog<_OfferFields>(
       context: context,
       builder: (_) => _OfferForm(offer: offer),
@@ -155,6 +191,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
 
   Future<void> _transition(RecruitmentOffer offer, String action) async {
     final approving = action == 'approve';
+    if (approving ? !_canApprove : !_canManage) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -196,6 +233,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   }
 
   Future<void> _confirmStart(RecruitmentOffer offer) async {
+    if (!_canConfirmActualStart) return;
     final values = await showDialog<({String employeeId, String date})>(
       context: context,
       builder: (_) => _ActualStartForm(),
@@ -261,7 +299,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
           onPressed: _loading || _saving ? null : _load,
           icon: const Icon(Icons.refresh),
         ),
-        if (_capabilities['can_manage'] == true)
+        if (_canManage)
           IconButton(
           tooltip: _offerText(context, 'عرض داخلي جديد', 'New internal offer', 'Nouvelle offre interne'),
           onPressed: _loading || _saving ? null : _create,
@@ -274,16 +312,46 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (_capabilities['can_manage'] != true)
+              if (_mutationsBlocked)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(_offerText(context, 'الإجراءات متوقفة مؤقتاً', 'Offer actions are paused', 'Les actions sur l’offre sont suspendues')),
+                    subtitle: Text(_offerText(
+                      context,
+                      'لم يُطبّق الإجراء؛ قد تكون حالة الطلب أو الصلاحية قد تغيّرت. حُفظت العروض وحالاتها، وأوقفت التعديلات حتى تعود إلى تفاصيل الطلب وتحدّثها.',
+                      'The action was not applied; the request state or access may have changed. Offer records and statuses are retained. Mutations are paused until you return to request details and refresh.',
+                      'L’action n’a pas été appliquée ; l’état de la demande ou vos droits ont peut-être changé. Les offres et leurs statuts sont conservés. Les modifications sont suspendues jusqu’au retour aux détails de la demande et à leur actualisation.',
+                    )),
+                    trailing: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(_offerText(context, 'العودة للطلب', 'Back to request', 'Retour à la demande')),
+                    ),
+                  ),
+                )
+              else if (!_parentApproved)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(_offerText(context, 'حالة الطلب لا تسمح بإجراءات العروض', 'Request state blocks offer actions', 'L’état de la demande bloque les actions sur l’offre')),
+                    subtitle: Text(_offerText(
+                      context,
+                      'لا يمكن إنشاء عرض أو تعديله أو إرساله أو اعتماده أو تأكيد المباشرة. تبقى سجلات العروض وحالاتها محفوظة للعرض.',
+                      'Offers cannot be created, changed, submitted, approved, or used to confirm a start. Existing offer records and statuses remain available for review.',
+                      'Les offres ne peuvent pas être créées, modifiées, soumises, approuvées ou utilisées pour confirmer une prise de poste. Les offres et leurs statuts restent consultables.',
+                    )),
+                  ),
+                )
+              else if (!_canManage && !_canApprove && !_canConfirmActualStart)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.info_outline),
                     title: Text(_offerText(context, 'الإجراءات غير متاحة', 'Offer actions are unavailable', 'Les actions sur l’offre ne sont pas disponibles')),
                     subtitle: Text(_offerText(
                       context,
-                      'قد تمنع حالة الطلب الحالية أو صلاحياتك هذه الإجراءات. تبقى سجلات العروض وحالاتها محفوظة؛ حدّث القائمة قبل المتابعة.',
-                      'The current request state or your access may block these actions. Offer records and statuses remain available; refresh the list before continuing.',
-                      'L’état actuel de la demande ou vos droits peuvent bloquer ces actions. Les offres et leurs statuts restent disponibles ; actualisez la liste avant de continuer.',
+                      'قد تمنع صلاحياتك الحالية هذه الإجراءات. تبقى سجلات العروض وحالاتها محفوظة؛ حدّث القائمة قبل المتابعة.',
+                      'Your current access may block these actions. Offer records and statuses remain available; refresh the list before continuing.',
+                      'Vos droits actuels peuvent bloquer ces actions. Les offres et leurs statuts restent disponibles ; actualisez la liste avant de continuer.',
                     )),
                   ),
                 ),
@@ -361,27 +429,27 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (offer.status == 'draft' && _capabilities['can_manage'] == true)
+              if (offer.status == 'draft' && _canManage)
                 OutlinedButton(
                   onPressed: _saving ? null : () => _edit(offer),
                   child: Text(_offerText(context, 'تعديل الشروط المقترحة', 'Edit proposed terms', 'Modifier les conditions proposées')),
                 ),
-              if (offer.status == 'draft' && _capabilities['can_manage'] == true)
+              if (offer.status == 'draft' && _canManage)
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'submit'),
                   child: Text(_offerText(context, 'إرسال للاعتماد الداخلي', 'Submit for internal approval', 'Soumettre pour approbation interne')),
                 ),
-              if (offer.status == 'pending_approval' && _capabilities['can_approve'] == true)
+              if (offer.status == 'pending_approval' && _canApprove)
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'approve'),
                   child: Text(_offerText(context, 'اعتماد الإدارة', 'Management approval', 'Approbation de la direction')),
                 ),
-              if (offer.status == 'approved' && _capabilities['can_manage'] == true)
+              if (offer.status == 'approved' && _canManage)
                 OutlinedButton(
                   onPressed: _saving ? null : () => _edit(offer),
                   child: Text(_offerText(context, 'تعديل (يعيد طلب الاعتماد)', 'Edit (resets approval)', 'Modifier (réinitialise l’approbation)')),
                 ),
-              if (offer.status == 'accepted' && _capabilities['can_confirm_actual_start'] == true)
+              if (offer.status == 'accepted' && _canConfirmActualStart)
                 FilledButton(
                   onPressed: _saving ? null : () => _confirmStart(offer),
                   child: Text(_offerText(context, 'تأكيد المباشرة الفعلية', 'Confirm actual start', 'Confirmer le début réel')),
