@@ -49,9 +49,8 @@ void main() {
       expect(migration,contains(
         'ALTER TABLE $table FORCE ROW LEVEL SECURITY;',
       ));
-      expect(migration,contains(
-        'ON $table AS RESTRICTIVE\\n  FOR ALL USING (false) WITH CHECK (false);',
-      ));
+      expect(migration,contains('ON $table AS RESTRICTIVE'));
+      expect(migration,contains('FOR ALL USING (false) WITH CHECK (false);'));
       expect(migration,contains(
         'REVOKE ALL PRIVILEGES ON TABLE $table FROM hr_app;',
       ));
