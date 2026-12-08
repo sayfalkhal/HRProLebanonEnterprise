@@ -181,6 +181,16 @@ void main() {
     'CREATE OR REPLACE FUNCTION hr.recruitment_scope_access(',
     'REVOKE ALL ON FUNCTION hr.recruitment_scope_access(uuid,uuid,text) FROM PUBLIC;',
   );
+  final effectiveReservationGuard = _section(
+    seatLedgerMigration,
+    'CREATE OR REPLACE FUNCTION hr.guard_recruitment_budget_reservation_update()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_budget_reservation_update() FROM PUBLIC;',
+  );
+  final unresolvedSeatPathGuard = _section(
+    seatLedgerMigration,
+    'CREATE FUNCTION hr.recruitment_unresolved_seat_path_exists(',
+    'REVOKE ALL ON FUNCTION hr.recruitment_unresolved_seat_path_exists(uuid,uuid) FROM PUBLIC;',
+  );
   final requestAccessFunction = _section(
     migration,
     'CREATE FUNCTION hr.recruitment_request_has_access(',
@@ -502,18 +512,46 @@ void main() {
       expect(updateDraft, contains('budget_allocation_ranges'));
     });
 
-    test('effective F12 range guard releases only unoccupied reservation seats', () {
+    test('effective F12 range guard permits only audited close or cancel release', () {
       expect(effectiveAllocationRangeGuard, contains('reservation_row.staffing_plan_line_id<>NEW.staffing_plan_line_id'));
       expect(effectiveAllocationRangeGuard, contains('reservation_row.budget_currency<>NEW.budget_currency'));
       expect(effectiveAllocationRangeGuard, contains('FROM hr.recruitment_headcount_reservation_seat s'));
       expect(effectiveAllocationRangeGuard, contains('s.seat_ordinal BETWEEN NEW.first_seat_ordinal AND NEW.last_seat_ordinal'));
       expect(effectiveAllocationRangeGuard, contains('NEW.released_quantity<>'));
       expect(effectiveAllocationRangeGuard, contains('(NEW.last_seat_ordinal-NEW.first_seat_ordinal+1)-occupied_in_range'));
-      expect(effectiveAllocationRangeGuard, contains("request_row.status<>'cancelled'"));
+      expect(effectiveAllocationRangeGuard, contains("request_row.status NOT IN ('cancelled','closed')"));
+      expect(effectiveAllocationRangeGuard, contains("request_row.status='cancelled'"));
+      expect(effectiveAllocationRangeGuard, contains("request_row.last_change_kind<>'cancel'"));
+      expect(effectiveAllocationRangeGuard, contains("request_row.status='closed'"));
+      expect(effectiveAllocationRangeGuard, contains("request_row.last_change_kind<>'close'"));
       expect(effectiveAllocationRangeGuard, contains('request_row.last_changed_by<>hr.actor_id()'));
       expect(effectiveAllocationRangeGuard, contains('request_row.last_operation<>'));
-      expect(effectiveAllocationRangeGuard, contains('cancellation releases only unoccupied range allocations'));
+      expect(effectiveAllocationRangeGuard, contains('close/cancellation releases only unoccupied range allocations'));
       expect(effectiveAllocationRangeGuard, contains('budget allocation ranges are retained for audit'));
+    });
+
+    test('close blocks open assignment paths only on unoccupied seats', () {
+      expect(closeOrCancel, contains("if (action == 'close' &&"));
+      expect(closeOrCancel, contains('await _hasOpenUnoccupiedSeatPath(tx, company, request)'));
+      expect(closeOrCancel, contains('throw const RecruitmentRequestCloseBlocked();'));
+      expect(closeOrCancel, contains("'can_close': status == 'approved' && manage && !closeBlockedByOpenAssignment"));
+      expect(closeOrCancel, contains("'close_blocked_by_open_assignment': closeBlockedByOpenAssignment"));
+      expect(unresolvedSeatPathGuard, contains('NOT (i.seat_ordinal=ANY($4))'));
+      expect(unresolvedSeatPathGuard, contains("i.status=''consumed''"));
+      expect(unresolvedSeatPathGuard, contains("i.status=''issued'' AND i.expires_at>now()"));
+      expect(unresolvedSeatPathGuard, contains("NOT (o.seat_ordinal=ANY($4))"));
+      expect(unresolvedSeatPathGuard, contains("o.status NOT IN (''rejected'',''expired'',''withdrawn'')"));
+      expect(closeOrCancel, contains('released_quantity=(a.last_seat_ordinal-a.first_seat_ordinal+1)'));
+      expect(closeOrCancel, contains('hr.recruitment_occupied_seat_count('));
+      expect(closeOrCancel, contains('a.released_quantity<'));
+      _expectBefore(closeOrCancel, "type: 'headcount_reservation_released',", 'type: eventType,');
+      expect(closeOrCancel, contains("final eventType = action == 'close' ? 'request_closed' : 'request_cancelled';"));
+      expect(effectiveReservationGuard, contains("request_row.status NOT IN ('cancelled','closed')"));
+      expect(effectiveReservationGuard, contains("request_row.status='closed'"));
+      expect(effectiveReservationGuard, contains("request_row.last_change_kind<>'close'"));
+      expect(effectiveReservationGuard, contains('NEW.released_quantity<>NEW.approved_quantity-NEW.occupied_quantity'));
+      expect(effectiveReservationGuard, contains('NEW.released_budget_amount<>allocated_released'));
+      expect(effectiveReservationGuard, contains('budget release must match closed/cancelled unoccupied allocations'));
     });
   });
   group('F09 detail/RLS/failure-path source contract (NOT RUN)', () {
