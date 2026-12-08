@@ -210,6 +210,28 @@ $recruitment_unresolved_seat_path_exists$;
 REVOKE ALL ON FUNCTION hr.recruitment_unresolved_seat_path_exists(uuid,uuid)
   FROM PUBLIC;
 
+-- Lock offer children before an approved request leaves its mutable state.
+-- This runs before the close blocker (trigger names are ordered alphabetically),
+-- serializing direct offer UPDATEs without child→parent lock inversion.
+CREATE FUNCTION hr.lock_offer_children_before_request_exit()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $lock_offer_children_before_request_exit$
+BEGIN
+  IF OLD.status='approved' AND NEW.status IN ('cancelled','closed') THEN
+    PERFORM 1
+    FROM hr.recruitment_offer o
+    WHERE o.company_id=NEW.company_id AND o.request_id=NEW.id
+    ORDER BY o.offer_id
+    FOR UPDATE;
+  END IF;
+  RETURN NEW;
+END
+$lock_offer_children_before_request_exit$;
+REVOKE ALL ON FUNCTION hr.lock_offer_children_before_request_exit() FROM PUBLIC;
+CREATE TRIGGER a_recruitment_request_offer_child_lock
+  BEFORE UPDATE ON hr.recruitment_request
+  FOR EACH ROW EXECUTE FUNCTION hr.lock_offer_children_before_request_exit();
+
 CREATE FUNCTION hr.guard_recruitment_request_close_open_path()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $guard_recruitment_request_close_open_path$
@@ -259,7 +281,8 @@ BEGIN
       ON h.company_id=r.company_id AND h.request_id=r.id
     WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id
       AND i.invitation_id=NEW.invitation_id
-      AND h.reservation_id=NEW.reservation_id;
+      AND h.reservation_id=NEW.reservation_id
+    FOR UPDATE OF r;
     IF request_status IS DISTINCT FROM 'approved'
         OR invitation_status IS DISTINCT FROM 'consumed'
         OR invitation_reservation IS DISTINCT FROM NEW.reservation_id
@@ -275,6 +298,17 @@ BEGIN
         USING ERRCODE='23514';
     END IF;
     RETURN NEW;
+  END IF;
+
+  -- Service mutations lock the parent first. For direct UPDATEs this read is
+  -- intentionally nonlocking: the request-side trigger locks offers before
+  -- terminal status transitions, so child writes never take child→parent locks.
+  SELECT status INTO request_status
+  FROM hr.recruitment_request
+  WHERE company_id=OLD.company_id AND id=OLD.request_id;
+  IF request_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'offer mutations require an approved parent request'
+      USING ERRCODE='42501';
   END IF;
 
   IF OLD.version>=2147483647 THEN
