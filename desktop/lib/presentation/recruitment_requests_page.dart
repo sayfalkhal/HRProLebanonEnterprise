@@ -30,6 +30,36 @@ String _recruitmentError(BuildContext context, Object error) => switch (error) {
   ),
 };
 
+String _recruitmentCloseBlockedNotice(BuildContext context) => _recruitmentText(
+  context,
+  'الإغلاق متاح بعد تسوية دعوة صادرة ما زالت سارية الصلاحية، أو دعوة مستهلكة بصرف النظر عن انتهاء صلاحية الرمز، أو عرض غير نهائي مرتبط بمقعد غير مشغول. استخدم المسار المصرح به؛ لا تُلغى الدعوة أو العرض تلقائياً.',
+  'Close becomes available after resolving an issued invitation that has not expired, or a consumed invitation regardless of token expiry, or a non-terminal offer, linked to an unoccupied seat. Use its authorized workflow; invitations and offers are not cancelled automatically.',
+  'La clôture sera disponible après le règlement d’une invitation émise non expirée, ou d’une invitation consommée quelle que soit l’expiration du jeton, ou d’une offre non terminale liée à un poste inoccupé. Utilisez le parcours autorisé ; les invitations et offres ne sont pas annulées automatiquement.',
+);
+
+String _recruitmentActionError(
+  BuildContext context,
+  Object error, {
+  String? action,
+}) {
+  if (action == 'close' &&
+      error is HostError &&
+      error.code == 'recruitment_request_close_blocked_by_open_assignment') {
+    return _recruitmentCloseBlockedNotice(context);
+  }
+  if (action == 'close' &&
+      error is HostError &&
+      error.reason == ApiFailure.conflict) {
+    return _recruitmentText(
+      context,
+      'لم يُغلق الطلب لأن حالته تغيّرت أو تعذر التحقق من شروط الإغلاق. حدّث التفاصيل قبل المتابعة.',
+      'The request was not closed because its state changed or closure conditions could not be confirmed. Refresh the details before continuing.',
+      'La demande n’a pas été clôturée car son état a changé ou les conditions de clôture n’ont pas pu être confirmées. Actualisez les détails avant de continuer.',
+    );
+  }
+  return _recruitmentError(context, error);
+}
+
 class RecruitmentRequestAccessGate extends ConsumerStatefulWidget {
   const RecruitmentRequestAccessGate({
     super.key,
@@ -630,7 +660,16 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                         decoration: InputDecoration(labelText: _recruitmentText(context, 'المبلغ (اختياري)', 'Amount (optional)', 'Montant (facultatif)')),
                         validator: (value) {
                           final amount = value?.trim() ?? '';
-                          if (amount.isEmpty) return null;
+                          if (amount.isEmpty) {
+                            return _budgetExceptionRequested
+                                ? _recruitmentText(
+                                    context,
+                                    'أدخل مبلغ الطلب عند طلب استثناء الميزانية.',
+                                    'Enter the request amount when asking for a budget exception.',
+                                    'Saisissez le montant demandé pour solliciter une exception de budget.',
+                                  )
+                                : null;
+                          }
                           return RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$').hasMatch(amount)
                               ? null
                               : _recruitmentText(context, 'أدخل مبلغاً من 16 رقماً صحيحاً و4 منازل عشرية كحد أقصى.', 'Use up to 16 integer and 4 decimal digits.', 'Utilisez au plus 16 chiffres entiers et 4 décimales.');
@@ -800,6 +839,8 @@ class _RecruitmentRequestDetailPage extends StatefulWidget {
 class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetailPage> {
   RecruitmentRequestDetail? _detail;
   Object? _error;
+  Object? _mutationError;
+  String? _mutationErrorAction;
   bool _loading = true;
   bool _mutating = false;
 
@@ -810,16 +851,35 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
   }
 
   Future<void> _runMutation(
-    Future<RecruitmentRequestDetail> Function(RecruitmentRequestRecord) action,
-  ) async {
+    Future<RecruitmentRequestDetail> Function(RecruitmentRequestRecord) mutation, {
+    String? requestAction,
+  }) async {
     final current = _detail;
     if (current == null || _mutating) return;
-    setState(() { _mutating = true; _error = null; });
+    setState(() {
+      _mutating = true;
+      _error = null;
+      _mutationError = null;
+      _mutationErrorAction = null;
+    });
     try {
-      final updated = await action(current.request);
-      if (mounted) setState(() { _detail = updated; _mutating = false; });
+      final updated = await mutation(current.request);
+      if (mounted) {
+        setState(() {
+          _detail = updated;
+          _mutating = false;
+          _mutationError = null;
+          _mutationErrorAction = null;
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() { _error = error; _mutating = false; });
+      if (mounted) {
+        setState(() {
+          _mutationError = error;
+          _mutationErrorAction = requestAction;
+          _mutating = false;
+        });
+      }
     }
   }
 
@@ -861,20 +921,30 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
       builder: (_) => _RequestReasonDialog(action: action),
     );
     if (reason == null || !mounted) return;
-    await _runMutation((request) => widget.client.closeOrCancel(
-      widget.token,
-      widget.company.id,
-      request,
-      action: action,
-      reason: reason,
-    ));
+    await _runMutation(
+      (request) => widget.client.closeOrCancel(
+        widget.token,
+        widget.company.id,
+        request,
+        action: action,
+        reason: reason,
+      ),
+      requestAction: action,
+    );
   }
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
       final detail = await widget.client.detail(widget.token, widget.company.id, widget.requestId);
-      if (mounted) setState(() { _detail = detail; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _detail = detail;
+          _loading = false;
+          _mutationError = null;
+          _mutationErrorAction = null;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() { _error = error; _loading = false; });
     }
@@ -1027,6 +1097,54 @@ class _RecruitmentRequestDetailPageState extends State<_RecruitmentRequestDetail
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (_mutationError != null)
+          MaterialBanner(
+            content: Text(_recruitmentActionError(
+              context,
+              _mutationError!,
+              action: _mutationErrorAction,
+            )),
+            actions: [
+              TextButton(
+                onPressed: _load,
+                child: Text(_recruitmentText(
+                  context,
+                  'تحديث التفاصيل',
+                  'Refresh details',
+                  'Actualiser les détails',
+                )),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _mutationError = null;
+                  _mutationErrorAction = null;
+                }),
+                child: Text(_recruitmentText(
+                  context, 'إخفاء', 'Dismiss', 'Fermer',
+                )),
+              ),
+            ],
+          ),
+        if (request.status == 'approved' &&
+            detail.capabilities['can_cancel'] == true &&
+            detail.capabilities['close_blocked_by_open_assignment'] == true &&
+            detail.capabilities['can_close'] != true)
+          Card(
+            key: const ValueKey('recruitment-request-close-blocked'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(_recruitmentCloseBlockedNotice(context)),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_statusLabel(context, request.status), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
@@ -1226,14 +1344,34 @@ class _RequestReasonDialogState extends State<_RequestReasonDialog> {
         : _recruitmentText(context, 'إلغاء الطلب', 'Cancel request', 'Annuler la demande')),
     content: Form(
       key: _form,
-      child: TextFormField(
-        controller: _reason,
-        maxLength: 2000,
-        maxLines: 3,
-        decoration: InputDecoration(labelText: _recruitmentText(context, 'السبب *', 'Reason *', 'Motif *')),
-        validator: (value) => value == null || value.trim().isEmpty
-            ? _recruitmentText(context, 'السبب مطلوب.', 'A reason is required.', 'Un motif est obligatoire.')
-            : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.action == 'close'
+              ? _recruitmentText(
+                  context,
+                  'الإغلاق يختلف عن الإلغاء: يحرر المقاعد غير المشغولة وتخصيصاتها المالية الصريحة فقط، ويبقي المقاعد المشغولة ومبالغها وسجلها التاريخي. لا تتغير الرواتب. يتعذر الإغلاق مع دعوة صادرة لم تنتهِ صلاحيتها، أو دعوة مستهلكة بصرف النظر عن انتهاء صلاحية الرمز، أو عرض غير نهائي مرتبط بمقعد غير مشغول؛ سوِّ المسار المصرح به أولاً.',
+                  'Close is different from cancel: it releases only unoccupied seats and their explicit budget allocations, while keeping occupied seats, their amounts, and their history. Payroll is unchanged. Closure is blocked by an issued invitation that has not expired, or a consumed invitation regardless of token expiry, or a non-terminal offer, linked to an unoccupied seat; resolve it through its authorized workflow first.',
+                  'La clôture est différente de l’annulation : elle libère uniquement les postes inoccupés et leurs allocations budgétaires explicites, tout en conservant les postes occupés, leurs montants et leur historique. La paie reste inchangée. La clôture est bloquée par une invitation émise non expirée, ou une invitation consommée quelle que soit l’expiration du jeton, ou une offre non terminale liée à un poste inoccupé ; terminez d’abord le parcours autorisé.',
+                )
+              : _recruitmentText(
+                  context,
+                  'الإلغاء ينهي الطلب بحالة إلغاء وسجل مستقلين عن الإغلاق. اختره فقط إذا كان المقصود إلغاء الطلب، لا إنهاءه بالإغلاق.',
+                  'Cancel ends the request with a cancellation status and separate audit history. Choose it only when the intent is to cancel the request, not to close it.',
+                  'L’annulation termine la demande avec un statut et un historique d’audit distincts. Choisissez-la uniquement si vous souhaitez annuler la demande, et non la clôturer.',
+                )),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _reason,
+            maxLength: 2000,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: _recruitmentText(context, 'السبب *', 'Reason *', 'Motif *')),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? _recruitmentText(context, 'السبب مطلوب.', 'A reason is required.', 'Un motif est obligatoire.')
+                : null,
+          ),
+        ],
       ),
     ),
     actions: [
