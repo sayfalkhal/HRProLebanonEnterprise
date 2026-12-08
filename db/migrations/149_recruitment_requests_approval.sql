@@ -722,6 +722,14 @@ BEGIN
     RAISE EXCEPTION 'released reservations lack an audit event'
       USING ERRCODE='P0409';
   END IF;
+  IF NEW.status='closed' AND EXISTS (
+    SELECT 1 FROM hr.recruitment_headcount_reservation r
+    WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
+      AND r.released_quantity<>r.approved_quantity-r.occupied_quantity
+  ) THEN
+    RAISE EXCEPTION 'closed requests must release every unoccupied reserved seat'
+      USING ERRCODE='P0409';
+  END IF;
   IF TG_OP='UPDATE' AND NEW.last_change_kind='approval'
       AND NEW.headcount_exception_approved IS DISTINCT FROM OLD.headcount_exception_approved
       AND NOT EXISTS (
