@@ -729,88 +729,93 @@ final class EmployeeLeaves {
     required String operation,
     required int version,
     required String status,
-  }) => operations.apply(
-    actor: actor,
-    company: company,
-    operation: operation,
-    permission: 'employee.manage',
-    scopeEmployee: employee,
-    scopePermissions: ['employee.manage', 'employee.read_sensitive'],
-    canonicalInput: jsonEncode([
-      'employee.leave.status',
-      employee,
-      leave,
-      version,
-      status,
-    ]),
-    mutate: (tx) async {
-      await _requireSensitive(tx, company, employee);
-      final rows = await tx.execute(
-        Sql.named('''
-          SELECT leave_type,starts_on::text,ends_on::text,status,version,
-            payload_ciphertext
-          FROM hr.employee_leave
-          WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
-            AND id=CAST(@leave AS uuid) AND version=@version FOR UPDATE
-        '''),
-        parameters: {
-          'company': company,
-          'employee': employee,
-          'leave': leave,
-          'version': version,
-        },
-      );
-      if (rows.isEmpty || rows.single[3] != 'pending') {
-        throw const OperationConflict();
-      }
-      final nextVersion = version + 1;
-      await tx.execute(
-        Sql.named('''
-          UPDATE hr.employee_leave SET status=@status,version=@next
-          WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
-            AND id=CAST(@leave AS uuid)
-        '''),
-        parameters: {
-          'company': company,
-          'employee': employee,
-          'leave': leave,
-          'status': status,
-          'next': nextVersion,
-        },
-      );
-      await _recordStatus(
-        tx,
-        actor: actor,
-        company: company,
-        employee: employee,
-        leave: leave,
-        previous: 'pending',
-        next: status,
-        version: nextVersion,
-      );
-      await _audit(
-        tx,
-        actor: actor,
-        company: company,
-        employee: employee,
-        action: 'employee.leave_status_changed',
-        changed: 'status',
-      );
-      return {
-        'id': leave,
-        'leave_type': rows.single[0],
-        'starts_on': rows.single[1],
-        'ends_on': rows.single[2],
-        'status': status,
-        'version': nextVersion,
-        'details': await cipher.decrypt(
-          rows.single[5] as List<int>,
+  }) {
+    if (!{'approved', 'rejected'}.contains(status)) {
+      throw const FormatException('Invalid leave status');
+    }
+    return operations.apply(
+      actor: actor,
+      company: company,
+      operation: operation,
+      permission: 'employee.manage',
+      scopeEmployee: employee,
+      scopePermissions: ['employee.manage', 'employee.read_sensitive'],
+      canonicalInput: jsonEncode([
+        'employee.leave.status',
+        employee,
+        leave,
+        version,
+        status,
+      ]),
+      mutate: (tx) async {
+        await _requireSensitive(tx, company, employee);
+        final rows = await tx.execute(
+          Sql.named('''
+            SELECT leave_type,starts_on::text,ends_on::text,status,version,
+              payload_ciphertext
+            FROM hr.employee_leave
+            WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@leave AS uuid) AND version=@version FOR UPDATE
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'leave': leave,
+            'version': version,
+          },
+        );
+        if (rows.isEmpty || rows.single[3] != 'pending') {
+          throw const OperationConflict();
+        }
+        final nextVersion = version + 1;
+        await tx.execute(
+          Sql.named('''
+            UPDATE hr.employee_leave SET status=@status,version=@next
+            WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+              AND id=CAST(@leave AS uuid)
+          '''),
+          parameters: {
+            'company': company,
+            'employee': employee,
+            'leave': leave,
+            'status': status,
+            'next': nextVersion,
+          },
+        );
+        await _recordStatus(
+          tx,
+          actor: actor,
           company: company,
           employee: employee,
-        ),
-      };
-    },
-  );
+          leave: leave,
+          previous: 'pending',
+          next: status,
+          version: nextVersion,
+        );
+        await _audit(
+          tx,
+          actor: actor,
+          company: company,
+          employee: employee,
+          action: 'employee.leave_status_changed',
+          changed: 'status',
+        );
+        return {
+          'id': leave,
+          'leave_type': rows.single[0],
+          'starts_on': rows.single[1],
+          'ends_on': rows.single[2],
+          'status': status,
+          'version': nextVersion,
+          'details': await cipher.decrypt(
+            rows.single[5] as List<int>,
+            company: company,
+            employee: employee,
+          ),
+        };
+      },
+    );
+  }
 
   Future<void> _actor(Session tx, String actor) async {
     await tx.execute(
