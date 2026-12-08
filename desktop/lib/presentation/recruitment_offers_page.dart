@@ -61,15 +61,17 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
   bool get _canManage =>
       _parentApproved &&
       !_mutationsBlocked &&
-      _canManage;
-  bool get _canApprove =>
+      _capabilities['can_manage'] == true;
+  bool _canApprove(RecruitmentOffer offer) =>
       _parentApproved &&
       !_mutationsBlocked &&
-      _canApprove;
+      offer.json['can_approve'] == true;
+  bool get _hasAnyApprovalAction =>
+      _offers.any((offer) => _canApprove(offer));
   bool get _canConfirmActualStart =>
       _parentApproved &&
       !_mutationsBlocked &&
-      _canConfirmActualStart;
+      _capabilities['can_confirm_actual_start'] == true;
 
   @override
   void initState() {
@@ -191,7 +193,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
 
   Future<void> _transition(RecruitmentOffer offer, String action) async {
     final approving = action == 'approve';
-    if (approving ? !_canApprove : !_canManage) return;
+    if (approving ? !_canApprove(offer) : !_canManage) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -342,7 +344,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
                     )),
                   ),
                 )
-              else if (!_canManage && !_canApprove && !_canConfirmActualStart)
+              else if (!_canManage && !_hasAnyApprovalAction && !_canConfirmActualStart)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.info_outline),
@@ -439,7 +441,7 @@ class _RecruitmentOffersPageState extends ConsumerState<RecruitmentOffersPage> {
                   onPressed: _saving ? null : () => _transition(offer, 'submit'),
                   child: Text(_offerText(context, 'إرسال للاعتماد الداخلي', 'Submit for internal approval', 'Soumettre pour approbation interne')),
                 ),
-              if (offer.status == 'pending_approval' && _canApprove)
+              if (offer.status == 'pending_approval' && _canApprove(offer))
                 FilledButton(
                   onPressed: _saving ? null : () => _transition(offer, 'approve'),
                   child: Text(_offerText(context, 'اعتماد الإدارة', 'Management approval', 'Approbation de la direction')),
