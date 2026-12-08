@@ -4,6 +4,10 @@ import 'package:postgres/postgres.dart';
 
 import '../application/idempotent_operations.dart';
 
+final class RecruitmentRequestCloseBlocked implements Exception {
+  const RecruitmentRequestCloseBlocked();
+}
+
 final class RecruitmentRequests {
   RecruitmentRequests(this.pool) : operations = IdempotentOperations(pool);
 
@@ -677,8 +681,13 @@ final class RecruitmentRequests {
       mutate: (tx) async {
         final before = await _lockedRequest(tx, company, request);
         if (before == null) throw const OperationDenied();
-        if (before['version'] != version || before['status'] != 'approved') {
+        if (before['version'] != version || before['status'] != 'approved' ||
+            version >= 2147483647) {
           throw const OperationConflict();
+        }
+        if (action == 'close' &&
+            await _hasOpenUnoccupiedSeatPath(tx, company, request)) {
+          throw const RecruitmentRequestCloseBlocked();
         }
         final rows = await tx.execute(
           Sql.named('''
@@ -704,7 +713,7 @@ final class RecruitmentRequests {
           },
         );
         final result = rows.single.toColumnMap();
-        if (action == 'cancel') {
+        if (action == 'cancel' || action == 'close') {
           await tx.execute(
             Sql.named('''
               UPDATE hr.recruitment_budget_allocation_range a
@@ -753,7 +762,7 @@ final class RecruitmentRequests {
               version: version + 1,
               type: 'headcount_reservation_released',
               from: 'approved',
-              to: 'cancelled',
+              to: status,
               actor: actor,
               operation: operation,
               details: {
@@ -929,6 +938,19 @@ final class RecruitmentRequests {
     return rows.single.first == true;
   }
 
+  Future<bool> _hasOpenUnoccupiedSeatPath(
+    Session tx,String company,String request,
+  ) async {
+    final rows = await tx.execute(
+      Sql.named('''
+        SELECT hr.recruitment_unresolved_seat_path_exists(
+          CAST(@company AS uuid),CAST(@request AS uuid))
+      '''),
+      parameters: {'company': company, 'request': request},
+    );
+    return rows.isEmpty || rows.single.first != false;
+  }
+
   Future<Map<String, bool>> _capabilities(
     Session tx,{
     required String actor,
@@ -952,6 +974,11 @@ final class RecruitmentRequests {
         );
       }
     }
+    final closeBlockedByOpenAssignment = status == 'approved' && manage
+        ? await _hasOpenUnoccupiedSeatPath(
+            tx, company, request['id'] as String,
+          )
+        : false;
     final seniorStep = stage?['stage_key'] == 'senior';
     final canApproveHeadcount = canDecide && seniorStep &&
         request['headcount_exception_requested'] == true;
@@ -965,7 +992,8 @@ final class RecruitmentRequests {
       'can_edit_draft': status == 'draft' && manage,
       'can_submit': status == 'draft' && manage,
       'can_decide': canDecide,
-      'can_close': status == 'approved' && manage,
+      'can_close': status == 'approved' && manage && !closeBlockedByOpenAssignment,
+      'close_blocked_by_open_assignment': closeBlockedByOpenAssignment,
       'can_cancel': status == 'approved' && manage,
       'can_approve_headcount_exception': canApproveHeadcount,
       'can_approve_budget_exception': canApproveBudget,
