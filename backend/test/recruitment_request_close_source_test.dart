@@ -41,6 +41,11 @@ void main() {
     'Future<Map<String, dynamic>> closeOrCancel({',
     'Future<Map<String, dynamic>> approvalPolicy({',
   );
+  final capabilities = _section(
+    requests,
+    'Future<Map<String, bool>> _capabilities(',
+    'Future<Map<String, dynamic>?> _currentStage(',
+  );
   final lockedRequest = _section(
     requests,
     'Future<Map<String, dynamic>?> _lockedRequest(',
@@ -150,6 +155,18 @@ void main() {
     });
 
     test('open assignment paths block close before mutation and fail closed', () {
+      final closeCapability = _section(
+        capabilities,
+        'final closeBlockedByOpenAssignment = status == \'approved\' && manage',
+        'final seniorStep = stage?[',
+      );
+      expect(closeCapability, contains('? await _hasOpenUnoccupiedSeatPath('));
+      expect(closeCapability, contains(
+        "'can_close': status == 'approved' && manage && !closeBlockedByOpenAssignment",
+      ));
+      expect(closeCapability, contains(
+        "'close_blocked_by_open_assignment': closeBlockedByOpenAssignment",
+      ));
       expect(close, contains('await _hasOpenUnoccupiedSeatPath(tx, company, request)'));
       expect(close, contains('throw const RecruitmentRequestCloseBlocked();'));
       expect(openPath, contains(
