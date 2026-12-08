@@ -164,13 +164,27 @@ BEGIN
     RETURN NEW;
   END IF;
   IF TG_OP='INSERT' THEN
-    SELECT r.status,h.approved_quantity INTO request_status,seat_count
+    SELECT r.status INTO request_status
     FROM hr.recruitment_request r
-    JOIN hr.recruitment_headcount_reservation h
-      ON h.company_id=r.company_id AND h.request_id=r.id
     WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id
+    FOR UPDATE;
+  ELSE
+    SELECT r.status INTO request_status
+    FROM hr.recruitment_request r
+    WHERE r.company_id=OLD.company_id AND r.id=OLD.request_id
+    FOR UPDATE;
+  END IF;
+  IF request_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'candidate invitation parent request is not approved'
+      USING ERRCODE='P0409';
+  END IF;
+
+  IF TG_OP='INSERT' THEN
+    SELECT h.approved_quantity INTO seat_count
+    FROM hr.recruitment_headcount_reservation h
+    WHERE h.company_id=NEW.company_id AND h.request_id=NEW.request_id
       AND h.reservation_id=NEW.reservation_id
-    FOR UPDATE OF r,h;
+    FOR UPDATE OF h;
     IF request_status IS DISTINCT FROM 'approved'
         OR NEW.seat_ordinal>seat_count
         OR NEW.status<>'issued' OR NEW.version<>1
