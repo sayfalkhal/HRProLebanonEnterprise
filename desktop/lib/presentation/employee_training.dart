@@ -589,8 +589,97 @@ class _TrainingRecordFormState extends ConsumerState<_TrainingRecordForm> {
   final _hours = TextEditingController(text: '1');
   String _type = 'internal';
   String _status = 'planned';
+  var _loadingLinkableResults = true;
+  List<Map<String, dynamic>> _linkableResults = [];
+  String? _linkableResultsError;
+  String? _selectedSessionResultId;
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLinkableResults();
+  }
+
+  Future<void> _loadLinkableResults() async {
+    final token = ref.read(sessionProvider);
+    if (token == null) {
+      if (mounted) {
+        setState(() {
+          _loadingLinkableResults = false;
+          _linkableResultsError = _trainingText(
+            context,
+            'انتهت الجلسة. سجّل الدخول مجدداً.',
+            'Your session expired. Sign in again.',
+            'Votre session a expiré. Reconnectez-vous.',
+          );
+        });
+      }
+      return;
+    }
+    setState(() {
+      _loadingLinkableResults = true;
+      _linkableResultsError = null;
+    });
+    try {
+      final results = await ref
+          .read(hostProvider)
+          .linkableEmployeeTrainingResults(
+            token,
+            widget.company.id,
+            widget.employee,
+          );
+      if (mounted) {
+        setState(() {
+          _linkableResults = results;
+          _selectedSessionResultId = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _linkableResults = [];
+          _linkableResultsError = _trainingText(
+            context,
+            'تعذّر تحميل نتائج التدريب المعتمدة.',
+            'Could not load approved training results.',
+            'Impossible de charger les résultats de formation approuvés.',
+          );
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingLinkableResults = false);
+    }
+  }
+
+  String _sessionResultName(Map<String, dynamic> result) {
+    final courseName = result['course_name'];
+    if (courseName is Map) {
+      final localized = Map<String, dynamic>.from(courseName);
+      final language = Localizations.localeOf(context).languageCode;
+      final name = localized[language] ??
+          localized['en'] ??
+          localized['ar'] ??
+          localized['fr'];
+      if (name is String && name.trim().isNotEmpty) return name;
+    } else if (courseName is String && courseName.trim().isNotEmpty) {
+      return courseName;
+    }
+    return result['session_id'] as String? ??
+        _trainingText(context, 'نتيجة تدريب', 'Training result', 'Résultat');
+  }
+
+  String _sessionResultSubtitle(Map<String, dynamic> result) {
+    final startsAt = DateTime.tryParse(result['starts_at'] as String? ?? '');
+    final endsAt = DateTime.tryParse(result['ends_at'] as String? ?? '');
+    if (startsAt == null) return result['session_id'] as String? ?? '';
+    final startDate = _trainingDate(startsAt);
+    final endDate = endsAt == null ? null : _trainingDate(endsAt);
+    return endDate == null || endDate == startDate
+        ? startDate
+        : '$startDate – $endDate';
+  }
 
   @override
   void dispose() {
@@ -657,6 +746,8 @@ class _TrainingRecordFormState extends ConsumerState<_TrainingRecordForm> {
         widget.employee,
         newOperationId(),
         {
+          if (_selectedSessionResultId != null)
+            'session_result_id': _selectedSessionResultId,
           'training_type': _type,
           'status': _status,
           'starts_on': _start.text.trim(),
@@ -707,6 +798,86 @@ class _TrainingRecordFormState extends ConsumerState<_TrainingRecordForm> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_loadingLinkableResults)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: LinearProgressIndicator(),
+                )
+              else if (_linkableResults.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedSessionResultId,
+                  decoration: InputDecoration(
+                    labelText: _trainingText(
+                      context,
+                      'ربط بنتيجة تدريب معتمدة (اختياري)',
+                      'Link an approved training result (optional)',
+                      'Lier à un résultat approuvé (facultatif)',
+                    ),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: null,
+                      child: Text(
+                        _trainingText(
+                          context,
+                          'بدون ربط',
+                          'Do not link',
+                          'Ne pas lier',
+                        ),
+                      ),
+                    ),
+                    for (final result in _linkableResults)
+                      DropdownMenuItem<String>(
+                        value: result['id'] as String,
+                        child: Text(
+                          '${_sessionResultName(result)} · ${_sessionResultSubtitle(result)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(
+                          () => _selectedSessionResultId = value,
+                        ),
+                )
+              else if (_linkableResultsError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _linkableResultsError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _loadLinkableResults,
+                        child: Text(
+                          _trainingText(context, 'إعادة المحاولة', 'Retry', 'Réessayer'),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      _trainingText(
+                        context,
+                        'لا توجد نتائج تدريب معتمدة قابلة للربط.',
+                        'No approved training results are available to link.',
+                        'Aucun résultat approuvé disponible pour le lien.',
+                      ),
+                    ),
+                  ),
+                ),
               DropdownButtonFormField<String>(
                 initialValue: _type,
                 decoration: InputDecoration(
