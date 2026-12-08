@@ -18,7 +18,7 @@ final class FleetRequest {
     caseSensitive: false,
   );
   static const _vehicleStatuses = {'active','inactive','disposed','maintenance'};
-  static const _serviceTypes = {'maintenance','repair','inspection'};
+  static const _serviceTypes = {'maintenance','repair','inspection','fuel'};
   static const _serviceStatuses = {'scheduled','completed','cancelled'};
   static const _expenseTypes = {'fuel','expense'};
 
