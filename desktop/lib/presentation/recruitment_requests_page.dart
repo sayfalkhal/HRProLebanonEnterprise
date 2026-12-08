@@ -630,7 +630,16 @@ class _RecruitmentRequestFormState extends ConsumerState<_RecruitmentRequestForm
                         decoration: InputDecoration(labelText: _recruitmentText(context, 'المبلغ (اختياري)', 'Amount (optional)', 'Montant (facultatif)')),
                         validator: (value) {
                           final amount = value?.trim() ?? '';
-                          if (amount.isEmpty) return null;
+                          if (amount.isEmpty) {
+                            return _budgetExceptionRequested
+                                ? _recruitmentText(
+                                    context,
+                                    'أدخل مبلغ الطلب عند طلب استثناء الميزانية.',
+                                    'Enter the request amount when asking for a budget exception.',
+                                    'Saisissez le montant demandé pour solliciter une exception de budget.',
+                                  )
+                                : null;
+                          }
                           return RegExp(r'^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$').hasMatch(amount)
                               ? null
                               : _recruitmentText(context, 'أدخل مبلغاً من 16 رقماً صحيحاً و4 منازل عشرية كحد أقصى.', 'Use up to 16 integer and 4 decimal digits.', 'Utilisez au plus 16 chiffres entiers et 4 décimales.');
