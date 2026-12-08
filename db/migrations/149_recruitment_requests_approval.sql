@@ -708,7 +708,7 @@ BEGIN
     RAISE EXCEPTION 'approved request must have one matching quantity reservation'
       USING ERRCODE='P0409';
   END IF;
-  IF NEW.status='cancelled' AND EXISTS (
+  IF NEW.status IN ('cancelled','closed') AND EXISTS (
     SELECT 1 FROM hr.recruitment_headcount_reservation r
     WHERE r.company_id=NEW.company_id AND r.request_id=NEW.id
       AND r.released_quantity>0
@@ -717,7 +717,7 @@ BEGIN
     WHERE e.company_id=NEW.company_id AND e.request_id=NEW.id
       AND e.version=NEW.version AND e.event_type='headcount_reservation_released'
       AND e.actor_id=NEW.last_changed_by AND e.operation_id=NEW.last_operation
-      AND e.to_status='cancelled'
+      AND e.to_status=NEW.status
   ) THEN
     RAISE EXCEPTION 'released reservations lack an audit event'
       USING ERRCODE='P0409';
