@@ -161,6 +161,56 @@ SET search_path=pg_catalog,hr AS $$
 $$;
 REVOKE ALL ON FUNCTION hr.recruitment_offer_access(uuid,uuid,text) FROM PUBLIC;
 
+-- Return only a boolean to authorized request managers; do not expose candidate,
+-- invitation, or offer details. Dynamic lookups keep earlier migration stages valid.
+CREATE FUNCTION hr.recruitment_unresolved_seat_path_exists(
+  p_company uuid,p_request uuid
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $recruitment_unresolved_seat_path_exists$
+DECLARE
+  reservation uuid;
+  occupied integer[];
+  unresolved boolean;
+BEGIN
+  IF NOT hr.recruitment_request_has_access(
+      p_company,p_request,'recruitment.request.manage') THEN
+    RAISE EXCEPTION 'request management access is required'
+      USING ERRCODE='42501';
+  END IF;
+  SELECT reservation_id,occupied_seat_ordinals
+    INTO reservation,occupied
+  FROM hr.recruitment_headcount_reservation
+  WHERE company_id=p_company AND request_id=p_request
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN true;
+  END IF;
+  unresolved:=false;
+  IF to_regclass('hr.recruitment_candidate_invitation') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (
+      SELECT 1 FROM hr.recruitment_candidate_invitation i
+      WHERE i.company_id=$1 AND i.request_id=$2
+        AND i.reservation_id=$3 AND NOT (i.seat_ordinal=ANY($4))
+        AND (i.status=''consumed'' OR
+          (i.status=''issued'' AND i.expires_at>now()))
+    )' INTO unresolved USING p_company,p_request,reservation,occupied;
+  END IF;
+  IF unresolved THEN RETURN true; END IF;
+  IF to_regclass('hr.recruitment_offer') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (
+      SELECT 1 FROM hr.recruitment_offer o
+      WHERE o.company_id=$1 AND o.request_id=$2
+        AND o.reservation_id=$3 AND NOT (o.seat_ordinal=ANY($4))
+        AND o.status NOT IN (''rejected'',''expired'',''withdrawn'')
+    )' INTO unresolved USING p_company,p_request,reservation,occupied;
+  END IF;
+  RETURN COALESCE(unresolved,true);
+END
+$recruitment_unresolved_seat_path_exists$;
+REVOKE ALL ON FUNCTION hr.recruitment_unresolved_seat_path_exists(uuid,uuid)
+  FROM PUBLIC;
+
 CREATE FUNCTION hr.guard_recruitment_offer()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,hr AS $$
@@ -500,15 +550,18 @@ BEGIN
       END IF;
     END IF;
     IF NEW.released_quantity IS DISTINCT FROM OLD.released_quantity
-        AND (request_row.status<>'cancelled'
-          OR request_row.last_change_kind<>'cancel'
+        AND (request_row.status NOT IN ('cancelled','closed')
+          OR (request_row.status='cancelled'
+            AND request_row.last_change_kind<>'cancel')
+          OR (request_row.status='closed'
+            AND request_row.last_change_kind<>'close')
           OR request_row.last_changed_by<>hr.actor_id()
           OR request_row.last_operation<>
             NULLIF(current_setting('hr.operation_id',true),'')::uuid
           OR NEW.released_quantity<>
             NEW.approved_quantity-NEW.occupied_quantity
           OR NEW.occupied_quantity IS DISTINCT FROM OLD.occupied_quantity) THEN
-      RAISE EXCEPTION 'cancellation releases only unoccupied approved quantity'
+      RAISE EXCEPTION 'close/cancellation releases only unoccupied approved quantity'
         USING ERRCODE='P0409';
     END IF;
   END IF;
@@ -653,14 +706,17 @@ BEGIN
     WHERE s.company_id=NEW.company_id AND s.reservation_id=NEW.reservation_id
       AND s.seat_ordinal BETWEEN NEW.first_seat_ordinal AND NEW.last_seat_ordinal;
     IF NEW.released_quantity IS DISTINCT FROM OLD.released_quantity
-        AND (request_row.status<>'cancelled'
-          OR request_row.last_change_kind<>'cancel'
+        AND (request_row.status NOT IN ('cancelled','closed')
+          OR (request_row.status='cancelled'
+            AND request_row.last_change_kind<>'cancel')
+          OR (request_row.status='closed'
+            AND request_row.last_change_kind<>'close')
           OR request_row.last_changed_by<>hr.actor_id()
           OR request_row.last_operation<>
             NULLIF(current_setting('hr.operation_id',true),'')::uuid
           OR NEW.released_quantity<>
             (NEW.last_seat_ordinal-NEW.first_seat_ordinal+1)-occupied_in_range) THEN
-      RAISE EXCEPTION 'cancellation releases only unoccupied range allocations'
+      RAISE EXCEPTION 'close/cancellation releases only unoccupied range allocations'
         USING ERRCODE='P0409';
     END IF;
   END IF;
@@ -734,13 +790,16 @@ BEGIN
       INTO allocated_released
     FROM hr.recruitment_budget_allocation_range a
     WHERE a.company_id=NEW.company_id AND a.reservation_id=NEW.reservation_id;
-    IF request_row.status<>'cancelled'
-        OR request_row.last_change_kind<>'cancel'
+    IF request_row.status NOT IN ('cancelled','closed')
+        OR (request_row.status='cancelled'
+          AND request_row.last_change_kind<>'cancel')
+        OR (request_row.status='closed'
+          AND request_row.last_change_kind<>'close')
         OR request_row.last_changed_by<>hr.actor_id()
         OR request_row.last_operation<>
           NULLIF(current_setting('hr.operation_id',true),'')::uuid
         OR NEW.released_budget_amount<>allocated_released THEN
-      RAISE EXCEPTION 'budget release must match cancelled unoccupied allocations'
+      RAISE EXCEPTION 'budget release must match closed/cancelled unoccupied allocations'
         USING ERRCODE='P0409';
     END IF;
   END IF;
