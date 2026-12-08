@@ -334,6 +334,8 @@ DECLARE
   first_ordinal integer;
   last_ordinal integer;
   allocated_total numeric;
+  allocated_released numeric;
+  occupied_in_range integer;
   prior_last integer;
   allocation_row record;
 BEGIN
@@ -389,6 +391,37 @@ BEGIN
         END IF;
         prior_last:=allocation_row.last_seat_ordinal;
       END LOOP;
+    END IF;
+  END IF;
+  IF NEW.status='closed' THEN
+    SELECT * INTO reservation_row FROM hr.recruitment_headcount_reservation
+    WHERE company_id=NEW.company_id AND request_id=NEW.id;
+    IF NOT FOUND OR reservation_row.released_quantity <>
+        reservation_row.approved_quantity-reservation_row.occupied_quantity THEN
+      RAISE EXCEPTION 'closed requests must release every unoccupied reserved seat'
+        USING ERRCODE='P0409';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM hr.recruitment_budget_allocation_range a
+      WHERE a.company_id=NEW.company_id
+        AND a.reservation_id=reservation_row.reservation_id
+        AND a.released_quantity <>
+          (a.last_seat_ordinal-a.first_seat_ordinal+1)-COALESCE((
+            SELECT count(*) FROM unnest(reservation_row.occupied_seat_ordinals) AS ord
+            WHERE ord BETWEEN a.first_seat_ordinal AND a.last_seat_ordinal
+          ),0)
+    ) THEN
+      RAISE EXCEPTION 'closed requests must release exact unoccupied seat allocations'
+        USING ERRCODE='P0409';
+    END IF;
+    SELECT COALESCE(sum(a.released_quantity*a.amount_per_seat),0)
+      INTO allocated_released
+    FROM hr.recruitment_budget_allocation_range a
+    WHERE a.company_id=NEW.company_id
+      AND a.reservation_id=reservation_row.reservation_id;
+    IF reservation_row.released_budget_amount<>allocated_released THEN
+      RAISE EXCEPTION 'closed request budget release must match explicit unoccupied allocations'
+        USING ERRCODE='P0409';
     END IF;
   END IF;
   RETURN NULL;
