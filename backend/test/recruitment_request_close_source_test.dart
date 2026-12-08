@@ -76,6 +76,11 @@ void main() {
     'CREATE FUNCTION hr.guard_recruitment_request_update()',
     'REVOKE ALL ON FUNCTION hr.guard_recruitment_request_update()',
   );
+  final eventPresenceGuard = _section(
+    migration149,
+    'CREATE FUNCTION hr.guard_recruitment_event_presence()',
+    'REVOKE ALL ON FUNCTION hr.guard_recruitment_event_presence()',
+  );
   final handler = _section(
     route,
     'Future<bool> handle(HttpRequest request) async {',
@@ -94,7 +99,7 @@ void main() {
   final actualStart = _section(
     offers,
     'Future<Map<String, dynamic>> confirmActualStart({',
-    'Future<void> _setActor(',
+    'Future<List<String>?> _requestBranches(',
   );
 
   group('F09 close acceptance/security source contract (NOT RUN)', () {
@@ -230,7 +235,7 @@ void main() {
       expect(closeSettlementGuard, contains(
         'reservation_row.released_budget_amount<>allocated_released',
       ));
-      expect(closeSettlementGuard, contains(
+      expect(migration150, contains(
         'CREATE CONSTRAINT TRIGGER recruitment_budget_allocation_presence\n'
         '  AFTER INSERT OR UPDATE ON hr.recruitment_request\n'
         '  DEFERRABLE INITIALLY DEFERRED',
@@ -255,11 +260,11 @@ void main() {
       expect(close, contains('actor: actor'));
       expect(close, contains('operation: operation'));
       expect(requestUpdateGuard, contains("NEW.status IN ('cancelled','closed')"));
-      expect(requestUpdateGuard, contains("e.event_type='headcount_reservation_released'"));
-      expect(requestUpdateGuard, contains('e.version=NEW.version'));
-      expect(requestUpdateGuard, contains('e.actor_id=NEW.last_changed_by'));
-      expect(requestUpdateGuard, contains('e.operation_id=NEW.last_operation'));
-      expect(requestUpdateGuard, contains('e.to_status=NEW.status'));
+      expect(eventPresenceGuard, contains("e.event_type='headcount_reservation_released'"));
+      expect(eventPresenceGuard, contains('e.version=NEW.version'));
+      expect(eventPresenceGuard, contains('e.actor_id=NEW.last_changed_by'));
+      expect(eventPresenceGuard, contains('e.operation_id=NEW.last_operation'));
+      expect(eventPresenceGuard, contains('e.to_status=NEW.status'));
     });
 
     test('release and close are inside the idempotent transaction', () {
