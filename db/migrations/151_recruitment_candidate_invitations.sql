@@ -135,10 +135,11 @@ BEGIN
     WHERE r.company_id=NEW.company_id AND r.id=NEW.request_id
     FOR UPDATE;
   ELSE
+    -- UPDATE already holds the invitation row. The parent status-change trigger
+    -- locks invitation children first; this read intentionally takes no lock.
     SELECT r.status INTO request_status
     FROM hr.recruitment_request r
-    WHERE r.company_id=OLD.company_id AND r.id=OLD.request_id
-    FOR UPDATE;
+    WHERE r.company_id=OLD.company_id AND r.id=OLD.request_id;
   END IF;
   IF request_status IS DISTINCT FROM 'approved' THEN
     RAISE EXCEPTION 'candidate invitation parent request is not approved'
@@ -262,6 +263,27 @@ REVOKE ALL ON FUNCTION hr.guard_recruitment_candidate_invitation() FROM PUBLIC;
 CREATE TRIGGER recruitment_candidate_invitation_guard
   BEFORE INSERT OR UPDATE OR DELETE ON hr.recruitment_candidate_invitation
   FOR EACH ROW EXECUTE FUNCTION hr.guard_recruitment_candidate_invitation();
+
+CREATE FUNCTION hr.guard_recruitment_request_invitation_children()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,hr AS $guard_recruitment_request_invitation_children$
+BEGIN
+  IF OLD.status='approved' AND NEW.status IS DISTINCT FROM OLD.status THEN
+    PERFORM i.invitation_id
+    FROM hr.recruitment_candidate_invitation i
+    WHERE i.company_id=OLD.company_id AND i.request_id=OLD.id
+    ORDER BY i.invitation_id
+    FOR UPDATE;
+  END IF;
+  RETURN NEW;
+END
+$guard_recruitment_request_invitation_children$;
+REVOKE ALL ON FUNCTION hr.guard_recruitment_request_invitation_children()
+  FROM PUBLIC;
+CREATE TRIGGER a_recruitment_request_invitation_child_lock
+  BEFORE UPDATE OF status ON hr.recruitment_request
+  FOR EACH ROW EXECUTE FUNCTION
+    hr.guard_recruitment_request_invitation_children();
 
 CREATE FUNCTION hr.guard_recruitment_candidate_invitation_event_presence()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
