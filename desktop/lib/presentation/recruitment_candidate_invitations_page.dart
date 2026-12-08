@@ -29,9 +29,9 @@ String _invitationError(BuildContext context, Object error) => switch (error) {
   ),
   HostError(reason: ApiFailure.conflict) => _invitationText(
     context,
-    'تغيّرت الدعوة. حدّث القائمة قبل المتابعة.',
-    'The invitation changed. Refresh the list before continuing.',
-    'L’invitation a changé. Actualisez la liste avant de continuer.',
+    'لم يُطبّق الإجراء لأن الدعوة أو الطلب ربما تغيّر. بقي السجل محفوظاً؛ ارجع إلى تفاصيل الطلب وحدّثها قبل أي إجراء آخر.',
+    'The action was not applied because the invitation or request may have changed. The record remains saved; return to request details and refresh before another action.',
+    'L’action n’a pas été appliquée car l’invitation ou la demande a peut-être changé. L’enregistrement est conservé ; revenez aux détails de la demande et actualisez-les avant toute autre action.',
   ),
   _ => _invitationText(
     context,
@@ -67,6 +67,7 @@ class _RecruitmentCandidateInvitationsPageState
   CandidateInvitationList? _result;
   bool _loading = true;
   bool _mutating = false;
+  bool _requestOrInvitationChanged = false;
   Object? _error;
 
   String get _requestId => widget.requestDetail.request.id;
@@ -75,7 +76,11 @@ class _RecruitmentCandidateInvitationsPageState
   String? get _reservationId => _reservation?['reservation_id'] as String?;
   int get _approvedHeadcount =>
       _reservation?['approved_headcount'] as int? ?? 0;
-  bool get _canManage => _result?.capabilities['manage'] == true;
+  bool get _requestApproved => widget.requestDetail.request.status == 'approved';
+  bool get _canManage =>
+      !_requestOrInvitationChanged &&
+      _requestApproved &&
+      _result?.capabilities['manage'] == true;
 
   @override
   void initState() {
@@ -221,7 +226,14 @@ class _RecruitmentCandidateInvitationsPageState
       }
       await _load();
     } catch (error) {
-      if (mounted) _showMessage(_invitationError(context, error));
+      if (!mounted) return;
+      if (error is HostError && error.reason == ApiFailure.conflict) {
+        setState(() => _requestOrInvitationChanged = true);
+        await _load();
+        if (mounted) _showMessage(_invitationError(context, error));
+      } else {
+        _showMessage(_invitationError(context, error));
+      }
     } finally {
       if (mounted) setState(() => _mutating = false);
     }
@@ -330,9 +342,39 @@ class _RecruitmentCandidateInvitationsPageState
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_requestOrInvitationChanged)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(_invitationText(context, 'الإجراء متوقف مؤقتاً', 'Actions are paused', 'Les actions sont suspendues')),
+              subtitle: Text(_invitationText(
+                context,
+                'لم يتغير سجل الدعوة. قد تكون حالة الطلب أو الدعوة قد تغيّرت؛ ارجع إلى الطلب وحدّث تفاصيله قبل المتابعة.',
+                'The invitation record was retained. The request or invitation may have changed; return to the request and refresh its details before continuing.',
+                'L’invitation est conservée. La demande ou l’invitation a peut-être changé ; revenez à la demande et actualisez ses détails avant de continuer.',
+              )),
+              trailing: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(_invitationText(context, 'العودة للطلب', 'Back to request', 'Retour à la demande')),
+              ),
+            ),
+          )
+        else if (!_requestApproved)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: Text(_invitationText(context, 'تغيّرت حالة الطلب', 'Request is no longer approved', 'La demande n’est plus approuvée')),
+              subtitle: Text(_invitationText(
+                context,
+                'تبقى سجلات الدعوات وحالاتها محفوظة للعرض؛ لا يمكن إصدار دعوات أو تعديلها أو إلغاؤها بعد الإغلاق أو الإلغاء.',
+                'Invitation records and statuses remain available for review; issuing, changing, or revoking invitations is blocked after the request is closed or cancelled.',
+                'Les invitations et leurs statuts restent consultables ; leur émission, modification ou révocation est bloquée après la clôture ou l’annulation de la demande.',
+              )),
+            ),
+          ),
         _privacyGate(context),
         const SizedBox(height: 12),
-        if (!_canManage && !_loading && _error == null)
+        if (!_canManage && _loading == false && _error == null && _requestApproved && !_requestOrInvitationChanged)
           Card(
             child: ListTile(
               leading: const Icon(Icons.lock_outline),
