@@ -6958,24 +6958,49 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
             for (final tax in details['income_tax'] as List)
               Builder(
                 builder: (context) {
-                  final snapshot = Map<String, dynamic>.from(
-                    tax['fx_rate_snapshot'] as Map,
+                  final rawSnapshot = tax['fx_rate_snapshot'];
+                  final snapshot = rawSnapshot is Map
+                      ? rawSnapshot
+                      : const <Object?, Object?>{};
+                  final unavailableRate = _periodText(
+                    context,
+                    'غير متاح/غير صالح',
+                    'Unavailable/invalid',
+                    'Indisponible/invalide',
                   );
                   final rates = snapshot.entries
                       .map((entry) {
                         final value = entry.value;
-                        if (value is! Map ||
-                            value['numerator'] == null ||
-                            value['denominator'] == null) {
-                          return '${entry.key}: 1/1';
+                        if (value is! Map) {
+                          return '${entry.key}: $unavailableRate';
                         }
-                        return '${entry.key}: ${value['numerator']}/${value['denominator']}';
+                        final numerator = int.tryParse(
+                          value['numerator']?.toString() ?? '',
+                        );
+                        final denominator = int.tryParse(
+                          value['denominator']?.toString() ?? '',
+                        );
+                        if (numerator == null ||
+                            denominator == null ||
+                            numerator <= 0 ||
+                            denominator <= 0) {
+                          return '${entry.key}: $unavailableRate';
+                        }
+                        return '${entry.key}: $numerator/$denominator';
                       })
                       .join(' · ');
+                  final displayedRates = rates.isEmpty
+                      ? unavailableRate
+                      : rates;
                   final pieceworkRate =
                       tax['piecework_rate_basis_points'] == null
                       ? ''
-                      : ' · piecework tax ${tax['piecework_rate_basis_points']} bp';
+                      : _periodText(
+                          context,
+                          ' · ضريبة العمل بالقطعة ${tax['piecework_rate_basis_points']} نقطة أساس',
+                          ' · piecework tax ${tax['piecework_rate_basis_points']} bp',
+                          ' · impôt sur le travail à la pièce ${tax['piecework_rate_basis_points']} points de base',
+                        );
                   return ListTile(
                     dense: true,
                     leading: const Icon(Icons.receipt_long_outlined),
@@ -6985,9 +7010,9 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                     subtitle: Text(
                       _periodText(
                         context,
-                        'الأساس الخاضع حتى تاريخه: ل.ل. ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · الضريبة المتوجبة: ل.ل. ${_money('${tax['tax_due_to_date_lbp_minor']}')} · المقتطع في هذه الفترة: ل.ل. ${_money('${tax['withholding_lbp_minor']}')} · سعر التحويل $rates$pieceworkRate',
-                        'Taxable base to date: LBP ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · tax due: LBP ${_money('${tax['tax_due_to_date_lbp_minor']}')} · withheld this period: LBP ${_money('${tax['withholding_lbp_minor']}')} · FX rate $rates$pieceworkRate',
-                        'Base imposable cumulée : LBP ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · impôt dû : LBP ${_money('${tax['tax_due_to_date_lbp_minor']}')} · retenue : LBP ${_money('${tax['withholding_lbp_minor']}')} · taux $rates$pieceworkRate',
+                        'الأساس الخاضع حتى تاريخه: ل.ل. ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · الضريبة المتوجبة: ل.ل. ${_money('${tax['tax_due_to_date_lbp_minor']}')} · المقتطع في هذه الفترة: ل.ل. ${_money('${tax['withholding_lbp_minor']}')} · سعر التحويل $displayedRates$pieceworkRate',
+                        'Taxable base to date: LBP ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · tax due: LBP ${_money('${tax['tax_due_to_date_lbp_minor']}')} · withheld this period: LBP ${_money('${tax['withholding_lbp_minor']}')} · FX rate $displayedRates$pieceworkRate',
+                        'Base imposable cumulée : LBP ${_money('${tax['taxable_base_to_date_lbp_minor']}')} · impôt dû : LBP ${_money('${tax['tax_due_to_date_lbp_minor']}')} · retenue : LBP ${_money('${tax['withholding_lbp_minor']}')} · taux $displayedRates$pieceworkRate',
                       ),
                     ),
                   );
@@ -7324,3 +7349,4 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     }
   }
 }
+
