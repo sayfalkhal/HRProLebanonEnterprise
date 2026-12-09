@@ -17,7 +17,7 @@ void main() {
     'lib/src/infrastructure/company_role_request.dart',
   ).readAsStringSync();
   final migration = File(
-    '../db/migrations/156_role_delegation_approval_workflow.sql',
+    '../db/migrations/157_role_delegation_approval_workflow.sql',
   ).readAsStringSync();
   final hostClient = File('../desktop/lib/data/host_client.dart').readAsStringSync();
   final companyAccess = File(
