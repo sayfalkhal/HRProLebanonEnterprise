@@ -571,7 +571,8 @@ final class Attendance {
       actor: actor,
       company: company,
       operation: operation,
-      permission: 'employee.manage',
+     
+ permission: 'employee.manage',
       resolveScopeBranches: (tx) =>
           _resolveDeviceEmployeeScope(tx, company, device, employee),
       scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
@@ -1092,7 +1093,8 @@ final class Attendance {
     operation: operation,
     permission: 'employee.manage',
     canonicalInput: jsonEncode([
-      'attendance.company_holiday.create',
+      'attendance.company_holiday.crea
+te',
       date,
       nameAr,
       nameEn,
@@ -1403,10 +1405,13 @@ final class Attendance {
     String? employmentType,
     String? employeeGroup,
   }) {
+    final effectiveDate = DateTime.tryParse(effectiveFrom);
     if ([branch, employee, employmentType, employeeGroup]
             .where((value) => value != null)
             .length !=
         1 ||
+        effectiveDate == null ||
+        _dateKey(effectiveDate) != effectiveFrom ||
         !{'applicable', 'not_applicable'}.contains(applicability) ||
         reason.trim().isEmpty) {
       throw const FormatException('Invalid scoped holiday applicability');
@@ -1506,6 +1511,7 @@ final class Attendance {
                   SELECT branch_id::text FROM hr.employee
                   WHERE company_id=CAST(@company AS uuid)
                     AND id=CAST(@employee AS uuid) AND archived_at IS NULL
+                  FOR SHARE
                 '''),
                 parameters: {'company': company, 'employee': employee},
               );
@@ -1656,6 +1662,7 @@ final class Attendance {
       final occurredAt = (row[4] as DateTime).toUtc();
       seen.add(
         '${row[1] ?? meta['employee_code'] ?? '?'}:'
+
         '${occurredAt.microsecondsSinceEpoch}:${row[5]}',
       );
     }
@@ -2213,7 +2220,8 @@ final class Attendance {
       });
     }
     return {
-      'from': from,
+  
+    'from': from,
       'to': to,
       'timezone': 'Asia/Beirut',
       'branch_id': branch,
@@ -2725,7 +2733,8 @@ final class Attendance {
         'night_window_start_time': nightWindowsByStartDate[day]?['start_time'],
         'night_window_end_time': nightWindowsByStartDate[day]?['end_time'],
         'night_window_effective_from':
-            nightWindowsByStartDate[day]?['effective_from'],
+            nightWindowsByStartDate[da
+y]?['effective_from'],
         'break_policy': paidBreaks ? 'paid' : 'unpaid',
         'paid_break_minutes': result.paidBreakMinutes,
         'unpaid_break_minutes': result.unpaidBreakMinutes,
@@ -3255,7 +3264,8 @@ final class Attendance {
           c.reason_ciphertext,c.requested_by::text,c.created_at::text,
           COALESCE(assignment.employee_id,p.employee_id)::text,e.employee_no,
           p.occurred_at,p.direction,d.decision,d.reason_ciphertext,
-          e.branch_id::text,source_device.branch_id::text,
+          e.branch_id::text,source_de
+vice.branch_id::text,
           hr.attendance_punch_has_access(p.company_id,p.id,'employee.manage')
         FROM hr.attendance_correction c
         JOIN hr.attendance_punch p
@@ -3793,7 +3803,8 @@ final class Attendance {
           final expectedHolidayIds = <String>{};
           for (final dayEntry in employeeEntry.value.entries) {
             for (final holidayValue in dayEntry.value.values) {
-              if (holidayValue is Map<String, dynamic>) {
+      
+        if (holidayValue is Map<String, dynamic>) {
                 expectedHolidayIds.add(holidayValue['id'] as String);
               }
             }
@@ -4333,7 +4344,8 @@ final class Attendance {
       '''),
       parameters: {
         'company': company,
-        'employee': employee,
+     
+   'employee': employee,
         'at': at.toUtc(),
         'direction': direction,
         'excluding': excluding,
@@ -4790,12 +4802,12 @@ final class Attendance {
     String branch,
     String baseStatus,
   ) {
-    final rule = rules
-        .where(
-          (item) =>
-              item['kind'] == 'branch_rule' && item['branch_id'] == branch,
-        )
-        .firstOrNull;
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
+            item['kind'] == 'branch_rule' && item['branch_id'] == branch,
+      ),
+    );
     return {
       'applicability_status':
           baseStatus == 'review_required'
@@ -4812,13 +4824,13 @@ final class Attendance {
     String employmentType,
     String baseStatus,
   ) {
-    final rule = rules
-        .where(
-          (item) =>
-              item['kind'] == 'employment_type_rule' &&
-              item['employment_type_id'] == employmentType,
-        )
-        .firstOrNull;
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
+            item['kind'] == 'employment_type_rule' &&
+            item['employment_type_id'] == employmentType,
+      ),
+    );
     final applies = rule != null && baseStatus != 'review_required';
     return {
       'applicability_status': applies
@@ -4839,11 +4851,13 @@ final class Attendance {
     String employeeGroup,
     String baseStatus,
   ) {
-    final rule = rules
-        .where((item) =>
+    final rule = _latestUnambiguousHolidayRule(
+      rules.where(
+        (item) =>
             item['kind'] == 'employee_group_rule' &&
-            item['employee_group_id'] == employeeGroup)
-        .firstOrNull;
+            item['employee_group_id'] == employeeGroup,
+      ),
+    );
     final applies = rule != null && baseStatus != 'review_required';
     return {
       'applicability_status': applies ? rule['applicability'] : baseStatus,
@@ -4864,6 +4878,26 @@ final class Attendance {
           },
       ],
     };
+  }
+
+  Map<String, dynamic>? _latestUnambiguousHolidayRule(
+    Iterable<Map<String, dynamic>> rules,
+  ) {
+    final matching = rules.toList(growable: false);
+    if (matching.isEmpty) return null;
+    String? latestDate;
+    for (final rule in matching) {
+      final effectiveFrom = rule['effective_from'];
+      if (effectiveFrom is! String) throw const OperationConflict();
+      if (latestDate == null || effectiveFrom.compareTo(latestDate) > 0) {
+        latestDate = effectiveFrom;
+      }
+    }
+    final latest = matching
+        .where((rule) => rule['effective_from'] == latestDate)
+        .toList(growable: false);
+    if (latest.length != 1) throw const OperationConflict();
+    return latest.single;
   }
 
   Map<String, dynamic> _resolvedHolidayFields(
@@ -4898,7 +4932,8 @@ final class Attendance {
   ) async {
     final branchRows = await tx.execute(
       Sql.named('''
-        SELECT hr.attendance_branch_is_active(CAST(@company AS uuid),
+        SELECT hr.attendance_branch_is_active(
+CAST(@company AS uuid),
           CAST(@branch AS uuid))
       '''),
       parameters: {'company': company, 'branch': branch},
@@ -4982,3 +5017,4 @@ final class Attendance {
         '${value.substring(20)}';
   }
 }
+
