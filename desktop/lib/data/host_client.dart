@@ -5031,6 +5031,21 @@ class HostClient {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> linkableEmployeeTrainingResults(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/training/linkable-results',
+      token: token,
+    );
+    return (body['results'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
   Future<TrainingProvidersResult> trainingProviders(
     String token,
     String company,

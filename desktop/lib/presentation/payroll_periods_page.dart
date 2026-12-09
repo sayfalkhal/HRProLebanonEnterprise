@@ -1001,6 +1001,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
         .toList();
     if (lines.isEmpty || lines.length > 20) return null;
     final result = <Map<String, Object?>>[];
+    var previousUpperBound = 0;
     for (var i = 0; i < lines.length; i++) {
       final parts = lines[i].split(':');
       if (parts.length != 2) return null;
@@ -1018,6 +1019,10 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
       if (rate > 10000 || (upperText == '*') != isLast) return null;
       final upper = upperText == '*' ? null : _taxMoneyMinor(upperText);
       if (upperText != '*' && upper == null) return null;
+      if (upper != null) {
+        if (upper <= previousUpperBound) return null;
+        previousUpperBound = upper;
+      }
       result.add({
         'annual_upper_bound_minor': upper,
         'rate_basis_points': rate,
@@ -1043,6 +1048,17 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     final effective = _taxPolicyDate;
     final reviewed = _taxReviewedDate;
     final brackets = _parseTaxBrackets();
+    if (brackets == null) {
+      setState(
+        () => _error = _periodText(
+          context,
+          'تحقق من شرائح الضريبة: يجب أن تكون الحدود السنوية موجبة ومتزايدة بالترتيب، مع استخدام * للحد الأخير فقط.',
+          'Check the tax bands: annual limits must be positive and strictly increasing, with * used only for the final limit.',
+          'Vérifiez les tranches : les limites annuelles doivent être positives et strictement croissantes, avec * uniquement pour la dernière limite.',
+        ),
+      );
+      return;
+    }
     final codes =
         _taxEligibleCodes.text
             .split(',')
@@ -1071,7 +1087,6 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     if (token == null ||
         effective == null ||
         reviewed == null ||
-        brackets == null ||
         codes.isEmpty ||
         codes.any(
           (code) => !RegExp(r'^[a-z][a-z0-9_]{0,79}$').hasMatch(code),
@@ -7349,4 +7364,5 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     }
   }
 }
+
 

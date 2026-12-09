@@ -2,6 +2,7 @@
 /// policy unit. Values are aggregated without floating-point arithmetic or
 /// implicit rounding.
 const int leaveConsumptionMicrosPerUnit = 1000000;
+const Set<String> _supportedLeaveConsumptionUnits = {'days', 'hours'};
 
 /// Explicit company leave policy inputs needed by the pure calculator.
 ///
@@ -57,28 +58,51 @@ final class LeaveConsumptionResult {
   }
 }
 
-/// Adds explicit daily quantities without interpreting dates or policy.
+/// Adds explicit daily quantities without interpreting schedules or policy.
 ///
-/// Empty input, noncanonical/invalid dates, duplicate dates, mismatched units,
-/// blank unit codes, or negative quantities are rejected. The output is exact
-/// to the six-decimal fixed-point input scale and uses [BigInt] for the total.
+/// Every calendar date in the inclusive request period must have exactly one
+/// fact. Empty input, invalid ranges, missing or out-of-period dates, duplicate
+/// dates, unsupported or mismatched units, and negative quantities are
+/// rejected. The output is exact to the six-decimal fixed-point input scale
+/// and uses [BigInt] for the total.
 LeaveConsumptionResult calculateLeaveConsumption(
   Iterable<LeaveConsumptionDayFact> dailyFacts,
-  LeaveConsumptionPolicy policy,
-) {
-  _validateUnitCode(policy.unitCode, 'policy.unitCode');
+  LeaveConsumptionPolicy policy, {
+  required String requestStartDate,
+  required String requestEndDate,
+}) {
+  _validateSupportedUnitCode(policy.unitCode, 'policy.unitCode');
+  final startOrdinal = _dateOrdinal(requestStartDate, 'requestStartDate');
+  final endOrdinal = _dateOrdinal(requestEndDate, 'requestEndDate');
+  if (endOrdinal < startOrdinal) {
+    throw ArgumentError.value(
+      requestEndDate,
+      'requestEndDate',
+      'Request end date must not be before its start date',
+    );
+  }
+  final expectedDayCount = endOrdinal - startOrdinal + 1;
 
   final seenDates = <String>{};
+  final seenOrdinals = <int>{};
   var factCount = 0;
   var totalMicros = BigInt.zero;
 
   for (final fact in dailyFacts) {
     factCount++;
-    _validateDate(fact.date);
+    final ordinal = _dateOrdinal(fact.date, 'dailyFacts.date');
     if (!seenDates.add(fact.date)) {
       throw ArgumentError.value(fact.date, 'dailyFacts.date', 'Duplicate date');
     }
-    _validateUnitCode(fact.unitCode, 'dailyFacts.unitCode');
+    if (ordinal < startOrdinal || ordinal > endOrdinal) {
+      throw ArgumentError.value(
+        fact.date,
+        'dailyFacts.date',
+        'Daily fact date is outside the request period',
+      );
+    }
+    seenOrdinals.add(ordinal);
+    _validateSupportedUnitCode(fact.unitCode, 'dailyFacts.unitCode');
     if (fact.unitCode != policy.unitCode) {
       throw ArgumentError.value(
         fact.unitCode,
@@ -101,6 +125,13 @@ LeaveConsumptionResult calculateLeaveConsumption(
   if (factCount == 0) {
     throw ArgumentError.value(dailyFacts, 'dailyFacts', 'At least one day is required');
   }
+  if (seenOrdinals.length != expectedDayCount) {
+    throw ArgumentError.value(
+      dailyFacts,
+      'dailyFacts',
+      'Every date in the request period must have a daily fact',
+    );
+  }
 
   return LeaveConsumptionResult(
     quantityMicros: totalMicros,
@@ -108,22 +139,25 @@ LeaveConsumptionResult calculateLeaveConsumption(
   );
 }
 
-void _validateUnitCode(String value, String name) {
+void _validateSupportedUnitCode(String value, String name) {
   if (value.isEmpty || value.trim() != value) {
     throw ArgumentError.value(value, name, 'Unit code must be nonblank and trimmed');
   }
+  if (!_supportedLeaveConsumptionUnits.contains(value)) {
+    throw ArgumentError.value(value, name, 'Unsupported leave consumption unit');
+  }
 }
 
-void _validateDate(String value) {
+int _dateOrdinal(String value, String name) {
   final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
   if (match == null) {
-    throw ArgumentError.value(value, 'dailyFacts.date', 'Expected YYYY-MM-DD');
+    throw ArgumentError.value(value, name, 'Expected YYYY-MM-DD');
   }
   final year = int.parse(match.group(1)!);
   final month = int.parse(match.group(2)!);
   final day = int.parse(match.group(3)!);
   if (year < 1 || month < 1 || month > 12 || day < 1) {
-    throw ArgumentError.value(value, 'dailyFacts.date', 'Invalid calendar date');
+    throw ArgumentError.value(value, name, 'Invalid calendar date');
   }
   final leapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
   final daysInMonth = switch (month) {
@@ -132,6 +166,30 @@ void _validateDate(String value) {
     _ => 31,
   };
   if (day > daysInMonth) {
-    throw ArgumentError.value(value, 'dailyFacts.date', 'Invalid calendar date');
+    throw ArgumentError.value(value, name, 'Invalid calendar date');
   }
+  final yearBefore = year - 1;
+  const daysBeforeMonth = [
+    0,
+    31,
+    59,
+    90,
+    120,
+    151,
+    181,
+    212,
+    243,
+    273,
+    304,
+    334,
+  ];
+  final leapAdjustment = month > 2 && leapYear ? 1 : 0;
+  return yearBefore * 365 +
+      yearBefore ~/ 4 -
+      yearBefore ~/ 100 +
+      yearBefore ~/ 400 +
+      daysBeforeMonth[month - 1] +
+      leapAdjustment +
+      day;
 }
+
