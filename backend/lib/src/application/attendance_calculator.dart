@@ -202,6 +202,8 @@ AttendanceDayResult calculateAttendanceDay(
   var early = 0;
   var before = 0;
   var after = 0;
+  var beforeSeconds = 0;
+  var afterSeconds = 0;
   var reviewableBefore = 0;
   var reviewableAfter = 0;
   if (schedule case final AttendanceSchedule value) {
@@ -220,7 +222,7 @@ AttendanceDayResult calculateAttendanceDay(
             ? segment.$2
             : value.startsAt;
         if (end.isAfter(segment.$1)) {
-          before += end.difference(segment.$1).inMinutes;
+          beforeSeconds += end.difference(segment.$1).inSeconds;
         }
       }
       if (segment.$2.isAfter(value.endsAt)) {
@@ -228,10 +230,12 @@ AttendanceDayResult calculateAttendanceDay(
             ? segment.$1
             : value.endsAt;
         if (segment.$2.isAfter(start)) {
-          after += segment.$2.difference(start).inMinutes;
+          afterSeconds += segment.$2.difference(start).inSeconds;
         }
       }
     }
+    before = beforeSeconds ~/ 60;
+    after = afterSeconds ~/ 60;
     reviewableBefore = before > value.beforeShiftGraceMinutes
         ? before - value.beforeShiftGraceMinutes
         : 0;
