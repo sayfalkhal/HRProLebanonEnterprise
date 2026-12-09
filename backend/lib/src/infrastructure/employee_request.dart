@@ -339,6 +339,22 @@ final class EmployeeRequest {
         if (!body.containsKey('branch_id')) {
           throw const FormatException('Target branch is required');
         }
+        if (!body.containsKey('organization_unit_id')) {
+          throw const FormatException('Target organization unit is required');
+        }
+
+        String? effectiveFrom;
+        if (body.containsKey('effective_from') &&
+            body['effective_from'] != null) {
+          final value = body['effective_from'];
+          if (value is! String ||
+              !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ||
+              DateTime.tryParse(value)?.toIso8601String().substring(0, 10) !=
+                  value) {
+            throw const FormatException('Invalid transfer effective date');
+          }
+          effectiveFrom = value;
+        }
 
         final record = await employees.transfer(
           actor: actor,
@@ -349,6 +365,7 @@ final class EmployeeRequest {
           expectedSourceBranch: optionalId('source_branch_id'),
           branch: optionalId('branch_id'),
           organizationUnit: optionalId('organization_unit_id'),
+          effectiveFrom: effectiveFrom,
         );
         jsonReply(request.response, 200, {'employee': record});
         return true;
@@ -992,4 +1009,5 @@ final class EmployeeRequest {
     return value.toLowerCase();
   }
 }
+
 
