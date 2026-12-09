@@ -132,7 +132,7 @@ class Store {
     await _actor(tx, userId);
     final rows = await tx.execute("""
       SELECT id::text,code,name_ar,name_en,name_fr,version,tax_number,registration_number,
-        nssf_number,address,phone,currency,version,
+        nssf_number,address,phone,currency,
         hr.can_access(id,'company.manage') AS can_manage,
         hr.can_access(id,'employee.manage') AS can_manage_employees,
         hr.can_access(id,'employee.read_sensitive') AS can_read_sensitive,
