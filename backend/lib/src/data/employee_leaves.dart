@@ -517,6 +517,11 @@ final class EmployeeLeaves {
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
             AND archived_at IS NULL
         ''',
+        'employee_group' => '''
+          SELECT id FROM hr.employee_group
+          WHERE company_id=CAST(@company AS uuid) AND id=CAST(@id AS uuid)
+            AND archived_at IS NULL
+        ''',
         'contract' => '''
           SELECT c.id FROM hr.employee_contract c
           JOIN hr.employee e
