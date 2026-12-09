@@ -17,11 +17,11 @@ void main() {
         reader: reader,
         maxAttempts: 3,
         retryDelay: Duration.zero,
-      ).readAndNormalize();
+      ).readAndNormalize(deviceId: 'device-retry');
 
       expect(reader.calls, 3);
       expect(rows, hasLength(1));
-      expect(rows.single['source_key'], 'device-row-001');
+      expect(rows.single.toImportRecord()['source_key'], isA<String>());
     });
 
     test('stops after the maximum number of transient failures', () async {
@@ -36,7 +36,7 @@ void main() {
           reader: reader,
           maxAttempts: 3,
           retryDelay: Duration.zero,
-        ).readAndNormalize(),
+        ).readAndNormalize(deviceId: 'device-retry'),
         throwsA(isA<SocketException>()),
       );
       expect(reader.calls, 3);
@@ -55,42 +55,10 @@ void main() {
           reader: reader,
           maxAttempts: 3,
           retryDelay: Duration.zero,
-        ).readAndNormalize(),
+        ).readAndNormalize(deviceId: 'device-invalid-time'),
         throwsFormatException,
       );
       expect(reader.calls, 1);
-    });
-
-    test('rejects missing or empty source keys without retrying', () async {
-      final missingKey = _row()..remove('source_key');
-      final reader = _FakeReader([
-        [missingKey],
-        [_row()],
-      ]);
-
-      await expectLater(
-        ZktecoConnector(
-          reader: reader,
-          maxAttempts: 3,
-          retryDelay: Duration.zero,
-        ).readAndNormalize(),
-        throwsFormatException,
-      );
-      expect(reader.calls, 1);
-
-      final emptyKeyReader = _FakeReader([
-        [_row(sourceKey: '   ')],
-        [_row()],
-      ]);
-      await expectLater(
-        ZktecoConnector(
-          reader: emptyKeyReader,
-          maxAttempts: 3,
-          retryDelay: Duration.zero,
-        ).readAndNormalize(),
-        throwsFormatException,
-      );
-      expect(emptyKeyReader.calls, 1);
     });
 
     test('normalizes the import fields and UTC timestamp', () async {
@@ -99,52 +67,82 @@ void main() {
           _row(
             externalUserCode: '  EMP-007  ',
             occurredAt: '2026-07-08T11:15:00+03:00',
-            direction: 'break_start',
-            sourceKey: '  device-row-007  ',
+            direction: 'outbound',
+            sourceEventId: '  event-007  ',
           ),
         ],
       ]);
 
-      final rows = await ZktecoConnector(reader: reader).readAndNormalize();
+      final movements = await ZktecoConnector(reader: reader)
+          .readAndNormalize(deviceId: 'device-007');
+      final record = movements.single.toImportRecord();
 
-      expect(rows.single, {
-        'external_user_code': 'EMP-007',
-        'occurred_at': '2026-07-08T08:15:00.000Z',
-        'direction': 'break_start',
-        'source_key': 'device-row-007',
-      });
+      expect(record['external_user_code'], 'EMP-007');
+      expect(record['occurred_at'], DateTime.utc(2026, 7, 8, 8, 15));
+      expect(record['direction'], 'out');
+      expect(record['source_key'], isA<String>());
+      expect((record['source_key'] as String).isNotEmpty, isTrue);
     });
 
-    test('preserves stable source keys and repeated rows for Attendance', () async {
-      final repeated = _row(sourceKey: 'device-row-009');
+    test('keeps stable keys for a fixed source event and preserves duplicates', () async {
+      final repeated = _row(sourceEventId: 'event-009');
       final reader = _FakeReader([
         [repeated, repeated],
         [repeated],
       ]);
       final connector = ZktecoConnector(reader: reader);
 
-      final firstRead = await connector.readAndNormalize();
-      final secondRead = await connector.readAndNormalize();
+      final firstRead = await connector.readAndNormalize(
+        deviceId: 'device-009',
+      );
+      final secondRead = await connector.readAndNormalize(
+        deviceId: 'device-009',
+      );
+      final firstRecord = firstRead.first.toImportRecord();
+      final duplicateRecord = firstRead.last.toImportRecord();
+      final repeatedRecord = secondRead.single.toImportRecord();
 
       expect(firstRead, hasLength(2));
-      expect(firstRead.map((row) => row['source_key']), [
-        'device-row-009',
-        'device-row-009',
-      ]);
-      expect(secondRead.single['source_key'], firstRead.first['source_key']);
+      expect(firstRecord['source_key'], duplicateRecord['source_key']);
+      expect(repeatedRecord['source_key'], firstRecord['source_key']);
+      expect(firstRead.first.idempotencyKey, firstRead.last.idempotencyKey);
+      expect(secondRead.single.idempotencyKey, firstRead.first.idempotencyKey);
       expect(reader.calls, 2);
+
+      final fallbackReader = _FakeReader([
+        [_row()],
+        [_row()],
+      ]);
+      final fallbackConnector = ZktecoConnector(reader: fallbackReader);
+      final fallbackFirst = (await fallbackConnector.readAndNormalize(
+        deviceId: 'device-fallback',
+      )).single;
+      final fallbackSecond = (await fallbackConnector.readAndNormalize(
+        deviceId: 'device-fallback',
+      )).single;
+
+      expect(
+        fallbackFirst.toImportRecord()['source_key'],
+        fallbackSecond.toImportRecord()['source_key'],
+      );
+      expect(fallbackFirst.idempotencyKey, fallbackSecond.idempotencyKey);
     });
 
     test('accepts the current batch limit and rejects a 501-row batch', () async {
       final accepted = _FakeReader([
-        List<Map<String, Object?>>.generate(500, (index) => _row(
-          externalUserCode: 'EMP-${index.toString().padLeft(3, '0')}',
-          sourceKey: 'device-row-$index',
-        )),
+        List<Map<String, Object?>>.generate(
+          500,
+          (index) => _row(
+            externalUserCode: 'EMP-${index.toString().padLeft(3, '0')}',
+            sourceEventId: 'event-$index',
+          ),
+        ),
       ]);
-      final rows = await ZktecoConnector(reader: accepted).readAndNormalize();
+      final rows = await ZktecoConnector(
+        reader: accepted,
+      ).readAndNormalize(deviceId: 'device-batch');
       expect(rows, hasLength(500));
-      expect(rows.first.keys.toSet(), {
+      expect(rows.first.toImportRecord().keys.toSet(), {
         'external_user_code',
         'occurred_at',
         'direction',
@@ -152,27 +150,34 @@ void main() {
       });
 
       final rejected = _FakeReader([
-        List<Map<String, Object?>>.generate(501, (index) => _row(
-          sourceKey: 'device-row-$index',
-        )),
+        List<Map<String, Object?>>.generate(
+          501,
+          (index) => _row(sourceEventId: 'event-$index'),
+        ),
       ]);
       await expectLater(
-        ZktecoConnector(reader: rejected).readAndNormalize(),
+        ZktecoConnector(
+          reader: rejected,
+        ).readAndNormalize(deviceId: 'device-batch'),
         throwsFormatException,
       );
       expect(rejected.calls, 1);
     });
 
-    test('rejects directions outside the existing Attendance values', () async {
-      final reader = _FakeReader([
-        [_row(direction: 'clock_in')],
-      ]);
+    test('rejects directions that are not supported aliases', () async {
+      for (final direction in ['break_start', 'clock_in']) {
+        final reader = _FakeReader([
+          [_row(direction: direction)],
+        ]);
 
-      await expectLater(
-        ZktecoConnector(reader: reader).readAndNormalize(),
-        throwsFormatException,
-      );
-      expect(reader.calls, 1);
+        await expectLater(
+          ZktecoConnector(
+            reader: reader,
+          ).readAndNormalize(deviceId: 'device-invalid-direction'),
+          throwsFormatException,
+        );
+        expect(reader.calls, 1, reason: direction);
+      }
     });
   });
 
@@ -203,14 +208,14 @@ void main() {
     expect(source, contains("_text(raw['source_key'], 200)"));
   });
 
-  test('connector rejects NUL and enforces rune limits on source fields', () {
+  test('connector delegates movement normalization and stable keys to T033', () {
     final source = File('lib/src/application/zkteco_connector.dart')
         .readAsStringSync();
 
-    expect(source, contains(r"userCodeValue.contains('\u0000')"));
-    expect(source, contains('userCode.runes.length > 160'));
-    expect(source, contains(r"sourceKeyValue.contains('\u0000')"));
-    expect(source, contains('sourceKey.runes.length > 200'));
+    expect(source, contains('class ZktecoConnector implements AttendanceDeviceAdapter'));
+    expect(source, contains('AttendanceMovement.normalize('));
+    expect(source, contains('sourceEventId: sourceEventId'));
+    expect(source, contains('toList(growable: false)'));
   });
 
   test('Attendance retains duplicate and idempotency ownership', () {
@@ -250,7 +255,7 @@ void main() {
   });
 }
 
-class _FakeReader implements DeviceAttendanceReader {
+class _FakeReader implements ZktecoAttendanceReader {
   _FakeReader(this._responses);
 
   final List<Object> _responses;
@@ -268,12 +273,12 @@ class _FakeReader implements DeviceAttendanceReader {
 
 Map<String, Object?> _row({
   String externalUserCode = 'EMP-001',
-  String occurredAt = '2026-07-08T08:15:00Z',
+  Object occurredAt = '2026-07-08T08:15:00Z',
   String direction = 'in',
-  String sourceKey = 'device-row-001',
+  String? sourceEventId,
 }) => {
   'external_user_code': externalUserCode,
   'occurred_at': occurredAt,
   'direction': direction,
-  'source_key': sourceKey,
+  if (sourceEventId != null) 'source_event_id': sourceEventId,
 };
