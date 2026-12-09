@@ -257,15 +257,23 @@ class _LeaveBalancePolicyPageState
       _pendingConfiguration = null;
       _pendingIdempotencyKey = null;
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(
-          () => _error = _balancePolicyText(
-            context,
-            'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
-            'Could not save the policy version. Check access and effective date.',
-            'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
-          ),
+          () => _error = error is HostError &&
+                  error.reason == ApiFailure.conflict
+              ? _balancePolicyText(
+                  context,
+                  'تعارضت نسخة السياسة مع سجل النسخ. حدّث السجل واختر تاريخ سريان غير متعارض.',
+                  'This policy version conflicts with its history. Refresh the history and choose a non-conflicting effective date.',
+                  'Cette version entre en conflit avec l’historique. Actualisez l’historique et choisissez une date d’effet sans conflit.',
+                )
+              : _balancePolicyText(
+                  context,
+                  'تعذّر حفظ نسخة السياسة. تحقق من الصلاحيات وتاريخ السريان.',
+                  'Could not save the policy version. Check access and effective date.',
+                  'Impossible d’enregistrer la version. Vérifiez les droits et la date d’effet.',
+                ),
         );
       }
     } finally {
