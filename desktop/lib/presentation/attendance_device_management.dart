@@ -190,7 +190,7 @@ String _logOutcomeLabel(BuildContext context, String outcome) =>
 String _syncRunStatusLabel(BuildContext context, String status) =>
     switch (status) {
       'pending' => _deviceText(context, 'قيد الانتظار', 'Pending', 'En attente'),
-      'leased' => _deviceText(context, 'قيد المعالجة', 'In progress', 'En cours'),
+      
       'failed' => _deviceText(context, 'فشل', 'Failed', 'Échec'),
       'succeeded' => _deviceText(context, 'نجح', 'Succeeded', 'Réussie'),
       _ => _deviceText(context, 'حالة غير معروفة', 'Unknown status', 'État inconnu'),
@@ -819,7 +819,7 @@ class _AttendanceDeviceManagementState
     branch: 'Branch',
     lastConnectionTest: 'Last connection test',
     lastSync: 'Last sync',
-    savedAutomaticSync: 'Saved automatic-sync setting',
+    savedAutomaticSync: 'Configured automatic-sync setting',
     savedInterval: 'Saved interval',
     minutes: 'min',
     execution: 'Scheduled execution',
