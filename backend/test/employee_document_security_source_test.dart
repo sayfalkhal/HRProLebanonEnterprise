@@ -24,6 +24,7 @@ void main() {
   final list = data.substring(listStart, addStart);
   final add = data.substring(addStart, downloadStart);
   final download = data.substring(downloadStart, archiveStart);
+  final archive = data.substring(archiveStart, sensitiveStart);
   final sensitive = data.substring(sensitiveStart);
 
   group('employee document request security source contract', () {
@@ -105,6 +106,27 @@ void main() {
       expect(add, contains("contract.single[0] != 'signed'"));
       expect(add, contains('contract.single[1] != signedContractVersion'));
       expect(add, contains('leave_id=CAST(@leave AS uuid)'));
+    });
+
+    test('archives only the scoped active document with an idempotent versioned write', () {
+      expect(archive, contains("permission: 'employee.manage'"));
+      expect(archive, contains('scopeEmployee: employee'));
+      expect(archive, contains("scopePermissions: ['employee.manage', 'employee.read_sensitive']"));
+      expect(archive, contains('await _requireSensitive(tx, company, employee)'));
+      expect(archive, contains("'employee.document.archive'"));
+      expect(archive, contains('document,\n      version'));
+      expect(archive, contains('WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)'));
+      expect(archive, contains('AND id=CAST(@document AS uuid) AND archived_at IS NULL AND version=@version'));
+      expect(archive, contains('UPDATE hr.employee_document SET archived_at=now(),version=version+1'));
+      expect(archive, contains('if (changed.isEmpty) throw const OperationConflict()'));
+      expect(archive, contains('operation: operation'));
+      expect(archive, contains('canonicalInput: jsonEncode(['));
+      expect(archive, contains('await _history('));
+      expect(archive, contains("action: 'archived'"));
+      expect(archive, contains('await _audit('));
+      expect(archive, contains("action: 'employee.document_archived'"));
+      expect(archive, contains("fields: const ['document']"));
+      expect(archive, contains("'archived': true"));
     });
   });
 }
