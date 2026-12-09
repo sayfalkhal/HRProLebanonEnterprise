@@ -37,7 +37,7 @@ void main() {
 
     await tester.tap(find.byType(SwitchListTile));
     await tester.pump();
-    expect(find.text('Local draft only; it is not saved and starts no sync.'),
+    expect(find.text('Edits remain a draft until saved; saving never starts a sync.'),
         findsNWidgets(3));
     expect(find.text('Last test succeeded'), findsNothing);
   });
@@ -173,5 +173,34 @@ void main() {
 
     expect(find.text('You do not have permission to view device information.'), findsOneWidget);
     expect(find.text('Private device name'), findsNothing);
+  });
+
+  testWidgets('honors device-scoped management access', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AttendanceDeviceManagement(
+          canReadSensitive: true,
+          canManage: true,
+          devices: [
+            AttendanceDeviceRecord(
+              id: 'synthetic-scoped-device',
+              name: 'Scoped reader',
+              manufacturer: 'generic',
+              connectionStatus: 'not_tested',
+              canManage: false,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+        isNull);
+    expect(
+      tester.widget<TextField>(
+        find.byKey(const ValueKey('attendance-device-interval-draft-synthetic-scoped-device')),
+      ).enabled,
+      isFalse,
+    );
   });
 }
