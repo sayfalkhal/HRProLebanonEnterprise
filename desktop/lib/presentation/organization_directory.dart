@@ -315,6 +315,10 @@ class _UnitFormState extends ConsumerState<_UnitForm> {
             )
         ? selectedParent
         : null;
+    if (selectedParent != null && validParent == null) {
+      setState(() => _problem = const HostError(ApiFailure.conflict));
+      return;
+    }
     final values = <String, Object?>{
       'kind': _kind,
       'code': _code.text.trim().toUpperCase(),
