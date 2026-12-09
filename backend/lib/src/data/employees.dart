@@ -1773,6 +1773,26 @@ final class Employees {
     String employee,
   ) => pool.runTx((tx) async {
     await _actor(tx, actor);
+    final access = await tx.execute(
+      Sql.named('''
+        SELECT scoped.branch_id::text,
+          CASE WHEN scoped.branch_id IS NULL THEN
+            hr.can_access(CAST(@company AS uuid),'employee.read')
+              OR hr.can_access(CAST(@company AS uuid),'employee.manage')
+          ELSE
+            hr.can_access_branch(CAST(@company AS uuid),scoped.branch_id,'employee.read')
+              OR hr.can_access_branch(CAST(@company AS uuid),scoped.branch_id,'employee.manage')
+          END AS can_read_history
+        FROM hr.lock_authorized_employee(
+          CAST(@company AS uuid),CAST(@employee AS uuid),
+          ARRAY['employee.read_sensitive']::text[]
+        ) AS scoped(branch_id)
+      '''),
+      parameters: {'company': company, 'employee': employee},
+    );
+    if (access.isEmpty || access.single[1] != true) {
+      throw const OperationDenied();
+    }
     final rows = await tx.execute(
       Sql.named('''
             SELECT id,employee_id::text,action,version,changed_fields,occurred_at::text
@@ -2070,4 +2090,5 @@ final class Employees {
         '${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
+
 
