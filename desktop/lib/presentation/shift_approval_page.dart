@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 7086)
-Total output lines: 667
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -351,7 +348,17 @@ class _ShiftPolicyTabState extends ConsumerState<_ShiftPolicyTab> {
                 ),
                 IconButton(
                   key: ValueKey('shift-approval-stage-remove-${index + 1}'),
-                  onPressed: _saving ? null : () => _removeReviewer(_revi…86 tokens truncated… icon: const Icon(Icons.save_outlined),
+                  onPressed: _saving ? null : () => _removeReviewer(_reviewerIds[index]),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const ValueKey('shift-approval-policy-save'),
+          onPressed: _saving || _reviewerIds.isEmpty ? null : _save,
+          icon: const Icon(Icons.save_outlined),
           label: Text(_saving
               ? _shiftApprovalText(context, 'جارٍ الحفظ…', 'Saving…', 'Enregistrement…')
               : _shiftApprovalText(context, 'حفظ السياسة المرتبة', 'Save ordered policy', 'Enregistrer la politique ordonnée')),
