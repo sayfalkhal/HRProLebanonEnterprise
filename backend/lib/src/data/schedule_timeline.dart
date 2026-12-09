@@ -503,6 +503,7 @@ readScheduleHolidaysByEmployee(
               ..['employment_type_effective_from_at_close'] = snapshot[13]
               ..['applicability_rule_sources'] =
                   ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
+
                       const <Map<String, dynamic>>[];
             resolved['employee_group_memberships_at_close'] = [
               for (final source in resolved['applicability_rule_sources'] as List)
@@ -611,27 +612,12 @@ readScheduleHolidaysByEmployee(
                 'effective_from': event[4],
               },
           ];
-          if (directRule != null && baseStatus != 'review_required') {
-            resolved
-              ..['base_applicability_status'] = baseStatus
-              ..['applicability_status'] = directRule[7]
-              ..['applicability_source'] = 'employee'
-              ..['applicability_rule_id'] = directRule[0]
-              ..['applicability_effective_from'] = directRule[6]
-              ..['holiday_branch_id_snapshot'] = branch
-              ..['applicability_rule_sources'] = [
-                {
-                  'rule_id': directRule[0],
-                  'source_kind': 'employee',
-                  'effective_from': directRule[6],
-                  'applicability': directRule[7],
-                },
-              ];
-          } else if (baseStatus != 'review_required') {
+          if (baseStatus != 'review_required') {
             if (employmentTypeId == null && hasAnyEffectiveTypeRule) {
               throw const OperationConflict();
             }
             final matchingRules = <List<dynamic>>[
+              if (directRule != null) directRule,
               if (branchRule != null) branchRule,
               if (employmentTypeRule != null) employmentTypeRule,
               ...groupRules,
@@ -640,6 +626,13 @@ readScheduleHolidaysByEmployee(
             if (outcomes.length > 1) {
               throw const OperationConflict();
             }
+            // T039 permits an employee rule to override the other scopes,
+            // but a combined snapshot may only contain branch, type, and
+            // group sources. Validate all matching outcomes above, then keep
+            // the employee rule as the persisted authority when present.
+            final resolutionRules = directRule == null
+                ? matchingRules
+                : <List<dynamic>>[directRule];
             final hasLaterBranchMutation =
                 (branchChangeDates[employee] ?? const <String>{}).any(
                   (changedOn) => changedOn.compareTo(date) >= 0,
@@ -664,7 +657,7 @@ readScheduleHolidaysByEmployee(
             }
             if (matchingRules.isNotEmpty) {
               final sources = <Map<String, dynamic>>[];
-              for (final rule in matchingRules) {
+              for (final rule in resolutionRules) {
                 final sourceKind = rule[2] != null
                     ? 'branch'
                     : rule[3] != null
@@ -684,8 +677,8 @@ readScheduleHolidaysByEmployee(
                   },
                 });
               }
-              final onlyGroup = matchingRules.every((rule) => rule[5] != null);
-              final sourceKind = matchingRules.length == 1
+              final onlyGroup = resolutionRules.every((rule) => rule[5] != null);
+              final sourceKind = resolutionRules.length == 1
                   ? sources.single['source_kind'] as String
                   : onlyGroup
                   ? 'employee_group'
@@ -695,13 +688,13 @@ readScheduleHolidaysByEmployee(
                 ..['applicability_status'] = outcomes.single
                 ..['applicability_source'] = sourceKind
                 ..['applicability_rule_id'] =
-                    sourceKind == 'employee_group' || matchingRules.length != 1
+                    sourceKind == 'employee_group' || resolutionRules.length != 1
                         ? null
-                        : matchingRules.single[0]
+                        : resolutionRules.single[0]
                 ..['applicability_effective_from'] =
-                    sourceKind == 'employee_group' || matchingRules.length != 1
+                    sourceKind == 'employee_group' || resolutionRules.length != 1
                         ? null
-                        : matchingRules.single[6]
+                        : resolutionRules.single[6]
                 ..['holiday_branch_id_snapshot'] = branch
                 ..['applicability_rule_sources'] = sources;
             } else {
@@ -803,3 +796,4 @@ Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(
   }
   return byDay;
 }
+
