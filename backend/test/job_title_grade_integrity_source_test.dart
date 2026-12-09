@@ -49,8 +49,8 @@ void _expectAssignmentIntegrity({
   expect(audit, greaterThan(employeeHistory));
 
   final employeeLock = assignment.substring(
-    employeeQuery - 'FROM hr.employee\n'.length,
-    assignment.indexOf('), parameters:', employeeQuery),
+    assignment.lastIndexOf('SELECT version FROM hr.employee', employeeQuery),
+    assignment.indexOf('parameters:', employeeQuery),
   );
   for (final required in [
     'company_id=CAST(@company AS uuid)',
@@ -64,7 +64,7 @@ void _expectAssignmentIntegrity({
 
   final targetLock = assignment.substring(
     assignment.lastIndexOf('SELECT id::text,code,name_ar,name_en,name_fr', targetQuery),
-    assignment.indexOf('), parameters:', targetQuery),
+    assignment.indexOf('parameters:', targetQuery),
   );
   for (final required in [
     'company_id=CAST(@company AS uuid)',
@@ -86,7 +86,7 @@ void _expectAssignmentIntegrity({
     'name_fr',
   ]) {
     expect(assignmentInsert, contains(required), reason: '$entity snapshot must include $required');
-  ];
+  }
   expect(assignment, contains("ARRAY['$historyField']"));
   expect(assignment, contains('version=version+1'));
   expect(assignment, contains('employee_version'));
