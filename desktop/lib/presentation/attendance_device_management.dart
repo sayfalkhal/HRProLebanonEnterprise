@@ -84,6 +84,58 @@ String? _safeErrorCode(String? value) {
   return normalized;
 }
 
+String _logOperationLabel(BuildContext context, String operation) =>
+    switch (operation) {
+      'test_connection' =>
+        _deviceText(
+          context,
+          'اختبار الاتصال',
+          'Connection test',
+          'Test de connexion',
+        ),
+      'manual_import' =>
+        _deviceText(
+          context,
+          'استيراد يدوي',
+          'Manual import',
+          'Importation manuelle',
+        ),
+      'manual_sync' =>
+        _deviceText(
+          context,
+          'مزامنة يدوية',
+          'Manual sync',
+          'Synchronisation manuelle',
+        ),
+      'automatic_sync' =>
+        _deviceText(
+          context,
+          'مزامنة تلقائية',
+          'Automatic sync',
+          'Synchronisation automatique',
+        ),
+      _ => _deviceText(
+        context,
+        'عملية غير معروفة',
+        'Unknown operation',
+        'Opération inconnue',
+      ),
+    };
+
+String _logOutcomeLabel(BuildContext context, String outcome) =>
+    switch (outcome) {
+      'success' => _deviceText(context, 'نجح', 'Succeeded', 'Réussie'),
+      'failed' => _deviceText(context, 'فشل', 'Failed', 'Échec'),
+      'blocked' => _deviceText(context, 'محظور', 'Blocked', 'Bloquée'),
+      'skipped' => _deviceText(context, 'تم التخطي', 'Skipped', 'Ignorée'),
+      _ => _deviceText(
+        context,
+        'نتيجة غير معروفة',
+        'Unknown outcome',
+        'Résultat inconnu',
+      ),
+    };
+
 /// A mockable device-management view. Schedule controls are local drafts only:
 /// they do not persist settings, start synchronization, or contact hardware.
 class AttendanceDeviceManagement extends StatefulWidget {
@@ -267,7 +319,10 @@ class _AttendanceDeviceManagementState
                         ? Icons.error_outline
                         : Icons.history,
                   ),
-                  title: Text('${log.operation} · ${log.outcome}'),
+                  title: Text(
+                    '${_logOperationLabel(context, log.operation)} · '
+                    '${_logOutcomeLabel(context, log.outcome)}',
+                  ),
                   subtitle: _safeErrorCode(log.errorCode) case final code?
                       ? Text(code)
                       : null,
