@@ -203,4 +203,43 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets('shows sync configuration separately from disabled execution', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AttendanceDeviceManagement(
+          canReadSensitive: true,
+          canManage: false,
+          devices: [
+            AttendanceDeviceRecord(
+              id: 'synthetic-leased-run-device',
+              name: 'Synthetic scheduled reader',
+              manufacturer: 'generic',
+              connectionStatus: 'not_tested',
+              automaticSync: true,
+              syncExecutionEnabled: false,
+              syncSettingsLoaded: true,
+              syncRuns: [
+                AttendanceDeviceSyncRunEntry(
+                  status: 'leased',
+                  scheduledAt: DateTime.utc(2025, 1, 1),
+                  attemptCount: 1,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Configured automatic-sync setting: Enabled'),
+      findsOneWidget,
+    );
+    expect(find.text('Scheduled execution: Disabled'), findsOneWidget);
+    expect(find.text('Sync run · Unknown status'), findsOneWidget);
+    expect(find.textContaining('In progress'), findsNothing);
+  });
 }
