@@ -676,6 +676,19 @@ class _EmployeeWorkScheduleDialogState
     );
   }
 
+  String _historyWeekdayText(Map<String, dynamic> entry) {
+    final rawDays = entry['weekdays'];
+    if (rawDays is! List) return '';
+    final days = rawDays.whereType<int>().toSet();
+    return _dayOrder.where(days.contains).map(_dayLabel).join(' · ');
+  }
+
+  String _historyName(Map<String, dynamic> entry) {
+    final name = entry['name'];
+    if (name is String && name.trim().isNotEmpty) return name;
+    return _scheduleText(context, 'دوام', 'Work schedule', 'Horaire');
+  }
+
   void _addSegment() {
     if (_segments.length >= 8) return;
     setState(() {
@@ -968,17 +981,14 @@ class _EmployeeWorkScheduleDialogState
                   dense: true,
                   leading: const Icon(Icons.schedule),
                   title: Text(
-                    '${entry['name']} · ${_typeLabel(entry['type'] as String? ?? 'fixed')}',
+                    '${_historyName(entry)} · ${_typeLabel(entry['type'] as String? ?? 'fixed')}',
                   ),
                   subtitle: Text(
                     [
-                      '${entry['effective_from']} · ${_timeRange(entry)}',
-                      (_dayOrder
-                          .where(
-                            (day) => (entry['weekdays'] as List).contains(day),
-                          )
-                          .map(_dayLabel)
-                          .join(' · ')),
+                      '${entry['effective_from'] ?? ''} · ${_timeRange(entry)}',
+                      if (_historyWeekdayText(entry) case final String weekdays
+                          when weekdays.isNotEmpty)
+                        weekdays,
                       _breakPolicyLabel(
                         entry['break_policy'] as String? ?? 'unpaid',
                       ),
@@ -2106,3 +2116,4 @@ class _EmployeeWorkScheduleDialogState
     ],
   );
 }
+

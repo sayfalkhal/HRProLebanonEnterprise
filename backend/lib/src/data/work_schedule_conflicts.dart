@@ -82,6 +82,9 @@ Future<void> requireNoNewScheduleConflicts(
     company: company,
     from: from,
     to: to,
+    // Conflict decisions must use the same branch, employee, and period
+    // snapshot applicability as the calendar for this employee.
+    employee: employee,
   );
   final replacement = {
     ...draft,
@@ -164,3 +167,4 @@ Future<List<DateTime>> _specialDates(
   );
   return [for (final row in rows) DateTime.parse('${row[0]}T00:00:00Z')];
 }
+
