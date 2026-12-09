@@ -122,6 +122,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
   bool _hasMorePeriods = false;
   bool _saving = false;
   String? _error;
+  String? _periodError;
 
   @override
   void initState() {
@@ -499,38 +500,56 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     }
   }
 
+  bool get _hasPeriodPreset =>
+      _frequency == 'monthly' || _frequency == '28_to_27';
+
+  void _setPeriodPreset(DateTime anchor) {
+    if (_frequency == 'monthly') {
+      _start = DateTime(anchor.year, anchor.month);
+      _end = DateTime(anchor.year, anchor.month + 1, 0);
+    } else {
+      final month = anchor.day >= 28 ? anchor.month : anchor.month - 1;
+      _start = DateTime(anchor.year, month, 28);
+      _end = DateTime(anchor.year, month + 1, 27);
+    }
+    _startText.text = _date(_start!);
+    _endText.text = _date(_end!);
+  }
+
   Future<void> _pickDate({required bool start}) async {
-    final current = start ? _start : _end;
+    final first = DateTime(2000);
+    final last = DateTime(2100, 12, 31);
+    var current = (start ? _start : _end) ?? DateTime.now();
+    // A derived cycle boundary can fall outside the selectable anchor dates.
+    if (current.isBefore(first)) current = first;
+    if (current.isAfter(last)) current = last;
     final selected = await showDatePicker(
       context: context,
-      initialDate: current ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      initialDate: current,
+      firstDate: first,
+      lastDate: last,
+      helpText: _hasPeriodPreset
+          ? _periodText(
+              context,
+              'اختر أي يوم في فترة الرواتب المطلوبة',
+              'Select any day in the payroll period',
+              'Sélectionnez un jour de la période de paie',
+            )
+          : null,
     );
     if (selected == null || !mounted) return;
     setState(() {
       final date = DateTime(selected.year, selected.month, selected.day);
-      if (start) {
+      _periodError = null;
+      if (_hasPeriodPreset) {
+        _setPeriodPreset(date);
+      } else if (start) {
         _start = date;
         _startText.text = _date(date);
       } else {
         _end = date;
         _endText.text = _date(date);
       }
-    });
-  }
-
-  void _set28To27Cycle() {
-    final today = DateTime.now();
-    final starts = today.day >= 28
-        ? DateTime(today.year, today.month, 28)
-        : DateTime(today.year, today.month - 1, 28);
-    final ends = DateTime(starts.year, starts.month + 1, 27);
-    setState(() {
-      _start = starts;
-      _end = ends;
-      _startText.text = _date(starts);
-      _endText.text = _date(ends);
     });
   }
 
@@ -542,7 +561,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     final frequency = _frequency;
     if (token == null || starts == null || ends == null || frequency == null) {
       setState(
-        () => _error = _periodText(
+        () => _periodError = _periodText(
           context,
           'الجلسة أو إعدادات الفترة المطلوبة غير متاحة.',
           'Session or required period values are missing.',
@@ -553,18 +572,18 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     }
     if (ends.isBefore(starts)) {
       setState(
-        () => _error = _periodText(
+        () => _periodError = _periodText(
           context,
           'تاريخ النهاية يجب ألا يسبق البداية.',
           'End date must be on or after the start date.',
-          'La fin doit être après le début.',
+          'La date de fin doit être égale ou postérieure à la date de début.',
         ),
       );
       return;
     }
     setState(() {
       _saving = true;
-      _error = null;
+      _periodError = null;
     });
     try {
       await ref
@@ -579,6 +598,7 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
             endsOn: _date(ends),
             salaryProrationBasis: _salaryProrationBasis,
           );
+      if (!mounted) return;
       _name.clear();
       _startText.clear();
       _endText.clear();
@@ -589,16 +609,32 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
         _salaryProrationBasis = null;
       });
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(
-          () => _error = _periodText(
-            context,
-            'تعذّر حفظ الفترة. قد تكون الفترة مسجلة مسبقاً.',
-            'Could not save period. It may already exist.',
-            'Impossible d’enregistrer la période. Elle existe peut-être déjà.',
-          ),
-        );
+        setState(() {
+          _periodError = switch (error) {
+            HostError(reason: ApiFailure.conflict, code: 'payroll_duplicate') =>
+              _periodText(
+                context,
+                'فترة الرواتب هذه مسجلة مسبقاً.',
+                'This payroll period already exists.',
+                'Cette période de paie existe déjà.',
+              ),
+            HostError(reason: ApiFailure.conflict, code: 'payroll_conflict') =>
+              _periodText(
+                context,
+                'تعذّر حفظ الفترة بسبب تعارض. تحقق من تداخل التواريخ مع فترة رواتب مسجلة.',
+                'The server reported a conflict. Check the dates for an overlap with an existing payroll period.',
+                'Le serveur a signalé un conflit. Vérifiez si les dates chevauchent une période de paie existante.',
+              ),
+            _ => _periodText(
+              context,
+              'تعذّر حفظ فترة الرواتب.',
+              'Could not save the payroll period.',
+              'Impossible d’enregistrer la période de paie.',
+            ),
+          };
+        });
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -5163,15 +5199,25 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                           'Nom de la période',
                         ),
                       ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? _periodText(
-                              context,
-                              'أدخل الاسم',
-                              'Enter a name',
-                              'Saisissez un nom',
-                            )
-                          : null,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return _periodText(
+                            context,
+                            'أدخل الاسم',
+                            'Enter a name',
+                            'Saisissez un nom',
+                          );
+                        }
+                        if (value.contains('\u0000')) {
+                          return _periodText(
+                            context,
+                            'أزل المحرف غير الصالح من اسم الفترة.',
+                            'Remove the invalid character from the period name.',
+                            'Supprimez le caractère non valide du nom de la période.',
+                          );
+                        }
+                        return null;
+                      },
                     ),
                     DropdownButtonFormField<String>(
                       key: const ValueKey('payroll-period-frequency'),
@@ -5193,10 +5239,13 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                       ],
                       onChanged: _saving
                           ? null
-                          : (value) {
-                              setState(() => _frequency = value);
-                              if (value == '28_to_27') _set28To27Cycle();
-                            },
+                          : (value) => setState(() {
+                              _frequency = value;
+                              _periodError = null;
+                              if (_hasPeriodPreset) {
+                                _setPeriodPreset(_start ?? DateTime.now());
+                              }
+                            }),
                       validator: (value) => value == null
                           ? _periodText(
                               context,
@@ -5294,6 +5343,13 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                             )
                           : null,
                     ),
+                    if (_periodError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _periodError!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
@@ -7474,5 +7530,3 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     }
   }
 }
-
-
