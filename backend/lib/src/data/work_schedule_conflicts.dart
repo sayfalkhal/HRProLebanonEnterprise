@@ -23,6 +23,40 @@ Future<void> requireNoNewScheduleConflicts(
   required String? overrideKind,
   required String? nextRevision,
 }) async {
+  final conflicts = await collectNewScheduleConflicts(
+    tx,
+    cipher,
+    company: company,
+    employee: employee,
+    hireDate: hireDate,
+    effectiveFrom: effectiveFrom,
+    draft: draft,
+    overrideKind: overrideKind,
+    nextRevision: nextRevision,
+  );
+  if (conflicts.isNotEmpty) {
+    final conflict = conflicts.first;
+    throw WorkScheduleConflict(conflict.date, conflict.overlap);
+  }
+}
+
+/// Returns every overlap newly introduced by a proposed schedule change.
+///
+/// Unlike [requireNoNewScheduleConflicts], this collector does not throw when
+/// it finds an overlap, so bulk preview can report conflicts for all selected
+/// employees in one response. Final writes should continue to use the throwing
+/// helper above.
+Future<List<WorkScheduleConflict>> collectNewScheduleConflicts(
+  Session tx,
+  FieldCipher cipher, {
+  required String company,
+  required String employee,
+  required String hireDate,
+  required String effectiveFrom,
+  required Map<String, Object?> draft,
+  required String? overrideKind,
+  required String? nextRevision,
+}) async {
   final effective = DateTime.parse('${effectiveFrom}T00:00:00Z');
   final firstWorkDate = DateTime.parse('${hireDate}T00:00:00Z');
   final validationStart = effective.isAfter(firstWorkDate)
@@ -31,8 +65,8 @@ Future<void> requireNoNewScheduleConflicts(
   final boundary = nextRevision == null
       ? null
       : DateTime.parse('${nextRevision}T00:00:00Z');
-  if (overrideKind != null && effective.isBefore(firstWorkDate)) return;
-  if (boundary != null && !boundary.isAfter(validationStart)) return;
+  if (overrideKind != null && effective.isBefore(firstWorkDate)) return [];
+  if (boundary != null && !boundary.isAfter(validationStart)) return [];
 
   List<DateTime> checks;
   if (overrideKind != null) {
@@ -64,7 +98,7 @@ Future<void> requireNoNewScheduleConflicts(
     );
   }
   checks = checks.where((date) => !date.isBefore(firstWorkDate)).toList();
-  if (checks.isEmpty) return;
+  if (checks.isEmpty) return [];
 
   final from = scheduleDateKey(checks.first);
   final to = scheduleDateKey(checks.last.add(scheduleDay));
@@ -108,6 +142,7 @@ Future<void> requireNoNewScheduleConflicts(
     );
   }
 
+  final conflicts = <WorkScheduleConflict>[];
   for (final day in checks) {
     final earlier = scheduleDateKey(day);
     final later = scheduleDateKey(day.add(scheduleDay));
@@ -126,9 +161,17 @@ Future<void> requireNoNewScheduleConflicts(
       earlierHoliday: holidays[earlier],
       laterHoliday: holidays[later],
     );
-    final conflict = introducedShiftOverlap(previous, proposed);
-    if (conflict != null) throw WorkScheduleConflict(later, conflict);
+    for (final overlap in proposed) {
+      final alreadyCovered = previous.any(
+        (existing) =>
+            existing.start <= overlap.start && existing.end >= overlap.end,
+      );
+      if (!alreadyCovered) {
+        conflicts.add(WorkScheduleConflict(later, overlap));
+      }
+    }
   }
+  return conflicts;
 }
 
 int _rotationWeeks(Map<String, dynamic>? draft) {
