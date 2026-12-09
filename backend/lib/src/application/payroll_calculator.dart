@@ -1,4 +1,5 @@
 import 'overtime_policy.dart';
+import 'payroll_formula_engine.dart';
 
 /// Exact-money primitives for payroll calculations.
 ///
@@ -610,6 +611,87 @@ final class PayrollLine {
   }
 }
 
+/// Evaluates one reviewed formula snapshot and converts its exact result into
+/// a payroll line. The caller supplies the expected formula identity/version
+/// and line metadata from the contract that selected this snapshot.
+///
+/// This is an in-memory evaluation boundary; it does not persist formula
+/// versions or historical payroll results. Evaluation errors are propagated,
+/// and no rounding, currency conversion, or fallback amount is applied.
+PayrollLine evaluatePayrollFormulaLine({
+  required PayrollFormulaSnapshot snapshot,
+  required String expectedFormulaId,
+  required int expectedVersion,
+  required String code,
+  required PayrollLineKind kind,
+  required String currency,
+  required Map<String, BigInt> variables,
+  String? sourceKind,
+  String? sourceId,
+}) {
+  if (snapshot.formulaId != expectedFormulaId || expectedFormulaId.isEmpty) {
+    throw ArgumentError.value(
+      snapshot.formulaId,
+      'snapshot.formulaId',
+      'Does not match the contract formula id',
+    );
+  }
+  if (expectedVersion <= 0 || snapshot.version != expectedVersion) {
+    throw ArgumentError.value(
+      snapshot.version,
+      'snapshot.version',
+      'Does not match the contract formula version',
+    );
+  }
+  if (code.isEmpty || code.length > 80) {
+    throw ArgumentError.value(code, 'code', 'Must be 1 to 80 characters');
+  }
+  if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+    throw ArgumentError.value(currency, 'currency', 'Use a 3-letter code');
+  }
+
+  final compiled = snapshot.compile();
+  if (compiled.formulaId != expectedFormulaId ||
+      compiled.version != expectedVersion ||
+      compiled.formulaId != snapshot.formulaId ||
+      compiled.version != snapshot.version ||
+      compiled.expression != snapshot.expression ||
+      !compiled.allowlist.containsAll(snapshot.allowlist) ||
+      !snapshot.allowlist.containsAll(compiled.allowlist)) {
+    throw StateError('Compiled formula does not match its snapshot');
+  }
+  final expectedVariables = compiled.variables;
+  if (variables.length != expectedVariables.length ||
+      !variables.keys.toSet().containsAll(expectedVariables) ||
+      !expectedVariables.containsAll(variables.keys)) {
+    throw ArgumentError.value(
+      variables.keys.toSet(),
+      'variables',
+      'Must exactly match the formula variables',
+    );
+  }
+  final minInt64 = BigInt.parse('-9223372036854775808');
+  final maxInt64 = BigInt.parse('9223372036854775807');
+  for (final entry in variables.entries) {
+    if (entry.value < minInt64 || entry.value > maxInt64) {
+      throw RangeError('Formula variable ${entry.key} exceeds signed int64');
+    }
+  }
+
+  final amount = compiled.evaluate(variables);
+  if (amount <= BigInt.zero || amount > maxInt64) {
+    throw RangeError('Formula result must be a positive signed int64 amount');
+  }
+  return PayrollLine(
+    code: code,
+    kind: kind,
+    currency: currency,
+    amountMinor: amount.toInt(),
+    sourceKind: sourceKind,
+    sourceId: sourceId,
+  );
+}
+
 final class PayrollCurrencyTotals {
   const PayrollCurrencyTotals({
     required this.earningsMinor,
@@ -837,4 +919,5 @@ PayrollLine? calculateEarlyDepartureDeduction({
     sourceId: attendancePeriodId,
   );
 }
+
 
