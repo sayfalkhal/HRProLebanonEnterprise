@@ -799,6 +799,80 @@ class EmploymentTypeAssignment {
       );
 }
 
+/// Company-scoped employee group metadata used by group membership workflows.
+class EmployeeGroupRecord {
+  const EmployeeGroupRecord({
+    required this.id,
+    required this.companyId,
+    required this.code,
+    required this.names,
+    required this.version,
+    required this.archived,
+  });
+
+  final String id, companyId, code;
+  final Map<String, String> names;
+  final int version;
+  final bool archived;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmployeeGroupRecord.fromJson(Map<String, dynamic> row) =>
+      EmployeeGroupRecord(
+        id: row['id'] as String,
+        companyId: row['company_id'] as String? ?? '',
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        version: row['version'] as int? ?? 1,
+        archived: row['archived'] == true || row['archived_at'] != null,
+      );
+}
+
+typedef EmployeeGroupDirectoryResult = ({
+  List<EmployeeGroupRecord> items,
+  bool canManage,
+});
+
+class EmployeeGroupAssignment {
+  const EmployeeGroupAssignment({
+    required this.id,
+    required this.employeeGroupId,
+    required this.code,
+    required this.names,
+    required this.membershipActive,
+    required this.effectiveFrom,
+    required this.employeeVersion,
+  });
+
+  final String id, employeeGroupId, code, effectiveFrom;
+  final Map<String, String> names;
+  final bool membershipActive;
+  final int employeeVersion;
+
+  String name(String locale) => names[locale] ?? names['en'] ?? code;
+
+  factory EmployeeGroupAssignment.fromJson(Map<String, dynamic> row) =>
+      EmployeeGroupAssignment(
+        id: row['id'] as String,
+        employeeGroupId: row['employee_group_id'] as String,
+        code: row['code'] as String,
+        names: {
+          for (final lang in ['ar', 'en', 'fr'])
+            if (row['name_$lang'] is String &&
+                (row['name_$lang'] as String).isNotEmpty)
+              lang: row['name_$lang'] as String,
+        },
+        membershipActive: row['membership_active'] as bool,
+        effectiveFrom: row['effective_from'] as String,
+        employeeVersion: row['employee_version'] as int,
+      );
+}
+
 class GradeAssignment {
   const GradeAssignment({
     required this.gradeId,
@@ -1410,8 +1484,9 @@ class HostClient {
     String? branchId,
     String? employeeId,
     String? employmentTypeId,
+    String? employeeGroupId,
   }) async {
-    final targets = [branchId, employeeId, employmentTypeId]
+    final targets = [branchId, employeeId, employmentTypeId, employeeGroupId]
         .whereType<String>()
         .length;
     if (targets > 1) {
@@ -1425,6 +1500,7 @@ class HostClient {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
         if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+        if (employeeGroupId != null) 'employee_group_id': employeeGroupId,
       },
     );
     return (body['holidays'] as List)
@@ -1533,11 +1609,12 @@ class HostClient {
     String? branchId,
     String? employeeId,
     String? employmentTypeId,
+    String? employeeGroupId,
     required String effectiveFrom,
     required String applicability,
     required String reason,
   }) async {
-    final targets = [branchId, employeeId, employmentTypeId]
+    final targets = [branchId, employeeId, employmentTypeId, employeeGroupId]
         .whereType<String>()
         .length;
     if (targets != 1) {
@@ -1552,6 +1629,7 @@ class HostClient {
         if (branchId != null) 'branch_id': branchId,
         if (employeeId != null) 'employee_id': employeeId,
         if (employmentTypeId != null) 'employment_type_id': employmentTypeId,
+        if (employeeGroupId != null) 'employee_group_id': employeeGroupId,
         'effective_from': effectiveFrom,
         'applicability': applicability,
         'reason': reason,
@@ -2713,6 +2791,147 @@ class HostClient {
           ),
         )
         .toList();
+  }
+
+  Future<EmployeeGroupDirectoryResult> employeeGroups(
+    String token,
+    String company,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employee-groups',
+      token: token,
+    );
+    return (
+      items: (body['employee_groups'] as List)
+          .map(
+            (row) => EmployeeGroupRecord.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(),
+      canManage: body['can_manage'] == true,
+    );
+  }
+
+  Future<EmployeeGroupRecord> createEmployeeGroup(
+    String token,
+    String company,
+    String operation, {
+    required String code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employee-groups',
+      token: token,
+      headers: {'x-operation-id': operation},
+      body: {
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+      },
+    );
+    return EmployeeGroupRecord.fromJson(
+      Map<String, dynamic>.from(body['employee_group'] as Map),
+    );
+  }
+
+  Future<EmployeeGroupRecord> updateEmployeeGroup(
+    String token,
+    String company,
+    EmployeeGroupRecord group,
+    String operation, {
+    required String code,
+    required String nameAr,
+    required String nameEn,
+    required String nameFr,
+  }) async {
+    final body = await _request(
+      'PUT',
+      '/v1/companies/$company/employee-groups/${group.id}',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${group.version}',
+      },
+      body: {
+        'code': code,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'name_fr': nameFr,
+      },
+    );
+    return EmployeeGroupRecord.fromJson(
+      Map<String, dynamic>.from(body['employee_group'] as Map),
+    );
+  }
+
+  Future<void> archiveEmployeeGroup(
+    String token,
+    String company,
+    EmployeeGroupRecord group,
+    String operation,
+  ) async {
+    await _request(
+      'DELETE',
+      '/v1/companies/$company/employee-groups/${group.id}',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${group.version}',
+      },
+    );
+  }
+
+  Future<List<EmployeeGroupAssignment>> employeeGroupAssignments(
+    String token,
+    String company,
+    EmployeeRecord employee,
+  ) async {
+    final body = await _request(
+      'GET',
+      '/v1/companies/$company/employees/${employee.id}/employee-groups',
+      token: token,
+    );
+    return (body['assignments'] as List)
+        .map(
+          (row) => EmployeeGroupAssignment.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
+  }
+
+  Future<EmployeeGroupAssignment> setEmployeeGroupMembership(
+    String token,
+    String company,
+    EmployeeRecord employee,
+    String operation, {
+    required String employeeGroupId,
+    required bool membershipActive,
+    required String effectiveFrom,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/companies/$company/employees/${employee.id}/employee-groups',
+      token: token,
+      headers: {
+        'x-operation-id': operation,
+        'if-match': '${employee.version}',
+      },
+      body: {
+        'employee_group_id': employeeGroupId,
+        'membership_active': membershipActive,
+        'effective_from': effectiveFrom,
+      },
+    );
+    return EmployeeGroupAssignment.fromJson(
+      Map<String, dynamic>.from(body['assignment'] as Map),
+    );
   }
 
   Future<void> transferEmployee(
