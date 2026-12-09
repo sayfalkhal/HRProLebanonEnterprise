@@ -1400,14 +1400,20 @@ final class Attendance {
     required String reason,
     String? branch,
     String? employee,
+    String? contractId,
     String? employmentType,
     String? employeeGroup,
   }) {
     final effectiveDate = DateTime.tryParse(effectiveFrom);
-    if ([branch, employee, employmentType, employeeGroup]
-            .where((value) => value != null)
-            .length !=
-        1 ||
+    final scopeCount = [
+      branch,
+      contractId,
+      if (contractId == null) employee,
+      employmentType,
+      employeeGroup,
+    ].where((value) => value != null).length;
+    if (scopeCount != 1 ||
+        (contractId != null && employee == null) ||
         effectiveDate == null ||
         _dateKey(effectiveDate) != effectiveFrom ||
         !{'applicable', 'not_applicable'}.contains(applicability) ||
@@ -1419,6 +1425,7 @@ final class Attendance {
       holiday,
       branch,
       employee,
+      contractId,
       employmentType,
       employeeGroup,
       effectiveFrom,
@@ -1516,6 +1523,52 @@ final class Attendance {
           if (branchRows.isEmpty) throw const AttendanceResourceNotFound();
           targetBranch = branchRows.single[0] as String?;
         }
+        if (contractId != null) {
+          final contracts = await tx.execute(
+            Sql.named('''
+              SELECT starts_on::text,ends_on::text
+              FROM hr.employee_contract
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND id=CAST(@contract AS uuid)
+              FOR SHARE
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contractId,
+            },
+          );
+          if (contracts.isEmpty) throw const AttendanceResourceNotFound();
+          final startsOn = contracts.single[0] as String;
+          final endsOn = contracts.single[1] as String?;
+          if (holidayDate.compareTo(startsOn) < 0 ||
+              (endsOn != null && holidayDate.compareTo(endsOn) > 0)) {
+            throw const OperationConflict();
+          }
+          final eligibilityEvents = await tx.execute(
+            Sql.named('''
+              SELECT eligibility
+              FROM hr.employee_contract_eligibility_event
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND contract_id=CAST(@contract AS uuid)
+                AND effective_on<=CAST(@holiday_date AS date)
+              ORDER BY effective_on DESC,event_version DESC
+              LIMIT 1
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'contract': contractId,
+              'holiday_date': holidayDate,
+            },
+          );
+          if (eligibilityEvents.isEmpty ||
+              eligibilityEvents.single[0] != 'eligible') {
+            throw const OperationConflict();
+          }
+        }
         await _requireOpenPeriodForBranches(
           tx,
           company,
@@ -1533,16 +1586,17 @@ final class Attendance {
         final rows = await tx.execute(
           Sql.named('''
             INSERT INTO hr.attendance_holiday_applicability_rule(
-              id,company_id,holiday_id,branch_id,employee_id,
+              id,company_id,holiday_id,branch_id,employee_id,contract_id,
               employment_type_id,employee_group_id,effective_from,
               applicability,reason_ciphertext,created_by)
             VALUES(CAST(@id AS uuid),CAST(@company AS uuid),CAST(@holiday AS uuid),
               CAST(@branch AS uuid),CAST(@employee AS uuid),
+              CAST(@contract AS uuid),
               CAST(@employment_type AS uuid),CAST(@employee_group AS uuid),
               CAST(@effective AS date),
               @applicability,@reason,CAST(@actor AS uuid))
             RETURNING id::text,holiday_id::text,branch_id::text,employee_id::text,
-              employment_type_id::text,employee_group_id::text,
+              contract_id::text,employment_type_id::text,employee_group_id::text,
               effective_from::text,applicability,
               created_at::text
           '''),
@@ -1552,6 +1606,7 @@ final class Attendance {
             'holiday': holiday,
             'branch': branch,
             'employee': employee,
+            'contract': contractId,
             'employment_type': employmentType,
             'employee_group': employeeGroup,
             'effective': effectiveFrom,
@@ -1567,18 +1622,19 @@ final class Attendance {
           company,
           holiday,
           'attendance.holiday.applicability_rule_created',
-          '${branch ?? employee ?? employmentType ?? employeeGroup}:$effectiveFrom:$applicability',
+          '${branch ?? contractId ?? employee ?? employmentType ?? employeeGroup}:$effectiveFrom:$applicability',
         );
         return {
           'id': row[0],
           'holiday_id': row[1],
           'branch_id': row[2],
           'employee_id': row[3],
-          'employment_type_id': row[4],
-          'employee_group_id': row[5],
-          'effective_from': row[6],
-          'applicability': row[7],
-          'created_at': row[8],
+          'contract_id': row[4],
+          'employment_type_id': row[5],
+          'employee_group_id': row[6],
+          'effective_from': row[7],
+          'applicability': row[8],
+          'created_at': row[9],
         };
       },
     );
