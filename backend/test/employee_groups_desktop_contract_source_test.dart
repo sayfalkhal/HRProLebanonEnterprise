@@ -38,9 +38,14 @@ void main() {
       expect(attendance, contains('employeeGroupId: employeeGroupId'));
       expect(attendance, contains('employee_group_id'));
       expect(attendance, contains("'employee_group_rule'"));
-      expect(attendance, contains("'employee_group_id_at_close'"));
-      expect(attendance, contains("'employee_group_assignment_id_at_close'"));
-      expect(attendance, contains("'employee_group_effective_from_at_close'"));
+      expect(attendance, contains("'employee_group_memberships_at_close'"));
+      expect(attendance, contains('_employeeGroupCloseMemberships('));
+      expect(
+        attendance,
+        contains('for (final membership in _employeeGroupCloseMemberships('),
+      );
+      expect(attendance, contains("membership['assignment_id']"));
+      expect(attendance, contains("membership['effective_from']"));
     });
   });
 }
