@@ -121,6 +121,15 @@ class _EmployeeScheduleSwapDialogState
                 'L’échange est enregistré pour les deux salariés et vérifié selon les périodes clôturées et les chevauchements.',
               ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              _t(
+                'هذا إجراء إداري يحدّث الدوام الدوري مباشرة عند التأكيد. طلبات الموظفين الذاتية مسار منفصل ولا تغيّر الجدول قبل اكتمال الموافقات.',
+                'This administrative action updates both recurring schedules when confirmed. Employee requests use a separate approval flow and do not change schedules before all approvals pass.',
+                'Cette action administrative met à jour les horaires récurrents dès confirmation. Les demandes des salariés suivent un processus distinct et ne modifient pas le planning avant toutes les approbations.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
       ),
