@@ -118,6 +118,39 @@ void main() {
     expect(find.text('raw detail with spaces'), findsNothing);
   });
 
+  testWidgets('maps unknown log values without displaying raw log details', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AttendanceDeviceManagement(
+          canReadSensitive: true,
+          canManage: false,
+          devices: [
+            AttendanceDeviceRecord(
+              id: 'synthetic-unknown-log-device',
+              name: 'Synthetic reader',
+              manufacturer: 'generic',
+              connectionStatus: 'not_tested',
+              logs: [
+                AttendanceDeviceLogEntry(
+                  operation: 'raw password detail',
+                  outcome: 'private stack trace',
+                  errorCode: 'unsafe error details',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('Unknown operation · Unknown outcome'), findsOneWidget);
+    expect(find.textContaining('raw password detail'), findsNothing);
+    expect(find.textContaining('private stack trace'), findsNothing);
+    expect(find.textContaining('unsafe error details'), findsNothing);
+  });
+
   testWidgets('hides device details without sensitive-read access', (
     tester,
   ) async {
