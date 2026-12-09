@@ -138,6 +138,12 @@ void main() {
       );
     });
 
+    test('request list rejects inconsistent settlement projections', () {
+      expect(attendance, contains("final storedLeaveMinutes = decisionReason?['compensatory_leave_minutes']"));
+      expect(attendance, contains('storedLeaveMinutes is int && storedLeaveMinutes == approvedMinutes'));
+      expect(attendance, contains("storedSettlementMethod == 'cash') && storedLeaveMinutes == null"));
+    });
+
     test('rest day and applicable holiday approvals use reviewable minutes', () {
       expect(
         decideOvertime,
