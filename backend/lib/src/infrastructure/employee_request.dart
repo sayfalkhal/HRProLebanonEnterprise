@@ -349,6 +349,7 @@ final class EmployeeRequest {
           final value = body['effective_from'];
           if (value is! String ||
               !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ||
+              value.startsWith('0000-') ||
               DateTime.tryParse(value)?.toIso8601String().substring(0, 10) !=
                   value) {
             throw const FormatException('Invalid transfer effective date');
@@ -435,7 +436,7 @@ final class EmployeeRequest {
           jsonReply(request.response, 403, {'error': 'forbidden'});
         case '23505' || 'P0409':
           jsonReply(request.response, 409, {'error': 'employee_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {'error': 'invalid_employee'});
         default:
           rethrow;
