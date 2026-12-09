@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 7893)
-Total output lines: 691
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -343,7 +340,56 @@ class _EmployeeShiftRequestsPageState
           if (snapshot.requests.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(_shiftRequestText(context, 'لا تو…893 tokens truncated… du collègue ne modifie pas le planning ; les périmètres concernés suivent ensuite leurs chaînes d’approbation, et le changement ne s’applique qu’après toutes les étapes. Un refus du collègue et son motif figurent dans vos demandes.'), style: Theme.of(context).textTheme.bodySmall),
+              child: Text(_shiftRequestText(context, 'لا توجد طلبات.', 'No requests.', 'Aucune demande.')),
+            ),
+          for (final request in snapshot.requests)
+            Card(
+              child: ListTile(
+                key: ValueKey('my-shift-request-${request.id}'),
+                title: Text(_requestTitle(request)),
+                subtitle: Text(_requestSummary(request)),
+                trailing: request.status == 'pending'
+                    ? TextButton(
+                        key: ValueKey('my-shift-request-withdraw-${request.id}'),
+                        onPressed: _saving ? null : () => _withdraw(request),
+                        child: Text(_shiftRequestText(context, 'سحب', 'Withdraw', 'Retirer')),
+                      )
+                    : null,
+              ),
+            ),
+          const SizedBox(height: 16),
+          Text(_shiftRequestText(context, 'دعوات تبديل المناوبة', 'Shift swap invitations', 'Invitations d’échange de service'), style: Theme.of(context).textTheme.titleLarge),
+          if (snapshot.invitations.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(_shiftRequestText(context, 'لا توجد دعوات.', 'No invitations.', 'Aucune invitation.')),
+            ),
+          for (final invitation in snapshot.invitations)
+            Card(
+              child: ListTile(
+                key: ValueKey('shift-swap-invitation-${invitation.id}'),
+                title: Text(_shiftRequestText(context, 'طلب من الموظف رقم ${invitation.requesterEmployeeNo}', 'Request from employee ${invitation.requesterEmployeeNo}', 'Demande de l’employé ${invitation.requesterEmployeeNo}')),
+                subtitle: Text('${_shiftRequestText(context, 'التاريخ', 'Date', 'Date')}: ${invitation.effectiveOn} · ${_shiftStatusLabel(context, invitation.status)} · v${invitation.version}'),
+                trailing: invitation.status == 'pending'
+                    ? Wrap(
+                        children: [
+                          TextButton(
+                            key: ValueKey('shift-swap-invitation-accept-${invitation.id}'),
+                            onPressed: _saving ? null : () => _respond(invitation, accept: true),
+                            child: Text(_shiftRequestText(context, 'قبول', 'Accept', 'Accepter')),
+                          ),
+                          TextButton(
+                            key: ValueKey('shift-swap-invitation-reject-${invitation.id}'),
+                            onPressed: _saving ? null : () => _respond(invitation, accept: false),
+                            child: Text(_shiftRequestText(context, 'رفض', 'Reject', 'Refuser')),
+                          ),
+                        ],
+                      )
+                    : null,
+              ),
+            ),
+          const SizedBox(height: 12),
+          Text(_shiftRequestText(context, 'يمكنك سحب طلبك المعلّق فقط. قبول الزميل لا يغيّر الجدول؛ يجري بعدها تسلسل الموافقات للنطاقات المتأثرة، ولا يطبق التغيير قبل اكتماله. يظهر الرفض مع سببه ضمن طلباتك.', 'You may withdraw only your pending request. Peer acceptance does not change the schedule; the affected scopes then follow their approval chains, and the change is applied only after all stages pass. A peer rejection and its reason appear in your requests.', 'Vous ne pouvez retirer que votre demande en attente. L’acceptation du collègue ne modifie pas le planning ; les périmètres concernés suivent ensuite leurs chaînes d’approbation, et le changement ne s’applique qu’après toutes les étapes. Un refus du collègue et son motif figurent dans vos demandes.'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
     ),
