@@ -102,6 +102,10 @@ void main() {
       expect(save, contains('!candidate.archived'));
       expect(save, contains('candidate.branchId == _branch'));
       expect(save, contains('_allowed[_kind]!.contains(candidate.kind)'));
+      expect(save, contains('selectedParent != null && validParent == null'));
+      expect(save, contains('HostError(ApiFailure.conflict)'));
+      expect(save.indexOf('selectedParent != null && validParent == null'),
+          lessThan(save.indexOf("'parent_id': validParent")));
       expect(save, contains("'parent_id': validParent"));
       expect(branchChange, contains('old.isEmpty'));
       expect(branchChange, contains('old.first.archived'));
