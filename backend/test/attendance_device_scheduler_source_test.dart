@@ -48,6 +48,40 @@ void main() {
       expect(plan.idempotencyKey, isNull);
     });
 
+    test('configuration factory consumes explicit enabled and interval values', () {
+      final enabled = AttendanceDeviceSchedule.fromConfig(
+        enabled: true,
+        firstScheduledAt: DateTime.utc(2026, 5, 1, 10),
+        intervalMinutes: 1,
+      );
+      final disabled = AttendanceDeviceSchedule.fromConfig(
+        enabled: false,
+        firstScheduledAt: DateTime.utc(2026, 5, 1, 10),
+        intervalMinutes: 1440,
+      );
+
+      expect(enabled.enabled, isTrue);
+      expect(enabled.interval, const Duration(minutes: 1));
+      expect(disabled.enabled, isFalse);
+      expect(disabled.interval, const Duration(minutes: 1440));
+      expect(
+        () => AttendanceDeviceSchedule.fromConfig(
+          enabled: true,
+          firstScheduledAt: DateTime.utc(2026, 5, 1, 10),
+          intervalMinutes: 0,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => AttendanceDeviceSchedule.fromConfig(
+          enabled: true,
+          firstScheduledAt: DateTime.utc(2026, 5, 1, 10),
+          intervalMinutes: 1441,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('retry budget and retry-time boundaries use caller-supplied delays', () {
       final policy = AttendanceDeviceRetryPolicy([
         const Duration(minutes: 5),
@@ -89,6 +123,20 @@ void main() {
       );
       expect(retryWaiting.kind, AttendanceDeviceSyncPlanKind.waiting);
       expect(retryDue.kind, AttendanceDeviceSyncPlanKind.retry);
+
+      final scheduled = const AttendanceDeviceScheduler().plan(
+        deviceId: 'device-1',
+        now: DateTime.utc(2026, 5, 1, 10),
+        schedule: schedule,
+      );
+      final retryLater = const AttendanceDeviceScheduler().plan(
+        deviceId: 'device-1',
+        now: DateTime.utc(2026, 5, 1, 10, 6),
+        schedule: schedule,
+        retryAt: policy.retryAt(failedAttempt: 1, failedAt: failedAt),
+      );
+      expect(retryLater.kind, AttendanceDeviceSyncPlanKind.retry);
+      expect(retryLater.idempotencyKey, scheduled.idempotencyKey);
     });
 
     test('same device and window share a stable UTC idempotency key', () {
@@ -176,7 +224,7 @@ void main() {
         },
         logs: [
           {
-            'operation': 'automatic_sync',
+            'operation': 'manual_import',
             'outcome': 'failed',
             'error_code': 'connector_timeout',
             'created_at': '2026-05-01T10:00:00Z',
@@ -185,7 +233,7 @@ void main() {
         ],
       );
 
-      expect(summary.latestSyncOperation, 'automatic_sync');
+      expect(summary.latestSyncOperation, 'manual_import');
       expect(summary.latestSyncOutcome, 'failed');
       expect(summary.latestSyncErrorCode, 'connector_timeout');
       expect(summary.alertCodes, contains('sync_failed'));
@@ -228,7 +276,7 @@ void main() {
         },
         logs: [
           {
-            'operation': 'manual_sync',
+            'operation': 'manual_import',
             'outcome': 'failed',
             'error_code': 'tcp failure: secret detail',
             'created_at': '2026-05-01T10:00:00Z',
@@ -246,6 +294,53 @@ void main() {
       expect(
         summary.toJson().values,
         isNot(contains('tcp failure: secret detail')),
+      );
+    });
+
+    test('ignores unsupported future sync log operations', () {
+      final summary = AttendanceDeviceMonitor().summarize(
+        device: {
+          'id': 'device-1',
+          'name': 'Front desk',
+          'connection_status': 'not_tested',
+        },
+        logs: [
+          {
+            'operation': 'automatic_sync',
+            'outcome': 'failed',
+            'error_code': 'future_connector_failure',
+            'created_at': '2026-05-01T10:00:00Z',
+            'records_duplicates': 2,
+            'records_unmapped': 3,
+          },
+          {
+            'operation': 'manual_sync',
+            'outcome': 'success',
+            'error_code': 'future_connector_status',
+            'created_at': '2026-05-01T10:01:00Z',
+          },
+        ],
+      );
+
+      expect(summary.latestSyncOperation, isNull);
+      expect(summary.latestSyncOutcome, isNull);
+      expect(summary.latestSyncErrorCode, isNull);
+      expect(summary.latestSyncDuplicates, 0);
+      expect(summary.latestSyncUnmapped, 0);
+      expect(summary.alertCodes, isEmpty);
+      expect(
+        summary.toJson().values,
+        isNot(contains('automatic_sync')),
+      );
+      expect(summary.toJson().values, isNot(contains('manual_sync')));
+      expect(summary.toJson().values, isNot(contains('failed')));
+      expect(
+        summary.toJson().values,
+        isNot(contains('future_connector_failure')),
+      );
+      expect(
+        summary.toJson().values,
+        isNot(contains('future_connector_status')),
       );
     });
   });
