@@ -67,8 +67,6 @@ final class AttendanceDeviceMonitor {
   };
 
   static const _syncOperations = {
-    'manual_sync',
-    'automatic_sync',
     'manual_import',
   };
 
