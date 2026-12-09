@@ -163,6 +163,7 @@ final class EmployeeRequest {
           };
           final seenOperations = <String>{};
           final seenEmployees = <String>{};
+          final seenEmployeeNumbers = <String>{};
           final parsedRows = <Map<String, dynamic>>[];
           for (final rawRow in rawRows) {
             if (rawRow is! Map<String, dynamic>) {
@@ -212,11 +213,15 @@ final class EmployeeRequest {
             if (mode == 'update' && fields.employeeNo == null) {
               throw const FormatException('Employee number is required');
             }
+            final employeeNo = fields.employeeNo;
+            if (employeeNo != null && !seenEmployeeNumbers.add(employeeNo)) {
+              throw const FormatException('Duplicate employee number');
+            }
             parsedRows.add({
               'operation_id': normalizedOperation,
               if (employeeId != null) 'employee_id': employeeId,
               if (version != null) 'expected_version': version,
-              'employee_no': fields.employeeNo,
+              'employee_no': employeeNo,
               'hire_date': fields.hireDate,
               'branch_id': fields.branch,
               'organization_unit_id': fields.organizationUnit,
