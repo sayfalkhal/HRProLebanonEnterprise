@@ -83,6 +83,10 @@ void main() {
     });
 
     test('retry budget and retry-time boundaries use caller-supplied delays', () {
+      final configuredPolicy = AttendanceDeviceRetryPolicy.fromConfig([
+        300,
+        1200,
+      ]);
       final policy = AttendanceDeviceRetryPolicy([
         const Duration(minutes: 5),
         const Duration(minutes: 20),
@@ -90,6 +94,23 @@ void main() {
       final failedAt = DateTime.utc(2026, 5, 1, 10);
 
       expect(policy.maxAttempts, 3);
+      expect(configuredPolicy.maxAttempts, 3);
+      expect(
+        AttendanceDeviceRetryPolicy.fromConfig(const []).maxAttempts,
+        1,
+      );
+      expect(
+        AttendanceDeviceRetryPolicy.fromConfig([604800]).retryDelays.single,
+        const Duration(days: 7),
+      );
+      expect(
+        () => AttendanceDeviceRetryPolicy.fromConfig([604801]),
+        throwsArgumentError,
+      );
+      expect(
+        () => AttendanceDeviceRetryPolicy.fromConfig([1, 2, 3, 4, 5]),
+        throwsArgumentError,
+      );
       expect(
         policy.retryAt(failedAttempt: 1, failedAt: failedAt),
         DateTime.utc(2026, 5, 1, 10, 5),
@@ -99,6 +120,16 @@ void main() {
         DateTime.utc(2026, 5, 1, 10, 20),
       );
       expect(policy.retryAt(failedAttempt: 3, failedAt: failedAt), isNull);
+      expect(
+        () => AttendanceDeviceRetryPolicy(
+          List<Duration>.filled(5, const Duration(seconds: 1)),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => AttendanceDeviceRetryPolicy([const Duration(days: 8)]),
+        throwsArgumentError,
+      );
       expect(
         () => policy.retryAt(failedAttempt: 0, failedAt: failedAt),
         throwsArgumentError,
