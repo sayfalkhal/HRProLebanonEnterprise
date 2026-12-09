@@ -503,7 +503,6 @@ readScheduleHolidaysByEmployee(
               ..['employment_type_effective_from_at_close'] = snapshot[13]
               ..['applicability_rule_sources'] =
                   ruleSourcesByKey['$employee:$holidayId:$closeEventId'] ??
-
                       const <Map<String, dynamic>>[];
             resolved['employee_group_memberships_at_close'] = [
               for (final source in resolved['applicability_rule_sources'] as List)
@@ -796,4 +795,3 @@ Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(
   }
   return byDay;
 }
-
