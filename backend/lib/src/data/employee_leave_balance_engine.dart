@@ -7,6 +7,7 @@ import '../application/leave_balance_configuration.dart';
 import '../application/work_schedule_on_date.dart';
 import '../security/field_cipher.dart';
 import 'attendance_company_lock.dart';
+import 'leave_consumption_ledger.dart';
 import 'schedule_timeline.dart';
 
 final class LeaveBalanceUnresolved implements Exception {
@@ -356,15 +357,14 @@ final class EmployeeLeaveBalanceEngine {
       Sql.named('''
         SELECT l.id::text,
           (l.original_amount-COALESCE(
-            sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0
+            sum(a.amount) FILTER (WHERE movement.effective_on<=CAST(@date AS date)),0
           ))::numeric::text,
           l.unit,l.effective_on::text,l.expires_on::text
         FROM hr.employee_leave_balance_lot l
-        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+        LEFT JOIN hr.employee_leave_balance_lot_allocation_net a
           ON a.company_id=l.company_id AND a.lot_id=l.id
-        LEFT JOIN hr.employee_leave_balance_ledger reduction
-          ON reduction.company_id=a.company_id
-            AND reduction.id=a.reduction_ledger_id
+        LEFT JOIN hr.employee_leave_balance_ledger movement
+          ON movement.company_id=a.company_id AND movement.id=a.ledger_id
         WHERE l.company_id=CAST(@company AS uuid)
           AND l.employee_id=CAST(@employee AS uuid)
           AND l.leave_type=@leave_type
@@ -373,7 +373,7 @@ final class EmployeeLeaveBalanceEngine {
           AND (l.expires_on IS NULL OR l.expires_on>CAST(@date AS date))
         GROUP BY l.id,l.original_amount,l.unit,l.effective_on,l.expires_on
         HAVING l.original_amount>COALESCE(
-          sum(a.amount) FILTER (WHERE reduction.effective_on<=CAST(@date AS date)),0)
+          sum(a.amount) FILTER (WHERE movement.effective_on<=CAST(@date AS date)),0)
         ORDER BY l.effective_on,l.id
       '''),
       parameters: {
@@ -1282,6 +1282,255 @@ final class EmployeeLeaveBalanceEngine {
     },
   );
 
+  /// Reverses the recorded effects of a cancellation inside its transaction.
+  /// The caller has locked the employee and appended the cancellation history.
+  /// The outer operation receipt covers the two ledgers and the restorations.
+  Future<Map<String, dynamic>?> reverseApprovedLeaveWithinTransaction(
+    Session tx, {
+    required String actor,
+    required String company,
+    required String employee,
+    required String leave,
+    required String leaveType,
+    required int cancelledLeaveVersion,
+    required String operation,
+    required String effectiveOn,
+  }) async {
+    _date(effectiveOn);
+    await _authorizeEmployee(tx, company, employee, manage: true);
+    await _lockLedger(tx, company, employee, leaveType);
+    final scope = {
+      'company': company,
+      'employee': employee,
+      'leave': leave,
+      'leave_type': leaveType,
+    };
+    final records = await tx.execute(
+      Sql.named('''
+        SELECT approval.approval_balance_consumption,
+          consumption.id::text, debit.id::text, debit.unit,
+          debit.effective_on::text, link.debit_ledger_id::text
+        FROM hr.employee_leave request
+        JOIN hr.employee_leave_history approval
+          ON approval.company_id=request.company_id
+          AND approval.employee_id=request.employee_id
+          AND approval.leave_id=request.id
+          AND approval.version=request.version-1
+          AND approval.previous_status='pending'
+          AND approval.new_status='approved'
+        LEFT JOIN hr.employee_leave_consumption_ledger consumption
+          ON consumption.company_id=request.company_id
+          AND consumption.employee_id=request.employee_id
+          AND consumption.leave_id=request.id
+          AND consumption.event_type='consumption'
+        LEFT JOIN hr.employee_leave_balance_debit_link link
+          ON link.company_id=request.company_id
+          AND link.employee_id=request.employee_id
+          AND link.leave_type=request.leave_type AND link.leave_id=request.id
+        LEFT JOIN hr.employee_leave_balance_ledger debit
+          ON debit.company_id=link.company_id
+          AND debit.employee_id=link.employee_id
+          AND debit.leave_type=link.leave_type AND debit.id=link.debit_ledger_id
+          AND consumption.id=link.consumption_id
+          AND debit.event_type='adjustment' AND debit.amount=-consumption.amount
+          AND debit.unit=consumption.unit
+          AND debit.effective_on=consumption.effective_on
+        WHERE request.company_id=CAST(@company AS uuid)
+          AND request.employee_id=CAST(@employee AS uuid)
+          AND request.id=CAST(@leave AS uuid) AND request.leave_type=@leave_type
+          AND request.status='cancelled' AND request.version=@version
+      '''),
+      parameters: {...scope, 'version': cancelledLeaveVersion},
+    );
+    if (records.length != 1) throw const OperationConflict();
+    final approvalConsumed = records.single[0] as bool?;
+    final consumption = records.single[1] as String?;
+    final debit = records.single[2] as String?;
+    final linkedDebit = records.single[5] as String?;
+    if (consumption == null && linkedDebit == null) {
+      final proof = await tx.execute(
+        Sql.named('''
+          SELECT hr.leave_approval_is_non_consuming(
+            CAST(@company AS uuid),CAST(@employee AS uuid),CAST(@leave AS uuid),
+            @approved_version)
+        '''),
+        parameters: {
+          'company': company,
+          'employee': employee,
+          'leave': leave,
+          'approved_version': cancelledLeaveVersion - 1,
+        },
+      );
+      if (proof.single[0] == true) return null;
+      throw const OperationConflict();
+    }
+    if (approvalConsumed == false || consumption == null || debit == null) {
+      throw const OperationConflict();
+    }
+
+    final debitDate = records.single[4] as String;
+    final latestEffectiveOn = await _latestEffectiveOn(
+      tx, company, employee, leaveType,
+    );
+    if (effectiveOn.compareTo(debitDate) < 0 || latestEffectiveOn == null ||
+        effectiveOn.compareTo(latestEffectiveOn) < 0) {
+      throw const OperationConflict();
+    }
+
+    // The unallocated part of the debit consumed permitted debt. Restore that
+    // part and the still-live lot amounts, preserving each lot's expiry date.
+    final credit = await tx.execute(
+      Sql.named('''
+        SELECT (-debit.amount-COALESCE(sum(a.amount) FILTER (
+          WHERE lot.expires_on<=CAST(@effective_on AS date)),0))::text,
+          COALESCE(bool_or(grant_entry.event_type='accrual' AND
+            (lot.expires_on IS NULL OR lot.expires_on>CAST(@effective_on AS date))),
+            false)
+        FROM hr.employee_leave_balance_ledger debit
+        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+          ON a.company_id=debit.company_id AND a.reduction_ledger_id=debit.id
+        LEFT JOIN hr.employee_leave_balance_lot lot
+          ON lot.company_id=a.company_id AND lot.id=a.lot_id
+        LEFT JOIN hr.employee_leave_balance_ledger grant_entry
+          ON grant_entry.company_id=lot.company_id AND grant_entry.id=lot.source_ledger_id
+        WHERE debit.company_id=CAST(@company AS uuid)
+          AND debit.employee_id=CAST(@employee AS uuid)
+          AND debit.leave_type=@leave_type AND debit.id=CAST(@debit AS uuid)
+        GROUP BY debit.id,debit.amount
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'debit': debit,
+        'effective_on': effectiveOn,
+      },
+    );
+    if (credit.length != 1) throw const OperationConflict();
+    if (credit.single[1] == true) {
+      await _requireNoInterveningCarryoverReset(
+        tx,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        debitDate: debitDate,
+        effectiveOn: effectiveOn,
+      );
+    }
+    final reversal = await LeaveConsumptionLedger(pool).reverseConsumption(
+      actor: actor,
+      company: company,
+      employee: employee,
+      leave: leave,
+      cancelledLeaveVersion: cancelledLeaveVersion,
+      consumptionId: consumption,
+      operation: operation,
+      reversalEffectiveOn: effectiveOn,
+      withinTransaction: tx,
+    );
+    final consumptionReversal = reversal['id'] as String;
+    final version = await _ledgerVersion(tx, company, employee, leaveType) + 1;
+    final balanceReversal = await _insertLedger(
+      tx,
+      actor: actor,
+      operation: operation,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      eventType: 'leave_reversal',
+      amount: credit.single[0] as String,
+      unit: records.single[3] as String,
+      effectiveOn: effectiveOn,
+      ledgerVersion: version,
+      reversesLedgerId: debit,
+      consumptionReversalId: consumptionReversal,
+    );
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO hr.employee_leave_balance_lot_allocation_reversal(
+          company_id,employee_id,leave_type,original_allocation_id,
+          reversal_ledger_id,lot_id,amount,restored_amount,operation_id,
+          allocated_by)
+        SELECT a.company_id,a.employee_id,a.leave_type,a.id,
+          CAST(@reversal AS uuid),a.lot_id,a.amount,
+          CASE WHEN lot.expires_on<=CAST(@effective_on AS date) THEN 0
+            ELSE a.amount END,
+          CAST(@operation AS uuid),CAST(@actor AS uuid)
+        FROM hr.employee_leave_balance_lot_allocation a
+        JOIN hr.employee_leave_balance_lot lot
+          ON lot.company_id=a.company_id AND lot.id=a.lot_id
+        WHERE a.company_id=CAST(@company AS uuid)
+          AND a.employee_id=CAST(@employee AS uuid) AND a.leave_type=@leave_type
+          AND a.reduction_ledger_id=CAST(@debit AS uuid)
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'debit': debit,
+        'reversal': balanceReversal,
+        'effective_on': effectiveOn,
+        'operation': operation,
+        'actor': actor,
+      },
+    );
+    await _audit(
+      tx,
+      company: company,
+      actor: actor,
+      employee: employee,
+      action: 'employee.leave_balance_reversed',
+      details: {
+        'id': balanceReversal,
+        'reverses_id': debit,
+        'leave_id': leave,
+        'leave_type': leaveType,
+        'ledger_version': version,
+      },
+    );
+    return {
+      'balance_ledger_version': version,
+      'consumption_reversal_id': consumptionReversal,
+    };
+  }
+
+  Future<void> _requireNoInterveningCarryoverReset(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required String debitDate,
+    required String effectiveOn,
+  }) async {
+    final from = _date(debitDate).add(const Duration(days: 1));
+    final through = _date(effectiveOn);
+    if (from.isAfter(through)) return;
+    if (through.difference(from).inDays > _maxDays) {
+      throw const OperationConflict();
+    }
+    try {
+      final policies = await _policies(tx, company, employee, leaveType);
+      final debitPolicy = _policyAt(policies, debitDate);
+      if (debitPolicy == null) throw const OperationConflict();
+      final relevant = policies.where(
+        (policy) =>
+            policy.effectiveFrom.compareTo(debitPolicy.effectiveFrom) >= 0 &&
+            policy.effectiveFrom.compareTo(effectiveOn) <= 0,
+      ).toList();
+      for (final date in _resetDates(from, through, relevant)) {
+        final policy = _policyAt(relevant, _dateKey(date));
+        // A capped reset can leave no adjustment row. The date alone cannot
+        // tell us what entitlement would still be eligible to return today.
+        if (policy != null && policy.rules.any((rule) =>
+            rule.carryoverMode != 'all' && _isResetAnchor(rule, policy, date))) {
+          throw const OperationConflict();
+        }
+      }
+    } on LeaveBalanceUnresolved {
+      throw const OperationConflict();
+    }
+  }
+
   Future<List<_PolicyVersion>> _policies(
     Session tx,
     String company,
@@ -1920,6 +2169,8 @@ final class EmployeeLeaveBalanceEngine {
     int? allocationPolicyVersion,
     String? allocationRuleId,
     String? openingRequestId,
+    String? reversesLedgerId,
+    String? consumptionReversalId,
     List<int>? sourceCipher,
     List<int>? reasonCipher,
   }) async {
@@ -1930,7 +2181,7 @@ final class EmployeeLeaveBalanceEngine {
           effective_on,period_start,period_end,policy_id,policy_version,rule_id,
           opening_request_id,operation_id,source_ciphertext,reason_ciphertext,created_by,
           allocation_target_lot_id,allocation_policy_id,allocation_policy_version,
-          allocation_rule_id)
+          allocation_rule_id,reverses_ledger_id,consumption_reversal_id)
         VALUES(CAST(@company AS uuid),CAST(@employee AS uuid),@leave_type,@version,
           @event_type,CAST(@amount AS numeric),@unit,CAST(@effective_on AS date),
           CAST(@period_start AS date),CAST(@period_end AS date),
@@ -1938,7 +2189,8 @@ final class EmployeeLeaveBalanceEngine {
           CAST(@opening_request_id AS uuid),CAST(@operation AS uuid),@source,
           @reason,CAST(@actor AS uuid),CAST(@allocation_target_lot AS uuid),
           CAST(@allocation_policy AS uuid),@allocation_policy_version,
-          CAST(@allocation_rule AS uuid))
+          CAST(@allocation_rule AS uuid),CAST(@reverses_ledger AS uuid),
+          CAST(@consumption_reversal AS uuid))
         RETURNING id::text
       '''),
       parameters: {
@@ -1960,6 +2212,8 @@ final class EmployeeLeaveBalanceEngine {
         'allocation_policy': allocationPolicyId,
         'allocation_policy_version': allocationPolicyVersion,
         'allocation_rule': allocationRuleId,
+        'reverses_ledger': reversesLedgerId,
+        'consumption_reversal': consumptionReversalId,
         'operation': operation,
         'source': sourceCipher,
         'reason': reasonCipher,
@@ -2027,9 +2281,9 @@ final class EmployeeLeaveBalanceEngine {
           AND s.event_type='accrual' AND l.expires_on<=CAST(@through AS date)
           AND l.original_amount>COALESCE((
             SELECT sum(a.amount)
-            FROM hr.employee_leave_balance_lot_allocation a
+            FROM hr.employee_leave_balance_lot_allocation_net a
             JOIN hr.employee_leave_balance_ledger r
-              ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+              ON r.company_id=a.company_id AND r.id=a.ledger_id
             WHERE a.company_id=l.company_id AND a.lot_id=l.id
               AND r.effective_on<=l.expires_on),0)
         ORDER BY l.expires_on
@@ -2193,10 +2447,10 @@ final class EmployeeLeaveBalanceEngine {
         FROM hr.employee_leave_balance_lot l
         JOIN hr.employee_leave_balance_ledger s
           ON s.company_id=l.company_id AND s.id=l.source_ledger_id
-        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+        LEFT JOIN hr.employee_leave_balance_lot_allocation_net a
           ON a.company_id=l.company_id AND a.lot_id=l.id
         LEFT JOIN hr.employee_leave_balance_ledger r
-          ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+          ON r.company_id=a.company_id AND r.id=a.ledger_id
         WHERE l.company_id=CAST(@company AS uuid)
           AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
           AND s.event_type='accrual' AND l.expires_on=CAST(@date AS date)
@@ -2471,10 +2725,10 @@ final class EmployeeLeaveBalanceEngine {
         FROM hr.employee_leave_balance_lot l
         JOIN hr.employee_leave_balance_ledger source
           ON source.company_id=l.company_id AND source.id=l.source_ledger_id
-        LEFT JOIN hr.employee_leave_balance_lot_allocation a
+        LEFT JOIN hr.employee_leave_balance_lot_allocation_net a
           ON a.company_id=l.company_id AND a.lot_id=l.id
         LEFT JOIN hr.employee_leave_balance_ledger r
-          ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+          ON r.company_id=a.company_id AND r.id=a.ledger_id
         WHERE l.company_id=CAST(@company AS uuid)
           AND l.employee_id=CAST(@employee AS uuid) AND l.leave_type=@leave_type
           AND (NOT CAST(@accrual_only AS boolean) OR source.event_type='accrual')
@@ -2558,9 +2812,9 @@ final class EmployeeLeaveBalanceEngine {
             AND (l.expires_on IS NULL OR l.expires_on>CAST(@as_of AS date))
             AND l.original_amount>COALESCE((
               SELECT sum(a.amount)
-              FROM hr.employee_leave_balance_lot_allocation a
+              FROM hr.employee_leave_balance_lot_allocation_net a
               JOIN hr.employee_leave_balance_ledger r
-                ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+                ON r.company_id=a.company_id AND r.id=a.ledger_id
               WHERE a.company_id=l.company_id AND a.lot_id=l.id
                 AND r.effective_on<=CAST(@as_of AS date)),0)
         )
@@ -2679,9 +2933,9 @@ final class EmployeeLeaveBalanceEngine {
             AND s.event_type='accrual' AND l.expires_on<=CAST(@as_of AS date)
             AND l.original_amount>COALESCE((
               SELECT sum(a.amount)
-              FROM hr.employee_leave_balance_lot_allocation a
+              FROM hr.employee_leave_balance_lot_allocation_net a
               JOIN hr.employee_leave_balance_ledger r
-                ON r.company_id=a.company_id AND r.id=a.reduction_ledger_id
+                ON r.company_id=a.company_id AND r.id=a.ledger_id
               WHERE a.company_id=l.company_id AND a.lot_id=l.id
                 AND r.effective_on<=CAST(@as_of AS date)),0)
         )
