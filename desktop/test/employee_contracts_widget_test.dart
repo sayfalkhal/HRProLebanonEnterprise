@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -137,6 +138,7 @@ Map<String, dynamic> _contractPageResponse({
   String approvalStatus = 'pending',
   int version = 2,
   bool canApprove = false,
+  String terms = 'Synthetic contract terms',
   List<Map<String, dynamic>> signedDocuments = const [],
 }) => {
   'contracts': [
@@ -157,7 +159,7 @@ Map<String, dynamic> _contractPageResponse({
         'salary_amount': '3500.00',
         'salary_currency': 'LBP',
         'pay_frequency': 'monthly',
-        'terms': 'Synthetic contract terms',
+        'terms': terms,
       },
       'signed_documents': signedDocuments,
     },
@@ -170,6 +172,8 @@ Future<void> _pumpContractPage(
   required Company company,
   EmployeeDocumentFiles? documentFiles,
   EmployeePrintFiles? printFiles,
+  SessionController Function()? sessionBuilder,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = const Size(1000, 1200);
   tester.view.devicePixelRatio = 1;
@@ -178,7 +182,9 @@ Future<void> _pumpContractPage(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(_ContractSession.new),
+        sessionProvider.overrideWith(
+          sessionBuilder ?? _ContractSession.new,
+        ),
         hostProvider.overrideWithValue(
           HostClient(
             Uri.parse('https://server200:8788'),
@@ -199,7 +205,11 @@ Future<void> _pumpContractPage(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -2816,4 +2826,86 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'discards a sensitive contract response after session access is revoked',
+    (tester) async {
+      final session = _MutableContractSession('authorized-contract-session');
+      final pendingContracts = Completer<http.Response>();
+      var pendingContractRequests = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path == '/v1/companies/company-id/employees') {
+          final permitted =
+              request.headers['authorization'] ==
+              'Bearer authorized-contract-session';
+          return http.Response(
+            jsonEncode(
+              _contractPageEmployeeResponse(
+                canManage: permitted,
+                canReadSensitive: permitted,
+              ),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/v1/companies/company-id/employees/employee-id/contracts',
+        );
+        if (request.headers['authorization'] ==
+            'Bearer authorized-contract-session') {
+          pendingContractRequests++;
+          return pendingContracts.future;
+        }
+        return http.Response(
+          jsonEncode({'contracts': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(client.close);
+
+      await _pumpContractPage(
+        tester,
+        client,
+        company: company,
+        sessionBuilder: () => session,
+        settle: false,
+      );
+      for (
+        var attempt = 0;
+        attempt < 8 && pendingContractRequests == 0;
+        attempt++
+      ) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(pendingContractRequests, 1);
+
+      session.replaceToken('revoked-contract-session');
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic contract terms'), findsNothing);
+
+      pendingContracts.complete(
+        http.Response(
+          jsonEncode(
+            _contractPageResponse(
+              status: 'signed',
+              approvalStatus: 'approved',
+              terms: 'Confidential stale contract terms',
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Confidential stale contract terms'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
