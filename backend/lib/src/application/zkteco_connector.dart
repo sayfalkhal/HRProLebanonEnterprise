@@ -26,7 +26,7 @@ class ZktecoConnector implements AttendanceDeviceAdapter {
 
   static const int maxBatchSize = 500;
   static final RegExp _timestampWithOffset = RegExp(
-    r'^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$',
+    r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(?:Z|[+-](\d{2}):(\d{2}))$',
   );
 
   final ZktecoAttendanceReader _reader;
@@ -116,8 +116,24 @@ class ZktecoConnector implements AttendanceDeviceAdapter {
 
   DateTime _readTimestamp(Object? value) {
     if (value is DateTime) return value;
-    if (value is! String || !_timestampWithOffset.hasMatch(value)) {
+    if (value is! String) {
       throw const FormatException('Timestamp must include an offset');
+    }
+    final match = _timestampWithOffset.firstMatch(value);
+    if (match == null || match.end != value.length) {
+      throw const FormatException('Timestamp must include an offset');
+    }
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final civil = DateTime.utc(year, month, day);
+    if (year < 1 || civil.year != year || civil.month != month ||
+        civil.day != day || int.parse(match.group(4)!) > 23 ||
+        int.parse(match.group(5)!) > 59 ||
+        int.parse(match.group(6) ?? '0') > 59 ||
+        int.parse(match.group(7) ?? '0') > 23 ||
+        int.parse(match.group(8) ?? '0') > 59) {
+      throw const FormatException('Invalid timestamp');
     }
     final parsed = DateTime.tryParse(value);
     if (parsed == null) throw const FormatException('Invalid timestamp');
