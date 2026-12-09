@@ -300,7 +300,8 @@ int? compensationAllowanceMinor({
     if (full is! int || partial is! int || full < 0 || partial < 0) {
       return null;
     }
-    final amount = BigInt.from(rateMinor) * BigInt.from(full + partial);
+    final amount =
+        BigInt.from(rateMinor) * (BigInt.from(full) + BigInt.from(partial));
     if (amount > BigInt.from(0x7fffffffffffffff)) return null;
     return amount.toInt();
   }
@@ -716,24 +717,45 @@ final class PayrollRunSummary {
 /// policy has determined its amount and currency. The calculator will not
 /// silently combine USD and LBP or invent an exchange rate.
 PayrollRunSummary calculatePayroll(List<PayrollLine> lines) {
-  final earnings = <String, int>{};
-  final deductions = <String, int>{};
+  final earnings = <String, BigInt>{};
+  final deductions = <String, BigInt>{};
   for (final line in lines) {
     final totals = line.kind == PayrollLineKind.earning ? earnings : deductions;
     totals.update(
       line.currency,
-      (current) => current + line.amountMinor,
-      ifAbsent: () => line.amountMinor,
+      (current) => current + BigInt.from(line.amountMinor),
+      ifAbsent: () => BigInt.from(line.amountMinor),
     );
   }
   final currencies = {...earnings.keys, ...deductions.keys}.toList()..sort();
+  const maxInt = 0x7fffffffffffffff;
+  final maxBigInt = BigInt.from(maxInt);
   return PayrollRunSummary({
     for (final currency in currencies)
-      currency: PayrollCurrencyTotals(
-        earningsMinor: earnings[currency] ?? 0,
-        deductionsMinor: deductions[currency] ?? 0,
+      currency: _checkedCurrencyTotals(
+        earnings[currency] ?? BigInt.zero,
+        deductions[currency] ?? BigInt.zero,
+        maxBigInt,
       ),
   });
+}
+
+PayrollCurrencyTotals _checkedCurrencyTotals(
+  BigInt earnings,
+  BigInt deductions,
+  BigInt maxInt,
+) {
+  if (earnings > maxInt || deductions > maxInt) {
+    throw RangeError('Payroll currency total exceeds the supported amount');
+  }
+  final net = earnings - deductions;
+  if (net < -maxInt - BigInt.one || net > maxInt) {
+    throw RangeError('Payroll currency net exceeds the supported amount');
+  }
+  return PayrollCurrencyTotals(
+    earningsMinor: earnings.toInt(),
+    deductionsMinor: deductions.toInt(),
+  );
 }
 
 /// Employer-defined pay treatment for one leave type. There are intentionally
@@ -787,7 +809,10 @@ PayrollLine? calculateApprovedLeaveDeduction({
   if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
     throw ArgumentError.value(currency, 'currency', 'Use a 3-letter code');
   }
-  if (leaveId.isEmpty || unitsInPayrollPeriod <= 0 || baseSalaryMinor <= 0) {
+  if (leaveId.isEmpty ||
+      unitsInPayrollPeriod <= 0 ||
+      unitsInPayrollPeriod > policy.unitsPerPayrollPeriod ||
+      baseSalaryMinor <= 0) {
     throw ArgumentError('Invalid approved leave payroll input');
   }
   final unpaidBasisPoints = 10000 - policy.paidBasisPoints;
@@ -807,6 +832,58 @@ PayrollLine? calculateApprovedLeaveDeduction({
   return PayrollLine(
     code: 'unpaid_leave_$leaveType',
     kind: PayrollLineKind.deduction,
+    currency: currency,
+    amountMinor: roundedMinor.toInt(),
+    sourceKind: 'leave',
+    sourceId: leaveId,
+  );
+}
+
+/// Produces an exact earning for approved paid leave from explicit policy
+/// inputs. The caller must use a period base amount in the matching currency
+/// and ensure these leave units are not already included in attended paid
+/// units. Pending/rejected leave is ignored. Rounding is half-up in minor
+/// units; fully unpaid leave, or an earning that rounds to zero, produces no
+/// line.
+PayrollLine? calculateApprovedLeaveEarning({
+  required String leaveId,
+  required String leaveType,
+  required String status,
+  required int unitsInPayrollPeriod,
+  required int baseSalaryMinor,
+  required String currency,
+  required LeavePayPolicy policy,
+}) {
+  policy.validate();
+  if (status != 'approved') return null;
+  if (leaveType != policy.leaveType) {
+    throw ArgumentError('Leave type does not match its payroll policy');
+  }
+  if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+    throw ArgumentError.value(currency, 'currency', 'Use a 3-letter code');
+  }
+  if (leaveId.isEmpty ||
+      unitsInPayrollPeriod <= 0 ||
+      unitsInPayrollPeriod > policy.unitsPerPayrollPeriod ||
+      baseSalaryMinor <= 0) {
+    throw ArgumentError('Invalid approved leave payroll input');
+  }
+  if (policy.paidBasisPoints == 0) return null;
+  final numerator =
+      BigInt.from(baseSalaryMinor) *
+      BigInt.from(policy.paidBasisPoints) *
+      BigInt.from(unitsInPayrollPeriod);
+  final denominator =
+      BigInt.from(10000) * BigInt.from(policy.unitsPerPayrollPeriod);
+  final roundedMinor =
+      (numerator * BigInt.two + denominator) ~/ (denominator * BigInt.two);
+  if (roundedMinor == BigInt.zero) return null;
+  if (roundedMinor > BigInt.from(0x7fffffffffffffff)) {
+    throw RangeError('Approved leave earning exceeds the supported amount');
+  }
+  return PayrollLine(
+    code: 'paid_leave_$leaveType',
+    kind: PayrollLineKind.earning,
     currency: currency,
     amountMinor: roundedMinor.toInt(),
     sourceKind: 'leave',
