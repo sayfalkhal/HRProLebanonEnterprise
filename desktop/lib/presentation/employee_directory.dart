@@ -478,6 +478,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   }
 
   Future<void> _changeStatus(EmployeeRecord employee, String status) async {
+    if (!employee.canManage) return;
     final token = ref.read(sessionProvider);
     if (token == null || _busy) return;
     String? rehireDate;
@@ -603,6 +604,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   }
 
   Future<void> _archive(EmployeeRecord employee) async {
+    if (!employee.canManage) return;
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -675,6 +677,7 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   }
 
   Future<void> _history(EmployeeRecord employee) async {
+    if (!employee.canReadSensitive) return;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     try {
@@ -728,7 +731,11 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context)!.serverUnavailable),
+            content: Text(
+              error is HostError && error.reason == ApiFailure.forbidden
+                  ? AppLocalizations.of(context)!.accessDenied
+                  : AppLocalizations.of(context)!.serverUnavailable,
+            ),
           ),
         );
       }
@@ -1098,6 +1105,8 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
         .where(
           (employee) =>
               _selectedEmployeeIds.contains(employee.id) &&
+              employee.canManage &&
+              employee.canReadSensitive &&
               employee.personal != null,
         )
         .toList();
@@ -1132,7 +1141,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
     }
     final selected =
         directory.items
-            .where((employee) => _selectedEmployeeIds.contains(employee.id))
+            .where(
+              (employee) =>
+                  _selectedEmployeeIds.contains(employee.id) &&
+                  employee.canManage &&
+                  employee.canReadSensitive,
+            )
             .toList()
           ..sort((a, b) => a.id.compareTo(b.id));
     if (selected.isEmpty) return;
@@ -1209,7 +1223,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _assignGroupSchedule(EmployeeDirectoryResult directory) async {
     if (_busy) return;
     final selected = directory.items
-        .where((employee) => _selectedEmployeeIds.contains(employee.id))
+        .where(
+          (employee) =>
+              _selectedEmployeeIds.contains(employee.id) &&
+              employee.canManage &&
+              employee.canReadSensitive,
+        )
         .toList();
     if (selected.length < 2) return;
     if (selected.length > 100) {
@@ -1271,7 +1290,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
   Future<void> _swapSelectedSchedules(EmployeeDirectoryResult directory) async {
     if (_busy) return;
     final selected = directory.items
-        .where((employee) => _selectedEmployeeIds.contains(employee.id))
+        .where(
+          (employee) =>
+              _selectedEmployeeIds.contains(employee.id) &&
+              employee.canManage &&
+              employee.canReadSensitive,
+        )
         .toList();
     if (selected.length != 2) return;
     if (selected.any((employee) => employee.status != 'active')) {
@@ -1701,13 +1725,15 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                         directory.canManage && directory.canReadSensitive;
                     final filtered = directory.items.where((employee) {
                       final personal = employee.personal;
-                      return employee.employeeNo.toLowerCase().contains(
-                            _query,
-                          ) ||
-                          (personal != null &&
-                              personal.values.whereType<String>().any(
-                                (value) => value.toLowerCase().contains(_query),
-                              ));
+                      final names = [
+                        personal?['name_en'],
+                        personal?['name_ar'],
+                        personal?['name_fr'],
+                      ].whereType<String>();
+                      return employee.employeeNo.toLowerCase().contains(_query) ||
+                          names.any(
+                            (name) => name.toLowerCase().contains(_query),
+                          );
                     }).toList();
                     if (filtered.isEmpty) {
                       return SliverToBoxAdapter(
@@ -1731,7 +1757,12 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                       itemBuilder: (context, index) {
                         if (canBulkEdit && index == 0) {
                           final visibleIds = filtered
-                              .where((employee) => employee.personal != null)
+                              .where(
+                                (employee) =>
+                                    employee.canManage &&
+                                    employee.canReadSensitive &&
+                                    employee.personal != null,
+                              )
                               .map((employee) => employee.id)
                               .toSet();
                           final allVisibleSelected =
@@ -1927,7 +1958,10 @@ class _EmployeeDirectoryPageState extends ConsumerState<EmployeeDirectoryPage> {
                                       employee.id,
                                     ),
                                     onChanged:
-                                        employee.personal == null || _busy
+                                        !employee.canManage ||
+                                                !employee.canReadSensitive ||
+                                                employee.personal == null ||
+                                                _busy
                                         ? null
                                         : (selected) => setState(() {
                                             if (selected == true) {
