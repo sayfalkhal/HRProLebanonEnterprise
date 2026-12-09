@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hrpro_desktop/data/contract_printouts.dart';
 import 'package:hrpro_desktop/data/host_client.dart';
@@ -79,4 +81,36 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test(
+    'preserves saved terms and does not claim that the printout is signed',
+    () {
+      final source = File(
+        'lib/data/contract_printouts.dart',
+      ).readAsStringSync();
+      expect(source, contains("_paragraph(_string(details['terms']), locale)"));
+      expect(
+        source,
+        contains("_paragraph(_string(details['additional_clauses']), locale)"),
+      );
+      expect(
+        source,
+        contains(
+          'It contains no handwritten signature and does not certify that one was made.',
+        ),
+      );
+      expect(
+        source,
+        contains('هذا الملف لا يتضمن توقيعاً يدوياً ولا يثبت حصوله.'),
+      );
+      expect(
+        source,
+        contains(
+          'Elle ne contient aucune signature manuscrite et n’en certifie pas l’apposition.',
+        ),
+      );
+      expect(source, isNot(contains("'bank_account_number'")));
+      expect(source, isNot(contains("'identity_number'")));
+    },
+  );
 }

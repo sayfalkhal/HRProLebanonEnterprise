@@ -97,6 +97,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   bool _loading = true;
   bool _expiryLoading = false;
   bool _savingExpiryWindow = false;
+  int _contractRequestGeneration = 0;
   bool _canManage = false;
   bool _canReadSensitive = false;
   bool _expiryAccessConfirmed = false;
@@ -127,6 +128,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _loadEmployees() async {
     _expiryRequestGeneration++;
+    _contractRequestGeneration++;
     final token = ref.read(sessionProvider);
     if (token == null) {
       if (!mounted) return;
@@ -193,6 +195,7 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
 
   Future<void> _refreshSelectedEmployee() async {
     _expiryRequestGeneration++;
+    _contractRequestGeneration++;
     final previous = _selected;
     final token = ref.read(sessionProvider);
     if (token == null) {
@@ -269,8 +272,10 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
   }
 
   Future<void> _loadContracts(EmployeeRecord employee) async {
+    final generation = ++_contractRequestGeneration;
     final token = ref.read(sessionProvider);
-    if (mounted && _selected?.id == employee.id) {
+    if (mounted && _selected?.id == employee.id &&
+        generation == _contractRequestGeneration) {
       setState(() {
         _contracts = [];
         _loading = true;
@@ -278,8 +283,13 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       });
     }
     if (token == null || !employee.canReadSensitive) {
-      if (mounted && _selected?.id == employee.id) {
-        setState(() => _loading = false);
+      if (mounted &&
+          generation == _contractRequestGeneration &&
+          _selected?.id == employee.id) {
+        setState(() {
+          _contracts = [];
+          _loading = false;
+        });
       }
       return;
     }
@@ -287,11 +297,19 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
       final rows = await ref
           .read(hostProvider)
           .employeeContracts(token, widget.company.id, employee);
-      if (mounted && _selected?.id == employee.id) {
+      if (mounted &&
+          generation == _contractRequestGeneration &&
+          token == ref.read(sessionProvider) &&
+          _selected?.id == employee.id &&
+          _selectedCanReadSensitive) {
         setState(() => _contracts = rows);
       }
     } catch (_) {
-      if (mounted && _selected?.id == employee.id) {
+      if (mounted &&
+          generation == _contractRequestGeneration &&
+          token == ref.read(sessionProvider) &&
+          _selected?.id == employee.id &&
+          _selectedCanReadSensitive) {
         setState(
           () => _error = _contractText(
             context,
@@ -302,7 +320,10 @@ class _EmployeeContractsPageState extends ConsumerState<EmployeeContractsPage> {
         );
       }
     } finally {
-      if (mounted && _selected?.id == employee.id) {
+      if (mounted &&
+          generation == _contractRequestGeneration &&
+          token == ref.read(sessionProvider) &&
+          _selected?.id == employee.id) {
         setState(() => _loading = false);
       }
     }
