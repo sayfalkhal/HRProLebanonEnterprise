@@ -63,6 +63,8 @@ void main() {
       expect(route, contains("body.containsKey('effective_from')"));
       expect(route, contains(r"RegExp(r'^\d{4}-\d{2}-\d{2}$')"));
       expect(route, contains('DateTime.tryParse(value)?.toIso8601String().substring(0, 10) !=\n                  value'));
+      expect(route, contains("value.startsWith('0000-')"));
+      expect(request, contains("'22008'"));
       expect(route, contains('effectiveFrom: effectiveFrom'));
       expect(route, contains("String? effectiveFrom;"));
 
