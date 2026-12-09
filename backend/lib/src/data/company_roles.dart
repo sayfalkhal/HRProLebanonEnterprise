@@ -164,6 +164,61 @@ final class CompanyRoles {
         };
       }
 
+      final actorPermissionRows = await tx.execute(
+        Sql.named('''
+          SELECT permission FROM hr.permission_grant
+          WHERE company_id=CAST(@company AS uuid) AND user_id=CAST(@actor AS uuid)
+          UNION
+          SELECT rp.permission
+          FROM hr.user_company_role assigned
+          JOIN hr.role_permission rp
+            ON rp.company_id=assigned.company_id AND rp.role_code=assigned.role_code
+          WHERE assigned.company_id=CAST(@company AS uuid)
+            AND assigned.user_id=CAST(@actor AS uuid)
+        '''),
+        parameters: {'company': company, 'actor': actor},
+      );
+      final actorPermissions = actorPermissionRows
+          .map((row) => row[0] as String)
+          .toSet();
+      final currentTargetPermissionRows = await tx.execute(
+        Sql.named('''
+          SELECT DISTINCT rp.permission
+          FROM hr.user_company_role assigned
+          JOIN hr.role_permission rp
+            ON rp.company_id=assigned.company_id AND rp.role_code=assigned.role_code
+          WHERE assigned.company_id=CAST(@company AS uuid)
+            AND assigned.user_id=CAST(@member AS uuid)
+        '''),
+        parameters: {'company': company, 'member': member},
+      );
+      final currentTargetPermissions = currentTargetPermissionRows
+          .map((row) => row[0] as String)
+          .toSet();
+      final nextTargetPermissionRows = await tx.execute(
+        Sql.named('''
+          SELECT DISTINCT permission FROM hr.role_permission
+          WHERE company_id=CAST(@company AS uuid)
+            AND role_code=ANY(CAST(@roles AS text[]))
+        '''),
+        parameters: {'company': company, 'roles': roles},
+      );
+      final nextTargetPermissions = nextTargetPermissionRows
+          .map((row) => row[0] as String)
+          .toSet();
+      final addedPermissions =
+          nextTargetPermissions.difference(currentTargetPermissions);
+      final removedPermissions =
+          currentTargetPermissions.difference(nextTargetPermissions);
+      if (addedPermissions.any(
+            (permission) => !actorPermissions.contains(permission),
+          ) ||
+          removedPermissions.any(
+            (permission) => !actorPermissions.contains(permission),
+          )) {
+        throw const OperationDenied();
+      }
+
       if (currentRoles.contains('administrator') &&
           !roles.contains('administrator')) {
         final administrators = await tx.execute(
