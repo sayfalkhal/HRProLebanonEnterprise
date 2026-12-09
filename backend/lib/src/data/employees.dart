@@ -1621,7 +1621,20 @@ final class Employees {
       status,
       rehireDate,
     ]),
-    scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
+    scopePermissions: const ['employee.manage'],
+    resolveScopeBranches: (tx) async {
+      final scoped = await tx.execute(
+        Sql.named('''
+          SELECT branch_id::text FROM hr.lock_authorized_employee(
+            CAST(@company AS uuid),CAST(@employee AS uuid),
+            ARRAY['employee.manage']::text[])
+        '''),
+        parameters: {'company': company, 'employee': employee},
+      );
+      if (scoped.isEmpty) throw const OperationDenied();
+      final branch = scoped.single[0] as String?;
+      return branch == null ? null : [branch];
+    },
     mutate: (tx) async {
       final current = await tx.execute(
         Sql.named('''
@@ -1704,7 +1717,20 @@ final class Employees {
         expectedSourceBranch,
         expectedSourceBranchProvided,
       ]),
-      scopeBranches: expectedSourceBranch == null ? null : [expectedSourceBranch],
+      scopePermissions: const ['employee.manage'],
+      resolveScopeBranches: (tx) async {
+        final scoped = await tx.execute(
+          Sql.named('''
+            SELECT branch_id::text FROM hr.lock_authorized_employee(
+              CAST(@company AS uuid),CAST(@employee AS uuid),
+              ARRAY['employee.manage']::text[])
+          '''),
+          parameters: {'company': company, 'employee': employee},
+        );
+        if (scoped.isEmpty) throw const OperationDenied();
+        final branch = scoped.single[0] as String?;
+        return branch == null ? null : [branch];
+      },
       mutate: (tx) async {
         final prior = await tx.execute(
           Sql.named('''
@@ -2044,3 +2070,4 @@ final class Employees {
         '${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
+
