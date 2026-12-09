@@ -74,7 +74,9 @@ final class OrganizationUnits {
         t.name_ar,t.name_en,t.name_fr,t.version,t.archived_at IS NOT NULL AS archived,t.depth,
         parent.code AS parent_code,branch.code AS branch_code
       FROM tree t LEFT JOIN hr.organization_unit parent ON parent.id=t.parent_id
+        AND parent.company_id=CAST(@company AS uuid)
       LEFT JOIN hr.branch branch ON branch.id=t.branch_id
+        AND branch.company_id=CAST(@company AS uuid)
       WHERE NOT t.cycle
       ORDER BY t.sort_path
     """),
