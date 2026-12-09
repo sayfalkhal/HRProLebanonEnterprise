@@ -1519,6 +1519,7 @@ final class Employees {
     required String? expectedSourceBranch,
     required String? branch,
     required String? organizationUnit,
+    String? effectiveFrom,
   }) => operations.apply(
     actor: actor,
     company: company,
@@ -1531,6 +1532,7 @@ final class Employees {
       expectedSourceBranch,
       branch,
       organizationUnit,
+      effectiveFrom,
     ]),
     scopeBranches: expectedSourceBranch == null || branch == null
         ? null
@@ -1554,6 +1556,19 @@ final class Employees {
               previous['organization_unit_id'] == organizationUnit)) {
         throw const OperationConflict();
       }
+      final effectiveDateRows = await tx.execute(
+        Sql.named('''
+          SELECT effective_on::text,effective_on>CURRENT_DATE
+          FROM (SELECT COALESCE(CAST(@effective AS date),CURRENT_DATE) AS effective_on) date_value
+        '''),
+        parameters: {'effective': effectiveFrom},
+      );
+      final effectiveDate = effectiveDateRows.single[0] as String;
+      if (effectiveDateRows.single[1] == true) {
+        throw const FormatException(
+          'Future employee transfers are not supported.',
+        );
+      }
       final changed = <String>[];
       if (previous['branch_id'] != branch) changed.add('branch_id');
       if (previous['organization_unit_id'] != organizationUnit) {
@@ -1576,6 +1591,7 @@ final class Employees {
       );
       final record = updated.single.toColumnMap();
       final nextVersion = record['version'] as int;
+      record['effective_from'] = effectiveDate;
       await _history(
         tx,
         actor,
@@ -1592,6 +1608,18 @@ final class Employees {
         employee,
         'employee.transferred',
         changed,
+        extraDetails: {
+          'version': nextVersion,
+          'effective_from': effectiveDate,
+          'from': {
+            'branch_id': previous['branch_id'],
+            'organization_unit_id': previous['organization_unit_id'],
+          },
+          'to': {
+            'branch_id': record['branch_id'],
+            'organization_unit_id': record['organization_unit_id'],
+          },
+        },
       );
       return record;
     },
@@ -2061,8 +2089,13 @@ final class Employees {
     String company,
     String employee,
     String action,
-    List<String> fields,
-  ) async {
+    List<String> fields, {
+    Map<String, dynamic>? extraDetails,
+  }) async {
+    final details = <String, dynamic>{
+      'changed_fields': fields,
+      if (extraDetails != null) ...extraDetails,
+    };
     await tx.execute(
       Sql.named('''
         INSERT INTO hr.audit_event(company_id,user_id,action,resource_id,details)
@@ -2074,7 +2107,7 @@ final class Employees {
         'actor': actor,
         'action': action,
         'employee': employee,
-        'details': jsonEncode({'changed_fields': fields}),
+        'details': jsonEncode(details),
       },
     );
   }
@@ -2090,5 +2123,6 @@ final class Employees {
         '${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
+
 
 
