@@ -171,6 +171,8 @@ void main() {
     status: 'active',
     hireDate: '2024-01-01',
     version: 5,
+    canManage: true,
+    canReadSensitive: true,
   );
 
   testWidgets('uploads a selected PDF with expiry and confidential note', (
@@ -325,6 +327,136 @@ void main() {
       expect(tester.takeException(), isNull, reason: invalid.label);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('does not submit from a dialog without both permissions', (
+    tester,
+  ) async {
+    var mutationAttempts = 0;
+    final client = MockClient((request) async {
+      mutationAttempts++;
+      return _json({'error': 'unexpected_mutation'}, 500);
+    });
+    addTearDown(client.close);
+    final restrictedEmployee = EmployeeRecord(
+      id: employee.id,
+      employeeNo: employee.employeeNo,
+      status: employee.status,
+      hireDate: employee.hireDate,
+      version: employee.version,
+      canManage: true,
+      canReadSensitive: false,
+    );
+    final files = _FakeDocumentFiles(
+      selected: PickedEmployeeDocument(
+        name: 'synthetic-id.pdf',
+        contentType: 'application/pdf',
+        bytes: utf8.encode('%PDF-1.4\nSynthetic restricted fixture\n'),
+      ),
+    );
+
+    await _pumpUploadDialog(
+      tester,
+      company: company,
+      employee: restrictedEmployee,
+      client: client,
+      files: files,
+    );
+    await tester.tap(find.text('Choose PDF or image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save document'));
+    await tester.pumpAndSettle();
+
+    expect(mutationAttempts, 0);
+    expect(find.byType(EmployeeDocumentDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accepts a valid PDF at the 10 MiB upload limit', (tester) async {
+    var mutationAttempts = 0;
+    final client = MockClient((request) async {
+      mutationAttempts++;
+      expect(request.method, 'POST');
+      return _json({'document': {'id': 'document-id'}}, 201);
+    });
+    addTearDown(client.close);
+    final bytes = [
+      0x25,
+      0x50,
+      0x44,
+      0x46,
+      0x2d,
+      ...List<int>.filled(10 * 1024 * 1024 - 5, 0),
+    ];
+
+    await _pumpUploadDialog(
+      tester,
+      company: company,
+      employee: employee,
+      client: client,
+      files: _FakeDocumentFiles(
+        selected: PickedEmployeeDocument(
+          name: 'synthetic-limit.pdf',
+          contentType: 'application/pdf',
+          bytes: bytes,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose PDF or image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save document'));
+    await tester.pumpAndSettle();
+
+    expect(mutationAttempts, 1);
+    expect(find.byType(EmployeeDocumentDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders the French document list and access-denied state', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/v1/companies/company-id/employees') {
+        return _json({
+          'employees': [
+            {
+              'id': employee.id,
+              'employee_no': employee.employeeNo,
+              'status': employee.status,
+              'hire_date': employee.hireDate,
+              'version': employee.version,
+              'branch_id': null,
+              'personal': null,
+              'can_manage': false,
+              'can_read_sensitive': false,
+            },
+          ],
+          'branches': [],
+          'organization_units': [],
+          'can_manage': false,
+          'can_read_sensitive': false,
+        }, 200);
+      }
+      return _json({'error': 'unexpected_request'}, 500);
+    });
+    addTearDown(client.close);
+
+    await _pumpDocumentPage(
+      tester,
+      company: company,
+      client: client,
+      files: _FakeDocumentFiles(),
+      locale: const Locale('fr'),
+    );
+
+    expect(find.text('Documents du personnel'), findsOneWidget);
+    expect(
+      find.text('L’accès aux données sensibles est requis pour consulter les documents.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Télécharger'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('downloads a document and archives it with confirmation', (
