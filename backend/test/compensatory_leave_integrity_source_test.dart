@@ -111,7 +111,11 @@ void main() {
       expect(leaveBranch, contains("'minutes': approvedMinutes"));
       expect(leaveBranch, contains("'compensatory_leave_minutes': approvedMinutes"));
       expect(leaveBranch, contains('continue;'));
+      expect(leaveBranch, contains('compensatoryLeaveMinutes is! int'));
       expect(leaveBranch, contains('compensatoryLeaveMinutes != approvedMinutes'));
+      expect(leaveBranch, contains('invalidOvertimeSnapshot = true;\n              continue;'));
+      expect(payrollProjection, contains("settlementMethod != 'cash'"));
+      expect(decideOvertime, contains("'settlement_method': settlement!.choice.apiValue"));
       expect(cashBranch, contains('approvedOvertime.add({'));
       expect(cashBranch, contains("'request_id': requestId"));
       expect(cashBranch, contains("'factor_basis_points': factor"));
