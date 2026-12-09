@@ -63,6 +63,10 @@ void main() {
       expect(timeline, contains("'membership_effective_from': rule[12]"));
       expect(timeline, contains('attendance_has_hidden_group_holiday_rule'));
       expect(timeline, contains('if (outcomes.length > 1)'));
+      expect(
+        timeline,
+        contains("sourceKind == 'employee_group' || matchingRules.length != 1"),
+      );
     });
 
     test('closed holiday provenance retains every matching group source', () {
