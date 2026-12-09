@@ -406,6 +406,8 @@ final class EmployeeRequest {
         return true;
       }
       jsonReply(request.response, 405, {'error': 'method_not_allowed'});
+    } on FormatException {
+      jsonReply(request.response, 400, {'error': 'invalid_employee'});
     } on OperationDenied {
       jsonReply(request.response, 403, {'error': 'forbidden'});
     } on OperationConflict {
@@ -990,3 +992,4 @@ final class EmployeeRequest {
     return value.toLowerCase();
   }
 }
+
