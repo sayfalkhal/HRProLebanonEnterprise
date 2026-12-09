@@ -4,6 +4,30 @@
 /// A caller must supply the schedule and any retry time from an approved
 /// configuration/connector contract before asking for a plan.
 final class AttendanceDeviceSchedule {
+  /// Creates a schedule from explicit persisted configuration values.
+  ///
+  /// The attendance-device contract stores this setting as an integer number
+  /// of minutes in the inclusive range 1..1440. Callers must provide both
+  /// values; this factory does not supply a default interval or enablement.
+  factory AttendanceDeviceSchedule.fromConfig({
+    required bool enabled,
+    required DateTime firstScheduledAt,
+    required int intervalMinutes,
+  }) {
+    if (intervalMinutes < 1 || intervalMinutes > 1440) {
+      throw ArgumentError.value(
+        intervalMinutes,
+        'intervalMinutes',
+        'Must be between 1 and 1440 inclusive',
+      );
+    }
+    return AttendanceDeviceSchedule(
+      enabled: enabled,
+      firstScheduledAt: firstScheduledAt,
+      interval: Duration(minutes: intervalMinutes),
+    );
+  }
+
   AttendanceDeviceSchedule({
     required this.enabled,
     required DateTime firstScheduledAt,
