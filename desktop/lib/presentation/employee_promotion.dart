@@ -56,6 +56,7 @@ class _EmployeePromotionDialogState
   var _saved = false;
   var _useManagedTitle = false;
   var _includeSalary = false;
+  var _historyGeneration = 0;
   String? _managedTitleId;
   String _payBasis = 'monthly';
   String _transportBasis = 'monthly';
@@ -64,6 +65,9 @@ class _EmployeePromotionDialogState
   String _responsibilityBasis = 'monthly';
   String? _error;
   String? _catalogError;
+
+  bool get _canManagePromotion =>
+      widget.canManage && widget.employee.canReadSensitive;
 
   String _currentTitle(String locale) =>
       widget.employee.jobTitleAssignment?.name(locale) ??
@@ -89,6 +93,49 @@ class _EmployeePromotionDialogState
   }
 
   @override
+  void didUpdateWidget(covariant EmployeePromotionDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final identityChanged = oldWidget.company.id != widget.company.id ||
+        oldWidget.employee.id != widget.employee.id;
+    final accessChanged = oldWidget.employee.canReadSensitive !=
+        widget.employee.canReadSensitive;
+    final managerAccessChanged = oldWidget.canManage != widget.canManage;
+    if (identityChanged || accessChanged || managerAccessChanged) {
+      _historyGeneration++;
+      _history = [];
+      _error = null;
+      _reviewing = false;
+      _saved = false;
+      _useManagedTitle = false;
+      _managedTitleId = null;
+      _includeSalary = false;
+      if (identityChanged || !widget.employee.canReadSensitive) {
+        _newTitle.clear();
+        _reason.clear();
+        for (final controller in [
+          _baseLbp,
+          _baseUsd,
+          _transportLbp,
+          _transportUsd,
+          _foodLbp,
+          _foodUsd,
+          _housingLbp,
+          _housingUsd,
+          _responsibilityLbp,
+          _responsibilityUsd,
+        ]) {
+          controller.clear();
+        }
+      }
+      if (widget.employee.canReadSensitive) {
+        _load();
+      } else {
+        _loading = false;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _newTitle.dispose();
     _reason.dispose();
@@ -107,17 +154,21 @@ class _EmployeePromotionDialogState
   }
 
   Future<void> _load() async {
+    final generation = ++_historyGeneration;
     final token = ref.read(sessionProvider);
-    if (token == null) {
+    if (token == null || !widget.employee.canReadSensitive) {
       if (mounted) {
         setState(() {
+          _history = [];
           _loading = false;
-          _error = _promotionText(
-            context,
-            'انتهت الجلسة. سجّل الدخول مجدداً.',
-            'Your session ended. Sign in again.',
-            'Votre session a expiré. Reconnectez-vous.',
-          );
+          _error = token == null
+              ? _promotionText(
+                  context,
+                  'انتهت الجلسة. سجّل الدخول مجدداً.',
+                  'Your session ended. Sign in again.',
+                  'Votre session a expiré. Reconnectez-vous.',
+                )
+              : null;
         });
       }
       return;
@@ -129,9 +180,15 @@ class _EmployeePromotionDialogState
         widget.company.id,
         widget.employee,
       );
-      if (mounted) setState(() => _history = rows);
+      if (mounted &&
+          generation == _historyGeneration &&
+          widget.employee.canReadSensitive) {
+        setState(() => _history = rows);
+      }
     } catch (error) {
-      if (mounted) {
+      if (mounted &&
+          generation == _historyGeneration &&
+          widget.employee.canReadSensitive) {
         setState(
           () => _error =
               error is HostError && error.reason == ApiFailure.forbidden
@@ -147,7 +204,7 @@ class _EmployeePromotionDialogState
     }
     try {
       final catalog = await host.jobTitles(token, widget.company.id);
-      if (mounted) {
+      if (mounted && generation == _historyGeneration) {
         setState(() {
           _jobTitles = catalog.items.where((title) => !title.archived).toList();
           _managedTitleId = widget.employee.jobTitleAssignment?.jobTitleId;
@@ -165,7 +222,9 @@ class _EmployeePromotionDialogState
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _historyGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -208,6 +267,8 @@ class _EmployeePromotionDialogState
     }
     final date = _effectiveFrom.text.trim();
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+        int.tryParse(date.substring(0, 4)) == null ||
+        int.parse(date.substring(0, 4)) < 1 ||
         DateTime.tryParse(date)?.toIso8601String().substring(0, 10) != date) {
       return _promotionText(
         context,
@@ -312,7 +373,7 @@ class _EmployeePromotionDialogState
   }
 
   Future<void> _promote() async {
-    if (_saving || !widget.canManage) return;
+    if (_saving || !_canManagePromotion) return;
     final problem = _validate();
     if (problem != null) {
       setState(() => _error = problem);
@@ -392,7 +453,7 @@ class _EmployeePromotionDialogState
         key: ValueKey(key),
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        enabled: widget.canManage && !_saving,
+        enabled: _canManagePromotion && !_saving,
         decoration: InputDecoration(labelText: label),
       );
 
@@ -449,7 +510,7 @@ class _EmployeePromotionDialogState
               ),
             ),
         ],
-        onChanged: widget.canManage && !_saving
+        onChanged: _canManagePromotion && !_saving
             ? (next) {
                 if (next != null) onChanged(next);
               }
@@ -675,7 +736,7 @@ class _EmployeePromotionDialogState
                           key: const ValueKey('promotion-managed-title-mode'),
                           contentPadding: EdgeInsets.zero,
                           value: _useManagedTitle,
-                          onChanged: widget.canManage && !_saving
+                          onChanged: _canManagePromotion && !_saving
                               ? (value) => setState(() {
                                   _useManagedTitle = value;
                                   _error = null;
@@ -720,7 +781,7 @@ class _EmployeePromotionDialogState
                                 ),
                               ),
                           ],
-                          onChanged: widget.canManage && !_saving
+                          onChanged: _canManagePromotion && !_saving
                               ? (value) => setState(() {
                                   _managedTitleId = value;
                                   _error = null;
@@ -732,7 +793,7 @@ class _EmployeePromotionDialogState
                           key: const ValueKey('promotion-new-title'),
                           controller: _newTitle,
                           maxLength: 120,
-                          enabled: widget.canManage && !_saving,
+                          enabled: _canManagePromotion && !_saving,
                           decoration: InputDecoration(
                             labelText: _promotionText(
                               context,
@@ -745,7 +806,7 @@ class _EmployeePromotionDialogState
                       TextField(
                         key: const ValueKey('promotion-effective-date'),
                         controller: _effectiveFrom,
-                        enabled: widget.canManage && !_saving,
+                        enabled: _canManagePromotion && !_saving,
                         decoration: InputDecoration(
                           labelText: _promotionText(
                             context,
@@ -766,7 +827,7 @@ class _EmployeePromotionDialogState
                         controller: _reason,
                         maxLength: 500,
                         maxLines: 3,
-                        enabled: widget.canManage && !_saving,
+                        enabled: _canManagePromotion && !_saving,
                         decoration: InputDecoration(
                           labelText: _promotionText(
                             context,
@@ -780,7 +841,7 @@ class _EmployeePromotionDialogState
                         key: const ValueKey('promotion-include-salary'),
                         contentPadding: EdgeInsets.zero,
                         value: _includeSalary,
-                        onChanged: widget.canManage && !_saving
+                        onChanged: _canManagePromotion && !_saving
                             ? (value) => setState(() {
                                 _includeSalary = value;
                                 _error = null;
@@ -818,7 +879,17 @@ class _EmployeePromotionDialogState
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
-                    _historyList(),
+                    if (!widget.employee.canReadSensitive)
+                      Text(
+                        _promotionText(
+                          context,
+                          'لا تملك صلاحية عرض سجل الترقيات.',
+                          'You do not have permission to view promotion history.',
+                          'Vous ne pouvez pas consulter l’historique des promotions.',
+                        ),
+                      )
+                    else
+                      _historyList(),
                   ],
                 ),
               ),
@@ -838,7 +909,8 @@ class _EmployeePromotionDialogState
       ),
       if (!_saved && !_reviewing)
         FilledButton(
-          onPressed: _loading || _saving || !widget.canManage ? null : _review,
+          onPressed:
+              _loading || _saving || !_canManagePromotion ? null : _review,
           child: Text(
             _promotionText(
               context,
@@ -859,7 +931,7 @@ class _EmployeePromotionDialogState
           child: Text(_promotionText(context, 'رجوع', 'Back', 'Retour')),
         ),
         FilledButton(
-          onPressed: _saving ? null : _promote,
+          onPressed: _saving || !_canManagePromotion ? null : _promote,
           child: _saving
               ? const SizedBox(
                   width: 18,
