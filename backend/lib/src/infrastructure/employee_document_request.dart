@@ -14,7 +14,7 @@ final class EmployeeDocumentRequest {
   final Store store;
   final EmployeeDocuments documents;
   static final _route = RegExp(
-    '/v1/companies/($directoryUuid)/employees/($directoryUuid)/documents(?:/($directoryUuid)(?:/(content|archive))?)?\$',
+    '^/v1/companies/($directoryUuid)/employees/($directoryUuid)/documents(?:/($directoryUuid)(?:/(content|archive))?)?\$',
     caseSensitive: false,
   );
   static final _signedContractFileRoute = RegExp(
