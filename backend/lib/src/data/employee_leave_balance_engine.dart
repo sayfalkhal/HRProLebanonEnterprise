@@ -1044,6 +1044,7 @@ final class EmployeeLeaveBalanceEngine {
         'employment_type' => context.assignmentOn(context.employmentTypes, date) == null
             ? null
             : context.assignmentOn(context.employmentTypes, date) == rule.selectorId,
+        'employee_group' => context.memberOfGroup(rule.selectorId!, date),
         // A contract outside its inclusive starts_on/ends_on interval is a
         // known non-match; an in-interval date without an explicit event is
         // unknown and follows the same priority fail-closed rule as other
@@ -1077,8 +1078,32 @@ final class EmployeeLeaveBalanceEngine {
       throw const LeaveBalanceUnresolved();
     }
     final top = matching.where((rule) => rule.priority == matching.first.priority).toList();
-    if (top.length != 1) throw const LeaveBalanceUnresolved();
-    return _ResolvedRule(top.single, serviceState);
+    if (top.length > 1 &&
+        top.skip(1).any((rule) => !_sameRuleOutcome(top.first, rule))) {
+      throw const LeaveBalanceUnresolved();
+    }
+    return _ResolvedRule(top.first, serviceState);
+  }
+
+  bool _sameRuleOutcome(LeaveBalanceRule left, LeaveBalanceRule right) {
+    return left.amount == right.amount &&
+        left.unit == right.unit &&
+        left.cadenceKind == right.cadenceKind &&
+        left.customDays == right.customDays &&
+        left.basisKind == right.basisKind &&
+        left.holidayTreatment == right.holidayTreatment &&
+        left.proration == right.proration &&
+        left.roundingMode == right.roundingMode &&
+        left.roundingScale == right.roundingScale &&
+        left.carryoverMode == right.carryoverMode &&
+        left.carryoverMaximum == right.carryoverMaximum &&
+        left.resetAnchor == right.resetAnchor &&
+        left.expiryMode == right.expiryMode &&
+        left.expiryDays == right.expiryDays &&
+        left.balanceCapMode == right.balanceCapMode &&
+        left.balanceCap == right.balanceCap &&
+        left.negativeBalanceMode == right.negativeBalanceMode &&
+        left.maximumDebt == right.maximumDebt;
   }
 
   Future<Map<String, bool?>> _contractEligibilityAsOf(
@@ -1199,7 +1224,19 @@ final class EmployeeLeaveBalanceEngine {
       '''),
       parameters: {'company': company, 'employee': employee, 'through': through},
     );
-    if (gradeRows.length > 5000 || typeRows.length > 5000) {
+    final groupRows = await tx.execute(
+      Sql.named('''
+        SELECT employee_group_id::text,membership_active,effective_from::text
+        FROM hr.employee_group_assignment
+        WHERE company_id=CAST(@company AS uuid) AND employee_id=CAST(@employee AS uuid)
+          AND effective_from<=CAST(@through AS date)
+        ORDER BY employee_group_id,effective_from,created_at,id
+        LIMIT 5001
+      '''),
+      parameters: {'company': company, 'employee': employee, 'through': through},
+    );
+    if (gradeRows.length > 5000 || typeRows.length > 5000 ||
+        groupRows.length > 5000) {
       throw const LeaveBalanceUnresolved();
     }
     List<_Assignment> assignments(List<List<dynamic>> rows) => [
@@ -1210,6 +1247,14 @@ final class EmployeeLeaveBalanceEngine {
       services: services,
       grades: assignments(gradeRows.map((row) => row.toList()).toList()),
       employmentTypes: assignments(typeRows.map((row) => row.toList()).toList()),
+      employeeGroups: [
+        for (final row in groupRows)
+          _GroupMembershipEvent(
+            row[0] as String,
+            row[1] as bool,
+            row[2] as String,
+          ),
+      ],
     );
   }
 
@@ -2547,16 +2592,26 @@ final class _Assignment {
   final String effectiveFrom;
 }
 
+final class _GroupMembershipEvent {
+  const _GroupMembershipEvent(this.groupId, this.active, this.effectiveFrom);
+
+  final String groupId;
+  final bool active;
+  final String effectiveFrom;
+}
+
 final class _HistoryContext {
   const _HistoryContext({
     required this.services,
     required this.grades,
     required this.employmentTypes,
+    required this.employeeGroups,
   });
 
   final List<_ServiceEvent> services;
   final List<_Assignment> grades;
   final List<_Assignment> employmentTypes;
+  final List<_GroupMembershipEvent> employeeGroups;
 
   String? serviceStateOn(String date) {
     final index = _latestIndex(services, date, (value) => value.effectiveOn);
@@ -2580,6 +2635,22 @@ final class _HistoryContext {
       return null;
     }
     return selected.id;
+  }
+
+  bool? memberOfGroup(String groupId, String date) {
+    String? latestDate;
+    bool? active;
+    for (final event in employeeGroups) {
+      if (event.groupId != groupId || event.effectiveFrom.compareTo(date) > 0) {
+        continue;
+      }
+      if (latestDate == event.effectiveFrom) return null;
+      if (latestDate == null || latestDate.compareTo(event.effectiveFrom) < 0) {
+        latestDate = event.effectiveFrom;
+        active = event.active;
+      }
+    }
+    return active ?? false;
   }
 
   int _latestIndex<T>(List<T> values, String date, String Function(T) key) {
