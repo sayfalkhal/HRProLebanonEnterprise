@@ -6,6 +6,7 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
 import '../security/field_cipher.dart';
+import 'employee_leave_balance_engine.dart';
 import 'schedule_timeline.dart';
 
 final class EmployeeLeaves {
@@ -639,6 +640,11 @@ final class EmployeeLeaves {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
+      // Internal callers must use the supported note-only details shape.
+      // The HTTP request parser controls its own accepted payload fields.
+      if (details.keys.any((key) => key != 'note')) {
+        throw const FormatException('Unsupported leave details');
+      }
       await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
@@ -772,6 +778,30 @@ final class EmployeeLeaves {
         if (rows.isEmpty || rows.single[3] != 'pending') {
           throw const OperationConflict();
         }
+        final details = await cipher.decrypt(
+          rows.single[5] as List<int>,
+          company: company,
+          employee: employee,
+        );
+        if (status == 'approved' &&
+            details.keys.any((key) => key != 'note')) {
+          throw const FormatException('Unsupported leave details');
+        }
+        // T047 validates the exact day facts at the decision date. Booking
+        // the balance and consumption record together belongs to T050.
+        final consumptionPreview = status == 'approved'
+            ? await EmployeeLeaveBalanceEngine(
+                pool,
+                cipher,
+              ).previewConsumptionWithinTransaction(
+                tx,
+                company: company,
+                employee: employee,
+                leaveType: rows.single[0] as String,
+                startsOn: rows.single[1] as String,
+                endsOn: rows.single[2] as String,
+              )
+            : null;
         final nextVersion = version + 1;
         await tx.execute(
           Sql.named('''
@@ -812,11 +842,12 @@ final class EmployeeLeaves {
           'ends_on': rows.single[2],
           'status': status,
           'version': nextVersion,
-          'details': await cipher.decrypt(
-            rows.single[5] as List<int>,
-            company: company,
-            employee: employee,
-          ),
+          'details': details,
+          if (consumptionPreview != null)
+            'consumption_preview': {
+              'unit': consumptionPreview['unit'],
+              'quantity': consumptionPreview['quantity'],
+            },
         };
       },
     );
