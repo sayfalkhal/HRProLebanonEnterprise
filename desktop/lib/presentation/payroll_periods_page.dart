@@ -183,6 +183,56 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
     return '${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
   }
 
+  String _componentHistoryContext(
+    BuildContext context,
+    Map row,
+    Map run,
+  ) {
+    final periodStart = run['starts_on']?.toString();
+    final periodEnd = run['ends_on']?.toString();
+    final enteredBy = row['entered_by']?.toString();
+    final createdAt = row['created_at']?.toString();
+    final labels = <String>[];
+    if (periodStart != null && periodEnd != null) {
+      labels.add(
+        _periodText(
+          context,
+          'فترة الرواتب: $periodStart — $periodEnd',
+          'Payroll period: $periodStart — $periodEnd',
+          'Période de paie : $periodStart — $periodEnd',
+        ),
+      );
+    }
+    if (createdAt != null) {
+      labels.add(
+        _periodText(
+          context,
+          'سُجّل في $createdAt',
+          'Recorded at $createdAt',
+          'Enregistré le $createdAt',
+        ),
+      );
+    }
+    if (enteredBy != null) {
+      labels.add(
+        _periodText(
+          context,
+          'معرّف المستخدم الذي أدخل البند: $enteredBy',
+          'Entered by user ID $enteredBy',
+          'Saisi par l’identifiant utilisateur $enteredBy',
+        ),
+      );
+    }
+    return labels.join(' · ');
+  }
+
+  String _componentBatchLimitError(BuildContext context) => _periodText(
+    context,
+    'يمكن إدخال 500 بنداً كحد أقصى في العملية الواحدة.',
+    'A single import can contain at most 500 entries.',
+    'Une importation peut contenir au maximum 500 lignes.',
+  );
+
   String _absenceBasisLabel(BuildContext context, String basis) =>
       switch (basis) {
         'scheduled_workday' => _periodText(
@@ -1937,6 +1987,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                           'external_reference': references[id]!.trim(),
                       });
                     }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
+                    }
                     if (result.isEmpty) {
                       setDialogState(
                         () => inputError = _periodText(
@@ -2320,6 +2376,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         'legal_reviewed_on': date,
                       });
                     }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
+                    }
                     if (result.isEmpty) {
                       setDialogState(
                         () => inputError = _periodText(
@@ -2603,6 +2665,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         'amount_minor': minor.toString(),
                         'reason': reason,
                       });
+                    }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
                     }
                     if (result.isEmpty) {
                       setDialogState(
@@ -2892,6 +2960,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         'amount_minor': minor.toString(),
                         'reason': reason,
                       });
+                    }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
                     }
                     if (result.isEmpty) {
                       setDialogState(
@@ -3211,6 +3285,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         'amount_minor': minor.toString(),
                         'reason': reason,
                       });
+                    }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
                     }
                     if (result.isEmpty) {
                       setDialogState(
@@ -3563,6 +3643,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                         'reason': reason,
                         'approval_reference': approvalReference,
                       });
+                    }
+                    if (result.length > 500) {
+                      setDialogState(
+                        () => inputError = _componentBatchLimitError(context),
+                      );
+                      return;
                     }
                     if (result.isEmpty) {
                       setDialogState(
@@ -7052,12 +7138,15 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                   '${commission['employee_no']} · ${commission['currency']} ${_money('${commission['amount_minor']}')}',
                 ),
                 subtitle: Text(
-                  _periodText(
-                    context,
-                    'المرجع: ${commission['external_reference'] ?? '—'}',
-                    'Reference: ${commission['external_reference'] ?? '—'}',
-                    'Référence : ${commission['external_reference'] ?? '—'}',
-                  ),
+                  [
+                    _periodText(
+                      context,
+                      'المرجع: ${commission['external_reference'] ?? '—'}',
+                      'Reference: ${commission['external_reference'] ?? '—'}',
+                      'Référence : ${commission['external_reference'] ?? '—'}',
+                    ),
+                    _componentHistoryContext(context, commission, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
                 ),
               ),
           ],
@@ -7078,7 +7167,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                 title: Text(
                   '${bonus['employee_no']} · ${bonus['currency']} ${_money('${bonus['amount_minor']}')}',
                 ),
-                subtitle: Text('${bonus['reason']}'),
+                subtitle: Text(
+                  [
+                    '${bonus['reason']}',
+                    _componentHistoryContext(context, bonus, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
+                ),
               ),
           ],
           if ((details['incentives'] as List? ?? const []).isNotEmpty) ...[
@@ -7098,7 +7192,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                 title: Text(
                   '${incentive['employee_no']} · ${incentive['currency']} ${_money('${incentive['amount_minor']}')}',
                 ),
-                subtitle: Text('${incentive['reason']}'),
+                subtitle: Text(
+                  [
+                    '${incentive['reason']}',
+                    _componentHistoryContext(context, incentive, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
+                ),
               ),
           ],
           if ((details['earnings'] as List? ?? const []).isNotEmpty) ...[
@@ -7118,7 +7217,12 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                 title: Text(
                   '${earning['employee_no']} · ${earning['earning_name']} · ${earning['currency']} ${_money('${earning['amount_minor']}')}',
                 ),
-                subtitle: Text('${earning['reason']}'),
+                subtitle: Text(
+                  [
+                    '${earning['reason']}',
+                    _componentHistoryContext(context, earning, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
+                ),
               ),
           ],
           if ((details['custom_deductions'] as List? ?? const [])
@@ -7140,7 +7244,10 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                   '${deduction['employee_no']} · ${deduction['deduction_name']} · ${deduction['currency']} ${_money('${deduction['amount_minor']}')}',
                 ),
                 subtitle: Text(
-                  '${deduction['reason']} · ${deduction['approval_reference']}',
+                  [
+                    '${deduction['reason']} · ${deduction['approval_reference']}',
+                    _componentHistoryContext(context, deduction, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
                 ),
               ),
           ],
@@ -7164,7 +7271,10 @@ class _PayrollPeriodsPageState extends ConsumerState<PayrollPeriodsPage> {
                   '${deduction['employee_no']} · ${deduction['deduction_name']} · ${deduction['currency']} ${_money('${deduction['amount_minor']}')}',
                 ),
                 subtitle: Text(
-                  '${deduction['reason']} · ${deduction['legal_basis']} · ${deduction['approval_reference']} · ${deduction['legal_source_url']} · ${deduction['legal_reviewed_on']}',
+                  [
+                    '${deduction['reason']} · ${deduction['legal_basis']} · ${deduction['approval_reference']} · ${deduction['legal_source_url']} · ${deduction['legal_reviewed_on']}',
+                    _componentHistoryContext(context, deduction, run),
+                  ].where((value) => value.isNotEmpty).join('\n'),
                 ),
               ),
           ],
