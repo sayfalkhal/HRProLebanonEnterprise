@@ -71,6 +71,8 @@ final class OrganizationRequest {
               fields: values,
             );
       jsonReply(res, unit == null ? 201 : 200, {'organization_unit': record});
+    } on FormatException {
+      jsonReply(res, 400, {'error': 'invalid_organization'});
     } on OperationDenied {
       jsonReply(res, 403, {'error': 'forbidden'});
     } on OperationConflict {
@@ -194,3 +196,4 @@ final class OrganizationRequest {
     return fields;
   }
 }
+
