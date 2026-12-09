@@ -29,9 +29,8 @@ void main() {
       expect(createRule, contains("'employee_group': employeeGroup"));
       expect(createRule, contains('requireActiveBranches: true'));
 
-      // The T039 storage contract has no contract scope. Keep the supported
-      // selector list explicit so a future schema addition needs an intentional
-      // contract resolution and integrity path before it is considered covered.
+      // Keep the T039 request's selector list explicit; contract targeting has
+      // its own integrity path and must not be accepted by this older parser.
       expect(createRule, isNot(contains('employmentContract')));
       expect(createRule, isNot(contains('contract_id')));
     });
@@ -78,7 +77,7 @@ void main() {
         'readScheduleHolidaysByEmployee(',
         'Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(',
       );
-      expect(resolver, contains('(rule) => rule![3] == employee'));
+      expect(resolver, contains('(rule) => rule![3] == employee && rule[11] == null'));
       expect(resolver, contains('(rule) => rule![2] == branch'));
       expect(resolver, contains('(rule) => rule![4] == employmentTypeId'));
       expect(resolver, contains(".where((event) => event[3] == true)"));
@@ -98,13 +97,13 @@ void main() {
       );
       expect(resolver, contains('if (outcomes.length > 1) {'));
       expect(resolver, contains('throw const OperationConflict();'));
-      expect(resolver, contains('final matchingRules = <List<dynamic>>['));
       final matchingRuleResolution = _section(
         resolver,
-        'final matchingRules =',
+        'final peerRules =',
         'final outcomes =',
       );
-      expect(matchingRuleResolution, contains('if (directRule != null) directRule'));
+      expect(matchingRuleResolution, contains('if (branchRule != null) branchRule'));
+      expect(matchingRuleResolution, contains('...contractRules'));
       expect(resolver, contains('if (branchRule != null) branchRule'));
       expect(resolver, contains('if (employmentTypeRule != null) employmentTypeRule'));
       expect(resolver, contains('...groupRules'));
@@ -113,16 +112,17 @@ void main() {
         'final outcomes =',
         'if (outcomes.length > 1)',
       );
-      expect(outcomeResolution, contains('matchingRules.map((rule) => rule[7]).toSet()'));
+      expect(outcomeResolution, contains('directRule != null'));
+      expect(outcomeResolution, contains('peerRules.map((rule) => rule[7]).toSet()'));
       expect(resolver, contains('final hasAnyEffectiveTypeRule = rules.any('));
       expect(resolver, contains('if (employmentTypeId == null && hasAnyEffectiveTypeRule)'));
       final resolutionAuthority = _section(
         resolver,
-        'final resolutionRules =',
+        'final matchingRules = directRule == null',
         'final hasLaterBranchMutation =',
       );
-      expect(resolutionAuthority, contains('directRule == null'));
-      expect(resolutionAuthority, contains(': <List<dynamic>>[directRule]'));
+      expect(resolutionAuthority, contains('? peerRules'));
+      expect(resolutionAuthority, contains('<List<dynamic>>[directRule]'));
       final provenance = _section(
         resolver,
         'for (final rule in resolutionRules)',
@@ -134,6 +134,59 @@ void main() {
       expect(resolver, contains("'applicability_rule_sources'] = sources"));
     });
 
+    test('resolves exact contract ownership and inclusive effective boundaries', () {
+      final resolver = _section(
+        timeline,
+        'readScheduleHolidaysByEmployee(',
+        'Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(',
+      );
+      final eventRead = _section(
+        resolver,
+        'final contractEventRows =',
+        'final contractEventsByKey =',
+      );
+      expect(eventRead, contains('hr.employee_contract c'));
+      expect(eventRead, contains('c.company_id=CAST(@company AS uuid)'));
+      expect(eventRead, contains('c.employee_id=ANY(CAST(@employees AS uuid[]))'));
+      expect(eventRead, contains('e.company_id=c.company_id'));
+      expect(eventRead, contains('e.employee_id=c.employee_id'));
+      expect(eventRead, contains('e.contract_id=c.id'));
+      expect(eventRead, contains('e.effective_on<=CAST(@to AS date)'));
+      expect(eventRead, contains('c.starts_on::text,c.ends_on::text'));
+      expect(resolver, contains('WHERE r.company_id=CAST(@company AS uuid)'));
+      expect(resolver, contains('if (contractRule[3] != employee) continue;'));
+      final resolution = _section(
+        resolver,
+        'final contractRules =',
+        'final hasAnyEffectiveTypeRule =',
+      );
+      expect(resolution, contains("contractEventsByKey['\$employee:\$contractId']"));
+      expect(resolution, contains('date.compareTo(startsOn) < 0'));
+      expect(resolution, contains('date.compareTo(endsOn) > 0'));
+      expect(resolution, contains('(event[6] as String).compareTo(date) <= 0'));
+      expect(resolution, contains('if (asOfEvents.isEmpty) throw const OperationConflict();'));
+      expect(resolution, contains('if (asOfEvents.length > 1 &&'));
+      expect(resolution, contains("if (latestEvent[7] != 'eligible') continue;"));
+      expect(resolution, isNot(contains('status')));
+      expect(resolution, isNot(contains('occurred_at')));
+    });
+
+    test('direct employee priority avoids lower scope conflicts and peer conflicts fail', () {
+      final resolver = _section(
+        timeline,
+        'readScheduleHolidaysByEmployee(',
+        'Future<Map<String, Map<String, dynamic>>> _readCompanyScheduleHolidays(',
+      );
+      expect(resolver, contains('if (directRule != null || baseStatus == \'review_required\') continue;'));
+      expect(resolver, contains('? {directRule[7]}'));
+      expect(resolver, contains(': peerRules.map((rule) => rule[7]).toSet()'));
+      expect(resolver, contains('if (outcomes.length > 1) {'));
+      expect(resolver, contains("'contract_event_id': rule[12]"));
+      expect(resolver, contains("'contract_event_version': rule[13]"));
+      expect(resolver, contains("'contract_event_effective_on': rule[14]"));
+      expect(resolver, contains("'contract_eligibility': rule[15]"));
+    });
+
     test('fails closed on hidden rules and unreviewed public dates', () {
       final resolver = _section(
         timeline,
@@ -142,8 +195,10 @@ void main() {
       );
       expect(resolver, contains('hr.attendance_has_hidden_type_holiday_rule'));
       expect(resolver, contains('hr.attendance_has_hidden_group_holiday_rule'));
+      expect(resolver, contains('hr.attendance_has_hidden_contract_holiday_rule'));
       expect(resolver, contains('if (hiddenTypeRule.single[0] == true)'));
       expect(resolver, contains('if (hiddenGroupRule.single[0] == true)'));
+      expect(resolver, contains('if (hiddenContractRule.single[0] == true)'));
       expect(resolver, contains('throw const OperationDenied();'));
       expect(resolver, contains("if (baseStatus != 'review_required')"));
       expect(resolver, contains("'review_required'"));
@@ -173,6 +228,14 @@ void main() {
       expect(resolver, contains('expected_holiday_ids'));
       expect(resolver, contains('expected_rule_source_count'));
       expect(resolver, contains('if (sources.length != expectedSources ||'));
+      expect(resolver, contains('src.contract_event_id::text'));
+      expect(resolver, contains('e.id=src.contract_event_id'));
+      expect(resolver, contains("source['contract_eligibility'] != 'eligible'"));
+      expect(resolver, contains("source['contract_event_id'] != source['event_record_id']"));
+      expect(resolver, contains("'contract_event_id': row[11]"));
+      expect(resolver, contains('source[\'contract_event_effective_on\']'));
+      expect(resolver, contains("sourceKinds.length >= 2 ||"));
+      expect(resolver, contains("sources.every((source) => source['source_kind'] == 'contract')"));
       expect(resolver, contains('sourceKinds.difference('));
       expect(resolver, contains("} else if (closedEvent == null) {"));
       expect(resolver, contains('// Existing closed periods predate F26 snapshots'));
