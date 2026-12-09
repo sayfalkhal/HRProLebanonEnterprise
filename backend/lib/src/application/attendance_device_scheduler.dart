@@ -53,13 +53,35 @@ final class AttendanceDeviceSchedule {
 
 /// Explicit retry delays supplied by configuration; no policy defaults here.
 final class AttendanceDeviceRetryPolicy {
+  /// Converts explicitly persisted whole-second delays without adding a retry
+  /// when the supplied list is empty.
+  factory AttendanceDeviceRetryPolicy.fromConfig(
+    Iterable<int> retryDelaysSeconds,
+  ) {
+    final seconds = retryDelaysSeconds.toList(growable: false);
+    if (seconds.length > 4 ||
+        seconds.any((value) => value < 0 || value > 604800)) {
+      throw ArgumentError.value(
+        seconds,
+        'retryDelaysSeconds',
+        'Use at most four delays between zero and 604800 seconds',
+      );
+    }
+    return AttendanceDeviceRetryPolicy(
+      seconds.map((value) => Duration(seconds: value)),
+    );
+  }
+
   AttendanceDeviceRetryPolicy(Iterable<Duration> retryDelays)
     : retryDelays = List<Duration>.unmodifiable(retryDelays) {
-    if (this.retryDelays.any((delay) => delay.isNegative)) {
+    if (this.retryDelays.length > 4 ||
+        this.retryDelays.any(
+          (delay) => delay.isNegative || delay > const Duration(days: 7),
+        )) {
       throw ArgumentError.value(
         this.retryDelays,
         'retryDelays',
-        'Retry delays cannot be negative',
+        'Use at most four delays between zero and seven days',
       );
     }
   }
