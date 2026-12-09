@@ -192,6 +192,7 @@ final class _EmployeeProfileDialogState
   String? _pendingServiceEventDraft;
   String? _pendingServiceEventOperation;
   bool _canManageTravelRequests = false;
+  int _travelRequestAccessGeneration = 0;
 
   @override
   void initState() {
@@ -201,7 +202,18 @@ final class _EmployeeProfileDialogState
     if (widget.canReadSensitive) _loadTravelRequestAccess();
   }
 
+  @override
+  void didUpdateWidget(covariant EmployeeProfileDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.canReadSensitive == widget.canReadSensitive) return;
+    _recordFutures.clear();
+    _canManageTravelRequests = false;
+    _travelRequestAccessGeneration++;
+    if (widget.canReadSensitive) _loadTravelRequestAccess();
+  }
+
   Future<void> _loadTravelRequestAccess() async {
+    final generation = ++_travelRequestAccessGeneration;
     final token = ref.read(sessionProvider);
     if (token == null) return;
     try {
@@ -210,11 +222,15 @@ final class _EmployeeProfileDialogState
         widget.company.id,
         employeeId: widget.employee.id,
       );
-      if (mounted) {
+      if (mounted &&
+          widget.canReadSensitive &&
+          generation == _travelRequestAccessGeneration) {
         setState(() => _canManageTravelRequests = result.capabilities.canManage);
       }
     } catch (_) {
-      if (mounted) setState(() => _canManageTravelRequests = false);
+      if (mounted && generation == _travelRequestAccessGeneration) {
+        setState(() => _canManageTravelRequests = false);
+      }
     }
   }
 
@@ -326,7 +342,7 @@ final class _EmployeeProfileDialogState
                       ],
                     ),
                   ),
-                  if (_canManageTravelRequests)
+                  if (widget.canReadSensitive && _canManageTravelRequests)
                     IconButton(
                       key: const ValueKey('employee-profile-travel-requests'),
                       tooltip: _profileText(
