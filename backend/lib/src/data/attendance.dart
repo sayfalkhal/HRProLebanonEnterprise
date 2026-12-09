@@ -31,6 +31,15 @@ String _minuteLabel(int value) =>
     '${(value ~/ 60).toString().padLeft(2, '0')}:'
     '${(value % 60).toString().padLeft(2, '0')}';
 
+int? _optionalOvertimeFactorBasisPoints(Object? value) {
+  if (value == null) return null;
+  try {
+    return overtimeFactorBasisPoints(value);
+  } on FormatException {
+    return null;
+  }
+}
+
 int? _scheduleRequiredWorkMinutes(Map<String, dynamic> schedule) {
   final override = schedule['required_work_minutes'];
   if (override is int) return override;
@@ -2184,19 +2193,18 @@ final class Attendance {
             company: company,
             employee: 'attendance-overtime-request:$requestId',
           );
-          final factor = overtimeFactorBasisPoints(reason['overtime_factor']);
+          final factor = _optionalOvertimeFactorBasisPoints(
+            reason['overtime_factor'],
+          );
+          if (factor == null) invalidOvertimeSnapshot = true;
           approvedOvertime.add({
             'request_id': requestId,
             'work_date': date,
             'minutes': approvedMinutes,
             'factor_basis_points': factor,
-            'factor': overtimeDecimal(factor),
+            'factor': factor == null ? null : overtimeDecimal(factor),
             'category': reason['overtime_factor_category'] is String
                 ? reason['overtime_factor_category']
-                : day['holiday_scope'] == 'company'
-                ? 'company_holiday'
-                : day['holiday_public_reference_present'] == true
-                ? 'public_holiday'
                 : day['overtime_factor_category'],
             'required_work_minutes': day['required_work_minutes'],
             'scheduled_work_minutes': day['scheduled_work_minutes'],
@@ -2587,6 +2595,7 @@ final class Attendance {
     var totalReviewable = 0;
     var totalWeightedOvertimeUnits = 0;
     var hasWeightedOvertime = false;
+    var hasUnweightedOvertime = false;
     var totalDayOffWorked = 0;
     var totalCompanyHolidayWorked = 0;
     var totalPublicReferenceHolidayWorked = 0;
@@ -2681,7 +2690,9 @@ final class Attendance {
           : 0;
       final roundingMode = scheduled?['rounding_mode'] as String? ?? 'nearest';
       final minimumOvertimeMinutes =
-          scheduled?['minimum_overtime_minutes'] as int? ?? 0;
+          scheduled?['minimum_overtime_minutes'] as int?;
+      final minimumOvertimeMinutesForCalculation =
+          minimumOvertimeMinutes ?? 0;
       final result = calculateAttendanceDay(
         dayEvents,
         schedule: startsAt == null || endsAt == null
@@ -2772,18 +2783,20 @@ final class Attendance {
                 result.reviewableOvertimeAfterMinutes;
       final overtimeReviewableMinutes = applyOvertimeMinimum(
         overtimeCandidateMinutes,
-        minimumOvertimeMinutes,
+        minimumOvertimeMinutesForCalculation,
       );
-      final overtimeCategory = holiday?['holiday_scope'] == 'company'
-          ? OvertimeDayCategory.companyHoliday
-          : scheduled != null && !isWorkday
-          ? OvertimeDayCategory.weeklyRest
-          : OvertimeDayCategory.workday;
+      final overtimeCategory = overtimeDayCategory(
+        isApplicableHoliday: holiday != null,
+        hasSchedule: scheduled != null,
+        isWorkday: isWorkday,
+      );
       final overtimeFactors = scheduled?['overtime_multipliers'] as Map?;
-      final overtimeFactor = overtimeFactorBasisPoints(
+      final overtimeFactor = _optionalOvertimeFactorBasisPoints(
         overtimeFactors?[overtimeCategory.key],
       );
-      final weightedOvertimeUnits = overtimeReviewableMinutes * overtimeFactor;
+      final weightedOvertimeUnits = overtimeFactor == null
+          ? null
+          : overtimeReviewableMinutes * overtimeFactor;
       final overtimeBelowMinimumMinutes =
           overtimeCandidateMinutes > 0 && overtimeReviewableMinutes == 0
           ? overtimeCandidateMinutes
@@ -2892,16 +2905,20 @@ final class Attendance {
             ? workedMinutes
             : 0,
         'overtime_candidate_minutes': overtimeCandidateMinutes,
-        'overtime_minimum_met':
-            overtimeReviewableMinutes > 0 ||
-            (minimumOvertimeMinutes == 0 && overtimeCandidateMinutes == 0),
+        'overtime_minimum_met': minimumOvertimeMinutes == null
+            ? null
+            : overtimeReviewableMinutes > 0 ||
+                  (minimumOvertimeMinutes == 0 &&
+                      overtimeCandidateMinutes == 0),
         'overtime_below_minimum_minutes': overtimeBelowMinimumMinutes,
         'overtime_reviewable_minutes': overtimeReviewableMinutes,
         'overtime_factor_category': overtimeCategory.key,
-        'overtime_factor': overtimeDecimal(overtimeFactor),
-        'weighted_overtime_reviewable_minutes': overtimeDecimal(
-          weightedOvertimeUnits,
-        ),
+        'overtime_factor': overtimeFactor == null
+            ? null
+            : overtimeDecimal(overtimeFactor),
+        'weighted_overtime_reviewable_minutes': weightedOvertimeUnits == null
+            ? null
+            : overtimeDecimal(weightedOvertimeUnits),
         'missing_punches': missing,
         'duplicate_count': result.duplicateEventIds.length,
         'invalid_count': result.invalidEventIds.length,
@@ -2938,10 +2955,15 @@ final class Attendance {
         hasNightWindow = true;
       }
       totalReviewable += overtimeReviewableMinutes;
-      totalWeightedOvertimeUnits += weightedOvertimeUnits;
+      if (weightedOvertimeUnits != null) {
+        totalWeightedOvertimeUnits += weightedOvertimeUnits;
+      }
       hasWeightedOvertime |=
           overtimeReviewableMinutes > 0 &&
+          overtimeFactor != null &&
           overtimeFactor != overtimeFactorScale;
+      hasUnweightedOvertime |=
+          overtimeReviewableMinutes > 0 && overtimeFactor == null;
       totalDayOffWorked += dayResult['day_off_work_minutes'] as int;
       totalCompanyHolidayWorked +=
           dayResult['company_holiday_work_minutes'] as int;
@@ -2981,9 +3003,10 @@ final class Attendance {
         'overtime_below_minimum_days': totalOvertimeBelowMinimumDays,
         'night_work_minutes': hasNightWindow ? totalNightWork : null,
         'overtime_reviewable_minutes': totalReviewable,
-        'weighted_overtime_reviewable_minutes': overtimeDecimal(
-          totalWeightedOvertimeUnits,
-        ),
+        'weighted_overtime_reviewable_minutes': hasUnweightedOvertime
+            ? null
+            : overtimeDecimal(totalWeightedOvertimeUnits),
+        'weighted_overtime_available': !hasUnweightedOvertime,
         'has_weighted_overtime': hasWeightedOvertime,
         'day_off_work_minutes': totalDayOffWorked,
         'company_holiday_work_minutes': totalCompanyHolidayWorked,
@@ -3058,7 +3081,9 @@ final class Attendance {
               company: company,
               employee: 'attendance-overtime-decision:$id',
             );
-      final factor = overtimeFactorBasisPoints(reason['overtime_factor']);
+      final factor = _optionalOvertimeFactorBasisPoints(
+        reason['overtime_factor'],
+      );
       final requestedMinutes = row[5] as int;
       final approvedMinutes = row[10] as int?;
       result.add({
@@ -3069,17 +3094,17 @@ final class Attendance {
         'work_date': row[3],
         'potential_minutes': row[4],
         'requested_minutes': requestedMinutes,
-        'overtime_factor': overtimeDecimal(factor),
+        'overtime_factor': factor == null ? null : overtimeDecimal(factor),
         'overtime_factor_category': reason['overtime_factor_category'],
-        'weighted_requested_minutes': overtimeDecimal(
-          requestedMinutes * factor,
-        ),
+        'weighted_requested_minutes': factor == null
+            ? null
+            : overtimeDecimal(requestedMinutes * factor),
         'reason': reason['reason'],
         'requested_by': requester,
         'created_at': row[8],
         'status': decision ?? 'pending',
         'approved_minutes': approvedMinutes,
-        'weighted_approved_minutes': approvedMinutes == null
+        'weighted_approved_minutes': approvedMinutes == null || factor == null
             ? null
             : overtimeDecimal(approvedMinutes * factor),
         'decision_reason': decisionReason?['reason'],
@@ -3087,7 +3112,7 @@ final class Attendance {
         'decided_at': row[13],
         'can_decide':
             allowed.single[0] == true && decision == null && requester != actor,
-        'can_request': allowed.single[0] == true && decision == 'rejected',
+        'can_request': false,
       });
     }
     return result;
@@ -3135,6 +3160,7 @@ final class Attendance {
             'holiday',
           }.contains(day['status']) ||
           potential < 1 ||
+          requestedMinutes < 1 ||
           requestedMinutes > potential) {
         throw const OperationConflict();
       }
@@ -3150,22 +3176,25 @@ final class Attendance {
         employee,
         localStart.single[0] as DateTime,
       );
+      if (day['minimum_overtime_minutes'] is! int) {
+        throw const OperationConflict();
+      }
+      final factorUnits = requiredOvertimeFactorBasisPoints(
+        day['overtime_factor'],
+      );
       final duplicate = await tx.execute(
         Sql.named('''
           SELECT EXISTS(
             SELECT 1 FROM hr.attendance_overtime_request r
-            LEFT JOIN hr.attendance_overtime_decision d
-              ON d.company_id=r.company_id AND d.request_id=r.id
             WHERE r.company_id=CAST(@company AS uuid)
               AND r.employee_id=CAST(@employee AS uuid)
-              AND r.work_date=CAST(@day AS date)
-              AND (d.id IS NULL OR d.decision='approved'))
+              AND r.work_date=CAST(@day AS date))
         '''),
         parameters: {'company': company, 'employee': employee, 'day': workDate},
       );
       if (duplicate.single[0] == true) throw const OperationConflict();
       final id = _uuidV4();
-      final factor = day['overtime_factor'] as String;
+      final factor = overtimeDecimal(factorUnits);
       final encryptedReason = await cipher.encrypt(
         {
           'reason': reason.trim(),
@@ -3210,7 +3239,7 @@ final class Attendance {
         'requested_minutes': requestedMinutes,
         'overtime_factor': factor,
         'weighted_requested_minutes': overtimeDecimal(
-          requestedMinutes * overtimeFactorBasisPoints(factor),
+          requestedMinutes * factorUnits,
         ),
         'status': 'pending',
       };
@@ -3242,12 +3271,16 @@ final class Attendance {
     ]),
     mutate: (tx) async {
       await lockAttendanceCompany(tx, company);
+      if (decision != 'approved' && decision != 'rejected') {
+        throw const FormatException('Invalid overtime decision.');
+      }
       final requests = await tx.execute(
         Sql.named('''
           SELECT employee_id::text,work_date::text,requested_minutes,
             requested_by::text,reason_ciphertext
           FROM hr.attendance_overtime_request
           WHERE company_id=CAST(@company AS uuid) AND id=CAST(@request AS uuid)
+          FOR UPDATE
         '''),
         parameters: {'company': company, 'request': request},
       );
@@ -3301,12 +3334,16 @@ final class Attendance {
             approvedMinutes > currentPotential) {
           throw const OperationConflict();
         }
+        if (day['minimum_overtime_minutes'] is! int) {
+          throw const OperationConflict();
+        }
+        requiredOvertimeFactorBasisPoints(day['overtime_factor']);
         final requestDetails = await cipher.decrypt(
           requests.single[4] as List<int>,
           company: company,
           employee: 'attendance-overtime-request:$request',
         );
-        final factor = overtimeFactorBasisPoints(
+        final factor = requiredOvertimeFactorBasisPoints(
           requestDetails['overtime_factor'],
         );
         weightedApprovedMinutes = overtimeDecimal(approvedMinutes * factor);
