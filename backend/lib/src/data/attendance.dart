@@ -2203,8 +2203,10 @@ final class Attendance {
               settlementMethod == 'compensatory_leave') {
             final compensatoryLeaveMinutes =
                 decisionReason['compensatory_leave_minutes'];
-            if (compensatoryLeaveMinutes != approvedMinutes) {
+            if (compensatoryLeaveMinutes is! int ||
+                compensatoryLeaveMinutes != approvedMinutes) {
               invalidOvertimeSnapshot = true;
+              continue;
             }
             compensatoryLeaveEntitlements.add({
               'request_id': requestId,
@@ -2215,9 +2217,11 @@ final class Attendance {
             });
             continue;
           }
-          if ((settlementMethod != null && settlementMethod != 'financial') ||
+          if ((settlementMethod != null && settlementMethod != 'financial' &&
+                  settlementMethod != 'cash') ||
               decisionReason['compensatory_leave_minutes'] != null) {
             invalidOvertimeSnapshot = true;
+            continue;
           }
           final reason = await cipher.decrypt(
             request[4] as List<int>,
@@ -3436,7 +3440,7 @@ final class Attendance {
         {
           'reason': reason.trim(),
           if (decision == 'approved')
-            'settlement_method': settlement!.choice.name,
+            'settlement_method': settlement!.choice.apiValue,
           if (decision == 'approved' && settlement!.isCompensatoryLeave)
             'compensatory_leave_minutes':
                 settlement!.compensatoryLeaveMinutes,
