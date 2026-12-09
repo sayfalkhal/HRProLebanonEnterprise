@@ -219,8 +219,8 @@ class EmployeeWorkbookPreview {
     }
 
     final rows = <EmployeeImportRow>[];
-    final seenEmployeeNumbers = <String>{};
-    final seenEmails = <String>{};
+    final employeeNumberRows = <String, List<int>>{};
+    final emailRows = <String, List<int>>{};
     for (var index = headerIndex + 1; index < sourceRows.length; index++) {
       final sourceRow = sourceRows[index];
       final values = <String, String>{};
@@ -307,13 +307,16 @@ class EmployeeWorkbookPreview {
           when !{'not_tracked', 'device', 'mobile', 'manual'}.contains(value)) {
         error ??= 'attendance_method_invalid';
       }
-      if (employeeNo.isNotEmpty &&
-          !seenEmployeeNumbers.add(employeeNo.toUpperCase())) {
-        error ??= 'duplicate_in_workbook';
+      if (employeeNo.isNotEmpty) {
+        employeeNumberRows
+            .putIfAbsent(employeeNo.toUpperCase(), () => <int>[])
+            .add(rows.length);
       }
       final email = personal['email'] as String? ?? '';
-      if (email.isNotEmpty && !seenEmails.add(email.toLowerCase())) {
-        error ??= 'duplicate_in_workbook';
+      if (email.isNotEmpty) {
+        emailRows
+            .putIfAbsent(email.toLowerCase(), () => <int>[])
+            .add(rows.length);
       }
       rows.add(
         EmployeeImportRow(
@@ -328,7 +331,24 @@ class EmployeeWorkbookPreview {
       );
     }
     if (rows.isEmpty) throw const FormatException('rows_missing');
-    return EmployeeWorkbookPreview(rows: rows, sheetName: sheetName);
+    final duplicateRowIndexes = <int>{
+      for (final indexes in employeeNumberRows.values)
+        if (indexes.length > 1) ...indexes,
+      for (final indexes in emailRows.values)
+        if (indexes.length > 1) ...indexes,
+    };
+    final validatedRows = [
+      for (var index = 0; index < rows.length; index++)
+        if (duplicateRowIndexes.contains(index))
+          EmployeeImportRow(
+            rowNumber: rows[index].rowNumber,
+            fields: rows[index].fields,
+            errorCode: 'duplicate_in_workbook',
+          )
+        else
+          rows[index],
+    ];
+    return EmployeeWorkbookPreview(rows: validatedRows, sheetName: sheetName);
   }
 
   static String? _fieldForHeader(String text) {
