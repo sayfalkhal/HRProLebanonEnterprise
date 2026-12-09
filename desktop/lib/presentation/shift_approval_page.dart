@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 7086)
+Total output lines: 667
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -348,17 +351,7 @@ class _ShiftPolicyTabState extends ConsumerState<_ShiftPolicyTab> {
                 ),
                 IconButton(
                   key: ValueKey('shift-approval-stage-remove-${index + 1}'),
-                  onPressed: _saving ? null : () => _removeReviewer(_reviewerIds[index]),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ]),
-            ),
-          ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          key: const ValueKey('shift-approval-policy-save'),
-          onPressed: _saving || _reviewerIds.isEmpty ? null : _save,
-          icon: const Icon(Icons.save_outlined),
+                  onPressed: _saving ? null : () => _removeReviewer(_revi…86 tokens truncated… icon: const Icon(Icons.save_outlined),
           label: Text(_saving
               ? _shiftApprovalText(context, 'جارٍ الحفظ…', 'Saving…', 'Enregistrement…')
               : _shiftApprovalText(context, 'حفظ السياسة المرتبة', 'Save ordered policy', 'Enregistrer la politique ordonnée')),
@@ -517,9 +510,9 @@ class _ShiftReviewQueueTabState extends ConsumerState<_ShiftReviewQueueTab> {
     padding: const EdgeInsets.all(16),
     children: [
       Text(_shiftApprovalText(context,
-        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط. تتبع الموافقات ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع؛ لا يطبق الجدول قبل اكتمالها جميعاً.',
-        'This queue shows only your next assigned step. Reviews follow branch order, then step order within each branch; schedules apply only after every required approval.',
-        'Cette file affiche uniquement votre prochaine étape. Les révisions suivent l’ordre des succursales puis celui des étapes dans chaque succursale ; le planning ne s’applique qu’après toutes les approbations.',
+        'تعرض هذه القائمة الخطوة التالية المخصصة لك فقط، ولا تعرض الطلبات المرتبطة بهويتك كموظف. تتبع الموافقات ترتيب الفروع ثم ترتيب الخطوات داخل كل فرع؛ لا يطبق الجدول قبل اكتمالها جميعاً.',
+        'This queue shows only your next assigned step and excludes requests involving your employee identity. Reviews follow branch order, then step order within each branch; schedules apply only after every required approval.',
+        'Cette file affiche uniquement votre prochaine étape et exclut les demandes liées à votre identité d’employé. Les révisions suivent l’ordre des succursales puis celui des étapes dans chaque succursale ; le planning ne s’applique qu’après toutes les approbations.',
       )),
       const SizedBox(height: 12),
       Align(
