@@ -17,6 +17,14 @@ void main() {
   final dialog =
       File('../desktop/lib/presentation/employee_compensation.dart')
           .readAsStringSync();
+  final promotionData =
+      File('lib/src/data/employee_promotions.dart').readAsStringSync();
+  final promotionRequest =
+      File('lib/src/infrastructure/employee_promotion_request.dart')
+          .readAsStringSync();
+  final promotionDialog =
+      File('../desktop/lib/presentation/employee_promotion.dart')
+          .readAsStringSync();
   final history = _section(
     data,
     'Future<List<Map<String, dynamic>>> history(',
@@ -72,6 +80,41 @@ void main() {
     'Future<void> _save() async {',
     'String _amountSummary(',
   );
+  final promotionDateParser = _section(
+    promotionRequest,
+    'String _date(Object? value) {',
+    'String _text(Object? value,',
+  );
+  final promotionUIValidation = _section(
+    promotionDialog,
+    'String? _validate() {',
+    'double? _parseAmount(',
+  );
+  final promotionSave = _section(
+    promotionDialog,
+    'Future<void> _promote() async {',
+    'Future<void> _pickDate() async {',
+  );
+  final promotionHistoryLoad = _section(
+    promotionDialog,
+    'Future<void> _load() async {',
+    'String? _validate() {',
+  );
+  final promotionPrivacyUpdate = _section(
+    promotionDialog,
+    'void didUpdateWidget(',
+    '@override\n  void dispose()',
+  );
+  final promotionHistory = _section(
+    promotionData,
+    'Future<List<Map<String, dynamic>>> history(',
+    'Future<Map<String, dynamic>> promote(',
+  );
+  final promote = _section(
+    promotionData,
+    'Future<Map<String, dynamic>> promote(',
+    'Future<void> _actor(',
+  );
 
   group('T026 compensation integrity source contract (NOT RUN)', () {
     test('salary history is sensitive, tenant scoped, encrypted and ordered', () {
@@ -105,6 +148,18 @@ void main() {
       expect(add, contains('INSERT INTO hr.audit_event'));
       expect(add, isNot(contains('DELETE FROM hr.employee_compensation')));
       expect(add, isNot(contains('UPDATE hr.employee_compensation')));
+      expect(add, contains('MAX(revision)'));
+      expect(add, contains('effective_from=CAST(@effective AS date)'));
+    });
+
+    test('valid same-date compensation history advances immutable revisions', () {
+      expect(add, contains('MAX(revision)'));
+      expect(add, contains('revisionRows.single[0]'));
+      expect(add, contains('INSERT INTO hr.employee_compensation'));
+      expect(add, contains('version=@version'));
+      expect(add, contains('INSERT INTO hr.employee_history'));
+      expect(add, isNot(contains('UPDATE hr.employee_compensation')));
+      expect(add, isNot(contains('DELETE FROM hr.employee_compensation')));
     });
 
     test('bulk effective-dated increase rejects stale, duplicate and retroactive conflicts', () {
@@ -180,6 +235,80 @@ void main() {
       expect(save, contains('version: _version'));
       expect(dialog, contains('if (_canManageCompensation)'));
       expect(dialog, contains("'Add salary with effective date'"));
+    });
+
+    test('promotion effective date rejects year zero and invalid calendar days', () {
+      expect(promotionDateParser, contains("RegExp(r'^\\d{4}-\\d{2}-\\d{2}$')"));
+      expect(promotionDateParser, contains('DateTime.tryParse(value)'));
+      expect(promotionDateParser, contains('toIso8601String().substring(0, 10)'));
+      expect(promotionDateParser, contains('int.parse(value.substring(0, 4)) < 1'));
+      expect(promotionUIValidation, contains('int.parse(date.substring(0, 4)) < 1'));
+      expect(promotionUIValidation, contains('DateTime.tryParse(date)'));
+    });
+
+    test('promotion and effective-dated compensation commit as one history event', () {
+      expect(promote, contains('operations.apply('));
+      expect(promote, contains("permission: 'employee.manage'"));
+      expect(promote, contains("'employee.read_sensitive'"));
+      expect(promote, contains('scopeEmployee: employee'));
+      expect(promote, contains("'salary': salary"));
+      expect(promote, contains("'compensation': compensation"));
+      expect(promote, contains('INSERT INTO hr.employee_compensation'));
+      expect(promote, contains('effective_from,revision,payload_ciphertext'));
+      expect(promote, contains('INSERT INTO hr.employee_promotion'));
+      expect(promote, contains('INSERT INTO hr.employee_history'));
+      expect(promote, contains("'employee_promoted'"));
+      expect(promote, contains('INSERT INTO hr.audit_event'));
+      expect(promote, contains('revisionRows'));
+      expect(promote, isNot(contains('UPDATE hr.employee_compensation')));
+      expect(promote, isNot(contains('DELETE FROM hr.employee_compensation')));
+      expect(promote, contains('version=@version'));
+      expect(promote, contains('FOR UPDATE OF e,p'));
+    });
+
+    test('promotion history remains sensitive, tenant-scoped and append-only', () {
+      expect(promotionHistory, contains("'employee.read_sensitive'"));
+      expect(promotionHistory, contains('company_id=CAST(@company AS uuid)'));
+      expect(promotionHistory, contains('employee_id=CAST(@employee AS uuid)'));
+      expect(promotionHistory, contains('await cipher.decrypt('));
+      expect(promotionHistory, contains('ORDER BY effective_from DESC'));
+      expect(promote, contains('cipher.encrypt('));
+      expect(promote, isNot(contains('UPDATE hr.employee_promotion')));
+      expect(promote, isNot(contains('DELETE FROM hr.employee_promotion')));
+    });
+
+    test('promotion replay and duplicate submissions use operation and version guards', () {
+      expect(promote, contains('operation: operation'));
+      expect(promote, contains('canonicalInput:'));
+      expect(promote, contains('version'));
+      expect(promote, contains('effectiveFrom'));
+      expect(promote, contains('FOR UPDATE OF e,p'));
+      expect(promote, contains('e.version=@version'));
+      expect(promotionRequest, contains('expectedVersion(request)'));
+      expect(promotionRequest, contains('operationId(request)'));
+      expect(promotionSave, contains('newOperationId()'));
+      expect(promotionSave, contains('version: widget.employee.version'));
+      expect(promotionSave, contains('salary: _salaryPayload()'));
+    });
+
+    test('promotion UI clears stale sensitive history and blocks unauthorized salary changes', () {
+      expect(promotionHistoryLoad, contains('!widget.employee.canReadSensitive'));
+      expect(promotionHistoryLoad, contains('_historyGeneration'));
+      expect(promotionHistoryLoad, contains('generation == _historyGeneration'));
+      expect(promotionDialog, contains('didUpdateWidget('));
+      expect(promotionDialog, contains('_history = []'));
+      expect(promotionDialog, contains('_includeSalary = false'));
+      expect(promotionPrivacyUpdate, contains('managerAccessChanged'));
+      expect(promotionPrivacyUpdate, contains('_newTitle.clear()'));
+      expect(promotionPrivacyUpdate, contains('_reason.clear()'));
+      expect(promotionPrivacyUpdate, contains('_reviewing = false'));
+      expect(promotionPrivacyUpdate, contains('_saved = false'));
+      expect(promotionPrivacyUpdate, contains('_useManagedTitle = false'));
+      expect(promotionPrivacyUpdate, contains('_managedTitleId = null'));
+      expect(promotionDialog, contains('You do not have permission to view promotion history.'));
+      expect(promotionDialog, contains('widget.canManage && widget.employee.canReadSensitive'));
+      expect(promotionSave, contains('!_canManagePromotion'));
+      expect(promotionDialog, contains('onChanged: _canManagePromotion && !_saving'));
     });
   });
 }
