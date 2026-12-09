@@ -3124,13 +3124,16 @@ final class Attendance {
       final requestedMinutes = row[5] as int;
       final approvedMinutes = row[10] as int?;
       final storedSettlementMethod = decisionReason?['settlement_method'];
+      final storedLeaveMinutes = decisionReason?['compensatory_leave_minutes'];
       final isCompensatoryLeave =
-          storedSettlementMethod == 'compensatoryLeave' ||
-          storedSettlementMethod == 'compensatory_leave';
+          (storedSettlementMethod == 'compensatoryLeave' ||
+              storedSettlementMethod == 'compensatory_leave') &&
+          approvedMinutes != null && approvedMinutes > 0 &&
+          storedLeaveMinutes is int && storedLeaveMinutes == approvedMinutes;
       final isFinancialSettlement =
-          storedSettlementMethod == null ||
-          storedSettlementMethod == 'financial' ||
-          storedSettlementMethod == 'cash';
+          (storedSettlementMethod == null ||
+              storedSettlementMethod == 'financial' ||
+              storedSettlementMethod == 'cash') && storedLeaveMinutes == null;
       final settlementMethod = decision == 'approved'
           ? isCompensatoryLeave
                 ? 'compensatory_leave'
