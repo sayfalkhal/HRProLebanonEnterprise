@@ -135,4 +135,138 @@ void main() {
     expect(paid.workedMinutes, 300);
     expect(paid.nightWorkMinutes, 240);
   });
+
+  test('unmatched clock events do not create unverified worked time', () {
+    final unmatchedOut = calculateAttendanceDay([
+      AttendanceEvent(id: 'orphan-out', at: at('08:00'), kind: 'out'),
+    ]);
+    final danglingIn = calculateAttendanceDay([
+      AttendanceEvent(id: 'open-in', at: at('09:00'), kind: 'in'),
+    ]);
+
+    expect(unmatchedOut.workedMinutes, 0);
+    expect(unmatchedOut.missingEventIds, ['orphan-out']);
+    expect(unmatchedOut.firstIn, isNull);
+    expect(unmatchedOut.lastOut, isNull);
+    expect(danglingIn.workedMinutes, 0);
+    expect(danglingIn.missingEventIds, ['open-in']);
+    expect(danglingIn.firstIn, at('09:00'));
+    expect(danglingIn.lastOut, isNull);
+  });
+
+  test('classifies conflicting clock and break transitions by event ID', () {
+    final result = calculateAttendanceDay([
+      AttendanceEvent(id: 'shift-in', at: at('09:00'), kind: 'in'),
+      AttendanceEvent(id: 'stray-break-end', at: at('09:30'), kind: 'break_end'),
+      AttendanceEvent(id: 'shift-out', at: at('10:00'), kind: 'out'),
+      AttendanceEvent(id: 'second-out', at: at('10:30'), kind: 'out'),
+      AttendanceEvent(id: 'second-in', at: at('11:00'), kind: 'in'),
+      AttendanceEvent(id: 'break-start', at: at('12:00'), kind: 'break_start'),
+      AttendanceEvent(id: 'in-during-break', at: at('12:15'), kind: 'in'),
+      AttendanceEvent(id: 'break-end', at: at('12:30'), kind: 'break_end'),
+      AttendanceEvent(id: 'final-out', at: at('13:00'), kind: 'out'),
+    ]);
+
+    expect(result.workedMinutes, 150);
+    expect(result.missingEventIds, ['second-out']);
+    expect(result.invalidEventIds, ['stray-break-end', 'in-during-break']);
+    expect(result.firstIn, at('09:00'));
+    expect(result.lastOut, at('13:00'));
+  });
+
+  test('an unclosed break leaves its unobserved interval uncounted', () {
+    final result = calculateAttendanceDay(
+      [
+        AttendanceEvent(id: 'in', at: at('09:00'), kind: 'in'),
+        AttendanceEvent(id: 'break-start', at: at('12:00'), kind: 'break_start'),
+      ],
+      paidBreaks: true,
+    );
+
+    expect(result.workedMinutes, 180);
+    expect(result.paidBreakMinutes, 0);
+    expect(result.unpaidBreakMinutes, 0);
+    expect(result.missingEventIds, ['break-start']);
+  });
+
+  test('unions overlapping night windows for an overnight scheduled shift', () {
+    final nextDay(String time) => DateTime.parse('2026-06-02T$time:00+03:00');
+    final result = calculateAttendanceDay(
+      [
+        AttendanceEvent(id: 'in', at: at('21:30'), kind: 'in'),
+        AttendanceEvent(id: 'out', at: nextDay('05:00'), kind: 'out'),
+      ],
+      schedule: AttendanceSchedule(
+        startsAt: at('21:30'),
+        endsAt: nextDay('03:00'),
+      ),
+      nightWindows: [
+        (at('22:00'), nextDay('02:00')),
+        (nextDay('00:00'), nextDay('04:00')),
+      ],
+    );
+
+    expect(result.workedMinutes, 450);
+    expect(result.nightWorkMinutes, 360);
+    expect(result.overtimeBeforeMinutes, 0);
+    expect(result.overtimeAfterMinutes, 120);
+    expect(result.firstIn, at('21:30'));
+    expect(result.lastOut, nextDay('05:00'));
+  });
+
+  test('aggregates confirmed fractional overtime segments before rounding', () {
+    final result = calculateAttendanceDay(
+      [
+        AttendanceEvent(
+          id: 'in',
+          at: DateTime.parse('2026-06-01T08:57:00+03:00'),
+          kind: 'in',
+        ),
+        AttendanceEvent(
+          id: 'break-start-1',
+          at: DateTime.parse('2026-06-01T08:57:40+03:00'),
+          kind: 'break_start',
+        ),
+        AttendanceEvent(
+          id: 'break-end-1',
+          at: DateTime.parse('2026-06-01T08:58:20+03:00'),
+          kind: 'break_end',
+        ),
+        AttendanceEvent(
+          id: 'break-start-2',
+          at: DateTime.parse('2026-06-01T08:59:00+03:00'),
+          kind: 'break_start',
+        ),
+        AttendanceEvent(
+          id: 'break-end-2',
+          at: DateTime.parse('2026-06-01T09:00:00+03:00'),
+          kind: 'break_end',
+        ),
+        AttendanceEvent(
+          id: 'break-start-3',
+          at: DateTime.parse('2026-06-01T09:00:40+03:00'),
+          kind: 'break_start',
+        ),
+        AttendanceEvent(
+          id: 'break-end-3',
+          at: DateTime.parse('2026-06-01T09:01:00+03:00'),
+          kind: 'break_end',
+        ),
+        AttendanceEvent(
+          id: 'out',
+          at: DateTime.parse('2026-06-01T09:01:40+03:00'),
+          kind: 'out',
+        ),
+      ],
+      schedule: AttendanceSchedule(
+        startsAt: at('09:00'),
+        endsAt: at('09:00'),
+      ),
+    );
+
+    expect(result.overtimeBeforeMinutes, 1);
+    expect(result.overtimeAfterMinutes, 1);
+    expect(result.reviewableOvertimeBeforeMinutes, 1);
+    expect(result.reviewableOvertimeAfterMinutes, 1);
+  });
 }
