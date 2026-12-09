@@ -9,6 +9,11 @@ import 'package:hrpro_backend/src/security/field_cipher.dart';
 import 'package:hrpro_backend/src/security/passwords.dart';
 import 'package:postgres/postgres.dart';
 
+// Connector execution remains disabled until the connector contract and its
+// verification are approved. The API exposes configuration and persisted
+// run state, but this process does not start a sync worker.
+const attendanceDeviceSyncWorkerEnabled = false;
+
 Future<void> main(List<String> arguments) async {
   final bootstrap =
       arguments.length == 1 && arguments.single == '--bootstrap-admin';
@@ -81,6 +86,9 @@ Future<void> main(List<String> arguments) async {
         'event': 'api_started',
         'port': server.port,
         'tls': context != null,
+        'attendance_device_sync_worker': attendanceDeviceSyncWorkerEnabled
+            ? 'enabled'
+            : 'disabled',
       }),
     );
     await for (final req in server) {
