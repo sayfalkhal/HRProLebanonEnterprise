@@ -571,8 +571,7 @@ final class Attendance {
       actor: actor,
       company: company,
       operation: operation,
-     
- permission: 'employee.manage',
+      permission: 'employee.manage',
       resolveScopeBranches: (tx) =>
           _resolveDeviceEmployeeScope(tx, company, device, employee),
       scopePermissions: const ['employee.manage', 'employee.read_sensitive'],
@@ -1093,8 +1092,7 @@ final class Attendance {
     operation: operation,
     permission: 'employee.manage',
     canonicalInput: jsonEncode([
-      'attendance.company_holiday.crea
-te',
+      'attendance.company_holiday.create',
       date,
       nameAr,
       nameEn,
@@ -1662,7 +1660,6 @@ te',
       final occurredAt = (row[4] as DateTime).toUtc();
       seen.add(
         '${row[1] ?? meta['employee_code'] ?? '?'}:'
-
         '${occurredAt.microsecondsSinceEpoch}:${row[5]}',
       );
     }
@@ -2220,8 +2217,7 @@ te',
       });
     }
     return {
-  
-    'from': from,
+      'from': from,
       'to': to,
       'timezone': 'Asia/Beirut',
       'branch_id': branch,
@@ -2733,8 +2729,7 @@ te',
         'night_window_start_time': nightWindowsByStartDate[day]?['start_time'],
         'night_window_end_time': nightWindowsByStartDate[day]?['end_time'],
         'night_window_effective_from':
-            nightWindowsByStartDate[da
-y]?['effective_from'],
+            nightWindowsByStartDate[day]?['effective_from'],
         'break_policy': paidBreaks ? 'paid' : 'unpaid',
         'paid_break_minutes': result.paidBreakMinutes,
         'unpaid_break_minutes': result.unpaidBreakMinutes,
@@ -3264,8 +3259,7 @@ y]?['effective_from'],
           c.reason_ciphertext,c.requested_by::text,c.created_at::text,
           COALESCE(assignment.employee_id,p.employee_id)::text,e.employee_no,
           p.occurred_at,p.direction,d.decision,d.reason_ciphertext,
-          e.branch_id::text,source_de
-vice.branch_id::text,
+          e.branch_id::text,source_device.branch_id::text,
           hr.attendance_punch_has_access(p.company_id,p.id,'employee.manage')
         FROM hr.attendance_correction c
         JOIN hr.attendance_punch p
@@ -3803,8 +3797,7 @@ vice.branch_id::text,
           final expectedHolidayIds = <String>{};
           for (final dayEntry in employeeEntry.value.entries) {
             for (final holidayValue in dayEntry.value.values) {
-      
-        if (holidayValue is Map<String, dynamic>) {
+              if (holidayValue is Map<String, dynamic>) {
                 expectedHolidayIds.add(holidayValue['id'] as String);
               }
             }
@@ -4344,8 +4337,7 @@ vice.branch_id::text,
       '''),
       parameters: {
         'company': company,
-     
-   'employee': employee,
+        'employee': employee,
         'at': at.toUtc(),
         'direction': direction,
         'excluding': excluding,
@@ -4932,8 +4924,7 @@ vice.branch_id::text,
   ) async {
     final branchRows = await tx.execute(
       Sql.named('''
-        SELECT hr.attendance_branch_is_active(
-CAST(@company AS uuid),
+        SELECT hr.attendance_branch_is_active(CAST(@company AS uuid),
           CAST(@branch AS uuid))
       '''),
       parameters: {'company': company, 'branch': branch},
@@ -5017,4 +5008,3 @@ CAST(@company AS uuid),
         '${value.substring(20)}';
   }
 }
-
