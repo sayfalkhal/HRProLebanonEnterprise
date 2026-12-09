@@ -1,20 +1,23 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'attendance_device_connector.dart';
+
 /// Reads already-decoded attendance rows from an explicitly configured source.
 ///
-/// Implementations own source access and must provide a stable [source_key]
-/// for every row. This interface deliberately does not prescribe a device
-/// protocol, SDK, or transport.
-abstract interface class DeviceAttendanceReader {
+/// Implementations own source access and must not assume a device protocol,
+/// SDK, or transport. This boundary does not connect to a physical device.
+abstract interface class ZktecoAttendanceReader {
   Future<List<Map<String, Object?>>> readRecords();
 }
 
-/// Reads, validates, and normalizes device rows for the existing attendance
-/// import contract.
-class ZktecoConnector {
+/// ZKTeco manufacturer adapter for neutral, already-decoded attendance rows.
+///
+/// Normalization and stable source-key generation are delegated to
+/// [AttendanceMovement.normalize].
+class ZktecoConnector implements AttendanceDeviceAdapter {
   ZktecoConnector({
-    required DeviceAttendanceReader reader,
+    required ZktecoAttendanceReader reader,
     int maxAttempts = 3,
     Duration retryDelay = const Duration(milliseconds: 250),
   }) : _reader = reader,
@@ -22,35 +25,52 @@ class ZktecoConnector {
        _retryDelay = _validateRetryDelay(retryDelay);
 
   static const int maxBatchSize = 500;
-  static const Set<String> supportedDirections = {
-    'in',
-    'out',
-    'break_start',
-    'break_end',
-    'unknown',
-  };
   static final RegExp _timestampWithOffset = RegExp(
     r'^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$',
   );
 
-  final DeviceAttendanceReader _reader;
+  final ZktecoAttendanceReader _reader;
   final int _maxAttempts;
   final Duration _retryDelay;
 
-  /// Returns rows using the field names accepted by the current import API.
-  ///
-  /// Only connection and timeout failures from the reader are retried.
-  /// Validation errors are returned immediately and no partial batch is ever
-  /// returned. Rows are preserved in source order; duplicate handling remains
-  /// the responsibility of the attendance importer.
-  Future<List<Map<String, dynamic>>> readAndNormalize() async {
+  @override
+  String get manufacturer => 'zkteco';
+
+  @override
+  String get adapterVersion => 'zkteco-neutral-record-v1';
+
+  /// Reads a complete batch and delegates each row to the shared movement
+  /// normalizer. Input rows use `external_user_code`, `occurred_at`
+  /// (DateTime or an offset-bearing timestamp string), `direction`, and an
+  /// optional `source_event_id`. The normalizer generates stable source and
+  /// idempotency keys; rows and their order are preserved without deduping.
+  Future<List<AttendanceMovement>> readAndNormalize({
+    required String deviceId,
+  }) async {
     final rawRecords = await _readWithRetry();
     if (rawRecords.isEmpty || rawRecords.length > maxBatchSize) {
       throw const FormatException('Invalid device attendance record count');
     }
 
-    return rawRecords.map(_normalizeRecord).toList(growable: false);
+    return rawRecords
+        .map((record) => _normalizeRecord(deviceId, record))
+        .toList(growable: false);
   }
+
+  @override
+  AttendanceMovement normalize({
+    required String deviceId,
+    required String externalUserCode,
+    required DateTime occurredAt,
+    required Object direction,
+    String? sourceEventId,
+  }) => AttendanceMovement.normalize(
+    deviceId: deviceId,
+    externalUserCode: externalUserCode,
+    occurredAt: occurredAt,
+    direction: direction,
+    sourceEventId: sourceEventId,
+  );
 
   Future<List<Map<String, Object?>>> _readWithRetry() async {
     for (var attempt = 1; ; attempt++) {
@@ -65,50 +85,43 @@ class ZktecoConnector {
     }
   }
 
-  Map<String, dynamic> _normalizeRecord(Map<String, Object?> raw) {
-    final userCodeValue = raw['external_user_code'];
-    if (userCodeValue is! String) {
-      throw const FormatException('Invalid external user code');
-    }
-    final userCode = userCodeValue.trim();
-    if (userCodeValue.contains('\u0000') ||
-        userCode.isEmpty ||
-        userCode.runes.length > 160) {
+  AttendanceMovement _normalizeRecord(
+    String deviceId,
+    Map<String, Object?> raw,
+  ) {
+    final externalUserCode = raw['external_user_code'];
+    if (externalUserCode is! String) {
       throw const FormatException('Invalid external user code');
     }
 
-    final timestampValue = raw['occurred_at'];
-    if (timestampValue is! String ||
-        !_timestampWithOffset.hasMatch(timestampValue)) {
-      throw const FormatException('Timestamp must include an offset');
-    }
-    final parsedTimestamp = DateTime.tryParse(timestampValue);
-    if (parsedTimestamp == null) {
-      throw const FormatException('Invalid timestamp');
-    }
-
+    final occurredAt = _readTimestamp(raw['occurred_at']);
     final direction = raw['direction'];
-    if (direction is! String || !supportedDirections.contains(direction)) {
+    if (direction == null) {
       throw const FormatException('Invalid attendance direction');
     }
 
-    final sourceKeyValue = raw['source_key'];
-    if (sourceKeyValue is! String) {
-      throw const FormatException('Invalid source key');
-    }
-    final sourceKey = sourceKeyValue.trim();
-    if (sourceKeyValue.contains('\u0000') ||
-        sourceKey.isEmpty ||
-        sourceKey.runes.length > 200) {
-      throw const FormatException('Invalid source key');
+    final sourceEventIdValue = raw['source_event_id'];
+    if (sourceEventIdValue != null && sourceEventIdValue is! String) {
+      throw const FormatException('Invalid source event id');
     }
 
-    return <String, dynamic>{
-      'external_user_code': userCode,
-      'occurred_at': parsedTimestamp.toUtc().toIso8601String(),
-      'direction': direction,
-      'source_key': sourceKey,
-    };
+    return normalize(
+      deviceId: deviceId,
+      externalUserCode: externalUserCode,
+      occurredAt: occurredAt,
+      direction: direction,
+      sourceEventId: sourceEventIdValue as String?,
+    );
+  }
+
+  DateTime _readTimestamp(Object? value) {
+    if (value is DateTime) return value;
+    if (value is! String || !_timestampWithOffset.hasMatch(value)) {
+      throw const FormatException('Timestamp must include an offset');
+    }
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) throw const FormatException('Invalid timestamp');
+    return parsed;
   }
 
   static int _validateMaxAttempts(int value) {
