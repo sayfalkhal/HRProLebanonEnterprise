@@ -6,6 +6,8 @@ import 'package:postgres/postgres.dart';
 import '../application/idempotent_operations.dart';
 import '../application/leave_balance_configuration.dart';
 import '../security/field_cipher.dart';
+import 'employee_leave_balance_engine.dart';
+import 'leave_consumption_ledger.dart';
 import 'schedule_timeline.dart';
 
 final class EmployeeLeaves {
@@ -639,6 +641,11 @@ final class EmployeeLeaves {
       cipher.fingerprint(jsonEncode(details)),
     ]),
     mutate: (tx) async {
+      // Internal callers must use the supported note-only details shape.
+      // The HTTP request parser controls its own accepted payload fields.
+      if (details.keys.any((key) => key != 'note')) {
+        throw const FormatException('Unsupported leave details');
+      }
       await _requireSensitive(tx, company, employee);
       final employees = await tx.execute(
         Sql.named('''
@@ -772,6 +779,75 @@ final class EmployeeLeaves {
         if (rows.isEmpty || rows.single[3] != 'pending') {
           throw const OperationConflict();
         }
+        final details = await cipher.decrypt(
+          rows.single[5] as List<int>,
+          company: company,
+          employee: employee,
+        );
+        if (status == 'approved' &&
+            details.keys.any((key) => key != 'note')) {
+          throw const FormatException('Unsupported leave details');
+        }
+        final consumptionPreview = status == 'approved'
+            ? await EmployeeLeaveBalanceEngine(
+                pool,
+                cipher,
+              ).previewConsumptionWithinTransaction(
+                tx,
+                company: company,
+                employee: employee,
+                leaveType: rows.single[0] as String,
+                startsOn: rows.single[1] as String,
+                endsOn: rows.single[2] as String,
+              )
+            : null;
+        String? consumptionQuantity;
+        String? consumptionUnit;
+        String? selectedPolicyId;
+        int? selectedPolicyVersion;
+        String? selectedRuleId;
+        if (consumptionPreview != null) {
+          final quantity = consumptionPreview['quantity'];
+          final unit = consumptionPreview['unit'];
+          final facts = consumptionPreview['daily_facts'];
+          if (quantity is! String ||
+              !RegExp(r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?$')
+                  .hasMatch(quantity) ||
+              unit is! String ||
+              !{'days', 'hours'}.contains(unit) ||
+              facts is! List ||
+              facts.isEmpty ||
+              facts.first is! Map) {
+            throw const LeaveBalanceUnresolved();
+          }
+          final firstFact = Map<String, dynamic>.from(facts.first as Map);
+          final policyId = firstFact['policy_id'];
+          final policyVersion = firstFact['policy_version'];
+          final ruleId = firstFact['rule_id'];
+          if (policyId is! String ||
+              policyVersion is! int ||
+              ruleId is! String) {
+            throw const LeaveBalanceUnresolved();
+          }
+          // The current consumption ledger stores one dated event per leave.
+          // A request crossing a policy or rule boundary cannot be represented
+          // by one balance debit and must be split before approval.
+          for (final rawFact in facts) {
+            if (rawFact is! Map) throw const LeaveBalanceUnresolved();
+            final fact = Map<String, dynamic>.from(rawFact);
+            if (fact['policy_id'] != policyId ||
+                fact['policy_version'] != policyVersion ||
+                fact['rule_id'] != ruleId ||
+                fact['unit'] != unit) {
+              throw const LeaveBalanceUnresolved();
+            }
+          }
+          consumptionQuantity = quantity;
+          consumptionUnit = unit;
+          selectedPolicyId = policyId;
+          selectedPolicyVersion = policyVersion;
+          selectedRuleId = ruleId;
+        }
         final nextVersion = version + 1;
         await tx.execute(
           Sql.named('''
@@ -805,6 +881,74 @@ final class EmployeeLeaves {
           action: 'employee.leave_status_changed',
           changed: 'status',
         );
+        Map<String, dynamic>? balanceAdjustment;
+        Map<String, dynamic>? consumptionRecord;
+        if (consumptionQuantity != null &&
+            !RegExp(r'^0(?:\.0+)?$').hasMatch(consumptionQuantity)) {
+          final leaveType = rows.single[0] as String;
+          // The ledger records one aggregate event at the request start date.
+          // Policy and rule boundaries were rejected
+          // above because they require separate dated events.
+          final effectiveOn = rows.single[1] as String;
+          final expectedVersion = await tx.execute(
+            Sql.named('''
+              SELECT COALESCE(MAX(ledger_version),0)
+              FROM hr.employee_leave_balance_ledger
+              WHERE company_id=CAST(@company AS uuid)
+                AND employee_id=CAST(@employee AS uuid)
+                AND leave_type=@leave_type
+            '''),
+            parameters: {
+              'company': company,
+              'employee': employee,
+              'leave_type': leaveType,
+            },
+          );
+          // Separate child receipts share this transaction with the leave
+          // decision; a failed debit or consumption insert rolls all back.
+          final balanceOperation = _uuidV4();
+          final consumptionOperation = _uuidV4();
+          balanceAdjustment = await EmployeeLeaveBalanceEngine(
+            pool,
+            cipher,
+          ).adjust(
+            actor: actor,
+            company: company,
+            employee: employee,
+            operation: balanceOperation,
+            ledgerVersion: expectedVersion.single[0] as int,
+            leaveType: leaveType,
+            amount: '-$consumptionQuantity',
+            unit: consumptionUnit!,
+            effectiveOn: effectiveOn,
+            source: {
+              'kind': 'approved_employee_leave',
+              'leave_id': leave,
+              'leave_version': nextVersion,
+            },
+            reason: 'Approved leave consumption',
+            autoAllocateExpiringLots: true,
+            approvedLeaveId: leave,
+            expectedPolicyId: selectedPolicyId!,
+            expectedPolicyVersion: selectedPolicyVersion!,
+            expectedRuleId: selectedRuleId!,
+            withinTransaction: tx,
+          );
+          consumptionRecord = await LeaveConsumptionLedger(
+            pool,
+          ).recordConsumption(
+            actor: actor,
+            company: company,
+            employee: employee,
+            leave: leave,
+            leaveVersion: nextVersion,
+            operation: consumptionOperation,
+            amount: consumptionQuantity,
+            unit: consumptionUnit!,
+            effectiveOn: effectiveOn,
+            withinTransaction: tx,
+          );
+        }
         return {
           'id': leave,
           'leave_type': rows.single[0],
@@ -812,11 +956,16 @@ final class EmployeeLeaves {
           'ends_on': rows.single[2],
           'status': status,
           'version': nextVersion,
-          'details': await cipher.decrypt(
-            rows.single[5] as List<int>,
-            company: company,
-            employee: employee,
-          ),
+          'details': details,
+          if (consumptionPreview != null)
+            'consumption_preview': {
+              'unit': consumptionPreview['unit'],
+              'quantity': consumptionPreview['quantity'],
+            },
+          if (balanceAdjustment != null)
+            'balance_ledger_version': balanceAdjustment['ledger_version'],
+          if (consumptionRecord != null)
+            'consumption_id': consumptionRecord['id'],
         };
       },
     );
