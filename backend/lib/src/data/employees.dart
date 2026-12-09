@@ -1503,6 +1503,8 @@ final class Employees {
 
   (String, String)? _classifyBulkFailure(ServerException error) {
     return switch (error.code) {
+      // The client exposes a SQLSTATE here, not a trustworthy constraint-level
+      // duplicate diagnosis. Keep uniqueness and version conflicts indistinct.
       '23505' || 'P0409' => ('conflict', 'employee_conflict'),
       '23514' || '22023' || '22P02' || '22007' =>
         ('invalid', 'invalid_employee'),
