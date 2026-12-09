@@ -99,6 +99,12 @@ void main() {
       expect(resolver, contains('if (outcomes.length > 1) {'));
       expect(resolver, contains('throw const OperationConflict();'));
       expect(resolver, contains('final matchingRules = <List<dynamic>>['));
+      final matchingRuleResolution = _section(
+        resolver,
+        'final matchingRules =',
+        'final outcomes =',
+      );
+      expect(matchingRuleResolution, contains('if (directRule != null) directRule'));
       expect(resolver, contains('if (branchRule != null) branchRule'));
       expect(resolver, contains('if (employmentTypeRule != null) employmentTypeRule'));
       expect(resolver, contains('...groupRules'));
@@ -107,24 +113,25 @@ void main() {
         'final outcomes =',
         'if (outcomes.length > 1)',
       );
-      expect(outcomeResolution, contains('directRule[7]'));
-      expect(outcomeResolution, contains('matchingRules'));
+      expect(outcomeResolution, contains('matchingRules.map((rule) => rule[7]).toSet()'));
       expect(resolver, contains('final hasAnyEffectiveTypeRule = rules.any('));
       expect(resolver, contains('if (employmentTypeId == null && hasAnyEffectiveTypeRule)'));
-      expect(
+      final resolutionAuthority = _section(
         resolver,
-        contains("if (directRule != null && baseStatus != 'review_required')"),
+        'final resolutionRules =',
+        'final hasLaterBranchMutation =',
       );
-      expect(resolver, contains("'source_kind': 'employee'"));
-      final directAuthority = _section(
+      expect(resolutionAuthority, contains('directRule == null'));
+      expect(resolutionAuthority, contains(': <List<dynamic>>[directRule]'));
+      final provenance = _section(
         resolver,
-        "if (directRule != null && baseStatus != 'review_required')",
-        "} else if (baseStatus != 'review_required') {",
+        'for (final rule in resolutionRules)',
+        'final onlyGroup = resolutionRules.every',
       );
-      expect(directAuthority, contains("'applicability_source'] = 'employee'"));
-      expect(directAuthority, contains("'applicability_rule_sources': ["));
-      expect(directAuthority, contains("'rule_id': directRule[0]"));
-      expect(directAuthority, contains("'source_kind': 'employee'"));
+      expect(provenance, contains("'rule_id': rule[0]"));
+      expect(provenance, contains("? 'employee'"));
+      expect(resolver, contains('resolutionRules.single[0]'));
+      expect(resolver, contains("'applicability_rule_sources'] = sources"));
     });
 
     test('fails closed on hidden rules and unreviewed public dates', () {
