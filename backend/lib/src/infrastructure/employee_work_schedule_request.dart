@@ -112,6 +112,23 @@ final class EmployeeWorkScheduleRequest {
             )) {
           throw const FormatException('Invalid work schedule group');
         }
+        if (body.containsKey('preview_only') &&
+            body['preview_only'] is! bool) {
+          throw const FormatException('Invalid preview_only flag');
+        }
+        if (body['preview_only'] == true) {
+          final preview = await schedules.previewGroup(
+            actor: actor,
+            company: company,
+            employees: employeeIds.cast<String>(),
+            effectiveFrom: effectiveFrom,
+            schedule: _schedule(body),
+          );
+          jsonReply(request.response, 200, {
+            'assignment': {'preview_only': true, ...preview},
+          });
+          return true;
+        }
         final assignment = await schedules.assignGroup(
           actor: actor,
           company: company,
