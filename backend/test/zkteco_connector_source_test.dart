@@ -61,6 +61,24 @@ void main() {
       expect(reader.calls, 1);
     });
 
+    test('rejects normalized overflow dates, times and offsets', () async {
+      for (final timestamp in [
+        '2026-02-30T08:15:00Z',
+        '0000-01-01T08:15:00Z',
+        '2026-07-08T24:00:00Z',
+        '2026-07-08T08:60:00Z',
+        '2026-07-08T08:15:60Z',
+        '2026-07-08T08:15:00+03:60',
+      ]) {
+        final reader = _FakeReader([[_row(occurredAt: timestamp)]]);
+        await expectLater(
+          ZktecoConnector(reader: reader).readAndNormalize(deviceId: 'invalid-time'),
+          throwsFormatException,
+        );
+        expect(reader.calls, 1);
+      }
+    });
+
     test('normalizes the import fields and UTC timestamp', () async {
       final reader = _FakeReader([
         [
