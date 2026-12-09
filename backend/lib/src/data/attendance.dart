@@ -1824,11 +1824,18 @@ final class Attendance {
     ]),
     mutate: (tx) async {
       await lockAttendanceCompany(tx, company);
+      final assignmentBranches = await _resolvePunchAssignmentScope(
+        tx,
+        company,
+        punch,
+        employee,
+      );
       final punchRows = await tx.execute(
         Sql.named('''
-          SELECT 1 FROM hr.attendance_punch
+          SELECT occurred_at FROM hr.attendance_punch
           WHERE company_id=CAST(@company AS uuid)
             AND id=CAST(@punch AS uuid) AND employee_id IS NULL
+          FOR UPDATE
         '''),
         parameters: {'company': company, 'punch': punch},
       );
@@ -1843,6 +1850,12 @@ final class Attendance {
       if (punchRows.isEmpty || employeeRows.isEmpty) {
         throw const OperationConflict();
       }
+      await _requireOpenPeriodForBranches(
+        tx,
+        company,
+        punchRows.single[0] as DateTime,
+        assignmentBranches,
+      );
       final id = _uuidV4();
       final encryptedReason = await cipher.encrypt(
         {'reason': reason.trim()},
@@ -3639,7 +3652,9 @@ final class Attendance {
     actor: actor,
     company: company,
     operation: operation,
-    permission: 'employee.manage',
+    permission: event == 'reopened'
+        ? 'attendance.period.reopen'
+        : 'employee.manage',
     canonicalInput: jsonEncode([
       'attendance.period.event',
       period,
@@ -3649,6 +3664,9 @@ final class Attendance {
     mutate: (tx) async {
       await _requireRead(tx, company);
       await lockAttendanceCompany(tx, company);
+      if (event == 'reopened' && reason.trim().isEmpty) {
+        throw const OperationConflict();
+      }
       final locked = await tx.execute(
         Sql.named('''
           SELECT starts_on::text,ends_on::text FROM hr.attendance_period
@@ -3730,6 +3748,7 @@ final class Attendance {
             SELECT id::text,branch_id::text FROM hr.employee
             WHERE company_id=CAST(@company AS uuid)
             ORDER BY id
+            FOR UPDATE
           '''),
           parameters: {'company': company},
         );
