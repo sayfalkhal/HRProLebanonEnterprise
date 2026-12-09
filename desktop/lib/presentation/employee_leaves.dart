@@ -445,22 +445,27 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
       ? _leaveText(context, 'اختر تاريخاً', 'Choose a date', 'Choisir une date')
       : '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
+  int? get _requestedDays {
+    if (_starts == null || _ends == null || _ends!.isBefore(_starts!)) return null;
+    return _ends!.difference(_starts!).inDays + 1;
+  }
+
   Future<void> _pickDate(bool start) async {
     final initial = (start ? _starts : _ends) ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(1950),
-      lastDate: DateTime(2100),
+      lastDate: DateTime(2100, 12, 31),
     );
     if (picked != null) {
       setState(() {
         if (start) {
           _starts = picked;
-          if (_ends != null && _ends!.isBefore(picked)) _ends = picked;
         } else {
           _ends = picked;
         }
+        _error = null;
       });
     }
   }
@@ -536,6 +541,28 @@ class _EmployeeLeaveDialogState extends ConsumerState<EmployeeLeaveDialog> {
                 onPressed: () => _pickDate(false),
                 icon: const Icon(Icons.event_outlined),
                 label: Text('${_leaveText(context, 'إلى تاريخ', 'End date', 'Fin')}: ${_date(_ends)}'),
+              ),
+              if (_requestedDays != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _leaveText(
+                      context,
+                      'المدة: ${_requestedDays} يوم تقويمي كامل (شاملاً تاريخي البداية والنهاية).',
+                      'Duration: $_requestedDays full calendar ${_requestedDays == 1 ? 'day' : 'days'}, including both dates.',
+                      'Durée : $_requestedDays jour(s) civil(s) complet(s), dates de début et de fin incluses.',
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                _leaveText(
+                  context,
+                  'تُطلب الإجازة بأيام كاملة فقط. الطلبات بالساعات أو أنصاف الأيام غير متاحة.',
+                  'Leave is requested in full calendar days. Hourly and half-day requests are unavailable.',
+                  'Les congés se demandent en journées complètes. Les demandes à l’heure ou à la demi-journée ne sont pas disponibles.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
               TextFormField(
