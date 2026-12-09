@@ -14,6 +14,9 @@ void main() {
   final data = File('lib/src/data/employees.dart').readAsStringSync();
   final request = File('lib/src/infrastructure/employee_request.dart')
       .readAsStringSync();
+  final employeeScopeMigration = File(
+    '../db/migrations/093_branch_scope_employee_records.sql',
+  ).readAsStringSync();
 
   group('F06 employee lifecycle source contracts (NOT RUN)', () {
     test('employee routes require an authenticated actor', () {
@@ -251,7 +254,7 @@ void main() {
     });
 
     test(
-      'history stays company and employee scoped and preserves actor/version',
+      'history requires sensitive, company, and branch scoped read access',
       () {
         final historyRequest = sourceSection(
           request,
@@ -262,12 +265,66 @@ void main() {
           historyRequest,
           contains('employees.history(actor, company, employee)'),
         );
+        expect(
+          historyRequest,
+          contains('''jsonReply(request.response, 200, {
+          'history': await employees.history(actor, company, employee),
+        });'''),
+        );
 
         final history = sourceSection(
           data,
           'Future<List<Map<String, dynamic>>> history(',
           'Future<Map<String, dynamic>?> _currentJobTitleAssignment(',
         );
+        final historyAuthorization = sourceSection(
+          history,
+          'final access = await tx.execute(',
+          'final rows = await tx.execute(',
+        );
+        expect(historyAuthorization, contains('hr.lock_authorized_employee('));
+        expect(
+          historyAuthorization,
+          contains("ARRAY['employee.read_sensitive']::text[]"),
+        );
+        expect(
+          historyAuthorization,
+          contains('CAST(@company AS uuid),CAST(@employee AS uuid)'),
+        );
+        expect(
+          historyAuthorization,
+          contains("hr.can_access(CAST(@company AS uuid),'employee.read')"),
+        );
+        expect(
+          historyAuthorization,
+          contains("hr.can_access(CAST(@company AS uuid),'employee.manage')"),
+        );
+        expect(
+          historyAuthorization,
+          contains('hr.can_access_branch(CAST(@company AS uuid),scoped.branch_id'),
+        );
+        expect(
+          historyAuthorization,
+          contains('if (access.isEmpty || access.single[1] != true)'),
+        );
+        expect(historyAuthorization, contains('throw const OperationDenied()'));
+
+        final employeeScope = sourceSection(
+          employeeScopeMigration,
+          'CREATE FUNCTION hr.lock_authorized_employee(',
+          'REVOKE ALL ON FUNCTION hr.lock_authorized_employee',
+        );
+        expect(
+          employeeScope,
+          contains('WHERE e.company_id=p_company_id AND e.id=p_employee'),
+        );
+        expect(employeeScope, contains('FOR UPDATE'));
+        expect(
+          employeeScope,
+          contains('hr.can_access_branch(p_company_id,employee_branch,required_permission)'),
+        );
+        expect(employeeScope, isNot(contains('archived_at')));
+
         expect(
           history,
           contains(
@@ -321,3 +378,5 @@ void main() {
     );
   });
 }
+
+
