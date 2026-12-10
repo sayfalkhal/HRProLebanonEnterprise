@@ -101,7 +101,7 @@ void main() {
 
     test('overlap and applied schedule evidence are guarded by database functions', () {
       final appendChange = between(schedules, 'Future<Map<String, dynamic>> _appendChange(',
-          'Future<void> _requireUnclosedScheduleDates(');
+          'Future<String?> _requireUnclosedScheduleDates(');
       expect(appendChange, contains('requireNoNewScheduleConflicts('));
       expect(requestMigration, contains('employee_shift_request_date_open'));
       expect(applyMigration, contains('CREATE FUNCTION hr.employee_shift_request_apply_valid'));
