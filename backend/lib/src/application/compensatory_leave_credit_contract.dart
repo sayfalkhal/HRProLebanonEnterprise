@@ -33,9 +33,11 @@ final class CompensatoryLeaveCreditIntent {
 
   /// Stable identity for retries of this decision's credit.
   ///
-  /// A ledger adapter must use this as a unique idempotency key. Re-preparing
-  /// an intent with the same decision, company, and employee yields the same
-  /// key. The ledger must reject reuse of that key with a different payload.
+  /// A ledger adapter must use this as a unique idempotency key. The identity
+  /// is scoped to company and persisted overtime decision, so inconsistent
+  /// employee IDs cannot bypass duplicate detection. The ledger must reject
+  /// reuse of this key with a different payload, including another employee
+  /// ID or amount.
   final String idempotencyKey;
 
   /// This contract prepares a pending intent only.
@@ -109,7 +111,7 @@ final class CompensatoryLeaveCreditContract {
       entitlementMinutes: compensatoryLeaveMinutes,
       idempotencyKey:
           'compensatory-leave:v1:'
-          '$normalizedCompanyId:$normalizedDecisionId:$normalizedEmployeeId',
+          '$normalizedCompanyId:$normalizedDecisionId',
     );
   }
 

@@ -120,7 +120,7 @@ void main() {
       );
     });
 
-    test('retries keep the same idempotency key and distinct decisions cannot collide', () {
+    test('key binds company and decision; payload employee cannot be silently changed', () {
       final firstAttempt = _prepare();
       final retry = _prepare();
       final anotherDecision = _prepare(
@@ -135,7 +135,8 @@ void main() {
 
       expect(retry.idempotencyKey, firstAttempt.idempotencyKey);
       expect(anotherDecision.idempotencyKey, isNot(firstAttempt.idempotencyKey));
-      expect(anotherEmployee.idempotencyKey, isNot(firstAttempt.idempotencyKey));
+      expect(anotherEmployee.employeeId, isNot(firstAttempt.employeeId));
+      expect(anotherEmployee.idempotencyKey, firstAttempt.idempotencyKey);
       expect(anotherCompany.idempotencyKey, isNot(firstAttempt.idempotencyKey));
     });
   });
