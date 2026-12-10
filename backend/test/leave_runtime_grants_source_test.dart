@@ -23,6 +23,10 @@ void main() {
     File('../db/migrations/162_leave_carryover_reconciliation.sql')
         .readAsStringSync(),
   );
+  final policyValidationMigration = compactWhitespace(
+    File('../db/migrations/163_leave_balance_policy_validation.sql')
+        .readAsStringSync(),
+  );
   final devDb = File('../tools/start-dev-db.ps1').readAsStringSync();
 
   group('fresh install runtime grants source contract', () {
@@ -149,5 +153,25 @@ void main() {
       expect(reconciliationMigration, contains(
         'REVOKE ALL ON FUNCTION hr.guard_employee_leave_balance_allocation_reversal() FROM PUBLIC'));
     });
+
+    test('migration 163 adds policy validation without widening runtime grants', () {
+      expectInOrder(policyValidationMigration, [
+        'CREATE OR REPLACE FUNCTION hr.leave_balance_policy_has_exact_keys',
+        'CREATE OR REPLACE FUNCTION hr.leave_balance_policy_is_canonical',
+        'ALTER TABLE hr.company_leave_balance_policy',
+        'ADD CONSTRAINT company_leave_balance_policy_configuration_canonical',
+        'NOT VALID',
+      ]);
+      expect(policyValidationMigration, contains(
+        'CHECK (hr.leave_balance_policy_is_canonical(configuration,effective_from))',
+      ));
+      expect(policyValidationMigration, isNot(matches(RegExp(
+        r'\bGRANT\b[^;]*\bTO\s+PUBLIC\b',
+        caseSensitive: false,
+      ))));
+      expect(policyValidationMigration.toUpperCase(), isNot(contains('CREATE ROLE')));
+      expect(policyValidationMigration.toUpperCase(), isNot(contains('GRANT ')));
+    });
   });
 }
+
