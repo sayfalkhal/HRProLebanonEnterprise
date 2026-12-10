@@ -1538,13 +1538,13 @@ void main() {
     await tester.enterText(periodField('name'), 'Synthetic period');
     await chooseFrequency(tester, 'Custom');
     await pickPeriodDate(tester, 'start', DateTime(2027, 4, 12));
-    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 12));
+    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 18));
     await tapPeriodField(tester, 'save');
     expect(submissions, hasLength(1));
     expect(find.textContaining('Check the dates for an overlap'), findsOneWidget);
     expect(fieldValue(tester, 'name'), 'Synthetic period');
     expect(fieldValue(tester, 'start'), '2027-04-12');
-    expect(fieldValue(tester, 'end'), '2027-04-12');
+    expect(fieldValue(tester, 'end'), '2027-04-18');
 
     conflictCode = 'payroll_duplicate';
     await tapPeriodField(tester, 'save');
@@ -1552,15 +1552,15 @@ void main() {
     expect(find.text('This payroll period already exists.'), findsOneWidget);
     expect(find.textContaining('Check the dates for an overlap'), findsNothing);
     conflictCode = null;
-    await pickPeriodDate(tester, 'start', DateTime(2027, 4, 13));
-    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 13));
+    await pickPeriodDate(tester, 'start', DateTime(2027, 4, 19));
+    await pickPeriodDate(tester, 'end', DateTime(2027, 4, 19));
     await tapPeriodField(tester, 'save');
     expect(submissions, hasLength(3));
     expect(submissions.last, {
       'name': 'Synthetic period',
       'frequency': 'custom',
-      'starts_on': '2027-04-13',
-      'ends_on': '2027-04-13',
+      'starts_on': '2027-04-19',
+      'ends_on': '2027-04-19',
       'salary_proration_basis': null,
     });
     expect(fieldValue(tester, 'name'), isEmpty);
