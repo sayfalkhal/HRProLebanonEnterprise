@@ -337,27 +337,55 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
     _ => _leaveCalendarText(context, 'بانتظار القرار', 'Pending', 'En attente'),
   };
 
-  Set<String> _overlappingEmployeeIds() {
-    final counts = <String, int>{};
-    for (final event in _events) {
-      final employeeId = event['employee_id'] as String?;
-      if (employeeId != null && employeeId.isNotEmpty) {
-        counts.update(employeeId, (count) => count + 1, ifAbsent: () => 1);
+  Set<String> _overlappingEventIds() {
+    final overlapping = <String>{};
+    for (var leftIndex = 0; leftIndex < _events.length; leftIndex++) {
+      final left = _events[leftIndex];
+      final leftId = left['id'];
+      final employeeId = left['employee_id'];
+      final leftStart = DateTime.tryParse(left['starts_on']?.toString() ?? '');
+      final leftEnd = DateTime.tryParse(left['ends_on']?.toString() ?? '');
+      if (leftId is! String ||
+          employeeId is! String ||
+          leftStart == null ||
+          leftEnd == null ||
+          leftEnd.isBefore(leftStart)) {
+        continue;
+      }
+      for (var rightIndex = leftIndex + 1;
+          rightIndex < _events.length;
+          rightIndex++) {
+        final right = _events[rightIndex];
+        if (right['employee_id'] != employeeId) continue;
+        final rightId = right['id'];
+        final rightStart = DateTime.tryParse(
+          right['starts_on']?.toString() ?? '',
+        );
+        final rightEnd = DateTime.tryParse(
+          right['ends_on']?.toString() ?? '',
+        );
+        if (rightId is! String ||
+            rightStart == null ||
+            rightEnd == null ||
+            rightEnd.isBefore(rightStart) ||
+            leftStart.isAfter(rightEnd) ||
+            leftEnd.isBefore(rightStart)) {
+          continue;
+        }
+        overlapping.add(leftId);
+        overlapping.add(rightId);
       }
     }
-    return counts.entries
-        .where((entry) => entry.value > 1)
-        .map((entry) => entry.key)
-        .toSet();
+    return overlapping;
   }
 
   String _eventDateLabel(
     BuildContext context,
     Map<String, dynamic> event,
-    Set<String> overlappingEmployeeIds,
+    Set<String> overlappingEventIds,
   ) {
     final dates = '${event['starts_on']} — ${event['ends_on']}';
-    if (!overlappingEmployeeIds.contains(event['employee_id'])) return dates;
+    if (!overlappingEventIds.contains(event['id'])) return dates;
     final overlap = _leaveCalendarText(
       context,
       'تداخل تاريخي؛ راجع الطلبات',
@@ -371,7 +399,7 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final monthLabel = _monthLabel(context);
-    final overlappingEmployeeIds = _overlappingEmployeeIds();
+    final overlappingEventIds = _overlappingEventIds();
     final weekdayOffset = _month.weekday - DateTime.monday;
     final gridStart = _month.subtract(Duration(days: weekdayOffset));
     return Scaffold(
@@ -759,7 +787,7 @@ class _LeaveCalendarPageState extends ConsumerState<LeaveCalendarPage> {
                                 _eventDateLabel(
                                   context,
                                   event,
-                                  overlappingEmployeeIds,
+                                  overlappingEventIds,
                                 ),
                                 textDirection: TextDirection.ltr,
                               ),
