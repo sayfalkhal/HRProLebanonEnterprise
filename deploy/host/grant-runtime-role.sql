@@ -31,6 +31,16 @@ GRANT EXECUTE ON FUNCTION hr.leave_balance_policies_for_employee(
 REVOKE UPDATE, DELETE ON hr.employee_leave_balance_ledger,
   hr.employee_leave_balance_opening_request,
   hr.employee_leave_balance_opening_review FROM hrpro_api;
+-- T048/T051 append-only leave consumption and reversal records.
+GRANT SELECT, INSERT ON hr.employee_leave_consumption_ledger,
+  hr.employee_leave_balance_debit_link,
+  hr.employee_leave_balance_lot_allocation_reversal TO hrpro_api;
+GRANT SELECT ON hr.employee_leave_balance_lot_allocation_net TO hrpro_api;
+GRANT EXECUTE ON FUNCTION hr.leave_approval_is_non_consuming(
+  uuid,uuid,uuid,integer) TO hrpro_api;
+REVOKE UPDATE, DELETE ON hr.employee_leave_consumption_ledger,
+  hr.employee_leave_balance_debit_link,
+  hr.employee_leave_balance_lot_allocation_reversal FROM hrpro_api;
 GRANT SELECT,INSERT ON hr.expense_claim,hr.expense_claim_revision,
   hr.expense_claim_event TO hrpro_api;
 GRANT UPDATE(status,version,current_revision,updated_at) ON hr.expense_claim
@@ -337,3 +347,4 @@ GRANT EXECUTE ON FUNCTION hr.employee_shift_user_has_scope_permission(uuid,uuid,
   hr.employee_shift_request_apply_allowed(uuid,uuid),
   hr.complete_employee_shift_request_apply(uuid,uuid),
   hr.end_employee_shift_request_apply(uuid,uuid) TO hrpro_api;
+

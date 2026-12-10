@@ -1,0 +1,182 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+String section(String source, String start, String end) {
+  final first = source.indexOf(start);
+  if (first < 0) throw StateError('Missing source boundary: $start');
+  final last = source.indexOf(end, first + start.length);
+  if (last < 0) throw StateError('Missing source boundary: $end');
+  return source.substring(first, last);
+}
+
+void expectInOrder(String source, List<String> markers) {
+  var offset = 0;
+  for (final marker in markers) {
+    final index = source.indexOf(marker, offset);
+    expect(index, isNonNegative, reason: 'Missing ordered source marker: $marker');
+    offset = index + marker.length;
+  }
+}
+
+void main() {
+  final engine = File('lib/src/data/employee_leave_balance_engine.dart')
+      .readAsStringSync();
+  final leaves = File('lib/src/data/employee_leaves.dart').readAsStringSync();
+  final consumption = File('lib/src/data/leave_consumption_ledger.dart')
+      .readAsStringSync();
+  final ledgerMigration = File('../db/migrations/160_leave_consumption_ledger.sql')
+      .readAsStringSync();
+  final reversalMigration = File('../db/migrations/161_leave_reversal_workflow.sql')
+      .readAsStringSync();
+  final balance = section(
+    engine,
+    'Future<Map<String, dynamic>> balance({',
+    'Future<Map<String, dynamic>> allocationCandidates({',
+  );
+  final pendingReset = section(
+    engine,
+    'Future<bool> _hasPendingCarryoverReset(',
+    'Future<void> _authorizeEmployee(',
+  );
+  final accrue = section(
+    engine,
+    'Future<Map<String, dynamic>> accrue({',
+    'Future<Map<String, dynamic>> prepareOpening({',
+  );
+  final carryoverReset = section(
+    engine,
+    'Future<void> _applyCarryoverReset(',
+    'Future<Map<String, dynamic>?> _applyBalanceCap(',
+  );
+  final reversal = section(
+    engine,
+    'Future<Map<String, dynamic>?> reverseApprovedLeaveWithinTransaction(',
+    'Future<void> _requireNoInterveningCarryoverReset(',
+  );
+
+  group('F28 leave reconciliation source contract', () {
+    test('an unposted expiry or capped reset cannot be reported as a current balance', () {
+      expectInOrder(balance, [
+        'final pendingExpiry = await _hasPendingExpiry(',
+        'final pendingCarryoverReset = await _hasPendingCarryoverReset(',
+        'if (pendingExpiry || pendingCarryoverReset)',
+        'throw const LeaveBalanceUnresolved()',
+        'SELECT COALESCE(MAX(ledger_version),0)',
+      ]);
+      expect(balance, contains('Do not expose a stale balance'));
+      expect(balance, contains('a read never invents or writes a balance change'));
+    });
+
+    test('only provable dated accrual lots are compared with the explicit carryover limit', () {
+      expect(pendingReset, contains('SELECT min(effective_on)::text'));
+      expect(pendingReset, contains('through.difference(from).inDays > _maxDays'));
+      expect(pendingReset, contains('throw const LeaveBalanceUnresolved()'));
+      expect(pendingReset, contains('for (final date in _resetDates(from, through, policies))'));
+      expect(pendingReset, contains('if (rule.carryoverMode == \'all\' ||'));
+      expect(pendingReset, contains("event_type='carryover_expiry'"));
+      expectInOrder(pendingReset, [
+        'if (reset.single[0] == true) continue',
+        '_hasNonAccrualCarryoverSource(',
+        'accrualOnly: true',
+        'final total = await _sumLotAmounts(tx, lots)',
+        'final allowed = rule.carryoverMode == \'none\'',
+        'if (await _compareNumeric(tx, total, allowed) > 0) return true',
+      ]);
+      expect(pendingReset, contains('rule.carryoverMaximum!'));
+      expect(pendingReset, contains('return false'));
+    });
+
+    test('reset boundary is strict and a lot expires on its effective date', () {
+      expectInOrder(pendingReset, [
+        'final allowed = rule.carryoverMode == \'none\'',
+        'if (await _compareNumeric(tx, total, allowed) > 0) return true',
+        'return false',
+      ]);
+      expect(carryoverReset, contains(
+        'if (await _compareNumeric(tx, total, allowed) <= 0) return',
+      ));
+
+      // An expiry date is exclusive for restoration: on the expiry date the
+      // original lot amount is not restored; only a later expiry survives.
+      expect(reversal, contains(
+        'CASE WHEN lot.expires_on<=CAST(@effective_on AS date) THEN 0',
+      ));
+      expect(reversalMigration, contains(
+        'WHEN l.expires_on<=r.effective_on THEN 0 ELSE a.amount END',
+      ));
+      expect(reversalMigration, contains(
+        'employee_leave_balance_one_reversal_idx',
+      ));
+    });
+
+    test('balance reconciliation is read-only and respects already-posted reset events', () {
+      expect(balance, contains('_hasPendingCarryoverReset('));
+      expect(balance, contains('SELECT COALESCE(sum(amount) FILTER'));
+      expect(balance, isNot(contains('operations.apply(')));
+      expect(balance, isNot(contains('INSERT INTO hr.employee_leave_balance_ledger')));
+      expect(pendingReset, contains("AND effective_on=CAST(@date AS date)"));
+      expect(pendingReset, contains('if (reset.single[0] == true) continue'));
+      expect(pendingReset, isNot(contains('UPDATE hr.employee_leave_balance_ledger')));
+      expect(pendingReset, isNot(contains('DELETE FROM hr.employee_leave_balance_ledger')));
+    });
+
+    test('authorized accrual posts a capped reset atomically and does not repost it', () {
+      expect(accrue, contains('operations.apply('));
+      expectInOrder(accrue, [
+        'await _lockLedger(tx, company, employee, leaveType)',
+        'if (currentVersion != ledgerVersion) throw const OperationConflict()',
+        'await _processAutomaticEvents(',
+        'eventType: \'accrual\'',
+        "action: 'employee.leave_balance_accrued'",
+      ]);
+      expect(carryoverReset, contains('if (await _hasNonAccrualCarryoverSource('));
+      expect(carryoverReset, contains('accrualOnly: true'));
+      expectInOrder(carryoverReset, [
+        'final total = await _sumLotAmounts(tx, accruedLots)',
+        'final allowed = rule.carryoverMode == \'none\'',
+        'if (await _compareNumeric(tx, total, allowed) <= 0) return',
+        'final reduction = await _subtractNumeric(tx, total, allowed)',
+        "eventType: 'carryover_expiry'",
+      ]);
+      expect(carryoverReset, isNot(contains('UPDATE hr.employee_leave_balance_ledger')));
+      expect(carryoverReset, isNot(contains('DELETE FROM hr.employee_leave_balance_ledger')));
+    });
+
+    test('a leave cancellation crossing an uncertain reset remains fail-closed', () {
+      expectInOrder(reversal, [
+        'if (credit.single[1] == true)',
+        '_requireNoInterveningCarryoverReset(',
+        'LeaveConsumptionLedger(pool).reverseConsumption(',
+        'eventType: \'leave_reversal\'',
+        'INSERT INTO hr.employee_leave_balance_lot_allocation_reversal(',
+      ]);
+      expect(engine, contains("rule.carryoverMode != 'all' && _isResetAnchor"));
+      expect(engine, contains('throw const OperationConflict()'));
+      expect(ledgerMigration, contains('employee_leave_consumption_one_reversal_idx'));
+    });
+
+    test('reversal restores exact surviving amounts once and preserves dated history', () {
+      expect(reversalMigration, contains('employee_leave_balance_one_reversal_idx'));
+      expect(reversalMigration, contains('employee_leave_balance_one_consumption_reversal_idx'));
+      expect(reversalMigration, contains('employee_leave_balance_allocation_reversal_immutable'));
+      expect(reversalMigration, contains('BEFORE UPDATE OR DELETE ON hr.employee_leave_history'));
+      expect(reversalMigration, contains('BEFORE UPDATE OR DELETE ON hr.employee_leave_balance_debit_link'));
+      expect(reversalMigration, contains('BEFORE UPDATE OR DELETE ON hr.employee_leave_balance_lot_allocation_reversal'));
+      expect(reversal, contains('CASE WHEN lot.expires_on<=CAST(@effective_on AS date) THEN 0'));
+      expect(reversal, contains('reversesLedgerId: debit'));
+      expect(reversal, contains('consumptionReversalId: consumptionReversal'));
+      expect(consumption, contains('INSERT INTO hr.employee_leave_consumption_ledger'));
+      expect(consumption, isNot(contains('UPDATE hr.employee_leave_consumption_ledger')));
+      expect(consumption, isNot(contains('DELETE FROM hr.employee_leave_consumption_ledger')));
+    });
+
+    test('carryover reconciliation does not infer meaning for ambiguous sources', () {
+      expect(pendingReset, contains('_hasNonAccrualCarryoverSource('));
+      expect(pendingReset, contains('accrualOnly: true'));
+      expect(reversalMigration, contains('leave reversal crosses an unresolved carryover reset'));
+      expect(leaves, contains("action: 'employee.leave_cancelled'"));
+      expect(leaves, contains("UPDATE hr.employee_leave SET status='cancelled',version=@next"));
+    });
+  });
+}

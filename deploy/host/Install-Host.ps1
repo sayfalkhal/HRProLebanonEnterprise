@@ -178,6 +178,13 @@ try {
   $common = @('-X','-w','-h','127.0.0.1','-p',"$DatabasePort",'-U','hrpro_owner','-v','ON_ERROR_STOP=1')
   Invoke-Checked $psql ($common + @('-d','postgres','-c','CREATE DATABASE hrpro'))
   Invoke-Checked $psql ($common + @('-d','hrpro','-c','CREATE TABLE public.hr_schema_migration(version text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()); REVOKE ALL ON public.hr_schema_migration FROM PUBLIC;'))
+  # Create the least-privileged runtime role before migrations so migration
+  # grants guarded by pg_roles can apply on a fresh installation.
+  $apiPassword = [IO.File]::ReadAllText($plan.apiSettings.DatabasePasswordFile)
+  if ($apiPassword -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid generated database credential.' }
+  "CREATE ROLE hrpro_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '$apiPassword';" |
+    & $psql @common -d hrpro -q
+  if ($LASTEXITCODE) { throw 'Could not create the API database role.' }
   foreach ($migration in $migrations) {
     $hash = (Get-FileHash -LiteralPath $migration.FullName -Algorithm SHA256).Hash
     Invoke-Checked $psql ($common + @('-d','hrpro','--single-transaction','-f',$migration.FullName,'-c',"INSERT INTO public.hr_schema_migration(version,sha256) VALUES ('$($migration.Name)','$hash');"))
@@ -204,11 +211,6 @@ try {
     $OutputEncoding = $previousEncoding
     Remove-Item Env:HRPRO_DB_HOST,Env:HRPRO_DB_PORT,Env:HRPRO_DB_NAME,Env:HRPRO_DB_USER,Env:HRPRO_DB_PASSWORD -ErrorAction SilentlyContinue
   }
-  $apiPassword = [IO.File]::ReadAllText($plan.apiSettings.DatabasePasswordFile)
-  if ($apiPassword -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid generated database credential.' }
-  "CREATE ROLE hrpro_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '$apiPassword';" |
-    & $psql @common -d hrpro -q
-  if ($LASTEXITCODE) { throw 'Could not create the API database role.' }
   Invoke-Checked $psql ($common + @('-d','hrpro','-q','-f',$grantSql))
 
   $binaryPath = '"' + $hostService + '" --settings "' + $settings + '"'
@@ -297,3 +299,4 @@ try {
   $adminSecret.Dispose()
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
 }
+

@@ -267,7 +267,20 @@ final class EmployeeLeaveBalanceEngine {
       leaveType: leaveType,
       asOf: asOf,
     );
-    if (pendingExpiry) throw const LeaveBalanceUnresolved();
+    final pendingCarryoverReset = await _hasPendingCarryoverReset(
+      tx,
+      company: company,
+      employee: employee,
+      leaveType: leaveType,
+      policies: policies,
+      asOf: asOf,
+    );
+    if (pendingExpiry || pendingCarryoverReset) {
+      // Do not expose a stale balance while a dated expiry or carryover reset
+      // still needs its append-only ledger event. The manager can reconcile
+      // it through accrue(); a read never invents or writes a balance change.
+      throw const LeaveBalanceUnresolved();
+    }
     final rows = await tx.execute(
       Sql.named('''
         SELECT COALESCE(MAX(ledger_version),0),
@@ -2950,6 +2963,108 @@ final class EmployeeLeaveBalanceEngine {
     return rows.single[0] == true;
   }
 
+  Future<bool> _hasPendingCarryoverReset(
+    Session tx, {
+    required String company,
+    required String employee,
+    required String leaveType,
+    required List<_PolicyVersion> policies,
+    required String asOf,
+  }) async {
+    if (policies.every(
+      (policy) => policy.rules.every((rule) => rule.carryoverMode == 'all'),
+    )) {
+      return false;
+    }
+    final history = await _readHistory(tx, company, employee, asOf);
+    final firstLedgerDate = await tx.execute(
+      Sql.named('''
+        SELECT min(effective_on)::text
+        FROM hr.employee_leave_balance_ledger
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid) AND leave_type=@leave_type
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+      },
+    );
+    final first = firstLedgerDate.single[0] as String?;
+    if (first == null || first.compareTo(asOf) > 0) return false;
+    final from = _date(first);
+    final through = _date(asOf);
+    if (through.difference(from).inDays > _maxDays) {
+      throw const LeaveBalanceUnresolved();
+    }
+    final postedRows = await tx.execute(
+      Sql.named('''
+        SELECT effective_on::text
+        FROM hr.employee_leave_balance_ledger
+        WHERE company_id=CAST(@company AS uuid)
+          AND employee_id=CAST(@employee AS uuid)
+          AND leave_type=@leave_type AND event_type='carryover_expiry'
+          AND effective_on BETWEEN CAST(@from AS date) AND CAST(@through AS date)
+      '''),
+      parameters: {
+        'company': company,
+        'employee': employee,
+        'leave_type': leaveType,
+        'from': _dateKey(from),
+        'through': asOf,
+      },
+    );
+    final postedDates = {for (final row in postedRows) row[0] as String};
+
+    for (final date in _resetDates(from, through, policies)) {
+      final dateKey = _dateKey(date);
+      final policy = _policyAt(policies, dateKey);
+      if (policy == null) throw const LeaveBalanceUnresolved();
+      final selected = await _resolveRule(
+        tx,
+        company: company,
+        employee: employee,
+        date: dateKey,
+        configuration: policy.configuration,
+        history: history,
+      );
+      if (selected == null) throw const LeaveBalanceUnresolved();
+      final rule = selected.rule;
+      if (rule.carryoverMode == 'all' ||
+          !_isResetAnchor(rule, policy, date)) {
+        continue;
+      }
+      if (postedDates.contains(dateKey)) continue;
+
+      // Opening imports and positive adjustments do not have a defined
+      // carryability rule. Keep the balance unresolved rather than discarding
+      // or inventing an amount while inspecting a pending reset.
+      if (await _hasNonAccrualCarryoverSource(
+        tx,
+        company: company,
+        employee: employee,
+        leaveType: leaveType,
+        asOf: dateKey,
+      )) {
+        throw const LeaveBalanceUnresolved();
+      }
+      final lots = await _eligibleLots(
+        tx,
+        company,
+        employee,
+        leaveType,
+        dateKey,
+        accrualOnly: true,
+      );
+      final total = await _sumLotAmounts(tx, lots);
+      final allowed = rule.carryoverMode == 'none'
+          ? '0'
+          : rule.carryoverMaximum!;
+      if (await _compareNumeric(tx, total, allowed) > 0) return true;
+    }
+    return false;
+  }
+
   Future<void> _authorizeEmployee(
     Session tx,
     String company,
@@ -3258,3 +3373,4 @@ final class _HistoryContext {
     return found;
   }
 }
+

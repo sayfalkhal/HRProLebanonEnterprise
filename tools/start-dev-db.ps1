@@ -38,16 +38,6 @@ try {
   $dbExists = & $psql @baseArgs -d postgres -tA -c "SELECT 1 FROM pg_database WHERE datname = 'hrpro_development'"
   if ($dbExists -ne '1') { & $psql @baseArgs -d postgres -c 'CREATE DATABASE hrpro_development' }
   & $psql @baseArgs -d hrpro_development -q -c 'CREATE TABLE IF NOT EXISTS public.hr_schema_migration (version text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()); REVOKE ALL ON public.hr_schema_migration FROM PUBLIC;'
-  $files = Get-ChildItem -LiteralPath (Join-Path $root 'db\migrations') -Filter '*.sql' -File | Sort-Object Name
-  foreach ($file in $files) {
-    if ($file.Name -cnotmatch '^\d{3}_[a-z_]+\.sql$') { throw "Invalid migration name: $($file.Name)" }
-    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-    $recorded = & $psql @baseArgs -d hrpro_development -tA -c "SELECT sha256 FROM public.hr_schema_migration WHERE version = '$($file.Name)'"
-    if ($recorded -and $recorded -ne $hash) { throw "Changed applied migration: $($file.Name)" }
-    if (!$recorded) {
-      & $psql @baseArgs -d hrpro_development --single-transaction -f $file.FullName -c "INSERT INTO public.hr_schema_migration(version,sha256) VALUES ('$($file.Name)','$hash')"
-    }
-  }
   $apiPasswordFile = Join-Path $local 'api-password'
   if (!(Test-Path -LiteralPath $apiPasswordFile)) {
     [IO.File]::WriteAllText($apiPasswordFile, [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)))
@@ -59,6 +49,17 @@ try {
     "CREATE ROLE hr_dev_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '$apiPassword';" |
       & $psql @baseArgs -d hrpro_development -q
   }
+  $files = Get-ChildItem -LiteralPath (Join-Path $root 'db\migrations') -Filter '*.sql' -File | Sort-Object Name
+  foreach ($file in $files) {
+    if ($file.Name -cnotmatch '^\d{3}_[a-z_]+\.sql$') { throw "Invalid migration name: $($file.Name)" }
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    $recorded = & $psql @baseArgs -d hrpro_development -tA -c "SELECT sha256 FROM public.hr_schema_migration WHERE version = '$($file.Name)'"
+    if ($recorded -and $recorded -ne $hash) { throw "Changed applied migration: $($file.Name)" }
+    if (!$recorded) {
+      & $psql @baseArgs -d hrpro_development --single-transaction -f $file.FullName -c "INSERT INTO public.hr_schema_migration(version,sha256) VALUES ('$($file.Name)','$hash')"
+    }
+  }
+  & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT ON hr.employee_leave_consumption_ledger, hr.employee_leave_balance_debit_link, hr.employee_leave_balance_lot_allocation_reversal TO hr_dev_api; GRANT SELECT ON hr.employee_leave_balance_lot_allocation_net TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.leave_approval_is_non_consuming(uuid,uuid,uuid,integer) TO hr_dev_api; REVOKE UPDATE, DELETE ON hr.employee_leave_consumption_ledger, hr.employee_leave_balance_debit_link, hr.employee_leave_balance_lot_allocation_reversal FROM hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE ON hr.fleet_vehicle, hr.fleet_assignment TO hr_dev_api; GRANT SELECT, INSERT ON hr.fleet_service_record, hr.fleet_expense_record, hr.fleet_event TO hr_dev_api; GRANT USAGE, SELECT ON SEQUENCE hr.fleet_event_id_seq TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.fleet_scope_access(uuid,uuid,text), hr.fleet_has_read_scope(uuid), hr.fleet_vehicle_scope(uuid,uuid), hr.fleet_vehicle_history(uuid,uuid), hr.fleet_vehicle_report(uuid,uuid,date,date), hr.fleet_currency_summary(uuid,uuid,date,date) TO hr_dev_api; REVOKE UPDATE, DELETE ON hr.fleet_event, hr.fleet_service_record, hr.fleet_expense_record FROM hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE ON hr.training_provider, hr.training_instructor, hr.training_course, hr.training_session, hr.training_registration, hr.training_result TO hr_dev_api; GRANT SELECT, INSERT ON hr.training_session_instructor, hr.training_event TO hr_dev_api; GRANT USAGE, SELECT ON SEQUENCE hr.training_event_id_seq TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.training_registration_capacity_count(uuid,uuid), hr.training_can_access_any_branch(uuid,text) TO hr_dev_api; REVOKE DELETE ON hr.training_provider, hr.training_instructor, hr.training_course, hr.training_session, hr.training_registration, hr.training_result, hr.training_session_instructor FROM hr_dev_api; REVOKE UPDATE, DELETE ON hr.training_session_instructor, hr.training_event FROM hr_dev_api;'
   & $psql @baseArgs -d hrpro_development -q -c 'GRANT SELECT, INSERT, UPDATE ON hr.travel_approval_policy, hr.travel_request TO hr_dev_api; GRANT SELECT, INSERT ON hr.travel_policy_event, hr.travel_request_revision, hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event TO hr_dev_api; GRANT USAGE, SELECT ON SEQUENCE hr.travel_policy_event_id_seq, hr.travel_event_id_seq TO hr_dev_api; GRANT EXECUTE ON FUNCTION hr.travel_scope_access(uuid,uuid,text), hr.travel_manage_branches(uuid), hr.travel_eligible_reviewers(uuid,uuid), hr.travel_user_has_permission(uuid,uuid,uuid,text) TO hr_dev_api; REVOKE DELETE ON hr.travel_approval_policy, hr.travel_request, hr.travel_policy_event, hr.travel_request_revision, hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hr_dev_api; REVOKE UPDATE, DELETE ON hr.travel_policy_event, hr.travel_request_revision, hr.travel_approval_step, hr.travel_approval_decision, hr.travel_event FROM hr_dev_api;'
@@ -134,3 +135,4 @@ try {
 } finally {
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
 }
+
