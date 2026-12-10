@@ -118,7 +118,7 @@ void main() {
       expect(activeBranchLock, greaterThan(companyAccess));
       expect(receiptApply, greaterThan(activeBranchLock));
       expect(replace, contains('branch_id=CAST(@branch AS uuid)'));
-      expect(replace, contains('b.archived_at IS NULL'));
+      expect(replace, contains('SELECT archived_at IS NULL FROM hr.branch'));
       expect(replace, contains('m.company_id=CAST(@company AS uuid)'));
       expect(replace, contains('currentVersion != version'));
       expect(replace, contains("role_code<>'organization_link_corrector'"));
