@@ -123,7 +123,7 @@ void main() {
       expect(importsRoute, contains("final reason = raw['reason']"));
       expect(importsRoute, contains("final earningName = raw['earning_name']"));
       expect(importsRoute, contains("final reference = raw['external_reference']"));
-      expect(importsRoute, contains('reference.trim().contains('));
+      expect(importsRoute, contains('reference.contains('));
       expect(importsRoute, contains(r"RegExp(r'[\x00-\x1f\x7f]')"));
       expect(importsRoute, isNot(contains("raw['effective_from']")));
       for (final route in componentBatchRoutes) {
@@ -141,6 +141,8 @@ void main() {
       expect(approvedLegalDeductionRoute, contains('_isValidDate(reviewedOn)'));
       expect(strictDateParser, contains(r"RegExp(r'^\d{4}-\d{2}-\d{2}$')"));
       expect(strictDateParser, contains('parsed.toIso8601String().substring(0, 10) != value'));
+      expect(strictDateParser, contains('parsed.year < 1'));
+      expect(request, contains("'22008'"));
       expect(httpsUrlValidator, contains(r"RegExp(r'[\x00-\x20\x7f]')"));
       expect(httpsUrlValidator, contains('value.length > maxLength'));
       expect(httpsUrlValidator, contains("uri.scheme.toLowerCase() != 'https'"));
