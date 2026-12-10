@@ -268,7 +268,10 @@ final class PayrollRequest {
               parsedAmount > BigInt.parse('9223372036854775807') ||
               (reference is String &&
                   (reference.trim().isEmpty ||
-                      reference.trim().length > 120))) {
+                      reference.trim().length > 120 ||
+                      reference.contains(
+                        RegExp(r'[\x00-\x1f\x7f]'),
+                      ))) {
             throw const FormatException(
               'Invalid commission amount or reference',
             );
@@ -511,7 +514,7 @@ final class PayrollRequest {
           final sourceUrl = raw['legal_source_url'];
           final reviewedOn = raw['legal_reviewed_on'];
           final parsedUrl = sourceUrl is String
-              ? Uri.tryParse(sourceUrl)
+              ? _httpsUri(sourceUrl, maxLength: 2000)
               : null;
           if (employee is! String ||
               !RegExp(directoryUuid).hasMatch(employee) ||
@@ -528,12 +531,8 @@ final class PayrollRequest {
               approvalReference is! String ||
               sourceUrl is! String ||
               parsedUrl == null ||
-              parsedUrl.scheme != 'https' ||
-              !parsedUrl.hasAuthority ||
-              sourceUrl.length > 2000 ||
               reviewedOn is! String ||
-              !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(reviewedOn) ||
-              DateTime.tryParse(reviewedOn) == null) {
+              !_isValidDate(reviewedOn)) {
             throw const FormatException('Invalid approved legal deduction');
           }
           final parsedAmount = BigInt.parse(amount);
@@ -859,7 +858,7 @@ final class PayrollRequest {
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
         case 'P0409':
           jsonReply(request.response, 409, {'error': 'payroll_conflict'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -948,20 +947,14 @@ final class PayrollRequest {
               rateBasisPoints: item['rate_basis_points'] as int,
             ),
         ];
-        final legalUri = sourceUrl.trim().startsWith('https://')
-            ? Uri.tryParse(sourceUrl.trim())
-            : null;
+        final legalUri = _httpsUri(sourceUrl);
         if (codes.length != rawCodes.length ||
             exemptCodes.length != rawExemptCodes.length ||
             codes.toSet().intersection(exemptCodes.toSet()).isNotEmpty ||
             !validLebanonPayrollTaxBrackets(brackets) ||
             reference.trim().isEmpty ||
             reference.trim().length > 240 ||
-            sourceUrl.trim().length > 1000 ||
-            legalUri == null ||
-            legalUri.scheme != 'https' ||
-            legalUri.host.isEmpty ||
-            legalUri.userInfo.isNotEmpty) {
+            legalUri == null) {
           throw const FormatException('Invalid income tax policy');
         }
         final policy = await payroll.configurePayrollIncomeTaxPolicy(
@@ -991,7 +984,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1018,10 +1011,14 @@ final class PayrollRequest {
     }
     try {
       if (request.method == 'GET') {
+        final taxMonth = _date(request.uri.queryParameters['tax_month']);
+        if (!taxMonth.endsWith('-01')) {
+          throw const FormatException('Tax month must start on day one');
+        }
         final rates = await payroll.payrollTaxFxRates(
           actor: actor,
           company: company,
-          taxMonth: _date(request.uri.queryParameters['tax_month']),
+          taxMonth: taxMonth,
         );
         jsonReply(request.response, 200, {'rates': rates});
         return true;
@@ -1050,19 +1047,13 @@ final class PayrollRequest {
         }
         final numerator = parsePositiveInt(rawNumerator);
         final denominator = parsePositiveInt(rawDenominator);
-        final url = sourceUrl.trim().startsWith('https://')
-            ? Uri.tryParse(sourceUrl.trim())
-            : null;
+        final url = _httpsUri(sourceUrl);
         if (rawCurrency.toUpperCase() == 'LBP' ||
             numerator == null ||
             denominator == null ||
             reference.trim().isEmpty ||
             reference.trim().length > 240 ||
-            sourceUrl.trim().length > 1000 ||
-            url == null ||
-            url.scheme != 'https' ||
-            url.host.isEmpty ||
-            url.userInfo.isNotEmpty) {
+            url == null) {
           throw const FormatException('Invalid tax FX rate');
         }
         final month = _date(body['tax_month']);
@@ -1091,7 +1082,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1155,17 +1146,11 @@ final class PayrollRequest {
           throw const FormatException('Invalid NSSF policy');
         }
         final eligibleCodes = codes.cast<String>().toSet().toList()..sort();
-        final legalUri = sourceUrl.trim().startsWith('https://')
-            ? Uri.tryParse(sourceUrl.trim())
-            : null;
+        final legalUri = _httpsUri(sourceUrl);
         if (eligibleCodes.length != codes.length ||
             reference.trim().isEmpty ||
             reference.trim().length > 240 ||
-            sourceUrl.trim().length > 1000 ||
-            legalUri == null ||
-            legalUri.scheme != 'https' ||
-            legalUri.host.isEmpty ||
-            legalUri.userInfo.isNotEmpty) {
+            legalUri == null) {
           throw const FormatException('Invalid NSSF policy source');
         }
         final capMinor = cap is String
@@ -1197,7 +1182,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1265,7 +1250,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1325,7 +1310,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1378,7 +1363,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1431,7 +1416,7 @@ final class PayrollRequest {
       switch (error.code) {
         case '23505':
           jsonReply(request.response, 409, {'error': 'payroll_duplicate'});
-        case '23514' || '22023' || '22P02' || '22007':
+        case '23514' || '22023' || '22P02' || '22007' || '22008':
           jsonReply(request.response, 400, {
             'error': 'invalid_payroll_request',
           });
@@ -1449,10 +1434,36 @@ final class PayrollRequest {
       throw const FormatException('Invalid payroll period date');
     }
     final parsed = DateTime.tryParse(value);
-    if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+    if (parsed == null || parsed.year < 1 || parsed.toIso8601String().substring(0, 10) != value) {
       throw const FormatException('Invalid payroll period date');
     }
     return value;
+  }
+
+  bool _isValidDate(Object? value) {
+    try {
+      _date(value);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Uri? _httpsUri(String source, {int maxLength = 1000}) {
+    final value = source.trim();
+    if (value.isEmpty ||
+        value.length > maxLength ||
+        value.contains(RegExp(r'[\x00-\x20\x7f]'))) {
+      return null;
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    return uri;
   }
 
   Future<Map<String, dynamic>> _body(HttpRequest request) async {
